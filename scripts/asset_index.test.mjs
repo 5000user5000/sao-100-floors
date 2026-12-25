@@ -55,6 +55,33 @@ test('other floors that use a file are found by path, by unique name, or as a fo
   assert.equal(of('floor-001/same.glb').used, undefined);
 });
 
+test('odd file names do not break the index', t => {
+  const { items } = buildIndex(tower(t, {
+    'docs/demos/floor-001/data(1/navmesh': 'x', 'docs/demos/floor-001/a.c++': 'x', 'docs/demos/floor-001/b.[': 'x', 'docs/demos/floor-001/c.glb': 'x',
+    'docs/demos/floor-002/main.js': "load('c.glb')",
+  }));
+  assert.equal(items.length, 4);
+  assert.deepEqual(items.find(({ path }) => path.endsWith('c.glb')).used, ['floor-002']);
+  assert.deepEqual(buildIndex(tower(t, { 'docs/demos/floor-001/navmesh': 'x', 'docs/demos/floor-002/main.js': 'x' })).items[0].kind, 'data');
+});
+
+test('floors that use the creature library are listed, even when the file name is not unique', t => {
+  const { items } = buildIndex(tower(t, {
+    'docs/creature-library/models/boar/mesh.glb': 'x', 'docs/creature-library/models/boar/other.glb': 'x', 'docs/demos/floor-001/mesh.glb': 'x',
+    'docs/demos/floor-002/main.js': "load('../../creature-library/models/boar/mesh.glb')", 'docs/demos/floor-003/main.js': "load('../../creature-library/models/boar/' + name)",
+  }));
+  const mesh = items.find(({ path }) => path === 'creature-library/models/boar/mesh.glb');
+  assert.deepEqual([mesh.used, mesh.maybe], [['floor-002'], ['floor-003']]);
+});
+
+test('the root folder can be given in any form', t => {
+  const root = tower(t, { 'docs/demos/floor-001/a.glb': 'x' }), start = process.cwd();
+  process.chdir(root);
+  try {
+    for (const form of ['.', './', `${root}/`, `${root}/docs/..`]) assert.deepEqual(paths(buildIndex(form).items), ['floor-001/a.glb'], form);
+  } finally { process.chdir(start); } // Windows 不能刪除目前所在的資料夾，要先離開。
+});
+
 test('formats nobody has used yet still show up, code does not', t => {
   const files = ['splats/plaza.splat', 'video/opening.mp4', 'fonts/a.woff2', 'sky/dawn.exr', 'main.js', 'LICENSE', 'notes.md'];
   const { items } = buildIndex(tower(t, Object.fromEntries(files.map(file => [`docs/demos/floor-077/${file}`, 'x']))));

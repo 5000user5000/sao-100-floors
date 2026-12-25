@@ -32,7 +32,7 @@ const eachFile = async (manifest, parallel, run) => {
 export function nameProblems(manifest) {
   const problems = [], seen = new Map();
   for (const name of Object.keys(manifest.files)) {
-    const path = manifest.prefix + name, folded = path.toLowerCase();
+    const path = (manifest.prefix ?? '') + name, folded = path.toLowerCase();
     if (/[^A-Za-z0-9._/-]/.test(path)) problems.push(`${name}：路徑只能用英文、數字、連字號、底線與句點`);
     if (path.length > 160) problems.push(`${name}：路徑超過 160 字元`);
     if (seen.has(folded)) problems.push(`${name}：與 ${seen.get(folded)} 只差大小寫，在部分系統會互相覆蓋`);
@@ -46,10 +46,12 @@ export const nameHints = paths => paths.flatMap(path => [
 ].filter(Boolean));
 
 export function prefixOf(folder) {
-  const path = /^.*\/docs\/(?:demos\/)?(.+)$/.exec(resolve(folder).replaceAll('\\', '/'))?.[1];
-  if (!path) throw new Error(`${folder} 必須在 docs/ 底下`);
+  const [, demo, common] = /\/docs\/(?:demos\/(.+)|((?:shared|creature-library)(?:\/.+)?))$/.exec(resolve(folder).replaceAll('\\', '/')) ?? [], path = demo ?? common;
+  if (!path) throw new Error(`${folder} 必須在 docs/demos/、docs/shared/ 或 docs/creature-library/ 底下`);
   return `${path}/`;
 }
+
+const prefixProblem = (manifest, folder) => (manifest.prefix === prefixOf(folder) ? [] : [`prefix 必須是 ${prefixOf(folder)}，資產倉的路徑才會對應主倉`]);
 
 // 主倉還留著的檔案要跟清單一致；已移走的檔案至少要有一個鏡像可用。
 export function checkFolder(folder, mirrors = ASSET_BASE_URL) {
@@ -57,8 +59,8 @@ export function checkFolder(folder, mirrors = ASSET_BASE_URL) {
   try { manifest = JSON.parse(readFileSync(join(folder, NAME), 'utf8')); }
   catch (error) { return [`不是有效的 JSON：${error.message}`]; }
   const problems = manifestProblems(manifest);
+  if (!problems.length) problems.push(...prefixProblem(manifest, folder));
   if (problems.length) return problems;
-  if (manifest.prefix !== prefixOf(folder)) return [`prefix 必須是 ${prefixOf(folder)}，資產倉的路徑才會對應主倉`];
   problems.push(...nameProblems(manifest));
   for (const [path, entry] of Object.entries(manifest.files)) {
     const file = join(folder, path);
@@ -156,7 +158,7 @@ export function addFiles(folder, paths, { revision, license, author, note, repla
   for (const path of paths) manifest.files[path] = { ...manifest.files[path], revision, ...digests.get(path), license, author, ...(note && { note }) };
   manifest.files = Object.fromEntries(Object.entries(manifest.files).sort(([a], [b]) => (a < b ? -1 : 1)));
   const problems = manifestProblems(manifest);
-  if (!problems.length) problems.push(...nameProblems(manifest));
+  if (!problems.length) problems.push(...prefixProblem(manifest, folder), ...nameProblems(manifest));
   if (problems.length) throw new Error(problems.join('\n'));
   writeFileSync(target, `${JSON.stringify(manifest, null, 2)}\n`);
   return manifest;
@@ -172,9 +174,9 @@ async function main() {
   } });
   if (values.add) {
     if (!positionals.length) throw new Error('請列出要加入的檔案（相對該資料夾）');
-    const manifest = addFiles(values.add, positionals.map(path => path.replaceAll('\\', '/')), values);
+    const paths = positionals.map(path => path.replaceAll('\\', '/')), manifest = addFiles(values.add, paths, values);
     console.log(`已寫入 ${join(values.add, NAME)}，共 ${Object.keys(manifest.files).length} 個檔案`);
-    const hints = nameHints(positionals);
+    const hints = nameHints(paths);
     if (hints.length) console.log(`提醒（搬移既有檔案時請忽略，保留原檔名）：\n  ${hints.join('\n  ')}`);
     return;
   }

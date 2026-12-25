@@ -9,7 +9,7 @@
 // ai_assisted: true · human_reviewed: false
 
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
-import { basename, dirname, join, resolve } from 'node:path';
+import { basename, dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { ASSET_BASE_URL, mirrorUrl } from '../docs/shared/assets/assets.js';
@@ -23,7 +23,7 @@ const EXTENSIONS = {
 // 不是素材的檔案。其餘沒見過的格式一律列為「其他資料」，新格式不必改這裡也找得到。
 const NOT_ASSET = /\.(m?js|cjs|ts|css|html?|json|md|txt|ya?ml|csv|svg|map|wasm|py|sh|zip|glsl|wgsl|frag|vert|webmanifest)$|(^|\/)(\.|licen[sc]e|notice)[^/]*$/i;
 const KIND_OF = Object.fromEntries(Object.entries(EXTENSIONS).flatMap(([kind, list]) => list.map(ext => [ext, kind])));
-const extension = path => path.slice(path.lastIndexOf('.') + 1).toLowerCase();
+const extension = path => extname(path).slice(1).toLowerCase();
 const read = path => (existsSync(path) ? readFileSync(path, 'utf8') : null);
 const json = path => JSON.parse(read(path) ?? 'null');
 
@@ -58,7 +58,8 @@ export function knownFacts(root) {
 const walk = folder => (existsSync(folder) ? readdirSync(folder, { recursive: true, withFileTypes: true }) : [])
   .filter(item => item.isFile()).map(item => join(item.parentPath, item.name));
 
-export function buildIndex(root) {
+export function buildIndex(folder) {
+  const root = resolve(folder);
   const docs = join(root, 'docs'), short = path => assetPath(path.slice(root.length).replace(/^[\\/]/, ''));
   const files = ['demos', 'shared', 'creature-library'].flatMap(name => walk(join(docs, name)));
   const facts = knownFacts(root), items = new Map();
@@ -67,7 +68,7 @@ export function buildIndex(root) {
     if (!NOT_ASSET.test(path) && !path.includes('/previews/')) items.set(path, { path, kind, bytes: statSync(file).size, ...facts.get(path) });
   }
   for (const folder of findManifests(docs)) {
-    const { prefix, files: listed } = json(join(folder, NAME));
+    const { prefix = '', files: listed } = json(join(folder, NAME));
     for (const [name, entry] of Object.entries(listed)) {
       const path = prefix + name, { bytes, author, license, note } = entry;
       items.set(path, { ...facts.get(path), path, kind: KIND_OF[extension(path)] ?? 'data', bytes, author, license, ...(note && { note }),
@@ -92,14 +93,16 @@ function markUsers(items, files, short) {
     byName.set(basename(item.path), byName.has(basename(item.path)) ? null : item);
     for (let folder = dirname(item.path); folder.includes('/'); folder = dirname(folder)) byFolder.set(folder, [...(byFolder.get(folder) ?? []), item]);
   }
-  const media = new RegExp(`[\\w.-]+\\.(?:${[...new Set([...items.keys()].map(extension))].join('|')})\\b`, 'gi');
+  // 只比對一般的副檔名；沒有副檔名或含特殊符號的檔案，靠下面的完整路徑比對。
+  const known = [...new Set([...items.keys()].map(extension))].filter(ext => /^\w+$/.test(ext));
+  const media = known.length ? new RegExp(`[\\w.-]+\\.(?:${known.join('|')})\\b`, 'gi') : /(?!)/g;
   const mark = (item, field, user) => { if (item && areaOf(item.path) !== user) (item[field] ??= new Set()).add(user); };
   for (const file of files) {
     if (!/\.(js|mjs|html|css|json)$/i.test(file) || basename(file) === NAME) continue;
     const user = areaOf(short(file)), text = readFileSync(file, 'utf8');
     if (user === 'creature-library' || short(file) === 'shared/assets/index.json') continue;
     for (const [name] of text.matchAll(media)) mark(byName.get(name), 'used', user);
-    for (const [path] of text.matchAll(/\b(?:floor-\d{3}|shared)(?:\/[\w.-]+)+/g)) {
+    for (const [path] of text.matchAll(/\b(?:floor-\d{3}|shared|creature-library)(?:\/[\w.-]+)+/g)) {
       mark(items.get(path), 'used', user);
       for (const item of byFolder.get(path) ?? []) mark(item, 'maybe', user);
     }

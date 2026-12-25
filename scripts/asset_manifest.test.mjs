@@ -1,9 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { NAME, addFiles, checkFolder, checkMirror, fetchFiles, findManifests, nameHints, notOnMain, prefixOf } from './asset_manifest.mjs';
+import { fileURLToPath } from 'node:url';
+import { NAME, addFiles, checkFolder, checkMirror, fetchFiles, findManifests, nameHints, nameProblems, notOnMain, prefixOf } from './asset_manifest.mjs';
 
 const info = { revision: 'b'.repeat(40), license: 'CC0-1.0', author: 'test' };
 const MIRROR = ['https://x.test/{revision}/{path}'];
@@ -132,6 +134,30 @@ test('a second asset with the same name does not replace someone else\'s', t => 
   assert.throws(() => add({ author: '乙' }), /已登記，作者是 甲/);
   assert.equal(JSON.parse(readFileSync(join(folder, NAME), 'utf8')).files[castle].sha256, sha256);
   assert.equal(add({ author: '甲、乙', replace: true }).author, '甲、乙');
+});
+
+test('--add refuses a manifest copied from another floor or without a prefix, and leaves it as it was', t => {
+  const folder = floor(t);
+  for (const prefix of ['floor-001/', undefined]) {
+    const before = JSON.stringify({ schema_version: 1, prefix, files: {} });
+    writeFileSync(join(folder, NAME), before);
+    assert.throws(() => addFiles(folder, ['models/a.glb'], info), /prefix 必須是 floor-000\//);
+    assert.equal(readFileSync(join(folder, NAME), 'utf8'), before);
+  }
+  assert.deepEqual(nameProblems({ files: { [`${'x'.repeat(152)}.glb`]: {} } }), []);
+});
+
+test('the prefix is right when other folders are also called docs', () => {
+  assert.equal(prefixOf('/home/me/docs/repo/docs/demos/floor-015'), 'floor-015/');
+  assert.equal(prefixOf('/repo/docs/shared/docs/models'), 'shared/docs/models/');
+  assert.equal(prefixOf('/repo/docs/creature-library'), 'creature-library/');
+});
+
+test('name hints also work for Windows paths', t => {
+  const folder = floor(t);
+  writeFileSync(join(folder, 'models/final.glb'), 'x');
+  const output = execFileSync(process.execPath, [fileURLToPath(new URL('./asset_manifest.mjs', import.meta.url)), '--add', folder, '--revision', info.revision, '--license', 'x', '--author', 'y', 'models\\final.glb'], { encoding: 'utf8' });
+  assert.match(output, /models\/final\.glb：檔名不必寫版本/);
 });
 
 test('--fetch restores missing files, never overwrites, waits when limited, and leaves nothing half written', async t => {
