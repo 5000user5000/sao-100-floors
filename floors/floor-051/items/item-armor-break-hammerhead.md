@@ -13,7 +13,8 @@ enhance_slots: 0
 base_price_col: 450
 version: "V0.3.0.17"
 ai_assisted: true
-ai_role: "人類層主定鈍器為彈藥型消耗品與五堂課第二課；AI 協助把錘頭落成道具規格與耐久預算，經人工審校"
+human_reviewed: false
+ai_role: "人類層主定鈍器為彈藥型消耗品與五堂課第二課；AI 協助把錘頭落成道具規格與耐久預算；尚未經層主逐字審校"
 human_curator: "SmileBear (@billcheng749)"
 ---
 
