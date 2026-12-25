@@ -8,8 +8,8 @@ const A = 'https://a.test/{revision}/{path}';
 const B = 'https://b.test/{sha256}';
 const body = (size, fill = 1) => new Uint8Array(size).fill(fill);
 const sha = data => createHash('sha256').update(data).digest('hex');
-const entry = data => ({ bytes: data.length, sha256: sha(data), license: 'CC0-1.0', author: 'test' });
-const manifestOf = files => ({ schema_version: 1, revision: REV, prefix: 'floor-000/',
+const entry = data => ({ revision: REV, bytes: data.length, sha256: sha(data), license: 'CC0-1.0', author: 'test' });
+const manifestOf = files => ({ schema_version: 1, prefix: 'floor-000/',
   files: Object.fromEntries(Object.entries(files).map(([path, data]) => [path, entry(data)])) });
 const quiet = { warn() {} };
 
@@ -185,6 +185,16 @@ test('a rate limited mirror is skipped when another one works; endless limits an
   await assert.rejects(left.assets.bytes('a.glb'), { name: 'AbortError' });
 });
 
+test('each file is read from its own revision', async () => {
+  const a = body(3), b = body(4), newer = 'c'.repeat(40);
+  const manifest = manifestOf({ 'a.glb': a, 'b.glb': b });
+  manifest.files['b.glb'].revision = newer;
+  const { assets, calls } = make({ [atA('a.glb')]: a, [atA('b.glb').replace(REV, newer)]: b }, null, { manifest, mirrors: [A] });
+  assert.deepEqual(await bytesOf(assets.bytes('a.glb')), a);
+  assert.deepEqual(await bytesOf(assets.bytes('b.glb')), b);
+  assert.equal(calls.length, 2);
+});
+
 test('failure names every source; a transient failure is retried', async () => {
   const data = body(8);
   const bad = make({ [atA('a.glb')]: 404 }, { 'a.glb': data });
@@ -271,7 +281,7 @@ test('quota errors, a blocked Cache API and insecure pages still load', async ()
 test('manifest rules and mirror templates reject moving targets', async () => {
   assert.deepEqual(manifestProblems(manifestOf({ 'a.glb': body(1) })), []);
   const bad = manifestOf({ '../a.glb': body(1) });
-  bad.revision = 'main';
+  bad.files['../a.glb'].revision = 'main';
   delete bad.files['../a.glb'].license;
   assert.equal(manifestProblems(bad).length, 3);
   assert.throws(() => createAssets({ mirrors: ['https://x.test/resolve/main/{path}'] }), TypeError);

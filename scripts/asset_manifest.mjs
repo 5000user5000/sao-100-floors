@@ -1,15 +1,15 @@
 #!/usr/bin/env node
-// 外置資產清單（docs/demos/floor-NNN/asset-manifest.json）的產生與檢查。規則與瀏覽器共用 docs/shared/assets/assets.js。
+// 外置資產清單（docs/ 底下的 asset-manifest.json）的產生與檢查。規則與瀏覽器共用 docs/shared/assets/assets.js。
 //
 //   node scripts/asset_manifest.mjs --check
-//   node scripts/asset_manifest.mjs --fetch docs/demos/floor-015 [更多樓層資料夾]
+//   node scripts/asset_manifest.mjs --fetch docs/demos/floor-015 [更多資料夾]
 //   node scripts/asset_manifest.mjs --add docs/demos/floor-015 --revision <40 位 commit SHA> \
 //     --license CC-BY-4.0 --author "名字" models/a.glb textures/b.webp
 //
-// --add 讀磁碟上的檔案算大小與 SHA-256，寫進該層清單；不上傳，也不刪除原檔。
-// --check 也會連到第一個鏡像，確認 revision 在資產倉的 main 上、檔案真的在那個 commit，而且 SHA-256 一致。連不上時只提醒。
+// --add 讀磁碟上的檔案算大小與 SHA-256，寫進該資料夾的清單；不上傳，也不刪除原檔。只更新列出的檔案，其他檔案的版本不變。
+// --check 也會連到第一個鏡像，確認每個 revision 都在資產倉的 main 上、檔案真的在那個 commit，而且 SHA-256 一致。連不上時只提醒。
 // --fetch 把清單裡缺少的檔案抓回本機，供離線遊玩。已存在的檔案一律不覆蓋。
-// 一份清單只有一個 revision，因此資產倉的新 commit 必須仍包含清單裡的舊檔。
+// 資產倉的路徑 = 主倉的路徑去掉 docs/demos/ 或 docs/，例如 docs/shared/models/ 對應 shared/models/。
 
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
@@ -27,6 +27,12 @@ const eachFile = async (manifest, parallel, run) => {
   await Promise.all(Array.from({ length: parallel }, async () => { while (queue.length) await run(...queue.shift()); }));
 };
 
+export function prefixOf(folder) {
+  const path = /^.*\/docs\/(?:demos\/)?(.+)$/.exec(resolve(folder).replaceAll('\\', '/'))?.[1];
+  if (!path) throw new Error(`${folder} 必須在 docs/ 底下`);
+  return `${path}/`;
+}
+
 // 主倉還留著的檔案要跟清單一致；已移走的檔案至少要有一個鏡像可用。
 export function checkFolder(folder, mirrors = ASSET_BASE_URL) {
   let manifest;
@@ -34,6 +40,7 @@ export function checkFolder(folder, mirrors = ASSET_BASE_URL) {
   catch (error) { return [`不是有效的 JSON：${error.message}`]; }
   const problems = manifestProblems(manifest);
   if (problems.length) return problems;
+  if (manifest.prefix !== prefixOf(folder)) return [`prefix 必須是 ${prefixOf(folder)}，資產倉的路徑才會對應主倉`];
   for (const [path, entry] of Object.entries(manifest.files)) {
     const file = join(folder, path);
     if (existsSync(file)) {
@@ -44,18 +51,19 @@ export function checkFolder(folder, mirrors = ASSET_BASE_URL) {
 }
 
 // 未合併的 PR 也讀得到檔案，但它的紀錄之後可能被刪除，所以 revision 必須在 main 的歷史裡。
-// 只看得懂 Hugging Face 的網址；其他鏡像回傳 true。
-export async function isOnMain(revision, mirror, fetch = globalThis.fetch) {
+// 回傳不在 main 上的 revision。只看得懂 Hugging Face 的網址；其他鏡像一律當作沒問題。
+export async function notOnMain(revisions, mirror, fetch = globalThis.fetch) {
   const [, kind, repo] = /^https:\/\/huggingface\.co\/(datasets\/)?([^/]+\/[^/]+)\/resolve\//.exec(mirror) ?? [];
-  if (!repo) return true;
+  const missing = new Set(repo ? revisions : []);
   const limit = 1000;
-  for (let page = 0; ; page++) {
+  for (let page = 0; missing.size; page++) {
     const response = await fetch(`https://huggingface.co/api/${kind ? 'datasets' : 'models'}/${repo}/commits/main?p=${page}&limit=${limit}`);
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const commits = await response.json();
-    if (commits.some(({ id }) => id === revision)) return true;
-    if (commits.length < limit) return false;
+    for (const { id } of commits) missing.delete(id);
+    if (commits.length < limit) break;
   }
+  return [...missing];
 }
 
 // 線上會先讀鏡像，所以主倉還有原檔也要核對。回傳 { problems, warnings }。
@@ -63,10 +71,11 @@ export async function checkMirror(manifest, mirrors = ASSET_BASE_URL, fetch = gl
   const problems = [], warnings = [];
   if (!mirrors.length) return { problems, warnings };
   try {
-    if (!await isOnMain(manifest.revision, mirrors[0], fetch)) problems.push(`revision ${manifest.revision.slice(0, 7)} 不在資產倉的 main 上，請先合併資產倉的 PR，再用 main 的 commit 重跑 --add`);
+    const missing = await notOnMain(Object.values(manifest.files).map(({ revision }) => revision), mirrors[0], fetch);
+    for (const revision of missing) problems.push(`revision ${revision.slice(0, 7)} 不在資產倉的 main 上，請先合併資產倉的 PR，再用 main 的 commit 重跑 --add`);
   } catch (error) { warnings.push(`無法確認 revision 是否在資產倉的 main 上（${error.message}）`); }
   await eachFile(manifest, 8, async (path, entry) => {
-    const url = mirrorUrl(mirrors[0], { ...entry, path, prefix: manifest.prefix, revision: manifest.revision });
+    const url = mirrorUrl(mirrors[0], { ...entry, path, prefix: manifest.prefix });
     try {
       // Hugging Face 的大檔在轉址回應就附上 SHA-256，不必下載；其他檔案才下載核對。
       let response = await fetch(url, { method: 'HEAD', redirect: 'manual' });
@@ -76,7 +85,7 @@ export async function checkMirror(manifest, mirrors = ASSET_BASE_URL, fetch = gl
         sha256 = response.ok ? createHash('sha256').update(Buffer.from(await response.arrayBuffer())).digest('hex') : null;
       }
       if (response.status === 429 || response.status >= 500) warnings.push(`${path}：鏡像暫時無法核對（HTTP ${response.status}）`);
-      else if (!sha256) problems.push(`${path}：鏡像在 ${manifest.revision.slice(0, 7)} 沒有這個檔案（HTTP ${response.status}）`);
+      else if (!sha256) problems.push(`${path}：鏡像在 ${entry.revision.slice(0, 7)} 沒有這個檔案（HTTP ${response.status}）`);
       else if (sha256 !== entry.sha256) problems.push(`${path}：鏡像的內容與清單不一致`);
     } catch (error) { warnings.push(`${path}：連不上鏡像（${error.message}）`); }
   });
@@ -94,7 +103,7 @@ export async function fetchFiles(folder, mirrors = ASSET_BASE_URL, fetch = globa
     if (existsSync(file)) { result[matches(digest(file), entry) ? 'same' : 'edited'].push(path); return; }
     const reasons = [];
     for (const template of mirrors) {
-      const url = mirrorUrl(template, { ...entry, path, prefix: manifest.prefix, revision: manifest.revision });
+      const url = mirrorUrl(template, { ...entry, path, prefix: manifest.prefix });
       try {
         let response = await fetch(url);
         if (response.status === 429) { await wait(rateLimitSeconds(response.headers)); response = await fetch(url); }
@@ -116,9 +125,8 @@ export async function fetchFiles(folder, mirrors = ASSET_BASE_URL, fetch = globa
 export function addFiles(folder, paths, { revision, license, author }) {
   const target = join(folder, NAME);
   const manifest = existsSync(target) ? JSON.parse(readFileSync(target, 'utf8'))
-    : { schema_version: 1, revision: '', prefix: `${basename(resolve(folder))}/`, files: {} };
-  manifest.revision = revision;
-  for (const path of paths) manifest.files[path] = { ...manifest.files[path], ...digest(join(folder, path)), license, author };
+    : { schema_version: 1, prefix: prefixOf(folder), files: {} };
+  for (const path of paths) manifest.files[path] = { ...manifest.files[path], revision, ...digest(join(folder, path)), license, author };
   manifest.files = Object.fromEntries(Object.entries(manifest.files).sort(([a], [b]) => (a < b ? -1 : 1)));
   const problems = manifestProblems(manifest);
   if (problems.length) throw new Error(problems.join('\n'));
@@ -126,13 +134,16 @@ export function addFiles(folder, paths, { revision, license, author }) {
   return manifest;
 }
 
+export const findManifests = root => readdirSync(root, { recursive: true })
+  .filter(path => basename(path) === NAME).map(path => dirname(join(root, path))).sort();
+
 async function main() {
   const root = fileURLToPath(new URL('..', import.meta.url));
   const { values, positionals } = parseArgs({ allowPositionals: true, options: {
     check: { type: 'boolean' }, fetch: { type: 'string' }, add: { type: 'string' }, revision: { type: 'string' }, license: { type: 'string' }, author: { type: 'string' },
   } });
   if (values.add) {
-    if (!positionals.length) throw new Error('請列出要加入的檔案（相對該層資料夾）');
+    if (!positionals.length) throw new Error('請列出要加入的檔案（相對該資料夾）');
     const manifest = addFiles(values.add, positionals.map(path => path.replaceAll('\\', '/')), values);
     console.log(`已寫入 ${join(values.add, NAME)}，共 ${Object.keys(manifest.files).length} 個檔案`);
     return;
@@ -148,15 +159,14 @@ async function main() {
     }
     return;
   }
-  if (!values.check) throw new Error('請指定 --check、--fetch <樓層資料夾> 或 --add <樓層資料夾>');
-  const demos = join(root, 'docs/demos');
-  const folders = readdirSync(demos, { withFileTypes: true }).filter(item => item.isDirectory() && existsSync(join(demos, item.name, NAME)));
+  if (!values.check) throw new Error('請指定 --check、--fetch <資料夾> 或 --add <資料夾>');
+  const folders = findManifests(join(root, 'docs'));
   let failed = 0;
-  for (const { name } of folders) {
-    const file = relative(root, join(demos, name, NAME)).replaceAll('\\', '/');
-    const problems = checkFolder(join(demos, name));
+  for (const folder of folders) {
+    const file = relative(root, join(folder, NAME)).replaceAll('\\', '/');
+    const problems = checkFolder(folder);
     if (!problems.length) {
-      const remote = await checkMirror(JSON.parse(readFileSync(join(demos, name, NAME), 'utf8')));
+      const remote = await checkMirror(JSON.parse(readFileSync(join(folder, NAME), 'utf8')));
       problems.push(...remote.problems);
       for (const warning of remote.warnings) console.log(`::warning file=${file}::${warning}`);
     }

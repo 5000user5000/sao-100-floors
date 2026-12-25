@@ -51,15 +51,20 @@ assets.dispose();      // 離場：取消下載中的檔案、釋放這個場景
 
 ## asset-manifest.json
 
-放在 `docs/demos/floor-NNN/`：
+放在 `docs/demos/floor-NNN/`，或 `docs/shared/` 底下的模組資料夾：
 
 ```json
 {
   "schema_version": 1,
-  "revision": "資產倉的 40 位 commit SHA",
   "prefix": "floor-015/",
   "files": {
-    "models/boss.glb": { "bytes": 2097152, "sha256": "64 位十六進位", "license": "CC-BY-4.0", "author": "作者" }
+    "models/boss.glb": {
+      "revision": "資產倉的 40 位 commit SHA",
+      "bytes": 2097152,
+      "sha256": "64 位十六進位",
+      "license": "CC-BY-4.0",
+      "author": "作者"
+    }
   }
 }
 ```
@@ -71,9 +76,21 @@ node scripts/asset_manifest.mjs --add docs/demos/floor-015 --revision <commit SH
 node scripts/asset_manifest.mjs --check
 ```
 
-`--check` 會確認 `revision` 在資產倉的 `main` 上、檔案真的在那個 commit，而且 SHA-256 一致，所以要**先上傳並合併到資產倉的 `main`，再用那個 commit 產生清單**。
+`--check` 會確認每個 `revision` 都在資產倉的 `main` 上、檔案真的在那個 commit，而且 SHA-256 一致，所以要**先上傳並合併到資產倉的 `main`，再用那個 commit 產生清單**。
 
-一份清單只有一個 `revision`，所以資產倉的新 commit 必須仍包含清單裡的舊檔。鏡像網址必須含 `{revision}` 或 `{sha256}`，指向 `main` 會直接報錯。
+`prefix` 由工具依資料夾位置產生：主倉的路徑去掉 `docs/demos/` 或 `docs/`，例如 `docs/shared/models/` 對應 `shared/models/`。鏡像網址必須含 `{revision}` 或 `{sha256}`，指向 `main` 會直接報錯。
+
+## 之後怎麼更新
+
+每個檔案各自鎖定 `revision`，更新一個檔案不會牽動其他檔案。別人在資產倉改了、刪了同一層的檔案，已發布的網站仍讀原本的版本。
+
+- **更新檔案**：沿用同一個檔名，合併到資產倉後，對那個檔案重跑 `--add`。快取以內容的 SHA-256 為鍵，不會讀到舊版。
+- **退回舊版**：還原主倉清單的那次改動即可，不必重新上傳。
+- **改名**：先上傳新名字並 `--add`，程式改用新路徑，再從清單刪掉舊的那一筆。資產倉的舊檔最後才刪。
+- **重做整層**：新設計放新資料夾，不覆蓋舊檔，完成後再切換。
+- **多語言語音**：用 `audio/zh/`、`audio/ja/` 區分。**節日活動**：放 `shared/`，一個活動一個資料夾。
+- **其他樓層也在用的檔案**：先讓引用它的樓層都改用載入器，才能移出主倉。例如許多樓層直接引用第 1 層的模型、貼圖與音檔。
+- **只上傳確定要用、已壓縮的版本**。舊版本也佔資產倉的容量，而歷史不能清理。
 
 ## 離線遊玩
 

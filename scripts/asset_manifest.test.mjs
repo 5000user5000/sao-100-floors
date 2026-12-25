@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { NAME, addFiles, checkFolder, checkMirror, fetchFiles, isOnMain } from './asset_manifest.mjs';
+import { NAME, addFiles, checkFolder, checkMirror, fetchFiles, findManifests, notOnMain, prefixOf } from './asset_manifest.mjs';
 
 const info = { revision: 'b'.repeat(40), license: 'CC0-1.0', author: 'test' };
 const MIRROR = ['https://x.test/{revision}/{path}'];
@@ -11,7 +11,7 @@ const MIRROR = ['https://x.test/{revision}/{path}'];
 function floor(t) {
   const root = mkdtempSync(join(tmpdir(), 'asset-manifest-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
-  const folder = join(root, 'floor-000');
+  const folder = join(root, 'docs/demos/floor-000');
   mkdirSync(join(folder, 'models'), { recursive: true });
   writeFileSync(join(folder, 'models/b.glb'), 'bbb');
   writeFileSync(join(folder, 'models/a.glb'), 'aa');
@@ -61,9 +61,10 @@ test('the revision must be in the history of main, across pages', async t => {
     assert.match(url, /^https:\/\/huggingface\.co\/api\/datasets\/org\/repo\/commits\/main\?/);
     return Response.json(new URL(url).searchParams.get('p') === '0' ? other : last);
   };
-  assert.equal(await isOnMain(info.revision, HF, pages([{ id: info.revision }])), true);
-  assert.equal(await isOnMain(info.revision, HF, pages([])), false);
-  assert.equal(await isOnMain(info.revision, MIRROR[0], () => assert.fail('不該連線')), true);
+  const stray = 'e'.repeat(40);
+  assert.deepEqual(await notOnMain([info.revision, stray, info.revision], HF, pages([{ id: info.revision }])), [stray]);
+  assert.deepEqual(await notOnMain([info.revision], HF, pages([])), [info.revision]);
+  assert.deepEqual(await notOnMain([info.revision], MIRROR[0], () => assert.fail('不該連線')), []);
 
   const manifest = addFiles(floor(t), ['models/a.glb'], info);
   const linked = new Response(null, { status: 302, headers: { 'x-linked-etag': `"${manifest.files['models/a.glb'].sha256}"` } });
@@ -71,6 +72,35 @@ test('the revision must be in the history of main, across pages', async t => {
   assert.match((await run(() => Response.json([]))).problems.join(), /不在資產倉的 main 上/);
   const down = await run(() => new Response(null, { status: 503 }));
   assert.deepEqual([down.problems.length, down.warnings.length], [0, 1]);
+});
+
+test('updating one file leaves the others pinned, even after they changed or vanished on main', async t => {
+  const folder = floor(t), later = 'c'.repeat(40), path = name => `floor-000/models/${name}.glb`;
+  const commits = { [info.revision]: { [path('a')]: 'aa', [path('b')]: 'bbb' }, [later]: { [path('a')]: 'new' } };
+  const repo = async (url, options) => {
+    if (url.includes('/api/')) return Response.json(Object.keys(commits).map(id => ({ id })));
+    const [, revision, file] = /resolve\/([^/]+)\/(.+)$/.exec(url), data = commits[revision][file];
+    return new Response(options?.method === 'HEAD' ? null : data, { status: data ? 200 : 404 });
+  };
+  addFiles(folder, ['models/a.glb', 'models/b.glb'], info);
+  rmSync(join(folder, 'models/b.glb'));
+  writeFileSync(join(folder, 'models/a.glb'), 'new');
+  const { files } = addFiles(folder, ['models/a.glb'], { ...info, revision: later });
+  assert.deepEqual([files['models/a.glb'].revision, files['models/b.glb'].revision], [later, info.revision]);
+  assert.deepEqual(checkFolder(folder, [HF]), []);
+  assert.deepEqual(await checkMirror({ prefix: 'floor-000/', files }, [HF], repo), { problems: [], warnings: [] });
+});
+
+test('the asset path mirrors the folder below docs, for floors and shared assets', t => {
+  const folder = floor(t), docs = join(folder, '../..'), shared = join(docs, 'shared/models');
+  mkdirSync(join(shared, 'npcs'), { recursive: true });
+  writeFileSync(join(shared, 'npcs/a.glb'), 'aa');
+  assert.equal(addFiles(shared, ['npcs/a.glb'], info).prefix, 'shared/models/');
+  assert.equal(addFiles(folder, ['models/a.glb'], info).prefix, 'floor-000/');
+  assert.deepEqual(findManifests(docs), [folder, shared].sort());
+  assert.throws(() => prefixOf(join(docs, '../elsewhere')), /docs/);
+  writeFileSync(join(shared, NAME), readFileSync(join(folder, NAME)));
+  assert.match(checkFolder(shared).join(), /prefix 必須是 shared\/models\//);
 });
 
 test('--fetch restores missing files, never overwrites, waits when limited, and leaves nothing half written', async t => {
