@@ -1,5 +1,5 @@
 // Walking about in a room of boxes: keys, mouse, joystick, the swordsman's figure and the shared follow camera (S21).
-// Used by the Windspine Spire and the road to it. No combat here.
+// Used by the Windspine Spire, the road to it and the canyon. No combat here.
 import * as THREE from 'three';
 import { createFollowCamera } from '../../shared/camera/follow-camera.js';
 import { joystick } from '../../shared/status-hud/frame.js';
@@ -8,8 +8,8 @@ import { loadPlayer } from './danac-assets.js';
 const RADIUS = 0.42, clamp = THREE.MathUtils.clamp;
 export const box = (x, y, z, w, h, d) => ({ min: { x: x - w / 2, y: y - h / 2, z: z - d / 2 }, max: { x: x + w / 2, y: y + h / 2, z: z + d / 2 } });
 
-/** boxes: what one cannot walk or look through. floors: [{x0, x1, z0, z1, y, has?(x, z), at?(x, z)}], y may change; at: height of uneven ground. windAt(p): {x, z, power}. push: m/s of full wind. */
-export function createWalker({ canvas, camera, scene, stick, boxes, floors, windAt, push, drag: slow = 1, rope = null, onRope, active, onUse }) {
+/** boxes: what one cannot walk or look through. floors: [{x0, x1, z0, z1, y, has?(x, z), at?(x, z)}], y may change; at: height of uneven ground. windAt(p): {x, z, power}. push: m/s of full wind. keep(p, x0, z0): moves p back to where one may be; x0, z0 is where it came from. */
+export function createWalker({ canvas, camera, scene, stick, boxes, floors, windAt, push, drag: slow = 1, rope = null, onRope, keep = null, active, onUse }) {
   const p = { x: 0, y: 0, z: 0, vx: 0, vz: 0, vy: 0, yaw: Math.PI, wind: 0, phase: 0, speed: 0 }, body = new THREE.Group(), keys = {}, thumb = { x: 0, y: 0 };
   const follow = createFollowCamera({ distance: 6.4, height: 1.55, boxes });
   let haul = null; // drawn back by the rope: { from, to, k }
@@ -54,7 +54,7 @@ export function createWalker({ canvas, camera, scene, stick, boxes, floors, wind
     p.vx += (x * own - p.vx) * k; p.vz += (z * own - p.vz) * k; if (haul) p.vx = p.vz = 0;
     const x0 = p.x, z0 = p.z; p.wind += (w.power - p.wind) * Math.min(1, dt * 6);
     const parts = Math.max(1, Math.ceil(dt * 20 / 0.3)); // no step is longer than a wall is thick
-    for (let i = 0; i < parts; i++) { p.x += (p.vx + w.x * push * w.power) * dt / parts; p.z += (p.vz + w.z * push * w.power) * dt / parts; pushOut(); }
+    for (let i = 0; i < parts; i++) { p.x += (p.vx + w.x * push * w.power) * dt / parts; p.z += (p.vz + w.z * push * w.power) * dt / parts; pushOut(); if (!haul) keep?.(p, x0, z0); }
     const back = haul ? null : rope?.update(dt, w.power, p.x, p.y, p.z);
     if (back) { haul = { from: { x: p.x, y: p.y, z: p.z }, to: back, k: 0, time: Math.max(0.55, Math.hypot(back.x - p.x, back.y - p.y, back.z - p.z) / 22) }; onRope?.(); }
     if (haul) { haul.k = Math.min(1, haul.k + dt / haul.time); const e = haul.k * haul.k * (3 - 2 * haul.k); p.x = haul.from.x + (haul.to.x - haul.from.x) * e; p.z = haul.from.z + (haul.to.z - haul.from.z) * e; p.y = haul.from.y + (haul.to.y - haul.from.y) * e; p.vy = 0; if (haul.k === 1) haul = null; }

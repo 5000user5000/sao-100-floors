@@ -6,6 +6,7 @@ import { createScorePlayer } from '../../shared/audio/synth/score-player.mjs';
 export const PIECES = {
   town: { layers: ['danac-town'], volume: 1.25, room: 0.16 },
   plateau: { layers: ['danac-plateau'], volume: 1.6, room: 0.34 },
+  canyon: { layers: ['danac-canyon'], volume: 1.35, room: 0.3 },
   spire: { layers: ['spire-low', 'spire-bell'], volume: 1.05, room: 0.45 },
   boss: { layers: ['gale-boss'], volume: 0.84, room: 0.12 }
 };

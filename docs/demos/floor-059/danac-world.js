@@ -408,8 +408,9 @@ export async function startDanacWorld(canvas) {
   let activeTarget = null;
   let dialogueOpen = false;
   const GATE = { id: 'gate-northeast', pos: new THREE.Vector3(130.5, 0, -83), radius: 4.5, label: '東北門・前往迷宮塔', dialogue: { speaker: '東北攻略出征門', text: '門外是風蝕幹道，通往風脊迷宮塔。路上沒有安全區，鐵骨狼會順著風聞到你的氣味。', choices: [{ label: '出征', action: () => { location.href = './road.html'; } }, { label: '再準備一下', action: () => {} }] } };
+  const CANYON = { id: 'gate-canyon', pos: new THREE.Vector3(-82, 0, 4), radius: 4.5, label: '谷口・進入剪風峽谷', dialogue: { speaker: '剪風峽谷谷口', text: '岩壁之間灌出一陣一陣的強風。谷裡有黑曜甲蟲和剪風鷹，沒有安全區。', choices: [{ label: '進入峽谷', action: () => { location.href = './canyon.html'; } }, { label: '先回哨站', action: () => {} }] } };
   function openDialogue(item) {
-    const dlg = item.id === GATE.id ? GATE.dialogue : questSys.getDialogue(item.id) ?? folk.getDialogue(item.id) ?? repairs.getDialogue(item.id);
+    const dlg = [GATE, CANYON].find((g) => g.id === item.id)?.dialogue ?? questSys.getDialogue(item.id) ?? folk.getDialogue(item.id) ?? repairs.getDialogue(item.id);
     if (!dlg) return;
     dialogueOpen = true;
     dlgSpeaker.textContent = dlg.speaker;
@@ -767,7 +768,7 @@ export async function startDanacWorld(canvas) {
     activeTarget = null;
     let bestD = Infinity;
     // On the map, not in height (the elm stands on a hill). What the player faces wins over what is a step nearer.
-    for (const item of [...questSys.getActiveInteractables(klausTargetPos), ...folk.interactables, ...repairs.interactables(), GATE]) {
+    for (const item of [...questSys.getActiveInteractables(klausTargetPos), ...folk.interactables, ...repairs.interactables(), GATE, CANYON]) {
       const dx = item.pos.x - p.x, dz = item.pos.z - p.z, d = Math.hypot(dx, dz);
       const score = d - 1.2 * (dx * Math.sin(p.yaw) + dz * Math.cos(p.yaw)) / (d || 1);
       if (d <= item.radius && score < bestD) { bestD = score; activeTarget = item; }

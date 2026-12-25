@@ -72,6 +72,19 @@ function score({ id, title, bpm, sig, parts, instruments, description }) {
   });
 }
 
+// ── The canyon: 4/4, D minor, 84, low strings that tremble ─────────────
+{
+  const base = bars('D2:4 | D2:4 | Bb1:4 | C2:4 | D2:4 | F2:4 | G2:4 | A1:4 | Bb1:4 | C2:4 | D2:4 | D2:4 | G2:4 | F2:4 | E2:4 | A1:4', 1, 0.8, 0);
+  const shake = bars('D3+A3 | D3+A3 | D3+Bb3 | E3+G3 | D3+A3 | F3+A3 | D3+G3 | E3+A3 | D3+F3 | E3+G3 | D3+A3 | D3+F3 | D3+Bb3 | C3+A3 | E3+G3 | C#3+A3'.replaceAll(/([^|]+)/g, (q) => ` ${q.trim()}:1 `), 1, 0.5).map((b) => Array.from({ length: 16 }, (_, i) => b.map(([, m]) => [i * 0.25, m, 0.2, +(0.32 + 0.3 * Math.sin(Math.PI * i / 15) + (i % 4 ? 0 : 0.12)).toFixed(2)])).flat());
+  const call = bars('- : 4 | -:4 | D4:3 F4:1 | E4:4 | -:4 | A4:3 G4:1 | Bb4:2 A4:2 | A4:4 | -:4 | -:4 | F4:3 E4:1 | D4:4 | G4:2 Bb4:2 | A4:2 F4:2 | G4:1 F4:1 E4:2 | E4:4'.replaceAll(' : ', ':'), 1, 0.6, 0.06);
+  const whistle = bars('A5:4 | | | | D6:4 | | | | A5:4 | | | | Bb5:4 | | | A5:4', 1, 0.5, 0), pulse = [[0, 38, 0.6, 0.9], [1.5, 38, 0.4, 0.4], [2, 38, 0.5, 0.6]];
+  score({
+    id: 'danac-canyon', title: '剪風峽谷', bpm: 84, sig: [4, 4], description: 'audio.md 第 2 節：低音大提琴急促的碎弓，加上風穿過岩縫的哨音',
+    instruments: { bass: ['sawtooth', 0.2, 0.3, 0.4, 0.8, 0.5, 260], shake: ['sawtooth', 0.075, 0.02, 0.06, 0.6, 0.05, 900], horn: ['triangle', 0.2, 0.18, 0.3, 0.75, 0.6, 1400], whistle: ['sine', 0.035, 1.2, 0.6, 0.7, 1.5, 6000], drum: ['sine', 0.4, 0.004, 0.3, 0.03, 0.2, 400] },
+    parts: [{ instrument: 'bass', bars: [...base, ...base] }, { instrument: 'shake', pan: -0.25, bars: [...shake, ...shake] }, { instrument: 'horn', pan: 0.15, bars: [...rest(16), ...call] }, { instrument: 'whistle', pan: 0.4, bars: [...whistle, ...whistle] }, { instrument: 'drum', bars: [...rest(8), ...times(24, [pulse])] }]
+  });
+}
+
 // ── The spire: two scores that run together. Wind brings up the first and hides the second ──
 {
   const base = bars('D2+A2:4 | D2+A2:4 | D2+A2:4 | D2+Bb2:4 | D2+A2:4 | D2+A2:4 | C2+G2:4 | C2+A2:4 | D2+A2:4 | D2+A2:4 | Bb1+F2:4 | Bb1+G2:4 | D2+A2:4 | D2+F2:4 | D2+G2:4 | D2+A2:4', 1, 0.7, 0);

@@ -6,6 +6,7 @@
  */
 
 import * as THREE from 'three';
+import { ORE_NEEDED, oreCount, oreReady, oreWanted } from './quest-rules.js';
 
 const STORAGE_KEY = 'sao_f059_world_flags_v2';
 
@@ -15,6 +16,9 @@ export function createDanacQuestSystem(scene, pbr, walkHeight, onStateChanged) {
     const saved = localStorage.getItem(STORAGE_KEY);
     if (saved) flags = JSON.parse(saved) || {};
   } catch { /* ignore storage restrictions */ }
+
+  // The canyon page writes the same flags: a page brought back by the browser's back button must not keep the old ones
+  addEventListener('pageshow', (event) => { if (event.persisted) location.reload(); });
 
   function saveFlags() {
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(flags)); } catch {}
@@ -117,23 +121,6 @@ export function createDanacQuestSystem(scene, pbr, walkHeight, onStateChanged) {
   kettleGroup.add(steamPts);
   propsGroup.add(kettleGroup);
 
-  // --- Q3 Prop: Lost Mirrorwater Rubbing Copper Tube in Canyon Fissure (-81, 15) ---
-  const tubeGroup = new THREE.Group();
-  tubeGroup.position.set(-81, walkHeight(-81, 15) + 0.25, 15);
-  const copperMat = new THREE.MeshStandardMaterial({
-    color: 0xd9864e, roughness: 0.28, metalness: 0.85, emissive: 0xd8b87e, emissiveIntensity: 0.55
-  });
-  const tubeMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.10, 0.72, 12), copperMat);
-  tubeMesh.rotation.z = Math.PI * 0.42;
-  const tubeRing = new THREE.Mesh(
-    new THREE.RingGeometry(0.6, 0.78, 24),
-    new THREE.MeshBasicMaterial({ color: 0xfbbf24, side: THREE.DoubleSide, transparent: true, opacity: 0.7 })
-  );
-  tubeRing.rotation.x = -Math.PI / 2;
-  tubeRing.position.y = -0.18;
-  tubeGroup.add(tubeMesh, tubeRing);
-  propsGroup.add(tubeGroup);
-
   // --- Q3 Visual Mutation: Gleaming Prototype Coldsteel Blade on Talia's Forge Rack ---
   const protoBladeGroup = new THREE.Group();
   protoBladeGroup.position.set(22.9, 1.38, -23.0);
@@ -154,10 +141,9 @@ export function createDanacQuestSystem(scene, pbr, walkHeight, onStateChanged) {
     const q1Braked = !!flags.q1_braked && !q1Fixed;
     leverPivot.rotation.x = q1Braked ? 0.72 : -0.35;
     sparkPoints.visible = !q1Fixed && !q1Braked;
-    oreGroup.visible = !!flags.q1_braked && !flags.q1_has_ore && !q1Fixed;
+    oreGroup.visible = oreWanted(flags);
 
     kettleGroup.visible = !!flags.flag_f059_shieldman_rested;
-    tubeGroup.visible = !!flags.q3_clue && !flags.q3_has_tube && !flags.flag_f059_mirrorwater_rubbing_recovered;
     protoBladeGroup.visible = !!flags.flag_f059_mirrorwater_rubbing_recovered;
   }
   syncWorldProps();
@@ -180,7 +166,7 @@ export function createDanacQuestSystem(scene, pbr, walkHeight, onStateChanged) {
           choices: [{ label: '謝謝安迪，我會留意的', action: () => {} }]
         };
       }
-      if (flags.q1_has_ore) {
+      if (oreReady(flags)) {
         return {
           speaker: '安迪・測風者 // FLOOR 059 KEEPER (@andyy0216)',
           text: '「這批黑曜晶石純度真夠高！新軸承我這就套上去。不過齒輪箱也得重新裝，磨盤要轉得夠快，鼓風爐才有風。這部分你來，還是我來？」',
@@ -198,7 +184,9 @@ export function createDanacQuestSystem(scene, pbr, walkHeight, onStateChanged) {
       if (flags.q1_braked) {
         return {
           speaker: '安迪・測風者 // FLOOR 059 KEEPER (@andyy0216)',
-          text: '「煞車拉得真穩！三號風車已經安全停機了。接下來麻煩你出西門往『剪風峽谷』走，在蓄風哨站西側岩邊採一塊發藍光的黑曜晶石回來重鑄軸承。」',
+          text: oreCount(flags)
+            ? `「煞車拉得真穩！咦，你身上已經有 ${oreCount(flags)} 塊黑曜晶石？重鑄軸承要 ${ORE_NEEDED} 塊，再採 ${ORE_NEEDED - oreCount(flags)} 塊就夠了。剪風峽谷裡或蓄風哨站西側岩邊都有。」`
+            : `「煞車拉得真穩！三號風車已經安全停機了。接下來麻煩你出西門，採 ${ORE_NEEDED} 塊黑曜晶石回來重鑄軸承。剪風峽谷裡或蓄風哨站西側岩邊都有。」`,
           choices: [{ label: '沒問題，我這就去西郊剪風峽谷', action: () => {} }]
         };
       }
@@ -211,7 +199,7 @@ export function createDanacQuestSystem(scene, pbr, walkHeight, onStateChanged) {
       }
       return {
         speaker: '安迪・測風者 // FLOOR 059 KEEPER (@andyy0216)',
-        text: '「歡迎來到第 59 層丹納克！不過你來得正好——三號大風車的冷鋼主軸因為連日陣風卡死了，你看上面一直在冒火花。能幫我先去風車基座拉下『冷鋼煞車桿』停機嗎？」',
+        text: (oreCount(flags) >= ORE_NEEDED ? '「你身上那幾塊是黑曜晶石吧？先收好，等風車停下來正好派得上用場！」' : '') + '「歡迎來到第 59 層丹納克！不過你來得正好——三號大風車的冷鋼主軸因為連日陣風卡死了，你看上面一直在冒火花。能幫我先去風車基座拉下『冷鋼煞車桿』停機嗎？」',
         choices: [
           { label: '【接取支線】《斷裂的主風軸》：我這就去拉煞車桿', accent: 'gold', action: () => setFlag('q1_accepted', true) },
           { label: '我先逛逛城鎮，晚點再來幫忙', action: () => {} }
@@ -322,7 +310,7 @@ export function createDanacQuestSystem(scene, pbr, walkHeight, onStateChanged) {
         return {
           speaker: '塔莉亞・冷鋼 // 磨坊街風力鼓風爐',
           text: flags.q3_clue
-            ? '「索倫說銅管被強風吹進剪風峽谷南側岩縫了？拜託你快幫我找回來，就在蓄風哨站西南方發金光的地方！」'
+            ? '「索倫說銅管被強風捲進剪風峽谷谷底的裂隙了？拜託你幫我找回來，谷口就在蓄風哨站後面！」'
             : '「裝著第 58 層『鏡水』鍛造拓片的銅管被剪風鷹撞飛進西郊峽谷了！先去西郊蓄風哨站問問『索倫』今天的強風迴流點吧！」',
           choices: [{ label: '我這就去幫你找回來', action: () => {} }]
         };
@@ -358,7 +346,7 @@ export function createDanacQuestSystem(scene, pbr, walkHeight, onStateChanged) {
 
       let text = '「風從西邊來，味兒不對——看到頭頂那支測風鳶了嗎？只要它劇烈甩尾，就代表剪風峽谷陣風超過每秒 12 公尺。要進谷挖礦或尋物，記得壓低重心。」';
       if (flags.q3_clue && !flags.q3_has_tube && !flags.flag_f059_mirrorwater_rubbing_recovered) {
-        text = '「照今天 WSW 的迴流角算，那支銅管一定卡在我西南方 18 公尺的剪風峽谷岩縫裡（發著金光很好認），快去撿吧！」';
+        text = '「照今天 WSW 的迴流角算，那支銅管一定卡在谷底的黑曜風巢裂隙。谷口就在哨站後面；進去是逆風，風停才走。」';
       }
       return { speaker: '索倫・風鳶 // 西郊蓄風哨站', text, choices };
     }
@@ -379,13 +367,6 @@ export function createDanacQuestSystem(scene, pbr, walkHeight, onStateChanged) {
         speaker: '剪風峽谷・高純度黑曜晶石礦脈',
         text: '你在強勁陣風中穩住下盤，敲下三塊切面冷冽、泛著淡藍微光的「風蝕黑曜晶石」。這正是重鑄三號風車冷鋼軸承所需的頂級 Act VI 礦材！',
         choices: [{ label: '收進道具欄，帶回磨坊街交給安迪', accent: 'gold', action: () => setFlag('q1_has_ore', true) }]
-      };
-    }
-    if (targetId === 'prop_tube') {
-      return {
-        speaker: '剪風峽谷岩縫・鏡水拓片銅管',
-        text: '你從黑曜岩縫中拾起這支沾滿礦粉的黃銅卷軸管——裡面完好收著第 58 層「無名試作刃・鏡水」的劍脊銘文拓片。趕緊帶回磨坊街鼓風鍛爐交給塔莉亞吧！',
-        choices: [{ label: '收好銅管，返回鍛爐找塔莉亞', accent: 'gold', action: () => setFlag('q3_has_tube', true) }]
       };
     }
     if (targetId === 'elm') {
@@ -441,9 +422,6 @@ export function createDanacQuestSystem(scene, pbr, walkHeight, onStateChanged) {
     if (oreGroup.visible) {
       list.unshift({ id: 'prop_ore', pos: oreGroup.position.clone(), radius: 4.5, label: '採集「風蝕黑曜晶石」軸承礦材' });
     }
-    if (tubeGroup.visible) {
-      list.unshift({ id: 'prop_tube', pos: tubeGroup.position.clone(), radius: 4.5, label: '拾取遺落的「鏡水拓片銅管」' });
-    }
     return list;
   }
 
@@ -451,7 +429,7 @@ export function createDanacQuestSystem(scene, pbr, walkHeight, onStateChanged) {
     // Returns 'available' (gold !), 'turnin' (cyan ?), or 'idle' (green SAO diamond)
     if (npcId === 'andy') {
       if (flags.flag_f059_windmill_three_repaired) return 'idle';
-      if (flags.q1_has_ore) return 'turnin';
+      if (oreReady(flags)) return 'turnin';
       if (!flags.q1_accepted) return 'available';
     }
     if (npcId === 'klaus') {
@@ -474,10 +452,10 @@ export function createDanacQuestSystem(scene, pbr, walkHeight, onStateChanged) {
   function getQuestSummary() {
     const q1 = flags.flag_f059_windmill_three_repaired
       ? { title: '斷裂的主風軸', done: true, step: '已修復三號風車，鼓風恢復全速' }
-      : flags.q1_has_ore
+      : oreReady(flags)
       ? { title: '斷裂的主風軸', done: false, step: '帶黑曜晶石回磨坊街交給安迪' }
       : flags.q1_braked
-      ? { title: '斷裂的主風軸', done: false, step: '前往西郊剪風峽谷採集藍光黑曜晶石' }
+      ? { title: '斷裂的主風軸', done: false, step: `到西郊採集黑曜晶石（${oreCount(flags)}／${ORE_NEEDED}），剪風峽谷內或哨站旁都有` }
       : flags.q1_accepted
       ? { title: '斷裂的主風軸', done: false, step: '操作三號大風車基座的冷鋼制動桿' }
       : { title: '斷裂的主風軸', done: false, step: '未接取（找三號風車前的安迪）' };
@@ -495,7 +473,7 @@ export function createDanacQuestSystem(scene, pbr, walkHeight, onStateChanged) {
       : flags.q3_has_tube
       ? { title: '第 58 層的鍛造銘文', done: false, step: '帶銅管回鼓風鍛爐交給塔莉亞抉擇' }
       : flags.q3_clue
-      ? { title: '第 58 層的鍛造銘文', done: false, step: '在剪風峽谷西南岩縫拾取發光銅管' }
+      ? { title: '第 58 層的鍛造銘文', done: false, step: '從蓄風哨站後方進剪風峽谷，到谷底找銅管' }
       : flags.q3_accepted
       ? { title: '第 58 層的鍛造銘文', done: false, step: '前往蓄風哨站向索倫詢問風向迴流' }
       : { title: '第 58 層的鍛造銘文', done: false, step: '未接取（找鼓風鍛爐的塔莉亞）' };
@@ -520,10 +498,6 @@ export function createDanacQuestSystem(scene, pbr, walkHeight, onStateChanged) {
     }
     // Gentle bobbing & beacon spin for collectible props
     if (oreGroup.visible) oreBeacon.scale.setScalar(1 + Math.sin(t * 3.0) * 0.12);
-    if (tubeGroup.visible) {
-      tubeMesh.rotation.y = t * 1.2;
-      tubeRing.scale.setScalar(1 + Math.sin(t * 3.2) * 0.14);
-    }
     if (protoBladeGroup.visible) {
       protoBladeGroup.position.y = 1.38 + Math.sin(t * 2.2) * 0.04;
     }
