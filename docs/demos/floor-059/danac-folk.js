@@ -3,7 +3,8 @@
 import * as THREE from 'three';
 import { bakeCrowdModel, createTownCrowd, fit, hexToLinear, routeFrom } from '../../shared/town-life/index.js';
 import { getSmartGltfLoader } from '../../shared/models/rig-loader.js';
-import { STREETS } from './danac-city.js';
+import { planCity } from './danac-city.js';
+import { planWays } from './danac-ways.js';
 
 const BODIES = new URL('../floor-024/', import.meta.url);
 const body = (name, more) => ({ name, url: new URL(`${name}.glb`, BODIES).href, ...more });
@@ -48,28 +49,15 @@ function dress(kit, places) {
   return mesh;
 }
 
+const AREA = { x0: -80, x1: 130, z0: -88, z1: 46 }, PLAZA = [[17, 6], [-15, 10], [-10, -15], [12, -17], [0, 40], [-72, 8]]; // where people linger besides the doors
 /** solid(x, z, pad): something stands there. height(x, z): the ground. */
 export function createDanacFolk({ scene, camera, solid, height, flags }) {
   const phone = matchMedia('(pointer: coarse)').matches;
-  // Streets cut where something stands in the middle of them (the gate, the fountain, a well), each piece a route of its own.
-  const routes = [];
-  const walkable = (x, y) => !solid(x, -y, 0.35);
-  const addRoute = (points, more = {}) => {
-    const route = routeFrom([], { points, ...more });
-    fit(route, walkable, 2.6);
-    if (route.length > 9) routes.push(route);
-  };
-  for (const { id, a, b, w } of STREETS) {
-    const length = Math.hypot(b[0] - a[0], b[1] - a[1]), at = (s) => [a[0] + (b[0] - a[0]) * s / length, -(a[1] + (b[1] - a[1]) * s / length)];
-    let from = null;
-    for (let s = 1; s <= length; s += 0.5) {
-      const ok = s < length - 1.5 && !solid(at(s)[0], -at(s)[1], 0.8);
-      if (ok && from === null) from = s;
-      if (!ok && from !== null) { addRoute([at(from), at(s - 0.5)], { id: `${id}-${from}`, dense: w < 7, weight: (s - from) * (w > 7 ? 1.4 : 0.8) }); from = null; }
-    }
-  }
-  const ring = (r, n = 20) => Array.from({ length: n }, (_, i) => [Math.cos(i / n * Math.PI * 2) * r, Math.sin(i / n * Math.PI * 2) * r]);
-  addRoute(ring(20), { id: 'plaza', loop: true, weight: 150 });
+  // From door to door (danac-ways.js). fit() gives a whole route the width of its narrowest spot, so the ways themselves keep clear of things.
+  const city = planCity(), front = (h, out) => [h.x + Math.sin(h.rot) * (h.d / 2 + out), h.z + Math.cos(h.rot) * (h.d / 2 + out)];
+  const doors = [...city.houses.map((h) => front(h, 1.4)), ...city.props.filter((q) => q.kind !== 'cart').map((q) => front(q, 1.3))];
+  const ways = planWays({ area: AREA, solid, doors, hubs: PLAZA, open: (x, z) => Math.hypot(x, z) < 27 || city.onPaving(x, z), count: phone ? 24 : 42 });
+  const routes = ways.map((way, i) => { const route = routeFrom([], { id: `way-${i}`, loop: true, points: way.map(([x, z]) => [x, -z]) }); fit(route, (x, y) => !solid(x, -y, 0.35), 1.8); return route; });
 
   const frustum = new THREE.Frustum(), view = new THREE.Matrix4(), ball = new THREE.Sphere(new THREE.Vector3(), 1.3), dir = new THREE.Vector3();
   const crowd = createTownCrowd({
