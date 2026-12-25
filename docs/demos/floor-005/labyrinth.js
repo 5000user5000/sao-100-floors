@@ -4064,7 +4064,7 @@ export async function startLabyrinth() {
   // summons on segment loss. Death respawns at the maze entry chamber with
   // the boss reset and at least half the inhibitor stock kept.
   const PLAYER_MAX_HP = 100;
-  const SPORE_DOT_PER_SEC = 6;
+  const SPORE_DOT_PER_SEC = 5;
   const SLAM_DAMAGE = 30;
   const MINION_DAMAGE = 8;
   const MINION_CAP = 4;
@@ -4129,31 +4129,33 @@ export async function startLabyrinth() {
       deathFadeEl.style.opacity = '1';
     }
     showHint('攻略失敗……視野被孢子吞沒。', 2600);
+    // Apply the reset synchronously (only the fade is timed) so a reload or
+    // tab close inside the fade window cannot resurrect a half-reset fight.
+    const count = getInhibitorCount();
+    const keep = Math.ceil(count / 2);
+    if (keep < count) {
+      inventory.set(INHIBITOR_ITEM_NAME, keep);
+      saveInventory(inventory);
+      renderInventoryHud();
+    }
+    boss.hp = BOSS_MAX_HP;
+    boss.state = 'inactive';
+    boss.breathTime = 0;
+    boss.breathPush = 0;
+    saveBossState(boss);
+    clearAllMinions();
+    resetBossAttacks();
+    playerCombat.hp = PLAYER_MAX_HP;
+    playerCombat.contaminated = 0;
+    playerCombat.inCloud = false;
+    playerCombat.slowUntil = 0;
+    jump.reset();
+    Object.assign(player, SPAWN);
+    lastZoneKey = zoneAt(player.x, player.z);
+    switchZoneBgm('plains');
+    syncBossUi(true);
+    syncPlayerHpUi(true);
     setTimeout(() => {
-      const count = getInhibitorCount();
-      const keep = Math.ceil(count / 2);
-      if (keep < count) {
-        inventory.set(INHIBITOR_ITEM_NAME, keep);
-        saveInventory(inventory);
-        renderInventoryHud();
-      }
-      boss.hp = BOSS_MAX_HP;
-      boss.state = 'inactive';
-      boss.breathTime = 0;
-      boss.breathPush = 0;
-      saveBossState(boss);
-      clearAllMinions();
-      resetBossAttacks();
-      playerCombat.hp = PLAYER_MAX_HP;
-      playerCombat.contaminated = 0;
-      playerCombat.inCloud = false;
-      playerCombat.slowUntil = 0;
-      jump.reset();
-      Object.assign(player, SPAWN);
-      lastZoneKey = zoneAt(player.x, player.z);
-      switchZoneBgm('plains');
-      syncBossUi(true);
-      syncPlayerHpUi(true);
       if (deathFadeEl) deathFadeEl.style.opacity = '0';
       playerCombat.dead = false;
       showHint(`在迷宮入口層醒來。菌母已恢復全盛；培養抑制劑保留 ${keep} 瓶，整備後可再次挑戰。`, 5600);
@@ -4425,7 +4427,7 @@ export async function startLabyrinth() {
   }
 
   function updateMinions(dt) {
-    const speed = bossSegRemaining(boss.hp) <= 1 ? 1.35 : 1.15;
+    const speed = bossSegRemaining(boss.hp) <= 1 ? 1.25 : 1.05;
     for (let i = minions.length - 1; i >= 0; i--) {
       const m = minions[i];
       const dx = player.x - m.x;
@@ -5042,6 +5044,7 @@ export async function startLabyrinth() {
         spray: spray.phase,
         slam: slam.phase,
         minions: minions.length,
+        minionPos: minions.map((m) => ({ x: Math.round(m.x * 10) / 10, z: Math.round(m.z * 10) / 10 })),
         contaminated: playerCombat.contaminated > 0,
         slowed: elapsed < playerCombat.slowUntil,
       };
