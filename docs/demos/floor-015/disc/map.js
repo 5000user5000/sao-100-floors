@@ -50,6 +50,7 @@ function targets({ disc, landmarks, canWarp }) {
     ...outer.map((p) => ({
       ...p,
       name: en ? (OUTER_PLACE_NAMES_EN[p.id] || p.name) : p.name,
+      short: en ? OUTER_SHORT_EN[p.id] : undefined,
       note: en ? (OUTER_PLACE_NOTES_EN[p.id] || p.note) : p.note,
       lm: `disc_${p.id}`,
       open: ready,
@@ -74,10 +75,20 @@ function targets({ disc, landmarks, canWarp }) {
     }))
   ];
 }
+/** 英文全名太長，圖上用短名；選取後的說明與提示仍是全名 */
+const OUTER_SHORT_EN = {
+  market: 'Wharf Market', plaza: 'Fountain Square', saltworks: 'Terraced Saltworks', cave: 'Amber Salt Cavern',
+  whitefold: 'Whitefold', charcoal: 'Charcoal Camp', shepherd: 'Shepherd’s Hut', ropewalk: 'Ropewalk', apiary: 'Apiary',
+  barrow: 'Settlers’ Barrow', pineshrine: 'Pine Shrine', cliffwalk: 'Cliff Trailhead', vanguard: 'Vanguard Camp', eastfold: 'Eastcliff Pasture',
+  tidegauge: 'Tide Gauge', westlookout: 'West Cable Tower', southfarm: 'Southcliff Farm', cloudfarm: 'Cloudfoot Farm', saltersrow: 'Salters’ Row',
+  rimfold: 'Rimfold', windgap: 'Windgap Mill', cragshrine: 'Crag Shrine', eastrim: 'East Lookout', bellstones: 'Bell Stones', oldsluice: 'Old Sluice',
+  saltinn: 'Salt-Road Inn', labferry: 'Lab Ferry', lakewatch: 'Lake Watch', northpass: 'North Pass', saltmine: 'Salt Mine', ambermine: 'Amber Pit',
+  ebbchapel: 'Ebbtide Chapel', tidegraves: 'Tide Graveyard', terracefarm: 'Terrace Farm', southgate: 'South Seagate', selight: 'SE Lighthouse'
+};
 const pin = ({ p, dx, dy, an, s }, far, pick) => {
   const r = p.core ? 4.4 : p.scene ? 5 : 3.8, name = far || p.short || p.name, fill = p.core ? '#7ceeff' : TYPE_COLOR[p.type] || '#d6a85a', ink = p.core ? '#d4f8ff' : p.scene ? '#ffe3a6' : '#f4f6f2';
   const prio = p.scene ? 2 : (far || p.id === 'plaza') ? 2 : p.core ? 1 : 0;
-  return `<g class="f15-pin${p.open ? '' : ' locked'}${pick ? ' picked' : ''}" data-x="${X(p.cx).toFixed(3)}" data-y="${X(p.cz).toFixed(3)}" data-id="${esc(p.id)}" data-prio="${prio}" data-fs="${s}" data-action="mappin-${esc(p.lm)}" data-lm="${esc(p.lm)}" tabindex="0" role="button" aria-pressed="${pick}" aria-label="${esc(say(`選擇${name}`, `Select ${name}`))}"><title>${esc(p.name)}</title><circle r="13" fill="transparent"/><circle class="dot" r="${r}" fill="${fill}"/><text x="${dx.toFixed(1)}" y="${dy.toFixed(1)}" text-anchor="${an}" style="font-size:${s}px;font-weight:${p.scene || p.core ? 700 : 600};fill:${ink}">${esc(name)}${p.open || !p.core ? '' : ' 🔒'}</text></g>`;
+  return `<g class="f15-pin${p.open ? '' : ' locked'}${pick ? ' picked' : ''}" data-x="${X(p.cx).toFixed(3)}" data-y="${X(p.cz).toFixed(3)}" data-id="${esc(p.id)}" data-prio="${prio}" data-fs="${s}" data-action="mappin-${esc(p.lm)}" data-lm="${esc(p.lm)}" tabindex="0" role="button" aria-pressed="${pick}" aria-label="${esc(say(`選擇${name}`, `Select ${name}`))}"><title>${esc(p.name)}</title><path class="lead"/><circle r="13" fill="transparent"/><circle class="dot" r="${r}" fill="${fill}"/><text x="${dx.toFixed(1)}" y="${dy.toFixed(1)}" text-anchor="${an}" style="font-size:${s}px;font-weight:${p.scene || p.core ? 700 : 600};fill:${ink}">${esc(name)}${p.open || !p.core ? '' : ' 🔒'}</text></g>`;
 };
 function card(t, waterY) {
   if (!t) return `<p>${say('點選圖上的地點，再按「傳送」。滾輪或 ＋－ 可縮放，拖曳可移動。', 'Select a pin on the map, then click Warp. Scroll or use +/- to zoom, drag to pan.')}</p>`;
@@ -143,6 +154,14 @@ export function bindMap(root, ctx) {
   document.fonts?.ready?.then?.(() => { if (svg.isConnected) paint(); });
 }
 
+/** 圖釘旁邊放不下時，往外找位置：八圈、每圈十六個方向 */
+const FAR_SPOTS = [18, 26, 36, 48, 60, 74, 90, 110].flatMap((d) => Array.from({ length: 16 }, (_, i) => {
+  const a = (i / 16) * Math.PI * 2, c = Math.cos(a);
+  return [c * d, Math.sin(a) * d, c > 0.3 ? 'start' : c < -0.3 ? 'end' : 'middle'];
+}));
+/** 引線沿途的小方格，讓其他地名避開 */
+const leadBoxes = (x, y, dx, dy) => Array.from({ length: 6 }, (_, i) => { const t = (i + 1.5) / 7.5; return [x + dx * t - 1, y + dy * t - 1, x + dx * t + 1, y + dy * t + 1]; });
+
 /** 實際量測文字寬度並依優先級排布地名，確保在任何縮放與視窗下均不重疊；放不下的先隱藏、放大或停留時顯示 */
 function layoutLabels(svg, c, near) {
   if (!svg.clientWidth || !svg.clientHeight) return;
@@ -182,10 +201,12 @@ function layoutLabels(svg, c, near) {
   }
 
   // Reserve pin dot circles first so labels never cover another pin's dot
-  const boxes = [];
-  const pad = 2.5;
+  const boxes = [], names = [];
+  const pad = 0.75; // both boxes carry it, so names stay at least 1.5 px apart
   const overlaps = (b) => boxes.some((q) => b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1]);
-  for (const it of pins) boxes.push([it.x - 5.5, it.y - 5.5, it.x + 5.5, it.y + 5.5]);
+  for (const it of pins) boxes.push([it.x - 5.5, it.y - 5.5, it.x + 5.5, it.y + 5.5, it.prio]);
+  // The main port, the major sites, the hero's place and quest targets must always be named: they may cover a minor dot
+  const coversMajor = (b) => boxes.some((q) => !(q[4] < 10) && b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1]);
 
   pins.sort((a, b) => b.prio - a.prio);
 
@@ -193,11 +214,11 @@ function layoutLabels(svg, c, near) {
   const placedItems = [];
   for (const it of pins) {
     it.g.classList.remove('lbl-hide');
-    let tw = 0, th = it.fs + 3.5;
+    let tw = 0, th = it.fs + 3.5, rise = it.fs * 0.88 + 1.5; // rise: from the baseline to the top, taller with the lock sign
     try {
       const bb = it.tx.getBBox();
       tw = bb.width || it.tx.getComputedTextLength();
-      if (bb.height > 0) th = Math.max(th, bb.height + 2);
+      if (bb.height > 0) { th = bb.height + 1; rise = parseFloat(it.tx.getAttribute('y') || '0') - bb.y + 0.5; }
     } catch {
       try { tw = it.tx.getComputedTextLength(); } catch { tw = 0; }
     }
@@ -206,7 +227,7 @@ function layoutLabels(svg, c, near) {
       tw = txt.length * (isEn() ? it.fs * 0.62 : it.fs);
     }
     const w = tw + 4; // include 3px stroke halo
-    const h = th + 2;
+    const h = th;
     const s = it.fs;
     const candidates = [
       [8, s * 0.36, 'start'],
@@ -220,50 +241,49 @@ function layoutLabels(svg, c, near) {
       [12, s * 0.36, 'start'],
       [-12, s * 0.36, 'end'],
       [0, -13, 'middle'],
-      [0, s + 10, 'middle']
+      [0, s + 10, 'middle'],
+      ...(it.prio >= 10 ? FAR_SPOTS : FAR_SPOTS.slice(0, 96)).map(([dx, dy, an]) => [dx, dy + s * 0.36, an])
     ];
-    let placed = null;
-    for (const [dx, dy, an] of candidates) {
-      const l = an === 'start' ? it.x + dx - 2 : an === 'end' ? it.x + dx - w + 2 : it.x - w / 2;
-      const top = it.y + dy - s * 0.88 - 1.5;
-      const b = [l - pad, top - pad, l + w + pad, top + h + pad];
-      if (l < minX || l + w > maxX || top < minY || top + h > maxY) continue;
-      if (!overlaps(b)) { placed = [dx, dy, an, b]; break; }
-    }
+    const seek = (blocked) => {
+      for (const [dx, dy, an] of candidates) {
+        const l = an === 'start' ? it.x + dx - 2 : an === 'end' ? it.x + dx - w + 2 : it.x - w / 2 + (Math.abs(dx) > 1 ? dx : 0);
+        const top = it.y + dy - rise;
+        const b = [l - pad, top - pad, l + w + pad, top + h + pad];
+        if (l < minX || l + w > maxX || top < minY || top + h > maxY) continue;
+        if (blocked(b)) continue;
+        // A label that had to move away is tied to its pin by a thin line; the line may not run through other names
+        const lead = Math.hypot(dx, dy - s * 0.36) > 16 ? leadBoxes(it.x, it.y, dx, dy - s * 0.36) : [];
+        if (lead.some((q) => names.some((n) => q[0] < n[2] && q[2] > n[0] && q[1] < n[3] && q[3] > n[1]))) continue;
+        return [dx, dy, an, b, lead];
+      }
+      return null;
+    };
+    const placed = seek(overlaps) || (it.prio >= 10 ? seek(coversMajor) : null);
     if (placed) {
       it.tx.setAttribute('x', placed[0].toFixed(1));
       it.tx.setAttribute('y', placed[1].toFixed(1));
       it.tx.setAttribute('text-anchor', placed[2]);
-      boxes.push(placed[3]);
+      it.g.querySelector('.lead')?.setAttribute('d', placed[4].length ? `M0 0L${placed[0].toFixed(1)} ${(placed[1] - s * 0.36).toFixed(1)}` : '');
+      names.push(placed[3]);
+      boxes.push(placed[3], ...placed[4]);
       placedItems.push(it);
     } else {
       it.g.classList.add('lbl-hide');
+      it.g.querySelector('.lead')?.setAttribute('d', '');
     }
   }
 
   // Final screen-space getBoundingClientRect() guard so zero visible labels ever overlap
-  // (if a placed label still touches a higher-priority rect due to font metrics, try remaining offsets first)
+  // (the padding above normally settles this; only odd font metrics get here)
   const rects = [];
-  const hitsRect = (r) => rects.some((o) => r.left - 1 < o.right + 1 && r.right + 1 > o.left - 1 && r.top - 1 < o.bottom + 1 && r.bottom + 1 > o.top - 1);
+  const hitsRect = (r) => rects.some((o) => r.left < o.right && r.right > o.left && r.top < o.bottom && r.bottom > o.top);
   for (const it of placedItems) {
     let r = it.tx.getBoundingClientRect();
     if (!r.width || !r.height) continue;
     if (hitsRect(r)) {
-      const s = it.fs;
-      const alts = [
-        [-8, s * 0.36, 'end'], [8, s * 0.36, 'start'], [0, -8, 'middle'], [0, s + 5, 'middle'],
-        [-7, -6, 'end'], [7, -6, 'start'], [-7, s + 3, 'end'], [7, s + 3, 'start'],
-        [-12, s * 0.36, 'end'], [12, s * 0.36, 'start'], [0, -14, 'middle'], [0, s + 11, 'middle']
-      ];
-      let saved = false;
-      for (const [dx, dy, an] of alts) {
-        it.tx.setAttribute('x', dx.toFixed(1));
-        it.tx.setAttribute('y', dy.toFixed(1));
-        it.tx.setAttribute('text-anchor', an);
-        r = it.tx.getBoundingClientRect();
-        if (r.width && r.height && !hitsRect(r)) { saved = true; break; }
-      }
-      if (!saved) { it.g.classList.add('lbl-hide'); continue; }
+      it.g.classList.add('lbl-hide');
+      it.g.querySelector('.lead')?.setAttribute('d', '');
+      continue;
     }
     rects.push(r);
   }
