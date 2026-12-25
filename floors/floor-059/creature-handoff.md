@@ -71,7 +71,7 @@ human_reviewed: false
 ## 4. 斷風鐵翼・風脊調律者（Gale-Breaker Vane-Arbiter）
 
 - **來源**：`gale-knight.js` 的 `createGaleKnight`（`8f86209ffccd`，首次提交 `832df22f`），以程式產生網格與骨架，沒有外部模型。裝甲貼圖引用 `docs/demos/floor-001/textures/pbr/dark_iron_*.webp`。
-- **權利**：造型為本層原創，AI 協助製作；造型與輸出網格以 CC BY-SA 4.0 釋出，由層主 @andyy0216 於 2026-12-26 同意，程式碼依專案 LICENSE。貼圖不在此同意範圍，逐件來源與授權待核對。
+- **權利**：造型為本層原創，AI 協助製作；造型與輸出網格以 CC BY-SA 4.0 釋出，由層主 @andyy0216 於 2026-12-26 同意，程式碼依專案 LICENSE。貼圖不在此同意範圍：第 1 層的 [`CREDITS_CC0.json`](../../docs/demos/floor-001/textures/pbr/CREDITS_CC0.json) 登記為 Poly Haven `metal_plate`，CC0。
 - **空間**：設計身高 17.6，含頭頂風標 17.98；待機時含雙翼與雙劍寬 24.10、深 17.11。朝 +Z，支點在地面。腳部碰撞由 `gale-room.js` 處理。
 - **表現**：22,860 面、15 個蒙皮網格、7 種材質、29 個骨頭；同場 1 隻。
 
