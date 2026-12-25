@@ -1,20 +1,24 @@
 // ai_assisted: true · human_reviewed: false
 // Floor 015 Attack VFX orchestrator for Boss Arena (F1-F4, F6) and Open World (F5-F6).
-// Wraps S33 shared sword-trail (../../shared/sword-trail/sword-trail.js) without modifying shared/.
+// Wraps S33 shared sword-trail (../../shared/sword-trail/sword-trail.js) + pooled instanced VFX.
 
 import { createSwordTrail } from '../../shared/sword-trail/sword-trail.js';
 import {
   BOSS_TRAIL_COLORS,
   WEAPON_PROFILES,
   getBossMoveFx,
-  activeWindowIndex
+  activeWindowIndex,
+  computeBossHitPoint
 } from './attack-fx-config.js';
+import { createAttackFxParticles } from './attack-fx-particles.js';
 
 /**
  * Boss Arena attack VFX controller.
  * F1: S33 sword-trail for Kirito's slashes/thrusts & Asuna's pale-pink thrusts.
+ * F2: Carapace hit points (bossShellHeight), single-draw-call velocity-stretched sparks & salt chips,
+ *     3 unmistakable hit states (armored / exposed / break), and <=0.25s perfect parry clash.
  */
-export function createBossAttackFx({ THREE: T, scene, camera, quality = 'balanced' }) {
+export function createBossAttackFx({ THREE: T, scene, camera, quality = 'balanced', reducedMotion = false }) {
   let trail = createSwordTrail({
     THREE: T,
     scene,
@@ -23,12 +27,24 @@ export function createBossAttackFx({ THREE: T, scene, camera, quality = 'balance
     level: quality === 'fast' ? 'phone' : 'full'
   });
 
+  const particles = createAttackFxParticles({
+    THREE: T,
+    scene,
+    quality,
+    reducedMotion,
+    brightnessCap: 1.12
+  });
+
   // Reusable zero-GC scratch vectors
   const _base = new T.Vector3();
   const _tip = new T.Vector3();
+  const _prevTip = new T.Vector3();
+  const _bladeVel = new T.Vector3(1, 0, 0);
   const _dir = new T.Vector3();
   const _allyBase = new T.Vector3();
   const _allyTip = new T.Vector3();
+  const _hitPt = { x: 0, y: 0, z: 0, nx: 0, ny: 0.2, nz: 1 };
+  let _hasPrevTip = false;
 
   // Per-move tracking so ribbon windows end cleanly and thrusts fire once per window
   let _lastMoveRef = null;
@@ -44,6 +60,7 @@ export function createBossAttackFx({ THREE: T, scene, camera, quality = 'balance
     _lastMoveRef = null;
     _lastWinIdx = -1;
     _thrustFiredMask = 0;
+    _hasPrevTip = false;
   }
 
   function _readBladeWorld(playerRig) {
@@ -51,11 +68,18 @@ export function createBossAttackFx({ THREE: T, scene, camera, quality = 'balance
     playerRig.root?.updateMatrixWorld(true);
     playerRig.bladeBase.getWorldPosition(_base);
     playerRig.bladeTip.getWorldPosition(_tip);
+    if (_hasPrevTip) {
+      _bladeVel.subVectors(_tip, _prevTip);
+      if (_bladeVel.lengthSq() > 1e-6) _bladeVel.normalize();
+    }
+    _prevTip.copy(_tip);
+    _hasPrevTip = true;
     return _base.distanceToSquared(_tip) > 1e-4;
   }
 
   return {
     get swordTrail() { return trail; },
+    get particles() { return particles; },
 
     /** Called every frame AFTER playerAvatar.update / playerGlbRig.updatePose so trails never lag 1 frame. */
     samplePlayer(player, weaponKey, playerRig) {
@@ -108,7 +132,6 @@ export function createBossAttackFx({ THREE: T, scene, camera, quality = 'balance
           const look = (isFinal && fx.finalLook) ? fx.finalLook : (fx.look || 'rapier');
           const heavy = fx.mode === 'riposte' || (isFinal && (kind === 'skill' || kind === 'second' || fx.finisher));
           const beam = (isFinal && fx.finalBeam) ? fx.finalBeam : (fx.beam || 1.2);
-          // Anchor thrust cleanly along the extended rapier line from hand forward toward the target
           const fwdX = Math.sin(player.yaw || 0);
           const fwdZ = Math.cos(player.yaw || 0);
           const px = player.x ?? _base.x;
@@ -151,6 +174,172 @@ export function createBossAttackFx({ THREE: T, scene, camera, quality = 'balance
       _lastWinIdx = winIdx;
     },
 
+    /**
+     * F2: Hit feedback anchored on Crassus's carapace facing Kirito (using bossShellHeight).
+     * Clearly separates 3 states:
+     * 1) Armored salt shell (!saltBroken / armoredDeflect): white salt chips + sparse dull sparks, NO slash scar
+     * 2) Exposed body (saltBroken): weapon-colored razor slash scar + directional bright spark fan
+     * 3) Break / weakpoint (stagger / claw_stuck): longer double scar + crisp fast-fading thin ring + rich sparks
+     */
+    onBossHit({
+      player,
+      boss,
+      weaponKey = 'sword',
+      colorHex = 0x6ce8ff,
+      isSkill = false,
+      finisher = false,
+      armoredDeflect = false,
+      saltBroken = false,
+      isBreak = false
+    }) {
+      const hit = computeBossHitPoint(player, boss, _hitPt);
+      const wp = WEAPON_PROFILES[weaponKey] || WEAPON_PROFILES.sword;
+
+      // Blade travel tangent for directional spark fan (falls back to perpendicular of attack vector)
+      const yaw = player?.yaw ?? 0;
+      const sideX = Math.cos(yaw), sideZ = -Math.sin(yaw);
+      const tx = _hasPrevTip ? _bladeVel.x : sideX;
+      const ty = _hasPrevTip ? _bladeVel.y : 0.15;
+      const tz = _hasPrevTip ? _bladeVel.z : sideZ;
+      const scarAngle = Math.atan2(ty, tx * sideX + tz * sideZ) + (Math.random() - 0.5) * 0.25;
+
+      // Combine outward shell normal + strong lateral blade sweep so sparks fan cleanly across the screen
+      const fanX = hit.nx * 0.52 + tx * 0.82;
+      const fanY = hit.ny * 0.58 + Math.max(0.14, ty * 0.45);
+      const fanZ = hit.nz * 0.52 + tz * 0.82;
+
+      if (isBreak) {
+        // 3) Weakpoint / Break hit: longer double scar + fast-dissipating thin shock halo + intense directional sparks
+        particles.spawnImpact({
+          x: hit.x, y: hit.y, z: hit.z,
+          kind: 1,
+          colorHex: weaponKey === 'hammer' ? 0xffd27a : colorHex,
+          scale: finisher ? 2.65 : 2.15,
+          angle: scarAngle,
+          life: 0.26,
+          intensity: 1.05
+        });
+        particles.spawnDirectionalSparks({
+          x: hit.x, y: hit.y, z: hit.z,
+          dx: fanX, dy: fanY, dz: fanZ,
+          tx, ty, tz,
+          colorHex: weaponKey === 'hammer' ? 0xffd27a : colorHex,
+          count: finisher ? 40 : 28,
+          speed: wp.sparkSpeed * 1.28,
+          spread: wp.sparkSpread * 1.05,
+          width: weaponKey === 'rapier' ? 0.028 : 0.044,
+          lenMul: weaponKey === 'rapier' ? 0.075 : 0.068
+        });
+        if (weaponKey === 'hammer') {
+          particles.spawnChips({
+            x: hit.x, y: hit.y, z: hit.z,
+            nx: hit.nx, ny: 0.45, nz: hit.nz,
+            colorHex: 0xe6dfd0,
+            count: 16,
+            speed: 7.4,
+            size: 0.098
+          });
+        }
+        return;
+      }
+
+      if (armoredDeflect || !saltBroken) {
+        // 1) Hit on Salt Armor: matte white salt chips bouncing off, sparse dull sparks, NO slash scar!
+        particles.spawnChips({
+          x: hit.x, y: hit.y, z: hit.z,
+          nx: hit.nx, ny: 0.48, nz: hit.nz,
+          colorHex: 0xeee9df,
+          count: isSkill || weaponKey === 'hammer' ? 24 : 15,
+          speed: weaponKey === 'hammer' ? 7.6 : 5.8,
+          size: weaponKey === 'hammer' ? 0.105 : 0.078,
+          spread: 0.78
+        });
+        particles.spawnDirectionalSparks({
+          x: hit.x, y: hit.y, z: hit.z,
+          dx: fanX, dy: fanY, dz: fanZ,
+          tx, ty, tz,
+          colorHex: 0xe8d9be,
+          count: isSkill ? 10 : 6,
+          speed: 6.4,
+          spread: 0.55,
+          width: 0.028,
+          lenMul: 0.046,
+          lifeMin: 0.14,
+          lifeMax: 0.26
+        });
+        return;
+      }
+
+      // 2) Hit on Exposed body: weapon-colored razor slash scar + directional bright sparks
+      particles.spawnImpact({
+        x: hit.x, y: hit.y, z: hit.z,
+        kind: 0,
+        colorHex: isSkill ? colorHex : wp.sparkHex,
+        scale: finisher ? 2.15 : (isSkill ? 1.85 : 1.48),
+        angle: scarAngle,
+        life: finisher ? 0.23 : 0.18,
+        intensity: 0.98
+      });
+      particles.spawnDirectionalSparks({
+        x: hit.x, y: hit.y, z: hit.z,
+        dx: fanX, dy: fanY, dz: fanZ,
+        tx, ty, tz,
+        colorHex: isSkill ? colorHex : wp.sparkHex,
+        count: finisher ? 34 : (isSkill ? 28 : 20),
+        speed: wp.sparkSpeed * (isSkill ? 1.18 : 1.02),
+        spread: wp.sparkSpread,
+        width: weaponKey === 'rapier' ? 0.028 : 0.042,
+        lenMul: weaponKey === 'rapier' ? 0.072 : 0.066
+      });
+      if (weaponKey === 'hammer') {
+        particles.spawnChips({
+          x: hit.x, y: hit.y, z: hit.z,
+          nx: hit.nx, ny: 0.4, nz: hit.nz,
+          colorHex: 0xd9d2c2,
+          count: 10,
+          speed: 6.2,
+          size: 0.082
+        });
+      }
+    },
+
+    /** F2: Perfect Parry clash right at weapon contact point, cleanly finished within 0.24s. */
+    onPerfectParry(player, boss, playerRig) {
+      const yaw = player?.yaw ?? 0;
+      let cx = (player?.x ?? 0) + Math.sin(yaw) * 0.95;
+      let cy = (player?.y ?? 0) + 1.32;
+      let cz = (player?.z ?? 0) + Math.cos(yaw) * 0.95;
+      if (playerRig?.bladeTip) {
+        playerRig.root?.updateMatrixWorld(true);
+        playerRig.bladeTip.getWorldPosition(_tip);
+        cx = _tip.x; cy = Math.max(cy - 0.15, _tip.y); cz = _tip.z;
+      }
+      particles.spawnImpact({
+        x: cx, y: cy, z: cz,
+        kind: 2,
+        colorHex: 0xffe49e,
+        scale: 2.35,
+        angle: 0.18,
+        life: 0.22,
+        intensity: 1.05
+      });
+      const dx = (boss?.x ?? cx) - cx;
+      const dz = (boss?.z ?? cz) - cz;
+      particles.spawnDirectionalSparks({
+        x: cx, y: cy, z: cz,
+        dx: -dx * 0.25, dy: 0.55, dz: -dz * 0.25,
+        tx: -dz, ty: 0.2, tz: dx,
+        colorHex: 0xffe9a8,
+        count: 34,
+        speed: 11.2,
+        spread: 1.15,
+        width: 0.030,
+        lenMul: 0.056,
+        lifeMin: 0.12,
+        lifeMax: 0.24
+      });
+    },
+
     /** Subtle pale-pink linear thrust for Asuna (thinner & dimmer than Kirito). */
     triggerAllyThrust(ally, boss, allyRig) {
       const yaw = ally?.yaw ?? 0;
@@ -169,12 +358,35 @@ export function createBossAttackFx({ THREE: T, scene, camera, quality = 'balance
         _allyBase.set(ax + fwdX * 0.35, ay, az + fwdZ * 0.35);
         _allyTip.set(ax + fwdX * 1.35, ay + 0.08, az + fwdZ * 1.35);
       }
-      // Dimmer, thinner pale-pink thrust ('asuna' preset, heavy=false, shorter beam 0.72)
       trail.thrust(_allyBase, _allyTip, 'asuna', false, 0.72);
+    },
+
+    /** Asuna's hit sparks land on Crassus's shell facing Asuna, not at the Boss's center. */
+    onAllyHit(ally, boss) {
+      const hit = computeBossHitPoint(ally, boss, _hitPt);
+      particles.spawnDirectionalSparks({
+        x: hit.x, y: hit.y, z: hit.z,
+        dx: hit.nx, dy: 0.35, dz: hit.nz,
+        tx: -hit.nz, ty: 0.1, tz: hit.nx,
+        colorHex: 0xe69eb5,
+        count: 10,
+        speed: 6.4,
+        spread: 0.42,
+        width: 0.020,
+        lenMul: 0.044,
+        lifeMin: 0.14,
+        lifeMax: 0.26
+      });
+    },
+
+    /** Compatible spark spawner replacing game.js's old 110-mesh `_spawnSparks`. */
+    spawnSparks(x, y, z, colorHex, count = 24, speed = 7.5) {
+      particles.spawnLegacySparks(x, y, z, colorHex, count, speed);
     },
 
     /** Rebuild S33 trail if quality changes between fast ('phone') and balanced/cinema ('full'). */
     setQuality(mode) {
+      particles.setQuality(mode);
       const nextLevel = mode === 'fast' ? 'phone' : 'full';
       const curLevel = trail.drawCalls <= 2 ? 'phone' : 'full';
       if (nextLevel !== curLevel) {
@@ -190,18 +402,25 @@ export function createBossAttackFx({ THREE: T, scene, camera, quality = 'balance
       }
     },
 
-    update(dt, cam = camera) {
+    setReducedMotion(flag) {
+      particles.setReducedMotion(flag);
+    },
+
+    update(dt, cam = camera, floorY = 0) {
       trail.update(dt, cam);
+      particles.update(dt, cam, floorY);
     },
 
     clear() {
       _resetMoveTracker();
       trail.clear();
+      particles.clear();
     },
 
     dispose() {
       _resetMoveTracker();
       trail.dispose();
+      particles.dispose();
     }
   };
 }

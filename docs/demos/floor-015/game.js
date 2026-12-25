@@ -2273,27 +2273,7 @@ export class Floor015BossGame {
    * VFX SPAWNERS (SHARED GEOMETRY & MATERIAL POOLS — ZERO LEAKS!)
    * ========================================================= */
   _spawnSparks(x, y, z, colorHex, count = 28, speed = 7.5) {
-    let mat = this._sparkMats.get(colorHex);
-    if (!mat) {
-      mat = new THREE.MeshBasicMaterial({ color: colorHex });
-      this._sparkMats.set(colorHex, mat);
-    }
-    const scale = this.qualityMode === 'fast' ? 0.35 : (this.qualityMode === 'balanced' ? 0.6 : 0.85);
-    const capped = Math.min(Math.max(8, Math.round(count * scale)), Math.max(0, 110 - this.sparks.length));
-    for (let i = 0; i < capped; i++) {
-      const m = new THREE.Mesh(this._sparkGeo, mat);
-      m.position.set(x, y, z);
-      const a = Math.random() * Math.PI * 2;
-      const spd = speed * (0.35 + Math.random() * 0.85);
-      this.scene.add(m);
-      this.sparks.push({
-        mesh: m,
-        vx: Math.cos(a) * spd,
-        vy: 2.2 + Math.random() * 5.8,
-        vz: Math.sin(a) * spd,
-        life: 0.35 + Math.random() * 0.45
-      });
-    }
+    this.attackFx?.spawnSparks(x, y, z, colorHex, count, speed);
   }
 
   _spawnShockwave(x, y, z, colorHex = 0x7de8ff, maxR = 10.5, dmg = 165) {
@@ -2524,14 +2504,17 @@ export class Floor015BossGame {
     const dmg = Math.round(amount * mult);
     this.boss.hp = Math.max(0, this.boss.hp - dmg);
     this.audio.playHit(isSkill || style === 'break', armoredDeflect);
-    this._spawnSparks(
-      this.boss.x,
-      this.boss.y + 2.4,
-      this.boss.z,
-      armoredDeflect ? 0xe6e1d7 : (isSkill ? spec.trailHex : 0xffd57a),
-      isSkill ? 42 : 20,
-      8.5
-    );
+    this.attackFx?.onBossHit({
+      player: this.player,
+      boss: this.boss,
+      weaponKey: this.weaponKey,
+      colorHex: spec.trailHex,
+      isSkill,
+      finisher,
+      armoredDeflect,
+      saltBroken: this.boss.saltBroken,
+      isBreak: style === 'break'
+    });
     this.hitstopTimer = this.feel.land({ heavy: finisher, crit: finisher && style === 'break' });
     this.bossMotion?.hit(this.player.x, this.player.z, finisher ? 2.6 : 1);
 
@@ -2635,7 +2618,7 @@ export class Floor015BossGame {
       this.boss.state = 'stagger';
       this.boss.timer = 2.2;
       this.audio.playParryClang();
-      this._spawnSparks(this.player.x, this.player.y + 1.35, this.player.z, 0xfff5cc, 100, 12.0);
+      this.attackFx?.onPerfectParry(this.player, this.boss, this.playerRig);
       this.hud.showCallout(this._say('PERFECT PARRY — 彈反破防 ×1.75', 'PERFECT PARRY — Guard broken ×1.75'), '#fde68a');
       return false;
     }
@@ -2982,7 +2965,7 @@ export class Floor015BossGame {
       if (this.player.action === 'held') this.player.struggle += 2;
       this.allyRig.armPivot.rotation.set(-0.9, 0.2, 0);
       this.attackFx?.triggerAllyThrust(a, this.boss, this.allyRig);
-      this._spawnSparks(this.boss.x, this.boss.y + 2.2, this.boss.z, 0xffb8cc, 14, 5.5);
+      this.attackFx?.onAllyHit(a, this.boss);
       const allyDmg = this.boss.state === 'claw_stuck' ? 92 : (a.aggroTimer > 0 ? 64 : 36);
       this.boss.hp = Math.max(1, this.boss.hp - allyDmg);
       const pt = this._projectToScreen(this.boss.x - 0.5, this.boss.y + 3.0, this.boss.z);
@@ -3565,7 +3548,7 @@ export class Floor015BossGame {
         this.shatterShards.splice(i, 1);
       }
     }
-    this.attackFx?.update(dt, this.camera);
+    this.attackFx?.update(dt, this.camera, this.waterLevel);
   }
 
   _updateCamera(dt, t) {
