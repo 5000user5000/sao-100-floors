@@ -8,17 +8,21 @@ const KEYS = ['endgame', 'reverie', 'sakura', 'demise'],
 export function createArtsTitle({ t, flash }) {
   const box = document.createElement('div');
   box.id = 'art';
-  box.innerHTML = '<i></i><img alt=""><div><b></b><span></span></div>';
+  box.innerHTML = '<i></i><div><b></b><span></span></div>';
   document.body.append(box);
-  const [veil, img, combo] = box.children,
+  const [veil, combo] = box.children,
     [num, word] = combo.children,
-    // 先解碼好，第一次出招才不會卡一下
+    // 四張圖一直留在頁面上，只換哪一張看得到。出招時才換網址的話，手機會重新跟伺服器要一次，網路慢時字就晚出來（第 13 場的連線紀錄）
     pics = Object.fromEntries(
       KEYS.map(k => {
         const p = new Image();
         p.src = new URL(`../textures/arts/title-${k}.webp`, import.meta.url).href;
+        p.alt = '';
+        p.hidden = true;
+        // 先解碼好，第一次出招才不會卡一下
         p.decode?.().catch(() => {});
-        return [k, p.src];
+        box.insertBefore(p, combo);
+        return [k, p];
       }),
     );
   let playing = [],
@@ -38,7 +42,8 @@ export function createArtsTitle({ t, flash }) {
       stop();
       box.className = 'on ' + k;
       box.lang = 'zh-Hant';
-      img.src = pics[k];
+      for (const q of KEYS) pics[q].hidden = q !== k;
+      const img = pics[k];
       img.alt = t('move.' + k);
       num.textContent = '';
       word.textContent = '';

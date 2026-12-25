@@ -115,6 +115,7 @@ export function withStones(stage, zone) {
         'float r = length(vP); outgoingLight *= exp(-r * r * 2.2) * smoothstep(1.6, .9, r);\n#include <opaque_fragment>',
       );
   };
+  pool.customProgramCacheKey = () => 'waystone-pool';
   const disc = new THREE.CircleGeometry(1.6, 24).rotateX(-PI / 2);
   list.forEach((s, i) => {
     const m = new THREE.Mesh(rock(i + zone.length), s.lit ? on : off),

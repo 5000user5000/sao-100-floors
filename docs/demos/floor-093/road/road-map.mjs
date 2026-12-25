@@ -1,6 +1,6 @@
 // 櫻並木道的平面：路、暖管漏熱處、裂谷、沒有樹的地方。座標同場景：東 +x、北 -z。
 // 沒有依賴 three，場景（avenue.mjs）、平面圖（world/scene/floor-plan.mjs）與 Node 測試都讀這一份。
-import { clamp } from '../core/math.mjs';
+import { clamp, smooth } from '../core/math.mjs';
 
 export const ROAD = { from: 120, to: -444, half: 3.5, side: 9 }; // 可走範圍左右各 side
 export const LEAKS = [88, 30, -26, -92, -150, -214, -270, -334, -392]; // 暖管漏熱的位置：附近的花開得較盛
@@ -16,4 +16,6 @@ export const CLEARINGS = [
 export const FORECOURT = [-392, -446];
 export const open = z => [...CLEARINGS, FORECOURT].some(([a, b]) => z < a && z > b),
   gap = z => z < GORGE.from && z > GORGE.to;
+// 越往北越冷，花上結著霜：從第 5 具空甲附近開始，到庭門前全白。樹上的花與空中的花瓣用同一份
+export const frostAt = z => smooth((-250 - z) / 140);
 export const along = z => clamp((ROAD.from - z) / (ROAD.from - ROAD.to)); // 0 在城門，1 在庭門

@@ -61,6 +61,7 @@ export async function main({ touch = null, login = { on: false, done: Promise.re
     apply: k => {
       renderer.setPixelRatio(sharp() * k);
       ctx.res = Math.min(ctx.res, k);
+      ctx.scaled?.(k);
     },
   });
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -372,7 +373,8 @@ export async function main({ touch = null, login = { on: false, done: Promise.re
     prepare: s => supplies(s.zone),
     // 畫面全黑時換過去。落在還沒讓路的空甲北邊，就當作它已經讓路
     move: async s => {
-      for (const i of skips(s.id, world.yielded)) {
+      const passed = skips(s.id, world.yielded);
+      for (const i of passed) {
         world.yielded.add(i);
         world.skipped.add(i);
       }
@@ -387,6 +389,11 @@ export async function main({ touch = null, login = { on: false, done: Promise.re
         zone.arc.shower(p.x, zone.height(p.x, p.z) + 2, p.z, 26);
         ctx.hud.say(t(s.name), '', 2.2);
       } catch (e) {
+        // 沒過去就不算跳過：建場景時要先知道誰讓路了，所以先記、失敗再收回
+        for (const i of passed) {
+          world.yielded.delete(i);
+          world.skipped.delete(i);
+        }
         broken(e);
       }
     },
@@ -427,6 +434,8 @@ export async function main({ touch = null, login = { on: false, done: Promise.re
   };
   const menuOpen = () => settings.open || vows.open || title.open || atlas.open;
   const mute = () => {
+    // LINK START 播放中還看不到提示，按到 M 會不知不覺靜音
+    if (login.on) return;
     prefs.muted = !prefs.muted;
     apply('muted');
     ctx.hud.say(t(prefs.muted ? 'say.mute' : 'say.unmute'), '', 0.9);
@@ -473,12 +482,18 @@ export async function main({ touch = null, login = { on: false, done: Promise.re
     if (!calm()) return;
     if (plain || flash.calm || id !== 'castle') return travel('castle', 'gate');
     busy = true;
-    await title.enter();
-    ctx.spawn = 'gate';
-    zone.begin();
-    zone.arrive?.();
-    title.leave();
-    busy = false;
+    try {
+      await title.enter();
+      ctx.spawn = 'gate';
+      zone.begin();
+      zone.arrive?.();
+    } catch (e) {
+      broken(e);
+    } finally {
+      // 出錯也要讓光退掉、把操作還回來，不然整頁按什麼都沒反應
+      title.leave();
+      busy = false;
+    }
   };
   ctx.input = createInput({
     canvas: renderer.domElement, skills: CFG.skills,

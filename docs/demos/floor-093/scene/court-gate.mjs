@@ -203,7 +203,7 @@ export function buildGate({ z0, env, rnd, uT, uDim, bark, black, card, low = fal
     const half = new THREE.Shape();
     half.moveTo(s * -(R - 0.3), MID - R + 0.1);
     half.lineTo(s * -(R - 0.3), MID + R - 0.05);
-    half.absarc(s * -R, MID, R, s > 0 ? PI / 2 : PI / 2, s > 0 ? -PI / 2 : PI * 1.5, s > 0);
+    half.absarc(s * -R, MID, R, PI / 2, s > 0 ? -PI / 2 : PI * 1.5, s > 0);
     const back = put(
       new THREE.ShapeGeometry(half, 20),
       new THREE.MeshBasicMaterial({ color: '#2a1540', side: THREE.DoubleSide }),
@@ -228,7 +228,7 @@ export function buildGate({ z0, env, rnd, uT, uDim, bark, black, card, low = fal
     box(0.26, 0.7, 0.26, s * 3.6, 14.8, 0.1);
   }
   const right = [{ g: blade() }, ...hilt()];
-  for (const { g } of right) solid.push({ g: g.index ? g : g, m: at(-west * SWORD.x, 0, SWORD.z, 0, west * 0.16, west * 0.012) });
+  for (const { g } of right) solid.push({ g, m: at(-west * SWORD.x, 0, SWORD.z, 0, west * 0.16, west * 0.012) });
   put(merge(solid), black, 'gate-frame');
 
   /* ---------- 左邊那把亮著的劍 ---------- */
@@ -305,6 +305,7 @@ export function buildGate({ z0, env, rnd, uT, uDim, bark, black, card, low = fal
     map: bark ?? null,
     roughness: 0.94, envMap: env, envMapIntensity: 0.25,
   });
+  wood.customProgramCacheKey = () => 'gate-wood';
   wood.onBeforeCompile = q => {
     Object.assign(q.uniforms, { uT, uN2, uOpen, uDawn, uZ: u(z0) });
     q.vertexShader = q.vertexShader
@@ -430,10 +431,12 @@ export function buildGate({ z0, env, rnd, uT, uDim, bark, black, card, low = fal
   lamp.position.set(0, 6, 7.5);
   if (!inside) root.add(lamp);
 
+  // 門一律往庭院裡開。從庭院看的那一面整個轉了半圈，所以方向要反過來
+  const way = inside ? -1 : 1;
   const swing = k => {
     uOpen.value = k;
-    doors[0].rotation.y = 0.05 + 0.5 * k;
-    doors[1].rotation.y = -(0.05 + 0.5 * k);
+    doors[0].rotation.y = way * (0.05 + 0.5 * k);
+    doors[1].rotation.y = -way * (0.05 + 0.5 * k);
     // 關著的時候門板自己擋得住；庭院裡會從側面看到這片黑的，所以收起來
     dark.visible = !inside || k > 0.01;
   };

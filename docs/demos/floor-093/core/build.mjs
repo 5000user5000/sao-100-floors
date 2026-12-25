@@ -170,7 +170,8 @@ export function instances(g, m, list, name) {
 
 export { NOISE, uN2, tiled };
 
-// 擋在鏡頭和主角中間的東西用細點透掉。在視角座標裡算，實例化的樹也適用。uFocus 是主角的位置
+// 擋在鏡頭和主角中間的東西用細點透掉。在視角座標裡算，實例化的樹也適用。uFocus 是主角的位置，離地 1.05 公尺。
+// 離地不到 60 公分的東西擋不到人，不透：轉移門台階上的小石齒原本會變成一塊網點
 export const seeThroughAt = uFocus => m => {
   const old = m.onBeforeCompile,
     key = m.customProgramCacheKey?.() ?? '';
@@ -185,7 +186,7 @@ export const seeThroughAt = uFocus => m => {
       .replace(
         '#include <clipping_planes_fragment>',
         `#include <clipping_planes_fragment>
-    { vec3 f = (viewMatrix * vec4(uFocus, 1.)).xyz; float k = dot(vSee, f) / dot(f, f), d = length(vSee - f * k); if (k > 0. && k < .94 && smoothstep(1.5, .75, d / mix(.55, 1.15, k)) > fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))))) discard; }`,
+    { vec3 f = (viewMatrix * vec4(uFocus, 1.)).xyz; float k = dot(vSee, f) / dot(f, f), d = length(vSee - f * k); if (k > 0. && k < .94 && dot(vSee - f, viewMatrix[1].xyz) > -.45 && smoothstep(1.5, .75, d / mix(.55, 1.15, k)) > fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))))) discard; }`,
       );
   };
   m.customProgramCacheKey = () => key + 'see';

@@ -10,7 +10,7 @@ import { stones } from '../core/stone.mjs';
 import { quality } from '../core/env.mjs';
 export { smooth };
 // 平面放在 road-map.mjs，小地圖也讀那一份
-import { ROAD, LEAKS, GORGE, CLEARINGS, FORECOURT, open, gap, along } from './road-map.mjs';
+import { ROAD, LEAKS, GORGE, CLEARINGS, FORECOURT, open, gap, along, frostAt } from './road-map.mjs';
 import { buildGate } from '../scene/court-gate.mjs';
 export { ROAD, LEAKS, GORGE, CLEARINGS, open, along } from './road-map.mjs';
 
@@ -183,11 +183,11 @@ export function buildAvenue({ env }) {
             c.blooms.push(at(X + sin(y * 2) * 0.1, Y - y, Z, 0, rr(0, 3), 0, mix(0.85, 0.45, y / len)));
       }
     }
-  // 越往北越冷，花上結著霜：從第 5 具空甲附近開始，淡紫粉慢慢變成庭門那種藍白
+  // 越往北花上的霜越厚，淡紫粉慢慢變成庭門那種藍白
   const cold = new THREE.Color(),
     chill = (o, list) =>
       list.forEach((m, i) => {
-        const k = smooth((-250 - m.elements[14]) / 140);
+        const k = frostAt(m.elements[14]);
         if (!k) return;
         o.getColorAt(i, cold);
         o.setColorAt(i, cold.setRGB(cold.r * mix(1, 0.68, k), cold.g * mix(1, 1.06, k), cold.b * mix(1, 1.24, k)));

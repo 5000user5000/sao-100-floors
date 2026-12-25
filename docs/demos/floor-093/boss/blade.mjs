@@ -9,6 +9,9 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
 // 十三劍的劍光要柔：共用模組的劍光外緣是一條硬白邊，看起來像一片薄膜。只換這一條帶子的著色器，uSoft 是 0 就和原本一模一樣
 const SOFT = (m, soft) => {
+  // 共用模組改寫過的話，下面的取代會悄悄沒作用。寧可報錯，也不要看起來怪怪的卻找不到原因
+  if (!m.fragmentShader.includes('void main(){') || !/}\s*$/.test(m.fragmentShader))
+    throw new Error('共用的劍光著色器改版了，boss/blade.mjs 的 SOFT 要跟著改');
   m.uniforms.uSoft = soft;
   m.fragmentShader = m.fragmentShader.replace('void main(){', 'uniform float uSoft;\nvoid main(){').replace(
     /}\s*$/,

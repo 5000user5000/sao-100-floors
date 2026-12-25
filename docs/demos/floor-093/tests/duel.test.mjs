@@ -33,6 +33,24 @@ const dodge = (i, k, at = 0.2) => {
 test('每招前兆至少 0.8 秒', () => {
   for (const f of MOVES) assert.ok(f.tele >= 0.8, f.move);
 });
+// 規格寫「第二招的前兆縮到 0.9 秒，位移招不縮」。原本衝刺的招（第 4 具的疊雪）也被縮短了（維護者 2026-12-25 審查）
+test('連出兩招：第二招縮到 0.9 秒，踏步與衝刺的招不縮', () => {
+  for (let i = 0; i < 6; i++)
+    for (const [, second] of KIT[i].chains) {
+      const { g, e } = face(i),
+        m = MOVES[second],
+        id = e.teleId;
+      // 這一招打完，接著出第二招。人站著挨打，血一直補滿，它才不會停手
+      e.queue = [second];
+      for (let k = 0; k < 600 && !(e.state === 'tele' && e.teleId !== id); k++) {
+        g.player.hp = g.player.max;
+        step(g, 1 / 60);
+      }
+      assert.ok(e.m === second && e.link, `第 ${i + 1} 具沒有連出第二招`);
+      const want = m.shift || m.dash ? m.tele : Math.min(m.tele, 0.9);
+      assert.ok(Math.abs(e.dur - want) < 1e-9, `第 ${i + 1} 具的「${m.move}」${e.dur} 秒，應該是 ${want}`);
+    }
+});
 test('站著不動六招都會被打中', () => {
   for (let i = 0; i < 6; i++) assert.equal(land(face(i), 0), 'hit', FOES[i].move);
 });

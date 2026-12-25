@@ -256,8 +256,9 @@ export function createPane({ root, flash }) {
     },
     // 出招時先把裂紋那層擺上去（還是空的），招式結束沒用到就收掉
     standby(yes = true) {
-      if (this.busy || !canvas || flash.calm) return;
-      if (yes) lines.open(canvas);
+      if (this.busy || !canvas) return;
+      // 出招途中才開「減少閃爍」，也要收得掉
+      if (yes && !flash.calm) lines.open(canvas);
       else lines.close();
     },
     dark(k) {

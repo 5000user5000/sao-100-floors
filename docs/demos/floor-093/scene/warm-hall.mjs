@@ -185,14 +185,11 @@ export function buildHall({ mats, env, dawn, black }) {
   add(tiles, masonry({ mats, env, map: roof && tiled(roof), frost: 0.8, tag: 'r' }), 'hall-roof');
   const steel = k.mesh(black, 'hall-steel');
   root.add(steel);
-  // 彩窗自己發光；打贏之後裡面換成火光
+  // 彩窗自己發光；打贏之後裡面換成火光。窗和映在地上的光是同一張貼圖
+  const pane = glass ? tiled(glass) : null;
   add(
     panes,
-    new THREE.MeshBasicMaterial({
-      map: glass ? tiled(glass) : null,
-      color: dawn ? '#ffd2a0' : glass ? '#ffffff' : '#3a5cc8',
-      vertexColors: true,
-    }),
+    new THREE.MeshBasicMaterial({ map: pane, color: dawn ? '#ffd2a0' : glass ? '#ffffff' : '#3a5cc8', vertexColors: true }),
     'hall-glass',
   );
   // 彩窗映在地上的光，加上窗前的光暈
@@ -209,7 +206,7 @@ export function buildHall({ mats, env, dawn, black }) {
       }),
       m = new THREE.ShaderMaterial({
         transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -3,
-        polygonOffsetUnits: -6, uniforms: { map: { value: tiled(glass) }, uDim: mats.uDim },
+        polygonOffsetUnits: -6, uniforms: { map: { value: pane }, uDim: mats.uDim },
         vertexShader:
           'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
         // 遠一點的地方比較糊、比較淡：越靠近牆越清楚

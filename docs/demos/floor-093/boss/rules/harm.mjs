@@ -144,6 +144,7 @@ function seal(g) {
 // 主根斬斷後進下一條血；已經是最後一條就鎖血。?dev=1 的 jumpBar 也走這裡，會跳過前兩條的主根
 export function nextBar(g) {
   const b = g.boss;
+  closeArt(g);
   if (b.bar > 1) {
     seal(g);
     return false;

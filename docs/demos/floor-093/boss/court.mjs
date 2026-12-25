@@ -62,6 +62,17 @@ import { keeps } from '../core/oath.mjs';
 import { createSteady, steerBy, dodgeBy } from '../core/steady.mjs';
 import { createStrikeFx } from '../core/strike-fx.mjs';
 
+// 正式 Demo 的掉格紀錄把下面這些全寫成「其他」。分開記，才看得出是登場、走位，還是四招與十三劍
+const REST = {
+  intro: '登場', move: '走位', sign: '走位', link: '連招之間', stagger: '破綻', pause: '換血條', claim: '單挑開場', root: '主根',
+  cough: '過場', oath: '過場', shield: '過場', pull: '最後一擊', crack: '最後一擊',
+};
+function restOf(g) {
+  const b = g.boss;
+  if (['tele', 'strike', 'recover', 'dim'].includes(b.state) || g.player.state === 'skill') return '';
+  return b.state === 'art' ? CFG.moves[b.art.k].name : b.state === 'finale' ? CFG.moves.finale.name : REST[b.state];
+}
+
 export function createZone(ctx) {
   let zone = null;
   const game = () => zone?.game;
@@ -484,7 +495,7 @@ export function createZone(ctx) {
     lunge.clear();
     Object.assign(S, {
       refused: -9, shut: -9, vow: false, final: false, still: 0, lag: 0, slow: 0, gone: false, cut: false, lens: 0, high: 0,
-      coughs: 0, chime: 9, hitch: null, drops: [], gripped: 0, shot: '', freed: false,
+      coughs: 0, chime: 9, hitch: null, drops: [], early: [], rest: {}, scale: [], gripped: 0, shot: '', freed: false,
     });
     cap.root.visible = true;
     last.clear();
@@ -505,12 +516,16 @@ export function createZone(ctx) {
     queue.quiet = first;
     zone.begin();
     queue.quiet = false;
+    // 正式 Demo 拿電腦的上限當分母，手機沒降過也寫 81%。照這台裝置自己的上限算
+    ctx.res = ctx.renderer.getPixelRatio() / ctx.sharp();
     game().oath = ctx.world.oath;
     game().boss.honour = keeps(ctx.world, 'resolve');
     if (game().boss.honour && !first) sfx('salute', { gain: 0.5 });
     S.told = !first;
     if (first) opening.start(game().boss);
   };
+  // 自動調整解析度的時候記下來：第幾秒、變成幾成
+  ctx.scaled = k => zone.game && zone.on && (S.scale ??= []).push([zone.game.time, k]);
   const api = Object.create(
     zone,
     Object.getOwnPropertyDescriptors({
@@ -533,6 +548,16 @@ export function createZone(ctx) {
           '\n' +
           // 越後面越多是手機發燙，整場平均是別的原因
           (S.drops?.length ? `每分鐘掉格：${Array.from(S.drops, n => n ?? 0).join('、')}\n` : '') +
+          (S.early?.length ? `第一分鐘每 10 秒：${Array.from(S.early, n => n ?? 0).join('、')}\n` : '') +
+          (Object.keys(S.rest ?? {}).length
+            ? `「其他」裡面：${Object.entries(S.rest)
+                .sort((a, b) => b[1] - a[1])
+                .map(([k, n]) => `${k} ${n}`)
+                .join('、')}\n`
+            : '') +
+          (S.scale?.length
+            ? `解析度變化：${S.scale.map(([at, k]) => `${at.toFixed(0)} 秒 ${Math.round(k * 100)}%`).join('、')}\n`
+            : '') +
           (S.hitch ? `最久那一格：${Math.round(S.hitch.ms)} ms，開打 ${S.hitch.at.toFixed(0)} 秒，她在${S.hitch.what}\n` : '') +
           `裝置：${phone ? '手機' : '電腦'} ${innerWidth}×${innerHeight}；減少閃爍：${flash.calm ? '開' : '關'}\n` +
           (o.id ? `誓約：${ctx.t('oath.' + o.id)}（${o.broken ? '違誓' : '守住'}）` : '誓約：沒有立誓')
@@ -543,6 +568,12 @@ export function createZone(ctx) {
         const g = zone.game,
           minute = Math.floor((g?.time ?? 0) / 60);
         if (g) (S.drops ??= [])[minute] = (S.drops[minute] ?? 0) + 1;
+        if (g && !minute) {
+          const ten = Math.floor(g.time / 10);
+          (S.early ??= [])[ten] = (S.early[ten] ?? 0) + 1;
+        }
+        const what = g && restOf(g);
+        if (what) (S.rest ??= {})[what] = (S.rest[what] ?? 0) + 1;
         if (g && ms > (S.hitch?.ms ?? 0))
           S.hitch = { ms, at: g.time, what: `「${CFG.moves[g.boss.move]?.name ?? '沒有出招'}」（${g.boss.state}）` };
         zone.slow(ms, cost, parts);
@@ -635,6 +666,7 @@ export function createZone(ctx) {
       },
       dispose() {
         curtain(false);
+        ctx.scaled = null;
         cues.dispose();
         opening.dispose();
         arts.dispose();

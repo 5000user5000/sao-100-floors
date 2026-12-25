@@ -8,6 +8,7 @@ import { MIMIC, SHADE, alive } from '../road/shade.mjs';
 import { createShadeView } from '../road/shade-view.mjs';
 import { createFarHill } from '../scene/far-hill.mjs';
 import { buildAvenue, ROAD, along, open } from '../road/avenue.mjs';
+import { frostAt } from '../road/road-map.mjs';
 import { buildArmour, armourPose } from '../road/armour.mjs';
 import { createAhead } from '../road/armour-strike.mjs';
 import { arcOf } from '../core/strike-fx.mjs';
@@ -80,7 +81,7 @@ export const createZone = ctx =>
         along: p => along(p.z),
         // 越往北霧越濃；走到庭門前最後一段，霧散開，整座門一次露出來
         fog: p => mix(0.0075, 0.026, smooth(along(p.z))) * mix(1, 0.3, smooth((-372 - p.z) / 34)),
-        frost: p => smooth((-300 - p.z) / 90),
+        frost: p => frostAt(p.z),
         petals: p => (dawn ? 0.06 : 1) * mix(1500, 17000 * 0.85, smooth(along(p.z))),
         update: o => a.update(o.clock, o.p.z, dawn ? o.dim * 0.05 : o.dim, o.focus),
         eye(E) {

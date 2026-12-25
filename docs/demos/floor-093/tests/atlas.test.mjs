@@ -78,9 +78,10 @@ test('每個地點的名稱、說明與所有提示，兩種語言都有', () =>
   assert.match(z['map.sealed'], /走進庭門/);
 });
 // 規格 floors/floor-093/map.yaml：地點的位置要對得上。這份檔在別的分支，工作資料夾裡沒有時用 MAP_YAML 指定
-const spec = process.env.MAP_YAML || new URL('../../../../floors/floor-093/map.yaml', import.meta.url);
-test('和地圖規格對得上', { skip: !existsSync(spec) && '這個分支還沒有 map.yaml' }, () => {
-  const text = readFileSync(spec, 'utf8'),
+const spec = process.env.MAP_YAML || new URL('../../../../floors/floor-093/map.yaml', import.meta.url),
+  yaml = existsSync(spec) ? readFileSync(spec, 'utf8') : '';
+test('和地圖規格對得上', { skip: !yaml && '這個分支還沒有 map.yaml' }, () => {
+  const text = yaml,
     at = id => {
       const m = new RegExp(`id: "${id}"[^\\n]*?at: \\{ x: (-?[\\d.]+), y: (-?[\\d.]+)`).exec(text);
       assert.ok(m, id);
@@ -98,11 +99,12 @@ test('和地圖規格對得上', { skip: !existsSync(spec) && '這個分支還�
   ])
     assert.ok(far(stopOf(id), at(mark)) <= m, `${id} 離規格的位置 ${far(stopOf(id), at(mark)).toFixed(1)} m`);
   assert.match(text, /zone_tag: "anti_teleport_zone"/);
-  // 路石：規格的十塊，九塊就是遊戲的轉移點（廣場用轉移門），沒亮的那一塊在庭門前
-  const stones = [
-    ...text.matchAll(/id: "(way-[a-z-]+)", name_zh: "[^"]+", at: \{ x: (-?[\d.]+), y: (-?[\d.]+)[^}]*\}, lit: (true|false)/g),
-  ].map(m => ({ id: m[1], x: Number(m[2]), z: -Number(m[3]), lit: m[4] === 'true' }));
-  if (!stones.length) return; // 上游的 map.yaml 還沒有這一段
+});
+// 路石：規格的十塊，九塊就是遊戲的轉移點（廣場用轉移門），沒亮的那一塊在庭門前
+const stones = [
+  ...yaml.matchAll(/id: "(way-[a-z-]+)", name_zh: "[^"]+", at: \{ x: (-?[\d.]+), y: (-?[\d.]+)[^}]*\}, lit: (true|false)/g),
+].map(m => ({ id: m[1], x: Number(m[2]), z: -Number(m[3]), lit: m[4] === 'true' }));
+test('路石的位置和地圖規格對得上', { skip: !stones.length && 'map.yaml 還沒有路石那一段' }, () => {
   const lit = stones.filter(q => q.lit),
     stops = STOPS.filter(q => !q.sealed && q.id !== 'plaza');
   assert.equal(stones.length, 10);

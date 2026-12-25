@@ -2,8 +2,7 @@
 // 按下「進入第 93 層」，門第一次亮起，鏡頭推進門裡，光漫成全白，退掉的時候正從門裡走出來。
 // 開網頁最先看到的 LINK START 登入在 ui/login.mjs，播完才輪到這裡。
 const $ = s => document.querySelector(s),
-  mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k),
-  sleep = ms => new Promise(r => setTimeout(r, ms));
+  mix = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
 
 // [鏡頭, 看向]。+z 是南，門在 z 318。看得越低，門在畫面上越高：門要落在標題與按鈕之間
 const VIEW = {
@@ -35,6 +34,7 @@ export function createTitle({ zone, gate, calm, sfx, onOpen, onClose }) {
     flare = $('#flare');
   let clock = 0,
     dive = null, // 按下進入之後過了幾秒
+    white = null, // 全白之後要做的事
     shown = null;
   for (const [button, box] of [
     ['#openFrom', boxes[0]],
@@ -87,6 +87,10 @@ export function createTitle({ zone, gate, calm, sfx, onOpen, onClose }) {
           flare.style.opacity = Math.min(1, f * 1.6).toFixed(3);
           flare.style.transform = `scale(${(0.05 + 4.4 * f ** 2.2).toFixed(3)})`;
         }
+        if (dive > TIME.white + 0.06 && white) {
+          white();
+          white = null;
+        }
       }
       const from = VIEW[innerWidth < innerHeight ? 'tall' : innerHeight < 460 ? 'short' : 'wide'],
         sway = Math.sin(clock * 0.17) * 0.9 * (1 - k);
@@ -98,7 +102,8 @@ export function createTitle({ zone, gate, calm, sfx, onOpen, onClose }) {
       start.inert = true;
       start.classList.add('dive');
       sfx('wake');
-      await sleep(TIME.white * 1000 + 60);
+      // 照畫面走到全白才算，不看牆上的時間：卡頓或切走分頁時，光還沒漫滿就換場景會看到跳一下
+      await new Promise(done => (white = done));
     },
     leave() {
       dive = null;

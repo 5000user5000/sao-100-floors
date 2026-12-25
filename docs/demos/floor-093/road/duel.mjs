@@ -1,7 +1,7 @@
 // 六具空甲的對決規則（本機試做，暫訂）。不碰畫面，可以用 Node 測。玩家的攻擊、閃避、格擋與劍技數值沿用團長戰。
 // 座標同 avenue.mjs：東 +x、北 -z。角度 f 的方向是 (sin f, cos f)。招名出處：floors/floor-093/boss.md 第四階段第 1–6 劍。
 import { newShades, stepShades, struck, reset, alive } from './shade.mjs';
-import { MOVES, KIT } from './moves.mjs';
+import { MOVES, KIT, moves } from './moves.mjs';
 import { wrap } from '../core/math.mjs';
 import { SEEK, leaving, mark, moved } from '../core/seek.mjs';
 import { OATH, keeps, scarred, breakOath, burden, behind, watchTurn } from '../core/oath.mjs'; // 立誓：違誓的判定與空甲的讓步
@@ -490,7 +490,7 @@ function pick(g, e) {
 function prepare(g, e, k, link) {
   if (!keeps(g, 'back')) return windup(g, e, k, link);
   e.plan = { k, link };
-  set(e, 'sign', OATH.sign * (link && !MOVES[k].shift ? min(MOVES[k].tele, TEMPER.link) : MOVES[k].tele));
+  set(e, 'sign', OATH.sign * (link && !moves(MOVES[k]) ? min(MOVES[k].tele, TEMPER.link) : MOVES[k].tele));
   say(g, 'sign', { i: e.i });
 }
 function windup(g, e, k, link) {
@@ -504,7 +504,8 @@ function windup(g, e, k, link) {
   const slow = !link && !m.shift && !e.first && !keeps(g, 'back') && g.rnd() < TEMPER.slow;
   e.first = false;
   e.taken = 0;
-  set(e, 'tele', link && !m.shift ? min(m.tele, TEMPER.link) : m.tele * (slow ? TEMPER.slowBy : 1));
+  // 位移招（踏步、衝刺）當第二招也不縮，不然來不及看它往哪裡去（monsters.md 第 4 節）
+  set(e, 'tele', link && !moves(m) ? min(m.tele, TEMPER.link) : m.tele * (slow ? TEMPER.slowBy : 1));
   e.teleAt = g.time;
   e.teleId++;
   if (m.evade === 'gap') {

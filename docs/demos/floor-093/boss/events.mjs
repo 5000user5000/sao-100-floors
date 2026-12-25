@@ -140,6 +140,8 @@ export function createEvents({
     },
     go: () => {
       sound.stop();
+      // 靜止時壓到四成，第一劍開始就要回來，不然〈歸誓〉整段都聽不清楚。留兩成給劍的提示音
+      sound.intensity(0.8, 0);
       S.vow = true;
     },
     // 每一劍都有劍壓、地上的痕與震動；每組的第四劍再加一層低音、衝擊圈和極短的慢動作
