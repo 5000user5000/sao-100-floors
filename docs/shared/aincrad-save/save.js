@@ -423,12 +423,14 @@ function makeWriter(doc, me, floor, log, fail) {
     // 本層的舊進度只搬一次。沒搬過才執行 fn，並在同一次寫入記進 save_meta.moved_old[本層]。
     // 'ran' 這次執行了；'already' 以前搬過；'restarted' 玩家全部重新開始過而本層還沒搬：不執行，由樓層問玩家，
     // 要帶入舊進度（或用空函式表示不要），再帶 afterRestart 呼叫一次，值是詢問當時的 save_meta.restarted_at。
-    // 等玩家回答時存檔又被換掉（重新開始、匯入），值就對不上，仍回 'restarted'，要重問。
+    // 等玩家回答時存檔又被換掉（重新開始、匯入），值就對不上，仍回 'restarted'。
+    // 換成沒有重新開始過的存檔時沒有這個值：不用問，照第一次那樣不帶 afterRestart 再呼叫。明寫 undefined 會丟錯，
+    // 因為兩份都沒有這個值時，分不出玩家回答的是哪一份。
     // fn 裡不能再呼叫 once：整筆不寫，錯誤被呼叫端接住也一樣。
     once(name, fn, opts = {}) {
       if (moving) { const e = new TypeError('once cannot be called inside another once'); fail(e); throw e; }
       if (!isStr(name) || !name || typeof fn !== 'function' || !isObj(opts)) throw new TypeError('once needs a name, a function and an options object');
-      if (opts.afterRestart !== undefined && !isStr(opts.afterRestart)) throw new TypeError('once afterRestart must be the restarted_at the player was asked about');
+      if ('afterRestart' in opts && !isStr(opts.afterRestart)) throw new TypeError('once afterRestart must be the restarted_at the player was asked about');
       const m = doc.save_meta;
       const done = m.moved_old?.[me] ?? [];
       if (done.includes(name)) return 'already';

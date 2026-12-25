@@ -3276,7 +3276,7 @@ test('MIGRATION 範例：好幾個舊鍵有一個讀不到，就整批不搬、�
 
 test('once：參數不對丟 TypeError', async () => {
   const s = at(30, memoryAdapter());
-  for (const args of [[], [''], [1, () => {}], ['x'], ['x', 5], ['x', () => {}, null], ['x', () => {}, 'yes'], ['x', () => {}, { afterRestart: true }]]) await rejected(s.patch((w) => w.once(...args)), /once (needs|afterRestart)/);
+  for (const args of [[], [''], [1, () => {}], ['x'], ['x', 5], ['x', () => {}, null], ['x', () => {}, 'yes'], ['x', () => {}, { afterRestart: true }], ['x', () => {}, { afterRestart: undefined }]]) await rejected(s.patch((w) => w.once(...args)), /once (needs|afterRestart)/);
 });
 
 test('once：依序呼叫兩個名稱各算一次；在 once 裡再呼叫 once 整筆不寫，錯誤被接住也一樣', async () => {
@@ -3309,7 +3309,6 @@ test('once：等玩家回答時存檔被換掉（重新開始、匯入），舊�
   const other = createDefault(15, 'OTHER'); other.player.col = 110;
   const swaps = {
     restart: [(b) => b.replace(null, { confirmed: true }), 0],
-    'import（沒有重新開始過的檔案）': [(b) => b.replace(JSON.stringify(other), { confirmed: true }), 110],
     'import（同一次重新開始之後的備份）': [(b, was) => b.replace(was, { confirmed: true }), 0],
   };
   for (const [what, [swap, col]] of Object.entries(swaps))
@@ -3328,6 +3327,21 @@ test('once：等玩家回答時存檔被換掉（重新開始、匯入），舊�
       assert.equal((await answer(stale.doc.save_meta.restarted_at)).value, 'ran', what);
       assert.deepEqual([ran, stored(a).player.col, (await moveCol(s)).value], [1, col + (yes ? 100 : 0), 'already'], what);
     }
+  // 連續匯入兩份沒有重新開始過的檔案：兩份都沒有時間，哪一次的回答都不能用；不帶回答就照平常搬
+  for (const yes of [true, false]) {
+    const a = memoryAdapter(), s = at(30, a), b = at(15, a);
+    await b.replace(null, { confirmed: true });
+    const asked = (await moveCol(s)).doc.save_meta.restarted_at;
+    const answer = (afterRestart) => s.patch((w) => w.once('old-save', () => { if (yes) w.addCol(100); }, { afterRestart }));
+    assert.equal((await b.replace(JSON.stringify(other), { confirmed: true })).ok, true);
+    const stale = await answer(asked);
+    assert.deepEqual([stale.value, stale.doc.save_meta.restarted_at, stored(a).player.col], ['restarted', undefined, 110]);
+    const next = createDefault(15, 'NEXT'); next.player.col = 220;
+    assert.equal((await b.replace(JSON.stringify(next), { confirmed: true })).ok, true);
+    const raw = a.map.get(SLOT), r = await answer(stale.doc.save_meta.restarted_at);
+    assert.deepEqual([r.ok, r.status, a.map.get(SLOT) === raw], [false, 'rejected', true]);
+    assert.deepEqual([(await moveCol(s)).value, stored(a).player.col, (await moveCol(s)).value], ['ran', 320, 'already']);
+  }
   // 只是平常存檔，不用重問
   const a = memoryAdapter(), s = at(30, a), b = at(15, a);
   await b.replace(null, { confirmed: true });
