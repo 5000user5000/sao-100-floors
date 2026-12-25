@@ -4,6 +4,14 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Floor 058: 琉璃汐城・霧鎖鏡湖 | SAO 100 Floors</title>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    }
+  }
+  </script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body { width: 100%; height: 100%; overflow: hidden; background: #0e131a; font-family: 'Noto Sans TC', 'JetBrains Mono', system-ui, sans-serif; color: #ebe7df; user-select: none; }
@@ -75,6 +83,7 @@
   <meta name="twitter:description" content="SAO 100 Floors 第 58 層「琉璃汐城・霧鎖鏡湖」瀏覽器實機世界（層主：@dominickwan1025）：高鹽度鏡面內海 / 白色石柱海上神殿群島 / 潮汐平流低霧迷宮。免安裝點擊即玩。" />
   <meta name="twitter:image" content="https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg" />
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Floor 058: 琉璃汐城・霧鎖鏡湖 | SAO 100 Floors","url":"https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-058/","description":"SAO 100 Floors 第 58 層「琉璃汐城・霧鎖鏡湖」瀏覽器實機世界（層主：@dominickwan1025）：高鹽度鏡面內海 / 白色石柱海上神殿群島 / 潮汐平流低霧迷宮。免安裝點擊即玩。","applicationCategory":"GameApplication","operatingSystem":"Web Browser (WebGL / WebGPU)","isAccessibleForFree":true,"image":"https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg","isPartOf":{"@type":"WebSite","url":"https://waterdolphinkiller.github.io/sao-100-floors/"}}</script>
+  <link rel="stylesheet" href="../../shared/aincrad-ui/menu.css" />
 </head>
 <body>
   <div id="err"></div>
@@ -105,6 +114,8 @@
     <div class="btn-row">
       <button class="sao-btn" id="btn-valve">校準鐘樓排水閥門</button>
       <button class="sao-btn" id="btn-audio">開啟空間聲景</button>
+      <button class="sao-btn" id="btn-boss-bgm">Boss 音軌測試</button>
+      <button class="sao-btn" id="btn-menu">系統選單 [M]</button>
     </div>
   </div>
 
@@ -116,17 +127,19 @@
   </div>
 
   <div id="hud-bottom" class="hud-panel">
-    WASD 移動 · 拖曳視角 · V 切換第一/第三人稱 · Shift 衝刺（濕滑 0.40m 側滑）· E 互動（拍賣行信物→燈塔鎖心→鐘樓退潮）
+    WASD 移動 · 拖曳視角 · V 切換第一/第三人稱 · M 系統選單 · Shift 衝刺（濕滑 0.40m 側滑）· E 互動（拍賣行信物→燈塔鎖心→鐘樓退潮）
   </div>
+
+  <dialog id="window"></dialog>
 
   <script type="module">
     import { launchLinkStartLogin } from '../../shared/link-start-login.js';
-    import { startFloor058 } from './world.js';
+    import { startFloor058 } from './world.js?v=058-v8';
 
     launchLinkStartLogin({
       floorNumber: 58,
       floorTitle: '琉璃汐城・霧鎖鏡湖',
-      subtitle: 'GLASS-TIDE CITADEL: MIST-LOCKED MIRROR LAKE',
+      floorSubtitle: 'GLASS-TIDE CITADEL: MIST-LOCKED MIRROR LAKE',
       onComplete: () => startFloor058(),
     });
   </script>

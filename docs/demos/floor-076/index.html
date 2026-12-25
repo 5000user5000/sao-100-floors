@@ -47,6 +47,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#060a12;color:var(--
 #bossBar{height:100%;width:100%;background:linear-gradient(180deg,#ff6b6b,#d92b2b);transition:width .3s}
 #bossBarWrap::after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 calc(12.5% - 2px),rgba(10,10,16,.9) calc(12.5% - 2px) 12.5%);pointer-events:none}
 #dmgFx{position:fixed;inset:0;pointer-events:none;z-index:5;opacity:0;background:radial-gradient(ellipse at center,transparent 46%,rgba(255,40,40,.5) 100%)}
+#bossDir{position:fixed;z-index:12;left:50%;top:50%;transform:translate(-50%,-50%);font-size:30px;line-height:1;color:#ffb35c;text-shadow:0 0 14px rgba(255,90,60,.9),0 2px 6px #000;pointer-events:none;display:none}
 @media(max-width:760px){#hpBox{bottom:118px;width:min(220px,52vw)}}
 #objective{left:18px;bottom:18px;max-width:min(420px,78vw);background:transparent;border:none;padding:11px 14px;pointer-events:none;text-shadow:0 1px 6px rgba(0,0,0,.8)}
 #objective .tag{font-size:10px;letter-spacing:.3em;color:var(--brass);font-family:ui-monospace,monospace}
@@ -116,6 +117,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#060a12;color:var(--
 </div>
 
 <div id="dmgFx"></div>
+<div id="bossDir" title="遠征旗艦方向">▲</div>
 <div class="hud" id="bossBox"><div class="name">失控的遠征旗艦</div><div class="sub">FLOOR BOSS // RUNAWAY EXPEDITION FLAGSHIP</div><div id="bossBarWrap"><div id="bossBar"></div></div></div>
 <div class="hud" id="hpBox"><div class="row"><span>HP</span><span id="hpNum">100 / 100</span><span id="crystalNum">蒼穹風晶 0 / 18</span></div><div id="hpBarWrap"><div id="hpBar"></div></div></div>
 <canvas class="hud" id="minimap" width="256" height="256"></canvas>
@@ -2438,7 +2440,7 @@ function updateObjective(){
   if(flags.logTaken)el.textContent='防衛系統已解除，LA「旗艦的航行日誌」入手。76 層，攻略完成。名冊上的人，一個都沒少。';
   else if(flags.defenseOff)el.textContent='防衛系統已解除，回航訊號恢復。回到競技場東側的控制台，取下 LA「旗艦的航行日誌」。';
   else if(flags.bossDown)el.textContent='遠征旗艦已墜落，但防衛系統還在運作——回航鎖扣未解，播報聲未停。前往競技場東側的防衛系統控制台，手動關閉它。';
-  else if(flags.enteredGate)el.textContent='守層 Boss 戰——失控的遠征旗艦！躲開俯衝紅圈，它低空懸停、核心外露時揮劍（點擊/F）攻擊核心。銅柱旁可緩慢回復 HP。';
+  else if(flags.enteredGate)el.textContent='守層 Boss 戰——失控的遠征旗艦！紅圈內環縮到底就是俯衝落點，離開圈內；旗艦不在畫面時跟著邊緣箭頭找它。它低空懸停、核心外露時揮劍（點擊/F）攻擊核心。銅柱旁可緩慢回復 HP。';
   else if(!flags.talkedIan)el.textContent='《遠征隊名冊的第一頁》——先去廣場北側的名冊牆前，找測弧員伊恩・維爾。';
   else if(!flags.roster&&crystalCount<8)el.textContent=`《歸還人數》——收集八枚蒼穹風晶（${crystalCount} / 8，不消耗），才能在遠征隊名冊牆記名。`;
   else if(!flags.roster)el.textContent='八枚風晶齊了。回爐心市名冊牆前，寫下歸還欄的第一行。';
@@ -2802,16 +2804,20 @@ const bossFight={active:false,state:'circle',t:0,hp:24,maxHp:24,tx:52.5,tz:-381,
 const bossPower=()=>1-crystalCount/18;              /* 1=全盛，0=集齊 */
 const bossDmgScale=()=>.45+bossPower()*.95;         /* 傷害倍率 1.4 → 0.45 */
 const telegraphs=[];
-function makeTelegraph(x,z,r,color=0xff4444){
+function makeTelegraph(x,z,r,color=0xff4444,dur=1.05){
   const ring=new THREE.Mesh(new THREE.RingGeometry(r-.7,r,40),
     new THREE.MeshBasicMaterial({color,transparent:true,opacity:.85,side:THREE.DoubleSide,depthWrite:false}));
   ring.rotation.x=-Math.PI/2;ring.position.set(x,.35,z);scene.add(ring);
   const disc=new THREE.Mesh(new THREE.CircleGeometry(r,40),
     new THREE.MeshBasicMaterial({color,transparent:true,opacity:.16,side:THREE.DoubleSide,depthWrite:false}));
   disc.rotation.x=-Math.PI/2;disc.position.set(x,.3,z);scene.add(disc);
-  const tg={ring,disc,x,z,r,t:0};telegraphs.push(tg);return tg;
+  /* 收縮計時環（v3.37）：內環隨預警時間縮向圓心，縮到底就是落點時刻——不用猜還剩多久 */
+  const timer=new THREE.Mesh(new THREE.RingGeometry(.82,1,40),
+    new THREE.MeshBasicMaterial({color,transparent:true,opacity:.95,side:THREE.DoubleSide,depthWrite:false}));
+  timer.rotation.x=-Math.PI/2;timer.position.set(x,.42,z);timer.scale.set(r,r,1);scene.add(timer);
+  const tg={ring,disc,timer,x,z,r,t:0,dur};telegraphs.push(tg);return tg;
 }
-function clearTelegraph(tg){scene.remove(tg.ring);scene.remove(tg.disc);
+function clearTelegraph(tg){scene.remove(tg.ring);scene.remove(tg.disc);scene.remove(tg.timer);
   const i=telegraphs.indexOf(tg);if(i>=0)telegraphs.splice(i,1);}
 /* ============ 進度保存（localStorage，版本化 key；file:// 失敗時當無存檔） ============ */
 const SAVE_KEY='f076-map-lite-save-v1';
@@ -2993,13 +2999,16 @@ function updateBoss(dt){
     if(bossFight.boltT<=0){bossFight.boltT=6.5;
       for(let i=0;i<3;i++){
         const bx=px+(Math.random()-.5)*36,bz=pz+(Math.random()-.5)*36;
-        const tg=makeTelegraph(bx,bz,8,0x66d9ff);tg.bolt=true;tg.delay=1.25;
+        const tg=makeTelegraph(bx,bz,8,0x66d9ff,1.25);tg.bolt=true;tg.delay=1.25;
       }
       ringBell(262);
     }
   }
   for(const tg of[...telegraphs]){
     tg.t+=dt;const s=1+Math.sin(elapsed*14)*.04;tg.ring.scale.set(s,s,1);
+    const prog=Math.min(1,tg.t/(tg.dur||1.05)); /* 計時環收縮＋底盤漸濃（v3.37） */
+    const ts=Math.max(.02,tg.r*(1-prog));tg.timer.scale.set(ts,ts,1);
+    tg.disc.material.opacity=.16+prog*.3;
     if(tg.bolt&&tg.t>=tg.delay){
       const d=Math.hypot(px-tg.x,pz-tg.z);
       const bolt=new THREE.Mesh(new THREE.CylinderGeometry(.5,1.6,90,8),
@@ -3012,6 +3021,28 @@ function updateBoss(dt){
   }
 }
 
+
+/* Boss 離屏方向箭頭（v3.37）：旗艦盤旋常繞到鏡頭外，箭頭貼螢幕邊指它的方向；
+   俯衝預警/俯衝中轉紅，提醒先看紅圈再找本體 */
+const bossDirEl=document.getElementById('bossDir');
+const _bdV=new THREE.Vector3(),_bdQ=new THREE.Quaternion();
+function updateBossDir(){
+  if(!bossFight.active){bossDirEl.style.display='none';return;}
+  _bdV.copy(boss.position).sub(camera.position)
+    .applyQuaternion(_bdQ.copy(camera.quaternion).invert());
+  const tanV=Math.tan(camera.fov*Math.PI/360),tanH=tanV*camera.aspect;
+  if(_bdV.z<0&&Math.abs(_bdV.x/(-_bdV.z))<tanH*.92&&Math.abs(_bdV.y/(-_bdV.z))<tanV*.92){
+    bossDirEl.style.display='none';return; /* 本體在畫面內，不需要箭頭 */
+  }
+  let nx=_bdV.x,ny=_bdV.z>0?Math.max(-_bdV.y,Math.hypot(_bdV.x,_bdV.y)*.35+1):-_bdV.y;
+  const nl=Math.hypot(nx,ny)||1;nx/=nl;ny/=nl;
+  const m=52;
+  bossDirEl.style.display='block';
+  bossDirEl.style.left=Math.max(m,Math.min(innerWidth-m,innerWidth/2+nx*(innerWidth/2-m)))+'px';
+  bossDirEl.style.top=Math.max(m,Math.min(innerHeight-m,innerHeight/2+ny*(innerHeight/2-m)))+'px';
+  bossDirEl.style.transform=`translate(-50%,-50%) rotate(${Math.atan2(nx,-ny)}rad)`;
+  bossDirEl.style.color=(bossFight.state==='telegraph'||bossFight.state==='dive')?'#ff5c5c':'#ffb35c';
+}
 
 /* ============ 小地圖 ============ */
 const mm=document.getElementById('minimap').getContext('2d');
@@ -3165,9 +3196,10 @@ function animate(){
       player.bob+=dt*speed*.55;
     }
     if(lungeDelay>0)lungeDelay-=dt;
-    else if(lungeVel>.4){ /* 踏步向前：揮砍帶動身體前衝 */
-      mvx+=-Math.sin(player.yaw)*lungeVel*dt;
-      mvz+=-Math.cos(player.yaw)*lungeVel*dt;
+    else if(lungeVel>.4){ /* 踏步向前：沿揮砍鎖定朝向（v3.37，急甩滑鼠不偏向） */
+      const ly=window.__faceYaw??player.yaw;
+      mvx+=-Math.sin(ly)*lungeVel*dt;
+      mvz+=-Math.cos(ly)*lungeVel*dt;
       lungeVel*=Math.pow(.0018,dt);
     }
     if(comboTimer>0)comboTimer-=dt;
@@ -3210,7 +3242,7 @@ function animate(){
     shake+=Math.sin(elapsed*91)*k;shakeX=Math.cos(elapsed*113)*k*.7;
     if(camShakeT<=0)camShakeAmp=0;} /* 命中/受擊震屏衰減（v3.35） */
   const caveClose=Math.hypot(player.pos.x-CAVE.x,player.pos.z-CAVE.z)<29;
-  let camTarget=caveClose?8.5:17;const camUp=caveClose?3.9:8.5;
+  let camTarget=caveClose?8.5:(bossFight.active?20.5:17);const camUp=caveClose?3.9:(bossFight.active?9.5:8.5); /* Boss 戰拉遠（v3.37） */
   for(let s=3;s<=camTarget;s+=1.15){ /* 沿相機線段取樣碰撞體，撞牆拉近 */
     const cx=player.pos.x+Math.sin(player.yaw)*s,cz=player.pos.z+Math.cos(player.yaw)*s;
     let hit=caveClose&&caveSolid(cx,cz);
@@ -3352,6 +3384,7 @@ function animate(){
   const kite=scene.getObjectByName('kite');
   if(kite){kite.rotation.z=.7+Math.sin(elapsed*1.3)*.22;kite.position.y=34+Math.sin(elapsed*.9)*2.2;}
 
+  camera.updateMatrixWorld();updateBossDir();
   renderer.info.reset();if(mapMobile)renderer.render(scene,camera);else composer.render();
 }
 function resize(){

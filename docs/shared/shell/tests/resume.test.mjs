@@ -27,7 +27,7 @@ async function floorWrites(adapter, floor, fn) {
 
 t('換層成功：樓層、場景、安全點記在 progression.resume，樓層的世界資料沒有被主程式寫', async () => {
   const { save, adapter } = setup();
-  assert.deepEqual(await save.commitTravel(80, 'yard', 'yard-gate'), { ok: true });
+  assert.deepEqual(await save.commitTravel(80, 'yard', 'yard-gate'), { ok: true, persistent: true });
   const doc = stored(adapter);
   assert.equal(doc.progression.current_floor, 80);
   assert.deepEqual(doc.progression.resume, { floor: 80, scene: 'yard', safe_point: 'yard-gate' });
@@ -39,7 +39,7 @@ t('樓層原本就有的世界資料，包括舊版寫的 shell 那一格，原�
   const { save, adapter } = setup();
   const before = { quest: { step: 2 }, shell: { scene: 'old-scene', safe_point: 'old-point' } };
   assert.equal((await floorWrites(adapter, 80, (w) => w.setWorld(before))).ok, true);
-  assert.deepEqual(await save.commitTravel(80, 'arena', 'entrance'), { ok: true });
+  assert.deepEqual(await save.commitTravel(80, 'arena', 'entrance'), { ok: true, persistent: true });
   const doc = stored(adapter);
   assert.deepEqual(doc.floor080_world, before);
   assert.deepEqual(doc.progression.resume, { floor: 80, scene: 'arena', safe_point: 'entrance' });
@@ -47,7 +47,7 @@ t('樓層原本就有的世界資料，包括舊版寫的 shell 那一格，原�
 
 t('樓層把自己的世界資料整包覆寫之後，續玩位置還在', async () => {
   const { save, adapter } = setup();
-  assert.deepEqual(await save.commitTravel(80, 'yard', 'yard-gate'), { ok: true });
+  assert.deepEqual(await save.commitTravel(80, 'yard', 'yard-gate'), { ok: true, persistent: true });
   assert.equal((await floorWrites(adapter, 80, (w) => w.setWorld({ quest: { step: 5 } }))).ok, true);
   assert.equal((await floorWrites(adapter, 80, (w) => w.setWorld({}))).ok, true);
   const doc = stored(adapter);
@@ -57,19 +57,19 @@ t('樓層把自己的世界資料整包覆寫之後，續玩位置還在', async
 
 t('同一層換場景：續玩位置換成新的場景', async () => {
   const { save, adapter } = setup();
-  assert.deepEqual(await save.commitTravel(80, 'town', 'gate'), { ok: true });
-  assert.deepEqual(await save.commitTravel(80, 'arena', 'entrance'), { ok: true });
+  assert.deepEqual(await save.commitTravel(80, 'town', 'gate'), { ok: true, persistent: true });
+  assert.deepEqual(await save.commitTravel(80, 'arena', 'entrance'), { ok: true, persistent: true });
   assert.deepEqual(stored(adapter).progression.resume, { floor: 80, scene: 'arena', safe_point: 'entrance' });
 });
 
 t('去別層：只有一格，換成那一層的；回到原來那一層，記的是回去時的場景，不是離開前的', async () => {
   const { save, adapter } = setup();
-  assert.deepEqual(await save.commitTravel(80, 'arena', 'entrance'), { ok: true });
-  assert.deepEqual(await save.commitTravel(81, 'plaza', 'well'), { ok: true });
+  assert.deepEqual(await save.commitTravel(80, 'arena', 'entrance'), { ok: true, persistent: true });
+  assert.deepEqual(await save.commitTravel(81, 'plaza', 'well'), { ok: true, persistent: true });
   let doc = stored(adapter);
   assert.equal(doc.progression.current_floor, 81);
   assert.deepEqual(doc.progression.resume, { floor: 81, scene: 'plaza', safe_point: 'well' });
-  assert.deepEqual(await save.commitTravel(80, 'town', 'gate'), { ok: true });
+  assert.deepEqual(await save.commitTravel(80, 'town', 'gate'), { ok: true, persistent: true });
   doc = stored(adapter);
   assert.equal(doc.progression.current_floor, 80);
   assert.deepEqual(doc.progression.resume, { floor: 80, scene: 'town', safe_point: 'gate' });
@@ -77,7 +77,7 @@ t('去別層：只有一格，換成那一層的；回到原來那一層，記�
 
 t('提交失敗：續玩位置維持原樣', async () => {
   const { save, adapter } = setup();
-  assert.deepEqual(await save.commitTravel(80, 'town', 'gate'), { ok: true });
+  assert.deepEqual(await save.commitTravel(80, 'town', 'gate'), { ok: true, persistent: true });
   const good = adapter.map.get('main');
   adapter.map.set('main', '{壞掉的存檔');
   const r = await save.commitTravel(80, 'arena', 'entrance');

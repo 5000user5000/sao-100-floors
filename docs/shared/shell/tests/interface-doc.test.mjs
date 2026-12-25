@@ -208,13 +208,15 @@ async function walkToDoorAndInteract(env) {
   return result;
 }
 
-async function mountExample(opts) {
+// activate：mount 回來之後是不是照主程式的做法叫一次 activate()（沒有就不叫）
+async function mountExample({ activate = true, ...opts } = {}) {
   const env = fakeServices(opts);
   const scope = createScope('test');
   const host = { clientWidth: 800, clientHeight: 600, append() {} };
   const instance = await mountMinimal(host, env.services, {
     signal: new AbortController().signal, scope, floor: 999, scene: 'hall', safePoint: 'gate', log: console,
   });
+  if (activate) instance.activate?.();
   return { ...env, instance };
 }
 
@@ -224,6 +226,16 @@ test('範例：有 save 時先寫旗標，寫入成功才換層', () => withBrow
     assert.equal(await walkToDoorAndInteract(env), 'accepted');
     assert.deepEqual(env.calls.saves, [['flag.set', { name: 'door_used', value: true }]]);
     assert.deepEqual(env.calls.travel, [[80, 'town']]);
+  } finally { await env.instance.unmount(); }
+}));
+
+test('範例：activate() 之前不開始更新，activate() 呼叫之後才訂閱 frame，只訂閱一次', () => withBrowserStubs(async () => {
+  const env = await mountExample({ withSave: false, activate: false });
+  try {
+    assert.equal(typeof env.instance.activate, 'function', '範例要示範 activate()');
+    assert.equal(env.frame.subs.length, 0, 'mount 的時候不訂閱 frame');
+    env.instance.activate();
+    assert.equal(env.frame.subs.length, 1);
   } finally { await env.instance.unmount(); }
 }));
 
@@ -819,7 +831,7 @@ test('文件寫的續玩位置欄位和例子（第 80 層的小院），和換�
   const adapter = memoryAdapter();
   const save = createSaveService({ adapter, handle: () => 'Tester', channel: null, log: { warn() {} } });
   try {
-    assert.deepEqual(await save.commitTravel(80, 'yard', 'yard-gate'), { ok: true });
+    assert.deepEqual(await save.commitTravel(80, 'yard', 'yard-gate'), { ok: true, persistent: true });
     const stored = JSON.parse(adapter.map.get('main'));
     assert.equal(stored.progression.current_floor, 80);
     assert.deepEqual(stored.progression.resume, { floor: 80, scene: 'yard', safe_point: 'yard-gate' });
@@ -1147,4 +1159,27 @@ test('切回分頁時 dt 怎麼重新起算寫了；改名之後 context.shared 
   assert.ok(!doc.includes('不保證把隱藏期間算進去'), '還留著舊的說法');
   assert.ok(doc.includes('交給場景的 `context.shared` 裡只有 `waystone-travel`，沒有 `travel`'), '沒有寫 context.shared 只有新名字');
   assert.ok(doc.includes('系統選單固定的那幾頁不看這些開關'), '沒有寫固定的選單頁不看開關');
+});
+
+test('§4.2 frame.onFrame：dt 的上下限和壞時間戳寫了；第二個參數照原樣交出', () => {
+  const part = section('### 4.2 `frame`', '### 4.3');
+  assert.match(part, /在 0 到 0\.05 之間/);
+  assert.match(part, /不會是負的/);
+  assert.match(part, /時間戳倒退或不是有限的數字時，那一幀的 `dt` 是 0/);
+  assert.match(part, /照原樣交給訂閱者/);
+});
+
+test('§8 實作狀態的表有 title_en 那一列：檢查已實作、主程式還沒有拿它顯示任何東西', () => {
+  const part = doc.slice(doc.indexOf('## 8.'));
+  const row = part.split('\n').find((l) => l.startsWith('|') && l.includes('`title_en`'));
+  assert.ok(row, '§8 的表沒有 title_en');
+  assert.match(row, /非空字串/);
+  assert.match(row, /還沒有拿它顯示任何東西/);
+});
+
+test('範例描述檔的 shared 註解寫明 waystone-travel 是鍵名、目錄是 docs/shared/travel/', () => {
+  const src = readFileSync(new URL('../examples/floor-entry.js', import.meta.url), 'utf8');
+  const line = src.split('\n').find((l) => l.includes('鍵名用共用目錄名'));
+  assert.ok(line, '範例沒有鍵名的註解');
+  assert.match(line, /鍵名是 `waystone-travel`，目錄是 `docs\/shared\/travel\/`/);
 });
