@@ -32,6 +32,7 @@ import { loadSharedGlb, getSharedGltfLoader } from './shared-rig-loader.js';
 import { loadFloor15Kirito } from './hero-kirito-loader.js';
 import { createFollowCamera } from '../../shared/camera/follow-camera.js';
 import { createBossCameraState } from './boss-camera.js';
+import { createBossAttackFx } from './attack-fx.js';
 import { sight } from './sight.js';
 import { createFloor15Stats } from './floor-systems.js';
 import { loadFloor15Model } from './world-assets.js';
@@ -890,8 +891,6 @@ export class Floor015BossGame {
     this.waveWalls = [];
     this.thrownProps = [];
     this.shatterShards = [];
-    this.trailPoints = [];
-    this.maxTrailSeg = 18;
     this.saltShots = [];
     this._lookAt = new THREE.Vector3();
     this.waterJets = [];
@@ -954,6 +953,7 @@ export class Floor015BossGame {
   setQuality(mode = 'cinema', silent = false) {
     if (!['cinema', 'balanced', 'fast'].includes(mode)) mode = 'cinema';
     this.qualityMode = mode;
+    this.attackFx?.setQuality?.(mode);
     if (!silent) this._qualityPinned = true;
     const dpr = window.devicePixelRatio || 1;
     if (mode === 'cinema') {
@@ -1875,27 +1875,13 @@ export class Floor015BossGame {
   }
 
   _initVfx() {
-    // Sword Skill Volumetric Trail Ribbon
-    this.trailGeo = new THREE.BufferGeometry();
-    const verts = new Float32Array(this.maxTrailSeg * 2 * 3);
-    const indices = [];
-    for (let i = 0; i < this.maxTrailSeg - 1; i++) {
-      const a = i * 2, b = i * 2 + 1, c = (i + 1) * 2, d = (i + 1) * 2 + 1;
-      indices.push(a, b, c, b, d, c);
-    }
-    this.trailGeo.setAttribute('position', new THREE.BufferAttribute(verts, 3));
-    this.trailGeo.setIndex(indices);
-    this.trailMat = new THREE.MeshBasicMaterial({
-      color: WEAPONS[this.weaponKey].trailHex,
-      transparent: true,
-      opacity: 0.72,
-      blending: THREE.AdditiveBlending,
-      side: THREE.DoubleSide,
-      depthWrite: false
+    // S33 shared sword-trail + Boss arena attack VFX controller
+    this.attackFx = createBossAttackFx({
+      THREE,
+      scene: this.scene,
+      camera: this.camera,
+      quality: this.qualityMode
     });
-    this.trailMesh = new THREE.Mesh(this.trailGeo, this.trailMat);
-    this.trailMesh.frustumCulled = false;
-    this.scene.add(this.trailMesh);
 
     // Drifting coastal sea-mist & salt-spray motes
     const mistCount = 300;
@@ -1965,7 +1951,7 @@ export class Floor015BossGame {
     if (!WEAPONS[key]) return;
     this.weaponKey = key;
     const spec = WEAPONS[key];
-    this.trailMat.color.setHex(spec.trailHex);
+    this.attackFx?.clear();
     this.playerRig.blade.scale.set(1, spec.bladeLen / 1.2, 1);
     this.playerRig.bladeMat.color.setHex(spec.bladeCol);
     this._attachPlayerWeaponToGlb();
@@ -2112,8 +2098,7 @@ export class Floor015BossGame {
     for (const jet of this.waterJets) jet.material.opacity = 0;
     for (const cb of this.climbBeacons) cb.material.opacity = 0;
     this.portalGroup.visible = false;
-    this.trailPoints = [];
-    this._updateTrailMesh();
+    this.attackFx?.clear();
 
     this.playerRig.root.position.set(this.player.x, 0, this.player.z);
     this.playerRig.root.rotation.y = this.player.yaw;
@@ -2889,18 +2874,8 @@ export class Floor015BossGame {
       });
     }
 
-    // Sword Skill volumetric ribbon trail update
-    if (p.action === 'move' && p.moveK > 0.12 && p.moveK < 0.94) {
-      const tip = new THREE.Vector3();
-      const base = new THREE.Vector3();
-      this.playerRig.bladeTip.getWorldPosition(tip);
-      this.playerRig.bladeBase.getWorldPosition(base);
-      this.trailPoints.unshift({ tip, base });
-      if (this.trailPoints.length > this.maxTrailSeg) this.trailPoints.pop();
-    } else if (this.trailPoints.length > 0) {
-      this.trailPoints.pop();
-    }
-    this._updateTrailMesh();
+    // Sample S33 blade trail strictly AFTER character/weapon bone pose update (zero 1-frame lag)
+    this.attackFx?.samplePlayer(p, this.weaponKey, this.playerRig);
   }
 
   /** One frame of an attack: the step into it, each blow as it lands, and the roll into the next one. */
@@ -2950,23 +2925,6 @@ export class Floor015BossGame {
     p.vx = Math.sin(b.yaw) * 9;
     p.vz = Math.cos(b.yaw) * 9;
     this.playerAvatar?.stopMove?.();
-  }
-
-  _updateTrailMesh() {
-    const pos = this.trailGeo.attributes.position.array;
-    const n = this.trailPoints.length;
-    if (n < 2) {
-      this.trailMesh.visible = false;
-      return;
-    }
-    this.trailMesh.visible = true;
-    for (let i = 0; i < this.maxTrailSeg; i++) {
-      const pt = this.trailPoints[Math.min(i, n - 1)];
-      const idx = i * 6;
-      pos[idx] = pt.tip.x; pos[idx + 1] = pt.tip.y; pos[idx + 2] = pt.tip.z;
-      pos[idx + 3] = pt.base.x; pos[idx + 4] = pt.base.y; pos[idx + 5] = pt.base.z;
-    }
-    this.trailGeo.attributes.position.needsUpdate = true;
   }
 
   _updateAlly(dt) {
@@ -3023,6 +2981,7 @@ export class Floor015BossGame {
       this.bossMotion?.hit(a.x, a.z, 0.6);
       if (this.player.action === 'held') this.player.struggle += 2;
       this.allyRig.armPivot.rotation.set(-0.9, 0.2, 0);
+      this.attackFx?.triggerAllyThrust(a, this.boss, this.allyRig);
       this._spawnSparks(this.boss.x, this.boss.y + 2.2, this.boss.z, 0xffb8cc, 14, 5.5);
       const allyDmg = this.boss.state === 'claw_stuck' ? 92 : (a.aggroTimer > 0 ? 64 : 36);
       this.boss.hp = Math.max(1, this.boss.hp - allyDmg);
@@ -3606,6 +3565,7 @@ export class Floor015BossGame {
         this.shatterShards.splice(i, 1);
       }
     }
+    this.attackFx?.update(dt, this.camera);
   }
 
   _updateCamera(dt, t) {
@@ -3776,6 +3736,7 @@ export class Floor015BossGame {
     this.bossMixer?.stopAllAction?.();
     this.fpsMeter?.dispose();
     this.warnings?.dispose();
+    this.attackFx?.dispose();
     this.bossMotion?.dispose();
     for (const g of this._heroGhost || []) g.removeFromParent();
     this._heroGhost = null;
