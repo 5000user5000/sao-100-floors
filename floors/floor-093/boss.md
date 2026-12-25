@@ -10,7 +10,7 @@ weaknesses: ["光環轉暗後的停頓", "階段末露出的主根", "斬擊（�
 last_attack_bonus: "負曉（Dawnbearer）"
 anti_teleport_zone: true
 ai_assisted: true
-ai_role: "依層主指定的稱號、被動、終招與反英雄設定，協助設計外觀、四階段招式與判定；已由層主逐字審校"
+ai_role: "依層主指定的稱號、被動、終招與反英雄設定，協助設計外觀、四階段招式與判定；十三劍的名字、換人規則與鎧甲依層主 2026-12-24 的決定整理；已由層主逐字審校"
 human_curator: "@NatsusakaCalice"
 ---
 
@@ -325,7 +325,7 @@ HP 沒有歸零，所以不是復活。在前三個階段戰敗，也沒有人�
 | 第 1–4 劍 | 花眠騎士的起手式 | 四劍一組，第四劍是重劍。先越來越快，再拖長 | 盾衛第一組格擋。之後她繞著目標換位 1.3 秒，可 Switch |
 | 第 5–8 劍 | 前兩劍屬於花眠騎士，後兩劍屬於醒著的騎士 | 兩快一停，重劍突然落下 | 盾衛第二組格擋。之後她繞著目標換位 1.3 秒，可 Switch |
 | 第 9–12 劍 | 醒著的騎士的起手式 | 三劍連著來，重劍讓人等最久 | 盾衛第三組格擋，結束後她停頓 2 秒 |
-| 第 13 劍 | 她自己的劍，沒有人見過 | 舉劍 1.5 秒，花與極光收到劍上，凝成一滴 | 由一人正面接下，換得 5 秒破綻 |
+| 第 13 劍 | 她自己的劍，沒有人見過 | 舉劍 1.5 秒，花與極光都收到劍尖，看起來像一滴水 | 由一人正面接下，換得 5 秒破綻 |
 
 - **間隔**：每一劍隔 0.5–1.45 秒，三組的拍子都不同。
 - **前兆**：每一劍都至少提前 0.8 秒看得到。間隔更短的快劍，接下來幾劍會一起先畫出來。
@@ -473,7 +473,7 @@ HP 沒有歸零，所以不是復活。在前三個階段戰敗，也沒有人�
 - **只有一種主光色**：極光青。光環內緣是冷白，往外轉青；紫色只出現在翼尖與光環最外圈。唯一的暖光是「負曉」的破曉色，被認可之後才亮。
 - **頭髮是唯一偏暖的亮色**：淡櫻與極光青互為對比色，臉因此最先被看見。
 - **粉色要省著用**：第四階段以前，她身上只有頭髮、衣物內裡與甲上的紋飾是粉色，翼上掉落的花瓣也只有零星幾片。紋飾比頭髮暗一階，四周留著黑鋼，才不會搶走臉。雙翼散落後，滿場花瓣才變成和她的頭髮相近的顏色。
-- **比例**：藍黑鋼約 48%，午夜靛與夜色約 32%，極光青與冷白約 12%，淡櫻與櫻花色約 8%。
+- **比例**：藍黑鋼約 46%，午夜靛與夜色約 30%，霜灰約 4%，極光青與冷白約 12%，淡櫻與櫻花色約 8%。
 
 | 用途 | 色碼 |
 | --- | --- |
@@ -693,7 +693,7 @@ STYLE
 High-end anime key visual, painterly digital illustration. Soft blended shading built from layered translucent color, refined visible brush texture, smooth value transitions on skin and metal. Linework is very thin, tinted, and mostly absorbed into the paint. The face, hair and sword are finished in fine detail; wing tips, cloth hems and background dissolve into loose brushwork and haze. Semi-realistic anatomy with a delicate anime face, small nose and mouth, finely painted eyes. Metal, leather and cloth read as real materials.
 
 LIGHT AND COLOR
-Low-key image, about 80 percent of the frame is near-black blue-grey. The main light source is the halo of aurora light behind her head: blinding cold white on its inner ring, aurora teal further out, fading to faint violet at the outermost tips. The flowing, aurora-lit blade of her sword is a secondary light, clearly dimmer than the halo. The halo blooms softly through the edges of the hair and traces a thin rim on the shoulders and wings. The face rests in gentle shadow with a faint cool fill and stays clearly readable. Palette limited to blue-black, desaturated violet-black, cold white and aurora teal. Her pale hair is the only warm tone and the lightest area after the halo. A few fine floating particles and thin streaks of light add depth.
+Low-key image, about 80 percent of the frame is near-black blue-grey. The main light source is the halo of aurora light behind her head: blinding cold white on its inner ring, aurora teal further out, fading to faint violet at the outermost tips. The flowing, aurora-lit blade of her sword is a secondary light, clearly dimmer than the halo. The halo blooms softly through the edges of the hair and traces a thin rim on the shoulders and wings. The face rests in gentle shadow with a faint cool fill and stays clearly readable. Palette limited to blue-black, midnight indigo, frost grey, cold white and aurora teal, with quiet cherry-rose metal filigree. Her pale hair is the only warm tone and the lightest area after the halo. A few fine floating particles and thin streaks of light add depth.
 ```
 
 #### 概念圖：角色
@@ -801,7 +801,7 @@ Portrait format 4:5. Head and upper chest, camera at eye level, head turned slig
 
 ```text
 CONSTRAINTS
-One character only, with exactly two legs, two boots and five fingers on each hand; nothing extra shows under the skirt. The hair must read as faded, almost white pink, clearly still pink next to the black armor, and brighter than the filigree on it: never vivid or bubblegum pink, and never grey, silver or lavender. The eyes must read as grey, never purple, green or teal. The wings must read as black, not purple or pink: pale violet only on the three outermost feather tips of each wing, every other tip stays black, no large purple areas, no claws or horns on the wing joints. The root lines on the neck do not glow and do not look like cracks. No pink cherry trees, no pink petals in the air, no Japanese-style walls or tiled roofs.
+One character only, with exactly two legs, two boots and five fingers on each hand; nothing extra shows under the skirt. The hair must read as faded, almost white pink, clearly still pink next to the blue-black steel armor, and brighter than the filigree on it: never vivid or bubblegum pink, and never grey, silver or lavender. The eyes must read as grey, never purple, green or teal. The wings must read as black, not purple or pink: pale violet only on the three outermost feather tips of each wing, every other tip stays black, no large purple areas, no claws or horns on the wing joints. The root lines on the neck do not glow and do not look like cracks. No pink cherry trees, no pink petals in the air, no Japanese-style walls or tiled roofs.
 No black outlines, no flat cel shading, no photorealistic face, no plastic 3D render look.
 No helmet, mask, visor, cape, shield, cloth ribbons, medallion or emblem. The halo is pure light: no metal ring, no wooden ring, no crystals, no gap, no fire, sparks or smoke. The swords look molten and frozen, and guard and blade are one shape: no separate crossbar guard, no step between guard and blade, no chiseled, faceted or cobblestone-like surfaces, no evenly repeated kris or flamberge waves, no blade of constant width, no lava-like streams or busy patterns inside the blade, no mint green or fluorescent color, no star-shaped guard, no long spikes, no hard triangular facets, no curved saber shape, no tube-like or U-shaped guard, no ball or disc pommel, no flowers, petals, leaves or vines on the swords, no neon tube or plastic look. They are not medieval knight swords. No light beams or magic circles. No exposed skin on torso or thighs, no high, raised or block heels. Steel piles, if visible, are tall, plain and upright, well above her height, with chains running inward to the tree: never a low fence, bollards or rubble. No text, logo or watermark. Do not resemble any existing game or anime character.
 ```
