@@ -304,6 +304,9 @@ export function simplifyGeometryQEM(geometry, targetTris) {
   const weldMap = new Map();
   const remap = new Int32Array(srcPos.count);
   const vx = [], vy = [], vz = [], vu = [], vv = [];
+  const srcSkinI = geometry.attributes.skinIndex;
+  const srcSkinW = geometry.attributes.skinWeight;
+  const rep = []; // original vertex kept for each welded id, so skin weights survive
   for (let i = 0; i < srcPos.count; i++) {
     const x = srcPos.getX(i), y = srcPos.getY(i), z = srcPos.getZ(i);
     const key = Math.round(x / weld) + ',' + Math.round(y / weld) + ',' + Math.round(z / weld);
@@ -314,6 +317,7 @@ export function simplifyGeometryQEM(geometry, targetTris) {
       vx.push(x); vy.push(y); vz.push(z);
       vu.push(srcUv ? srcUv.getX(i) : 0);
       vv.push(srcUv ? srcUv.getY(i) : 0);
+      rep.push(i);
     }
     remap[i] = id;
   }
@@ -455,6 +459,8 @@ export function simplifyGeometryQEM(geometry, targetTris) {
   const used = new Int32Array(vCount);
   used.fill(-1);
   const outP = [], outU = [], outI = [];
+  const outSI = [], outSW = [];
+  const keepSkin = !!(srcSkinI && srcSkinW);
   let next = 0;
   for (let fi = 0; fi < faces.length / 3; fi++) {
     if (deadF[fi]) continue;
@@ -464,6 +470,11 @@ export function simplifyGeometryQEM(geometry, targetTris) {
         used[id] = next++;
         outP.push(vx[id], vy[id], vz[id]);
         outU.push(vu[id], vv[id]);
+        if (keepSkin) {
+          const oi = rep[id];
+          outSI.push(srcSkinI.getX(oi), srcSkinI.getY(oi), srcSkinI.getZ(oi), srcSkinI.getW(oi));
+          outSW.push(srcSkinW.getX(oi), srcSkinW.getY(oi), srcSkinW.getZ(oi), srcSkinW.getW(oi));
+        }
       }
       outI.push(used[id]);
     }
@@ -472,6 +483,10 @@ export function simplifyGeometryQEM(geometry, targetTris) {
   const out = new THREE.BufferGeometry();
   out.setAttribute('position', new THREE.Float32BufferAttribute(outP, 3));
   out.setAttribute('uv', new THREE.Float32BufferAttribute(outU, 2));
+  if (keepSkin) {
+    out.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(outSI, 4));
+    out.setAttribute('skinWeight', new THREE.Float32BufferAttribute(outSW, 4));
+  }
   out.setIndex(outI);
   out.computeVertexNormals();
   return out;
@@ -497,6 +512,8 @@ export function clusterDecimateGeometry(geometry, targetTris) {
     const cell = maxDim / Math.max(4, res);
     const clusters = new Map();
     const remap = new Int32Array(pos.count);
+    const srcSkinI = src.attributes.skinIndex;
+    const srcSkinW = src.attributes.skinWeight;
     let next = 0;
     for (let i = 0; i < pos.count; i++) {
       const x = Math.floor((pos.getX(i) - bb.min.x) / cell);
@@ -505,7 +522,7 @@ export function clusterDecimateGeometry(geometry, targetTris) {
       const key = x + ',' + y + ',' + z;
       let c = clusters.get(key);
       if (!c) {
-        c = { i: next++, px: 0, py: 0, pz: 0, nx: 0, ny: 0, nz: 0, u: 0, v: 0, n: 0 };
+        c = { i: next++, px: 0, py: 0, pz: 0, nx: 0, ny: 0, nz: 0, u: 0, v: 0, n: 0, src: i };
         clusters.set(key, c);
       }
       c.px += pos.getX(i); c.py += pos.getY(i); c.pz += pos.getZ(i);
@@ -536,6 +553,9 @@ export function clusterDecimateGeometry(geometry, targetTris) {
   const pArr = new Float32Array(n * 3);
   const nArr = new Float32Array(n * 3);
   const uArr = uv ? new Float32Array(n * 2) : null;
+  const keepSkin = !!(src.attributes.skinIndex && src.attributes.skinWeight);
+  const siArr = keepSkin ? new Uint16Array(n * 4) : null;
+  const swArr = keepSkin ? new Float32Array(n * 4) : null;
   for (const c of best.clusters.values()) {
     const inv = 1 / Math.max(1, c.n);
     pArr[c.i * 3] = c.px * inv; pArr[c.i * 3 + 1] = c.py * inv; pArr[c.i * 3 + 2] = c.pz * inv;
@@ -543,11 +563,22 @@ export function clusterDecimateGeometry(geometry, targetTris) {
     const nl = Math.hypot(nx, ny, nz) || 1;
     nArr[c.i * 3] = nx / nl; nArr[c.i * 3 + 1] = ny / nl; nArr[c.i * 3 + 2] = nz / nl;
     if (uArr) { uArr[c.i * 2] = c.u * inv; uArr[c.i * 2 + 1] = c.v * inv; }
+    if (keepSkin) {
+      const si = src.attributes.skinIndex, sw = src.attributes.skinWeight;
+      for (let k = 0; k < 4; k++) {
+        siArr[c.i * 4 + k] = si.getComponent(c.src, k);
+        swArr[c.i * 4 + k] = sw.getComponent(c.src, k);
+      }
+    }
   }
   const out = new THREE.BufferGeometry();
   out.setAttribute('position', new THREE.BufferAttribute(pArr, 3));
   out.setAttribute('normal', new THREE.BufferAttribute(nArr, 3));
   if (uArr) out.setAttribute('uv', new THREE.BufferAttribute(uArr, 2));
+  if (keepSkin) {
+    out.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(siArr, 4));
+    out.setAttribute('skinWeight', new THREE.Float32BufferAttribute(swArr, 4));
+  }
   out.setIndex(best.idx);
   out.computeVertexNormals();
   if (src !== geometry) src.dispose();

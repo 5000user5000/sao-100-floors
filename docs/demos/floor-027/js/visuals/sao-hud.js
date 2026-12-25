@@ -40,7 +40,7 @@ export const DEFAULT_POINTS = Object.freeze([
 /** 0–9 fixed camera presets (labels per spec §9.5; positions from zones.js VIEWS where available). */
 export const DEFAULT_CAMERA_PRESETS = Object.freeze([
   { key: '0', id: 'snow-town-aerial', zh: '雪鎮鳥瞰', en: 'Snow Town Aerial', pos: [70, 70, 110], target: [80, 0, 0], fov: 50 },
-  { key: '1', id: 'ronbaru-plaza', zh: '隆貝爾廣場', en: 'Ronbaru Plaza', pos: [-16, 9, 40], target: [2, 2, 18], fov: 48 },
+  { key: '1', id: 'ronbaru-plaza', zh: '隆貝爾廣場', en: 'Ronbaru Plaza', pos: [-16, 18, 48], target: [1, 2, 18], fov: 48 },
   { key: '2', id: 'main-street-lamps', zh: '主街暖燈', en: 'Main Street Lamps', pos: [-7.4, 3.5, 10.4], target: [4.1, 2.1, -2.6], fov: 48 },
   { key: '3', id: 'stream-pavilion', zh: '溪聲亭', en: 'Stream Pavilion', pos: [0, 9, -50], target: [14, 3, -30], fov: 48 },
   { key: '4', id: 'arch-bridge-valley', zh: '拱橋與溪谷', en: 'Arch Bridge & Valley', pos: [72, 10, 44], target: [90, 2, 20], fov: 50 },
