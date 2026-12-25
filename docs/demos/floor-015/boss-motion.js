@@ -231,11 +231,13 @@ export function createBossMotion(model, { scene = null, onStep = null, still = f
   const bones = {}, rest = {};
   let skin = null;
   model.updateWorldMatrix(true, true);
+  // Poses, legs and claws are worked out in the rig's own metres; `size` turns them into the world's
   const toModel = new THREE.Matrix4();
   model.traverse((o) => { if (o.isBone) bones[o.name] = o; if (o.isSkinnedMesh) skin = o; });
   if (!bones.Body || !bones.ClawR_Upper || !skin) return null;
   const base = bones.Root.parent; // the rig's own space: metres, +Z ahead
   toModel.copy(base.matrixWorld).invert();
+  const size = base.getWorldScale(new THREE.Vector3()).x;
   for (const [name, bone] of Object.entries(bones)) {
     const m = new THREE.Matrix4().multiplyMatrices(toModel, bone.matrixWorld);
     const r = rest[name] = { pos: new THREE.Vector3(), quat: new THREE.Quaternion(), local: bone.quaternion.clone(), at: bone.position.clone() };
@@ -304,8 +306,8 @@ export function createBossMotion(model, { scene = null, onStep = null, still = f
   const q = new THREE.Quaternion(), qBody = new THREE.Quaternion(), qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ');
   const v = new THREE.Vector3(), hip = new THREE.Vector3(), knee = new THREE.Vector3(), foot = new THREE.Vector3(), reach = new THREE.Vector3(), pole = new THREE.Vector3(), bodyAt = new THREE.Vector3();
   const knee4 = new THREE.Matrix4();
-  let key = '', slipLeft = 0, clock = 0, holdClock = 0, turn = 0, lastYaw = null, bob = 0, placed = false, stepping = -1, speed = 0, lastX = 0, lastZ = 0;
-  const tail = scene ? createChain(scene) : null;
+  let key = '', slipLeft = 0, clock = 0, holdClock = 0, turn = 0, lastYaw = null, bob = 0, duck = 0, placed = false, stepping = -1, speed = 0, lastX = 0, lastZ = 0;
+  const tail = scene ? createChain(scene, { links: 14, gap: 0.44 * size, size }) : null;
 
   const turnBone = (name, delta, parentQuat, bone) => { // delta is given in the boss's axes
     q.copy(parentQuat).invert().multiply(delta).multiply(parentQuat).multiply(rest[name].local);
@@ -361,7 +363,8 @@ export function createBossMotion(model, { scene = null, onStep = null, still = f
     lastX = s.x; lastZ = s.z;
     const ease = 1 - Math.exp(-dt * 8);
     turn += (THREE.MathUtils.clamp(dYaw * inv, -3, 3) - turn) * ease;
-    speed += (Math.min(12, Math.hypot(vx, vz)) - speed) * ease;
+    speed += (Math.min(12, Math.hypot(vx, vz) / size) - speed) * ease;
+    duck += ((s.duck || 0) - duck) * (1 - Math.exp(-dt * 3));
     for (let left = dt; left > 1e-6; left -= 1 / 120) { // stiff spring in small steps
       const h = Math.min(left, 1 / 120);
       for (const [p, w] of [['x', 'vx'], ['z', 'vz'], ['y', 'vy']]) { flinch[w] += (-150 * flinch[p] - 13 * flinch[w]) * h; flinch[p] += flinch[w] * h; }
@@ -371,7 +374,7 @@ export function createBossMotion(model, { scene = null, onStep = null, still = f
     const breath = Math.sin(clock * 2.1) * 0.055 * quiet, shake = still ? 0 : cur[SHAKE] * 0.045;
     const jx = Math.sin(clock * 61) * shake, jz = Math.cos(clock * 53) * shake, jr = Math.sin(clock * 47) * shake * 0.5;
 
-    bodyAt.set(cur[0] + flinch.x + jx, cur[1] + breath - bob + flinch.y, cur[2] + flinch.z + jz).add(rest.Body.pos);
+    bodyAt.set(cur[0] + flinch.x + jx, cur[1] + breath - bob + flinch.y - duck * 1.15, cur[2] + flinch.z + jz).add(rest.Body.pos);
     e.set(cur[3] + flinch.z * 0.35 + Math.min(0.12, speed * 0.012) * quiet, cur[4] + Math.sin(clock * 0.9) * 0.03 * quiet, cur[5] - flinch.x * 0.3 - turn * 0.05 + jr);
     qBody.setFromEuler(e);
     bones.Body.position.copy(bodyAt);
@@ -410,7 +413,7 @@ export function createBossMotion(model, { scene = null, onStep = null, still = f
         v.copy(foot).applyMatrix4(knee4.copy(bones.Body.matrixWorld).invert()).sub(shell.c);
         const f = v.clone().divide(shell.r).length();
         if (f >= 1) continue;
-        const into = v.length() * (1 / Math.max(0.2, f) - 1);
+        const into = v.length() * (1 / Math.max(0.2, f) - 1) * size;
         if (into / lever > most) { most = into / lever; deep = into; reach.copy(foot); pole.copy(v).divide(shell.r).divide(shell.r).transformDirection(bones.Body.matrixWorld); }
       }
       if (!deep) return;
@@ -428,7 +431,7 @@ export function createBossMotion(model, { scene = null, onStep = null, still = f
     const sin = Math.sin(heading), cos = Math.cos(heading);
     const tuck = cur[LEG + 2], splay = cur[LEG + 3], loose = s.floating || tuck > 0.3 || spinning;
     const want = (leg, out, lead) => {
-      const w = 1 - tuck * 0.38 + splay * 0.12, x = leg.home.x * w, z = leg.home.z * (1 - tuck * 0.2) + 0.55 * (1 - w);
+      const w = 1 - tuck * 0.38 + splay * 0.12 + duck * 0.1, x = leg.home.x * w * size, z = (leg.home.z * (1 - tuck * 0.2) + 0.55 * (1 - w)) * size;
       return out.set(s.x + x * cos + z * sin + vx * lead, 0, s.z - x * sin + z * cos + vz * lead);
     };
     if (!placed) { placed = true; for (const leg of legs) want(leg, leg.foot, 0); }
@@ -439,9 +442,9 @@ export function createBossMotion(model, { scene = null, onStep = null, still = f
         want(leg, v, 0);
         if (s.floating) { // swimming strokes, slower and wider than a walk
           const a = clock * (2.6 + speed * 0.35) + (leg.group ? Math.PI : 0) + leg.phase * 0.5;
-          v.y = s.y + 0.25 + Math.max(0, Math.sin(a)) * 0.75;
-          v.x += Math.sin(heading) * Math.cos(a) * 0.55; v.z += Math.cos(heading) * Math.cos(a) * 0.55;
-        } else v.y = spinning ? Math.max(0, Math.sin(clock * 26 + (leg.group ? Math.PI : 0))) * 0.35 : tuck * 0.25;
+          v.y = s.y + (0.25 + Math.max(0, Math.sin(a)) * 0.75) * size;
+          v.x += Math.sin(heading) * Math.cos(a) * 0.55 * size; v.z += Math.cos(heading) * Math.cos(a) * 0.55 * size;
+        } else v.y = spinning ? Math.max(0, Math.sin(clock * 26 + (leg.group ? Math.PI : 0))) * 0.35 * size : tuck * 0.25 * size;
         leg.foot.lerp(v, gain); leg.t = 1;
       }
       stepping = -1;
@@ -451,7 +454,7 @@ export function createBossMotion(model, { scene = null, onStep = null, still = f
         // The group that is further from where it should stand takes the next step
         const err = [0, 0];
         for (const leg of legs) { want(leg, v, 0); err[leg.group] = Math.max(err[leg.group], Math.hypot(v.x - leg.foot.x, v.z - leg.foot.z)); }
-        const first = stepping === 0 ? 1 : 0, g = err[first] > 0.42 ? first : err[1 - first] > 0.42 ? 1 - first : -1;
+        const first = stepping === 0 ? 1 : 0, g = err[first] > 0.42 * size ? first : err[1 - first] > 0.42 * size ? 1 - first : -1;
         if (g >= 0) { stepping = g; for (const leg of legs) if (leg.group === g) { leg.from.copy(leg.foot); leg.t = 0; } }
       }
       const time = THREE.MathUtils.clamp(0.27 - speed * 0.014, 0.15, 0.27);
@@ -462,7 +465,7 @@ export function createBossMotion(model, { scene = null, onStep = null, still = f
           want(leg, leg.to, time * 0.7);
           const k = smooth(leg.t);
           leg.foot.lerpVectors(leg.from, leg.to, k);
-          leg.foot.y = leg.from.y * (1 - k) + Math.sin(k * Math.PI) * (0.42 + speed * 0.03);
+          leg.foot.y = leg.from.y * (1 - k) + Math.sin(k * Math.PI) * (0.42 + speed * 0.03) * size;
           if (leg.t >= 1) { leg.foot.y = 0; landed = leg; }
         } else leg.foot.y *= Math.exp(-dt * 20);
       }
@@ -471,8 +474,8 @@ export function createBossMotion(model, { scene = null, onStep = null, still = f
 
     for (const leg of legs) {
       // World foot back into the rig, plus the lift a stomp asks for
-      const dx = leg.foot.x - s.x, dz = leg.foot.z - s.z;
-      foot.set(dx * cos - dz * sin, leg.foot.y - s.y, dx * sin + dz * cos);
+      const dx = (leg.foot.x - s.x) / size, dz = (leg.foot.z - s.z) / size;
+      foot.set(dx * cos - dz * sin, (leg.foot.y - s.y) / size, dx * sin + dz * cos);
       const lift = leg.front ? cur[LEG + leg.group] * (leg.first ? 1 : 0.7) : 0;
       if (lift) { foot.y += lift * 1.5; foot.z += lift * 0.55; }
       hip.copy(leg.hip).sub(rest.Body.pos).applyQuaternion(qBody).add(bodyAt);
@@ -500,7 +503,7 @@ export function createBossMotion(model, { scene = null, onStep = null, still = f
       flinch.vx += ((dx * c - dz * n) / len) * f; flinch.vz += ((dx * n + dz * c) / len) * f; flinch.vy -= f * 0.35;
     },
     /** Straight to a pose with the feet under it, for a new fight. */
-    reset() { key = ''; cur.set(neutral); slip.fill(0); slipLeft = 0; placed = false; lastYaw = null; turn = speed = bob = 0; Object.keys(flinch).forEach((k) => { flinch[k] = 0; }); tail?.reset(); },
+    reset() { key = ''; cur.set(neutral); slip.fill(0); slipLeft = 0; placed = false; lastYaw = null; turn = speed = bob = duck = 0; Object.keys(flinch).forEach((k) => { flinch[k] = 0; }); tail?.reset(); },
     get feet() { return legs.map((l) => l.foot); },
     show(on) { tail?.show(on); },
     dispose() { tail?.dispose(); }
@@ -509,10 +512,10 @@ export function createBossMotion(model, { scene = null, onStep = null, still = f
 const UP = new THREE.Vector3(0, 1, 0);
 
 /* ---------------------------------------------------------------- the torn sluice chain */
-function createChain(scene, { links = 16, gap = 0.44 } = {}) {
+function createChain(scene, { links = 16, gap = 0.44, size = 1 } = {}) {
   const geo = new THREE.TorusGeometry(0.21, 0.062, 7, 14);
-  geo.scale(0.72, 1.3, 1);
-  const mat = new THREE.MeshStandardMaterial({ color: 0x8a6a3c, roughness: 0.52, metalness: 0.88, emissive: 0x1c2a22, emissiveIntensity: 0.3 });
+  geo.scale(0.72 * size, 1.3 * size, size);
+  const mat = new THREE.MeshStandardMaterial({ color: 0x4d4a38, roughness: 0.78, metalness: 0.55, emissive: 0x12201c, emissiveIntensity: 0.3 });
   const mesh = new THREE.InstancedMesh(geo, mat, links);
   mesh.castShadow = true; mesh.frustumCulled = false; mesh.name = 'crassus_chain';
   scene.add(mesh);

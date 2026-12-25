@@ -26,13 +26,11 @@ const MAP = {
   step_grass: { files: steps('grass'), gain: 0.32 }
 };
 
-/** `engine` is a floor audio engine with `ctx` and `sfxBus`; its bus already carries volume and mute. */
-export function connectSharedSfx(engine) {
-  const sfx = createSharedSfx({ map: MAP, getContext: () => engine.ctx, getDestination: () => engine.sfxBus });
+/** `engine` is a floor audio engine with `ctx` and `sfxBus`; its bus already carries volume and mute. `more`: a page's own entries. */
+export function connectSharedSfx(engine, more = {}) {
+  const sfx = createSharedSfx({ map: { ...MAP, ...more }, getContext: () => engine.ctx, getDestination: () => engine.sfxBus });
   let asked = false;
-  return (name, options) => {
-    if (!engine.ctx) return false;
-    if (!asked) { asked = true; sfx.preload(); }
-    return sfx.play(name, options);
-  };
+  const load = () => { if (engine.ctx && !asked) { asked = true; sfx.preload(); } };
+  const play = (name, options) => { load(); return !!engine.ctx && sfx.play(name, options); };
+  return Object.assign(play, { load, stats: sfx.stats });
 }

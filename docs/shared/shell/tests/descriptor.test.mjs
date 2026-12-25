@@ -397,7 +397,7 @@ test('檢查模組是純函式，不碰頁面也不引用其他模組', () => {
 
 // ---- 清單要跟得上 docs/shared/ ----
 const NOT_MOUNTED_NAMES = ['sky', 'near-weather', 'avatar', 'models', 'outline', 'anime', 'sword-trail', 'town-life', 'water', 'ground-warn', 'group-photo', 'fps-meter', 'status-hud', 'feel', 'camera', 'dynres', 'seed-port', 'phone',
-  'shell', 'aincrad-ui', 'aincrad-hud', 'aincrad-save', 'desktop-input', 'acceptance', 'winter-christmas-pack'];
+  'shell', 'aincrad-ui', 'aincrad-hud', 'aincrad-save', 'almanac', 'assets', 'desktop-input', 'acceptance', 'winter-christmas-pack'];
 
 const sharedDirs = async () => {
   const { readdirSync } = await import('node:fs');
@@ -636,6 +636,24 @@ test('描述檔多寫了不認得的頂層欄位：不擋，也不影響結果',
     const result = await check({ ...makeEntry(), made_up_field: extra });
     assert.equal(result.ok, true, JSON.stringify(extra));
     assert.deepEqual(result.warnings, [], JSON.stringify(extra));
+  }
+});
+
+// ---- almanac 欄位：只檢查外形（曆書服務的開關和設定）----
+test('almanac 欄位：沒寫、布林、物件都通過', async () => {
+  for (const almanac of [undefined, true, false, {}, { holidays: false }]) {
+    const entry = { ...makeEntry(), almanac };
+    if (almanac === undefined) delete entry.almanac;
+    assert.equal((await check(entry)).ok, true, JSON.stringify(almanac));
+  }
+});
+
+test('almanac 欄位：不是布林也不是物件，回 bad-entry 並指出欄位', async () => {
+  for (const almanac of [null, 0, 1, 'off', [], () => {}]) {
+    const result = await check({ ...makeEntry(), almanac });
+    assert.equal(result.ok, false, String(almanac));
+    assert.equal(result.code, 'bad-entry');
+    assert.match(result.detail, /almanac/);
   }
 });
 

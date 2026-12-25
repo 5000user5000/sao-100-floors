@@ -105,3 +105,12 @@ test('device that cannot hold full scale does not see-saw every few seconds', ()
   }
   assert.ok(ups <= 4, `stepped up ${ups} times`);
 });
+
+test('non-number or negative frame times are ignored, slow frames still step down', () => {
+  for (const bad of [undefined, NaN, Infinity, -5, '16']) {
+    const s = createState();
+    for (let i = 1; i <= 80; i++) step(s, i * 16, i % 3 ? 30 : bad);
+    assert.equal(s.scale, .9, `bad sample ${String(bad)}`);
+    assert.ok(s.samples.every(([, ms]) => Number.isFinite(ms) && ms >= 0));
+  }
+});

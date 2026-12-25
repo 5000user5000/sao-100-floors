@@ -3,6 +3,19 @@
 // The table in floors/floor-015/boss.md comes first; moves marked `extra` were added for this arena.
 // Every blow that hurts, follow-ups included, is announced for at least 0.9 s.
 
+/** The hall in metres. Radii are measured from its middle; the floor under the deck belongs to the fight too. */
+export const HALL = Object.freeze({
+  radius: 32, height: 30, walk: 31.5,   // the wall, the ceiling, how far feet may go
+  deckIn: 24, deckOut: 31.7,            // the cable platforms 5.5 m up
+  pillars: 18, pillarSize: 1.2,         // where the salt pillars stand, and how much wider than their first design
+  bossLow: 22.4, bossHigh: 24.3         // how far Crassus goes out: under the deck, and swimming level with it
+});
+/** Crassus against the model file, and how much further his edge is from his middle than it was at size 1. */
+export const BOSS_SIZE = 1.25;
+export const GROWN = 1; // added to every distance measured from his middle, so stepping clear of a blow takes as long as before
+/** How far he crouches when the deck is over him, 0 to 1. */
+export const crouch = (r) => { const t = Math.min(1, Math.max(0, (r - 16.5) / 4.5)); return t * t * (3 - 2 * t); };
+
 /** seconds: `windup` before the blow, `strike` for the blow itself, `recover` after the last one of a string */
 export const BOSS_MOVES = {
   slam: { windup: 1.1, recover: 1.65, zh: '重螯砸灘 — 閃避後趁拔螯窗口反擊！', en: 'CRUSHER SLAM — dodge, then punish the stuck claw!', tint: '#f8d288' },

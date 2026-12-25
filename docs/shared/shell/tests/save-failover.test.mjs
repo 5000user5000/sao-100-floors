@@ -66,15 +66,18 @@ async function exportedText(save, floor) {
 }
 
 // 第 80 層 → 第 7 層 → 回第 80 層，每次換層提交、讀背包。第 80 層加測試物品（珂爾加 100）
-async function trip(save, { flag = true } = {}) {
+// persistent：三次換層提交各自該回的 persistent，每一次都完整比對 { ok: true, persistent: 預期值 }。一定要給
+async function trip(save, { flag = true, persistent } = {}) {
+  assert.ok(Array.isArray(persistent) && persistent.length === 3, 'trip 要給三次提交各自預期的 persistent');
   const cols = [];
-  assert.deepEqual(await save.commitTravel(80, 'town', 'gate'), { ok: true });
+  const committed = async (floor, i) => assert.deepEqual(await save.commitTravel(floor, 'town', 'gate'), { ok: true, persistent: persistent[i] }, `第 ${i + 1} 次換層提交`);
+  await committed(80, 0);
   assert.equal((await save.grantTestItems(80)).ok, true);
   if (flag) assert.equal((await save.forMount({ floor: 80, scene: 'town' }).api.request('flag.set', { name: 'seen', value: true })).ok, true);
   cols.push((await save.inventory(80)).col);
-  assert.deepEqual(await save.commitTravel(7, 'town', 'gate'), { ok: true });
+  await committed(7, 1);
   cols.push((await save.inventory(7)).col);
-  assert.deepEqual(await save.commitTravel(80, 'town', 'gate'), { ok: true });
+  await committed(80, 2);
   cols.push((await save.inventory(80)).col);
   return cols;
 }
@@ -100,7 +103,7 @@ async function assertSameEverywhere(save) {
 t('後端正常：三次都是 100，persistent 是 true，不通知', async () => {
   const adapter = flakyAdapter();
   const { save, events } = makeService({ adapter });
-  assert.deepEqual(await trip(save), [100, 100, 100]);
+  assert.deepEqual(await trip(save, { persistent: [true, true, true] }), [100, 100, 100]);
   assert.equal(save.persistent, true);
   assert.deepEqual(events.filter((e) => e.name === 'storage'), []);
   await assertSameEverywhere(save);
@@ -109,7 +112,7 @@ t('後端正常：三次都是 100，persistent 是 true，不通知', async () 
 t('一開始就沒有 IndexedDB：三次都是 100，persistent 是 false，各層一致', async () => {
   const { save } = makeService({ indexedDB: null });
   assert.equal(save.persistent, false);
-  assert.deepEqual(await trip(save), [100, 100, 100]);
+  assert.deepEqual(await trip(save, { persistent: [false, false, false] }), [100, 100, 100]);
   await assertSameEverywhere(save);
 });
 
@@ -117,7 +120,7 @@ t('資料庫一直打不開：三次都是 100，各層讀到的一模一樣，p
   const adapter = flakyAdapter({ always: true });
   const { save, warns } = makeService({ adapter });
   assert.equal(save.persistent, true);
-  assert.deepEqual(await trip(save), [100, 100, 100]);
+  assert.deepEqual(await trip(save, { persistent: [false, false, false] }), [100, 100, 100]);
   assert.equal(save.persistent, false);
   const view = await assertSameEverywhere(save);
   assert.equal(view.inventory.col, 100);
@@ -127,7 +130,7 @@ t('資料庫一直打不開：三次都是 100，各層讀到的一模一樣，p
 
 t('資料庫一直打不開：旗標、安全點、目前樓層各層都對得上', async () => {
   const { save } = makeService({ adapter: flakyAdapter({ always: true }) });
-  await trip(save);
+  await trip(save, { persistent: [false, false, false] });
   const grant80 = save.forMount({ floor: 80, scene: 'town' });
   assert.deepEqual((await grant80.api.snapshot()).flags, { seen: true });
   const doc = JSON.parse(await exportedText(save, 7));
@@ -137,10 +140,25 @@ t('資料庫一直打不開：旗標、安全點、目前樓層各層都對得�
   assert.equal(doc.floor007_world, undefined);
 });
 
+t('底層明確回報 persistent: false、服務自己的狀態仍然是真：換層提交帶 false，這個服務的 persistent 還是 true', async () => {
+  const open = () => ({
+    patch: async () => ({ ok: true, persistent: false }),
+    load: async () => ({ status: 'empty', doc: null }),
+    onChange: () => () => {},
+    close() {},
+  });
+  const save = createSaveService({ adapter: memoryAdapter(), channel: null, handle: () => 'Tester', open, log: { warn() {} } });
+  opened.push(save);
+  assert.equal(save.persistent, true, '服務自己的狀態是真');
+  assert.deepEqual(await save.commitTravel(80, 'town', 'gate'), { ok: true, persistent: false });
+  assert.deepEqual(await save.commitTravel(7, 'town', 'gate'), { ok: true, persistent: false });
+  assert.equal(save.persistent, true);
+});
+
 t('只有第 3 筆寫入失敗：三次都是 100，各層一致，之後的寫入都進記憶體', async () => {
   const adapter = flakyAdapter({ failWrite: [3] });
   const { save, events, warns } = makeService({ adapter });
-  assert.deepEqual(await trip(save), [100, 100, 100]);
+  assert.deepEqual(await trip(save, { persistent: [true, false, false] }), [100, 100, 100]);
   assert.equal(save.persistent, false);
   assert.equal(events.filter((e) => e.name === 'storage').length, 1, '切換時通知一次');
   assert.equal(warns.length, 1);
@@ -153,7 +171,7 @@ t('只有第 3 筆寫入失敗：三次都是 100，各層一致，之後的寫�
 t('只有第 3 筆寫入失敗，而且是交易提交時才失敗（回呼已經跑過）：失敗的那一筆不會掉', async () => {
   const adapter = flakyAdapter({ failWrite: [3], commitFail: true });
   const { save } = makeService({ adapter });
-  assert.deepEqual(await trip(save), [100, 100, 100]);
+  assert.deepEqual(await trip(save, { persistent: [true, false, false] }), [100, 100, 100]);
   assert.equal(save.persistent, false);
   const doc = JSON.parse(await exportedText(save, 7));
   assert.equal(doc.progression.current_floor, 80);
@@ -163,7 +181,7 @@ t('只有第 3 筆寫入失敗，而且是交易提交時才失敗（回呼已�
 t('只有第 4 筆寫入失敗：三次都是 100，存檔裡的目前樓層和最後一次提交一致', async () => {
   const adapter = flakyAdapter({ failWrite: [4] });
   const { save } = makeService({ adapter });
-  assert.deepEqual(await trip(save, { flag: false }), [100, 100, 100]);
+  assert.deepEqual(await trip(save, { persistent: [true, true, false], flag: false }), [100, 100, 100]);
   assert.equal(save.persistent, false);
   const doc = JSON.parse(await exportedText(save, 80));
   assert.equal(doc.progression.current_floor, 80);
@@ -185,7 +203,7 @@ t('切換當下失敗的那一筆旗標寫入：在記憶體上重做一次，�
 t('讀取失敗（不是寫入）：各層一致，persistent 是 false', async () => {
   const adapter = flakyAdapter({ failRead: [2] });
   const { save, events } = makeService({ adapter });
-  assert.deepEqual(await trip(save), [100, 100, 100]);
+  assert.deepEqual(await trip(save, { persistent: [true, true, false] }), [100, 100, 100]);
   assert.equal(save.persistent, false);
   assert.equal(events.filter((e) => e.name === 'storage').length, 1);
   await assertSameEverywhere(save);
@@ -193,10 +211,10 @@ t('讀取失敗（不是寫入）：各層一致，persistent 是 false', async 
 
 t('切換通知帶 persistent: false，之後不再重複通知', async () => {
   const { save, events } = makeService({ adapter: flakyAdapter({ failWrite: [1] }) });
-  await trip(save);
+  await trip(save, { persistent: [false, false, false] });
   const storage = events.filter((e) => e.name === 'storage');
   assert.deepEqual(storage, [{ name: 'storage', floor: null, persistent: false }]);
-  await trip(save);
+  await trip(save, { persistent: [false, false, false] });
   assert.equal(events.filter((e) => e.name === 'storage').length, 1);
 });
 
@@ -229,7 +247,7 @@ t('讀 indexedDB 這個屬性就丟錯：不丟錯，用記憶體，persistent �
     assert.doesNotThrow(() => { ({ save } = makeService()); });
     assert.equal(save.persistent, false);
     assert.equal(save.backend, 'memory');
-    assert.deepEqual(await trip(save), [100, 100, 100]);
+    assert.deepEqual(await trip(save, { persistent: [false, false, false] }), [100, 100, 100]);
   } finally {
     delete globalThis.indexedDB;
   }
@@ -238,7 +256,7 @@ t('讀 indexedDB 這個屬性就丟錯：不丟錯，用記憶體，persistent �
 t('indexedDB 屬性是 undefined：和沒有一樣', async () => {
   const { save } = makeService({ indexedDB: undefined });
   assert.equal(save.persistent, false);
-  assert.deepEqual(await trip(save), [100, 100, 100]);
+  assert.deepEqual(await trip(save, { persistent: [false, false, false] }), [100, 100, 100]);
 });
 
 // ── 別的分頁寫一次，只通知一次 ──

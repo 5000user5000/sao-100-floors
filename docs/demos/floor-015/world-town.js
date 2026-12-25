@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { coreSwap } from './disc/core-swap.js';
+import { markThin } from '../../shared/camera/see-through.js';
+import { sight, THIN_TOWN } from './sight.js';
 import { injectWorldWeathering, getFloor15ModelLoader, getFloor15WalkableHeight } from './world-assets.js';
 
 /**
@@ -127,7 +129,8 @@ export function createTownKit(scene, mats, { prepare = null, onUpdate = null } =
       material ??= o.material;
       geometries.set(o.name.replace(/^town_/, ''), bake(o));
     });
-    dressMaterial(material, mats);
+    sight.patch(dressMaterial(material, mats), true);
+    for (const [name, g] of geometries) markThin(g, THIN_TOWN.has(name), THREE.BufferAttribute);
     let verts = 0, idx = 0;
     for (const g of geometries.values()) { verts += g.attributes.position.count; idx += g.index.count; }
     const b = new THREE.BatchedMesh(items.length, verts, idx, material);

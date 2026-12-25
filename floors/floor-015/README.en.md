@@ -13,6 +13,7 @@ recommended_level: "26-30"
 biome: "Deep inland saltwater fjord, crystalline salt flats, cliffside timber-stone harbor town, high-altitude cable-cage network, and Sunken Sluice Labyrinth"
 claim_issue: "#26"
 ai_assisted: true
+human_reviewed: true
 ai_role: "Co-authored by Floor Keeper @Lun8211 and AI collaborator following STRATA_BIBLE Act II and progression-curve.yaml; human-curated and reviewed"
 human_curator: "@Lun8211"
 ---
@@ -132,7 +133,7 @@ All monsters rely purely on physical carapace, friction, wind, and hydraulic mec
 | Hidden Quench-Vault | **Quench-Vault Lobster · Red-Salt Warden** | 29 (Named Field Elite) | Oversized red-oxide guardian before the ancient salt-bath forge; slaying drops extra ore but cracks the lower stele, whereas smashing dry salt crust lures it away cleanly | Weathered Steel Ore ×3, Red-Salt Pincer |
 | Sunken Sluice Labyrinth | **Sluice Armored Guard** | 30 (Elite) | Blocks frontal slashes with twin shield claws; requires flanking `Switch` or west pressure-valve flush | Weathered Steel Ingot, Bronze Gear Core |
 
-- **Floor Boss — Crassus the Tide-Breaker** ([`boss.md`](./boss.md) · [Boss Arena Plan](./assets/floor-015-boss-arena.svg)): 5-HP-bar crustacean colossus inside the Ø 48 m Sunken Sluice Chamber (recommended raid: 30) across three rising water phases (`0.2 m` Low-Tide Salt Crust → `0.9 m` Knee-Deep Surge → `4.2 m` High-Tide Suspended `+5.5 m` Platforms). Features the release-version **Beta-vs-Release Twist (*Pillar-Smash*)**: Crassus shatters intact salt pillars in Phase 3, trapping its crusher claw in rubble for a **3.2-second `×1.95` Break window**. Last Attack Bonus: [`Tide-Cleaver Falchion`](./items/item-f015-tide-cleaver-falchion.md).
+- **Floor Boss — Crassus the Tide-Breaker** ([`boss.md`](./boss.md) · [Boss Arena Plan](./assets/floor-015-boss-arena.svg)): 5-HP-bar crustacean colossus inside the Ø 48 m Sunken Sluice Chamber (recommended raid: 30) across three rising water phases (`0.2 m` Low-Tide Salt Crust → `0.9 m` Knee-Deep Surge → `4.2 m` High-Tide Suspended `+5.5 m` Platforms). Features the release-version **Beta-vs-Release Twist (*Pillar-Smash*)**: Crassus shatters intact salt pillars in Phase 3, trapping its crusher claw in rubble for a **3.2-second `×1.95` Break window**. Last Attack Bonus: [`Tide-Cleaver Falchion`](./items/item-f015-tide-cleaver-falchion.md). In the playable 3D Boss demo, Crassus expands to 17 moves—adding 5 demo-specific attacks (*Second Slam*, *Salt Fling*, *Chain Return*, *Backhand Sweep*, and *Diving Ambush*) and lower-HP combo strings whose difficulty has not yet been human-playtested (documented in [`boss.md`](./boss.md)).
 
 ---
 

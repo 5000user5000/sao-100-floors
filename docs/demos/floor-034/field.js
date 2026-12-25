@@ -134,7 +134,7 @@ export function buildField(THREE, scene, opts) {
       p: [zn.center.x, 0.03, zn.center.z], r: [-Math.PI / 2, 0, 0], s: [82, 82, 1], c: zn.tint
     }));
     var zoneTintMesh = instanced(new THREE.CircleGeometry(1, 36),
-      new THREE.MeshStandardMaterial({ transparent: true, opacity: 0.2, roughness: 1,
+      new THREE.MeshStandardMaterial({ transparent: true, opacity: 0.11, roughness: 1, // 第四輪：生態色盤降淡，不再是平坦色島
         depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 }), list);
     zoneTintMesh.renderOrder = 1; zoneTintMesh.receiveShadow = false;
   }
@@ -167,14 +167,14 @@ export function buildField(THREE, scene, opts) {
   }
   { // B 草原＋A/C 草叢（金綠草穗錐）與乾草丘、泥沼盤
     const tufts = clusterScatter(["B", "B", "A", "C"], 720, 188, 338, 0.44, 4.2).map(p => ({
-      p: [p.x, 0.3, p.z], r: [rr(-0.3, 0.3), rnd() * 6.28, rr(-0.3, 0.3)],
-      s: [rr(0.45, 1.25), rr(0.38, 0.95), rr(0.45, 1.25)],
-      c: [0x86985c, 0x93a856, 0xb5a45e, 0x75885a, 0xa39a62][Math.floor(rnd() * 5)] }));
-    const im = instanced(new THREE.ConeGeometry(0.55, 1.05, 5), mat(0xffffff, 1), tufts);
+      p: [p.x, 0.14, p.z], r: [rr(-0.3, 0.3), rnd() * 6.28, rr(-0.3, 0.3)],
+      s: [rr(0.5, 1.3), rr(0.24, 0.58), rr(0.5, 1.3)], // 壓扁草丘（原尖錐如綠刺）
+      c: [0x7d8f5c, 0x8a9c5e, 0xa89a62, 0x71855a, 0x98925f][Math.floor(rnd() * 5)] }));
+    const im = instanced(new THREE.ConeGeometry(0.68, 0.82, 7), mat(0xffffff, 1), tufts);
     densityMeshes.push({ im, full: tufts.length });
     const mounds = clusterScatter(["B"], 38, 205, 330, 0.4, 5).map(p => ({
-      p: [p.x, 0.02, p.z], s: [rr(1.4, 3.0), rr(0.2, 0.42), rr(1.4, 3.0)],
-      c: [0x93a05e, 0x86985c, 0xa39a62, 0x7d9458][Math.floor(rnd() * 4)] }));
+      p: [p.x, 0.0, p.z], s: [rr(0.9, 1.9), rr(0.12, 0.26), rr(0.9, 1.9)],
+      c: [0x7d8f56, 0x72854f, 0x8a8f5a, 0x6c7f4e][Math.floor(rnd() * 4)] })); // 草丘縮小壓暗（原淺色扁多邊形）
     instanced(new THREE.SphereGeometry(1, 10, 7), mat(0xffffff, 1), mounds);
     const mud = scatter(["B", "C"], 42, 200, 325, 0.4).map(p => ({
       p: [p.x, 0.045, p.z], r: [-Math.PI / 2, 0, rnd() * 6.28],
@@ -237,9 +237,9 @@ export function buildField(THREE, scene, opts) {
     instanced(new THREE.SphereGeometry(1, 9, 7),
       mat(0xd98a2e, 0.35, { emissive: 0xa85a10, emissiveIntensity: 0.85 }), amber);
     const ferns = clusterScatter(["E", "A", "C"], 280, 192, 336, 0.43, 3.6).map(p => ({
-      p: [p.x, 0.24, p.z], r: [rr(-0.22, 0.22), rnd() * 6.28, rr(-0.22, 0.22)],
-      s: [rr(0.7, 2.3), rr(0.34, 0.8), rr(0.7, 2.3)],
-      c: [0x4a7a4e, 0x3e6e48, 0x5a8452, 0x46684a][Math.floor(rnd() * 4)] }));
+      p: [p.x, 0.16, p.z], r: [rr(-0.22, 0.22), rnd() * 6.28, rr(-0.22, 0.22)],
+      s: [rr(0.55, 1.4), rr(0.28, 0.58), rr(0.55, 1.4)],
+      c: [0x426e46, 0x38623f, 0x4e784a, 0x3e6042][Math.floor(rnd() * 4)] })); // 蕨叢縮小壓暗（原扁綠多邊形）
     const fernIm = instanced(new THREE.ConeGeometry(0.85, 0.85, 7), mat(0xffffff, 1), ferns);
     densityMeshes.push({ im: fernIm, full: ferns.length });
   }
@@ -247,17 +247,17 @@ export function buildField(THREE, scene, opts) {
     const rocks = scatter(["D", "D", "B"], 155, 196, 338, 0.43);
     const rockList = [];
     for (const p of rocks) {
-      const s = rr(0.6, 2.2);
-      rockList.push({ p: [p.x, s * 0.32, p.z], r: [rnd() * 3, rnd() * 3, rnd() * 3],
+      const s = rr(0.5, 1.7);
+      rockList.push({ p: [p.x, s * 0.2, p.z], // 下沉埋入（原巨岩浮空感） r: [rnd() * 3, rnd() * 3, rnd() * 3],
         s: [s * rr(0.9, 1.6), s * rr(0.6, 1.15), s],
         c: [0x7d7f7c, 0x8a7a6a, 0x6e6258, 0x94826c][Math.floor(rnd() * 4)] });
       if (s > 1.35) addCollider(p.x, p.z, s * 0.95);
     }
     instanced(new THREE.DodecahedronGeometry(1, 0), mat(0xffffff, 1), rockList);
     const strata = scatter(["D"], 72, 205, 336, 0.42).map(p => ({
-      p: [p.x, rr(0.28, 0.85), p.z], r: [rr(-0.16, 0.16), rnd() * 6.28, rr(-0.1, 0.1)],
-      s: [rr(3, 6.4), rr(0.5, 1.05), rr(1.8, 3.4)],
-      c: [0x8a6a52, 0x7a5a44, 0x9a7a5c][Math.floor(rnd() * 3)] }));
+      p: [p.x, rr(0.02, 0.22), p.z], r: [rr(-0.16, 0.16), rnd() * 6.28, rr(-0.1, 0.1)],
+      s: [rr(2.4, 5), rr(0.35, 0.7), rr(1.6, 3)],
+      c: [0x7d604a, 0x6e513e, 0x8a6e52][Math.floor(rnd() * 3)] })); // 岩板下沉（原浮空方板）
     instanced(new THREE.BoxGeometry(1, 1, 1), mat(0xffffff, 1), strata);
     const crystals = scatter(["D"], 85, 205, 332, 0.42).map(p => ({
       p: [p.x, rr(0.35, 0.9), p.z], r: [rr(-0.5, 0.5), rnd() * 6.28, rr(-0.5, 0.5)],
@@ -270,13 +270,27 @@ export function buildField(THREE, scene, opts) {
   {
     const c = document.createElement("canvas"); c.width = c.height = 128;
     const g = c.getContext("2d");
-    g.fillStyle = "#3d7d9c"; g.fillRect(0, 0, 128, 128);
-    for (let i = 0; i < 30; i++) {
-      g.strokeStyle = `rgba(214,238,246,${0.08 + rnd() * 0.2})`;
-      g.lineWidth = 1.2 + rnd() * 2.0;
-      const y = rnd() * 128;
-      g.beginPath(); g.moveTo(-8, y);
-      g.bezierCurveTo(36, y + rr(-7, 7), 88, y + rr(-7, 7), 136, y + rr(-5, 5)); g.stroke();
+    const wgrad = g.createLinearGradient(0, 0, 128, 128);
+    wgrad.addColorStop(0, "#2f617c"); wgrad.addColorStop(0.5, "#376e8a"); wgrad.addColorStop(1, "#2a576f");
+    g.fillStyle = wgrad; g.fillRect(0, 0, 128, 128);
+    for (let i = 0; i < 22; i++) { // 深淺水團（破條紋規律）
+      const x = rnd() * 128, y = rnd() * 128, r = 14 + rnd() * 34;
+      const grad = g.createRadialGradient(x, y, 2, x, y, r);
+      grad.addColorStop(0, rnd() < 0.5 ? "rgba(28,66,88,.34)" : "rgba(120,178,198,.26)");
+      grad.addColorStop(1, "rgba(28,66,88,0)");
+      g.fillStyle = grad; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+    }
+    for (let i = 0; i < 34; i++) { // 斷續泡沫流線（短段、深淺不一）
+      g.strokeStyle = `rgba(214,238,246,${0.05 + rnd() * 0.15})`;
+      g.lineWidth = 1 + rnd() * 1.8;
+      const y = rnd() * 128, x0 = rnd() * 90, len = 22 + rnd() * 58;
+      g.beginPath(); g.moveTo(x0, y);
+      g.bezierCurveTo(x0 + len * 0.35, y + rr(-5, 5), x0 + len * 0.7, y + rr(-5, 5), x0 + len, y + rr(-4, 4));
+      g.stroke();
+    }
+    for (let i = 0; i < 90; i++) { // 水面碎光點
+      g.fillStyle = `rgba(232,246,250,${0.1 + rnd() * 0.3})`;
+      g.fillRect(rnd() * 128, rnd() * 128, 2.4, 1.4);
     }
     waterTex = new THREE.CanvasTexture(c);
     waterTex.colorSpace = THREE.SRGBColorSpace;
@@ -315,19 +329,19 @@ export function buildField(THREE, scene, opts) {
       return geo;
     };
     const bank = new THREE.Mesh(
-      streamRibbon(6.4, 0.028, [0, 0.32, 0.72, 0.94, 0.94, 0.72, 0.32, 0],
+      streamRibbon(6.4, 0.028, [0, 0.16, 0.48, 0.84, 0.84, 0.48, 0.16, 0],
         (d, u) => { const v = 0.82 + 0.3 * Math.sin(d * 0.21 + u * 2.4);
           return [0.36 * v, 0.31 * v, 0.24 * v]; }),
       new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true,
-        roughness: 0.3, depthWrite: false, polygonOffset: true,
+        roughness: 0.46, depthWrite: false, polygonOffset: true,
         polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
     bank.renderOrder = 2; bank.receiveShadow = true;
     group.add(bank);
     const water = new THREE.Mesh(
       streamRibbon(3.55, 0.07, [0, 0.45, 0.92, 1, 1, 0.92, 0.45, 0], () => [1, 1, 1]),
       new THREE.MeshStandardMaterial({
-        map: waterTex, vertexColors: true, transparent: true, opacity: 0.88,
-        roughness: 0.16, metalness: 0.1, emissive: 0x1a3a4a, emissiveIntensity: 0.5,
+        map: waterTex, vertexColors: true, transparent: true, opacity: 0.8,
+        roughness: 0.18, metalness: 0.06, emissive: 0x14303e, emissiveIntensity: 0.17,
         depthWrite: false, side: THREE.DoubleSide,
         polygonOffset: true, polygonOffsetFactor: -3 }));
     water.renderOrder = 3; water.receiveShadow = true;
@@ -341,16 +355,16 @@ export function buildField(THREE, scene, opts) {
         let vx = bx - ax, vz = bz - az; const l = Math.hypot(vx, vz); vx /= l; vz /= l;
         for (const side of [-1, 1]) {
           if (rnd() < 0.2 + 0.5 * Math.max(0, Math.sin(i * 2.7 + t * 9 + side))) { // 礁石成群、群間留白
-            const off = rr(4.1, 7.4) * side, s = 0.22 + Math.pow(rnd(), 1.8) * 1.15;
-            bankRocks.push({ p: [x - vz * off, s * 0.3, z + vx * off],
+            const off = rr(4.1, 7.4) * side, s = 0.18 + Math.pow(rnd(), 1.8) * 0.85;
+            bankRocks.push({ p: [x - vz * off, s * 0.2, z + vx * off], // 縮小下沉（原巨型灰岩浮在水邊）
               r: [rnd() * 3, rnd() * 3, rnd() * 3], s: [s, s * 0.75, s],
-              c: [0x7d8488, 0x6e7a7c, 0x8a9296][Math.floor(rnd() * 3)] });
+              c: [0x6e767a, 0x626e6c, 0x7a8286][Math.floor(rnd() * 3)] });
             if (s > 1.15) addCollider(x - vz * off, z + vx * off, s * 0.9);
           }
           if (rnd() < 0.35 + 0.6 * Math.max(0, Math.sin(i * 1.9 + t * 7 - side * 2))) { // 蘆葦叢生
             const off = rr(3.7, 5.8) * side;
-            reeds.push({ p: [x - vz * off + rr(-0.7, 0.7), rr(0.75, 1.25), z + vx * off + rr(-0.7, 0.7)],
-              r: [rr(-0.13, 0.13), 0, rr(-0.13, 0.13)], s: [1, rr(0.85, 1.55), 1],
+            reeds.push({ p: [x - vz * off + rr(-0.7, 0.7), -0.04, z + vx * off + rr(-0.7, 0.7)],
+              r: [rr(-0.13, 0.13), 0, rr(-0.13, 0.13)], s: [1, rr(0.62, 1.08), 1],
               c: [0x5a8a52, 0x6e9a5a, 0x8aa85e][Math.floor(rnd() * 3)] });
           }
         }
@@ -359,10 +373,20 @@ export function buildField(THREE, scene, opts) {
       }
     }
     instanced(new THREE.DodecahedronGeometry(1, 0), mat(0xffffff, 1), bankRocks);
-    const reedIm = instanced(new THREE.ConeGeometry(0.09, 1.15, 5), mat(0xffffff, 1), reeds);
+    // 蘆葦叢：三莖＋香蒲頭合併幾何（取代單根尖錐），vertex color 近白供 instanceColor 染色
+    const reedGeo = mergeGeo([
+      { geo: new THREE.CylinderGeometry(0.016, 0.03, 1.25, 5), p: [0, 0.62, 0], c: 0xe8f0e0 },
+      { geo: new THREE.CylinderGeometry(0.014, 0.026, 1.05, 5), p: [0.14, 0.52, 0.06], r: [0.08, 0, -0.14], c: 0xd8e4cc },
+      { geo: new THREE.CylinderGeometry(0.014, 0.026, 1.12, 5), p: [-0.13, 0.56, -0.05], r: [-0.06, 0, 0.16], c: 0xf0f4e4 },
+      { geo: new THREE.CylinderGeometry(0.045, 0.05, 0.3, 6), p: [0, 1.32, 0], c: 0x9a7a58 },
+      { geo: new THREE.ConeGeometry(0.07, 0.62, 5), p: [0.2, 0.3, -0.08], r: [0, 0, -0.5], c: 0xc8d8b4 },
+      { geo: new THREE.ConeGeometry(0.07, 0.58, 5), p: [-0.2, 0.28, 0.08], r: [0, 0, 0.52], c: 0xb8cc9e }
+    ]);
+    const reedIm = instanced(reedGeo,
+      new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }), reeds);
     densityMeshes.push({ im: reedIm, full: reeds.length });
     const foamIm = instanced(new THREE.CircleGeometry(1, 10),
-      new THREE.MeshBasicMaterial({ color: 0xeaf6fa, transparent: true, opacity: 0.34, depthWrite: false }), foam);
+      new THREE.MeshBasicMaterial({ color: 0xeaf6fa, transparent: true, opacity: 0.24, depthWrite: false }), foam);
     foamIm.renderOrder = 3; foamIm.receiveShadow = false;
     // 上游小瀑布（岩壁＋半透明水簾，誠實意象非流體模擬）
     const fall = new THREE.Group(); fall.position.set(238, 0, -256); fall.rotation.y = 0.72;
@@ -479,7 +503,7 @@ export function buildField(THREE, scene, opts) {
         const r = 60 + fh(i, seedBase + 1) * 200;
         const grad = g.createRadialGradient(x, y, 0, x, y, r);
         const tone = tones[i % tones.length];
-        grad.addColorStop(0, `rgba(${tone},.44)`); grad.addColorStop(1, `rgba(${tone},0)`);
+        grad.addColorStop(0, `rgba(${tone},.33)`); grad.addColorStop(1, `rgba(${tone},0)`);
         g.fillStyle = grad; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
       }
     };
@@ -503,11 +527,13 @@ export function buildField(THREE, scene, opts) {
     const leaves = (g, w, h, n, seedBase, cols) => {
       for (let i = 0; i < n; i++) {
         const x = fh(i, seedBase) * w, y = fh(seedBase + 1, i) * h;
-        const r = 6 + fh(i, seedBase + 2) * 11, a = fh(seedBase + 3, i) * 6.28;
+        const r = 4.5 + fh(i, seedBase + 2) * 7.5, a = fh(seedBase + 3, i) * 6.28;
         g.save(); g.translate(x, y); g.rotate(a);
         g.fillStyle = cols[i % cols.length];
-        g.beginPath(); g.ellipse(0, 0, r, r * 0.52, 0, 0, 7); g.fill();
-        g.strokeStyle = "rgba(52,38,22,.55)"; g.lineWidth = 1.6;
+        g.beginPath(); // 尖葉形（原橢圓如壁紙卵形重複）
+        g.moveTo(-r, 0); g.quadraticCurveTo(0, -r * 0.62, r, 0);
+        g.quadraticCurveTo(0, r * 0.62, -r, 0); g.fill();
+        g.strokeStyle = "rgba(52,38,22,.4)"; g.lineWidth = 1.2;
         g.beginPath(); g.moveTo(-r, 0); g.lineTo(r, 0); g.stroke();
         g.restore();
       }
@@ -521,30 +547,47 @@ export function buildField(THREE, scene, opts) {
         }
         const x = fh(i, seedBase) * w, y = fh(seedBase + 1, i) * h;
         const r = 2.2 + Math.pow(fh(i, seedBase + 2), 1.9) * 15; // 多小少大
-        g.fillStyle = "rgba(40,34,26,.5)";
-        g.beginPath(); g.ellipse(x, y + r * 0.45, r, r * 0.6, 0, 0, 7); g.fill();
+        // 不規則多邊形礫石＋切面明暗（取代橢圓鵝卵石的雞蛋感）
+        const rot = fh(i, seedBase + 3) * 6.28, squash = 0.55 + fh(seedBase + 4, i) * 0.4;
+        const pts = [];
+        for (let k = 0; k < 7; k++) {
+          const a = rot + k / 7 * Math.PI * 2;
+          const rad = r * (0.68 + fh(i * 7 + k, seedBase + 9) * 0.48);
+          pts.push([x + Math.cos(a) * rad, y + Math.sin(a) * rad * squash]);
+        }
+        g.fillStyle = "rgba(40,34,26,.36)"; // 接觸影（略偏下）
+        g.beginPath();
+        pts.forEach(([px, py], k) => k ? g.lineTo(px, py + r * 0.34) : g.moveTo(px, py + r * 0.34));
+        g.closePath(); g.fill();
         g.fillStyle = cols[i % cols.length];
-        g.beginPath(); g.ellipse(x, y, r, r * (0.48 + fh(seedBase + 4, i) * 0.4),
-          fh(i, seedBase + 3) * 3, 0, 7); g.fill();
-        g.fillStyle = "rgba(255,250,238,.22)";
-        g.beginPath(); g.ellipse(x - r * 0.25, y - r * 0.28, r * 0.45, r * 0.26, 0, 0, 7); g.fill();
+        g.beginPath();
+        pts.forEach(([px, py], k) => k ? g.lineTo(px, py) : g.moveTo(px, py));
+        g.closePath(); g.fill();
+        g.fillStyle = "rgba(255,250,238,.12)"; // 上切面
+        g.beginPath(); g.moveTo(x, y);
+        g.lineTo(pts[5][0], pts[5][1]); g.lineTo(pts[6][0], pts[6][1]); g.lineTo(pts[0][0], pts[0][1]);
+        g.closePath(); g.fill();
+        g.fillStyle = "rgba(36,32,26,.22)"; // 下切面
+        g.beginPath(); g.moveTo(x, y);
+        g.lineTo(pts[1][0], pts[1][1]); g.lineTo(pts[2][0], pts[2][1]); g.lineTo(pts[3][0], pts[3][1]);
+        g.closePath(); g.fill();
       }
     };
     const zoneGroundTex = {
       // A 疏林：松針落葉土（深棕土＋松針短線＋落葉＋枯枝＋苔斑）
       A: groundTexOf((g, w, h) => {
         g.fillStyle = "#55452e"; g.fillRect(0, 0, w, h);
-        blotches(g, w, h, ["72,60,38", "62,74,44", "92,74,46", "48,52,36"], 110, 11);
+        blotches(g, w, h, ["72,60,38", "58,66,42", "80,66,44", "48,52,36"], 110, 11);
         speckle(g, w, h, 12000, 21, ["rgba(122,102,66,.5)", "rgba(70,58,38,.55)", "rgba(96,110,62,.4)"]);
         strokes(g, w, h, 5200, 31, ["rgba(168,140,88,.75)", "rgba(128,104,62,.8)", "rgba(96,118,70,.65)"], 9, 24, 2.2);
-        leaves(g, w, h, 420, 41, ["#a8743c", "#96683a", "#b5854a", "#7d8a4c", "#8a5a34"]);
+        leaves(g, w, h, 300, 41, ["#9a6f3e", "#8f6538", "#a37c46", "#767f4c", "#7f5836"]);
         strokes(g, w, h, 260, 51, ["rgba(84,62,40,.8)", "rgba(64,48,30,.8)"], 26, 74, 3.4);
         stones(g, w, h, 130, 61, ["#8a8478", "#776c5c", "#968a76"]);
       }),
       // B 草原：草地層次＋花草斑（草葉筆觸＋乾草斑＋花簇點＋土斑）
       B: groundTexOf((g, w, h) => {
-        g.fillStyle = "#6d8a48"; g.fillRect(0, 0, w, h);
-        blotches(g, w, h, ["150,170,92", "78,110,52", "178,172,110", "116,98,64"], 130, 71);
+        g.fillStyle = "#637e44"; g.fillRect(0, 0, w, h);
+        blotches(g, w, h, ["140,158,88", "74,104,50", "158,152,102", "112,96,64"], 130, 71);
         speckle(g, w, h, 9000, 81, ["rgba(84,112,54,.5)", "rgba(140,164,92,.45)", "rgba(116,96,66,.35)"]);
         strokes(g, w, h, 9000, 91, ["rgba(70,98,48,.7)", "rgba(104,134,66,.7)", "rgba(146,166,94,.62)", "rgba(178,170,108,.55)"], 8, 20, 2.6);
         for (let cIdx = 0; cIdx < 46; cIdx++) { // 花簇（少而集中、色調貼近草地，非五彩紙屑）
@@ -567,17 +610,25 @@ export function buildField(THREE, scene, opts) {
         g.fillStyle = "#565a48"; g.fillRect(0, 0, w, h);
         blotches(g, w, h, ["74,64,50", "62,78,66", "88,82,62", "52,58,52"], 120, 121);
         speckle(g, w, h, 10000, 131, ["rgba(96,88,66,.5)", "rgba(58,56,44,.55)", "rgba(120,128,104,.4)"]);
-        for (let i = 0; i < 70; i++) { // 水窪（藍灰反光橢圓＋亮邊）
+        for (let i = 0; i < 52; i++) { // 水窪（藍灰反光＋亮邊，第四輪減量減亮）
           const x = fh(i, 141) * w, y = fh(143, i) * h, r = 16 + fh(i, 145) * 44;
-          g.fillStyle = "rgba(74,64,50,.65)";
-          g.beginPath(); g.ellipse(x, y, r * 1.25, r * 0.72, fh(i, 147) * 3, 0, 7); g.fill();
-          g.fillStyle = "rgba(140,178,196,.55)";
-          g.beginPath(); g.ellipse(x, y - r * 0.08, r, r * 0.55, fh(i, 147) * 3, 0, 7); g.fill();
-          g.fillStyle = "rgba(232,244,248,.5)";
+          const blob = (scale, dy) => { // 不規則水窪輪廓（非橢圓）
+            g.beginPath();
+            for (let k = 0; k < 9; k++) {
+              const a = k / 9 * Math.PI * 2 + fh(i, 147) * 3;
+              const rad = r * scale * (0.72 + fh(i * 9 + k, 149) * 0.5);
+              const px = x + Math.cos(a) * rad * 1.25, py = y + dy + Math.sin(a) * rad * 0.62;
+              k ? g.lineTo(px, py) : g.moveTo(px, py);
+            }
+            g.closePath(); g.fill();
+          };
+          g.fillStyle = "rgba(74,64,50,.65)"; blob(1.18, 0);
+          g.fillStyle = "rgba(126,162,180,.34)"; blob(0.94, -r * 0.08);
+          g.fillStyle = "rgba(232,244,248,.3)";
           g.beginPath(); g.ellipse(x - r * 0.3, y - r * 0.22, r * 0.42, r * 0.16, -0.4, 0, 7); g.fill();
         }
         stones(g, w, h, 980, 151,
-          ["#7d8488", "#6e7a7c", "#8a9296", "#76705f", "#5f6a66", "#948a76"], true);
+          ["#6e767a", "#626e6c", "#7a8286", "#6b6558", "#57625e", "#847a68"], true);
         strokes(g, w, h, 2600, 161, ["rgba(90,138,82,.65)", "rgba(110,154,90,.6)", "rgba(70,110,72,.6)"], 10, 26, 2.6);
       }),
       // D 岩脊：岩石碎石（礫石密佈＋岩板裂紋＋層理色帶＋塵土）
@@ -586,13 +637,13 @@ export function buildField(THREE, scene, opts) {
         blotches(g, w, h, ["138,106,82", "110,90,70", "150,126,96", "96,84,72"], 110, 171);
         for (let band = 0; band < 9; band++) { // 層理斜帶
           g.save(); g.translate(0, band * 128); g.rotate(-0.06);
-          g.fillStyle = band % 2 ? "rgba(122,90,68,.20)" : "rgba(168,140,108,.18)";
+          g.fillStyle = band % 2 ? "rgba(122,90,68,.12)" : "rgba(168,140,108,.11)";
           g.fillRect(-60, 0, w + 120, 58);
           g.restore();
         }
         speckle(g, w, h, 13000, 181, ["rgba(160,140,112,.5)", "rgba(96,80,62,.55)", "rgba(190,170,140,.4)"]);
         stones(g, w, h, 1250, 191,
-          ["#8a8d90", "#9a7a5c", "#7d7468", "#a88a68", "#6e6258", "#b09a7c"], true);
+          ["#7e8184", "#8a6e54", "#736a5e", "#98805e", "#655a50", "#9c886c"], true);
         for (let i = 0; i < 90; i++) { // 岩板裂紋
           g.strokeStyle = "rgba(52,44,36,.6)"; g.lineWidth = 2.6;
           g.beginPath();
@@ -609,17 +660,17 @@ export function buildField(THREE, scene, opts) {
       // E 古森：苔蘚根系（深苔＋亮苔斑＋落葉＋根系弧線＋蕨意＋琥珀微光點）
       E: groundTexOf((g, w, h) => {
         g.fillStyle = "#37492f"; g.fillRect(0, 0, w, h);
-        blotches(g, w, h, ["46,82,52", "74,110,62", "36,58,38", "92,122,70"], 150, 221);
+        blotches(g, w, h, ["42,74,48", "64,96,56", "34,54,36", "78,104,62"], 150, 221);
         speckle(g, w, h, 11000, 231, ["rgba(58,94,58,.55)", "rgba(110,146,84,.45)", "rgba(40,62,40,.55)"]);
-        for (let i = 0; i < 130; i++) { // 根系弧（粗暗弧＋上緣亮苔）
+        for (let i = 0; i < 92; i++) { // 根系弧（粗暗弧＋上緣亮苔）
           const x = fh(i, 241) * w, y = fh(243, i) * h, r = 40 + fh(i, 245) * 110;
           const a0 = fh(i, 247) * 6.28;
-          g.strokeStyle = "rgba(58,44,30,.75)"; g.lineWidth = 7 + fh(249, i) * 8; g.lineCap = "round";
+          g.strokeStyle = "rgba(58,44,30,.38)"; g.lineWidth = 5 + fh(249, i) * 6; g.lineCap = "round";
           g.beginPath(); g.arc(x, y, r, a0, a0 + 0.9 + fh(i, 251) * 0.9); g.stroke();
           g.strokeStyle = "rgba(120,160,92,.5)"; g.lineWidth = 3;
           g.beginPath(); g.arc(x, y - 4, r, a0 + 0.08, a0 + 0.8 + fh(i, 251) * 0.9); g.stroke();
         }
-        leaves(g, w, h, 340, 261, ["#8a6a3a", "#a8743c", "#6e7a44", "#96683a"]);
+        leaves(g, w, h, 240, 261, ["#7f6238", "#96703e", "#667244", "#87643a"]);
         strokes(g, w, h, 3400, 271, ["rgba(58,110,68,.7)", "rgba(74,122,74,.65)", "rgba(46,90,62,.7)"], 12, 30, 2.8);
         for (let i = 0; i < 60; i++) { // 琥珀樹脂微光點
           g.fillStyle = "rgba(232,163,61,.8)";
@@ -662,7 +713,7 @@ export function buildField(THREE, scene, opts) {
         map: zoneGroundTex[zn.id], bumpMap: zoneGroundTex[zn.id], bumpScale: zo.bump,
         vertexColors: true, roughness: zo.roughness,
         polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
-        { macroScale: 0.145, macroBlend: 0.5, detailBlend: 0.18, patchScale: 0.03,
+        { macroScale: 0.145, macroBlend: 0.56, detailBlend: 0.22, patchScale: 0.03,
           tintLo: zo.tintLo, tintHi: zo.tintHi,
           wetDrop: zo.wetDrop, roughVar: 0.2, seed: zo.seed });
       const disc = new THREE.Mesh(geo, discMat);
@@ -678,10 +729,10 @@ export function buildField(THREE, scene, opts) {
       g.clearRect(0, 0, 512, 1024);
       const band = g.createLinearGradient(0, 0, 512, 0);
       band.addColorStop(0, "rgba(126,106,76,0)");
-      band.addColorStop(0.16, "rgba(126,106,76,.55)");
-      band.addColorStop(0.3, "rgba(130,110,80,.96)");
-      band.addColorStop(0.7, "rgba(130,110,80,.96)");
-      band.addColorStop(0.84, "rgba(126,106,76,.55)");
+      band.addColorStop(0.08, "rgba(126,106,76,.4)");
+      band.addColorStop(0.34, "rgba(130,110,80,.94)");
+      band.addColorStop(0.66, "rgba(130,110,80,.94)");
+      band.addColorStop(0.92, "rgba(126,106,76,.4)");
       band.addColorStop(1, "rgba(126,106,76,0)");
       g.fillStyle = band; g.fillRect(0, 0, 512, 1024);
       g.save(); g.beginPath(); g.rect(58, 0, 396, 1024); g.clip();
@@ -692,11 +743,11 @@ export function buildField(THREE, scene, opts) {
           + Math.sin(yy / 47 + rutX * 2) * 4;
         for (let seg = 0; seg < 26; seg++) {
           const y0 = seg * 42 - 20, len = 24 + fh(seg, rutX) * 30;
-          const depth = 0.1 + fh(rutX, seg) * 0.3; // 每段壓痕深淺不同
+          const depth = 0.07 + fh(rutX, seg) * 0.21; // 每段壓痕深淺不同（第四輪減淡）
           if (fh(seg * 3, rutX + 5) < 0.14) continue; // 偶爾整段消失（草覆蓋）
           for (const [off, lw, style] of [
               [0, 30 + fh(seg, rutX + 9) * 14, `rgba(80,64,44,${depth})`],
-              [0, 15 + fh(seg, rutX + 11) * 9, `rgba(64,50,34,${depth + 0.08})`],
+              [0, 15 + fh(seg, rutX + 11) * 9, `rgba(64,50,34,${depth + 0.05})`],
               [-24, 5.5, `rgba(178,156,116,${0.16 + depth * 0.7})`],
               [24, 5.5, `rgba(178,156,116,${0.1 + depth * 0.55})`]]) {
             g.strokeStyle = style; g.lineWidth = lw; g.lineCap = "round";
@@ -709,7 +760,7 @@ export function buildField(THREE, scene, opts) {
       strokes(g, 512, 1024, 1500, 321, ["rgba(104,134,70,.65)", "rgba(128,152,84,.55)"], 8, 20, 2.6);
       // 中央草脊筆觸集中 x 226–286
       g.save(); g.beginPath(); g.rect(218, 0, 76, 1024); g.clip();
-      strokes(g, 512, 1024, 1400, 331, ["rgba(96,128,64,.8)", "rgba(132,158,88,.7)"], 9, 22, 2.8);
+      strokes(g, 512, 1024, 1400, 331, ["rgba(96,128,64,.55)", "rgba(132,158,88,.48)"], 9, 22, 2.8);
       g.restore();
       for (let i = 0; i < 34; i++) { // 獸蹄印：間距/深淺/大小/角度皆變化，偶有拖痕
         if (fh(i, 347) < 0.18) continue;
@@ -750,11 +801,11 @@ export function buildField(THREE, scene, opts) {
     function trailRibbon(ang, r0, r1, w0, w1, phase) {
       const dx = Math.cos(ang), dz = Math.sin(ang), px = -dz, pz = dx;
       const pos = [], uv = [], col = [], idx = [];
-      const profile = [0, 0.38, 0.8, 1, 1, 0.8, 0.38, 0]; // 橫向羽化（頂點 alpha）
+      const profile = [0, 0.2, 0.6, 1, 1, 0.6, 0.2, 0]; // 橫向羽化（頂點 alpha，第四輪加寬）
       const M = profile.length, steps = Math.ceil((r1 - r0) / 4);
       for (let i = 0; i <= steps; i++) {
         const r = r0 + (r1 - r0) * i / steps;
-        const fadeIn = Math.min(1, Math.max(0, (r - 212) / 60));
+        const fadeIn = Math.min(1, Math.max(0, (r - 202) / 72));
         const wander = (Math.sin(r * 0.045 + phase) * 2.3
           + Math.sin(r * 0.013 + phase * 2) * 1.6) * fadeIn;
         const cx = dx * r + px * wander, cz = dz * r + pz * wander;
@@ -823,14 +874,6 @@ export function buildField(THREE, scene, opts) {
     const clearOf = (x, z, pad = 0.35) =>
       trailLat(x, z) > 6.1 && spurLat(x, z) > 4.2 && streamDist(x, z) > 5.2 &&
       colliders.every(c => Math.hypot(x - c.x, z - c.z) > c.r + pad);
-    function scatterClear(zoneIds, n, pad = 0.35) {
-      const out = []; let guard = 0;
-      while (out.length < n && guard++ < n * 30) {
-        const p = sectorPoint(zoneIds[out.length % zoneIds.length], 190, 338, 0.44);
-        if (clearOf(p.x, p.z, pad)) out.push(p);
-      }
-      return out;
-    }
     // 群聚版：成團成片＋群間留白（第二輪取代均勻撒點）
     const clusterClear = (zoneIds, n, sigma = 3.4, pad = 0.35) =>
       clusterScatter(zoneIds, n, 190, 338, 0.44, sigma, p => clearOf(p.x, p.z, pad));
@@ -879,8 +922,8 @@ export function buildField(THREE, scene, opts) {
       }
       for (let cIdx = 0; cIdx < 7; cIdx++) { // 貼花內亦成小簇、單簇單色
         const cx = 128 + (fh(cIdx, 409) - 0.5) * 150, cy = 128 + (fh(411, cIdx) - 0.5) * 130;
-        g.fillStyle = ["rgba(240,230,210,.9)", "rgba(222,172,106,.88)",
-          "rgba(198,112,96,.85)", "rgba(182,168,204,.82)"][cIdx % 4];
+        g.fillStyle = ["rgba(236,226,204,.72)", "rgba(212,164,104,.7)",
+          "rgba(188,108,94,.68)", "rgba(172,160,194,.66)"][cIdx % 4];
         for (let i = 0; i < 13; i++) {
           const a = fh(cIdx * 17 + i, 413) * 6.28;
           const r = Math.pow(fh(415, cIdx * 17 + i), 1.6) * 34;
@@ -915,16 +958,16 @@ export function buildField(THREE, scene, opts) {
         const a = fh(i, 421) * 6.28, r = Math.pow(fh(423, i), 1.5) * 110;
         const x = 128 + Math.cos(a) * r, y = 128 + Math.sin(a) * r * 0.88;
         const la = fh(i, 425) * 6.28, len = 9 + fh(427, i) * 15;
-        g.strokeStyle = ["rgba(168,140,88,.9)", "rgba(128,104,62,.9)"][i % 2];
+        g.strokeStyle = ["rgba(150,124,80,.72)", "rgba(118,96,58,.72)"][i % 2];
         g.lineWidth = 2.2;
         g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(la) * len, y + Math.sin(la) * len); g.stroke();
       }
-      for (let i = 0; i < 110; i++) { // 落葉徑向集中
+      for (let i = 0; i < 80; i++) { // 落葉徑向集中
         const a = fh(i, 431) * 6.28, r = Math.pow(fh(433, i), 1.5) * 102;
         const x = 128 + Math.cos(a) * r, y = 128 + Math.sin(a) * r * 0.88;
-        const lr = 6 + fh(i, 435) * 10;
+        const lr = 4.5 + fh(i, 435) * 7;
         g.save(); g.translate(x, y); g.rotate(fh(i, 437) * 6.28);
-        g.fillStyle = ["#a8743c", "#96683a", "#b5854a", "#7d8a4c"][i % 4];
+        g.fillStyle = ["#9a6f3e", "#8f6538", "#a37c46", "#767f4c"][i % 4];
         g.beginPath(); g.ellipse(0, 0, lr, lr * 0.52, 0, 0, 7); g.fill();
         g.restore();
       }
@@ -944,15 +987,15 @@ export function buildField(THREE, scene, opts) {
         const a = fh(i, 441) * 6.28, r = Math.pow(fh(443, i), 1.5) * 104;
         const x = 128 + Math.cos(a) * r, y = 128 + Math.sin(a) * r * 0.85;
         const fade = 1 - r / 118;
-        g.fillStyle = `rgba(${58 + fh(i, 445) * 40},${96 + fh(447, i) * 42},${54 + fh(i, 449) * 26},${0.3 + fade * 0.55})`;
+        g.fillStyle = `rgba(${44 + fh(i, 445) * 22},${66 + fh(447, i) * 22},${44 + fh(i, 449) * 14},${0.16 + fade * 0.36})`; // 第四輪去螢光
         g.beginPath(); g.ellipse(x, y, 7 + fh(i, 451) * 15, 5 + fh(453, i) * 10, fh(i, 455) * 3, 0, 7); g.fill();
       }
     });
     const mossSpots = clusterClear(["E", "E", "A"], 300, 4.2);
     const mossIm = decalMesh(mossTex, mossSpots.map(p => {
-      const sc = rr(2.2, 4.6);
+      const sc = rr(1.8, 3.6);
       return { p: [p.x, 0.044, p.z], r: [0, rnd() * 6.28, 0], s: [sc, 1, sc * rr(0.7, 1)] };
-    }), 0.28, 2, 0.58); // 苔蘚微高光（低粗糙）
+    }), 0.28, 2, 0.72); // 苔蘚微高光
     densityMeshes.push({ im: mossIm, full: mossSpots.length });
     groundStats.mossPatches = mossSpots.length;
     // C 溪岸濕泥盤（沿溪流兩岸 4.6–8.5m，低粗糙度濕反光）
@@ -962,7 +1005,7 @@ export function buildField(THREE, scene, opts) {
         const a = fh(i, 461) * 6.28, r = Math.pow(fh(463, i), 1.4) * 100;
         const x = 128 + Math.cos(a) * r, y = 128 + Math.sin(a) * r * 0.8;
         const fade = 1 - r / 116;
-        g.fillStyle = `rgba(66,56,44,${0.3 + fade * 0.62})`;
+        g.fillStyle = `rgba(66,56,44,${0.16 + fade * 0.38})`;
         g.beginPath(); g.ellipse(x, y, 12 + fh(i, 465) * 24, 8 + fh(467, i) * 15, fh(i, 469) * 3, 0, 7); g.fill();
       }
       for (let i = 0; i < 42; i++) { // 濕面反光條
@@ -988,10 +1031,10 @@ export function buildField(THREE, scene, opts) {
       }
     }
     const wetIm = instanced(flatDecalGeo, new THREE.MeshStandardMaterial({
-      map: wetTex, transparent: true, roughness: 0.2, depthWrite: false,
+      map: wetTex, transparent: true, roughness: 0.36, depthWrite: false,
       polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }),
       wetSpots.map(p => {
-        const sc = rr(1.8, 3.6);
+        const sc = rr(1.5, 2.8);
         return { p: [p.x, 0.046, p.z], r: [0, rnd() * 6.28, 0], s: [sc, 1, sc * rr(0.7, 1)] };
       }));
     if (wetIm) wetIm.renderOrder = 2;
@@ -1040,14 +1083,14 @@ export function buildField(THREE, scene, opts) {
     // 交叉面片草叢（B 草原最密，A/C/E 輔；自製交叉幾何保留 uv）
     const bladeTex = decalTexOf((g, w, h) => {
       g.clearRect(0, 0, w, h);
-      for (let i = 0; i < 72; i++) {
-        const bx = 16 + fh(i, 481) * (w - 32), bh = 100 + fh(483, i) * 142;
-        const lean = (fh(i, 485) - 0.5) * 96;
-        g.fillStyle = ["#6d8452", "#7d9458", "#8fa464", "#a8b878", "#bcb078", "#5f7a4a"][i % 6];
+      for (let i = 0; i < 104; i++) {
+        const bx = 12 + fh(i, 481) * (w - 24), bh = 66 + Math.pow(fh(483, i), 1.35) * 124;
+        const lean = (fh(i, 485) - 0.5) * 108;
+        g.fillStyle = ["#718a54", "#7f9a5e", "#92aa6c", "#acba82", "#c0b484", "#67824e"][i % 6];
         g.beginPath();
-        g.moveTo(bx - 7.5, h);
-        g.quadraticCurveTo(bx - 2 + lean * 0.4, h - bh * 0.62, bx + lean, h - bh);
-        g.quadraticCurveTo(bx + 2 + lean * 0.4, h - bh * 0.62, bx + 7.5, h);
+        g.moveTo(bx - 4.8, h);
+        g.quadraticCurveTo(bx - 1.2 + lean * 0.4, h - bh * 0.62, bx + lean, h - bh);
+        g.quadraticCurveTo(bx + 1.2 + lean * 0.4, h - bh * 0.62, bx + 4.8, h);
         g.closePath(); g.fill();
       }
       for (let i = 0; i < 3; i++) { // 花點極少（避免紙屑感），靠花簇貼花/花頭表現
@@ -1078,13 +1121,13 @@ export function buildField(THREE, scene, opts) {
     const grassSpots = clusterClear(["B", "B", "B", "A", "C", "E"], 1750, 3.0, 0.1);
     const grassIm = instanced(crossGeo, new THREE.MeshStandardMaterial({
       map: bladeTex, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 1,
-      emissive: 0x2e441f, emissiveIntensity: 0.3 }),
+      emissive: 0x3a5228, emissiveIntensity: 0.22 }),
       grassSpots.map(p => {
-        const sc = 0.55 + Math.pow(rnd(), 1.4) * 1.35;
+        const sc = 0.5 + Math.pow(rnd(), 1.4) * 0.95;
         const dry = (p.cluster || 0) % 5 === 0; // 同群同色調：偶有乾草群
         return { p: [p.x, -0.03, p.z],
           r: [rr(-0.16, 0.16), rnd() * 6.28, rr(-0.16, 0.16)],
-          s: [sc * rr(0.8, 1.25), sc * rr(0.55, 1.45), sc * rr(0.8, 1.25)],
+          s: [sc * rr(0.85, 1.3), sc * rr(0.5, 1.02), sc * rr(0.85, 1.3)], // 高度封頂（原最高近 2.8m 尖刺）
           c: dry ? [0xe8dcb0, 0xdcc898][Math.floor(rnd() * 2)]
             : [0xeef2dc, 0xdce8c4, 0xc4d4a4, 0xb4c894, 0xe4e8c8][Math.floor(rnd() * 5)] };
       }));
@@ -1462,6 +1505,10 @@ export function buildField(THREE, scene, opts) {
     if (state === "shelter" && opts.shelterPos) {
       cub.pos.set(opts.shelterPos.x, 0, opts.shelterPos.z);
       cub.yaw = 0.6;
+    }
+    if (state === "waiting" || state === "left") { // 讀檔/刪檔重置回溪谷原位
+      cub.pos.set(CUB_POS.x, 0.06 + groundHeightAt(CUB_POS.x, CUB_POS.z), CUB_POS.z);
+      cub.yaw = 2.2;
     }
     return cub.state;
   }

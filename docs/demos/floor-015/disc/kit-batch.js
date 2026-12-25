@@ -2,24 +2,25 @@
 // ai_assisted: true
 import * as THREE from 'three';
 import { loadPack } from './pack.js';
+import { THIN_PROPS } from '../sight.js';
 const MAXD = 8192;
 /** 幾何庫：多個 pack 併成一份 BufferGeometry。models：label → { cls: { off, sc, lods:[{start,count}|null], c:[x,y,z], r } } */
 export class KitLibrary {
   constructor(packs) {
     this.urls = packs.map((p) => p.url);
     let nv = 0, ni = 0; for (const p of packs) { nv += p.views[1].length / 4; ni += p.views[5].length; }
-    const P = new Uint16Array(nv * 4), N = new Int8Array(nv * 4), U = new Uint16Array(nv * 2), C = new Uint8Array(nv * 4), K = new Uint8Array(nv * 4), I = new Uint32Array(ni); let v = 0, q = 0; this.models = new Map();
+    const P = new Uint16Array(nv * 4), N = new Int8Array(nv * 4), U = new Uint16Array(nv * 2), C = new Uint8Array(nv * 4), K = new Uint8Array(nv * 4), thin = new Uint8Array(nv), I = new Uint32Array(ni); let v = 0, q = 0; this.models = new Map();
     for (const p of packs) {
       P.set(p.views[0], v * 4); N.set(p.views[1], v * 4); U.set(p.views[2], v * 2); C.set(p.views[3], v * 4); K.set(p.views[4], v * 4);
       for (const m of p.items) {
-        const a = v + m.v0, s = q + m.i0, src = p.views[5]; for (let k = 0; k < m.ni; k++) I[s + k] = src[m.i0 + k] + a;
+        const a = v + m.v0, s = q + m.i0, src = p.views[5], see = THIN_PROPS.has(m.label); for (let k = 0; k < m.ni; k++) { const w = I[s + k] = src[m.i0 + k] + a; if (see) thin[w] = 1; }
         let M = this.models.get(m.label); if (!M) this.models.set(m.label, M = {}); let G = M[m.cls]; if (!G) G = M[m.cls] = { off: m.off, sc: m.sc, lods: [null, null, null], ext: [0, 0, 0] }; G.lods[m.lod] = { start: s * 4, count: m.ni }; for (let k = 0; k < 3; k++) G.ext[k] = Math.max(G.ext[k], m.ext[k] / 65535 * m.sc);
       }
       v += p.views[1].length / 4; q += p.views[5].length;
     }
     for (const M of this.models.values()) for (const G of Object.values(M)) { G.c = G.ext.map((e, k) => G.off[k] + e / 2); G.r = Math.hypot(...G.ext) / 2; }
     const g = this.geometry = new THREE.BufferGeometry(), drop = function () { this.array = null; }; // 上傳後釋放 CPU 副本
-    const at = (n, a, s, norm) => { const b = new THREE.BufferAttribute(a, s, norm); b.onUpload(drop); g.setAttribute(n, b); }; at('position', P, 4, true); at('normal', N, 4, true); at('uv', U, 2, true); at('aTint', C, 4, true); at('aKit', K, 4, false); const ix = new THREE.BufferAttribute(I, 1); ix.onUpload(drop); g.setIndex(ix); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5); this.vertices = nv; this.triangles = ni / 3;
+    const at = (n, a, s, norm) => { const b = new THREE.BufferAttribute(a, s, norm); b.onUpload(drop); g.setAttribute(n, b); }; at('position', P, 4, true); at('normal', N, 4, true); at('uv', U, 2, true); at('aTint', C, 4, true); at('aKit', K, 4, false); at('thin', thin, 1, false); const ix = new THREE.BufferAttribute(I, 1); ix.onUpload(drop); g.setIndex(ix); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5); this.vertices = nv; this.triangles = ni / 3;
   }
   /** 繪圖環境中斷後 GPU 緩衝會消失，而 CPU 副本已釋放：重新讀檔補回，補好前這個庫的批次不畫。 */
   watch(renderer) {

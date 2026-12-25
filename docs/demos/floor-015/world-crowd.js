@@ -41,9 +41,47 @@ export function createBrineholdCrowd(engine) {
     shown: () => here,
     onError: (e) => console.warn('[Floor015] a passer-by is missing:', e)
   });
+  const describe = (m) => {
+    const k = m.kind % (small ? 2 : 6);
+    return {
+      index: m.index,
+      kind: m.kind,
+      kid: !!m.kid,
+      elder: !small && k === 5,
+      female: k === 0 || k === 2 || !!m.kid,
+      x: m.x,
+      y: m.h ?? 32,
+      z: -m.y
+    };
+  };
   return {
     routes,
     get around() { return here ? town.around() : 0; },
+    nearby(pos, maxDist = 3.2, limit = 2) {
+      if (!here || !pos) return [];
+      const hits = [];
+      for (const m of town.crowd.members) {
+        if (m.fade < 0.03) continue;
+        const z = -m.y;
+        const y = m.h ?? 32;
+        if (Math.abs(y - pos.y) > 2.4) continue;
+        const d = Math.hypot(m.x - pos.x, z - pos.z);
+        if (d <= maxDist) hits.push({ ...describe(m), dist: d });
+      }
+      hits.sort((a, b) => a.dist - b.dist);
+      return hits.slice(0, limit);
+    },
+    /** Whoever is being talked to stays where he is, turned to the player; to be repeated while the talk lasts. */
+    hold(index, pos) {
+      const m = town.crowd.members[index];
+      if (!m) return;
+      if (m.mode !== 'stop') { m.mode = 'stop'; m.rest = m.yaw; }
+      m.clip = 'Talk'; m.timer = 0.6; m.look = [pos.x, -pos.z];
+    },
+    byIndex(index) {
+      const m = town.crowd.members[index];
+      return m ? describe(m) : null;
+    },
     update(dt) {
       const p = engine.playerPos, near = p.y > TOWN.y && Math.hypot(p.x - TOWN.x, p.z - TOWN.z) < TOWN.r;
       if (near !== here) { here = near; if (!near) for (const m of town.meshes.values()) m.visible = false; }

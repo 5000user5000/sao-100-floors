@@ -5,6 +5,7 @@ import { createForge } from '../../shared/forge/forge.js';
 import { createMinigame } from '../../shared/minigames/index.js';
 import { mountMinigamePanel } from '../../shared/minigames/panel.js';
 import { createMinigameSfx } from '../../shared/minigames/sfx.js';
+import { isEn, say, CRAFT_FISH_EN, CRAFT_JOB_EN } from './i18n-en.js';
 
 const ART = new URL('../../shared/minigames/assets/', import.meta.url);
 const SHORE = new URL('./textures/fishing_shore.webp', import.meta.url).href; // the real view from this bay
@@ -79,15 +80,28 @@ const FISH = [
   { id: 'f015-wolffish', name: '深閘狼魚', item: 'fjord_fish', rarity: 'legendary', size: [90, 150], strength: 1.35, wait: [7, 12], nibbles: [2, 4], biteWindow: 0.42, pattern: ['run', 'dart', 'rest', 'run', 'dart'], minCast: 13 }
 ];
 const JOBS = {
-  ore: { type: 'mining', title: '敲採風蝕精鋼礦脈', opts: () => ({ ore: { id: 'f015-steel', name: '風蝕精鋼', item: 'weathered_steel_ore', hardness: 0.55, cracks: 3, drift: 28, hits: 2 } }) },
-  fish: { type: 'fishing', title: '鯡魚灣・岸邊垂釣', opts: ({ hour, weather }) => ({ species: FISH, hour, weather }) },
+  ore: {
+    type: 'mining',
+    title: () => say('敲採風蝕精鋼礦脈', CRAFT_JOB_EN.ore.title),
+    opts: () => ({ ore: { id: 'f015-steel', name: say('風蝕精鋼', CRAFT_JOB_EN.ore.itemName), item: 'weathered_steel_ore', hardness: 0.55, cracks: 3, drift: 28, hits: 2 } })
+  },
+  fish: {
+    type: 'fishing',
+    title: () => say('鯡魚灣・岸邊垂釣', CRAFT_JOB_EN.fish.title),
+    opts: ({ hour, weather }) => ({ species: isEn() ? FISH.map((f) => ({ ...f, name: CRAFT_FISH_EN[f.id] || f.name })) : FISH, hour, weather })
+  },
   smoke: {
-    type: 'cooking', title: '煙燻屋・燻製峽灣魚排',
-    opts: () => ({ dish: { id: 'f015-fillet', name: '煙燻峽灣魚排', item: 'item-f015-smoked-fjord-fillet', vessel: 'pan', steps: [{ do: 'chop', count: 4 }, { do: 'heat', band: 'mid', secs: 3 }, { do: 'flip', at: 0.45 }, { do: 'heat', band: 'low', secs: 2 }, { do: 'serve', at: 0.85 }] } })
+    type: 'cooking',
+    title: () => say('煙燻屋・燻製峽灣魚排', CRAFT_JOB_EN.smoke.title),
+    opts: () => ({ dish: { id: 'f015-fillet', name: say('煙燻峽灣魚排', CRAFT_JOB_EN.smoke.itemName), item: 'item-f015-smoked-fjord-fillet', vessel: 'pan', steps: [{ do: 'chop', count: 4 }, { do: 'heat', band: 'mid', secs: 3 }, { do: 'flip', at: 0.45 }, { do: 'heat', band: 'low', secs: 2 }, { do: 'serve', at: 0.85 }] } })
   },
   anvil: {
-    type: 'smithing', title: '克勞斯工坊・親手鍛打',
-    opts: () => ({ recipe: { id: 'f015-temper', name: '兵刃強化', item: 'temper', glow: '橙紅', spots: ['刃口', '刃脊'], strikes: [{ spot: '刃脊', force: 'heavy' }, { spot: '刃口', force: 'light' }, { spot: '刃口', force: 'light' }] } })
+    type: 'smithing',
+    title: () => say('克勞斯工坊・親手鍛打', CRAFT_JOB_EN.anvil.title),
+    opts: () => {
+      const sp = isEn() ? CRAFT_JOB_EN.anvil.spots : ['刃口', '刃脊'];
+      return { recipe: { id: 'f015-temper', name: say('兵刃強化', CRAFT_JOB_EN.anvil.itemName), item: 'temper', glow: say('橙紅', CRAFT_JOB_EN.anvil.glow), spots: sp, strikes: [{ spot: sp[1], force: 'heavy' }, { spot: sp[0], force: 'light' }, { spot: sp[0], force: 'light' }] } };
+    }
   }
 };
 
@@ -128,7 +142,9 @@ export function createCraftDialog({ lock, sound, still = () => false }) {
       sfx ??= createMinigameSfx({ volume });
       sfx.setVolume(volume); sfx.setEnabled(!muted);
       detach = sfx.attach(game);
-      dialog.querySelector('#f15-craft-title').textContent = title;
+      dialog.querySelector('.f15-puzzle-close').setAttribute('aria-label', say('離開', 'Close'));
+      dialog.querySelector('.f15-puzzle-tip').textContent = say('按住畫面或空白鍵操作 · 「自動完成」以普通品質結束', 'Hold screen or Space to act · Auto-finish completes at Normal quality');
+      dialog.querySelector('#f15-craft-title').textContent = typeof title === 'function' ? title() : title;
       const mount = dialog.querySelector('.f15-craft-mount');
       mount.textContent = '';
       return new Promise((resolve) => {
