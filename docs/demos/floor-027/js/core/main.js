@@ -20,8 +20,8 @@ import { launchLinkStartLogin } from '../../../../shared/link-start-login.js';
 
 import { ZONES, ZONE_BY_ID, VIEWS, getTerrainHeight, zoneAt, creekCenter, BRIDGES } from './zones.js';
 import { CollisionWorld } from './collision.js';
-import { buildWorld } from './world.js';
-import { loadHero, loadFloorModels, replaceLandmark, prepareBudgetModel, countObjectTris, downscaleObjectMaps, simplifyGeometryQEM } from './assets.js';
+import { buildWorld, installSnowPines } from './world.js';
+import { loadHero, loadFloorModels, loadSnowPineTemplate, replaceLandmark, prepareBudgetModel, countObjectTris, downscaleObjectMaps, simplifyGeometryQEM } from './assets.js';
 import { createAudio } from './audio.js';
 import { createSaveStore } from './save.js';
 import { loadContent, updateContent, loadVisuals } from './content-bridge.js';
@@ -166,6 +166,29 @@ function simplifyTemplateForPhone(root, targetTris) {
   // 30k / 22k / 7.2k tris. Their _low LODs (9.7k / 7.1k / 2.5k) keep the same silhouette, so
   // desktop landmarks use them as well (phones already load every _low model).
   const models = await loadFloorModels({ scene, collision, lowPower: isMobile, lodIds: ['watchtower027', 'thermometry027', 'dragon_pillar027'] });
+  // Sculpted PBR snow pine replaces the procedural cone stacks. The 428-tri _low
+  // keeps the same silhouette and is what both phone and desktop instance, because
+  // the full 1,192-tri mesh times every pine in view exceeds the Gold triangle budgets.
+  const pineTemplate = await loadSnowPineTemplate({ low: true });
+  // The 428-tri _low pine keeps the sculpted silhouette, but every in-frustum instance is still
+  // too heavy for guild-liaison (desktop) and valley-overview (phone). Simplify the loaded copy
+  // to about 250 tris; the source GLBs stay the approved rebuild.
+  pineTemplate.traverse((obj) => {
+    if (!obj.isMesh || !obj.geometry) return;
+    const g = obj.geometry;
+    const tris = (g.index ? g.index.count : g.attributes.position.count) / 3;
+    const target = Math.max(24, Math.round(tris * (250 / 428)));
+    const next = simplifyGeometryQEM(g, target);
+    if (next && next !== g) {
+      obj.geometry = next;
+      g.dispose();
+    }
+    if (!obj.geometry.attributes.tangent && obj.geometry.index) obj.geometry.computeTangents();
+  });
+  const pineField = installSnowPines(world, pineTemplate, { sight, lowPower: isMobile, visualScale: 1.12 });
+  const pineMeshes = pineField.meshes;
+  const pineSnowMeshes = pineMeshes.filter(m => m.name === 'pines-snow');
+
   if (isMobile) {
     // Phone budget is 50k tris per view; the guild / plaza views hold the hero, 3-5 shared NPCs,
     // the bell pavilion, the bridge and the upgraded landmarks at once.
@@ -749,6 +772,8 @@ function simplifyTemplateForPhone(root, targetTris) {
       : { source: null, type: 'clear', intensity: 0 });
     $('snowBtn')?.setAttribute('aria-pressed', String(state.snow));
     if ($('snowBtn')) $('snowBtn').textContent = state.snow ? '雪景：開' : '雪景：關';
+    // Snow caps live on their own instanced primitive, so turning snow off reveals the green conifer.
+    for (const mesh of pineSnowMeshes) mesh.visible = state.snow;
   }
   $('snowBtn')?.addEventListener('click', () => setSnow(!state.snow));
   setSnow(state.snow);
@@ -1361,6 +1386,7 @@ function simplifyTemplateForPhone(root, targetTris) {
       }
     }
 
+    pineField.update(camera);
     renderer.render(scene, camera);
     clockDt.v = dt;
   }

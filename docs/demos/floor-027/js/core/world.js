@@ -465,49 +465,8 @@ export function buildWorld({ scene, collision, sight, lowPower = false }) {
     root.add(mesh);
   }
 
-  // ---------- build InstancedMesh for pines (3 draw calls total) ----------
-  if (pineInstances.length) {
-    const segs = lowPower ? 5 : 6;
-    const trunkGeo = new THREE.CylinderGeometry(0.16, 0.24, 1.6, segs);
-    trunkGeo.translate(0, 0.8, 0);
-
-    const coneParts = [], snowParts = [];
-    for (let k = 0; k < 3; k++) {
-      const c = new THREE.ConeGeometry(2.0 - k * 0.45, 2.2, segs);
-      c.translate(0, 1.9 + k * 1.25, 0);
-      coneParts.push(normGeo(c)); c.dispose();
-      const sn = new THREE.ConeGeometry(1.5 - k * 0.38, 0.7, segs);
-      sn.translate(0, 2.55 + k * 1.25, 0);
-      snowParts.push(normGeo(sn)); sn.dispose();
-    }
-    const foliageGeo = mergeGeometries(coneParts, false);
-    const snowCapGeo = mergeGeometries(snowParts, false);
-    for (const g of coneParts) g.dispose();
-    for (const g of snowParts) g.dispose();
-
-    const n = pineInstances.length;
-    const trunks = new THREE.InstancedMesh(trunkGeo, mats.bark, n);
-    const foliage = new THREE.InstancedMesh(foliageGeo, mats.pine, n);
-    const caps = new THREE.InstancedMesh(snowCapGeo, mats.snow, n);
-    trunks.name = 'pines-trunks';
-    foliage.name = 'pines-foliage';
-    caps.name = 'pines-snow';
-    foliage.castShadow = !lowPower;
-    foliage.receiveShadow = true;
-    for (let i = 0; i < n; i++) {
-      const p = pineInstances[i];
-      e4.set(0, p.ry, 0); q4.setFromEuler(e4);
-      v3.set(p.x, p.y, p.z); s3.setScalar(p.s);
-      m4.compose(v3, q4, s3);
-      trunks.setMatrixAt(i, m4);
-      foliage.setMatrixAt(i, m4);
-      caps.setMatrixAt(i, m4);
-    }
-    trunks.instanceMatrix.needsUpdate = true;
-    foliage.instanceMatrix.needsUpdate = true;
-    caps.instanceMatrix.needsUpdate = true;
-    root.add(trunks, foliage, caps);
-  }
+  // Procedural cone pines are replaced after load by installSnowPines(), which
+  // instances the sculpted tree_foliage_v1 GLB at these same pineInstances.
 
   // ---------- build InstancedMesh for rocks (1 draw call total) ----------
   if (rockInstances.length) {
@@ -556,5 +515,120 @@ export function buildWorld({ scene, collision, sight, lowPower = false }) {
     root.add(poles, glows);
   }
 
-  return { root, terrain, mats, landmarks, thinMaterials, house, lamp, lampAnchors };
+  return { root, terrain, mats, landmarks, thinMaterials, house, lamp, lampAnchors, pineInstances };
+}
+
+/**
+ * Instance the sculpted snow pine (tree_foliage_v1) at every recorded pine.
+ * One InstancedMesh per primitive (bark / foliage / snow) keeps this at 3 draw calls.
+ * Node transforms from the GLB are baked into the geometry so instance matrices stay in metres.
+ * visualScale lifts the 5.0 m model toward the old ~5.5 m cone-stack silhouette.
+ */
+export function installSnowPines(world, template, { sight, lowPower = false, visualScale = 1.12 } = {}) {
+  if (!world || !Array.isArray(world.pineInstances)) {
+    throw new Error('[floor027] installSnowPines: world.pineInstances missing');
+  }
+  if (!template) throw new Error('[floor027] tree_foliage_v1 template missing');
+  const pines = world.pineInstances;
+  if (!pines.length) return { meshes: [], update() {} };
+
+  template.updateMatrixWorld(true);
+  const parts = [];
+  template.traverse((obj) => {
+    if (!obj.isMesh || !obj.geometry) return;
+    const geo = obj.geometry.clone();
+    geo.applyMatrix4(obj.matrixWorld);
+    const material = Array.isArray(obj.material) ? obj.material[0] : obj.material;
+    const label = (material && material.name) || obj.name || '';
+    parts.push({ label, geo, material });
+  });
+  if (parts.length !== 3) {
+    throw new Error('[floor027] tree_foliage_v1 expected 3 mesh primitives, got ' + parts.length);
+  }
+
+  const order = ['bark', 'foliage', 'snow'];
+  parts.sort((a, b) => order.indexOf(a.label) - order.indexOf(b.label));
+  for (const key of order) {
+    if (!parts.some(p => p.label === key)) {
+      throw new Error('[floor027] tree_foliage_v1 missing material "' + key + '" (have ' + parts.map(p => p.label).join(',') + ')');
+    }
+  }
+
+  const n = pines.length;
+  const source = new Float32Array(n * 16);
+  const centers = new Float32Array(n * 3);
+  const radii = new Float32Array(n);
+  const m4 = new THREE.Matrix4();
+  const q4 = new THREE.Quaternion();
+  const e4 = new THREE.Euler();
+  const v3 = new THREE.Vector3();
+  const s3 = new THREE.Vector3();
+  for (let i = 0; i < n; i++) {
+    const p = pines[i];
+    const sc = p.s * visualScale;
+    e4.set(0, p.ry, 0);
+    q4.setFromEuler(e4);
+    v3.set(p.x, p.y, p.z);
+    s3.setScalar(sc);
+    m4.compose(v3, q4, s3);
+    m4.toArray(source, i * 16);
+    centers[i * 3] = p.x;
+    centers[i * 3 + 1] = p.y + 2.5 * sc;
+    centers[i * 3 + 2] = p.z;
+    radii[i] = 3.4 * sc;
+  }
+
+  const meshes = [];
+  for (const part of parts) {
+    const mat = part.material;
+    if (sight && (part.label === 'bark' || part.label === 'foliage')) {
+      sight.patch(mat);
+      world.thinMaterials.push(mat);
+    }
+    const mesh = new THREE.InstancedMesh(part.geo, mat, n);
+    mesh.name = 'pines-' + part.label;
+    mesh.castShadow = !lowPower && part.label === 'foliage';
+    mesh.receiveShadow = true;
+    mesh.instanceMatrix.array.set(source);
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.frustumCulled = false;
+    world.root.add(mesh);
+    meshes.push(mesh);
+  }
+
+  template.traverse((obj) => {
+    if (obj.isMesh && obj.geometry) obj.geometry.dispose();
+  });
+
+  const frustum = new THREE.Frustum();
+  const proj = new THREE.Matrix4();
+  const sphere = new THREE.Sphere();
+  const last = new THREE.Matrix4();
+  let primed = false;
+
+  function update(camera) {
+    if (!camera) return;
+    camera.updateMatrixWorld();
+    proj.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    if (primed && last.equals(proj)) return;
+    last.copy(proj);
+    primed = true;
+    frustum.setFromProjectionMatrix(proj);
+    let w = 0;
+    for (let i = 0; i < n; i++) {
+      sphere.center.set(centers[i * 3], centers[i * 3 + 1], centers[i * 3 + 2]);
+      sphere.radius = radii[i];
+      if (!frustum.intersectsSphere(sphere)) continue;
+      for (const mesh of meshes) {
+        mesh.instanceMatrix.array.set(source.subarray(i * 16, i * 16 + 16), w * 16);
+      }
+      w++;
+    }
+    for (const mesh of meshes) {
+      mesh.count = w;
+      mesh.instanceMatrix.needsUpdate = true;
+    }
+  }
+
+  return { meshes, update };
 }

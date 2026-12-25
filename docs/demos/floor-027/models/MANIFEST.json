@@ -18,8 +18,8 @@
   "model_count": 14,
   "file_count": 28,
   "all_pass": true,
-  "total_bytes_full": 5799616,
-  "total_bytes_low": 2720280,
+  "total_bytes_full": 5765548,
+  "total_bytes_low": 2710824,
   "models": [
     {
       "id": "house027_v1",
@@ -552,31 +552,31 @@
       "scale": 1,
       "placements": [],
       "full": {
-        "bytes": 306080,
-        "kb": 298.9,
-        "triangles": 450,
-        "vertices": 454,
+        "bytes": 272012,
+        "kb": 265.6,
+        "triangles": 1192,
+        "vertices": 2117,
         "bbox": {
           "min": [
-            -1.2501,
+            -1.6005,
             0.0,
-            -1.2501
+            -1.5849
           ],
           "max": [
-            1.2501,
-            4.1175,
-            1.2501
+            1.6005,
+            5.0,
+            1.5849
           ],
           "size": [
-            2.5002,
-            4.1175,
-            2.5002
+            3.201,
+            5.0,
+            3.1698
           ]
         },
         "materials": 3,
         "images": 9,
-        "max_texture_bytes": 149058,
-        "max_texture_kb": 145.6,
+        "max_texture_bytes": 138726,
+        "max_texture_kb": 135.5,
         "max_texture_dimension": 512,
         "texture_formats": [
           "webp"
@@ -610,31 +610,31 @@
         "pass": true
       },
       "low_stats": {
-        "bytes": 94108,
-        "kb": 91.9,
-        "triangles": 224,
-        "vertices": 281,
+        "bytes": 84652,
+        "kb": 82.7,
+        "triangles": 428,
+        "vertices": 872,
         "bbox": {
           "min": [
-            -1.2391,
+            -1.5959,
             0.0,
-            -1.2391
+            -1.5803
           ],
           "max": [
-            1.2409,
-            4.1163,
-            1.2391
+            1.5959,
+            5.0,
+            1.5803
           ],
           "size": [
-            2.48,
-            4.1163,
-            2.4782
+            3.1917,
+            5.0,
+            3.1607
           ]
         },
         "materials": 3,
         "images": 9,
-        "max_texture_bytes": 35912,
-        "max_texture_kb": 35.1,
+        "max_texture_bytes": 32766,
+        "max_texture_kb": 32.0,
         "max_texture_dimension": 256,
         "texture_formats": [
           "webp"

@@ -719,3 +719,11 @@ export function groundObjectByBounds(obj) {
   obj.updateWorldMatrix(true, true);
   return obj;
 }
+
+/** Load the sculpted snow pine. Phones (and any caller asking for low) get tree_foliage_v1_low. */
+export async function loadSnowPineTemplate({ low = false } = {}) {
+  const file = low ? 'batch2/tree_foliage_v1_low.glb' : 'batch2/tree_foliage_v1.glb';
+  const gltf = await loadGltf(resolveModelUrl(file));
+  if (!gltf || !gltf.scene) throw new Error('[floor027] ' + file + ' loaded without a scene');
+  return gltf.scene;
+}
