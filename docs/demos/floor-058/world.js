@@ -1,15 +1,19 @@
-import * as T from '../floor-041/three.module.min.js';
-import { createProceduralTextures } from './textures.js';
-import { createGlassTidePipeline } from './lighting.js';
-import { buildGlassTideCitadel } from './citadel.js';
-import { createMirrorLake } from './lake.js';
-import { createFloor058NPCs, createPlayerAvatar } from './npcs.js';
-import { createFloor058Audio } from './audio.js';
+import * as T from 'three';
+import { AincradClock } from '../../shared/sky/sky-core.js';
+import { AincradSky, loadStarData, loadPreset } from '../../shared/sky/sky-render.js';
+import { createMenu, settingsPanel, syncSettings, paintVolume } from '../../shared/aincrad-ui/menu.js';
+import { getSmartGltfLoader } from '../floor-001/glb-rig-loader.js';
+import { createProceduralTextures } from './textures.js?v=058-v8';
+import { createGlassTidePipeline } from './lighting.js?v=058-v8';
+import { buildGlassTideCitadel } from './citadel.js?v=058-v8';
+import { createMirrorLake } from './lake.js?v=058-v8';
+import { createFloor058NPCs, createPlayerAvatar } from './npcs.js?v=058-v8';
+import { createFloor058Audio } from './audio.js?v=058-v8';
 
 export function startFloor058() {
   const $ = (s) => document.querySelector(s);
   const scene = new T.Scene();
-  const cam = new T.PerspectiveCamera(62, innerWidth / innerHeight, 0.08, 540);
+  const cam = new T.PerspectiveCamera(62, innerWidth / innerHeight, 0.08, 1200);
 
   let renderer;
   try {
@@ -75,6 +79,8 @@ export function startFloor058() {
   // Finalize InstancedMesh batches with computeBoundingSphere()
   const batchMat = new T.MeshStandardMaterial({
     normalMap: textures.stoneNormal,
+    bumpMap: textures.stoneBump,
+    bumpScale: 0.05,
     roughnessMap: textures.stoneRoughness,
     roughness: 0.78,
     metalness: 0.08,
@@ -99,6 +105,72 @@ export function startFloor058() {
   const audio = createFloor058Audio();
   const pipeline = createGlassTidePipeline(T, renderer, cam, twilight);
 
+  // --- Shared Sky (docs/shared/sky/, RFC #305) ---
+  const clock = new AincradClock();
+  clock.setHours(12.2);
+  let sharedSky = null;
+  (async () => {
+    try {
+      await loadStarData();
+      const preset = await loadPreset('./sky-preset-f058.json?v=058-v8');
+      sharedSky = new AincradSky({ renderer, scene, camera: cam, preset, quality: 'medium' });
+      sharedSky.update(clock.tick(0), 0);
+      sharedSky.applyLighting({ sun, hemi, fog: scene.fog, distance: 120 });
+      renderer.shadowMap.needsUpdate = true;
+    } catch (err) {
+      console.warn('[floor-058] Shared sky unavailable, keeping fallback atmosphere:', err);
+    }
+  })();
+
+  // --- Shared PBR .glb Landmarks (docs/shared/models/ via floor-001 glb-rig-loader) ---
+  try {
+    const gltfLoader = getSmartGltfLoader();
+    const placeLandmark = (url, { targetHeight, pos, rotY = 0, groundY }) => {
+      gltfLoader.load(
+        url,
+        (gltf) => {
+          const model = gltf.scene;
+          model.traverse((n) => {
+            if (n.isMesh) {
+              n.castShadow = true;
+              n.receiveShadow = true;
+              if (n.material?.map) n.material.map.colorSpace = T.SRGBColorSpace;
+            }
+          });
+          const b0 = new T.Box3().setFromObject(model);
+          const sz = new T.Vector3();
+          b0.getSize(sz);
+          const scale = targetHeight / Math.max(0.01, sz.y);
+          model.scale.setScalar(scale);
+          model.rotation.y = rotY;
+          model.position.set(pos[0], 0, pos[2]);
+          const b1 = new T.Box3().setFromObject(model);
+          model.position.y = groundY - b1.min.y;
+          scene.add(model);
+          renderer.shadowMap.needsUpdate = true;
+        },
+        undefined,
+        (err) => console.warn('[floor-058] Landmark load skipped:', url, err)
+      );
+    };
+    // North Tide Temple Teleport Gate Arch (grounded on Y=1.2m highland forecourt)
+    placeLandmark('../../shared/models/landmarks/landmark_teleport_gate_arch.glb', {
+      targetHeight: 8.5,
+      pos: [0, 1.2, -16.5],
+      rotY: 0,
+      groundY: 1.2,
+    });
+    // South Sunken Mirror Hall Boss Room Bronze Double Doors (grounded at entrance stairs base)
+    placeLandmark('../../shared/models/landmarks/landmark_boss_room_bronze_doors.glb', {
+      targetHeight: 8.2,
+      pos: [0, -1.7, 38.0],
+      rotY: Math.PI,
+      groundY: -1.7,
+    });
+  } catch (err) {
+    console.warn('[floor-058] Smart GLTF loader unavailable:', err);
+  }
+
   // Hero spawn: eye-height (1.58m above Y=1.2m terrace) in North Tide Temple safe-zone forecourt
   const playerPos = new T.Vector3(0, 2.78, -10.5);
   const velocity = new T.Vector3();
@@ -108,6 +180,95 @@ export function startFloor058() {
   let tokenObtained = false;
   let beamLocked = false;
   let valveCalibrated = false;
+  let thirdPerson = false;
+
+  // --- Shared System Menu (docs/shared/aincrad-ui/) ---
+  const dialogEl = document.getElementById('window');
+  const menuTabs = {
+    settings: ['設定', 'SYSTEM'],
+    journal: ['任務', 'QUEST'],
+    map: ['拓撲', 'MAP'],
+  };
+  const menuPrefs = {
+    quality: 'auto',
+    show: true,
+    skip: false,
+    quiet: false,
+    radar: true,
+    muted: true,
+    effects: 75,
+    ambient: 75,
+  };
+  const menu = dialogEl ? createMenu(dialogEl, menuTabs, '58') : null;
+  let activeMenuTab = 'settings';
+
+  function renderMenuTab(id) {
+    if (!menu) return;
+    activeMenuTab = id;
+    if (id === 'settings') {
+      menu.render({ id, html: settingsPanel(menuPrefs), info: '琉璃汐城・系統設定' });
+      syncSettings(dialogEl, menuPrefs);
+    } else if (id === 'journal') {
+      const s1 = tokenObtained ? '已完成' : '未完成';
+      const s2 = beamLocked ? '已完成' : '未完成';
+      const s3 = valveCalibrated ? '已完成' : '未完成';
+      const boss = tokenObtained && beamLocked && valveCalibrated ? '已解鎖（可前往南側水下石階）' : '封印中（需依序完成 1 → 2 → 3）';
+      menu.render({
+        id,
+        html: `<div style="padding:14px 4px;line-height:1.85;font-size:13px;">
+          <p><strong>沉沒鏡廳三段式解鎖</strong></p>
+          <p>1. 東側拍賣行取得《潮汐調律信物》：${s1}</p>
+          <p>2. 西側斷崖燈塔轉動光束鎖定湖心：${s2}</p>
+          <p>3. 北側潮汐鐘樓操作排水閥門退潮降霧：${s3}</p>
+          <p style="margin-top:10px;color:#c9a96e;">狀態：${boss}</p>
+        </div>`,
+        info: 'Floor 058 主線進度',
+      });
+    } else {
+      menu.render({
+        id,
+        html: `<div style="padding:14px 4px;line-height:1.85;font-size:13px;">
+          <p><strong>北高南低拓撲與紅名熱點</strong></p>
+          <p>• 北側高地：潮汐神殿（極小安全圈）／巨型潮汐鐘樓（步驟 3）</p>
+          <p>• 東側路線：海鹽群青拍賣行（步驟 1）／凌空白石長橋（⚠️ 紅名夾擊 B・0.40m 側滑）</p>
+          <p>• 西側路線：西礁柱廊哨站（⚠️ 紅名埋伏 A）／外緣斷崖燈塔（步驟 2・⚠️ 堵截 C）</p>
+          <p>• 南側水下：沉沒鏡廳（48.0m × 22.0m Boss 房入口）</p>
+        </div>`,
+        info: 'Glass-Tide Citadel Topology',
+      });
+    }
+  }
+
+  function openSystemMenu() {
+    if (!menu || !dialogEl) return;
+    keys.clear();
+    velocity.set(0, 0, 0);
+    renderMenuTab(activeMenuTab);
+    if (!dialogEl.open) dialogEl.showModal();
+  }
+
+  if (dialogEl && menu) {
+    dialogEl.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-action]');
+      if (!btn) return;
+      const action = btn.dataset.action;
+      if (action === 'close' || action === 'back') {
+        dialogEl.close();
+      } else if (menuTabs[action]) {
+        renderMenuTab(action);
+      } else if (action.startsWith('quality-')) {
+        menuPrefs.quality = action.replace('quality-', '');
+        syncSettings(dialogEl, menuPrefs);
+      } else if (action.startsWith('toggle-')) {
+        const k = action.replace('toggle-', '');
+        if (k in menuPrefs) menuPrefs[k] = !menuPrefs[k];
+        syncSettings(dialogEl, menuPrefs);
+      }
+    });
+    dialogEl.addEventListener('input', (e) => {
+      if (e.target.matches('input[type="range"]')) paintVolume(e.target);
+    });
+  }
 
   function updateUnlockHUD() {
     const s1 = tokenObtained ? '✓' : '待';
@@ -131,11 +292,18 @@ export function startFloor058() {
     updateUnlockHUD();
   }
 
-  let thirdPerson = false;
   // Input & camera drag
   const keys = new Set();
   window.addEventListener('keydown', (e) => {
+    if (dialogEl?.open) {
+      if (e.code === 'KeyM') dialogEl.close();
+      return;
+    }
     keys.add(e.code);
+    if (e.code === 'KeyM') {
+      openSystemMenu();
+      return;
+    }
     if (e.code === 'KeyV') {
       thirdPerson = !thirdPerson;
       playerAvatar.setVisible(thirdPerson);
@@ -169,6 +337,7 @@ export function startFloor058() {
     }
   });
   window.addEventListener('keyup', (e) => keys.delete(e.code));
+  window.addEventListener('blur', () => keys.clear());
 
   let dragging = false;
   let lastX = 0;
@@ -187,6 +356,46 @@ export function startFloor058() {
     lastY = e.clientY;
   });
 
+  let timeMode = 'noon';
+  function applyTimeLighting(mode) {
+    timeMode = mode;
+    if (sharedSky) {
+      sharedSky.update(clock.tick(0), 0);
+      sharedSky.applyLighting({ sun, hemi, fog: scene.fog, distance: 120 });
+    }
+    if (mode === 'noon') {
+      twilight.value = 0.0;
+      sun.color.setHex(0xf6f9ff);
+      sun.intensity = Math.max(sun.intensity, 2.75);
+      hemi.color.setHex(0xdcecff);
+      hemi.groundColor.setHex(0xa8acb2);
+      hemi.intensity = Math.max(hemi.intensity, 1.05);
+      scene.background.setHex(0xaec8e4);
+      scene.fog.color.setHex(0xb8cfe5);
+    } else if (mode === 'dusk') {
+      // Keep winter dusk clearly above horizon: warm amber key + twilight violet/peach fill
+      twilight.value = 0.45;
+      sun.color.setHex(0xffb875);
+      sun.intensity = Math.max(sun.intensity, 2.25);
+      if (sun.position.y < 18) sun.position.set(-56, 22, 26);
+      hemi.color.setHex(0xa892bf);
+      hemi.groundColor.setHex(0xc48b63);
+      hemi.intensity = Math.max(hemi.intensity, 0.98);
+      scene.background.setHex(0x8a6d82);
+      scene.fog.color.setHex(0xba8468);
+    } else {
+      twilight.value = 1.0;
+      sun.color.setHex(0x7fa2c9);
+      sun.intensity = Math.min(sun.intensity, 0.72);
+      hemi.color.setHex(0x3a4b68);
+      hemi.groundColor.setHex(0x1b222e);
+      hemi.intensity = 0.55;
+      scene.background.setHex(0x141b26);
+      scene.fog.color.setHex(0x1a2433);
+    }
+    renderer.shadowMap.needsUpdate = true;
+  }
+
   // HUD controls
   document.querySelectorAll('[data-time]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -194,31 +403,17 @@ export function startFloor058() {
       btn.classList.add('active');
       const mode = btn.dataset.time;
       if (mode === 'noon') {
-        twilight.value = 0.0;
-        sun.color.setHex(0xf6f9ff);
-        sun.intensity = 2.75;
-        sun.position.set(-34, 48, 32);
-        scene.background.setHex(0xaec8e4);
-        scene.fog.color.setHex(0xb8cfe5);
+        clock.setHours(12.2);
         $('#status-time').textContent = '正午 6400K';
       } else if (mode === 'dusk') {
-        twilight.value = 0.65;
-        sun.color.setHex(0xffb478);
-        sun.intensity = 1.9;
-        sun.position.set(-55, 16, 25);
-        scene.background.setHex(0x6d5a6e);
-        scene.fog.color.setHex(0x886c74);
+        // 16:49 JST aligns winter outer horizon scattering with warm sunset orange-amber
+        clock.setHours(16.82);
         $('#status-time').textContent = '黃昏 3200K';
       } else {
-        twilight.value = 1.0;
-        sun.color.setHex(0x7fa2c9);
-        sun.intensity = 0.65;
-        sun.position.set(28, 36, -24);
-        scene.background.setHex(0x141b26);
-        scene.fog.color.setHex(0x1a2433);
+        clock.setHours(22.5);
         $('#status-time').textContent = '星夜';
       }
-      renderer.shadowMap.needsUpdate = true;
+      applyTimeLighting(mode);
     });
   });
 
@@ -236,9 +431,16 @@ export function startFloor058() {
   });
 
   $('#btn-valve').addEventListener('click', toggleValveCalibration);
+  $('#btn-menu')?.addEventListener('click', openSystemMenu);
+  $('#btn-boss-bgm')?.addEventListener('click', () => {
+    const on = audio.toggleBossPreview();
+    $('#btn-boss-bgm').classList.toggle('active', on);
+    $('#btn-boss-bgm').textContent = on ? 'Boss 音軌：播放中' : 'Boss 音軌測試';
+  });
 
   $('#btn-audio').addEventListener('click', () => {
     const on = audio.toggle();
+    menuPrefs.muted = !on;
     $('#btn-audio').classList.toggle('active', on);
     $('#btn-audio').textContent = on ? '空間聲景：開啟' : '開啟空間聲景';
   });
@@ -250,7 +452,10 @@ export function startFloor058() {
     const t = now / 1000;
     prev = now;
 
-    // Movement with 0.40m wet-stone slide inertia during flood tide
+    if (sharedSky) {
+      sharedSky.update(clock.tick(dt), dt);
+    }
+
     const forward = new T.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
     const right = new T.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
     const move = new T.Vector3();
@@ -273,11 +478,9 @@ export function startFloor058() {
     playerPos.addScaledVector(velocity, dt);
     citadel.resolveCollision(playerPos, 0.48);
 
-    // Smooth step-climbing ground height
     const targetY = citadel.getFloorHeight(playerPos.x, playerPos.z) + 1.58;
     playerPos.y += (targetY - playerPos.y) * Math.min(1, dt * 12);
 
-    // Camera positioning with Third-Person Spring-Arm Anti-Clipping
     if (thirdPerson) {
       const camOffset = new T.Vector3(Math.sin(yaw) * 3.8 * Math.cos(pitch), 0.7 - Math.sin(pitch) * 2.2, Math.cos(yaw) * 3.8 * Math.cos(pitch));
       const desiredCam = playerPos.clone().add(camOffset);
