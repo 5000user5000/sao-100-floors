@@ -1,6 +1,6 @@
 import { T } from './kit.js';
 import { apron } from './layout.js';
-import { time, noise, dusk } from './sky.js';
+import { time, noise, dusk, underMoon } from './sky.js';
 import { impact } from './surf.js';
 
 // 每級依實際踏面、唇邊、下落段和撞水區取樣，避免水面從石板內穿過。
@@ -60,7 +60,7 @@ export function stairRunoff(root) {
   geo.setAttribute('position', new T.Float32BufferAttribute(data, 3));
   geo.setAttribute('reach', new T.Float32BufferAttribute(flow, 3));
   geo.setIndex(indices);
-  const mat = new T.ShaderMaterial({
+  const mat = underMoon({
     transparent: true,
     side: T.DoubleSide,
     depthWrite: false,

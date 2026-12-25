@@ -11,7 +11,8 @@ const rand = shared('kit', 43);
 export function canvas(n, paint) {
   const c = document.createElement('canvas');
   c.width = c.height = n;
-  const ctx = c.getContext('2d');
+  // 配方要讀回像素。畫布放在記憶體裡，不必排隊等顯示卡。
+  const ctx = c.getContext('2d', { willReadFrequently: true });
   paint(ctx, n);
   const tex = new T.CanvasTexture(c);
   tex.colorSpace = T.SRGBColorSpace;
@@ -19,6 +20,13 @@ export function canvas(n, paint) {
   tex.anisotropy = 4;
   return tex;
 }
+// 實例集中到共用池子後座標是全場的。轉回所屬建築的方向，紋理排列才不變。
+export const unframe = `{
+        float turn=frame.w-1.,co=cos(turn),si=sin(turn);
+        p-=frame.xyz;
+        p.xz=vec2(co*p.x-si*p.z,si*p.x+co*p.z);
+        n.xz=vec2(co*n.x-si*n.z,si*n.x+co*n.z);
+      }`;
 export function surface(type, size, metalness = 0, roughness = 0.82) {
   const map = canvas(512, (c, n) => {
     c.fillStyle = '#62574e';
@@ -78,7 +86,7 @@ export function surface(type, size, metalness = 0, roughness = 0.82) {
   // 尺寸以參數傳入，各種表面共用一份著色器，不必逐種編譯。
   mat.onBeforeCompile = (s) => {
     s.uniforms.tileSpan = { value: size };
-    s.vertexShader = 'uniform float tileSpan;\n' + s.vertexShader.replace(
+    s.vertexShader = 'uniform float tileSpan;attribute vec4 frame;\n' + s.vertexShader.replace(
       '#include <uv_vertex>',
       `
     #include <uv_vertex>
@@ -87,12 +95,14 @@ export function surface(type, size, metalness = 0, roughness = 0.82) {
     #ifdef USE_INSTANCING
       p=(instanceMatrix*vec4(p,1.)).xyz;
       n=mat3(instanceMatrix)*n;
+      ${unframe}
     #endif
     vec2 uvM=abs(n.y)>max(abs(n.x),abs(n.z))?p.xz:abs(n.x)>abs(n.z)?p.zy:p.xy;
     vMapUv=vBumpMapUv=uvM/tileSpan;`,
     );
   };
   mat.customProgramCacheKey = () => 'floor43-surface';
+  mat.userData.framed = true;
   return mat;
 }
 export const stone = surface('stone', 10),
@@ -126,6 +136,16 @@ export const box = new T.BoxGeometry(),
   ball = new T.IcosahedronGeometry(1, 1),
   ring = new T.TorusGeometry(1, 0.056, 6, 36),
   cone = new T.ConeGeometry(1, 1, 8);
+// 只佔幾個像素時改用的簡單形狀。px 是半徑小於多少像素才換，輪廓差不到半個像素。
+export const thrift = new Map();
+for (const [geo, plain, px] of [
+  [round, new T.CylinderGeometry(1, 1, 1, 12), 11],
+  [ring, new T.TorusGeometry(1, 0.056, 4, 16), 18],
+  [ball, new T.IcosahedronGeometry(1, 0), 2.6],
+]) {
+  plain.computeBoundingSphere();
+  thrift.set(geo.attributes.position, { geo: plain, px });
+}
 const dummy = new T.Object3D(),
   tmp = new T.Color();
 // 很多批次共用同一個方塊或圓柱。共用幾何時，渲染器每畫一批都要重新設定全部頂點資料，
@@ -141,19 +161,95 @@ export function alias(geo) {
   own.boundingSphere = geo.boundingSphere;
   return own;
 }
+dummy.rotation.order = 'YXZ';
+// 一批構件的位置與顏色。全圖要登記二十多萬件，直接寫進連續的數字，不逐件建立物件。
+// 算式與 Object3D.updateMatrix 逐項相同，結果一個位元都不差。
+class Rows {
+  length = 0;
+  at = new Float64Array(16 * 8);
+  colors = [];
+  slot() {
+    const from = this.length++ * 16;
+    if (from === this.at.length) {
+      const wider = new Float64Array(from * 2);
+      wider.set(this.at);
+      this.at = wider;
+    }
+    return from;
+  }
+  place(color, x, y, z, w, h, d, ry, rx, rz) {
+    const i = this.slot(),
+      e = this.at;
+    this.colors.push(color);
+    const c1 = Math.cos(rx / 2),
+      c2 = Math.cos(ry / 2),
+      c3 = Math.cos(rz / 2),
+      s1 = Math.sin(rx / 2),
+      s2 = Math.sin(ry / 2),
+      s3 = Math.sin(rz / 2);
+    const qx = s1 * c2 * c3 + c1 * s2 * s3,
+      qy = c1 * s2 * c3 - s1 * c2 * s3,
+      qz = c1 * c2 * s3 - s1 * s2 * c3,
+      qw = c1 * c2 * c3 + s1 * s2 * s3;
+    const x2 = qx + qx,
+      y2 = qy + qy,
+      z2 = qz + qz,
+      xx = qx * x2,
+      xy = qx * y2,
+      xz = qx * z2,
+      yy = qy * y2,
+      yz = qy * z2,
+      zz = qz * z2,
+      wx = qw * x2,
+      wy = qw * y2,
+      wz = qw * z2;
+    e[i] = (1 - (yy + zz)) * w;
+    e[i + 1] = (xy + wz) * w;
+    e[i + 2] = (xz - wy) * w;
+    e[i + 4] = (xy - wz) * h;
+    e[i + 5] = (1 - (xx + zz)) * h;
+    e[i + 6] = (yz + wx) * h;
+    e[i + 8] = (xz + wy) * d;
+    e[i + 9] = (yz - wx) * d;
+    e[i + 10] = (1 - (xx + yy)) * d;
+    e[i + 12] = x;
+    e[i + 13] = y;
+    e[i + 14] = z;
+    e[i + 15] = 1;
+  }
+  push([matrix, color]) {
+    const from = this.slot();
+    this.at.set(matrix.elements, from);
+    this.colors.push(color);
+  }
+  tone(i) {
+    return this.colors[i];
+  }
+  // 逐件取出的是副本，改了不影響這一批。
+  *[Symbol.iterator]() {
+    for (let i = 0; i < this.length; i++) yield [new T.Matrix4().fromArray(this.at, i * 16), this.colors[i]];
+  }
+}
+// 同一個色號只換算一次。
+const tones = new Map();
+function toneOf(color) {
+  if (typeof color !== 'number') return tmp.set(color).toArray();
+  if (!tones.has(color)) tones.set(color, tmp.set(color).toArray());
+  return tones.get(color);
+}
 export class Batch {
   data = new Map();
-  add(geo, mat, color, x, y, z, w, h, d, ry = 0, rx = 0, rz = 0) {
+  rows(geo, mat) {
     const key = geo.id + '-' + mat.id;
-    if (!this.data.has(key)) this.data.set(key, { geo, mat, items: [] });
-    dummy.position.set(x, y, z);
-    dummy.scale.set(w, h, d);
-    dummy.rotation.set(rx, ry, rz, 'YXZ');
-    dummy.updateMatrix();
-    this.data.get(key).items.push([dummy.matrix.clone(), color]);
+    let set = this.data.get(key);
+    if (!set) this.data.set(key, (set = { geo, mat, items: new Rows() }));
+    return set.items;
   }
-  b(...args) {
-    this.add(box, ...args);
+  add(geo, mat, color, x, y, z, w, h, d, ry = 0, rx = 0, rz = 0) {
+    this.rows(geo, mat).place(color, x, y, z, w, h, d, ry, rx, rz);
+  }
+  b(mat, color, x, y, z, w, h, d, ry = 0, rx = 0, rz = 0) {
+    this.rows(box, mat).place(color, x, y, z, w, h, d, ry, rx, rz);
   }
   beam(mat, color, p, q, w, d = w) {
     const a = new T.Vector3(...p),
@@ -164,11 +260,11 @@ export class Batch {
   }
   finish(parent, shadow = true) {
     for (const { geo, mat, items } of this.data.values()) {
-      const m = new T.InstancedMesh(alias(geo), mat, items.length);
-      items.forEach(([matrix, color], i) => {
-        m.setMatrixAt(i, matrix);
-        m.setColorAt(i, tmp.set(color));
-      });
+      const m = new T.InstancedMesh(alias(geo), mat, items.length),
+        hues = new Float32Array(items.length * 3);
+      m.instanceMatrix.array.set(items.at.subarray(0, items.length * 16));
+      for (let i = 0; i < items.length; i++) hues.set(toneOf(items.colors[i]), i * 3);
+      m.instanceColor = new T.InstancedBufferAttribute(hues, 3);
       m.receiveShadow = true;
       m.castShadow = shadow && mat !== lit && !mat.userData.glow;
       parent.add(m);

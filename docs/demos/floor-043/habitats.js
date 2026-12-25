@@ -22,7 +22,7 @@ import { tower, step, point } from './layout.js';
 import { clock } from './field-events.js';
 import { strata } from './frontier.js';
 import { apart } from './apart.js';
-import { noise, time } from './sky.js';
+import { noise, time, underMoon } from './sky.js';
 
 // 每個三角區的形心與塔心等距。水面留空，波峰只在塔基之外生成。
 export const biomes = [
@@ -187,10 +187,9 @@ function livingGround(root, rand, callbacks) {
     if (Math.abs(x - 4 * sin(z * 0.24)) < 9 || (Math.abs(x) < 10 && z > 0)) continue;
     const transform = new T.Matrix4().makeRotationY(a).setPosition(x, -0.36, z);
     tree(b, 17 + rand() * 22, 1.43 + rand() * 1.9, rand);
-    for (const [key, data] of b.data) {
-      if (!staticTrees.data.has(key)) staticTrees.data.set(key, { ...data, items: [] });
-      const list = staticTrees.data.get(key).items;
-      for (const item of data.items) {
+    for (const { geo, mat, items } of b.data.values()) {
+      const list = staticTrees.rows(geo, mat);
+      for (const item of items) {
         item[0].premultiply(transform);
         list.push(item);
       }
@@ -337,7 +336,7 @@ function driftwood(root, callbacks) {
 }
 function tide(root, rand, callbacks) {
   driftwood(root, callbacks);
-  const crest = new T.ShaderMaterial({
+  const crest = underMoon({
     side: T.DoubleSide,
     transparent: true,
     depthWrite: false,

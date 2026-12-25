@@ -33,6 +33,7 @@ import {
   emblem,
 } from './kit.js';
 import { step, gate, span, streets } from './layout.js';
+import { verdure, posies } from './verdure.js';
 
 const pane = lampLit(matte.clone(), { strength: 1.9 });
 export function streetFront(parent, side, start, district, end = 33) {
@@ -96,7 +97,9 @@ export function streetFront(parent, side, start, district, end = 33) {
     }
     for (let j = 0; j < 24; j++) {
       const f = z + rand() * 18 - 9;
-      b.add(leaf, matte, j % 4 ? 0x52733a : 0xdb5974, side * 23.15, 5 + rand(), f, 0.58, 0.6, 0.8);
+      // 雨篷上的花叢依街道換花色，每三叢夾一叢綠葉。
+      const flowers = posies[[3, 4, 0, 5, 2][district]];
+      b.add(j % 3 ? flowers : posies[1], verdure, j % 3 ? 0xffffff : 0xc4da92, side * 23.05, 5.15 + 0.7 * rand(), f, 0.6, 0.5, 0.6, j * 1.3);
     }
 
     b.add(post, metal, iron, side * 20.55, 3, z + 9.42, 0.13, 6, 0.13);
@@ -108,6 +111,8 @@ export function streetFront(parent, side, start, district, end = 33) {
   }
   const detail = group(parent);
   b.finish(detail);
+  // 供剔除時略過已換成近景店面的那一段。
+  for (const m of detail.children) m.userData.facade = { a: district * step, side };
   return detail;
 }
 export function buildCity(scene, sun, progress = () => {}) {
@@ -216,7 +221,6 @@ export function buildCity(scene, sun, progress = () => {}) {
         x = p.x * cos(a) + p.z * sin(a);
       g.visible =
         !(id === 'C02' && a === step * 2) &&
-        !(id === 'shop' && Math.abs(x) < 30 && d > 100 && x * s > 0) &&
         !(id === 'S06' && a === step) &&
         !atlas &&
         Math.abs(x) < 350 &&

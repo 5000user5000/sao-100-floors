@@ -25,13 +25,13 @@ export function shaderWarmup(renderer) {
   }
   // 替身只帶編譯要看的欄位。不可拿原物件當原型，瀏覽器會把它改成較慢的
   // 內部格式，之後每一幀都變慢。
-  const stand = (o, material) => ({
+  const stand = (o, material, tinted = true) => ({
     isMesh: !!o.isMesh,
     isPoints: !!o.isPoints,
     isLine: !!o.isLine,
     isInstancedMesh: !!o.isInstancedMesh,
     instanceMatrix: o.instanceMatrix,
-    instanceColor: o.instanceColor ?? null,
+    instanceColor: (tinted && o.instanceColor) || null,
     morphTexture: o.morphTexture ?? null,
     geometry: o.geometry,
     receiveShadow: o.receiveShadow,
@@ -40,8 +40,10 @@ export function shaderWarmup(renderer) {
   });
   function verify() {
     const gl = renderer.getContext();
-    for (const { program, name } of renderer.info.programs) {
-      if (checked.has(program)) continue;
+    for (const it of renderer.info.programs) {
+      const { program, name } = it;
+      // 還在編的先跳過，現在問會整頁停下來等它。下次再查。
+      if (checked.has(program) || !it.isReady()) continue;
       checked.add(program);
       if (!gl.getProgramParameter(program, gl.LINK_STATUS))
         console.error('[floor-043] shader failed: ' + name + '\n' + gl.getProgramInfoLog(program));
@@ -54,7 +56,9 @@ export function shaderWarmup(renderer) {
   function dress(scene) {
     const lights = [];
     scene.traverseVisible((o) => o.isLight && lights.push(o));
-    stage.traverseVisible = unlit.traverseVisible = (visit) => lights.forEach(visit);
+    stage.traverseVisible = (visit) => lights.forEach(visit);
+    // 陰影那一輪場景裡只有太陽。燈的數目不同就是另一份程式。
+    unlit.traverseVisible = (visit) => lights.forEach((o) => o.isDirectionalLight && visit(o));
     stage.fog = scene.fog;
     stage.environment = scene.environment;
     stage.environmentIntensity = scene.environmentIntensity;
@@ -97,7 +101,7 @@ export function shaderWarmup(renderer) {
     hidden = new Set();
   };
   // 列出要編譯的材質：第一幀用得到的，以及進場後再補的。
-  function gather(scene, camera, composed, root, mirrorY) {
+  function gather(scene, camera, composed, root, mirrorY, all = false) {
     const whole = root === scene;
     dress(scene);
     scene.updateMatrixWorld();
@@ -107,9 +111,11 @@ export function shaderWarmup(renderer) {
       near = inSight(scene, camera, mirrorY);
     const list = [];
     const collect = (o) => {
+      if (o.userData.ghost) return;
       if (o.material && (o.isMesh || o.isPoints || o.isLine)) list.push([o, near(o)]);
     };
-    if (whole) scene.traverseVisible(collect);
+    if (all) scene.traverse(collect);
+    else if (whole) scene.traverseVisible(collect);
     else {
       // 晚到的整組還沒亮出來。組內本來就隱藏的不必準備。
       const shown = root.visible;
@@ -135,7 +141,8 @@ export function shaderWarmup(renderer) {
         // 渲染器共用一份深度材質，會沾上前一件物品的貼圖，兩種都要備妥。
         for (const map of m.map ? [false, true] : [false]) {
           const d = o.customDepthMaterial || depthOf(m, map);
-          add(d, stand(o, d), linear, m, unlit);
+          // 進了池子的影子不帶個別顏色。
+          add(d, stand(o, d, !!o.userData.live || !o.frustumCulled), linear, m, unlit);
         }
       }
     }
@@ -230,6 +237,29 @@ export function shaderWarmup(renderer) {
     };
   };
   return Object.assign(warm, {
+    // 進場以後趁空檔，把還沒亮出來的地區也編好，走過去時不會停住。
+    // 畫面照常更新，每次只送一件，等背景編完再送下一批。
+    // calm 為否時表示正在走動，先停手，把顯示卡讓給畫面。
+    async afar(scene, camera, composed, alive, calm, extras = []) {
+      const { first, later } = gather(scene, camera, composed, scene, null, true),
+        queue = [...first, ...later].filter((q) => !renderer.properties.get(q.m).currentProgram);
+      for (const o of extras) queue.unshift({ m: o.material, object: o, target: composed ? linear : null, world: stage });
+      const batch = [];
+      for (const job of queue) {
+        while (alive() && !calm()) await pause(250);
+        if (!alive()) return;
+        const count = renderer.info.programs.length;
+        compile(job, camera);
+        // 沿用現成程式的不必等。
+        if (renderer.info.programs.length > count) batch.push(job);
+        while (batch.length >= 2 && alive()) {
+          await pause(30);
+          while (batch.length && ready(batch[0].m)) batch.shift();
+        }
+        await pause();
+      }
+      if (alive()) verify();
+    },
     // 場景還缺幾件時，先送出已經在場的。之後正式準備時只需補上新的。
     async ahead(scene, camera, composed, mirrorY, alive) {
       const { first } = gather(scene, camera, composed, scene, mirrorY);

@@ -1,4 +1,4 @@
-import { T, pi, tau, sin, cos, random, canvas, Batch, metal, ball, round, mesh } from './kit.js';
+import { T, pi, tau, sin, cos, random, canvas, Batch, metal, ball, round, mesh, unframe } from './kit.js';
 import { shared, positions, resume } from './chance.js';
 import { ask } from './crew.js';
 import { N, sheet, grainDraws, draws, slab } from './sheets.js';
@@ -63,10 +63,11 @@ export function paint(type, scale, rough = 0.78, metalness = 0.02, options = {})
     const metallic = type === 'bronze' || type === 'verdigris',
       aged = metallic || ['masonry', 'quay', 'hallTravertine'].includes(type),
       paved = type === 'paving' || type === 'marquetry';
+    mat.userData.framed = true;
     mat.onBeforeCompile = (s) => {
       s.uniforms.tileSpan = { value: scale };
       s.uniforms.courses = { value: new T.Vector2(nx || 1, ny || 1) };
-      s.vertexShader = 'uniform float tileSpan;\n' + s.vertexShader.replace(
+      s.vertexShader = 'uniform float tileSpan;attribute vec4 frame;\n' + s.vertexShader.replace(
         '#include <uv_vertex>',
         `
    #include <uv_vertex>
@@ -76,6 +77,10 @@ export function paint(type, scale, rough = 0.78, metalness = 0.02, options = {})
      p=(instanceMatrix*vec4(p,1.)).xyz;
      n=mat3(instanceMatrix)*n;
    #endif
+   vec3 stand=(modelMatrix*vec4(p,1.)).xyz;
+   #ifdef USE_INSTANCING
+     ${unframe}
+   #endif
    vec2 uvM=abs(n.y)>max(abs(n.x),abs(n.z))?p.xz:abs(n.x)>abs(n.z)?p.zy:p.xy;
    vMapUv=vBumpMapUv=vRoughnessMapUv=uvM/tileSpan+${type === 'marquetry' ? 'vec2(.5,.24)' : 'vec2(0.)'};`,
       );
@@ -83,7 +88,7 @@ export function paint(type, scale, rough = 0.78, metalness = 0.02, options = {})
         // 腰線以下的濺水、立面淋痕及氧化斑依世界位置生成，避免每棟重複。
         s.vertexShader =
           'varying vec3 agedPosition;\n' +
-          s.vertexShader.replace('vec2 uvM=', 'agedPosition=(modelMatrix*vec4(p,1.)).xyz;vec2 uvM=');
+          s.vertexShader.replace('vec2 uvM=', 'agedPosition=stand;vec2 uvM=');
         s.fragmentShader =
           'varying vec3 agedPosition;uniform vec2 courses;\n' +
           s.fragmentShader.replace(
@@ -184,14 +189,22 @@ export const hoop = new T.TorusGeometry(1, 0.025, 8, 64);
 export const brass = 0xecaf62,
   teal = 0x51afa1,
   ebony = 0x473127;
+const pipes = new Map();
 export function pipe(parent, path, r, color, mat = metal, segments = 42) {
   const curve = new T.CatmullRomCurve3(path.map((p) => new T.Vector3(...p)));
-  const material = mat.clone();
-  material.color.set(color);
-  material.onBeforeCompile = mat.onBeforeCompile;
-  material.customProgramCacheKey = mat.customProgramCacheKey;
+  // 同色的管件共用一份材質，之後可以併成一次繪製。
+  const key = mat.uuid + new T.Color(color).getHex();
+  if (!pipes.has(key)) {
+    const own = mat.clone();
+    own.color.set(color);
+    own.onBeforeCompile = mat.onBeforeCompile;
+    own.customProgramCacheKey = mat.customProgramCacheKey;
+    pipes.set(key, own);
+  }
+  const material = pipes.get(key);
   const m = mesh(parent, new T.TubeGeometry(curve, segments, r, 9, false), material);
   m.castShadow = true;
+  m.userData.weld = true;
   return m;
 }
 export function shade(parent, x, y, z, w, d, strength = 0.6) {

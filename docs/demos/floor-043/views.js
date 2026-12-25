@@ -73,6 +73,15 @@ flowers(1, 'F06', '淺紫花海', 'Lilac meadow');
 flowers(2, 'F07', '淺白花谷', 'Ivory valley');
 flowers(3, 'F08', '淺橙花海', 'Apricot meadow');
 flowers(4, 'F09', '粉色花海', 'Rose meadow');
+// 五條大街的漫步起點。望塔街前段屬於廣場機位，從第二段開始。
+for (const [i, zh, en, r, x] of [
+  [0, '金街 · 鎏金大道', 'Ore Street · Gilded Mile', 176, 6.4],
+  [1, '水街 · 紫藤水渠', 'Sea Street · Wisteria Rill', 377, 6.2],
+  [2, '木街 · 櫻與椴', 'Grove Street · Blossom Walk', 176, -6.4],
+  [3, '火街 · 紅葉燈道', 'Forge Street · Lantern Row', 176, 6.4],
+  [4, '土街 · 杏花陶坊', 'Earth Street · Apricot Kilns', 176, -6.4],
+])
+  view('A0' + (i + 1), zh, en, i * step, r, x, 2.25, r + 120, -x * 0.42, 6.4, 63);
 view('T01', '雙梯與三橋', 'Twin helices', step, tower - 125, 0, 49.2, tower, 0, 49.2, 48.6);
 view('T02', '塔頂圓廳', 'Crown Hall', step, tower - 28.7, 0, 351.6, tower, 0, 341, 54);
 view('T03', '通往第 44 層', 'Ascent to Floor 44', step, tower - 28.7, 0, 351.6, tower, 0, 341, 54);

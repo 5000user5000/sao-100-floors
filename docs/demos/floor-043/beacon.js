@@ -3,7 +3,7 @@ import { T, Batch, random, sin, cos, pi, tau, mesh, metal, matte, round, leaf, b
 import { bronze } from './artisan.js';
 import { clock } from './field-events.js';
 import { tower } from './layout.js';
-import { noise } from './sky.js';
+import { noise, underMoon } from './sky.js';
 import { realmFloor } from './wild.js';
 import { strata } from './frontier.js';
 import { spreadRoots, limb } from './understory.js';
@@ -57,7 +57,7 @@ function column(parent, x, y, z, w, h, body, uniforms = {}) {
   const m = mesh(
     parent,
     geo,
-    new T.ShaderMaterial({
+    underMoon({
       transparent: true,
       depthWrite: false,
       side: T.DoubleSide,
@@ -104,6 +104,7 @@ function spire(seed) {
 // 巨晶用大塊的明暗分層，不放細碎紋理，遠看才不會閃爍。
 function crystal() {
   const m = new T.MeshStandardMaterial({ roughness: 0.3, metalness: 0.38, flatShading: true });
+  m.userData.local = true;
   m.onBeforeCompile = (s) => {
     s.vertexShader =
       'varying vec3 rise;\n' +

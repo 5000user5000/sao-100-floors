@@ -1,3 +1,4 @@
+import { verdure, crownClump } from './verdure.js';
 import { terrainVisibility } from './terrain-visibility.js';
 import { apart } from './apart.js';
 import { limb, fern } from './understory.js';
@@ -20,7 +21,6 @@ import {
   Batch,
   post,
   round,
-  leaf,
   ball,
   cone,
   matte,
@@ -30,7 +30,7 @@ import {
   lit,
 } from './kit.js';
 import { R, gate, corner, half, span, step, streets, point } from './layout.js';
-import { noise, vertexShader, time } from './sky.js';
+import { noise, vertexShader, time, underMoon } from './sky.js';
 export const tones = [0x81acf9, 0xb89adf, 0xfff9de, 0xffa25b, 0xeb95aa];
 // 反解放射網格座標，按地表三角形插值，讓莖根貼地。
 const surfaces = [],
@@ -338,7 +338,7 @@ function ground(parent, i, field, { index, position, normal, color, uv }) {
     mesh(
       parent,
       bed,
-      new T.ShaderMaterial({
+      underMoon({
         side: T.DoubleSide,
         uniforms: { time },
         vertexShader,
@@ -376,9 +376,9 @@ function forest(g) {
       const a = (j * pi) / 2 + rand();
       limb(b, treeBark, 0x6f5533, [x, y + 16, -r], [x + sin(a) * 14, y - 2, -r + cos(a) * 14], 3.82);
       b.add(
-        leaf,
-        matte,
-        [0x486926, 0x77983e, 0x245430, 0x385f2b][j],
+        crownClump,
+        verdure,
+        [0x7fa84c, 0xa9cc62, 0x4c8a56, 0x68994c][j],
         x + sin(a) * 17,
         y + h - 0.085 * h * j,
         -r + cos(a) * 17,

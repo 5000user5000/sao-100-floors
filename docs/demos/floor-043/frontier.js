@@ -31,6 +31,7 @@ export function strata(i, instanced = false) {
     side: T.DoubleSide,
   });
   m.userData.layered = instanced;
+  m.userData.local = instanced;
   if (i === 2 && instanced) {
     m.bumpMap = barkMap;
     m.bumpScale = 0.23;

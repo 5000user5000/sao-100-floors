@@ -406,9 +406,7 @@ function landmark(i, parent) {
       const batch = groves[Math.floor(j / 3)];
       for (const { geo, mat, items } of s.data.values()) {
         const geometry = geo === spray && j >= 3 ? farLeaves : geo;
-        const key = geometry.id + '-' + mat.id;
-        if (!batch.data.has(key)) batch.data.set(key, { geo: geometry, mat, items: [] });
-        const target = batch.data.get(key).items;
+        const target = batch.rows(geometry, mat);
         for (const item of items) {
           const e = item[0].elements;
           e[12] += x;

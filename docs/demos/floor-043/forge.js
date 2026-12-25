@@ -119,7 +119,8 @@ function optimizePrototype(root, castShadow = true) {
 
 // 材質只有數值、顏色和貼圖三種欄位，逐一記下即可在另一端重建。
 const skipped = new Set(['uuid', 'id', 'version', 'userData', 'type', 'defines', 'name']);
-function packer() {
+// raw 為真時貼圖一律交出像素，供 fuse.js 疊成陣列。
+function packer(raw) {
   const materials = [],
     textures = [],
     images = [],
@@ -151,7 +152,7 @@ function packer() {
     if (!sides.has(img)) sides.set(img, {});
     return once(images, (sides.get(img)[key] ??= {}), () => {
       const { width, height } = img;
-      if (!img.data && flip && typeof OffscreenCanvas !== 'undefined') return bitmap(img);
+      if (!raw && !img.data && flip && typeof OffscreenCanvas !== 'undefined') return bitmap(img);
       const source = img.data ?? img.getContext('2d').getImageData(0, 0, width, height).data;
       if (!flip) return { width, height, data: source.slice() };
       const data = new source.constructor(source.length),
@@ -203,9 +204,9 @@ function packer() {
   return { materials, textures, images, material, geometry, release };
 }
 export const names = Object.keys(recipes);
-export async function forge(name) {
+export async function forge(name, raw = false) {
   const { parts, instanced } = optimizePrototype(await recipes[name](), true),
-    p = packer();
+    p = packer(raw);
   if (name in herd) for (const q of parts) mend(q.geo);
   const out = {
     parts: parts.map((q) => ({ ...q, geo: p.geometry(q.geo), mat: p.material(q.mat) })),
