@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: true
+// ai_assisted: true · human_reviewed: false
 // S28 town-life: passers-by in the streets of Brinehold. (The outer ring has residents of its own, see disc/crowd.js.)
 // Bodies are floor 24's townspeople, loaded from there and never copied.
 import { routeFrom, fit, createTownCrowd } from '../../shared/town-life/index.js';
@@ -70,6 +70,13 @@ export function createBrineholdCrowd(engine) {
       }
       hits.sort((a, b) => a.dist - b.dist);
       return hits.slice(0, limit);
+    },
+    /** Whoever is being talked to stays where he is, turned to the player; to be repeated while the talk lasts. */
+    hold(index, pos) {
+      const m = town.crowd.members[index];
+      if (!m) return;
+      if (m.mode !== 'stop') { m.mode = 'stop'; m.rest = m.yaw; }
+      m.clip = 'Talk'; m.timer = 0.6; m.look = [pos.x, -pos.z];
     },
     byIndex(index) {
       const m = town.crowd.members[index];
