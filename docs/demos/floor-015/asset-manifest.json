@@ -1,0 +1,1542 @@
+{
+  "schema_version": 1,
+  "prefix": "floor-015/",
+  "files": {
+    "models/disc/core_0.glb": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 2598268,
+      "sha256": "72a1c0791447464443365ff7927efe79e4c9cdeb0a1e357ccff1e53d56dc0460",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "核心峽灣零件包（燈、推車）：basalt_a basalt_b cargo_a cargo_b cargo_c cargo_cart chest_shut herb_node kerb line_mast ore_iron ore_salt ore_shell plank_beam plank_post plank_ramp plank_step planter quay_lamp rope_post rope_span route_flag s_brineforge s_cliffstair_e s_cliffstair_w s_gatescreen s_quenchvault。以 Claude Code 協助製作"
+    },
+    "models/disc/core_1.glb": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 2856020,
+      "sha256": "f5ffe13051c73fe37d00e34827f76eeb723c6801da3490974a38b348c3ead735",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "核心峽灣零件包：s_refuge_cliff s_refuge_pier s_rivetpillar s_tidegate sail_line tag_rack tide_pile。以 Claude Code 協助製作"
+    },
+    "models/disc/core_2.glb": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 73168,
+      "sha256": "6b86902d03e92ae7a59de3c85bde9756e6e678119d449467e5c6efc382138dee",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "核心峽灣零件包：tide_post ward_post winch_stand winch_wheel。以 Claude Code 協助製作"
+    },
+    "models/disc/props_0.glb": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 1821504,
+      "sha256": "62377cd151afbc13a8efc7eb0e6870d51fff14f93faeaa7bc41deac42ff0658e",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "外圈零件包（船、橋、旗幟、攤位）：awning_wall awning_wall_blue bale banner banner_blue banner_orange banner_red banner_teal barn barrel barrel_salt barrel_side barrel_water basket basket_apple basket_fish bee_skep bell_post bench boat_blue boat_mast boat_row boat_sail bollard boulder boulder_big boulder_dark box_apple box_cabbage box_carrot box_fish box_green box_onion box_shell brazier bridge_deck bridge_tower bucket bunting buoy_shed cable_station campfire canopy canopy_cream。以 Claude Code 協助製作"
+    },
+    "models/disc/props_1.glb": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 2881216,
+      "sha256": "1fe90de4a502054b261977822508988a210a52a05caba9dc041179e14e9e6920",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "外圈零件包（雞、房屋、橋、推車）：canyon_bridge cart_empty cart_sacks catwalk causeway chandelier chest chicken cliff_shrine cliff_stairs clothesline cottage_plank crane crane_net crate。以 Claude Code 協助製作"
+    },
+    "models/disc/props_10.glb": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 2197884,
+      "sha256": "6c22d5981721b5341d9823b53e202f9d4a2a6a8a12f289b8920b6ea304d689fe",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "外圈零件包：s_forge s_granary s_gullhide s_gullstack s_honeyhouse s_hullhouse。以 Claude Code 協助製作"
+    },
+    "models/disc/props_11.glb": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 2683956,
+      "sha256": "268e7be283cc357e73cf320529be0652166f35b80b2b4b79bdfd5e0a65d8ca3b",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "外圈零件包：s_huntlodge s_ironhulk s_keep s_labferry s_lakewatch。以 Claude Code 協助製作"
+    },
+    "models/disc/props_12.glb": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 2713456,
+      "sha256": "a0d18e82e27f0cbc005f0fb1e48078efb547460e1ef926ca2de0d8ae17062651",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "外圈零件包：s_mausoleum s_northpass s_nwruins s_oatrick s_oldsluice s_palisade s_pineshrine s_postern s_reedhall s_reefcove。以 Claude Code 協助製作"
+    },
+    "models/disc/props_13.glb": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 1793504,
+      "sha256": "98e9e99246c6e5f58ae68d5499ef69fb5848b4941109db79eb47c0de0fc2cf32",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "外圈零件包：s_reefpier s_rimbarn s_rivetpost。以 Claude Code 協助製作"
+    },
+    "models/disc/props_14.glb": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 1777048,
+      "sha256": "17e365e6ac591a6834467be510e9b6ff66e66090404ba793b02741d0b7d17c0c",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "外圈零件包：s_ropewalk s_rotor s_sails_big s_sails_mid。以 Claude Code 協助製作"
+    },
+    "models/disc/props_15.glb": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 2473800,
+      "sha256": "f16f44261df6d8bfa7b5edde1fe05b87fb2ae7a796efe160cb6a1777ad2b23ca",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "外圈零件包：s_salterrow s_saltridge。以 Claude Code 協助製作"
+    },
+    "models/disc/props_16.glb": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 2613180,
+      "sha256": "e68e46fdb68bef598124334b5b2482ea4a9ec8dff52997f4e4511aa62935bb61",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "外圈零件包：s_sawmill s_seagate s_seawall。以 Claude Code 協助製作"
+    },
+    "models/disc/props_17.glb": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 2393092,
+      "sha256": "938ae633bb0e9af423cb57d930a42c39bc6b904bcb26ca99c554039e0525764a",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "外圈零件包：s_selight s_shepherdhut s_siegeram s_sluicegate s_smokehouse。以 Claude Code 協助製作"
+    },
+    "models/disc/props_18.glb": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 1875092,
+      "sha256": "381bb8f93479e01e828782b9a6c7f8fd362acd4a7e5e4437acdd94ebfbdbcc08",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "外圈零件包：s_stavehall s_stilthall s_swbeacon s_tarhouse。以 Claude Code 協助製作"
+    },
+    "models/disc/props_19.glb": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 2808268,
+      "sha256": "7f5839cc86105d0adc619cd98497f1aff4d2ab4802ff4c7f3be0c7376f9abd48",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "外圈零件包：s_terraces s_tidebasin s_tidegauge s_training s_treadcrane s_warpavilion s_westlookout。以 Claude Code 協助製作"
+    },
+    "models/disc/props_2.glb": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 2830784,
+      "sha256": "bee592a10e04ad161eec157b1b96edc7f9ff88ba8ecd9059273ec4b6b1c536cd",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "外圈零件包（驢、山羊、海鷗、房屋、圍籬）：crate crate_big crate_flat crate_stack curtain_link donkey donkey_plain drying_rack fence fence_wattle fish_line fish_table fish_weir fountain gate_arch goat goat_dark gondola gravestone gull hay_stack house_cliff house_cliff_tall house_gable house_long。以 Claude Code 協助製作"
+    },
+    "models/disc/props_20.glb": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 2879716,
+      "sha256": "5aa51e6ad7aa78f89827f0f022c7decf9692aeffe3e26230a517c86693bba7c7",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "外圈零件包（燈）：s_westlookout s_wheel s_whitebarn s_windgap s_windrow sack sack_fat sack_pile sack_salt sack_wall salt_lamp salt_pile salt_pile_big salt_pile_small salt_rake saltstore saltworks。以 Claude Code 協助製作"
+    },
+    "models/disc/props_21.glb": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 2892252,
+      "sha256": "459f84d5b27d02eeda9a80be82403c28e4f7453fb0c101878ccf13a14d939215",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "外圈零件包（綿羊、攤位）：saltworks scarecrow sheep shelf_wares shrine signpost stack_l stack_m stack_s stack_xl stall_bread stall_cloth stall_cloth_sand stall_fish stall_fish_red stall_gear stall_pots stall_produce stall_produce_b stall_salt standing_stone steel_pillar stilt_home stilt_home_b。以 Claude Code 協助製作"
+    },
+    "models/disc/props_22.glb": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 2877284,
+      "sha256": "8d538ec1c3761f72a791d95b137a3c33c1a2887cb2b9dab139dd5e62cd55b082",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "外圈零件包（房屋、橋、帳篷）：stilt_home_b stilt_house stone_bridge stone_wall stone_wall_broken stool table table_round table_set tavern tavern_open tent tide_niche。以 Claude Code 協助製作"
+    },
+    "models/disc/props_23.glb": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 453216,
+      "sha256": "c505bd3d0b6e254f2816a0e4f0027d45d7f947c713a9d3f3a834fa4282642a96",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "外圈零件包（風車、水井、瞭望塔、推車）：watchtower well wheelbarrow winch windmill windmill_sails wreck。以 Claude Code 協助製作"
+    },
+    "models/disc/props_3.glb": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 2787848,
+      "sha256": "0bf5e9c70475a373ece033a13660070f35b4195f8fb97bf6333a97838e30b600",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "外圈零件包（房屋、燈）：house_shingle house_slate house_small house_thatch jar jar_dark jar_group jetty_tall kettle lamp_post lantern lantern_hang ledge_dry ledge_garden ledge_house ledge_lookout ledge_tall log_stack。以 Claude Code 協助製作"
+    },
+    "models/disc/props_4.glb": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 2755288,
+      "sha256": "debcf25e7dcaccda9f99d990929abba7311fdd44dfacd5d24331387b31ff3980",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "外圈零件包（房屋）：lookout_hut milestone minecart net_pile notice_board oven pan_low pier_tall pulley_house pylon quay rail reef reef_low rock_arch rocks_small rope_coil rug_floor ruin_arch s_amberhead s_amberpit。以 Claude Code 協助製作"
+    },
+    "models/disc/props_5.glb": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 2653316,
+      "sha256": "02576ffc86c00a70e57d2a7502776c30a7a38eb283a4aca2ac7035fe39594e6a",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "外圈零件包：s_appletree s_appletree_b s_barrow s_basaltface s_bazaar s_beaconhill s_beewall s_bellatoll。以 Claude Code 協助製作"
+    },
+    "models/disc/props_6.glb": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 2784068,
+      "sha256": "71d3ac887cde8beef3b9c9b8bf79a55126abcc02863b200d156f8328aad4e1da",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "外圈零件包：s_bellstones s_boatgrave s_boatshed s_broch s_charcoalhut s_charcoalkiln s_ciderhouse s_clifffarm。以 Claude Code 協助製作"
+    },
+    "models/disc/props_7.glb": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 811980,
+      "sha256": "ec496d228288839c620e21d30397bc21ead560c9f7bdc4a852d08aa81325630d",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "外圈零件包：s_cliffwalk s_cloudhouse s_cloudnets。以 Claude Code 協助製作"
+    },
+    "models/disc/props_8.glb": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 2633928,
+      "sha256": "2bd243766c49b217387da2753a231983b759d5bcca58d29f5eeae7c2b891ab35",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "外圈零件包：s_coachinn。以 Claude Code 協助製作"
+    },
+    "models/disc/props_9.glb": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 2808452,
+      "sha256": "cf1c8cdfaeccf2dc108d26a0f56620682c8914db53bb77bfce0f68206532e991",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "外圈零件包：s_cragshrine s_drifttotem s_eastmill s_eastrim s_ebbchapel s_fenwalk s_foldpens。以 Claude Code 協助製作"
+    },
+    "models/disc/scene_cave_0.glb": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 2875084,
+      "sha256": "fccad113ea641f611be90bbd38e206f391b1379cd24170a5011411e4f4e52794",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "外圈場景：鹽晶洞窟，參考作者以 Gemini 生成的概念圖建模。以 Claude Code 協助製作"
+    },
+    "models/disc/scene_cave_1.glb": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 430320,
+      "sha256": "44bd598afaab91e41472047f5b8e6b2e65a43135081fb94abd510fc0d95248c0",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "外圈場景：鹽晶洞窟，參考作者以 Gemini 生成的概念圖建模。以 Claude Code 協助製作"
+    },
+    "models/disc/scene_market_0.glb": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 2884908,
+      "sha256": "d9e48c23fcda22ceefa83547d968e900b1fcd3228e7f18f014487f18e2e5ede1",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "外圈場景：港市集，參考作者以 Gemini 生成的概念圖建模。以 Claude Code 協助製作"
+    },
+    "models/disc/scene_market_1.glb": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 2859332,
+      "sha256": "3a4b8b233c194b445bfa5e053f619663961274067b98d378513285ca625c7cd6",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "外圈場景：港市集，參考作者以 Gemini 生成的概念圖建模。以 Claude Code 協助製作"
+    },
+    "models/disc/scene_market_2.glb": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 1233932,
+      "sha256": "6b2e2e76bba5903b441cb894f1ad198de5596835e4c438fc479e755dff7aeeed",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "外圈場景：港市集，參考作者以 Gemini 生成的概念圖建模。以 Claude Code 協助製作"
+    },
+    "models/disc/scene_plaza_0.glb": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 2865116,
+      "sha256": "e23a6605274fa07bcbab7c0644b037d6753b6b3d7691d24f3cf4b2a8dbd64fd8",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "外圈場景：噴泉廣場，參考作者以 Gemini 生成的概念圖建模。以 Claude Code 協助製作"
+    },
+    "models/disc/scene_plaza_1.glb": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 486832,
+      "sha256": "e0ac99e6e60026d9ea8701a69ba89911cff5ac47bd55700e0245d97154798c8d",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "外圈場景：噴泉廣場，參考作者以 Gemini 生成的概念圖建模。以 Claude Code 協助製作"
+    },
+    "models/disc/scene_saltworks_0.glb": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 2735328,
+      "sha256": "10b26ec8278cca4186193a99a1044b2ec6752b85609411932e9f0d81b8f68a79",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "外圈場景：階梯鹽場，參考作者以 Gemini 生成的概念圖建模。以 Claude Code 協助製作"
+    },
+    "models/disc/scene_saltworks_1.glb": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 1374760,
+      "sha256": "2d20dfb8fd0b41a3fa265b97e7c393753dd171d651ea377a3ffbdcc50764c7bc",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "外圈場景：階梯鹽場，參考作者以 Gemini 生成的概念圖建模。以 Claude Code 協助製作"
+    },
+    "textures/disc/ashlar_a.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 425198,
+      "sha256": "6c0905b4013d1fbb775f79f42d9065e385b19b6462ff1817b8cde8bd39cf62ce",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "方石牆。以 Claude Code 協助製作"
+    },
+    "textures/disc/ashlar_dark_a.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 288746,
+      "sha256": "0698946a69e591fba86e9e0026dc49b693ce8695413594b95079cbb0fa54304a",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "深色方石牆。以 Claude Code 協助製作"
+    },
+    "textures/disc/ashlar_dark_n.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 454160,
+      "sha256": "f2e546dbcb499ab8d31ae20275579bc5f051ef89fd43c41cae099151b3c0b809",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "深色方石牆（法線貼圖）。以 Claude Code 協助製作"
+    },
+    "textures/disc/ashlar_n.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 455778,
+      "sha256": "cf44c5b30383ff7f8ba951bcbc071f989fcec35e348a1f01c1df69612dfd72dd",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "方石牆（法線貼圖）。以 Claude Code 協助製作"
+    },
+    "textures/disc/bark_a.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 263854,
+      "sha256": "14e42a74ce125538745ec4d202d6d9b36fb74d899770403c0607cec2de99ae4b",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "樹皮。以 Claude Code 協助製作"
+    },
+    "textures/disc/bark_n.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 475528,
+      "sha256": "40492d625878c8bce554911296f9230653ae3e3c2e95389d1b2a42e342394725",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "樹皮（法線貼圖）。以 Claude Code 協助製作"
+    },
+    "textures/disc/boat_paint_a.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 190948,
+      "sha256": "447ef0d94698390aeeb5ee4a4fe2c9a54bab5f2760e988f52e9f3efe5e70314a",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "船漆木板。以 Claude Code 協助製作"
+    },
+    "textures/disc/boat_paint_n.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 176248,
+      "sha256": "bb86231d0cebb22a6b06fc293fa93de444ddf2d10587897856f2f5b71779e9f1",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "船漆木板（法線貼圖）。以 Claude Code 協助製作"
+    },
+    "textures/disc/bronze_a.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 265628,
+      "sha256": "fb1d66b08b7bf003baa0083a19f2c965377dae9fa132f796cee2c5886bb04385",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "青銅。以 Claude Code 協助製作"
+    },
+    "textures/disc/bronze_n.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 466642,
+      "sha256": "f66d5f30a0c214ddda3bb08ca51634160ca27c2bd513f8b5ac5b1bce84f2b026",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "青銅（法線貼圖）。以 Claude Code 協助製作"
+    },
+    "textures/disc/burlap_a.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 453680,
+      "sha256": "b9bde49c00e3ff01a0f15c8b870f8c1148022e6463a97602843d5596bf184606",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "麻布。以 Claude Code 協助製作"
+    },
+    "textures/disc/burlap_n.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 468926,
+      "sha256": "838bb45bbf6e045904a1c9f82b4fca5afc0373b9feac094036d32b5b60451b52",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "麻布（法線貼圖）。以 Claude Code 協助製作"
+    },
+    "textures/disc/canvas_a.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 206596,
+      "sha256": "7d5179612aba7aab062d44c359fb97ace5d5a67d9251a410117c1060fee497c7",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "帆布。以 Claude Code 協助製作"
+    },
+    "textures/disc/canvas_n.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 333376,
+      "sha256": "985600e320bff954747849e0aaf1ee49c55b245760cd50809b00dfb6793dd0fa",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "帆布（法線貼圖）。以 Claude Code 協助製作"
+    },
+    "textures/disc/carved_frieze_a.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 328716,
+      "sha256": "85c383fb1e61b867acc20147ffbcf65817b7d984416b3bb1e22aa1794969a332",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "雕花石飾帶。以 Claude Code 協助製作"
+    },
+    "textures/disc/carved_frieze_n.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 447318,
+      "sha256": "0e929bd0b6e76e36dcba22aaec2749011b36dfa506966ef6f54e64a7fac7565c",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "雕花石飾帶（法線貼圖）。以 Claude Code 協助製作"
+    },
+    "textures/disc/cliff_dark_a.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 289816,
+      "sha256": "5f1021467c4d0f1948e9d99f15b4667c50ccf4d8fcda6cda58c02fdc6cfd1da9",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "深色崖壁岩石。以 Claude Code 協助製作"
+    },
+    "textures/disc/cliff_dark_n.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 462552,
+      "sha256": "3a951b1a2e5bb46cd94f6e290180c1956bc0604123849f5bad04fc68b804de37",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "深色崖壁岩石（法線貼圖）。以 Claude Code 協助製作"
+    },
+    "textures/disc/cliff_pale_a.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 446976,
+      "sha256": "8bfaec6827e81b325a697a6a5f784a58ffed069c177cb199a9f6566e26466b29",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "淺色崖壁岩石。以 Claude Code 協助製作"
+    },
+    "textures/disc/cliff_pale_n.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 453876,
+      "sha256": "d820ad21a142bf73d6e342c24b44de9096b653be2e142c72618ec455c3f5912e",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "淺色崖壁岩石（法線貼圖）。以 Claude Code 協助製作"
+    },
+    "textures/disc/cobble_rough_a.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 328416,
+      "sha256": "7689c9a9e83e1ac1cbd6ef8772a9890916efb48951e34531e8f3beb67f38c8ea",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "粗鵝卵石。以 Claude Code 協助製作"
+    },
+    "textures/disc/cobble_rough_n.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 461632,
+      "sha256": "20e0c3843e7cfd3273b3933eed992eed20cb5a67b601184ae5e68c57f0de5628",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "粗鵝卵石（法線貼圖）。以 Claude Code 協助製作"
+    },
+    "textures/disc/copper_kettle_a.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 318244,
+      "sha256": "121d09e9ff8f3c432595b6d5302f4cd00ae417d5044093fe213a8df651230b61",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "銅壺。以 Claude Code 協助製作"
+    },
+    "textures/disc/copper_kettle_n.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 256372,
+      "sha256": "a0cb9d550e7a2d410e817aed1eb728973a6aa1d3586c2d0b1f3f8ff78aad72e1",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "銅壺（法線貼圖）。以 Claude Code 協助製作"
+    },
+    "textures/disc/crest_cloth_a.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 321206,
+      "sha256": "84fd38bb2e26533f631e1612415f2b03d0d81497b2622cba3e659d49a6bb04db",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "潮鐘紋章布。以 Claude Code 協助製作"
+    },
+    "textures/disc/crest_cloth_n.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 403186,
+      "sha256": "949ce2b47a7da459f28d25ce0a5e1865c798aeb83072c30639b56f442e9cb690",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "潮鐘紋章布（法線貼圖）。以 Claude Code 協助製作"
+    },
+    "textures/disc/crystal_a.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 91862,
+      "sha256": "a72abf730d0463e7200bb131e5ebfaf6741d866e30419b63c5beab2f9041b27a",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "鹽晶。以 Claude Code 協助製作"
+    },
+    "textures/disc/crystal_n.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 442396,
+      "sha256": "d1bf57a1f88dbbd2f0077ba86a3e3d2af5c2855c0454b7ff4e4b7fa90fd2bfdd",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "鹽晶（法線貼圖）。以 Claude Code 協助製作"
+    },
+    "textures/disc/dirt_path_a.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 445020,
+      "sha256": "1434b2d51ccb09f67bce85dd292bec3aad6c47786febf62586be374fb5b0f05f",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "泥土路。以 Claude Code 協助製作"
+    },
+    "textures/disc/dirt_path_n.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 479780,
+      "sha256": "4983b4b2839578e858049cc7c278c89ba7a66409934bc216770b3c163e2fe1c5",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "泥土路（法線貼圖）。以 Claude Code 協助製作"
+    },
+    "textures/disc/dressed_stone_a.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 418836,
+      "sha256": "c98e08c87a5e5dea83b6ccac015334be6ed299cc1924dfae611254c79eb8f61b",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "修整石材。以 Claude Code 協助製作"
+    },
+    "textures/disc/dressed_stone_n.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 471802,
+      "sha256": "b32f8d7d4268dde8faf8d35da31eab5b9e256b990cebe3405511a3595aef2b7f",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "修整石材（法線貼圖）。以 Claude Code 協助製作"
+    },
+    "textures/disc/fallen_plate_a.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 117496,
+      "sha256": "497b24eb2f2a5ec11ca7076868551eb6d8b2363309949340858f59a35762a015",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "墜落的城板。以 Claude Code 協助製作"
+    },
+    "textures/disc/fallen_plate_n.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 285266,
+      "sha256": "276bbb8c4f259b96f6c35c5ac5df277b1226f9eee00e167407fcb2df6f133800",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "墜落的城板（法線貼圖）。以 Claude Code 協助製作"
+    },
+    "textures/disc/field_soil_a.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 464546,
+      "sha256": "6c036118110211036881a85669a3ef76d861ac263830fad53c2f1f82041d677b",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "田土。以 Claude Code 協助製作"
+    },
+    "textures/disc/field_soil_n.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 471320,
+      "sha256": "b88e023d81e2af89f192f22497231ef5ad92f9766671c80285e841e5935f2a5b",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "田土（法線貼圖）。以 Claude Code 協助製作"
+    },
+    "textures/disc/flagstone_a.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 272750,
+      "sha256": "7650085eb47361f9e3cdbf90396ee13c24e62b9d0758216eba2b4bc6ad9ae3fd",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "石板地。以 Claude Code 協助製作"
+    },
+    "textures/disc/flagstone_n.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 479932,
+      "sha256": "a7de5c329239884bf0b322043c8828079c280c158eb560da8ee030f28ad5bba5",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "石板地（法線貼圖）。以 Claude Code 協助製作"
+    },
+    "textures/disc/forest_floor_a.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 449264,
+      "sha256": "17e8b6b35b0afd48036ab6edcd1b94cc8f50bc8ac5c22271672e17027a1c5ece",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "林地。以 Claude Code 協助製作"
+    },
+    "textures/disc/forest_floor_n.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 460192,
+      "sha256": "bd078c7993f5e16f6c8d310a963cfadb265603c78b80d66ef961b184f56c4350",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "林地（法線貼圖）。以 Claude Code 協助製作"
+    },
+    "textures/disc/grass_dry_a.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 469676,
+      "sha256": "51f167b2ccd19f00d6292f43f949fa5cdf2ab3405eb9cd6aaeafeccfc747f62f",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "枯草地。以 Claude Code 協助製作"
+    },
+    "textures/disc/grass_dry_n.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 469836,
+      "sha256": "da03c55853638cfd48ae501dbdfed5d08b2869a527b1989124b144c9df651fc2",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "枯草地（法線貼圖）。以 Claude Code 協助製作"
+    },
+    "textures/disc/grass_turf_a.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 472346,
+      "sha256": "a14f848d694a193a2086ef47ec226b34be0580f5053e45167787ac9358a27b12",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "草皮。以 Claude Code 協助製作"
+    },
+    "textures/disc/grass_turf_n.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 469472,
+      "sha256": "11695bdc8043020f4265f9c85ed616eb0b19b0076eb1bcf66aff6a7f41a845ff",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "草皮（法線貼圖）。以 Claude Code 協助製作"
+    },
+    "textures/disc/heath_a.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 458264,
+      "sha256": "97d6691386bccf9703aaad0d21ef60662bcf7dcccf9bd82638afce04234b42f8",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "石楠荒原。以 Claude Code 協助製作"
+    },
+    "textures/disc/heath_n.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 469836,
+      "sha256": "da03c55853638cfd48ae501dbdfed5d08b2869a527b1989124b144c9df651fc2",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "石楠荒原（法線貼圖）。以 Claude Code 協助製作"
+    },
+    "textures/disc/iron_forged_a.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 305896,
+      "sha256": "907392e28ebc39a0a5d2fbcb8334e2e779ecdd35bef481ca601f3517a48fc2ad",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "鍛鐵。以 Claude Code 協助製作"
+    },
+    "textures/disc/iron_forged_n.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 396642,
+      "sha256": "fa7561c9196bb4fa31771d7f666700409bc90b474af2b56fbdd334bf9b2904d8",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "鍛鐵（法線貼圖）。以 Claude Code 協助製作"
+    },
+    "textures/disc/iron_plate_a.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 214638,
+      "sha256": "f9ebdea172938f19cce104d073f50d227cb5c31b3bd0aac7ae4cf40f24e38898",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "雕紋鐵板。以 Claude Code 協助製作"
+    },
+    "textures/disc/iron_plate_n.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 413168,
+      "sha256": "ba5815dc6c1a795739383ebb6cbc4fa84284f7a1bd5367a82d5292ed05db0f29",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "雕紋鐵板（法線貼圖）。以 Claude Code 協助製作"
+    },
+    "textures/disc/lead_sheet_a.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 281476,
+      "sha256": "c51ba1e124cf79c74db31b9a7ea21f47ae7a8eae22dd58ce40bbbdc15ecd0518",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "鉛板。以 Claude Code 協助製作"
+    },
+    "textures/disc/lead_sheet_n.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 408882,
+      "sha256": "9fe167554b0b8233aee6a6b31a884048e887660823d0a32c32e79b298bf37329",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "鉛板（法線貼圖）。以 Claude Code 協助製作"
+    },
+    "textures/disc/leaf0.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 355604,
+      "sha256": "1f364eef9f638f3db27c1455c61ecd8ba7ba75b095193357aa8abd8105764c3b",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "樹葉與花草貼圖。以 Claude Code 協助製作"
+    },
+    "textures/disc/leaf1.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 266736,
+      "sha256": "a2d657b91c679e4f0a5bc8baa21b07d84aa7a02b9a8a9bcefd2b41514a720321",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "樹葉與花草貼圖。以 Claude Code 協助製作"
+    },
+    "textures/disc/leather_a.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 267840,
+      "sha256": "e69b49a744b9adc6515ee64ffbe41cdd9e7a5ca3df3842161e0350124398713b",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "皮革。以 Claude Code 協助製作"
+    },
+    "textures/disc/leather_n.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 443206,
+      "sha256": "7e78fcfffb51f15eeb65cab2b4be4a2b635106a5e1d865ebf5119a340e025e81",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "皮革（法線貼圖）。以 Claude Code 協助製作"
+    },
+    "textures/disc/log_ends_a.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 197572,
+      "sha256": "eae478488b0b218db15c3b41e78c2e2d6bb3a1fffa651c267fee96c1b783dd5a",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "木柴斷面。以 Claude Code 協助製作"
+    },
+    "textures/disc/log_ends_n.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 183004,
+      "sha256": "6d0863bbfc63fac4dbcc457f20c4c27a4b96a3da69d54dfcc9580b43a5c8e3a3",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "木柴斷面（法線貼圖）。以 Claude Code 協助製作"
+    },
+    "textures/disc/mosaic_floor_a.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 257696,
+      "sha256": "eb89415045480afabd0e75871d80e55ee57dd0a1434c51c291b31a4c7ec9ba1a",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "馬賽克地板。以 Claude Code 協助製作"
+    },
+    "textures/disc/mosaic_floor_n.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 385694,
+      "sha256": "34874faab1902092f3bc6806707f2b2a8ce8524c2c4332b1186124fdbe657313",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "馬賽克地板（法線貼圖）。以 Claude Code 協助製作"
+    },
+    "textures/disc/moss_a.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 461826,
+      "sha256": "70ee8456cfe1add9d8687acdaade3c471a1137d63ac35d004ffc5051bb1934fe",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "苔蘚。以 Claude Code 協助製作"
+    },
+    "textures/disc/moss_n.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 477596,
+      "sha256": "8020b2253e51ff3741425ca21c5ba53e8dbcb10a0679b639f0642f3efdfb45bc",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "苔蘚（法線貼圖）。以 Claude Code 協助製作"
+    },
+    "textures/disc/paper_notes_a.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 93472,
+      "sha256": "ad797709e69fb8a76e8788fda54ecb322fcf369e95bb2d073800d78796461521",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "告示紙。以 Claude Code 協助製作"
+    },
+    "textures/disc/paper_notes_n.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 45424,
+      "sha256": "c941e281fe5cacaa45a43314239395f629334f5570c5d42e0ba2997d88eb0c25",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "告示紙（法線貼圖）。以 Claude Code 協助製作"
+    },
+    "textures/disc/paving_blocks_a.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 306830,
+      "sha256": "f8a8a59374f54937b08f5fe16a1ec9c01d724f9ca4991738ee317565e22573f7",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "鋪路石磚。以 Claude Code 協助製作"
+    },
+    "textures/disc/paving_blocks_n.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 449448,
+      "sha256": "a27fe86c7d7ed5048ecb781316fc756536ea43703aff5671fdb47be96d3471f1",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "鋪路石磚（法線貼圖）。以 Claude Code 協助製作"
+    },
+    "textures/disc/people/alchemist_a.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 54648,
+      "sha256": "77991bdd2f66a2a6863cd2de8f19ea1ce3911aaa53c3bc171ac9ab1b213bd5bd",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "居民貼圖：藥水與水晶商人。取自共用模型 npc_potion_crystal_merchant.glb，由 Lun8211 縮小打包"
+    },
+    "textures/disc/people/alchemist_n.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 40754,
+      "sha256": "8380f8e66a77953f1b513564c2a5a2d91f8dc2ec8c520098eda666900eb5cc30",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "居民貼圖：藥水與水晶商人（法線貼圖）。取自共用模型 npc_potion_crystal_merchant.glb，由 Lun8211 縮小打包"
+    },
+    "textures/disc/people/baker_a.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 35458,
+      "sha256": "67082058fc98c193697984939afd25af7aa08616a65b9797d227eb8326e132f5",
+      "license": "CC-BY-SA-4.0",
+      "author": "YiShan8787",
+      "note": "居民貼圖：麵包師。取自第 24 層 folk_baker.glb，由 Lun8211 縮小打包"
+    },
+    "textures/disc/people/baker_n.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 1942,
+      "sha256": "417212126603ebea4909d1a49d516a0c379fa4423172811710008e5cd68afd30",
+      "license": "CC-BY-SA-4.0",
+      "author": "YiShan8787",
+      "note": "居民貼圖：麵包師（法線貼圖）。取自第 24 層 folk_baker.glb，由 Lun8211 縮小打包"
+    },
+    "textures/disc/people/child_a.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 33316,
+      "sha256": "2ebdba847e7c05c8ddc89b0337a5d8cc9f307dc0f9a4baf089492e58cf9734e0",
+      "license": "CC-BY-SA-4.0",
+      "author": "YiShan8787",
+      "note": "居民貼圖：孩童。取自第 24 層 folk_child.glb，由 Lun8211 縮小打包"
+    },
+    "textures/disc/people/child_n.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 1942,
+      "sha256": "417212126603ebea4909d1a49d516a0c379fa4423172811710008e5cd68afd30",
+      "license": "CC-BY-SA-4.0",
+      "author": "YiShan8787",
+      "note": "居民貼圖：孩童（法線貼圖）。取自第 24 層 folk_child.glb，由 Lun8211 縮小打包"
+    },
+    "textures/disc/people/crowd_f1_a.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 27814,
+      "sha256": "86c79d7cbdb1cc5116e65c5c23a55af2cb1740fdb15234ebfc64310d67cb78c4",
+      "license": "CC-BY-SA-4.0",
+      "author": "YiShan8787",
+      "note": "居民貼圖：女鎮民一。取自第 24 層 crowd_f1.glb，由 Lun8211 縮小打包"
+    },
+    "textures/disc/people/crowd_f1_n.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 542,
+      "sha256": "f61e9b61802440f65d427678fff83d68932add3c536566a096df01d4d92d0a21",
+      "license": "CC-BY-SA-4.0",
+      "author": "YiShan8787",
+      "note": "居民貼圖：女鎮民一（法線貼圖）。取自第 24 層 crowd_f1.glb，由 Lun8211 縮小打包"
+    },
+    "textures/disc/people/crowd_f2_a.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 27814,
+      "sha256": "86c79d7cbdb1cc5116e65c5c23a55af2cb1740fdb15234ebfc64310d67cb78c4",
+      "license": "CC-BY-SA-4.0",
+      "author": "YiShan8787",
+      "note": "居民貼圖：女鎮民二。取自第 24 層 crowd_f2.glb，由 Lun8211 縮小打包"
+    },
+    "textures/disc/people/crowd_f2_n.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 542,
+      "sha256": "f61e9b61802440f65d427678fff83d68932add3c536566a096df01d4d92d0a21",
+      "license": "CC-BY-SA-4.0",
+      "author": "YiShan8787",
+      "note": "居民貼圖：女鎮民二（法線貼圖）。取自第 24 層 crowd_f2.glb，由 Lun8211 縮小打包"
+    },
+    "textures/disc/people/crowd_m1_a.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 27814,
+      "sha256": "86c79d7cbdb1cc5116e65c5c23a55af2cb1740fdb15234ebfc64310d67cb78c4",
+      "license": "CC-BY-SA-4.0",
+      "author": "YiShan8787",
+      "note": "居民貼圖：男鎮民一。取自第 24 層 crowd_m1.glb，由 Lun8211 縮小打包"
+    },
+    "textures/disc/people/crowd_m1_n.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 542,
+      "sha256": "f61e9b61802440f65d427678fff83d68932add3c536566a096df01d4d92d0a21",
+      "license": "CC-BY-SA-4.0",
+      "author": "YiShan8787",
+      "note": "居民貼圖：男鎮民一（法線貼圖）。取自第 24 層 crowd_m1.glb，由 Lun8211 縮小打包"
+    },
+    "textures/disc/people/crowd_m2_a.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 27814,
+      "sha256": "86c79d7cbdb1cc5116e65c5c23a55af2cb1740fdb15234ebfc64310d67cb78c4",
+      "license": "CC-BY-SA-4.0",
+      "author": "YiShan8787",
+      "note": "居民貼圖：男鎮民二。取自第 24 層 crowd_m2.glb，由 Lun8211 縮小打包"
+    },
+    "textures/disc/people/crowd_m2_n.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 542,
+      "sha256": "f61e9b61802440f65d427678fff83d68932add3c536566a096df01d4d92d0a21",
+      "license": "CC-BY-SA-4.0",
+      "author": "YiShan8787",
+      "note": "居民貼圖：男鎮民二（法線貼圖）。取自第 24 層 crowd_m2.glb，由 Lun8211 縮小打包"
+    },
+    "textures/disc/people/elder_a.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 29840,
+      "sha256": "4e6ef18d7c212799a863fe2799bed9279c17a6affeeec0a4362eab52f6eae39e",
+      "license": "CC-BY-SA-4.0",
+      "author": "YiShan8787",
+      "note": "居民貼圖：長者。取自第 24 層 folk_elder.glb，由 Lun8211 縮小打包"
+    },
+    "textures/disc/people/elder_n.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 1942,
+      "sha256": "417212126603ebea4909d1a49d516a0c379fa4423172811710008e5cd68afd30",
+      "license": "CC-BY-SA-4.0",
+      "author": "YiShan8787",
+      "note": "居民貼圖：長者（法線貼圖）。取自第 24 層 folk_elder.glb，由 Lun8211 縮小打包"
+    },
+    "textures/disc/people/ferry_a.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 34712,
+      "sha256": "04c77afc26ac84b252a2a50ec4fe74a46fd2bff156be3aedff4a5ae5361001df",
+      "license": "CC-BY-SA-4.0",
+      "author": "YiShan8787",
+      "note": "居民貼圖：擺渡人。取自第 24 層 folk_ferry.glb，由 Lun8211 縮小打包"
+    },
+    "textures/disc/people/ferry_n.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 1942,
+      "sha256": "417212126603ebea4909d1a49d516a0c379fa4423172811710008e5cd68afd30",
+      "license": "CC-BY-SA-4.0",
+      "author": "YiShan8787",
+      "note": "居民貼圖：擺渡人（法線貼圖）。取自第 24 層 folk_ferry.glb，由 Lun8211 縮小打包"
+    },
+    "textures/disc/people/fisher_a.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 30016,
+      "sha256": "0622b1db5d035cdcd6c34089638dae18190c4c7e7f45d38d1436361b0dd0d762",
+      "license": "CC-BY-SA-4.0",
+      "author": "YiShan8787",
+      "note": "居民貼圖：漁夫。取自第 24 層 folk_fisher.glb，由 Lun8211 縮小打包"
+    },
+    "textures/disc/people/fisher_n.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 1942,
+      "sha256": "417212126603ebea4909d1a49d516a0c379fa4423172811710008e5cd68afd30",
+      "license": "CC-BY-SA-4.0",
+      "author": "YiShan8787",
+      "note": "居民貼圖：漁夫（法線貼圖）。取自第 24 層 folk_fisher.glb，由 Lun8211 縮小打包"
+    },
+    "textures/disc/people/gateguard_a.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 71418,
+      "sha256": "25e3e4cba0fe7a96ea1ea75663d9544ffbea0f0f3987d6653343f7359ff2dde4",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "居民貼圖：城門衛兵。取自共用模型 npc_town_gate_guard.glb，由 Lun8211 縮小打包"
+    },
+    "textures/disc/people/gateguard_n.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 60630,
+      "sha256": "d4878a194c009b3bdc3024f84a05b95910be4bdb57029c6c2f20c1230dd75109",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "居民貼圖：城門衛兵（法線貼圖）。取自共用模型 npc_town_gate_guard.glb，由 Lun8211 縮小打包"
+    },
+    "textures/disc/people/herbalist_a.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 36078,
+      "sha256": "c22007947b2df83d31977986c37ec1083742a4fd20917f0931d84914532d1fa4",
+      "license": "CC-BY-SA-4.0",
+      "author": "YiShan8787",
+      "note": "居民貼圖：草藥師。取自第 24 層 folk_herbalist.glb，由 Lun8211 縮小打包"
+    },
+    "textures/disc/people/herbalist_n.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 1942,
+      "sha256": "417212126603ebea4909d1a49d516a0c379fa4423172811710008e5cd68afd30",
+      "license": "CC-BY-SA-4.0",
+      "author": "YiShan8787",
+      "note": "居民貼圖：草藥師（法線貼圖）。取自第 24 層 folk_herbalist.glb，由 Lun8211 縮小打包"
+    },
+    "textures/disc/people/knight_a.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 76094,
+      "sha256": "fd5729d43e1be23656027aaca8ec3fb83750e36d722339f90190182b5f4a3422",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "居民貼圖：攻略組輕甲騎士。取自共用模型 npc_assault_light_knight.glb，由 Lun8211 縮小打包"
+    },
+    "textures/disc/people/knight_n.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 63704,
+      "sha256": "a80a954c39c6616e352726e544e53a81c5ba8d8a3270b6e6d17df3ba02b8c7a8",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "居民貼圖：攻略組輕甲騎士（法線貼圖）。取自共用模型 npc_assault_light_knight.glb，由 Lun8211 縮小打包"
+    },
+    "textures/disc/people/matron_a.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 35694,
+      "sha256": "4a10c6081a3d0d3e92857d7510e88f4338acb0568eecb33ebbf4a32af7f0d79d",
+      "license": "CC-BY-SA-4.0",
+      "author": "YiShan8787",
+      "note": "居民貼圖：婦人。取自第 24 層 folk_matron.glb，由 Lun8211 縮小打包"
+    },
+    "textures/disc/people/matron_n.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 1942,
+      "sha256": "417212126603ebea4909d1a49d516a0c379fa4423172811710008e5cd68afd30",
+      "license": "CC-BY-SA-4.0",
+      "author": "YiShan8787",
+      "note": "居民貼圖：婦人（法線貼圖）。取自第 24 層 folk_matron.glb，由 Lun8211 縮小打包"
+    },
+    "textures/disc/people/merchant_a.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 28238,
+      "sha256": "192cd1c0afec6974cf4eddb1820ceaa490199fd8395ea9b91b41b70ed04f02eb",
+      "license": "CC-BY-SA-4.0",
+      "author": "YiShan8787",
+      "note": "居民貼圖：商人。取自第 24 層 folk_merchant.glb，由 Lun8211 縮小打包"
+    },
+    "textures/disc/people/merchant_n.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 1942,
+      "sha256": "417212126603ebea4909d1a49d516a0c379fa4423172811710008e5cd68afd30",
+      "license": "CC-BY-SA-4.0",
+      "author": "YiShan8787",
+      "note": "居民貼圖：商人（法線貼圖）。取自第 24 層 folk_merchant.glb，由 Lun8211 縮小打包"
+    },
+    "textures/disc/people/porter_a.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 26790,
+      "sha256": "6229e81ac21b2c91c144798741b00647bafbd503940946cdfe756c44cc320365",
+      "license": "CC-BY-SA-4.0",
+      "author": "YiShan8787",
+      "note": "居民貼圖：搬運工。取自第 24 層 folk_porter.glb，由 Lun8211 縮小打包"
+    },
+    "textures/disc/people/porter_n.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 1942,
+      "sha256": "417212126603ebea4909d1a49d516a0c379fa4423172811710008e5cd68afd30",
+      "license": "CC-BY-SA-4.0",
+      "author": "YiShan8787",
+      "note": "居民貼圖：搬運工（法線貼圖）。取自第 24 層 folk_porter.glb，由 Lun8211 縮小打包"
+    },
+    "textures/disc/people/ranger_a.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 83494,
+      "sha256": "1e6f84c1b716512f754e3bdc1204e44a83a31b34a8defc4e5578400190c0f91b",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "居民貼圖：情報遊俠。取自共用模型 npc_intel_ranger.glb，由 Lun8211 縮小打包"
+    },
+    "textures/disc/people/ranger_n.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 81106,
+      "sha256": "890bc26418d31fa5a088e62f3ca6bc2fb0318340dbdcfbd1a114dbcced0cf391",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "居民貼圖：情報遊俠（法線貼圖）。取自共用模型 npc_intel_ranger.glb，由 Lun8211 縮小打包"
+    },
+    "textures/disc/people/shieldguard_a.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 96508,
+      "sha256": "70480574048ba183d8d154c787651b1a48a65f266d8d5309c26c1a3575fc1d68",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "居民貼圖：持盾衛兵。取自共用模型 npc_kob_shield_guard.glb，由 Lun8211 縮小打包"
+    },
+    "textures/disc/people/shieldguard_n.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 92036,
+      "sha256": "94728d53f1200e5f7710e745b61fee25d60f06c35997baf48bfd5e9f49b32e75",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "居民貼圖：持盾衛兵（法線貼圖）。取自共用模型 npc_kob_shield_guard.glb，由 Lun8211 縮小打包"
+    },
+    "textures/disc/people/smith_a.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 68920,
+      "sha256": "603a00d24cde7cff5d199efe1bcd2760db1d7a51e5418d1710ee6a376fac7cb6",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "居民貼圖：女鍛造師。取自共用模型 npc_female_blacksmith_classic.glb，由 Lun8211 縮小打包"
+    },
+    "textures/disc/people/smith_n.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 66006,
+      "sha256": "b682cfa794cef23b2e78cf54f09e6aca021bed97efedf487c9149d1a1f720ac8",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "居民貼圖：女鍛造師（法線貼圖）。取自共用模型 npc_female_blacksmith_classic.glb，由 Lun8211 縮小打包"
+    },
+    "textures/disc/people/spearman_a.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 59768,
+      "sha256": "c5e9486af17a49688bac78399519c05eff6f8e32d67b22980bf0894646e000ce",
+      "license": "CC-BY-SA-4.0",
+      "author": "YiShan8787",
+      "note": "居民貼圖：持矛衛兵。取自第 24 層 folk_guard.glb，由 Lun8211 縮小打包"
+    },
+    "textures/disc/people/spearman_n.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 1942,
+      "sha256": "417212126603ebea4909d1a49d516a0c379fa4423172811710008e5cd68afd30",
+      "license": "CC-BY-SA-4.0",
+      "author": "YiShan8787",
+      "note": "居民貼圖：持矛衛兵（法線貼圖）。取自第 24 層 folk_guard.glb，由 Lun8211 縮小打包"
+    },
+    "textures/disc/plain_a.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 11160,
+      "sha256": "375ab986043eaa5e3e1076ba5b24df2ee6fb37318d88b8013ef1c88205e07d54",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "素面。以 Claude Code 協助製作"
+    },
+    "textures/disc/plain_n.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 132968,
+      "sha256": "c42f2d3f9712a611812f47bb773c25765af7298821aaf016a7029d523306a307",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "素面（法線貼圖）。以 Claude Code 協助製作"
+    },
+    "textures/disc/planks_deck_a.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 322546,
+      "sha256": "867901ce68f46e6553a2d87dbfd7e226d078ad87b2a16a99ac59432ed50b4fcc",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "甲板木板。以 Claude Code 協助製作"
+    },
+    "textures/disc/planks_deck_n.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 182216,
+      "sha256": "f038329553d45786b759e12ac9dcaa9b19769bc1eadef5d58f4cb1152794364c",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "甲板木板（法線貼圖）。以 Claude Code 協助製作"
+    },
+    "textures/disc/plaster_aged_a.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 294206,
+      "sha256": "9aef921c815ac21b4b95d8bdc3f1987e6c45939b178d66206daccc2d6f1a1643",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "舊灰泥牆。以 Claude Code 協助製作"
+    },
+    "textures/disc/plaster_aged_n.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 430036,
+      "sha256": "de746d313b0343915d065c574730117b64080019038139abd06b99d0eccbf4c6",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "舊灰泥牆（法線貼圖）。以 Claude Code 協助製作"
+    },
+    "textures/disc/rock_rubble_a.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 324808,
+      "sha256": "a15871dbcd8be8ea05995154f264f0ba99df5f43e9c41a20ed2f41564a7f4670",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "碎石。以 Claude Code 協助製作"
+    },
+    "textures/disc/rock_rubble_n.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 378536,
+      "sha256": "2ab0d2ff0b2d0defaa524f20b10bcade5d33accbfe0896a5e7dfe162c45e940a",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "碎石（法線貼圖）。以 Claude Code 協助製作"
+    },
+    "textures/disc/roof_shingle_a.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 393910,
+      "sha256": "14dcdcee9a470a597b15ed4d45de0b184bca81bd1ebf4685b2f138e3f8739c15",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "木瓦屋頂。以 Claude Code 協助製作"
+    },
+    "textures/disc/roof_shingle_n.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 474010,
+      "sha256": "a6cc61d937e6bac0f7983fdd533a0d65568524a6b1c720e488b4a8191fa819b3",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "木瓦屋頂（法線貼圖）。以 Claude Code 協助製作"
+    },
+    "textures/disc/roof_slate_a.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 377776,
+      "sha256": "d67aebb52edcb846f04cf353ddb7305bc5bed74fa044fe1a81d74fa5f6d361c4",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "石板瓦屋頂。以 Claude Code 協助製作"
+    },
+    "textures/disc/roof_slate_n.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 427848,
+      "sha256": "b17d1fa32b8e446aaa1994ce2b67b8eccb05c452456cdcd710e3fc26e456b3c5",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "石板瓦屋頂（法線貼圖）。以 Claude Code 協助製作"
+    },
+    "textures/disc/rope_a.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 243182,
+      "sha256": "9892d7c0db9b434aac36731197388bfedc9e0470a11aa689f7c64dbc317458cf",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "繩索。以 Claude Code 協助製作"
+    },
+    "textures/disc/rope_n.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 478174,
+      "sha256": "89436aa467a576b0d35a2202bac3c8999f5ab729e88d2905694ad5c903f60e85",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "繩索（法線貼圖）。以 Claude Code 協助製作"
+    },
+    "textures/disc/rubble_wall_a.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 415916,
+      "sha256": "c175d2e6e5c8f890c6f28f6f7170c3ff8ee47a435f3b91845f18743c95928b1a",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "毛石牆。以 Claude Code 協助製作"
+    },
+    "textures/disc/rubble_wall_n.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 434254,
+      "sha256": "8610bb14c92f3afcc2588342b157dd1c6b9f9db7ee7b302a4e18ebc7437f9c37",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "毛石牆（法線貼圖）。以 Claude Code 協助製作"
+    },
+    "textures/disc/rug_a.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 138180,
+      "sha256": "da258b0796d81826cb177fc5367e8836e55ad98fc57221b7a88dd21cfbad83ea",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "地毯。以 Claude Code 協助製作"
+    },
+    "textures/disc/rug_n.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 150480,
+      "sha256": "6ae5b345604b00c0ae6e73ad057703aaf4606bec81e7c1a6304884f9debdcb6d",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "地毯（法線貼圖）。以 Claude Code 協助製作"
+    },
+    "textures/disc/salt_crust_a.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 433630,
+      "sha256": "321af86e5bd7ae70c71db37504ff01c62470deb0be136fc8e6a6e93d8e36028d",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "鹽殼。以 Claude Code 協助製作"
+    },
+    "textures/disc/salt_crust_n.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 457176,
+      "sha256": "175032aa4a3a3c9f0acedf7798af76d4ebaf906443784831ebaa3348473cddff",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "鹽殼（法線貼圖）。以 Claude Code 協助製作"
+    },
+    "textures/disc/salt_flat_a.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 421756,
+      "sha256": "143f9ca7a4897c6b2dda5ee63ec284d4636b57ea4da8af6c9895e3f73b5b33b5",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "鹽灘。以 Claude Code 協助製作"
+    },
+    "textures/disc/salt_flat_n.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 471770,
+      "sha256": "a1aa58cf097492b86e18c9b6c231ffac9b0089ae7d032f04994817ecb271007e",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "鹽灘（法線貼圖）。以 Claude Code 協助製作"
+    },
+    "textures/disc/salt_granular_a.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 213892,
+      "sha256": "e5fa194f449f3177d357f574364a57e2166619bd847fb3921d9f2af887d664c3",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "粗鹽粒。以 Claude Code 協助製作"
+    },
+    "textures/disc/salt_granular_n.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 402766,
+      "sha256": "18ef7300d625852d35b6ebcec3c22ee056e1e8a22f9b9f6930de84de5e99d06f",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "粗鹽粒（法線貼圖）。以 Claude Code 協助製作"
+    },
+    "textures/disc/salt_rock_a.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 249992,
+      "sha256": "4a9f2a4d5d7adef233a2486454fe75d846d75f3dcb4f2f7bb85cfa58f15141f8",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "岩鹽。以 Claude Code 協助製作"
+    },
+    "textures/disc/salt_rock_n.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 458044,
+      "sha256": "409b552d72edcbcfc3119fd915626598f8abeae9dd11ca6f83ef376f127da341",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "岩鹽（法線貼圖）。以 Claude Code 協助製作"
+    },
+    "textures/disc/sand_wet_a.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 318900,
+      "sha256": "34f8b826233c22f1d2f9f90e8e2c3b7484ec859b275166f1ed48962f65b43ebb",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "濕沙。以 Claude Code 協助製作"
+    },
+    "textures/disc/sand_wet_n.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 386196,
+      "sha256": "813a03ef407605e027c7adcb6db55864d59abc5aea08e4c2ac8f947cf8878ba4",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "濕沙（法線貼圖）。以 Claude Code 協助製作"
+    },
+    "textures/disc/seaweed_mud_a.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 452340,
+      "sha256": "7227b5bc563963d2a9f543ac209b6e77191bf3c7d1acfbffb5109f948b7183e4",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "海草泥灘。以 Claude Code 協助製作"
+    },
+    "textures/disc/seaweed_mud_n.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 471232,
+      "sha256": "699bf80421e03ec4bb44bb1b151381148c502283d2c7bbc1ac29ebc0604ae584",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "海草泥灘（法線貼圖）。以 Claude Code 協助製作"
+    },
+    "textures/disc/shingle_beach_a.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 339524,
+      "sha256": "bc507a7507e8a4839342310f5a10bc04302704bba504f45f6ed45ba2479fd4b5",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "礫石海灘。以 Claude Code 協助製作"
+    },
+    "textures/disc/shingle_beach_n.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 407518,
+      "sha256": "bfbd1f37b0eeb4a5b6e4f8b0315a87802dcfc2aea5da3420191431770d55e4d0",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "礫石海灘（法線貼圖）。以 Claude Code 協助製作"
+    },
+    "textures/disc/stained_glass_a.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 78884,
+      "sha256": "e7b68c28be5f7d6f55dced99e1dd4c59ba2b3a413432a9e578f7a27f4e3d32a5",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "彩繪玻璃。以 Claude Code 協助製作"
+    },
+    "textures/disc/stained_glass_n.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 191962,
+      "sha256": "d388ea26bf401196923ff3ce4e4f251084fbc69df55e6349a63427738e7bd589",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "彩繪玻璃（法線貼圖）。以 Claude Code 協助製作"
+    },
+    "textures/disc/straw_hay_a.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 478950,
+      "sha256": "1621164ee3dfdfeb74b32bbdff28a636c368934269fde4be9c140343e0b2c4bd",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "乾草。以 Claude Code 協助製作"
+    },
+    "textures/disc/straw_hay_n.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 472260,
+      "sha256": "3504bdb2598199c5eb6bfa9610348291c9628319f11f19818a6564acf0a48c6c",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "乾草（法線貼圖）。以 Claude Code 協助製作"
+    },
+    "textures/disc/thatch_a.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 464492,
+      "sha256": "e8c4fe7cc7370e163d20449f272b6cb609d884bbcd6a4870472ffeb0ad650fd6",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "茅草屋頂。以 Claude Code 協助製作"
+    },
+    "textures/disc/thatch_n.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 484690,
+      "sha256": "375ef1d6d44e07b3d8782a9bac109b0c9bebcae58b6bc8b63e844f846046f598",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "茅草屋頂（法線貼圖）。以 Claude Code 協助製作"
+    },
+    "textures/disc/timber_dark_a.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 329288,
+      "sha256": "5b8f38bd9881d8efa3dbdad97b31ba99265e67f6e72667fec4ba5a979607a1a7",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "深色木材。以 Claude Code 協助製作"
+    },
+    "textures/disc/timber_dark_n.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 233810,
+      "sha256": "e98f9d6937b3de631b6c17f959d5de8871c2bd22fd3bf49db59606edf7d0a1cb",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "深色木材（法線貼圖）。以 Claude Code 協助製作"
+    },
+    "textures/disc/wattle_fence_a.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 301998,
+      "sha256": "3c54796d167f52c0e20fe0859dd0dfbba899297f033aad1f9706845ad28c24d0",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "編枝籬笆。以 Claude Code 協助製作"
+    },
+    "textures/disc/wattle_fence_n.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 108370,
+      "sha256": "5bf2c972e5ec65c822f5d10a5a5818f9e5361b936e544fbb316b911b8086e90d",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "編枝籬笆（法線貼圖）。以 Claude Code 協助製作"
+    },
+    "textures/disc/wicker_a.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 324790,
+      "sha256": "5811b64921f08c6225994143cef4cf9f08a5cfd39066f92891f39a88b29c4334",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "藤編。以 Claude Code 協助製作"
+    },
+    "textures/disc/wicker_n.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 118832,
+      "sha256": "f5f75554f4c5e989895abc42b27444f6ef4051da07ba163dd237057560921de0",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "藤編（法線貼圖）。以 Claude Code 協助製作"
+    },
+    "textures/disc/window_leaded_a.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 98268,
+      "sha256": "ddd5c8d89322bb875d687983c0872d0baad889625f4dbe9b6ad1131acaf8ae46",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "鉛條玻璃窗。以 Claude Code 協助製作"
+    },
+    "textures/disc/window_leaded_n.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 148808,
+      "sha256": "4072c258330bede8e4cec56bce4b6c4ea16b59168b5de9909a67ea38c0aa0159",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "鉛條玻璃窗（法線貼圖）。以 Claude Code 協助製作"
+    },
+    "textures/disc/wood_light_a.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 312460,
+      "sha256": "d3d482418efa16d962ae5815ddcc07d395c2fc972a3949f97e32e76943bad607",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "淺色木材。以 Claude Code 協助製作"
+    },
+    "textures/disc/wood_light_n.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 209676,
+      "sha256": "64c130c186478657ea990f35d3cf653ba4ececd75913653db598df20ef947750",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "淺色木材（法線貼圖）。以 Claude Code 協助製作"
+    },
+    "textures/disc/wood_weathered_a.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 319240,
+      "sha256": "2304f044ba3b2de24b87e4e1f734dc1077332f4eb8af48c6a0383aed28fdd3ec",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "風化木材。以 Claude Code 協助製作"
+    },
+    "textures/disc/wood_weathered_n.webp": {
+      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
+      "bytes": 228162,
+      "sha256": "ea2a28eab3a1fb9a3c8605d1ff40de5e6711d4b42a58815a6afa8a8bbea0d7fd",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "風化木材（法線貼圖）。以 Claude Code 協助製作"
+    }
+  }
+}

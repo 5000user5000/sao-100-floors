@@ -1,16 +1,19 @@
 // 紋理陣列：把一組「顏色＋法線」WebP 併成兩張 2D array texture，全部建築與道具共用一個材質、一次繪製。
 // ai_assisted: true
 import * as THREE from 'three';
+import { readBytes } from './files.js';
+/** 讀好一組「顏色＋法線」再交給執行緒解碼，內容直接轉移，不複製 */
+export const sendLayer = async (worker, job, base, name) => { const [a, n] = await Promise.all(['a', 'n'].map((k) => readBytes(new URL(`${name}_${k}.webp`, base)))); worker.postMessage({ ...job, a, n }, [a, n]); };
 export async function loadTextureArray({ renderer, base, names, size = 1024, onProgress = null, anisotropy = 8, threads = 4 }) {
   const ext = renderer.extensions, bc = !!(ext.has('WEBGL_compressed_texture_s3tc') && ext.has('WEBGL_compressed_texture_s3tc_srgb') && ext.has('EXT_texture_compression_rgtc'));
   const px = bc ? size : Math.min(size, 512), n = names.length, workers = Math.max(1, Math.min(threads, (navigator.hardwareConcurrency || 4) - 2)), out = new Array(n);
-  // 所有工作一次排進各執行緒的佇列，主執行緒忙著建場景或編譯著色器時壓縮仍會繼續
+  // 檔案讀好就排進各執行緒的佇列，主執行緒忙著建場景或編譯著色器時，已排入的壓縮仍會繼續
   const pool = Array.from({ length: Math.min(workers, n) }, () => new Worker(new URL('./tex-worker.js', import.meta.url), { type: 'module' }));
   try {
     await new Promise((resolve, reject) => {
       let done = 0;
       for (const w of pool) { w.onerror = (e) => reject(new Error(e.message || 'texture worker failed')); w.onmessage = ({ data }) => { if (data.err) { reject(new Error(data.err)); return; } out[data.id] = data; done++; onProgress?.(done / n); if (done === n) resolve(); }; }
-      names.forEach((name, id) => pool[id % pool.length].postMessage({ id, a: new URL(`${name}_a.webp`, base).href, n: new URL(`${name}_n.webp`, base).href, size: px, bc }));
+      names.forEach((name, id) => sendLayer(pool[id % pool.length], { id, size: px, bc }, base, name).catch(reject));
     });
   } finally { for (const w of pool) w.terminate(); }
   const build = (key, format, colorSpace) => {

@@ -61,6 +61,7 @@ import { buildFloor15Scene } from './world-scene.js';
 import { NICHES, NICHE_FLOOR_Y, HOLLOW, nicheById, deckHeightAt, deckBlocksAt, GATE_STAIRS } from './world-gorge.js';
 import { buildFloor15MapFill } from './world-fill.js';
 import { DiscWorld, WALK_R } from './disc/index.js';
+import { closeFiles } from './disc/files.js';
 import { outside, deckAt } from './disc/field.js';
 import { buildCircularDiscVista, buildExpandedWorldDistricts } from './world-expansion.js';
 import {
@@ -6162,6 +6163,7 @@ export class Floor015WorldEngine {
   dispose() {
     if (this._disposed) return;
     this._disposed = true;
+    closeFiles();
     if (this._rafId) cancelAnimationFrame(this._rafId);
     if (this._onContextLost) this.canvas?.removeEventListener?.('webglcontextlost', this._onContextLost);
     if (this._onContextRestored) this.canvas?.removeEventListener?.('webglcontextrestored', this._onContextRestored);
