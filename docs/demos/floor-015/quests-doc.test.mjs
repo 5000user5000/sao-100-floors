@@ -5,8 +5,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DISC_QUESTS, DISC_QUEST_MAP, DISC_FLAGS } from './disc/story.js';
+import { DISC_QUESTS, DISC_QUEST_MAP, DISC_FLAGS, backfillOuterQuestFlags } from './disc/story.js';
 import { SCENE_PLACES, PLACE_TEXT } from './disc/places.js';
+import { createDefaultState } from './world-data.js';
 
 const DIR = path.dirname(fileURLToPath(import.meta.url));
 const QUEST_DIR = path.resolve(DIR, '../../../floors/floor-015/quests');
@@ -60,24 +61,6 @@ for (const [id, info] of Object.entries(meta.sites || {})) {
   if (info?.name) placeIdByName.set(info.name, id);
 }
 
-// Known mismatches between docs (world_flags_set: flag_f015_outer_*_done) and code
-// (disc/story.js & disc/quests.js only write opt.flag for choice quests; linear quests do not write a _done flag).
-// Reported in .pipeline_tmp/REPORT.md without unilaterally deciding which side is canonical.
-const UNSET_LINEAR_DOC_FLAGS = [
-  ['quest-f015-outer-amber-lens.md', 'disc_amber_lens', 'flag_f015_outer_amber_lens_done'],
-  ['quest-f015-outer-beacon-chain.md', 'disc_beacon_chain', 'flag_f015_outer_beacon_chain_done'],
-  ['quest-f015-outer-bellstones.md', 'disc_bellstones', 'flag_f015_outer_bellstones_done'],
-  ['quest-f015-outer-doorsill-marks.md', 'disc_doorsill_marks', 'flag_f015_outer_doorsill_marks_done'],
-  ['quest-f015-outer-first-settlers.md', 'disc_first_settlers', 'flag_f015_outer_first_settlers_done'],
-  ['quest-f015-outer-fountain-coins.md', 'disc_fountain_coins', 'flag_f015_outer_fountain_coins_done'],
-  ['quest-f015-outer-heather-honey.md', 'disc_heather_honey', 'flag_f015_outer_heather_honey_done'],
-  ['quest-f015-outer-ninety-seconds.md', 'disc_ninety_seconds', 'flag_f015_outer_ninety_seconds_done'],
-  ['quest-f015-outer-sailcloth.md', 'disc_sailcloth', 'flag_f015_outer_sailcloth_done'],
-  ['quest-f015-outer-third-bell.md', 'disc_third_bell', 'flag_f015_outer_third_bell_done'],
-  ['quest-f015-outer-three-letters.md', 'disc_three_letters', 'flag_f015_outer_three_letters_done']
-];
-const UNSET_LINEAR_MAP = new Map(UNSET_LINEAR_DOC_FLAGS.map(([, key, flag]) => [key, flag]));
-
 test('every outer quest exists in both quest docs and disc/story.js with matching zh/en titles', () => {
   assert.equal(docs.length, DISC_QUESTS.length, `doc count (${docs.length}) should match DISC_QUESTS (${DISC_QUESTS.length})`);
   const seenKeys = new Set();
@@ -122,15 +105,18 @@ test('every place name in outer quest docs exists in disc/places.js and aligns w
   }
 });
 
-test('world_flags_set for branching outer quests match DISC_FLAGS and are written by disc/quests.js', () => {
+test('all 17 outer quests world_flags_set (6 branching + 11 linear) match DISC_FLAGS and are written by disc/quests.js', () => {
   const questsSrc = fs.readFileSync(QUESTS_JS_PATH, 'utf8');
-  assert.match(questsSrc, /if\s*\(\s*opt\?\.flag\s*\)\s*S\.world_flags\[opt\.flag\]\s*=\s*true/, 'disc/quests.js should write opt.flag to state.world_flags');
+  assert.match(questsSrc, /if\s*\(\s*x\.flag\s*\)\s*S\.world_flags\[x\.flag\]\s*=\s*true/, 'disc/quests.js should write x.flag on completion');
+  assert.match(questsSrc, /if\s*\(\s*opt\?\.flag\s*\)\s*S\.world_flags\[opt\.flag\]\s*=\s*true/, 'disc/quests.js should write opt.flag on choice completion');
   const codeFlagSet = new Set(DISC_FLAGS);
   for (const d of docs) {
-    if (UNSET_LINEAR_MAP.has(d.key)) continue;
     const q = DISC_QUEST_MAP.get(d.key);
-    const qFlags = q.steps.flatMap((s) => (s.opts || []).map((o) => o.flag)).filter(Boolean);
-    assert.ok(qFlags.length > 0, `${d.file}: expected branching flags`);
+    const qFlags = [
+      ...(q.flag ? [q.flag] : []),
+      ...q.steps.flatMap((s) => (s.opts || []).map((o) => o.flag)).filter(Boolean)
+    ];
+    assert.ok(qFlags.length > 0, `${d.file}: expected at least one flag in disc/story.js`);
     assert.deepEqual([...d.worldFlagsSet].sort(), [...qFlags].sort(), `${d.file}: world_flags_set mismatch`);
     for (const f of d.worldFlagsSet) {
       assert.ok(codeFlagSet.has(f), `${d.file}: flag "${f}" missing from DISC_FLAGS`);
@@ -138,6 +124,34 @@ test('world_flags_set for branching outer quests match DISC_FLAGS and are writte
   }
 });
 
-for (const [file, key, flag] of UNSET_LINEAR_DOC_FLAGS) {
-  test.todo(`${file} (${key}): doc lists world_flags_set "${flag}", but disc/story.js & disc/quests.js do not set it on completion`);
-}
+test('old save with completed linear outer quests backfills flag_f015_outer_*_done without re-granting rewards', () => {
+  const st = createDefaultState();
+  const initialCol = st.col;
+  const initialExp = st.exp;
+  const initialItems = structuredClone(st.items);
+  const initialMats = structuredClone(st.materials);
+  const linearQuests = DISC_QUESTS.filter((q) => q.flag);
+  assert.equal(linearQuests.length, 11);
+
+  // Simulate an old save where half are completed and half are still available/active
+  for (let i = 0; i < linearQuests.length; i++) {
+    const q = linearQuests[i];
+    st.quests[q.id].status = i < 6 ? 'completed' : 'available';
+    delete st.world_flags[q.flag];
+  }
+
+  backfillOuterQuestFlags(st);
+
+  for (let i = 0; i < linearQuests.length; i++) {
+    const q = linearQuests[i];
+    if (i < 6) {
+      assert.equal(st.world_flags[q.flag], true, `completed ${q.id} should backfill ${q.flag}`);
+    } else {
+      assert.notEqual(st.world_flags[q.flag], true, `incomplete ${q.id} must not set ${q.flag}`);
+    }
+  }
+  assert.equal(st.col, initialCol, 'backfill must not grant Col');
+  assert.equal(st.exp, initialExp, 'backfill must not grant EXP');
+  assert.deepEqual(st.items, initialItems, 'backfill must not grant items');
+  assert.deepEqual(st.materials, initialMats, 'backfill must not grant materials');
+});

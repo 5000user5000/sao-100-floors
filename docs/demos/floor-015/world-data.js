@@ -6,7 +6,7 @@
  */
 
 import { readProgress, patchLatest } from './progress.js';
-import { discCatalog, discQuestState } from './disc/story.js';
+import { discCatalog, discQuestState, backfillOuterQuestFlags } from './disc/story.js';
 
 export const DEFAULT_WORLD_FLAGS = {
   flag_f015_salt_convoy_canyon_route: false,
@@ -1004,6 +1004,7 @@ export function loadPersistedState() {
           if (w.quests[k]) Object.assign(st.quests[k], w.quests[k]);
         }
       }
+      backfillOuterQuestFlags(st);
       if (w.openedChests && typeof w.openedChests === 'object') st.openedChests = { ...w.openedChests };
       if (w.shops && typeof w.shops === 'object') st.shops = { ...w.shops };
       if (w.equippedSkills && typeof w.equippedSkills === 'object') {

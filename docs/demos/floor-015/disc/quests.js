@@ -215,7 +215,7 @@ export class DiscStory {
     const e = this.engine, S = e.state, s = S.quests[x.id], L = e.questLog, add = (o, k) => { for (const i in k || {}) o[i] = (o[i] || 0) + k[i]; }; if (s.status === 'completed') return; s.status = 'completed'; s.choice = opt?.flag || null; this.dirty = true;
     try { await L?.accept?.(15, x.id); for (const k of ['accept', 'work', 'report']) await L?.advance?.(15, x.id, k); await L?.claim?.(15, x.id); } catch (err) { console.warn('[Floor015] quest log unavailable:', err); }
     let col = x.reward.col, title = x.reward.title; if (c.timed) { const t = e.elapsed - (s.t0 || -1e9); if (t > 0 && t <= c.timed) { col += 400; title = '三分鐘的火'; } }
-    S.col += col; e.gainExp(x.reward.exp || 0); add(S.items, x.reward.items); add(S.materials, x.reward.mats); add(S.items, opt?.items); add(S.materials, opt?.mats); if (title) S.title = title; if (opt?.flag) S.world_flags[opt.flag] = true;
+    S.col += col; e.gainExp(x.reward.exp || 0); add(S.items, x.reward.items); add(S.materials, x.reward.mats); add(S.items, opt?.items); add(S.materials, opt?.mats); if (title) S.title = title; if (x.flag) S.world_flags[x.flag] = true; if (opt?.flag) S.world_flags[opt.flag] = true;
     e.audio.playQuestComplete?.();
     const qe = qEn(x), oe = optIdx >= 0 ? stepEn(x, stepIdx)?.opts?.[optIdx] : null;
     if (opt?.toast) e.cb.onToast?.(isEn() && oe?.toast ? oe.toast : opt.toast, 'info');
