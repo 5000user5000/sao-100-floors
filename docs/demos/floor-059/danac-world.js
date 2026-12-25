@@ -15,6 +15,7 @@ import { loadSmartGlb } from '../floor-001/glb-rig-loader.js';
 import { buildDanacTown } from './danac-town.js';
 import { planCity, solidIn, toLocal } from './danac-city.js';
 import { createDanacFolk } from './danac-folk.js';
+import { createRepairs } from './danac-repair.js';
 import { clearDistance, rayBox } from '../../shared/camera/follow-camera.js';
 import { buildDanacNature } from './danac-nature.js';
 import { createDanacQuestSystem } from './danac-quests.js';
@@ -262,7 +263,7 @@ export async function startDanacWorld(canvas) {
   if (resetQuestsBtn) {
     resetQuestsBtn.addEventListener('click', () => {
       questSys.resetFlags();
-      showZoneBanner('QUESTS RESET · 支線旗標已重置', '第 59 層三條支線與 3D 場景狀態已回復初始');
+      showZoneBanner('QUESTS RESET · 支線旗標已重置', '第 59 層支線、風車修理與 3D 場景狀態已回復初始');
     });
   }
 
@@ -466,10 +467,16 @@ export async function startDanacWorld(canvas) {
   const folk = createDanacFolk({ scene, camera, height: walkHeight, flags: () => questSys.flags, solid: blocked });
   for (const [x, z] of [[-19.5, -25.5], [-15.5, 21], [KLAUS_TOWN_POS.x, KLAUS_TOWN_POS.z], [21.5, -21.5], [-67.5, 4]]) folk.avoid(x, z);
 
+  const repairs = createRepairs({
+    scene, mats: pbr, cursor: makeSaoColorCursor, quests: questSys, height: walkHeight,
+    onRepaired: (job, count) => showZoneBanner(`REPAIRED · ${job.name}`, count === 4 ? '十二座風車全部恢復運轉' : `已修好 ${count} / 4 座`)
+  });
+  repairs.panel.box.addEventListener('close', () => { for (const code in keys) keys[code] = false; });
+
   let activeTarget = null;
   let dialogueOpen = false;
   function openDialogue(item) {
-    const dlg = questSys.getDialogue(item.id) ?? folk.getDialogue(item.id);
+    const dlg = questSys.getDialogue(item.id) ?? folk.getDialogue(item.id) ?? repairs.getDialogue(item.id);
     if (!dlg) return;
     dialogueOpen = true;
     dlgSpeaker.textContent = dlg.speaker;
@@ -484,6 +491,7 @@ export async function startDanacWorld(canvas) {
         if (ch.action) ch.action();
         closeDialogue();
         if (ch.next) openDialogue({ id: ch.next });
+        if (ch.repair) repairs.start(ch.repair.level, ch.repair);
       });
       dlgChoices.appendChild(btn);
     }
@@ -495,6 +503,7 @@ export async function startDanacWorld(canvas) {
   }
 
   window.addEventListener('keydown', (e) => {
+    if (repairs.open) return; // the keys belong to the repair panel
     keys[e.code] = true;
     if (e.code === 'Space' && !dialogueOpen && p.grounded) {
       p.vy = 7.4;
@@ -649,7 +658,7 @@ export async function startDanacWorld(canvas) {
 
     // 1. Floor 001 AAA Third-Person Locomotion (inertia + auto-steering + Space jump + foot-locked gait!)
     let mx = 0, mz = 0;
-    if (!dialogueOpen) {
+    if (!dialogueOpen && !repairs.open) {
       if (keys.KeyW || keys.ArrowUp)    mz += 1;
       if (keys.KeyS || keys.ArrowDown)  mz -= 1;
       if (keys.KeyA || keys.ArrowLeft)  mx -= 1;
@@ -790,10 +799,11 @@ export async function startDanacWorld(canvas) {
         const stutter = q1Fixed ? 1.0 : (0.32 + Math.max(0, Math.sin(t * 7.5)) * 0.18);
         w.rotor.rotation.z -= dt * 0.55 * windFactor * w.speedMul * stutter;
       } else {
-        w.rotor.rotation.z -= dt * 0.55 * windFactor * w.speedMul;
+        w.rotor.rotation.z -= dt * 0.55 * windFactor * w.speedMul * repairs.pace(idx, t);
       }
     });
     town.updateSails();
+    repairs.update(t);
     const forgeBoost = q1Fixed ? 1.35 : 1.0;
     for (const fl of forgeLights) {
       fl.intensity = (12.5 + Math.sin(t * 11.0) * 2.2 + Math.cos(t * 17.3) * 1.4) * forgeBoost;
@@ -808,7 +818,7 @@ export async function startDanacWorld(canvas) {
     activeTarget = null;
     let bestD = Infinity;
     // On the map, not in height (the elm stands on a hill). What the player faces wins over what is a step nearer.
-    for (const item of [...questSys.getActiveInteractables(klausTargetPos), ...folk.interactables]) {
+    for (const item of [...questSys.getActiveInteractables(klausTargetPos), ...folk.interactables, ...repairs.interactables()]) {
       const dx = item.pos.x - p.x, dz = item.pos.z - p.z, d = Math.hypot(dx, dz);
       const score = d - 1.2 * (dx * Math.sin(p.yaw) + dz * Math.cos(p.yaw)) / (d || 1);
       if (d <= item.radius && score < bestD) { bestD = score; activeTarget = item; }

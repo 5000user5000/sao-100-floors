@@ -165,6 +165,11 @@ export function createDanacQuestSystem(scene, pbr, walkHeight, onStateChanged) {
   // =========================================================================
   // 2. DYNAMIC DIALOGUE TREES & BRANCHING CHOICES FOR ALL 5 NPCs + PROPS
   // =========================================================================
+  function finishMillThree() {
+    setFlag('flag_f059_windmill_three_repaired', true);
+    setFlag('flag_f059_sixth_pillar_surveyed', true);
+  }
+
   function getDialogue(targetId) {
     // --- ANDY VANEKEEPER (@andyy0216) ---
     if (targetId === 'andy') {
@@ -178,15 +183,16 @@ export function createDanacQuestSystem(scene, pbr, walkHeight, onStateChanged) {
       if (flags.q1_has_ore) {
         return {
           speaker: '安迪・測風者 // FLOOR 059 KEEPER (@andyy0216)',
-          text: '「這批黑曜晶石純度真夠高！等我把冷鋼軸承套上去、鬆開制動桿——（一陣清脆的金屬鎖合聲後，三號風車重新平穩吃風轉動！）太好了，火星完全消失，磨坊街的鼓風爐也能全速運轉了。」',
-          choices: [{
-            label: '完成《斷裂的主風軸》並收下靜風死角圖',
-            accent: 'gold',
-            action: () => {
-              setFlag('flag_f059_windmill_three_repaired', true);
-              setFlag('flag_f059_sixth_pillar_surveyed', true);
-            }
-          }]
+          text: '「這批黑曜晶石純度真夠高！新軸承我這就套上去。不過齒輪箱也得重新裝，磨盤要轉得夠快，鼓風爐才有風。這部分你來，還是我來？」',
+          choices: [
+            {
+              label: '我來裝齒輪',
+              accent: 'gold',
+              action: () => {},
+              repair: { level: 'gears_three', stand: '請安迪接手', done: finishMillThree }
+            },
+            { label: '交給你，我在旁邊看', action: finishMillThree }
+          ]
         };
       }
       if (flags.q1_braked) {
@@ -361,8 +367,11 @@ export function createDanacQuestSystem(scene, pbr, walkHeight, onStateChanged) {
     if (targetId === 'prop_lever') {
       return {
         speaker: '三號大風車・冷鋼制動桿',
-        text: '你雙手緊握冰冷沉重的鍛鐵制動桿，配合齒輪間隙分三段用力壓下——「喀鏘！」一聲巨響，三號風車的葉片緩緩煞停，刺耳的金屬刮擦與橘紅火星立刻熄滅！現在可以出西門去剪風峽谷採集黑曜晶石了。',
-        choices: [{ label: '確認停機安全，前往西郊採集黑曜晶石', accent: 'gold', action: () => setFlag('q1_braked', true) }]
+        text: '你雙手握住冰冷的鍛鐵制動桿，頭頂的火星一陣一陣落下來。安迪在身後大喊：「別用蠻力！聽齒輪的節奏，分三段壓！」',
+        choices: [
+          { label: '配合節奏，分三段壓下制動桿', accent: 'gold', action: () => {}, repair: { level: 'brake', stand: '請安迪接手', done: () => setFlag('q1_braked', true) } },
+          { label: '先退開一步', action: () => {} }
+        ]
       };
     }
     if (targetId === 'prop_ore') {
@@ -491,7 +500,10 @@ export function createDanacQuestSystem(scene, pbr, walkHeight, onStateChanged) {
       ? { title: '第 58 層的鍛造銘文', done: false, step: '前往蓄風哨站向索倫詢問風向迴流' }
       : { title: '第 58 層的鍛造銘文', done: false, step: '未接取（找鼓風鍛爐的塔莉亞）' };
 
-    return [q1, q2, q3];
+    const mended = Object.keys(flags).filter((key) => flags[key] && /^f059_mill_\w+_repaired$/.test(key)).length;
+    const q4 = { title: '磨坊巡修', done: mended === 4, step: mended === 4 ? '四座風車都恢復運轉，十二座一起吃風' : `修好停擺的風車（${mended}/4，找頭上有金色菱形的工具箱）` };
+
+    return [q1, q2, q3, q4];
   }
 
   function updateProps(dt, t) {
@@ -529,6 +541,7 @@ export function createDanacQuestSystem(scene, pbr, walkHeight, onStateChanged) {
 
   return {
     get flags() { return flags; },
+    setFlag,
     getDialogue,
     getActiveInteractables,
     getNpcMarkerState,
