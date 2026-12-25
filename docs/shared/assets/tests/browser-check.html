@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="zh-Hant">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<meta name="robots" content="noindex">
+<title>資產載入器實機檢查</title>
+<style>body{font:16px/1.6 system-ui;margin:1rem;max-width:44rem}li.ok::marker{content:"✅ "}li.bad::marker{content:"❌ "}li{white-space:pre-wrap;overflow-wrap:anywhere}</style>
+<h1>資產載入器實機檢查</h1>
+<p id="env"></p>
+<ol id="out"></ol>
+<p id="sum">檢查中…</p>
+<script type="importmap">
+{ "imports": { "three": "../../../demos/floor-041/three.module.min.js", "three/addons/loaders/": "../../../demos/floor-041/vendor/loaders/" } }
+</script>
+<script type="module">
+// 用同一個網站的檔案假裝成外部鏡像，在真的 Cache API 與 crypto.subtle 上跑。會清掉 aincrad-assets-v1。
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { ASSET_BASE_URL, CACHE_NAME, clearAssetCache, createAssets } from '../assets.js';
+
+const FILE = 'monsters/monster_perch_low.glb';
+const mirror = new URL('../../models/', import.meta.url).href + '{path}?v={revision}';
+const secure = !!globalThis.crypto?.subtle && !!globalThis.caches;
+env.textContent = `安全環境：${isSecureContext}，可快取：${secure}，${navigator.userAgent}`;
+
+let failed = 0;
+const check = async (name, run) => {
+  const li = document.createElement('li');
+  out.append(li);
+  try { const note = await run(); li.className = 'ok'; li.textContent = name + (note ? `：${note}` : ''); }
+  catch (error) { failed++; li.className = 'bad'; li.textContent = `${name}：${error.message}`; }
+};
+const assert = (value, message) => { if (!value) throw new Error(message); };
+
+const raw = await (await fetch(new URL(`../../models/${FILE}`, import.meta.url))).arrayBuffer();
+const sha256 = secure ? Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', raw)), b => b.toString(16).padStart(2, '0')).join('') : '0'.repeat(64);
+const manifest = { schema_version: 1, revision: 'a'.repeat(40), files: { [FILE]: { bytes: raw.byteLength, sha256, license: 'test', author: 'test' } } };
+let requests = 0;
+const make = options => createAssets({ base: 'https://aincrad-assets.invalid/', manifest, mirrors: [mirror], localFirst: false, attempts: 1,
+  fetch: (...args) => { requests++; return fetch(...args); }, ...options });
+if (secure) await clearAssetCache();
+
+await check('下載並用 GLTFLoader 解析真的模型', async () => {
+  const assets = make();
+  const gltf = await new GLTFLoader().parseAsync(await assets.bytes(FILE), '');
+  await assets.idle();
+  let meshes = 0;
+  gltf.scene.traverse(node => { if (node.isMesh) meshes++; });
+  assert(meshes > 0 && requests === 1, `網格 ${meshes}，請求 ${requests}`);
+  return `${(raw.byteLength / 1024).toFixed(0)} KiB，${meshes} 個網格`;
+});
+await check(secure ? '再次進場不發請求' : '不能快取時再次進場改為重新下載', async () => {
+  requests = 0;
+  const started = performance.now();
+  await make(secure ? { fetch: () => { requests++; throw new Error('不該連線'); } } : {}).bytes(FILE);
+  assert(requests === (secure ? 0 : 1), `請求 ${requests}`);
+  return `${(performance.now() - started).toFixed(0)} 毫秒`;
+});
+if (secure) {
+  await check('快取內容損壞時重新下載', async () => {
+    const cache = await caches.open(CACHE_NAME);
+    const key = (await cache.keys()).find(request => request.url.includes('/body/'));
+    await cache.put(key, new Response(new Uint8Array(raw.byteLength)));
+    requests = 0;
+    const assets = make({ log: { warn() {} } });
+    await assets.bytes(FILE);
+    await assets.idle();
+    assert(requests === 1, `請求 ${requests}`);
+  });
+  await check('額度不足時不寫快取，仍可載入', async () => {
+    await clearAssetCache();
+    const assets = make({ storage: { estimate: async () => ({ quota: 1000, usage: 999 }) } });
+    await assets.bytes(FILE);
+    await assets.idle();
+    const keys = await (await caches.open(CACHE_NAME)).keys();
+    assert(keys.length === 0, `留下 ${keys.length} 筆`);
+  });
+}
+await check('離場後 Blob URL 失效、下載取消', async () => {
+  const assets = make();
+  const url = await assets.blobUrl(FILE);
+  assert((await fetch(url)).ok, 'Blob URL 讀不到');
+  const late = make({ mirrors: [mirror + '&late=1'], caches: null });
+  const waiting = late.bytes(FILE).then(() => '完成', error => error.name);
+  late.dispose();
+  assets.dispose();
+  assert(await waiting === 'AbortError', '下載沒有取消');
+  assert(await fetch(url).then(() => false, () => true), 'Blob URL 仍有效');
+});
+// 真的資產倉：floor-000/ 只放檢查用的檔案。
+const live = { schema_version: 1, revision: 'a31c855432eecae65170223c1892ea5b91958582', prefix: 'floor-000/', files: { 'monster_perch_low.glb': {
+  bytes: 188644, sha256: 'c6693ed450690443c23dc3e1c7fab33cbd7709737bd9a6a1ad6c6f4b5090bac7', license: 'CC-BY-SA-4.0', author: 'tas287' } } };
+const visitLive = async mirrors => {
+  requests = 0;
+  const assets = make({ manifest: live, mirrors });
+  const started = performance.now();
+  const gltf = await new GLTFLoader().parseAsync(await assets.bytes('monster_perch_low.glb'), '');
+  const time = performance.now() - started;
+  await assets.idle();
+  assets.dispose();
+  assert(gltf.scene.children.length, '模型是空的');
+  return `${requests} 個請求，${time.toFixed(0)} 毫秒`;
+};
+if (secure) await clearAssetCache();
+await check('從 Hugging Face 資產倉載入模型', async () => { const note = await visitLive(ASSET_BASE_URL); assert(requests === 1, note); return note; });
+if (secure) {
+  await check('資產倉的檔案再次進場不發請求', async () => { const note = await visitLive(ASSET_BASE_URL); assert(requests === 0, note); return note; });
+  await clearAssetCache();
+}
+await check('第一個鏡像連不上時換到資產倉', async () => { const note = await visitLive(['https://down.invalid/{revision}/{path}', ...ASSET_BASE_URL]); assert(requests === 2, note); return note; });
+if (secure) await clearAssetCache();
+sum.textContent = failed ? `${failed} 項失敗` : '全部通過';
+</script>
+</html>
