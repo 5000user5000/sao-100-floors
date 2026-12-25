@@ -7,10 +7,11 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { hub, upload } from './asset_upload.mjs';
+import { commit, hub, upload } from './asset_upload.mjs';
 import { NAME } from './asset_manifest.mjs';
 
 const hash = (kind, data) => createHash(kind).update(data).digest('hex');
+const python = ['python3', 'python', 'py'].find(name => spawnSync(name, ['-c', '']).status === 0);
 const mine = { author: '甲', license: 'CC-BY-SA-4.0', yes: true };
 
 function setup(t) {
@@ -28,22 +29,28 @@ function fakeHub({ canWrite = true } = {}) {
   const revisions = new Map([['0'.repeat(39) + '1', {}]]), pulls = new Map(), jobs = [], lines = [];
   let main = [...revisions.keys()][0];
   const next = content => { const id = hash('sha1', JSON.stringify([revisions.size, Object.keys(content)])); revisions.set(id, content); return id; };
-  const describe = (path, text) => ({ type: 'file', path, oid: hash('sha1', `blob ${Buffer.byteLength(text)}\0${text}`), ...(path.endsWith('.glb') && { lfs: { oid: hash('sha256', text) } }) });
+  const describe = (path, text, own) => ({ type: 'file', path, lastCommit: { id: own ? 'own' : 'base' }, oid: hash('sha1', `blob ${Buffer.byteLength(text)}\0${text}`), ...(path.endsWith('.glb') && { lfs: { oid: hash('sha256', text) } }) });
   const host = {
     head: async () => main,
-    files: async (revision, paths) => { const content = revisions.get(revision) ?? pulls.get(Number(revision.split('/')[2])) ?? {}; return new Map(paths.filter(p => p in content).map(p => [p, describe(p, content[p])])); },
+    files: async (revision, paths) => { 
+      const own = pulls.get(Number(revision.split('/')[2])), content = own ? { ...own.base, ...own.files } : revisions.get(revision) ?? {}; // PR 也看得到開啟當時 main 的全部檔案
+      return new Map(paths.filter(p => p in content).map(p => [p, describe(p, content[p], own && p in own.files)]));
+    },
+    pullCommits: async () => new Set(['own']),
     openPulls: async () => [...pulls.keys()],
   };
   const hubState = {
     jobs, lines, pulls,
+    openPull: files => { const num = 100 + pulls.size; pulls.set(num, { base: revisions.get(main), files }); return num; },
     change: files => { main = next({ ...revisions.get(main), ...files }); },
-    merge: num => { hubState.change(pulls.get(num)); pulls.delete(num); },
+    merge: num => { hubState.change(pulls.get(num).files); pulls.delete(num); },
     tools: { host, log: line => lines.push(line), confirm: async () => assert.fail('不該詢問'), send: job => {
       jobs.push(job);
-      assert.equal(job.parent, main);
       const files = Object.fromEntries(job.files.map(([path, local]) => [path, readFileSync(local, 'utf8')]));
+      if (job.revision) { Object.assign(pulls.get(Number(job.revision.split('/')[2])).files, files); return { pr: job.revision }; }
+      if (canWrite && !job.pr && job.parent !== main) throw Object.assign(new Error('有別人更新'), { moved: true });
       if (canWrite && !job.pr) { hubState.change(files); return { revision: main }; }
-      const num = jobs.length; pulls.set(num, files); return { pr: `https://hf.test/discussions/${num}` };
+      const num = jobs.length; pulls.set(num, { base: revisions.get(main), files }); return { pr: `https://hf.test/discussions/${num}` };
     } },
   };
   return hubState;
@@ -162,7 +169,6 @@ test('讀取資產倉：分批查詢、翻頁，出錯時說明', async () => {
 });
 
 test('沒有寫入權限（403）才改開 PR，其他錯誤照實回報', t => {
-  const python = ['python3', 'python'].find(name => spawnSync(name, ['-c', '']).status === 0);
   if (!python) return t.skip('沒有 Python');
   const code = `
 import json, types
@@ -171,6 +177,7 @@ def run(status, pr=False):
     calls = []
     class Api:
         def create_commit(self, **k):
+            assert k["revision"] is None
             calls.append([k["create_pr"], k["parent_commit"], k["repo_type"]])
             if not k["create_pr"] and status:
                 e = Exception("no"); e.response = types.SimpleNamespace(status_code=status); raise e
@@ -184,4 +191,118 @@ print(json.dumps([run(None), run(403), run(412), run(None, True)]))`;
   assert.equal(stderr, '');
   const direct = [false, 'p', 'dataset'], pull = [true, 'p', 'dataset'];
   assert.deepEqual(JSON.parse(stdout), [[{ revision: 'abc' }, [direct]], [{ pr: 'url' }, [direct, pull]], ['no', [direct]], [{ pr: 'url' }, [pull]]]);
+});
+
+test('別人更新了其他檔案就自動重試；動到同一個檔案才停下；一直被搶先就放棄', async t => {
+  const { folder, write, saved } = setup(t), hf = fakeHub(), { send } = hf.tools;
+  const raced = (times, files) => ({ ...hf.tools, send: job => { if (times-- > 0) hf.change(files(times)); return send(job); } });
+  write('models/a.glb', 'aa');
+  const first = await upload(folder, mine, raced(2, n => ({ 'floor-001/x.glb': `x${n}` })));
+  assert.deepEqual([first.state, hf.jobs.length, saved()['models/a.glb'].revision], ['done', 3, first.revision]);
+  write('models/a.glb', 'aaa');
+  await assert.rejects(upload(folder, mine, raced(1, () => ({ 'floor-000/models/a.glb': 'theirs' }))), /已有同名、但內容不同的檔案/);
+  write('models/b.glb', 'b');
+  await assert.rejects(upload(folder, { ...mine, paths: ['models/b.glb'] }, raced(99, n => ({ 'floor-001/x.glb': `y${n}` }))), /有別人更新/);
+  assert.equal(saved()['models/b.glb'], undefined);
+});
+
+test('檔案很多時分批上傳，中斷後接著傳，全部完成才一起登記；PR 只開一個', async t => {
+  for (const pr of [false, true]) {
+    const { folder, write, saved } = setup(t), hf = fakeHub(), { send } = hf.tools;
+    for (let i = 0; i < 230; i++) write(`models/${i}.glb`, `m${i}`);
+    if (!pr) {
+      await assert.rejects(upload(folder, mine, { ...hf.tools, send: job => { if (hf.jobs.length === 1) throw new Error('斷線'); return send(job); } }), /斷線/);
+      assert.equal(saved(), null);
+    }
+    const result = await upload(folder, { ...mine, pr }, hf.tools);
+    assert.deepEqual(hf.jobs.map(({ files }) => files.length), [100, 100, 30]);
+    if (pr) { assert.deepEqual([result.state, result.url.length, hf.pulls.size, result.files.length], ['waiting', 1, 1, 230]); continue; }
+    assert.deepEqual([...new Set(Object.values(saved()).map(({ revision }) => revision))], [result.revision]);
+    assert.equal(Object.keys(saved()).length, 230);
+  }
+});
+
+test('別人的 PR 只是帶著舊檔案時，不當成正在等合併', async t => {
+  const { folder, write } = setup(t), hf = fakeHub(), options = { ...mine, paths: ['models/a.glb'] };
+  write('models/a.glb', 'v1'); await upload(folder, options, hf.tools);
+  hf.openPull({ 'floor-020/x.glb': 'x' });
+  write('models/a.glb', 'v2'); await upload(folder, options, hf.tools);
+  write('models/a.glb', 'v1');
+  assert.equal((await upload(folder, options, hf.tools)).state, 'done');
+});
+
+test('確認期間改過就不上傳；上傳後才改的，登記的仍是上傳的那一版', async t => {
+  for (const name of ['models/a.glb', 'models/a.bin']) {
+    const { folder, write, saved } = setup(t), hf = fakeHub(), { send } = hf.tools, options = { ...mine, paths: [name] };
+    write(name, 'aa');
+    await assert.rejects(upload(folder, { ...options, yes: false }, { ...hf.tools, confirm: async () => { write(name, 'edited'); return true; } }), /確認期間檔案又改過/);
+    assert.deepEqual([hf.jobs.length, saved()], [0, null]);
+    write(name, 'aa');
+    await upload(folder, options, { ...hf.tools, send: async job => { const result = await send(job); write(name, 'edited'); return result; } });
+    assert.equal(saved()[name].sha256, hash('sha256', 'aa'));
+    assert.match(hf.lines.join('\n'), /上傳後又改過/);
+    assert.equal((await upload(folder, options, hf.tools)).state, 'done');
+    assert.equal(saved()[name].sha256, hash('sha256', 'edited'));
+  }
+});
+
+test('本機停在舊版或舊檔名的檔案不會傳回去蓋掉新版；指名才處理', async t => {
+  const { folder, write, saved, git } = setup(t), hf = fakeHub();
+  const record = () => { git('add', '--', `docs/demos/floor-000/${NAME}`); git('-c', 'user.name=t', '-c', 'user.email=t@t.test', 'commit', '-qm', 'x'); };
+  write('models/a.glb', 'v1'); write('models/old-name.glb', 'n1');
+  await upload(folder, mine, hf.tools); record();
+  write('models/a.glb', 'v2');
+  await upload(folder, mine, hf.tools);
+  const manifest = JSON.parse(readFileSync(join(folder, NAME), 'utf8'));
+  delete manifest.files['models/old-name.glb'];
+  write(NAME, JSON.stringify(manifest)); record();
+  write('models/a.glb', 'v1'); // 同事的電腦：拉了新清單，但檔案還是舊的
+  assert.equal((await upload(folder, mine, hf.tools)).state, 'none');
+  assert.match(hf.lines.join('\n'), /停在舊版[^]*a\.glb[^]*--fetch[^]*改名或移除[^]*old-name\.glb/);
+  assert.equal((await upload(folder, { ...mine, paths: ['models/a.glb'] }, hf.tools)).state, 'done');
+  assert.equal(saved()['models/a.glb'].sha256, hash('sha256', 'v1'));
+});
+
+test('路徑寫 ./、.\\ 或多餘的斜線都能用；清單有合併衝突時說明怎麼做', async t => {
+  const { folder, write } = setup(t), hf = fakeHub();
+  write('models/a.glb', 'aa');
+  for (const path of ['./', '.\\', '.', './/', 'models//', './models/a.glb'])
+    assert.deepEqual((await upload(folder, { ...mine, dryRun: true, paths: [path] }, hf.tools)).files, ['models/a.glb'], path);
+  await assert.rejects(upload(folder, { ...mine, paths: [''] }, hf.tools), /找不到/);
+  write(NAME, '<<<<<<< HEAD\n');
+  await assert.rejects(upload(folder, mine, hf.tools), /--resolve/);
+});
+
+test('Node 與 Python 之間的溝通：登入、權限、衝突、其他錯誤與異常結束', t => {
+  if (!python) return t.skip('沒有 Python');
+  const root = mkdtempSync(join(tmpdir(), 'fake-hf-')), before = process.env.PYTHONPATH;
+  t.after(() => { rmSync(root, { recursive: true, force: true }); if (before === undefined) delete process.env.PYTHONPATH; else process.env.PYTHONPATH = before; });
+  writeFileSync(join(root, 'huggingface_hub.py'), `
+import types
+def CommitOperationAdd(**k): return k
+MODE = ""
+def get_token(): return None if MODE == "login" else "x"
+class HfApi:
+    def create_commit(self, **k):
+        if MODE == "crash": import os; print("oops", flush=True); os._exit(3)
+        if MODE.isdigit() and not k["create_pr"]:
+            e = Exception("失敗 " + MODE); e.response = types.SimpleNamespace(status_code=int(MODE)); raise e
+        assert k["operations"][0]["path_in_repo"] == "floor-000/a.glb" and k["commit_message"] == "新增"
+        return types.SimpleNamespace(oid="abc", pr_url="https://hf.test/discussions/9")
+`);
+  process.env.PYTHONPATH = root;
+  const source = readFileSync(join(root, 'huggingface_hub.py'), 'utf8');
+  const run = (mode, extra) => {
+    writeFileSync(join(root, 'huggingface_hub.py'), source.replace('MODE = ""', `MODE = "${mode}"`));
+    process.env.PYTHONDONTWRITEBYTECODE = '1';
+    return commit({ files: [['floor-000/a.glb', 'a.glb']], parent: null, pr: false, message: '新增', description: 'd', ...extra }, python);
+  };
+  assert.deepEqual(run(''), { revision: 'abc' });
+  assert.deepEqual(run('403'), { pr: 'https://hf.test/discussions/9' });
+  assert.deepEqual(run('', { revision: 'refs/pr/9' }), { pr: 'refs/pr/9' });
+  assert.throws(() => run('login'), /請先登入 Hugging Face/);
+  assert.throws(() => run('401'), /請先登入 Hugging Face/);
+  for (const status of ['409', '412']) assert.throws(() => run(status), error => error.moved === true);
+  assert.throws(() => run('500'), /上傳失敗：Exception: 失敗 500/);
+  assert.throws(() => run('crash'), /沒有正常結束（3）/);
 });

@@ -5,7 +5,7 @@ import { mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { NAME, addFiles, changedEntries, changesTable, checkFolder, checkMirror, duplicatePaths, fetchFiles, findManifests, manifestsAt, nameHints, nameProblems, notOnMain, prefixOf } from './asset_manifest.mjs';
+import { NAME, addFiles, changedEntries, changesTable, checkFolder, checkMirror, duplicatePaths, fetchFiles, findManifests, manifestsAt, mergeManifests, nameHints, nameProblems, notOnMain, prefixOf, resolveConflict } from './asset_manifest.mjs';
 
 const info = { revision: 'b'.repeat(40), license: 'CC0-1.0', author: 'test' };
 const MIRROR = ['https://x.test/{revision}/{path}'];
@@ -239,4 +239,38 @@ test('--changes reads the manifests of an earlier commit', t => {
   const [before] = manifestsAt('HEAD', root);
   assert.equal(before.files['models/a.glb'].license, info.license);
   assert.deepEqual(changedEntries([before], [JSON.parse(readFileSync(join(folder, NAME), 'utf8'))]).rows, [{ path: 'floor-000/models/a.glb', field: 'license', from: info.license, to: 'MIT' }]);
+});
+
+test('--fetch updates a file that is still an earlier registered version, but keeps real edits', async t => {
+  const folder = floor(t), git = (...args) => execFileSync('git', ['-C', folder, '-c', 'user.name=t', '-c', 'user.email=t@t.test', ...args], { stdio: 'ignore' });
+  git('init', '-q');
+  addFiles(folder, ['models/a.glb', 'models/b.glb'], info);
+  git('add', NAME); git('commit', '-qm', '1');
+  writeFileSync(join(folder, 'models/a.glb'), 'newer');
+  addFiles(folder, ['models/a.glb'], info);
+  git('add', NAME); git('commit', '-qm', '2');
+  writeFileSync(join(folder, 'models/a.glb'), 'aa'); // 舊版
+  writeFileSync(join(folder, 'models/b.glb'), 'my edit');
+  const result = await fetchFiles(folder, MIRROR, async () => new Response('newer'));
+  assert.deepEqual([result.updated, result.edited, result.fetched], [['models/a.glb'], ['models/b.glb'], []]);
+  assert.equal(readFileSync(join(folder, 'models/a.glb'), 'utf8'), 'newer');
+  assert.equal(readFileSync(join(folder, 'models/b.glb'), 'utf8'), 'my edit');
+});
+
+test('--resolve joins both sides of a manifest conflict and stops only for the same file', t => {
+  const of = files => ({ schema_version: 1, prefix: 'floor-000/', files });
+  assert.deepEqual(mergeManifests(of({ a: 1, b: 1, c: 1 }), of({ a: 2, b: 1, c: 1, mine: 1 }), of({ a: 1, c: 3, theirs: 1 })), { manifest: of({ a: 2, c: 3, mine: 1, theirs: 1 }), conflicts: [] });
+  assert.deepEqual(mergeManifests(of({ a: 1, b: 1 }), of({ a: 2, b: 2 }), of({ a: 3 })).conflicts, ['a', 'b']);
+  assert.deepEqual(mergeManifests(null, of({ a: 1 }), of({ a: 1, b: 1 })), { manifest: of({ a: 1, b: 1 }), conflicts: [] });
+
+  const folder = floor(t), git = (...args) => execFileSync('git', ['-C', folder, '-c', 'user.name=t', '-c', 'user.email=t@t.test', ...args], { stdio: 'ignore' });
+  const side = (name, text) => { writeFileSync(join(folder, 'models', name), text); addFiles(folder, [`models/${name}`], info); git('add', NAME); git('commit', '-qm', name); };
+  git('init', '-q', '-b', 'main');
+  assert.throws(() => resolveConflict(folder), /沒有合併衝突/);
+  side('m.glb', 'base');
+  git('switch', '-qc', 'theirs'); side('n1.glb', '1');
+  git('switch', '-q', 'main'); side('n2.glb', '2');
+  assert.throws(() => git('merge', 'theirs'));
+  assert.deepEqual(Object.keys(resolveConflict(folder).files), ['models/m.glb', 'models/n1.glb', 'models/n2.glb']);
+  assert.deepEqual(checkFolder(folder, MIRROR), []);
 });
