@@ -1353,6 +1353,8 @@ body:has(dialog[open]) :is(#skill-cluster, #skill-callout, #combo-hud) {
 .f15-pin { cursor: pointer; }
 .f15-pin .dot { stroke: #10161d; stroke-width: 1.2; }
 .f15-pin text { paint-order: stroke; stroke: #0b1119; stroke-width: 3px; stroke-linejoin: round; }
+.f15-pin.lbl-hide text { display: none; }
+.f15-pin:is(:hover, :focus-visible, .picked) text { display: inline; }
 .f15-pin.locked { opacity: 0.72; }
 .f15-pin:hover .dot, .f15-pin:focus-visible .dot { stroke: #fff; stroke-width: 2.4; }
 .f15-pin.picked { opacity: 1; }

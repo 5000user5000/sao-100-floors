@@ -1,5 +1,5 @@
 // 全層地圖與小地圖：底圖 data/map.webp 由高度場與分布圖烘焙，地點、玩家與任務標記在這裡疊上去。
-// ai_assisted: true
+// ai_assisted: true · human_reviewed: false
 import { DISC_R, CORE_R } from './field.js';
 import { TYPE_COLOR, PLACE_TEXT, SCENE_PLACES } from './places.js';
 import { isEn, say, CORE_SHORT_EN, CORE_FAR_EN, LANDMARK_EN, OUTER_PLACE_NAMES_EN, OUTER_PLACE_NOTES_EN } from '../i18n-en.js';
@@ -76,7 +76,8 @@ function targets({ disc, landmarks, canWarp }) {
 }
 const pin = ({ p, dx, dy, an, s }, far, pick) => {
   const r = p.core ? 4.4 : p.scene ? 5 : 3.8, name = far || p.short || p.name, fill = p.core ? '#7ceeff' : TYPE_COLOR[p.type] || '#d6a85a', ink = p.core ? '#d4f8ff' : p.scene ? '#ffe3a6' : '#f4f6f2';
-  return `<g class="f15-pin${p.open ? '' : ' locked'}${pick ? ' picked' : ''}" data-x="${X(p.cx).toFixed(3)}" data-y="${X(p.cz).toFixed(3)}" data-action="mappin-${esc(p.lm)}" data-lm="${esc(p.lm)}" tabindex="0" role="button" aria-pressed="${pick}" aria-label="${esc(say(`選擇${name}`, `Select ${name}`))}"><circle r="13" fill="transparent"/><circle class="dot" r="${r}" fill="${fill}"/><text x="${dx.toFixed(1)}" y="${dy.toFixed(1)}" text-anchor="${an}" style="font-size:${s}px;font-weight:${p.scene || p.core ? 700 : 600};fill:${ink}">${esc(name)}${p.open || !p.core ? '' : ' 🔒'}</text></g>`;
+  const prio = p.scene ? 2 : (far || p.id === 'plaza') ? 2 : p.core ? 1 : 0;
+  return `<g class="f15-pin${p.open ? '' : ' locked'}${pick ? ' picked' : ''}" data-x="${X(p.cx).toFixed(3)}" data-y="${X(p.cz).toFixed(3)}" data-id="${esc(p.id)}" data-prio="${prio}" data-fs="${s}" data-action="mappin-${esc(p.lm)}" data-lm="${esc(p.lm)}" tabindex="0" role="button" aria-pressed="${pick}" aria-label="${esc(say(`選擇${name}`, `Select ${name}`))}"><title>${esc(p.name)}</title><circle r="13" fill="transparent"/><circle class="dot" r="${r}" fill="${fill}"/><text x="${dx.toFixed(1)}" y="${dy.toFixed(1)}" text-anchor="${an}" style="font-size:${s}px;font-weight:${p.scene || p.core ? 700 : 600};fill:${ink}">${esc(name)}${p.open || !p.core ? '' : ' 🔒'}</text></g>`;
 };
 function card(t, waterY) {
   if (!t) return `<p>${say('點選圖上的地點，再按「傳送」。滾輪或 ＋－ 可縮放，拖曳可移動。', 'Select a pin on the map, then click Warp. Scroll or use +/- to zoom, drag to pan.')}</p>`;
@@ -113,6 +114,7 @@ export function bindMap(root, ctx) {
     clampView(); svg.setAttribute('viewBox', viewBox()); const near = view.k >= CORE_MIN; svg.classList.toggle('zoomed', near); svg.style.touchAction = view.k > 1.01 ? 'none' : 'pan-y';
     for (const g of svg.querySelectorAll('[data-x]')) g.setAttribute('transform', `translate(${g.dataset.x} ${g.dataset.y}) scale(${(view.f / view.k).toFixed(5)})`);
     const px = svg.clientWidth / W * view.k * K || 1; let m = 1000; for (const v of [2000, 1000, 500, 200, 100, 50, 20]) { m = v; if (v * px < 130) break; } bar.firstElementChild.style.width = `${(m * px).toFixed(1)}px`; bar.lastElementChild.textContent = m >= 1000 ? `${m / 1000} km` : `${m} m`;
+    layoutLabels(svg, ctx(), near);
   };
   const at = (e) => { const b = svg.getBoundingClientRect(), s = W / view.k; return [view.x - s / 2 + (e.clientX - b.left) / b.width * s, view.y - s / 2 + (e.clientY - b.top) / b.height * s]; };
   const zoom = (f, x = view.x, y = view.y) => { const k = view.k; view.k = Math.min(MAX_K, Math.max(1, k * f)); const q = k / view.k; view.x = x + (view.x - x) * q; view.y = y + (view.y - y) * q; paint(); };
@@ -134,8 +136,137 @@ export function bindMap(root, ctx) {
     view.pick = id; const t = targets(ctx()).find((p) => p.lm === id); info.innerHTML = card(t, ctx().waterY);
     if (innerWidth < 820) root.querySelector('.f15-map-side').scrollIntoView({ block: 'nearest' }); // 小螢幕要看得到傳送鈕
     for (const g of svg.querySelectorAll('.f15-pin')) { const on = g.dataset.lm === id; g.classList.toggle('picked', on); g.setAttribute('aria-pressed', on); }
+    paint();
   };
   new ResizeObserver(paint).observe(svg); paint();
+  requestAnimationFrame(() => { if (svg.isConnected) paint(); });
+  document.fonts?.ready?.then?.(() => { if (svg.isConnected) paint(); });
+}
+
+/** 實際量測文字寬度並依優先級排布地名，確保在任何縮放與視窗下均不重疊；放不下的先隱藏、放大或停留時顯示 */
+function layoutLabels(svg, c, near) {
+  if (!svg.clientWidth || !svg.clientHeight) return;
+  const u = view.k / view.f; // SVG map units -> local label units (1 unit ≈ 1px at base scale)
+  const sView = W / view.k;
+  const minX = (view.x - sView / 2) * u + 2, maxX = (view.x + sView / 2) * u - 2;
+  const minY = (view.y - sView / 2) * u + 2, maxY = (view.y + sView / 2) * u - 2;
+
+  // Determine player's current site & active quest target sites for priority boost
+  const pos = c?.pos;
+  const hereId = c?.disc?.ready && pos ? c.disc.siteAt(pos.x, pos.z)?.id : (pos && Math.hypot(pos.x, pos.z) < CORE_R ? 'plaza' : null);
+  const questIds = new Set();
+  if (c?.disc?.story?.marks) {
+    for (const mk of c.disc.story.marks()) {
+      if (mk.kind === 'new') continue;
+      const at = mk.d?.at || mk.q?.giver;
+      if (at) questIds.add(at);
+    }
+  }
+
+  const pins = [];
+  for (const g of svg.querySelectorAll('.f15-pin')) {
+    const inFar = !!g.closest('.far'), inNear = !!g.closest('.near');
+    if ((inFar && near) || (inNear && !near)) continue;
+    const tx = g.querySelector('text');
+    if (!tx) continue;
+    const x = parseFloat(g.dataset.x) * u;
+    const y = parseFloat(g.dataset.y) * u;
+    const fs = parseFloat(g.dataset.fs) || 11;
+    const id = g.dataset.id || '';
+    const isPick = g.dataset.lm === view.pick;
+    const isHere = id && id === hereId;
+    const isQuest = id && questIds.has(id);
+    const basePrio = parseInt(g.dataset.prio || '0', 10);
+    const prio = (isPick ? 100 : 0) + (isHere ? 50 : 0) + (isQuest ? 30 : 0) + basePrio * 5;
+    pins.push({ g, tx, x, y, fs, prio });
+  }
+
+  // Reserve pin dot circles first so labels never cover another pin's dot
+  const boxes = [];
+  const pad = 2.5;
+  const overlaps = (b) => boxes.some((q) => b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1]);
+  for (const it of pins) boxes.push([it.x - 5.5, it.y - 5.5, it.x + 5.5, it.y + 5.5]);
+
+  pins.sort((a, b) => b.prio - a.prio);
+
+  // Measure actual rendered text box via SVG getBBox() / getComputedTextLength()
+  const placedItems = [];
+  for (const it of pins) {
+    it.g.classList.remove('lbl-hide');
+    let tw = 0, th = it.fs + 3.5;
+    try {
+      const bb = it.tx.getBBox();
+      tw = bb.width || it.tx.getComputedTextLength();
+      if (bb.height > 0) th = Math.max(th, bb.height + 2);
+    } catch {
+      try { tw = it.tx.getComputedTextLength(); } catch { tw = 0; }
+    }
+    if (!tw || !Number.isFinite(tw)) {
+      const txt = it.tx.textContent || '';
+      tw = txt.length * (isEn() ? it.fs * 0.62 : it.fs);
+    }
+    const w = tw + 4; // include 3px stroke halo
+    const h = th + 2;
+    const s = it.fs;
+    const candidates = [
+      [8, s * 0.36, 'start'],
+      [-8, s * 0.36, 'end'],
+      [0, -8, 'middle'],
+      [0, s + 5, 'middle'],
+      [7, -6, 'start'],
+      [-7, -6, 'end'],
+      [7, s + 3, 'start'],
+      [-7, s + 3, 'end'],
+      [12, s * 0.36, 'start'],
+      [-12, s * 0.36, 'end'],
+      [0, -13, 'middle'],
+      [0, s + 10, 'middle']
+    ];
+    let placed = null;
+    for (const [dx, dy, an] of candidates) {
+      const l = an === 'start' ? it.x + dx - 2 : an === 'end' ? it.x + dx - w + 2 : it.x - w / 2;
+      const top = it.y + dy - s * 0.88 - 1.5;
+      const b = [l - pad, top - pad, l + w + pad, top + h + pad];
+      if (l < minX || l + w > maxX || top < minY || top + h > maxY) continue;
+      if (!overlaps(b)) { placed = [dx, dy, an, b]; break; }
+    }
+    if (placed) {
+      it.tx.setAttribute('x', placed[0].toFixed(1));
+      it.tx.setAttribute('y', placed[1].toFixed(1));
+      it.tx.setAttribute('text-anchor', placed[2]);
+      boxes.push(placed[3]);
+      placedItems.push(it);
+    } else {
+      it.g.classList.add('lbl-hide');
+    }
+  }
+
+  // Final screen-space getBoundingClientRect() guard so zero visible labels ever overlap
+  // (if a placed label still touches a higher-priority rect due to font metrics, try remaining offsets first)
+  const rects = [];
+  const hitsRect = (r) => rects.some((o) => r.left - 1 < o.right + 1 && r.right + 1 > o.left - 1 && r.top - 1 < o.bottom + 1 && r.bottom + 1 > o.top - 1);
+  for (const it of placedItems) {
+    let r = it.tx.getBoundingClientRect();
+    if (!r.width || !r.height) continue;
+    if (hitsRect(r)) {
+      const s = it.fs;
+      const alts = [
+        [-8, s * 0.36, 'end'], [8, s * 0.36, 'start'], [0, -8, 'middle'], [0, s + 5, 'middle'],
+        [-7, -6, 'end'], [7, -6, 'start'], [-7, s + 3, 'end'], [7, s + 3, 'start'],
+        [-12, s * 0.36, 'end'], [12, s * 0.36, 'start'], [0, -14, 'middle'], [0, s + 11, 'middle']
+      ];
+      let saved = false;
+      for (const [dx, dy, an] of alts) {
+        it.tx.setAttribute('x', dx.toFixed(1));
+        it.tx.setAttribute('y', dy.toFixed(1));
+        it.tx.setAttribute('text-anchor', an);
+        r = it.tx.getBoundingClientRect();
+        if (r.width && r.height && !hitsRect(r)) { saved = true; break; }
+      }
+      if (!saved) { it.g.classList.add('lbl-hide'); continue; }
+    }
+    rects.push(r);
+  }
 }
 /** 依東西岸與峽谷分組，供傳送清單使用 */
 export function discGroups(disc) {
