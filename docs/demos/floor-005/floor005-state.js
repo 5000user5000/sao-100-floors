@@ -8,6 +8,8 @@ export const STORAGE_KEYS = {
   boss: 'sao_f005_boss',
   spawnFlag: 'sao_f005_spawn_flag',
   questProgress: 'sao_f005_quest_progress',
+  audioMuted: 'sao_f005_audio_muted',
+  portraitGuideDismissed: 'sao_f005_portrait_guide_dismissed',
 };
 
 export const INHIBITOR_ITEM_NAME = '培養抑制劑';
@@ -154,6 +156,56 @@ export function saveBossState(boss) {
       rewardGranted: Boolean(boss.rewardGranted),
     };
     st.setItem(STORAGE_KEYS.boss, JSON.stringify(payload));
+  } catch {
+    // Ignore quota / security errors
+  }
+}
+
+export function loadAudioMuted() {
+  const st = getStorage();
+  if (!st) return false;
+  try {
+    const raw = st.getItem(STORAGE_KEYS.audioMuted);
+    if (raw === null) return false;
+    const trimmed = String(raw).trim().toLowerCase();
+    if (trimmed === 'true' || trimmed === '1') return true;
+    if (trimmed === 'false' || trimmed === '0') return false;
+    return Boolean(JSON.parse(raw));
+  } catch {
+    return false;
+  }
+}
+
+export function saveAudioMuted(muted) {
+  const st = getStorage();
+  if (!st) return;
+  try {
+    st.setItem(STORAGE_KEYS.audioMuted, JSON.stringify(Boolean(muted)));
+  } catch {
+    // Ignore quota / security errors
+  }
+}
+
+export function loadPortraitGuideDismissed() {
+  const st = getStorage();
+  if (!st) return false;
+  try {
+    const raw = st.getItem(STORAGE_KEYS.portraitGuideDismissed);
+    if (raw === null) return false;
+    const trimmed = String(raw).trim().toLowerCase();
+    if (trimmed === 'true' || trimmed === '1') return true;
+    if (trimmed === 'false' || trimmed === '0') return false;
+    return Boolean(JSON.parse(raw));
+  } catch {
+    return false;
+  }
+}
+
+export function savePortraitGuideDismissed(dismissed) {
+  const st = getStorage();
+  if (!st) return;
+  try {
+    st.setItem(STORAGE_KEYS.portraitGuideDismissed, JSON.stringify(Boolean(dismissed)));
   } catch {
     // Ignore quota / security errors
   }
@@ -458,4 +510,62 @@ export function getQuestStages(progress, ctx = {}) {
       ],
     },
   ];
+}
+
+export function getCurrentGoalSummary(progress, ctx = {}) {
+  const f = (progress && progress.flags) || {};
+  const page = ctx && ctx.page === 'labyrinth' ? 'labyrinth' : 'overworld';
+  const sterile = Boolean(f.flag_f005_sterile_rule_learned);
+  const vat = Boolean(f.flag_f005_vat_rented);
+  const cultured = Boolean(f.flag_f005_first_strain_cultured);
+  const inhibitor = Boolean(f.flag_f005_inhibitor_brewed);
+  const tpFound = Boolean(f.flag_f005_teleport_circle_found);
+  const labEntered = Boolean(f.flag_f005_labyrinth_entered);
+  const raidPrep = Boolean(f.flag_f005_raid_prepared);
+  const cleared = Boolean(f.flag_f005_mycelia_cleared);
+  const reward = Boolean(ctx && ctx.rewardGranted);
+  const buckler = Boolean(f.flag_f005_buckler_claimed) || (cleared && reward);
+  const inhibitorCount = Math.max(0, Math.floor(Number(ctx && ctx.inhibitorCount) || 0));
+  const bossMaxHp = Number.isFinite(Number(ctx && ctx.bossMaxHp)) && Number(ctx.bossMaxHp) > 0
+    ? Math.floor(Number(ctx.bossMaxHp))
+    : 3;
+  const bossHp = Number.isFinite(Number(ctx && ctx.bossHp))
+    ? Math.max(0, Math.min(bossMaxHp, Math.floor(Number(ctx.bossHp))))
+    : bossMaxHp;
+
+  if (buckler) {
+    return '主線完成！已取得「活織圓盾」，可自由探索與採集野生菌株。';
+  }
+  if (cleared) {
+    return page === 'labyrinth'
+      ? '前往深巢北側後方龕室台座，領取「活織圓盾」。'
+      : '返回迷宮深巢北側後方龕室台座，領取「活織圓盾」。';
+  }
+  if (page === 'labyrinth') {
+    if (bossHp < bossMaxHp && bossHp > 0) {
+      return `以培養抑制劑削弱深巢菌母・米塞莉亞（剩餘 HP ${bossHp}/${bossMaxHp}）。`;
+    }
+    if (inhibitorCount <= 0) {
+      return '備妥「培養抑制劑」再深入攻略菌母（南側傳送陣可回挖掘場）。';
+    }
+    if (!raidPrep && inhibitorCount < 3) {
+      return `循五色菌光深入菌母之室（目前抑制劑 ${inhibitorCount} 瓶，可先回城補充或直接挑戰）。`;
+    }
+    return '循五色菌光穿過菌膜門，以培養抑制劑擊敗菌母。';
+  }
+
+  if (!cultured) {
+    if (!sterile) return '找廣場東側「涅爾」學無菌規矩，了解培養槽用法。';
+    if (!vat) return '前往東側培養槽互動租槽，開始培養菌株。';
+    return '於東側培養槽選擇菌株完成培養並領取成品。';
+  }
+  if (!labEntered) {
+    if (!inhibitor) return '於東側培養槽以「靜苔」培育並領取「培養抑制劑」。';
+    if (!tpFound) return '往北穿過熏蒸門，前往遠北遺跡挖掘場尋找傳送陣。';
+    return '啟動遠北挖掘場深處的傳送陣，進入迷宮推進。';
+  }
+  if (!raidPrep) {
+    return `備足 3 瓶抑制劑找維奧拉／哈根確認（目前 ${inhibitorCount} 瓶），或進迷宮攻略菌母。`;
+  }
+  return '經遠北挖掘場傳送陣進入迷宮，循五色菌光擊敗菌母。';
 }

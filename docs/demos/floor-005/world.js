@@ -12,6 +12,10 @@ import {
   loadCollectedStrains,
   saveCollectedStrains,
   loadBossState,
+  loadAudioMuted,
+  saveAudioMuted,
+  loadPortraitGuideDismissed,
+  savePortraitGuideDismissed,
   consumeSpawnFlag,
   loadQuestProgress,
   setQuestFlag as setQuestFlagBase,
@@ -19,6 +23,7 @@ import {
   markNpcState,
   deriveQuestProgress,
   getQuestStages,
+  getCurrentGoalSummary,
   INHIBITOR_ITEM_NAME,
   WILD_STRAIN_ITEM_NAME,
   BUCKLER_ITEM_NAME,
@@ -358,26 +363,363 @@ function gateFloorTexture() {
 }
 
 
-function signTexture(title, subtitle, bg = '#252c2b', fg = '#efe9d8', accent = '#b8a87e') {
+function signTexture(title, subtitle, bg = '#10191b', fg = '#fffdf4', accent = '#ecd69b', opts = {}) {
+  const {
+    keySign = true,
+    outline = '#060a0c',
+    glowColor = null,
+    bgBottom = null,
+  } = opts;
   const c = document.createElement('canvas');
-  c.width = 512;
-  c.height = 160;
+  c.width = 1024;
+  c.height = 320;
   const g = c.getContext('2d');
-  g.fillStyle = bg;
-  g.fillRect(0, 0, 512, 160);
+
+  // Deep slate-enamel backing gradient for strong contrast against bright limestone walls
+  const grad = g.createLinearGradient(0, 0, 0, 320);
+  grad.addColorStop(0, bg);
+  grad.addColorStop(1, bgBottom || (keySign ? '#091012' : '#181f1f'));
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 1024, 320);
+
+  // Outer brass/sterile border & recessed inner hairline
   g.strokeStyle = accent;
-  g.lineWidth = 6;
-  g.strokeRect(10, 10, 492, 140);
-  g.fillStyle = fg;
+  g.lineWidth = keySign ? 10 : 7;
+  g.strokeRect(16, 16, 992, 288);
+  g.save();
+  g.globalAlpha = keySign ? 0.55 : 0.35;
+  g.lineWidth = 3;
+  g.strokeRect(30, 30, 964, 260);
+  g.restore();
+
+  // Architectural corner brackets matching Karlruin limestone-and-brass craft
+  if (keySign) {
+    g.fillStyle = accent;
+    for (const [cx, cy] of [[24, 24], [984, 24], [24, 280], [984, 280]]) {
+      g.fillRect(cx, cy, 16, 16);
+    }
+  }
+
+  // Main title: auto-fitted bold stroke + subtle glow + high-contrast fill
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  g.font = '600 44px "Noto Sans TC", "PingFang TC", sans-serif';
-  g.fillText(title, 256, 66);
+  let titleSize = keySign ? 108 : 88;
+  const titleFont = (sz) => `700 ${sz}px "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif`;
+  g.font = titleFont(titleSize);
+  const measuredTitle = g.measureText(title).width;
+  if (measuredTitle > 900) {
+    titleSize = Math.max(58, Math.floor((titleSize * 900) / measuredTitle));
+    g.font = titleFont(titleSize);
+  }
+  g.lineJoin = 'round';
+  g.miterLimit = 2;
+  g.lineWidth = keySign ? 12 : 8;
+  g.strokeStyle = outline;
+  g.strokeText(title, 512, 130);
+
+  g.save();
+  if (keySign) {
+    g.shadowColor = glowColor || accent;
+    g.shadowBlur = 16;
+  }
+  g.fillStyle = fg;
+  g.fillText(title, 512, 130);
+  g.restore();
+
+  // Crisp subtitle with dark outline so it survives distance fog & portrait downscaling
+  let subSize = keySign ? 38 : 34;
+  const subFont = (sz) => `600 ${sz}px ui-monospace, Menlo, monospace`;
+  g.font = subFont(subSize);
+  const measuredSub = g.measureText(subtitle).width;
+  if (measuredSub > 890) {
+    subSize = Math.max(24, Math.floor((subSize * 890) / measuredSub));
+    g.font = subFont(subSize);
+  }
+  g.lineWidth = keySign ? 6 : 4;
+  g.strokeStyle = outline;
+  g.strokeText(subtitle, 512, 236);
   g.fillStyle = accent;
-  g.font = '500 22px ui-monospace, Menlo, sans-serif';
-  g.fillText(subtitle, 256, 118);
+  g.fillText(subtitle, 512, 236);
+
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+
+function wayfindingSteleTexture(header, entries) {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 448;
+  const g = c.getContext('2d');
+
+  // Carved dark-slate tablet inset with warm brass linework
+  const grad = g.createLinearGradient(0, 0, 0, 448);
+  grad.addColorStop(0, '#142022');
+  grad.addColorStop(1, '#0b1214');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 512, 448);
+
+  // Subtle carved limestone/slate mottling
+  g.fillStyle = 'rgba(255, 248, 228, 0.028)';
+  for (let i = 0; i < 48; i++) {
+    const px = ((i * 97) % 480) + 16;
+    const py = ((i * 61) % 416) + 16;
+    g.fillRect(px, py, 24 + (i % 5) * 8, 2);
+  }
+
+  // Recessed double brass border
+  g.strokeStyle = '#d4bc84';
+  g.lineWidth = 7;
+  g.strokeRect(14, 14, 484, 420);
+  g.strokeStyle = 'rgba(212, 188, 132, 0.42)';
+  g.lineWidth = 2;
+  g.strokeRect(26, 26, 460, 396);
+
+  // Header engraved caption
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.font = '600 22px "Noto Sans TC", "PingFang TC", ui-monospace, sans-serif';
+  g.fillStyle = '#cbb47e';
+  g.fillText(header, 256, 62);
+
+  g.strokeStyle = 'rgba(212, 188, 132, 0.55)';
+  g.lineWidth = 2;
+  g.beginPath();
+  g.moveTo(46, 90);
+  g.lineTo(466, 90);
+  g.stroke();
+
+  // Helper to draw an understated carved compass-chevron glyph (architectural, not a UI sticker)
+  function drawEngravedGlyph(cx, cy, dir, color) {
+    g.save();
+    g.translate(cx, cy);
+    if (dir === 'east') g.rotate(Math.PI / 2);
+    // Outer engraved diamond medallion
+    g.strokeStyle = 'rgba(212, 188, 132, 0.48)';
+    g.lineWidth = 2.5;
+    g.beginPath();
+    g.moveTo(0, -34);
+    g.lineTo(30, 0);
+    g.lineTo(0, 34);
+    g.lineTo(-30, 0);
+    g.closePath();
+    g.stroke();
+    // Pointed compass needle silhouette pointing in target direction
+    g.fillStyle = color;
+    g.beginPath();
+    g.moveTo(0, -24);
+    g.lineTo(13, 6);
+    g.lineTo(0, -2);
+    g.lineTo(-13, 6);
+    g.closePath();
+    g.fill();
+    g.fillStyle = 'rgba(255, 248, 224, 0.45)';
+    g.beginPath();
+    g.arc(0, 14, 3.5, 0, Math.PI * 2);
+    g.fill();
+    g.restore();
+  }
+
+  entries.forEach((entry, idx) => {
+    const cy = 172 + idx * 156;
+    if (idx > 0) {
+      g.strokeStyle = 'rgba(212, 188, 132, 0.32)';
+      g.lineWidth = 2;
+      g.beginPath();
+      g.moveTo(46, cy - 78);
+      g.lineTo(466, cy - 78);
+      g.stroke();
+    }
+    const accent = entry.accent || '#ecd69b';
+    drawEngravedGlyph(86, cy, entry.dir, accent);
+
+    g.textAlign = 'left';
+    g.textBaseline = 'middle';
+    g.lineJoin = 'round';
+    g.font = '700 48px "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif';
+    g.lineWidth = 7;
+    g.strokeStyle = '#060a0c';
+    g.strokeText(entry.title, 138, cy - 16);
+    g.fillStyle = '#fffdf4';
+    g.fillText(entry.title, 138, cy - 16);
+
+    g.font = '600 22px "Noto Sans TC", ui-monospace, Menlo, sans-serif';
+    g.lineWidth = 4;
+    g.strokeStyle = '#060a0c';
+    g.strokeText(entry.subtitle, 140, cy + 32);
+    g.fillStyle = accent;
+    g.fillText(entry.subtitle, 140, cy + 32);
+  });
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+
+function windowInteriorTexture(style = 'apothecary') {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 320;
+  const g = c.getContext('2d');
+
+  if (style === 'culture') {
+    // Sterile Culture Hall interior: cool-teal laboratory depth + warm overhead lamp & vat silhouettes
+    const bg = g.createLinearGradient(0, 0, 0, 320);
+    bg.addColorStop(0.0, '#182426');
+    bg.addColorStop(0.26, '#304442');
+    bg.addColorStop(0.62, '#243536');
+    bg.addColorStop(1.0, '#121b1d');
+    g.fillStyle = bg;
+    g.fillRect(0, 0, 256, 320);
+
+    // Warm overhead sterile lab lamp glow
+    const lamp = g.createRadialGradient(128, 74, 8, 128, 118, 138);
+    lamp.addColorStop(0.0, 'rgba(255, 232, 174, 0.88)');
+    lamp.addColorStop(0.45, 'rgba(232, 198, 126, 0.36)');
+    lamp.addColorStop(0.82, 'rgba(84, 176, 168, 0.16)');
+    lamp.addColorStop(1.0, 'rgba(18, 27, 29, 0)');
+    g.fillStyle = lamp;
+    g.fillRect(0, 0, 256, 320);
+
+    // Background sterile vat glow & faint cyan core behind main 3D vat
+    const vatHalo = g.createRadialGradient(128, 196, 10, 128, 196, 92);
+    vatHalo.addColorStop(0.0, 'rgba(130, 236, 214, 0.42)');
+    vatHalo.addColorStop(0.6, 'rgba(244, 196, 114, 0.24)');
+    vatHalo.addColorStop(1.0, 'rgba(0, 0, 0, 0)');
+    g.fillStyle = vatHalo;
+    g.fillRect(0, 0, 256, 320);
+
+    // Ceiling header shadow & side brass conduit pipe silhouettes
+    g.fillStyle = 'rgba(12, 18, 20, 0.72)';
+    g.fillRect(0, 0, 256, 26);
+    g.fillRect(24, 24, 10, 296);
+    g.fillRect(222, 24, 10, 296);
+    // Horizontal lab shelf & specimen jars in silhouette
+    g.fillStyle = 'rgba(16, 24, 26, 0.78)';
+    g.fillRect(14, 136, 228, 10);
+    g.fillRect(14, 268, 228, 52);
+    for (const [jx, jw, jh, col] of [
+      [44, 18, 32, 'rgba(116, 230, 208, 0.55)'],
+      [70, 14, 24, 'rgba(250, 206, 126, 0.50)'],
+      [182, 16, 28, 'rgba(116, 230, 208, 0.48)'],
+      [204, 14, 22, 'rgba(244, 188, 104, 0.46)'],
+    ]) {
+      g.fillStyle = 'rgba(16, 24, 26, 0.75)';
+      g.fillRect(jx, 136 - jh, jw, jh);
+      g.fillStyle = col;
+      g.fillRect(jx + 3, 136 - jh + 8, jw - 6, jh - 11);
+    }
+  } else if (style === 'watchtower') {
+    // North Fumigation Gate guardhouse interior: deep slate stone + warm amber lantern & steam gauge silhouette
+    const bg = g.createLinearGradient(0, 0, 0, 320);
+    bg.addColorStop(0.0, '#141c1e');
+    bg.addColorStop(0.35, '#2b2824');
+    bg.addColorStop(0.75, '#3b2e22');
+    bg.addColorStop(1.0, '#161a1c');
+    g.fillStyle = bg;
+    g.fillRect(0, 0, 256, 320);
+
+    const lantern = g.createRadialGradient(128, 146, 10, 128, 152, 132);
+    lantern.addColorStop(0.0, 'rgba(255, 224, 152, 0.94)');
+    lantern.addColorStop(0.38, 'rgba(232, 168, 86, 0.54)');
+    lantern.addColorStop(0.76, 'rgba(104, 78, 54, 0.22)');
+    lantern.addColorStop(1.0, 'rgba(18, 24, 26, 0)');
+    g.fillStyle = lantern;
+    g.fillRect(0, 0, 256, 320);
+
+    // Subtle arched stone reveal shadow at top & brass pipe/valve silhouette
+    g.fillStyle = 'rgba(14, 18, 20, 0.76)';
+    g.beginPath();
+    g.moveTo(0, 0);
+    g.lineTo(256, 0);
+    g.lineTo(256, 56);
+    g.quadraticCurveTo(128, 10, 0, 56);
+    g.closePath();
+    g.fill();
+
+    // Hanging guard lantern chain & body silhouette
+    g.fillStyle = 'rgba(24, 20, 18, 0.85)';
+    g.fillRect(124, 24, 8, 76);
+    g.fillRect(108, 98, 40, 10);
+    g.fillRect(114, 162, 28, 8);
+    // Side vertical steam pipe & sill shadow
+    g.fillRect(36, 40, 12, 280);
+    g.fillRect(0, 268, 256, 52);
+  } else {
+    // Apothecary Titration Hall interior: warm amber hearth/pendant light + bottle shelves & flasks in silhouette
+    const bg = g.createLinearGradient(0, 0, 0, 320);
+    bg.addColorStop(0.0, '#1e1916');
+    bg.addColorStop(0.28, '#4a3522');
+    bg.addColorStop(0.68, '#362519');
+    bg.addColorStop(1.0, '#181210');
+    g.fillStyle = bg;
+    g.fillRect(0, 0, 256, 320);
+
+    const glow = g.createRadialGradient(128, 108, 12, 128, 130, 152);
+    glow.addColorStop(0.0, 'rgba(255, 236, 178, 0.96)');
+    glow.addColorStop(0.36, 'rgba(245, 186, 98, 0.62)');
+    glow.addColorStop(0.75, 'rgba(142, 86, 42, 0.24)');
+    glow.addColorStop(1.0, 'rgba(22, 16, 14, 0)');
+    g.fillStyle = glow;
+    g.fillRect(0, 0, 256, 320);
+
+    // Timber ceiling beam + hanging lamp shade silhouette
+    g.fillStyle = 'rgba(24, 17, 14, 0.82)';
+    g.fillRect(0, 0, 256, 28);
+    g.fillRect(125, 24, 6, 46);
+    g.beginPath();
+    g.moveTo(96, 86);
+    g.lineTo(160, 86);
+    g.lineTo(146, 68);
+    g.lineTo(110, 68);
+    g.closePath();
+    g.fill();
+
+    // Two apothecary shelf silhouettes with backlit flask & bottle profiles
+    g.fillStyle = 'rgba(24, 17, 14, 0.84)';
+    g.fillRect(10, 168, 236, 10);
+    g.fillRect(10, 252, 236, 12);
+    g.fillRect(0, 264, 256, 56);
+
+    const flasks = [
+      [34, 168, 18, 34, 'rgba(255, 206, 112, 0.62)'],
+      [62, 168, 14, 26, 'rgba(92, 224, 198, 0.55)'],
+      [88, 168, 22, 38, 'rgba(255, 186, 96, 0.58)'],
+      [158, 168, 16, 30, 'rgba(130, 218, 232, 0.52)'],
+      [186, 168, 20, 36, 'rgba(255, 198, 108, 0.60)'],
+      [48, 252, 24, 42, 'rgba(242, 174, 88, 0.52)'],
+      [118, 252, 28, 46, 'rgba(110, 232, 204, 0.50)'],
+      [190, 252, 22, 38, 'rgba(248, 188, 98, 0.52)'],
+    ];
+    for (const [fx, fy, fw, fh, liq] of flasks) {
+      g.fillStyle = 'rgba(24, 17, 14, 0.86)';
+      g.fillRect(fx + fw * 0.32, fy - fh, fw * 0.36, fh * 0.36);
+      g.beginPath();
+      if (typeof g.roundRect === 'function') {
+        g.roundRect(fx, fy - fh * 0.68, fw, fh * 0.68, 5);
+      } else {
+        g.rect(fx, fy - fh * 0.68, fw, fh * 0.68);
+      }
+      g.fill();
+      g.fillStyle = liq;
+      g.fillRect(fx + 3, fy - fh * 0.48, fw - 6, fh * 0.42);
+    }
+  }
+
+  // Subtle dark perimeter vignette for recessed window-reveal depth
+  const vig = g.createRadialGradient(128, 160, 72, 128, 160, 190);
+  vig.addColorStop(0.0, 'rgba(0, 0, 0, 0)');
+  vig.addColorStop(1.0, 'rgba(8, 12, 14, 0.46)');
+  g.fillStyle = vig;
+  g.fillRect(0, 0, 256, 320);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
   return tex;
 }
 
@@ -825,6 +1167,327 @@ export async function startWorld() {
     syncEmissiveMap: true,
   });
   const brassMat = new THREE.MeshStandardMaterial({ color: 0xb38e52, metalness: 0.78, roughness: 0.34 });
+  const signBackMat = new THREE.MeshStandardMaterial({ color: 0x1a2224, roughness: 0.76, metalness: 0.18 });
+  const darkFrameMat = new THREE.MeshStandardMaterial({ color: 0x2a3133, roughness: 0.62, metalness: 0.38 });
+  const winGlassMat = new THREE.MeshStandardMaterial({
+    color: 0xd8eef0,
+    emissive: 0x3b585c,
+    emissiveIntensity: 0.08,
+    roughness: 0.12,
+    metalness: 0.24,
+    transparent: true,
+    opacity: 0.18,
+    depthWrite: false,
+  });
+  const signHoodStripMat = new THREE.MeshStandardMaterial({
+    color: 0xfff0cc,
+    emissive: 0xffd584,
+    emissiveIntensity: 1.12,
+    roughness: 0.28,
+  });
+
+  // Shared layered window interior textures & materials
+  const winInteriorMats = {
+    culture: (() => {
+      const tex = windowInteriorTexture('culture');
+      return new THREE.MeshStandardMaterial({
+        map: tex,
+        emissive: 0xffe8c2,
+        emissiveMap: tex,
+        emissiveIntensity: 0.92,
+        roughness: 0.72,
+        metalness: 0.05,
+      });
+    })(),
+    apothecary: (() => {
+      const tex = windowInteriorTexture('apothecary');
+      return new THREE.MeshStandardMaterial({
+        map: tex,
+        emissive: 0xffdea0,
+        emissiveMap: tex,
+        emissiveIntensity: 0.96,
+        roughness: 0.74,
+        metalness: 0.04,
+      });
+    })(),
+    watchtower: (() => {
+      const tex = windowInteriorTexture('watchtower');
+      return new THREE.MeshStandardMaterial({
+        map: tex,
+        emissive: 0xffd690,
+        emissiveMap: tex,
+        emissiveIntensity: 0.88,
+        roughness: 0.78,
+        metalness: 0.05,
+      });
+    })(),
+  };
+
+  // Architectural mounted sign plaque (preserves original face dimensions; adds slate backing, brass trim & controlled emissive contrast)
+  function createSignPlaque(w, h, tex, opts = {}) {
+    const {
+      emissiveTint = 0xfff8e6,
+      emissiveIntensity = 0.90,
+      brassTrim = true,
+      hood = false,
+    } = opts;
+    const g = new THREE.Group();
+
+    const backing = new THREE.Mesh(new THREE.BoxGeometry(w + 0.18, h + 0.18, 0.12), signBackMat);
+    backing.position.z = -0.06;
+    backing.castShadow = true;
+    backing.receiveShadow = true;
+    g.add(backing);
+
+    if (brassTrim) {
+      for (const sy of [-1, 1]) {
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(w + 0.24, 0.06, 0.15), brassMat);
+        bar.position.set(0, sy * (h * 0.5 + 0.085), -0.055);
+        g.add(bar);
+      }
+      for (const sx of [-1, 1]) {
+        const sideBar = new THREE.Mesh(new THREE.BoxGeometry(0.055, h + 0.14, 0.14), brassMat);
+        sideBar.position.set(sx * (w * 0.5 + 0.085), 0, -0.055);
+        g.add(sideBar);
+      }
+    }
+
+    if (hood) {
+      // Subtle architectural brass lamp hood framing major landmark signs from afar
+      const hoodPlate = new THREE.Mesh(new THREE.BoxGeometry(w * 0.86, 0.06, 0.34), darkFrameMat);
+      hoodPlate.position.set(0, h * 0.5 + 0.15, 0.06);
+      hoodPlate.rotation.x = 0.14;
+      g.add(hoodPlate);
+      const hoodStrip = new THREE.Mesh(new THREE.BoxGeometry(w * 0.78, 0.024, 0.06), signHoodStripMat);
+      hoodStrip.position.set(0, h * 0.5 + 0.115, 0.12);
+      g.add(hoodStrip);
+      for (const bx of [-w * 0.32, w * 0.32]) {
+        const bracket = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.08, 0.26), brassMat);
+        bracket.position.set(bx, h * 0.5 + 0.12, 0.04);
+        g.add(bracket);
+      }
+    }
+
+    const faceMat = new THREE.MeshStandardMaterial({
+      map: tex,
+      emissive: new THREE.Color(emissiveTint),
+      emissiveMap: tex,
+      emissiveIntensity,
+      roughness: 0.62,
+      metalness: 0.06,
+    });
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(w, h), faceMat);
+    face.position.z = 0.008;
+    g.add(face);
+    return g;
+  }
+
+  // Architectural 3D layered window (stone surround, recessed interior depth, mullions & glass pane)
+  function buildLayeredWindow(opts) {
+    const {
+      w,
+      h,
+      style = 'apothecary',
+      surroundMat = limeTrimMat,
+      mullionMat = darkFrameMat,
+      depth = 0.26,
+      cols = 2,
+      rows = 2,
+      innerVat = false,
+      vatMat = null,
+    } = opts;
+    const g = new THREE.Group();
+
+    // Dark recessed outer box backing so window reveals stay crisp at grazing angles
+    const recessBox = new THREE.Mesh(new THREE.BoxGeometry(w + 0.04, h + 0.04, 0.04), signBackMat);
+    recessBox.position.z = 0.02;
+    g.add(recessBox);
+
+    // Layered procedural interior plane (warm light gradient + interior room silhouettes)
+    const interior = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.12, h - 0.12), winInteriorMats[style] || winInteriorMats.apothecary);
+    interior.position.z = 0.048;
+    g.add(interior);
+
+    // Optional recessed 3D glowing culture vat silhouette inside Culture Hall viewing bays
+    if (innerVat && vatMat) {
+      const vatGroup = new THREE.Group();
+      vatGroup.position.set(0, -0.06, 0.145);
+      const vatCore = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.27, h * 0.68, 12), vatMat);
+      vatCore.scale.z = 0.52;
+      vatGroup.add(vatCore);
+      for (const cy of [-h * 0.35, h * 0.35]) {
+        const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.10, 12), brassMat);
+        cap.scale.z = 0.56;
+        cap.position.y = cy;
+        vatGroup.add(cap);
+      }
+      // Flanking silhouette conduit pipe inside the bay
+      const conduit = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, h * 0.86, 8), darkFrameMat);
+      conduit.position.set(w * 0.28, 0, -0.02);
+      vatGroup.add(conduit);
+      g.add(vatGroup);
+    }
+
+    // Subtle reflective glass pane in front of recessed interior
+    const glass = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.10, h - 0.10), winGlassMat);
+    glass.position.z = depth - 0.045;
+    g.add(glass);
+
+    // Inner dark bronze casement frame & mullions
+    const mZ = depth - 0.025;
+    const barT = 0.07;
+    const barD = 0.06;
+    for (const sy of [-1, 1]) {
+      const hBar = new THREE.Mesh(new THREE.BoxGeometry(w, barT, barD), mullionMat);
+      hBar.position.set(0, sy * (h * 0.5 - barT * 0.5), mZ);
+      g.add(hBar);
+    }
+    for (const sx of [-1, 1]) {
+      const vBar = new THREE.Mesh(new THREE.BoxGeometry(barT, h, barD), mullionMat);
+      vBar.position.set(sx * (w * 0.5 - barT * 0.5), 0, mZ);
+      g.add(vBar);
+    }
+    for (let c = 1; c < cols; c++) {
+      const mx = -w * 0.5 + (w * c) / cols;
+      const mullionV = new THREE.Mesh(new THREE.BoxGeometry(0.055, h - barT, 0.05), mullionMat);
+      mullionV.position.set(mx, 0, mZ);
+      g.add(mullionV);
+    }
+    for (let r = 1; r < rows; r++) {
+      // Place transom slightly above mid-height for classic guild window proportions
+      const frac = rows === 2 ? 0.62 : r / rows;
+      const my = -h * 0.5 + h * frac;
+      const mullionH = new THREE.Mesh(new THREE.BoxGeometry(w - barT, 0.055, 0.05), mullionMat);
+      mullionH.position.set(0, my, mZ);
+      g.add(mullionH);
+    }
+
+    // Carved limestone architectural surround: jamb pilasters, projecting sill & lintel cap
+    const jambW = 0.15;
+    for (const sx of [-1, 1]) {
+      const jamb = new THREE.Mesh(new THREE.BoxGeometry(jambW, h + 0.08, depth + 0.04), surroundMat);
+      jamb.position.set(sx * (w * 0.5 + jambW * 0.5 - 0.01), 0, (depth + 0.04) * 0.5);
+      jamb.castShadow = true;
+      jamb.receiveShadow = true;
+      g.add(jamb);
+    }
+    const sill = new THREE.Mesh(new THREE.BoxGeometry(w + jambW * 2 + 0.14, 0.15, depth + 0.12), surroundMat);
+    sill.position.set(0, -h * 0.5 - 0.07, (depth + 0.12) * 0.5);
+    sill.castShadow = true;
+    sill.receiveShadow = true;
+    g.add(sill);
+
+    const lintel = new THREE.Mesh(new THREE.BoxGeometry(w + jambW * 2 + 0.16, 0.18, depth + 0.10), surroundMat);
+    lintel.position.set(0, h * 0.5 + 0.09, (depth + 0.10) * 0.5);
+    lintel.castShadow = true;
+    lintel.receiveShadow = true;
+    g.add(lintel);
+
+    return g;
+  }
+
+  // Understated Karlruin limestone-and-brass directional stele (in-world wayfinding marker)
+  function buildWayfindingStele(cfg) {
+    const { x, z, rotationY = 0, scale = 1.0, header, entries, pointers = [] } = cfg;
+    const g = new THREE.Group();
+    g.position.set(x, 0.08, z);
+    g.rotation.y = rotationY;
+    g.scale.setScalar(scale);
+
+    // Stepped limestone plinth
+    const plinthLower = new THREE.Mesh(new THREE.BoxGeometry(1.14, 0.16, 0.58), limeTrimMat);
+    plinthLower.position.y = 0.08;
+    plinthLower.castShadow = true;
+    plinthLower.receiveShadow = true;
+    g.add(plinthLower);
+
+    const plinthUpper = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.14, 0.46), limeTrimMat);
+    plinthUpper.position.y = 0.23;
+    plinthUpper.castShadow = true;
+    plinthUpper.receiveShadow = true;
+    g.add(plinthUpper);
+
+    // Main carved limestone stele body
+    const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.86, 1.44, 0.32), limeWallMat);
+    shaft.position.y = 1.02;
+    shaft.castShadow = true;
+    shaft.receiveShadow = true;
+    g.add(shaft);
+
+    // Molded cornice & low pyramidal stone finial cap
+    const cornice = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.12, 0.42), limeTrimMat);
+    cornice.position.y = 1.78;
+    cornice.castShadow = true;
+    cornice.receiveShadow = true;
+    g.add(cornice);
+
+    const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.44, 0.20, 4), limeTrimMat);
+    cap.rotation.y = Math.PI / 4;
+    cap.position.y = 1.94;
+    cap.castShadow = true;
+    g.add(cap);
+
+    const finialCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.10, 12), brassMat);
+    finialCollar.position.y = 2.07;
+    g.add(finialCollar);
+    const finialOrb = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 8), brassMat);
+    finialOrb.position.y = 2.15;
+    g.add(finialOrb);
+
+    // Subtle warm brass accent strip tucked under cornice
+    const capGlow = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.025, 0.03), signHoodStripMat);
+    capGlow.position.set(0, 1.71, 0.17);
+    g.add(capGlow);
+
+    // Recessed dark-slate & brass engraved directory tablet on front face
+    const tabletTex = wayfindingSteleTexture(header, entries);
+    const tabletBack = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.68, 0.05), signBackMat);
+    tabletBack.position.set(0, 1.24, 0.165);
+    g.add(tabletBack);
+
+    const tabletMat = new THREE.MeshStandardMaterial({
+      map: tabletTex,
+      emissive: 0xfff5dc,
+      emissiveMap: tabletTex,
+      emissiveIntensity: 0.84,
+      roughness: 0.64,
+      metalness: 0.08,
+    });
+    const tabletFace = new THREE.Mesh(new THREE.PlaneGeometry(0.74, 0.64), tabletMat);
+    tabletFace.position.set(0, 1.24, 0.194);
+    g.add(tabletFace);
+
+    for (const sy of [-1, 1]) {
+      const trimH = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.035, 0.065), brassMat);
+      trimH.position.set(0, 1.24 + sy * 0.34, 0.17);
+      g.add(trimH);
+    }
+
+    // Subtle decorative brass inlay on rear face so stele looks finished from behind
+    const backInlay = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.42, 0.02), darkFrameMat);
+    backInlay.position.set(0, 1.24, -0.165);
+    g.add(backInlay);
+
+    // Forged-brass 3D directional pointer blades aligned in true world directions on the upper finial collar
+    for (const worldAngle of pointers) {
+      const localYaw = worldAngle - rotationY;
+      const bladePivot = new THREE.Group();
+      bladePivot.position.set(0, 2.07, 0);
+      bladePivot.rotation.y = localYaw;
+      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.042, 0.44), brassMat);
+      arm.position.set(0, 0, -0.22);
+      bladePivot.add(arm);
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.050, 0.14, 4), brassMat);
+      tip.rotation.x = -Math.PI / 2;
+      tip.position.set(0, 0, -0.50);
+      bladePivot.add(tip);
+      g.add(bladePivot);
+    }
+
+    scene.add(g);
+    addCircleCollider(x, z, 0.48 * scale);
+    return g;
+  }
   const warmLampMat = new THREE.MeshStandardMaterial({
     color: 0xfff0cc,
     emissive: 0xffd480,
@@ -986,8 +1649,13 @@ export async function startWorld() {
   sDoor.castShadow = true;
   sDoor.receiveShadow = true;
   southGate.add(sDoor);
-  const sSign = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 1.25), new THREE.MeshBasicMaterial({ map: signTexture('南熏蒸門（檢修中）', 'SOUTH FUMIGATION GATE') }));
-  sSign.position.set(0, 5.9, -1.16);
+  const sSign = createSignPlaque(
+    4.4,
+    1.25,
+    signTexture('南熏蒸門（檢修中）', 'SOUTH FUMIGATION GATE', '#1d2424', '#dcd6c6', '#a89c7c', { keySign: false }),
+    { emissiveTint: 0xe6dfd0, emissiveIntensity: 0.50, brassTrim: false }
+  );
+  sSign.position.set(0, 5.9, -1.22);
   sSign.rotation.y = Math.PI;
   southGate.add(sSign);
   scene.add(southGate);
@@ -1066,28 +1734,57 @@ export async function startWorld() {
     chimney.castShadow = true;
     g.add(chimney);
 
-    // Viewing bay windows with glowing culture vat silhouettes
-    const bayMat = new THREE.MeshBasicMaterial({ color: 0x2a3335 });
+    // Recessed 3D viewing bay windows with stone surrounds, brass mullions & glowing culture vat silhouettes
     const vatMat = new THREE.MeshStandardMaterial({
-      color: 0xffe0a6,
+      color: 0xffe4ad,
       emissive: 0xffc668,
-      emissiveIntensity: 1.45,
+      emissiveIntensity: 1.22,
       roughness: 0.28,
     });
     for (const bx of [-3.6, 0, 3.6]) {
-      const frame = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.7, 0.25), bayMat);
-      frame.position.set(bx, 2.7, 4.12);
-      g.add(frame);
-      const vat = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 1.9, 12), vatMat);
-      vat.position.set(bx, 2.55, 4.22);
-      g.add(vat);
+      const bayWin = buildLayeredWindow({
+        w: 2.45,
+        h: 2.55,
+        style: 'culture',
+        surroundMat: limeTrimMat,
+        mullionMat: darkFrameMat,
+        depth: 0.32,
+        cols: 2,
+        rows: 2,
+        innerVat: true,
+        vatMat,
+      });
+      bayWin.position.set(bx, 2.65, 4.10);
+      g.add(bayWin);
     }
 
-    const sign = new THREE.Mesh(
-      new THREE.PlaneGeometry(5.2, 1.55),
-      new THREE.MeshBasicMaterial({ map: signTexture('培養槽大廳', 'CULTURE HALL · STERILE VATS') })
+    // South-facing (+X) laboratory windows so Culture Hall shows warm architectural depth from spawn
+    for (const sz of [-1.9, 1.9]) {
+      const sideWin = buildLayeredWindow({
+        w: 1.85,
+        h: 2.20,
+        style: 'culture',
+        surroundMat: limeTrimMat,
+        mullionMat: darkFrameMat,
+        depth: 0.24,
+        cols: 2,
+        rows: 2,
+      });
+      sideWin.position.set(6.50, 3.15, sz);
+      sideWin.rotation.y = Math.PI / 2;
+      g.add(sideWin);
+    }
+
+    const sign = createSignPlaque(
+      5.2,
+      1.55,
+      signTexture('培養槽大廳', 'CULTURE HALL · STERILE VATS', '#0d1a1c', '#f4fffd', '#7ef2df', {
+        keySign: true,
+        glowColor: '#5ce8cf',
+      }),
+      { emissiveTint: 0xeafffb, emissiveIntensity: 0.92, hood: true }
     );
-    sign.position.set(0, 5.15, 4.18);
+    sign.position.set(0, 5.15, 4.22);
     g.add(sign);
 
     scene.add(g);
@@ -1227,8 +1924,17 @@ export async function startWorld() {
     const signBack = new THREE.Mesh(new THREE.BoxGeometry(1.86, 0.62, 0.08), roofSlateMat);
     signBack.position.set(0, 3.04, 0);
     g.add(signBack);
-    const vatSignMat = new THREE.MeshBasicMaterial({
-      map: signTexture('培養槽', 'CULTURE VAT · STERILE', '#1e2829', '#eef4ee', '#5ce8cf'),
+    const vatSignTex = signTexture('培養槽', 'CULTURE VAT · STERILE', '#0d1a1c', '#f4fffd', '#7ef2df', {
+      keySign: true,
+      glowColor: '#5ce8cf',
+    });
+    const vatSignMat = new THREE.MeshStandardMaterial({
+      map: vatSignTex,
+      emissive: 0xeafffb,
+      emissiveMap: vatSignTex,
+      emissiveIntensity: 0.88,
+      roughness: 0.60,
+      metalness: 0.08,
     });
     const signFront = new THREE.Mesh(new THREE.PlaneGeometry(1.78, 0.56), vatSignMat);
     signFront.position.set(0, 3.04, 0.046);
@@ -1261,20 +1967,50 @@ export async function startWorld() {
     roof.castShadow = true;
     g.add(roof);
 
-    for (const wx of [-3.0, 3.0]) {
-      const win = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 2.1), warmLampMat);
-      win.position.set(wx, 2.7, 3.63);
+    for (const wx of [-3.1, 3.1]) {
+      const win = buildLayeredWindow({
+        w: 1.75,
+        h: 2.05,
+        style: 'apothecary',
+        surroundMat: limeTrimMat,
+        mullionMat: darkFrameMat,
+        depth: 0.26,
+        cols: 2,
+        rows: 2,
+      });
+      win.position.set(wx, 2.45, 3.60);
       g.add(win);
+    }
+    // Plaza-facing (-X) apothecary windows for depth when viewed from central courtyard
+    for (const sz of [-1.65, 1.65]) {
+      const sideWin = buildLayeredWindow({
+        w: 1.60,
+        h: 1.95,
+        style: 'apothecary',
+        surroundMat: limeTrimMat,
+        mullionMat: darkFrameMat,
+        depth: 0.24,
+        cols: 2,
+        rows: 2,
+      });
+      sideWin.position.set(-5.40, 2.55, sz);
+      sideWin.rotation.y = -Math.PI / 2;
+      g.add(sideWin);
     }
     const door = new THREE.Mesh(new THREE.BoxGeometry(2.1, 3.2, 0.2), new THREE.MeshStandardMaterial({ color: 0x5c4c3c, roughness: 0.85 }));
     door.position.set(0, 1.6, 3.62);
     g.add(door);
 
-    const sign = new THREE.Mesh(
-      new THREE.PlaneGeometry(4.6, 1.4),
-      new THREE.MeshBasicMaterial({ map: signTexture('滴定廳', 'TITRATION HALL · APOTHECARY') })
+    const sign = createSignPlaque(
+      4.6,
+      1.4,
+      signTexture('滴定廳', 'TITRATION HALL · APOTHECARY', '#12181b', '#fffcf0', '#ecd495', {
+        keySign: true,
+        glowColor: '#e8c474',
+      }),
+      { emissiveTint: 0xfff6e0, emissiveIntensity: 0.86 }
     );
-    sign.position.set(0, 4.55, 3.66);
+    sign.position.set(0, 4.55, 3.72);
     g.add(sign);
 
     scene.add(g);
@@ -1334,6 +2070,36 @@ export async function startWorld() {
     scene.add(bulb);
     addCircleCollider(lx, lz, 0.38);
   }
+
+  // Understated Sterile Ring Limestone-and-Brass Wayfinding Steles (spawn forecourt & walkway junction)
+  // Spawn forecourt stele: placed east of central sightline so it reads clearly in portrait FOV without obstructing Transfer Gate
+  buildWayfindingStele({
+    x: 2.15,
+    z: 5.8,
+    rotationY: -0.26,
+    scale: 1.0,
+    header: '無菌圈導引 · STERILE RING',
+    entries: [
+      { dir: 'north', title: '北熏蒸門', subtitle: 'NORTH GATE · 直行往外環', accent: '#f0d796' },
+      { dir: 'east', title: '培養槽大廳', subtitle: 'CULTURE HALL · 東側步道', accent: '#7ef2df' },
+    ],
+    // Forged-brass upper directional pointers aligned to true North (-Z) and East-Northeast (Culture Hall)
+    pointers: [0, -Math.PI * 0.32],
+  });
+
+  // Walkway junction stele where northWalk branches into eastWalk toward Culture Hall
+  buildWayfindingStele({
+    x: 3.55,
+    z: -6.55,
+    rotationY: -0.28,
+    scale: 0.88,
+    header: '步道指標 · PLAZA JUNCTION',
+    entries: [
+      { dir: 'north', title: '北熏蒸門', subtitle: 'NORTH GATE · 正北直行', accent: '#f0d796' },
+      { dir: 'east', title: '培養槽大廳', subtitle: 'CULTURE HALL · 右轉東行', accent: '#7ef2df' },
+    ],
+    pointers: [0, -Math.PI * 0.43],
+  });
 
   // ─── Overworld NPCs (主世界四名駐場 NPC) ──────────────────────────────────
   const NPC_INTERACT_RADIUS = 2.2;
@@ -1860,6 +2626,20 @@ export async function startWorld() {
     trim.castShadow = true;
     fGate.add(trim);
 
+    // Plaza-facing watchtower observation window with stone frame, mullions & warm guardroom interior
+    const towerWin = buildLayeredWindow({
+      w: 1.15,
+      h: 2.05,
+      style: 'watchtower',
+      surroundMat: gateTrimMat,
+      mullionMat: darkFrameMat,
+      depth: 0.24,
+      cols: 2,
+      rows: 3,
+    });
+    towerWin.position.set(side * 6.05, 5.45, gateMidZ + (gateLen + 1.2) * 0.5);
+    fGate.add(towerWin);
+
     // Brass steam pipes lining the inside of the fumigation corridor
     for (const pz of [-32.5, -36, -39.5]) {
       const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 4.8, 8), brassMat);
@@ -1879,18 +2659,28 @@ export async function startWorld() {
   gateRoof.receiveShadow = true;
   fGate.add(gateRoof);
 
-  const northGateSign = new THREE.Mesh(
-    new THREE.PlaneGeometry(5.6, 1.5),
-    new THREE.MeshBasicMaterial({ map: signTexture('北熏蒸門', 'NORTH FUMIGATION GATE · STERILE BOUNDARY') })
+  const northGateSign = createSignPlaque(
+    5.6,
+    1.5,
+    signTexture('北熏蒸門', 'NORTH FUMIGATION GATE · STERILE BOUNDARY', '#0f181a', '#fffef5', '#f0d796', {
+      keySign: true,
+      glowColor: '#f0ce7e',
+    }),
+    { emissiveTint: 0xfff8e6, emissiveIntensity: 0.92, hood: true }
   );
-  northGateSign.position.set(0, 6.25, SPEC.gateSouthZ + 0.55);
+  northGateSign.position.set(0, 6.25, SPEC.gateSouthZ + 0.62);
   fGate.add(northGateSign);
 
-  const outerGateSign = new THREE.Mesh(
-    new THREE.PlaneGeometry(5.6, 1.5),
-    new THREE.MeshBasicMaterial({ map: signTexture('無菌圈入口', 'STERILE RING · FUMIGATION CHAMBER', '#1a2b2d', '#d6f0ea', '#5ce8cf') })
+  const outerGateSign = createSignPlaque(
+    5.6,
+    1.5,
+    signTexture('無菌圈入口', 'STERILE RING · FUMIGATION CHAMBER', '#0d1a1c', '#f2fffc', '#7ef2df', {
+      keySign: true,
+      glowColor: '#5ce8cf',
+    }),
+    { emissiveTint: 0xeafffb, emissiveIntensity: 0.90 }
   );
-  outerGateSign.position.set(0, 6.25, SPEC.gateNorthZ - 0.55);
+  outerGateSign.position.set(0, 6.25, SPEC.gateNorthZ - 0.62);
   outerGateSign.rotation.y = Math.PI;
   fGate.add(outerGateSign);
 
@@ -2884,6 +3674,526 @@ export async function startWorld() {
   southCavernBulkhead.position.set(0, 0, -41.92);
   scene.add(southCavernBulkhead);
 
+  // ─── 3a. Underground Crater Basin Horizon Seal (盆地遠景岩壁、霧色漸層與遠處微光菌群) ──
+  // Extends v0.7/v0.8 shared sky + spatial fog so looking over the Sterile Ring perimeter walls
+  // reveals layered Karluin underground crater walls rather than a dark void horizon.
+  // Dedicated PRNG keeps global `rand()` sequence unchanged; custom materials keep draw calls minimal.
+  const basinHorizon = (() => {
+    let bs = 5903;
+    const bRand = () => ((bs = (bs * 16807) % 2147483647) - 1) / 2147483646;
+
+    const group = new THREE.Group();
+    group.name = 'karluin-basin-horizon';
+
+    // Lift bottom skirt above the northern Glow Mat Belt cavern roof (|x|<64, z -41..-444, crown y=19.62)
+    // so zero distant horizon geometry ever intersects the enclosed cavern interior.
+    function cavernSafeFloorY(x, z, defaultFloorY) {
+      if (z > -38 || z < -450 || Math.abs(x) > 70) return defaultFloorY;
+      const xMask = 1 - smooth(61, 70, Math.abs(x));
+      const zMask = smooth(-38, -43, z) * (1 - smooth(-442, -450, z));
+      return lerp(defaultFloorY, 20.4, xMask * zMask);
+    }
+
+    function sampleCraterProfile(angle, cfg) {
+      const n =
+        0.36 * Math.sin(angle * cfg.f1 + cfg.p1) +
+        0.26 * Math.sin(angle * cfg.f2 + cfg.p2) +
+        0.20 * Math.cos(angle * cfg.f3 + cfg.p3) +
+        0.18 * Math.sin(angle * cfg.f4 + cfg.p4);
+      const u = clamp(n * 0.5 + 0.5, 0, 1);
+      // Craggy stepped limestone terrace shaping so the rim reads as underground pit rock, not soft hills
+      const ridge = 1 - Math.abs(Math.sin(angle * cfg.f2 * 0.5 + cfg.p3));
+      const stepped = clamp(u * 0.82 + ridge * 0.18 + 0.08 * Math.sin(u * Math.PI * 5), 0, 1);
+      const rWave =
+        0.55 * Math.cos(angle * cfg.rf1 + cfg.rp1) +
+        0.45 * Math.sin(angle * cfg.rf2 + cfg.rp2);
+      const r = cfg.radius * (1 + cfg.radialJitter * rWave);
+      const h = lerp(cfg.minH, cfg.maxH, stepped);
+      return { r, h };
+    }
+
+    function buildCraterCliffGeo(cfg) {
+      const { radialSegs, heightSegs, baseFloorY } = cfg;
+      const cols = radialSegs + 1;
+      const rows = heightSegs + 1;
+      const positions = new Float32Array(cols * rows * 3);
+      const heightFracs = new Float32Array(cols * rows);
+      const indices = [];
+
+      for (let i = 0; i <= radialSegs; i++) {
+        const angle = (i % radialSegs) / radialSegs * Math.PI * 2;
+        const sinA = Math.sin(angle);
+        const cosA = Math.cos(angle);
+        const { r: baseR, h: crestH } = sampleCraterProfile(angle, cfg);
+        const floorY = cavernSafeFloorY(sinA * baseR, cosA * baseR, baseFloorY);
+        const topY = Math.max(floorY + cfg.minSpanAboveCavern, crestH);
+
+        for (let j = 0; j <= heightSegs; j++) {
+          const v = j / heightSegs;
+          const idx = i * rows + j;
+          const y = lerp(floorY, topY, v);
+          // Slight inward talus batter + horizontal strata ledges
+          const ledge = Math.sin(v * Math.PI * 5 + angle * 3 + cfg.p1) * 0.022 * (1 - v * 0.4);
+          const r = baseR * (lerp(0.94, 1.04, v) + ledge);
+          positions[idx * 3] = sinA * r;
+          positions[idx * 3 + 1] = y;
+          positions[idx * 3 + 2] = cosA * r;
+          heightFracs[idx] = v;
+        }
+      }
+
+      for (let i = 0; i < radialSegs; i++) {
+        for (let j = 0; j < heightSegs; j++) {
+          const v00 = i * rows + j;
+          const v01 = i * rows + (j + 1);
+          const v10 = (i + 1) * rows + j;
+          const v11 = (i + 1) * rows + (j + 1);
+          // Inward-facing winding toward plaza center (0, 0)
+          indices.push(v00, v01, v10);
+          indices.push(v10, v01, v11);
+        }
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      geo.setAttribute('aHeightFrac', new THREE.BufferAttribute(heightFracs, 1));
+      geo.setIndex(indices);
+      geo.computeVertexNormals();
+      return geo;
+    }
+
+    function buildMistCylinderGeo(radius, radialSegs, baseFloorY, topY) {
+      const cols = radialSegs + 1;
+      const rows = 2;
+      const positions = new Float32Array(cols * rows * 3);
+      const heightFracs = new Float32Array(cols * rows);
+      const indices = [];
+
+      for (let i = 0; i <= radialSegs; i++) {
+        const angle = (i % radialSegs) / radialSegs * Math.PI * 2;
+        const x = Math.sin(angle) * radius;
+        const z = Math.cos(angle) * radius;
+        const floorY = cavernSafeFloorY(x, z, baseFloorY);
+        const i0 = i * 2;
+        const i1 = i0 + 1;
+        positions[i0 * 3] = x;
+        positions[i0 * 3 + 1] = floorY;
+        positions[i0 * 3 + 2] = z;
+        heightFracs[i0] = 0;
+        positions[i1 * 3] = x;
+        positions[i1 * 3 + 1] = topY;
+        positions[i1 * 3 + 2] = z;
+        heightFracs[i1] = 1;
+      }
+
+      for (let i = 0; i < radialSegs; i++) {
+        const v00 = i * 2;
+        const v01 = i * 2 + 1;
+        const v10 = (i + 1) * 2;
+        const v11 = (i + 1) * 2 + 1;
+        indices.push(v00, v01, v10);
+        indices.push(v10, v01, v11);
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      geo.setAttribute('aHeightFrac', new THREE.BufferAttribute(heightFracs, 1));
+      geo.setIndex(indices);
+      return geo;
+    }
+
+    const sharedUniforms = {
+      uRockDark: { value: new THREE.Color() },
+      uRockLit: { value: new THREE.Color() },
+      uFogLow: { value: new THREE.Color() },
+      uFogHigh: { value: new THREE.Color() },
+      uRimGlow: { value: new THREE.Color() },
+      uLightDir: { value: new THREE.Vector3(0.35, 0.85, 0.35).normalize() },
+      uNight: { value: 0.0 },
+      uTime: { value: 0.0 },
+    };
+
+    function createCraterCliffMat(fogAmount, bottomFogStrength) {
+      return new THREE.ShaderMaterial({
+        uniforms: {
+          uRockDark: sharedUniforms.uRockDark,
+          uRockLit: sharedUniforms.uRockLit,
+          uFogLow: sharedUniforms.uFogLow,
+          uFogHigh: sharedUniforms.uFogHigh,
+          uRimGlow: sharedUniforms.uRimGlow,
+          uLightDir: sharedUniforms.uLightDir,
+          uNight: sharedUniforms.uNight,
+          uFogAmount: { value: fogAmount },
+          uBottomFogStrength: { value: bottomFogStrength },
+        },
+        vertexShader: /* glsl */ `
+          attribute float aHeightFrac;
+          varying vec3 vNormalW;
+          varying vec3 vWorldPos;
+          varying float vHeightFrac;
+          void main() {
+            vHeightFrac = aHeightFrac;
+            vNormalW = normalize(mat3(modelMatrix) * normal);
+            vec4 wp = modelMatrix * vec4(position, 1.0);
+            vWorldPos = wp.xyz;
+            gl_Position = projectionMatrix * viewMatrix * wp;
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          uniform vec3 uRockDark;
+          uniform vec3 uRockLit;
+          uniform vec3 uFogLow;
+          uniform vec3 uFogHigh;
+          uniform vec3 uRimGlow;
+          uniform vec3 uLightDir;
+          uniform float uNight;
+          uniform float uFogAmount;
+          uniform float uBottomFogStrength;
+          varying vec3 vNormalW;
+          varying vec3 vWorldPos;
+          varying float vHeightFrac;
+          void main() {
+            vec3 N = normalize(vNormalW);
+            float ndl = dot(N, normalize(uLightDir)) * 0.5 + 0.5;
+            float strata = 0.5 + 0.5 * sin(vWorldPos.y * 0.34 + sin(vWorldPos.x * 0.038 + vWorldPos.z * 0.038) * 2.4);
+            float rockShade = clamp(ndl * 0.62 + vHeightFrac * 0.28 + strata * 0.14 - 0.08, 0.0, 1.0);
+            vec3 col = mix(uRockDark, uRockLit, rockShade);
+
+            // Subtle cool fungal underglow bounced from the humid outer basin floor
+            float underBand = smoothstep(32.0, 5.0, vWorldPos.y) * smoothstep(-4.0, 9.0, vWorldPos.y);
+            col += uRimGlow * underBand * (0.55 + 0.45 * strata);
+
+            // Blend seamlessly into lower basin mist and upper sky-horizon haze
+            vec3 horizonFog = mix(uFogLow, uFogHigh, smoothstep(0.18, 0.96, vHeightFrac));
+            float lowMist = smoothstep(22.0, -3.0, vWorldPos.y) * uBottomFogStrength;
+            float rimHaze = smoothstep(0.68, 1.0, vHeightFrac) * (0.20 + 0.10 * uNight);
+            float fogMix = clamp(max(uFogAmount + rimHaze, lowMist), 0.0, 0.94);
+            col = mix(col, horizonFog, fogMix);
+            gl_FragColor = vec4(col, 1.0);
+          }
+        `,
+        fog: false,
+        depthWrite: true,
+        side: THREE.FrontSide,
+      });
+    }
+
+    function createMistVeilMat({ peakY, fadeStartY, fadeEndY, baseAlpha, maxAlpha, sealBottom }) {
+      return new THREE.ShaderMaterial({
+        uniforms: {
+          uFogLow: sharedUniforms.uFogLow,
+          uFogHigh: sharedUniforms.uFogHigh,
+          uNight: sharedUniforms.uNight,
+          uPeakY: { value: peakY },
+          uFadeStartY: { value: fadeStartY },
+          uFadeEndY: { value: fadeEndY },
+          uBaseAlpha: { value: baseAlpha },
+          uMaxAlpha: { value: maxAlpha },
+          uSealBottom: { value: sealBottom ? 1.0 : 0.0 },
+        },
+        vertexShader: /* glsl */ `
+          varying vec3 vWorldPos;
+          void main() {
+            vec4 wp = modelMatrix * vec4(position, 1.0);
+            vWorldPos = wp.xyz;
+            gl_Position = projectionMatrix * viewMatrix * wp;
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          uniform vec3 uFogLow;
+          uniform vec3 uFogHigh;
+          uniform float uNight;
+          uniform float uPeakY;
+          uniform float uFadeStartY;
+          uniform float uFadeEndY;
+          uniform float uBaseAlpha;
+          uniform float uMaxAlpha;
+          uniform float uSealBottom;
+          varying vec3 vWorldPos;
+          void main() {
+            float y = vWorldPos.y;
+            float gradT = smoothstep(6.0, uFadeEndY * 0.72, y);
+            vec3 col = mix(uFogLow, uFogHigh, gradT);
+
+            float upperFade = 1.0 - smoothstep(uFadeStartY, uFadeEndY, y);
+            upperFade = upperFade * upperFade * (3.0 - 2.0 * upperFade);
+            float alpha;
+            if (uSealBottom > 0.5) {
+              float solidBase = 1.0 - smoothstep(8.0, 26.0, y);
+              alpha = max(solidBase, upperFade * mix(uBaseAlpha, uMaxAlpha, uNight));
+            } else {
+              float lowerRise = smoothstep(-4.0, uPeakY, y);
+              alpha = lowerRise * upperFade * mix(uBaseAlpha, uMaxAlpha, uNight);
+            }
+            if (alpha <= 0.004) discard;
+            gl_FragColor = vec4(col, clamp(alpha, 0.0, 1.0));
+          }
+        `,
+        fog: false,
+        transparent: true,
+        depthWrite: false,
+        side: THREE.FrontSide,
+      });
+    }
+
+    // Layer 1: Mid-distant Inner Crater Cliff Rim (R ~ 118 m, 64x5 low-poly rocky silhouette)
+    const innerCliffCfg = {
+      radius: 118,
+      radialSegs: 64,
+      heightSegs: 5,
+      baseFloorY: -6.0,
+      minH: 22.0,
+      maxH: 37.5,
+      minSpanAboveCavern: 14.0,
+      radialJitter: 0.11,
+      f1: 3, p1: 0.65,
+      f2: 7, p2: 2.15,
+      f3: 11, p3: 1.05,
+      f4: 17, p4: 4.30,
+      rf1: 4, rp1: 0.90,
+      rf2: 9, rp2: 2.60,
+    };
+    const innerCliff = new THREE.Mesh(
+      buildCraterCliffGeo(innerCliffCfg),
+      createCraterCliffMat(0.18, 0.54)
+    );
+    innerCliff.frustumCulled = false;
+    group.add(innerCliff);
+
+    // Layer 2: Far Outer Towering Underground Pit Wall (R ~ 265 m, 64x5 silhouette)
+    const outerCliffCfg = {
+      radius: 265,
+      radialSegs: 64,
+      heightSegs: 5,
+      baseFloorY: -14.0,
+      minH: 64.0,
+      maxH: 112.0,
+      minSpanAboveCavern: 48.0,
+      radialJitter: 0.09,
+      f1: 2, p1: 1.95,
+      f2: 5, p2: 0.45,
+      f3: 9, p3: 3.10,
+      f4: 15, p4: 1.75,
+      rf1: 3, rp1: 2.10,
+      rf2: 7, rp2: 0.55,
+    };
+    const outerCliff = new THREE.Mesh(
+      buildCraterCliffGeo(outerCliffCfg),
+      createCraterCliffMat(0.46, 0.78)
+    );
+    outerCliff.frustumCulled = false;
+    group.add(outerCliff);
+
+    // Fog-Gradient Veil 1: Mid-basin aerial haze separating inner & outer rock walls
+    const midMist = new THREE.Mesh(
+      buildMistCylinderGeo(186, 48, -6.0, 108.0),
+      createMistVeilMat({
+        peakY: 14.0,
+        fadeStartY: 22.0,
+        fadeEndY: 100.0,
+        baseAlpha: 0.30,
+        maxAlpha: 0.42,
+        sealBottom: false,
+      })
+    );
+    midMist.renderOrder = -20;
+    midMist.frustumCulled = false;
+    group.add(midMist);
+
+    // Fog-Gradient Veil 2: Outer horizon-to-sky transition skirt sealing the rim seamlessly into AincradSky
+    const outerMist = new THREE.Mesh(
+      buildMistCylinderGeo(322, 48, -24.0, 164.0),
+      createMistVeilMat({
+        peakY: 12.0,
+        fadeStartY: 28.0,
+        fadeEndY: 158.0,
+        baseAlpha: 0.74,
+        maxAlpha: 0.84,
+        sealBottom: true,
+      })
+    );
+    outerMist.renderOrder = -30;
+    outerMist.frustumCulled = false;
+    group.add(outerMist);
+
+    // Basin floor skirt below outerGround (y = -0.28) closing south/east/west ground edge gaps
+    const basinFloorSkirtMat = new THREE.MeshBasicMaterial({ color: 0x1b3d42, fog: false });
+    const basinFloorSkirt = new THREE.Mesh(
+      new THREE.RingGeometry(33, 330, 48, 1),
+      basinFloorSkirtMat
+    );
+    basinFloorSkirt.rotation.x = -Math.PI / 2;
+    basinFloorSkirt.position.y = -0.28;
+    group.add(basinFloorSkirt);
+
+    // Sparse Distant Bioluminescent Mycelium Accents clinging to inner crater cliff ledges (1 draw call)
+    const glowPosArr = [];
+    const glowColArr = [];
+    const glowSizeArr = [];
+    const glowPhaseArr = [];
+    const glowPalette = [
+      [0.24, 0.92, 0.78], // mint-cyan
+      [0.22, 0.78, 0.92], // cool turquoise
+      [0.34, 0.90, 0.64], // pale aqua-green
+    ];
+    const clusterCount = 15;
+    for (let c = 0; c < clusterCount; c++) {
+      // Distribute clusters around the 360° basin rim with organic jitter
+      const baseAngle = ((c + 0.35 + (bRand() - 0.5) * 0.48) / clusterCount) * Math.PI * 2;
+      const { r: wallR, h: wallH } = sampleCraterProfile(baseAngle, innerCliffCfg);
+      const cx = Math.sin(baseAngle) * (wallR - 6.5);
+      const cz = Math.cos(baseAngle) * (wallR - 6.5);
+      const safeMinY = cavernSafeFloorY(cx, cz, 10.5);
+      const minY = Math.max(11.5, safeMinY + 2.2);
+      const maxY = Math.max(minY + 3.5, Math.min(wallH - 3.5, 29.5));
+      const baseY = lerp(minY, maxY, bRand());
+      const dotsInCluster = 3 + Math.floor(bRand() * 3);
+      const basePal = glowPalette[c % glowPalette.length];
+
+      for (let k = 0; k < dotsInCluster; k++) {
+        const aOff = (bRand() - 0.5) * 0.065;
+        const a = baseAngle + aOff;
+        const r = sampleCraterProfile(a, innerCliffCfg).r - (5.2 + bRand() * 3.8);
+        const px = Math.sin(a) * r;
+        const pz = Math.cos(a) * r;
+        const py = clamp(baseY + (bRand() - 0.5) * 3.2, Math.max(10.8, cavernSafeFloorY(px, pz, 10.0) + 1.8), wallH - 2.2);
+        glowPosArr.push(px, py, pz);
+        const tint = 0.86 + bRand() * 0.24;
+        glowColArr.push(
+          clamp(basePal[0] * tint, 0, 1),
+          clamp(basePal[1] * tint, 0, 1),
+          clamp(basePal[2] * tint, 0, 1)
+        );
+        // 1 larger focal cap glow + smaller satellite spores per colony
+        glowSizeArr.push(k === 0 ? (5.2 + bRand() * 2.0) : (2.4 + bRand() * 2.1));
+        glowPhaseArr.push(bRand() * Math.PI * 2);
+      }
+    }
+
+    const glowGeo = new THREE.BufferGeometry();
+    glowGeo.setAttribute('position', new THREE.Float32BufferAttribute(glowPosArr, 3));
+    glowGeo.setAttribute('aColor', new THREE.Float32BufferAttribute(glowColArr, 3));
+    glowGeo.setAttribute('aSize', new THREE.Float32BufferAttribute(glowSizeArr, 1));
+    glowGeo.setAttribute('aPhase', new THREE.Float32BufferAttribute(glowPhaseArr, 1));
+
+    const glowUniforms = {
+      uTime: sharedUniforms.uTime,
+      uGlowStrength: { value: 0.45 },
+      uPixelScale: { value: 360.0 },
+    };
+    const glowMat = new THREE.ShaderMaterial({
+      uniforms: glowUniforms,
+      vertexShader: /* glsl */ `
+        attribute vec3 aColor;
+        attribute float aSize;
+        attribute float aPhase;
+        uniform float uTime;
+        uniform float uPixelScale;
+        varying vec3 vColor;
+        varying float vPulse;
+        void main() {
+          vColor = aColor;
+          vPulse = 0.78 + 0.22 * sin(uTime * 1.15 + aPhase);
+          vec4 mv = modelViewMatrix * vec4(position, 1.0);
+          gl_Position = projectionMatrix * mv;
+          gl_PointSize = clamp(aSize * uPixelScale / max(-mv.z, 1.0), 2.5, 28.0);
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform float uGlowStrength;
+        varying vec3 vColor;
+        varying float vPulse;
+        void main() {
+          float d = length(gl_PointCoord - vec2(0.5)) * 2.0;
+          if (d > 1.0) discard;
+          float halo = pow(1.0 - d, 2.3);
+          float core = pow(1.0 - d, 6.0) * 0.55;
+          float a = (halo * 0.65 + core) * vPulse * uGlowStrength;
+          gl_FragColor = vec4(vColor * a, a);
+        }
+      `,
+      fog: false,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+    });
+    const glowPoints = new THREE.Points(glowGeo, glowMat);
+    glowPoints.renderOrder = -10;
+    glowPoints.frustumCulled = false;
+    group.add(glowPoints);
+
+    scene.add(group);
+
+    // Scratch colors (zero per-frame allocations)
+    const cRockDarkDay = new THREE.Color(0x1d2e33);
+    const cRockDarkNight = new THREE.Color(0x091318);
+    const cRockLitDay = new THREE.Color(0x465b5f);
+    const cRockLitNight = new THREE.Color(0x1b333b);
+    const cFogLowDayTint = new THREE.Color(0x698587);
+    const cRimGlowDay = new THREE.Color(0x164448);
+    const cRimGlowNight = new THREE.Color(0x144b52);
+    const cWorkA = new THREE.Color();
+    const cWorkB = new THREE.Color();
+    const cFogLow = new THREE.Color();
+    const cFogHigh = new THREE.Color();
+
+    function update(nowElapsed, nightFactor, fogColorSpace) {
+      // Hide when deep inside the enclosed Glow Mat Belt cavern (zero draw cost underground)
+      const visible = player.z > -110;
+      group.visible = visible;
+      if (!visible) return;
+
+      sharedUniforms.uTime.value = nowElapsed;
+      sharedUniforms.uNight.value = nightFactor;
+      glowUniforms.uPixelScale.value = Math.max(180, lastViewH * lastViewDpr * 0.65);
+
+      // Follow live shared sky + plaza/belt fog parameters across dawn / noon / dusk / night
+      const skyLit = sky && sky.lighting ? sky.lighting : null;
+      if (skyLit) {
+        sharedUniforms.uLightDir.value.copy(skyLit.keyDir);
+        if (sharedUniforms.uLightDir.value.y < 0.22) {
+          sharedUniforms.uLightDir.value.y = 0.22;
+          sharedUniforms.uLightDir.value.normalize();
+        }
+      }
+
+      // Upper horizon haze tracks live sky.lighting.fogColor blended with plazaFogLiveCol
+      cFogHigh.copy(plazaFogLiveCol);
+      if (skyLit) {
+        cFogHigh.lerp(skyLit.fogColor, 0.58);
+      }
+
+      // Lower basin haze blends plaza fog with cooler humid pit-floor tint & beltFogCol
+      cWorkA.copy(plazaFogLiveCol).lerp(cFogLowDayTint, 0.45);
+      cWorkB.copy(plazaFogLiveCol).lerp(beltFogCol, 0.55);
+      cFogLow.copy(cWorkA).lerp(cWorkB, nightFactor);
+      if (skyLit) {
+        cFogLow.lerp(skyLit.fogColor, 0.22);
+      }
+
+      // Rock shadow & lit faces respond smoothly to day/night & live sky hemisphere color
+      cWorkA.copy(cRockDarkDay).lerp(cRockDarkNight, nightFactor);
+      cWorkB.copy(cRockLitDay).lerp(cRockLitNight, nightFactor);
+      if (skyLit) {
+        cWorkB.lerp(skyLit.hemiSky, lerp(0.24, 0.16, nightFactor));
+      }
+      cWorkA.getRGB(sharedUniforms.uRockDark.value, fogColorSpace);
+      cWorkB.getRGB(sharedUniforms.uRockLit.value, fogColorSpace);
+
+      cFogLow.getRGB(sharedUniforms.uFogLow.value, fogColorSpace);
+      cFogHigh.getRGB(sharedUniforms.uFogHigh.value, fogColorSpace);
+
+      cWorkA.copy(cRimGlowDay).lerp(cRimGlowNight, nightFactor);
+      cWorkA.multiplyScalar(lerp(0.28, 0.95, nightFactor));
+      cWorkA.getRGB(sharedUniforms.uRimGlow.value, fogColorSpace);
+
+      basinFloorSkirtMat.color.copy(cFogLow);
+      glowUniforms.uGlowStrength.value = lerp(0.50, 0.86, nightFactor);
+    }
+
+    return { group, update };
+  })();
+
   // Drifting bioluminescent spore motes across the 3 ecological depth bands (increasing density & cooler hue shift)
   const sporeTex = softRadialTexture('rgba(110, 255, 228, 0.95)', 'rgba(60, 220, 200, 0)');
   const sporeCount = 1920; // 420 near (3.2/m) + 640 mid (4.7/m) + 860 deep (6.9/m) in 1 draw call
@@ -3623,7 +4933,7 @@ export async function startWorld() {
 
   // ─── Shared BGM + Browser Autoplay Handling + Gate SFX ───────────────────
   let audioActivated = false;
-  let soundOn = true;
+  let soundOn = !loadAudioMuted();
   let fallbackActive = false;
   let ac = null, sfxMaster = null, fallbackGain = null, fallbackFilter = null, fallbackOsc = null;
   let steamLoopSrc = null, steamLoopFilter = null, steamLoopGain = null;
@@ -3650,6 +4960,7 @@ export async function startWorld() {
       updateBgmHud();
     },
   });
+  bgm.setMuted(!soundOn);
 
   function ensureWebAudio() {
     if (ac) {
@@ -3677,6 +4988,8 @@ export async function startWorld() {
     sceneSfxDuckUntil = Math.max(sceneSfxDuckUntil, performance.now() + ms);
   });
 
+  let syncGoalSummary = () => {};
+
   function setQuestFlag(id, value = true) {
     const before = hasQuestFlag(id);
     const ok = setQuestFlagBase(id, value);
@@ -3684,6 +4997,7 @@ export async function startWorld() {
     if (ok && after && !before) {
       sfx.play('questFlag');
     }
+    if (ok) syncGoalSummary();
     return ok;
   }
 
@@ -3814,13 +5128,13 @@ export async function startWorld() {
 
   function updateBgmHud() {
     const label = currentBgmTrack === 'plains' ? '外環（plains）' : '無菌圈（town）';
-    if (!audioActivated) {
-      $('hud-bgm').textContent = '待點擊啟動';
-      setButtonLabel('btn-sound', '🔈', '聲音：點擊啟動', '啟動');
-      $('btn-sound').classList.remove('on');
-    } else if (!soundOn) {
+    if (!soundOn) {
       $('hud-bgm').textContent = '已靜音';
       setButtonLabel('btn-sound', '🔇', '聲音：靜音', '靜音');
+      $('btn-sound').classList.remove('on');
+    } else if (!audioActivated) {
+      $('hud-bgm').textContent = '待點擊啟動';
+      setButtonLabel('btn-sound', '🔈', '聲音：點擊啟動', '啟動');
       $('btn-sound').classList.remove('on');
     } else {
       $('hud-bgm').textContent = fallbackActive ? `${label}·合成備援` : label;
@@ -3832,14 +5146,24 @@ export async function startWorld() {
   function activateAudioOnGesture() {
     if (audioActivated) return;
     audioActivated = true;
+    soundOn = true;
+    saveAudioMuted(false);
     $('audio-banner').classList.add('hidden');
     document.body.classList.add('audio-activated');
     ensureWebAudio();
     ensureSteamLoop();
+    if (sfxMaster) sfxMaster.gain.value = 0.85;
+    bgm.setMuted(false);
     bgm.unlock();
     bgm.play(currentBgmTrack, { fadeInMs: 2200 });
     updateBgmHud();
   }
+
+  if (!soundOn) {
+    $('audio-banner').classList.add('hidden');
+    document.body.classList.add('audio-activated');
+  }
+  updateBgmHud();
 
   function updateSceneAudioMix(gateSteamDepth, outerMix) {
     const nowMs = performance.now();
@@ -3985,8 +5309,15 @@ export async function startWorld() {
       }
       return;
     }
+    if (e.code === 'KeyR' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      if (!isCameraControlBlocked()) {
+        e.preventDefault();
+        recenterCamera();
+        return;
+      }
+    }
     if (e.code === 'KeyE' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
-      if (isTeleportTransitionActive() || (saoUi && saoUi.isMenuOpen())) return;
+      if (isTeleportTransitionActive() || (saoUi && (saoUi.isMenuOpen() || saoUi.isIntroActive()))) return;
       if (dialogueOpen) {
         e.preventDefault();
         advanceDialogue();
@@ -4011,6 +5342,9 @@ export async function startWorld() {
         }
         return;
       }
+      e.preventDefault();
+      showNoInteractTargetHint();
+      return;
     }
     if (culture.panelOpen || dialogueOpen || (saoUi && saoUi.isMenuOpen()) || isTeleportTransitionActive()) return;
     keys.add(e.code);
@@ -4029,12 +5363,36 @@ export async function startWorld() {
   let lookPointer = null;
   let stickOrigin = null;
   const pointerPos = {};
+  const DOUBLE_TAP_MAX_MS = 340;
+  const DOUBLE_TAP_MAX_DIST_PX = 44;
+  const TAP_MAX_DURATION_MS = 280;
+  const TAP_MAX_MOVE_PX = 18;
+  let cameraRecenterActive = false;
+  let lookTapStart = null;
+  let lastLookTap = null;
+
+  function isCameraControlBlocked() {
+    return (
+      culture.panelOpen ||
+      dialogueOpen ||
+      (saoUi && (saoUi.isMenuOpen() || saoUi.isIntroActive())) ||
+      isTeleportTransitionActive()
+    );
+  }
+
+  function recenterCamera() {
+    if (isCameraControlBlocked()) return false;
+    cameraRecenterActive = true;
+    return true;
+  }
 
   function resetTouchControls() {
     movePointer = null;
     lookPointer = null;
     stickOrigin = null;
     stickMove = { x: 0, y: 0 };
+    lookTapStart = null;
+    lastLookTap = null;
     stickEl.style.display = 'none';
     knobEl.style.transform = '';
     for (const k of Object.keys(pointerPos)) delete pointerPos[k];
@@ -4042,7 +5400,6 @@ export async function startWorld() {
 
   canvas.addEventListener('pointerdown', (e) => {
     if (culture.panelOpen || dialogueOpen || (saoUi && saoUi.isMenuOpen()) || isTeleportTransitionActive()) return;
-    activateAudioOnGesture();
     const isTouch = e.pointerType === 'touch';
     if (isTouch && e.clientX < (canvas.clientWidth || window.innerWidth) * 0.5 && movePointer === null) {
       movePointer = e.pointerId;
@@ -4052,6 +5409,9 @@ export async function startWorld() {
       stickEl.style.top = `${e.clientY - 58}px`;
     } else if (lookPointer === null) {
       lookPointer = e.pointerId;
+      lookTapStart = isTouch
+        ? { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), moved: 0 }
+        : null;
     }
     pointerPos[e.pointerId] = { x: e.clientX, y: e.clientY };
     try { canvas.setPointerCapture(e.pointerId); } catch {}
@@ -4066,6 +5426,14 @@ export async function startWorld() {
       stickMove = { x: dx / 48, y: dy / 48 };
       knobEl.style.transform = `translate(${dx}px, ${dy}px)`;
     } else if (e.pointerId === lookPointer) {
+      const moveDx = e.clientX - prev.x;
+      const moveDy = e.clientY - prev.y;
+      if (lookTapStart && lookTapStart.id === e.pointerId) {
+        lookTapStart.moved += Math.hypot(moveDx, moveDy);
+      }
+      if (moveDx !== 0 || moveDy !== 0) {
+        cameraRecenterActive = false;
+      }
       player.yaw -= (e.clientX - prev.x) * 0.0042;
       player.pitch = clamp(player.pitch - (e.clientY - prev.y) * 0.0032, -1.05, 1.15);
     }
@@ -4079,11 +5447,43 @@ export async function startWorld() {
       stickEl.style.display = 'none';
       knobEl.style.transform = '';
     }
-    if (e.pointerId === lookPointer) lookPointer = null;
+    if (e.pointerId === lookPointer) {
+      if (e.type === 'pointerup' && lookTapStart && lookTapStart.id === e.pointerId) {
+        const now = performance.now();
+        const dtTap = now - lookTapStart.t;
+        const totalMove = Math.max(
+          lookTapStart.moved,
+          Math.hypot(e.clientX - lookTapStart.x, e.clientY - lookTapStart.y)
+        );
+        if (dtTap <= TAP_MAX_DURATION_MS && totalMove <= TAP_MAX_MOVE_PX) {
+          if (
+            lastLookTap &&
+            now - lastLookTap.t <= DOUBLE_TAP_MAX_MS &&
+            Math.hypot(e.clientX - lastLookTap.x, e.clientY - lastLookTap.y) <= DOUBLE_TAP_MAX_DIST_PX
+          ) {
+            lastLookTap = null;
+            recenterCamera();
+          } else {
+            lastLookTap = { x: e.clientX, y: e.clientY, t: now };
+          }
+        } else {
+          lastLookTap = null;
+        }
+      } else if (e.type !== 'pointerup') {
+        lastLookTap = null;
+      }
+      lookTapStart = null;
+      lookPointer = null;
+    }
     delete pointerPos[e.pointerId];
   };
   canvas.addEventListener('pointerup', endPointer);
   canvas.addEventListener('pointercancel', endPointer);
+  canvas.addEventListener('dblclick', (e) => {
+    if (isCameraControlBlocked()) return;
+    e.preventDefault();
+    recenterCamera();
+  });
 
   function resolveCollisions(nx, nz, prevX, prevZ) {
     const pr = 0.55;
@@ -4153,6 +5553,51 @@ export async function startWorld() {
   // ─── HUD & Buttons ───────────────────────────────────────────────────────
   const hudEl = $('hud');
   const hudToggle = $('hud-toggle');
+  const hudGoalSummaryEl = $('hud-goal-summary');
+  const portraitGuideCard = $('portrait-guide-card');
+  const portraitGuideGoalEl = $('portrait-guide-goal');
+  const portraitGuideCloseBtn = $('portrait-guide-close');
+  const portraitGuideOkBtn = $('portrait-guide-ok');
+
+  syncGoalSummary = () => {
+    if (!hudGoalSummaryEl && !portraitGuideGoalEl) return;
+    const bossSnap = loadBossState(3);
+    const inhibitorCount = Math.max(0, inventory.get(INHIBITOR_ITEM_NAME) || 0);
+    const rewardGranted = Boolean(bossSnap.rewardGranted || (inventory.get(BUCKLER_ITEM_NAME) || 0) > 0);
+    const questProgress = deriveQuestProgress({
+      inventory,
+      collectedStrains,
+      boss: { ...bossSnap, maxHp: 3 },
+    });
+    const goalText = getCurrentGoalSummary(questProgress, {
+      page: 'overworld',
+      inhibitorCount,
+      bossState: bossSnap.state,
+      bossHp: bossSnap.hp,
+      bossMaxHp: 3,
+      rewardGranted,
+    });
+    if (hudGoalSummaryEl) hudGoalSummaryEl.textContent = goalText;
+    if (portraitGuideGoalEl) portraitGuideGoalEl.textContent = goalText;
+  };
+  syncGoalSummary();
+
+  if (portraitGuideCard) {
+    const dismissPortraitGuide = (e) => {
+      if (e) e.stopPropagation();
+      portraitGuideCard.hidden = true;
+      savePortraitGuideDismissed(true);
+      sfx.play('uiClose');
+    };
+    portraitGuideCard.addEventListener('pointerdown', (e) => e.stopPropagation());
+    portraitGuideCard.addEventListener('click', (e) => e.stopPropagation());
+    if (portraitGuideCloseBtn) portraitGuideCloseBtn.addEventListener('click', dismissPortraitGuide);
+    if (portraitGuideOkBtn) portraitGuideOkBtn.addEventListener('click', dismissPortraitGuide);
+    if (!loadPortraitGuideDismissed()) {
+      portraitGuideCard.hidden = false;
+    }
+  }
+
   if (hudEl && hudToggle) {
     const setHudExpanded = (expanded) => {
       hudEl.classList.toggle('expanded', expanded);
@@ -4160,6 +5605,7 @@ export async function startWorld() {
       hudToggle.setAttribute('aria-label', expanded ? '收合環境詳細資訊' : '展開環境詳細資訊');
       const ico = hudToggle.querySelector('.hud-toggle-icon');
       if (ico) ico.textContent = expanded ? '▴' : '▾';
+      if (expanded) syncGoalSummary();
     };
     hudToggle.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -4177,6 +5623,16 @@ export async function startWorld() {
     hintTimer = setTimeout(() => h.classList.remove('on'), ms);
   }
 
+  const NO_INTERACT_HINT_COOLDOWN_MS = 1500;
+  let lastNoInteractHintAt = -Infinity;
+  function showNoInteractTargetHint() {
+    const now = performance.now();
+    if (now - lastNoInteractHintAt < NO_INTERACT_HINT_COOLDOWN_MS) return false;
+    lastNoInteractHintAt = now;
+    showHint('附近沒有可互動的物件', 1500);
+    return true;
+  }
+
   $('audio-banner').addEventListener('click', () => {
     activateAudioOnGesture();
     showHint('已啟動共用 BGM 與環境聲景。往北穿過熏蒸門可體驗感官與曲目切換。', 4000);
@@ -4188,6 +5644,7 @@ export async function startWorld() {
       return;
     }
     soundOn = !soundOn;
+    saveAudioMuted(!soundOn);
     if (!soundOn) {
       fumigationSfxUntil = 0;
       sceneSfxDuckUntil = 0;
@@ -4230,6 +5687,7 @@ export async function startWorld() {
     if (culture.panelOpen) closeCulturePanel();
     keys.clear();
     resetTouchControls();
+    cameraRecenterActive = false;
     Object.assign(player, SPAWN);
     footstepDist = 0;
     smoothLookNorth = computeLookNorth();
@@ -4286,11 +5744,10 @@ export async function startWorld() {
     if (isTeleportTransitionActive() || teleportCooldown > 0) return false;
     if (!isNearTeleportCircle()) return false;
     if (saoUi && saoUi.isMenuOpen()) saoUi.closeMenu(true);
-    activateAudioOnGesture();
     keys.clear();
     resetTouchControls();
     sfx.play('teleportCharge');
-    playTeleportSfx(ensureWebAudio(), sfxMaster, soundOn, audioActivated, 'out');
+    if (audioActivated && soundOn) playTeleportSfx(ensureWebAudio(), sfxMaster, soundOn, audioActivated, 'out');
     syncTeleportUi(true);
     return startOutgoingTeleport({
       targetUrl: './labyrinth.html',
@@ -4355,7 +5812,6 @@ export async function startWorld() {
   function handleGatherInteract() {
     const near = getNearGatherable();
     if (!near || near.collected) return false;
-    activateAudioOnGesture();
     near.collected = true;
     collectedStrains.add(near.id);
     saveCollectedStrains(collectedStrains);
@@ -4388,7 +5844,6 @@ export async function startWorld() {
   if (gatherInteractBtn) {
     gatherInteractBtn.addEventListener('click', (e) => {
       e.stopPropagation();
-      activateAudioOnGesture();
       handleGatherInteract();
     });
   }
@@ -4440,6 +5895,7 @@ export async function startWorld() {
       hudInvSummaryEl.textContent = parts.join('・');
       hudInvSummaryEl.classList.remove('empty');
     }
+    syncGoalSummary();
   }
 
   function clearPanelRefs() {
@@ -5044,7 +6500,6 @@ export async function startWorld() {
     if (!npc || !builder || !npcDialogEl) return false;
     if (saoUi && saoUi.isMenuOpen()) saoUi.closeMenu(true);
     if (culture.panelOpen) closeCulturePanel();
-    activateAudioOnGesture();
     keys.clear();
     resetTouchControls();
     markNpcState(npcId, { talked: true });
@@ -5493,6 +6948,19 @@ export async function startWorld() {
     overworldTeleportCircle.update(dt, elapsed, distToTp, isTeleportTransitionActive());
     syncTeleportUi(false);
 
+    if (cameraRecenterActive) {
+      if (isCameraControlBlocked()) {
+        cameraRecenterActive = false;
+      } else {
+        const recenterRate = 1 - Math.exp(-dt * 18);
+        player.pitch = lerp(player.pitch, 0, recenterRate);
+        if (Math.abs(player.pitch) < 0.002) {
+          player.pitch = 0;
+          cameraRecenterActive = false;
+        }
+      }
+    }
+
     const bobAmp = zoneKey === 'belt' ? 0.045 : 0.028;
     const bob = mag > 0.05 ? Math.sin(elapsed * (zoneKey === 'belt' ? 7.5 : 9.2)) * bobAmp : 0;
     const floorY = floorHeightAt(player.x, player.z);
@@ -5544,6 +7012,7 @@ export async function startWorld() {
     scene.fog.color.copy(plazaFogLiveCol);
     scene.fog.density = SPEC.zones.plaza.fogDensity;
     scene.background.copy(plazaFogLiveCol);
+    basinHorizon.update(elapsed, nightFactor, fogColorSpace);
 
     camera.getWorldDirection(tmpVec);
     const targetLookNorth = smooth(-0.45, 0.45, -tmpVec.z);
@@ -5723,6 +7192,7 @@ export async function startWorld() {
     page: 'overworld',
     player,
     setPlayer: (x, z, yaw = 0, pitch = 0.04) => {
+      cameraRecenterActive = false;
       Object.assign(player, { x, z, yaw, pitch });
       footstepDist = 0;
       smoothLookNorth = computeLookNorth();

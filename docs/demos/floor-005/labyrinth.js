@@ -12,11 +12,16 @@ import {
   saveCollectedStrains,
   loadBossState,
   saveBossState,
+  loadAudioMuted,
+  saveAudioMuted,
+  loadPortraitGuideDismissed,
+  savePortraitGuideDismissed,
   consumeSpawnFlag,
   setQuestFlag as setQuestFlagBase,
   hasQuestFlag,
   deriveQuestProgress,
   getQuestStages,
+  getCurrentGoalSummary,
   INHIBITOR_ITEM_NAME,
   WILD_STRAIN_ITEM_NAME,
   BUCKLER_ITEM_NAME,
@@ -2750,7 +2755,7 @@ export async function startLabyrinth() {
 
   // ─── Shared BGM + Browser Autoplay Handling + Labyrinth/Boss SFX ─────────
   let audioActivated = false;
-  let soundOn = true;
+  let soundOn = !loadAudioMuted();
   let fallbackActive = false;
   let ac = null, sfxMaster = null, fallbackGain = null, fallbackFilter = null, fallbackOsc = null;
   let currentBgmTrack = 'plains';
@@ -2775,6 +2780,7 @@ export async function startLabyrinth() {
       updateBgmHud();
     },
   });
+  bgm.setMuted(!soundOn);
 
   function ensureWebAudio() {
     if (ac) {
@@ -2802,6 +2808,8 @@ export async function startLabyrinth() {
     sceneSfxDuckUntil = Math.max(sceneSfxDuckUntil, performance.now() + ms);
   });
 
+  let syncGoalSummary = () => {};
+
   function setQuestFlag(id, value = true) {
     const before = hasQuestFlag(id);
     const ok = setQuestFlagBase(id, value);
@@ -2809,6 +2817,7 @@ export async function startLabyrinth() {
     if (ok && after && !before) {
       sfx.play('questFlag');
     }
+    if (ok) syncGoalSummary();
     return ok;
   }
 
@@ -2909,13 +2918,13 @@ export async function startLabyrinth() {
 
   function updateBgmHud() {
     const label = currentBgmTrack === 'boss' ? '菌母遭遇（boss）' : '迷宮（plains）';
-    if (!audioActivated) {
-      $('hud-bgm').textContent = '待點擊啟動';
-      setButtonLabel('btn-sound', '🔈', '聲音：點擊啟動', '啟動');
-      $('btn-sound').classList.remove('on');
-    } else if (!soundOn) {
+    if (!soundOn) {
       $('hud-bgm').textContent = '已靜音';
       setButtonLabel('btn-sound', '🔇', '聲音：靜音', '靜音');
+      $('btn-sound').classList.remove('on');
+    } else if (!audioActivated) {
+      $('hud-bgm').textContent = '待點擊啟動';
+      setButtonLabel('btn-sound', '🔈', '聲音：點擊啟動', '啟動');
       $('btn-sound').classList.remove('on');
     } else {
       $('hud-bgm').textContent = fallbackActive ? `${label}·合成備援` : label;
@@ -2927,13 +2936,23 @@ export async function startLabyrinth() {
   function activateAudioOnGesture() {
     if (audioActivated) return;
     audioActivated = true;
+    soundOn = true;
+    saveAudioMuted(false);
     $('audio-banner').classList.add('hidden');
     document.body.classList.add('audio-activated');
     ensureWebAudio();
+    if (sfxMaster) sfxMaster.gain.value = 0.85;
+    bgm.setMuted(false);
     bgm.unlock();
     bgm.play(currentBgmTrack, { fadeInMs: 2200 });
     updateBgmHud();
   }
+
+  if (!soundOn) {
+    $('audio-banner').classList.add('hidden');
+    document.body.classList.add('audio-activated');
+  }
+  updateBgmHud();
 
   function updateSceneAudioMix() {
     const nowMs = performance.now();
@@ -2988,8 +3007,15 @@ export async function startLabyrinth() {
         return;
       }
     }
+    if (e.code === 'KeyR' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      if (!isCameraControlBlocked()) {
+        e.preventDefault();
+        recenterCamera();
+        return;
+      }
+    }
     if (e.code === 'KeyE' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
-      if (isTeleportTransitionActive() || (saoUi && saoUi.isMenuOpen())) return;
+      if (isTeleportTransitionActive() || (saoUi && (saoUi.isMenuOpen() || saoUi.isIntroActive()))) return;
       if (isNearBossWall()) {
         e.preventDefault();
         handleBossInteract();
@@ -3005,6 +3031,9 @@ export async function startLabyrinth() {
         handleMazeInteract();
         return;
       }
+      e.preventDefault();
+      showNoInteractTargetHint();
+      return;
     }
     if (isTeleportTransitionActive() || (saoUi && saoUi.isMenuOpen())) return;
     keys.add(e.code);
@@ -3023,12 +3052,34 @@ export async function startLabyrinth() {
   let lookPointer = null;
   let stickOrigin = null;
   const pointerPos = {};
+  const DOUBLE_TAP_MAX_MS = 340;
+  const DOUBLE_TAP_MAX_DIST_PX = 44;
+  const TAP_MAX_DURATION_MS = 280;
+  const TAP_MAX_MOVE_PX = 18;
+  let cameraRecenterActive = false;
+  let lookTapStart = null;
+  let lastLookTap = null;
+
+  function isCameraControlBlocked() {
+    return (
+      isTeleportTransitionActive() ||
+      (saoUi && (saoUi.isMenuOpen() || saoUi.isIntroActive()))
+    );
+  }
+
+  function recenterCamera() {
+    if (isCameraControlBlocked()) return false;
+    cameraRecenterActive = true;
+    return true;
+  }
 
   function resetTouchControls() {
     movePointer = null;
     lookPointer = null;
     stickOrigin = null;
     stickMove = { x: 0, y: 0 };
+    lookTapStart = null;
+    lastLookTap = null;
     stickEl.style.display = 'none';
     knobEl.style.transform = '';
     for (const k of Object.keys(pointerPos)) delete pointerPos[k];
@@ -3036,7 +3087,6 @@ export async function startLabyrinth() {
 
   canvas.addEventListener('pointerdown', (e) => {
     if (isTeleportTransitionActive() || (saoUi && saoUi.isMenuOpen())) return;
-    activateAudioOnGesture();
     const isTouch = e.pointerType === 'touch';
     if (isTouch && e.clientX < (canvas.clientWidth || window.innerWidth) * 0.5 && movePointer === null) {
       movePointer = e.pointerId;
@@ -3046,6 +3096,9 @@ export async function startLabyrinth() {
       stickEl.style.top = `${e.clientY - 58}px`;
     } else if (lookPointer === null) {
       lookPointer = e.pointerId;
+      lookTapStart = isTouch
+        ? { id: e.pointerId, x: e.clientX, y: e.clientY, t: performance.now(), moved: 0 }
+        : null;
     }
     pointerPos[e.pointerId] = { x: e.clientX, y: e.clientY };
     try { canvas.setPointerCapture(e.pointerId); } catch {}
@@ -3060,6 +3113,14 @@ export async function startLabyrinth() {
       stickMove = { x: dx / 48, y: dy / 48 };
       knobEl.style.transform = `translate(${dx}px, ${dy}px)`;
     } else if (e.pointerId === lookPointer) {
+      const moveDx = e.clientX - prev.x;
+      const moveDy = e.clientY - prev.y;
+      if (lookTapStart && lookTapStart.id === e.pointerId) {
+        lookTapStart.moved += Math.hypot(moveDx, moveDy);
+      }
+      if (moveDx !== 0 || moveDy !== 0) {
+        cameraRecenterActive = false;
+      }
       player.yaw -= (e.clientX - prev.x) * 0.0042;
       player.pitch = clamp(player.pitch - (e.clientY - prev.y) * 0.0032, -1.05, 1.15);
     }
@@ -3073,11 +3134,43 @@ export async function startLabyrinth() {
       stickEl.style.display = 'none';
       knobEl.style.transform = '';
     }
-    if (e.pointerId === lookPointer) lookPointer = null;
+    if (e.pointerId === lookPointer) {
+      if (e.type === 'pointerup' && lookTapStart && lookTapStart.id === e.pointerId) {
+        const now = performance.now();
+        const dtTap = now - lookTapStart.t;
+        const totalMove = Math.max(
+          lookTapStart.moved,
+          Math.hypot(e.clientX - lookTapStart.x, e.clientY - lookTapStart.y)
+        );
+        if (dtTap <= TAP_MAX_DURATION_MS && totalMove <= TAP_MAX_MOVE_PX) {
+          if (
+            lastLookTap &&
+            now - lastLookTap.t <= DOUBLE_TAP_MAX_MS &&
+            Math.hypot(e.clientX - lastLookTap.x, e.clientY - lastLookTap.y) <= DOUBLE_TAP_MAX_DIST_PX
+          ) {
+            lastLookTap = null;
+            recenterCamera();
+          } else {
+            lastLookTap = { x: e.clientX, y: e.clientY, t: now };
+          }
+        } else {
+          lastLookTap = null;
+        }
+      } else if (e.type !== 'pointerup') {
+        lastLookTap = null;
+      }
+      lookTapStart = null;
+      lookPointer = null;
+    }
     delete pointerPos[e.pointerId];
   };
   canvas.addEventListener('pointerup', endPointer);
   canvas.addEventListener('pointercancel', endPointer);
+  canvas.addEventListener('dblclick', (e) => {
+    if (isCameraControlBlocked()) return;
+    e.preventDefault();
+    recenterCamera();
+  });
 
   function resolveCollisions(nx, nz, prevX, prevZ) {
     const pr = 0.55;
@@ -3175,6 +3268,50 @@ export async function startLabyrinth() {
   // ─── HUD & Buttons ───────────────────────────────────────────────────────
   const hudEl = $('hud');
   const hudToggle = $('hud-toggle');
+  const hudGoalSummaryEl = $('hud-goal-summary');
+  const portraitGuideCard = $('portrait-guide-card');
+  const portraitGuideGoalEl = $('portrait-guide-goal');
+  const portraitGuideCloseBtn = $('portrait-guide-close');
+  const portraitGuideOkBtn = $('portrait-guide-ok');
+
+  syncGoalSummary = () => {
+    if (!hudGoalSummaryEl && !portraitGuideGoalEl) return;
+    const inhibitorCount = Math.max(0, inventory.get(INHIBITOR_ITEM_NAME) || 0);
+    const rewardGranted = Boolean(boss.rewardGranted || (inventory.get(BUCKLER_ITEM_NAME) || 0) > 0);
+    const questProgress = deriveQuestProgress({
+      inventory,
+      collectedStrains,
+      boss: { state: boss.state, hp: boss.hp, maxHp: boss.maxHp, rewardGranted: boss.rewardGranted },
+    });
+    const goalText = getCurrentGoalSummary(questProgress, {
+      page: 'labyrinth',
+      inhibitorCount,
+      bossState: boss.state,
+      bossHp: boss.hp,
+      bossMaxHp: boss.maxHp,
+      rewardGranted,
+    });
+    if (hudGoalSummaryEl) hudGoalSummaryEl.textContent = goalText;
+    if (portraitGuideGoalEl) portraitGuideGoalEl.textContent = goalText;
+  };
+  syncGoalSummary();
+
+  if (portraitGuideCard) {
+    const dismissPortraitGuide = (e) => {
+      if (e) e.stopPropagation();
+      portraitGuideCard.hidden = true;
+      savePortraitGuideDismissed(true);
+      sfx.play('uiClose');
+    };
+    portraitGuideCard.addEventListener('pointerdown', (e) => e.stopPropagation());
+    portraitGuideCard.addEventListener('click', (e) => e.stopPropagation());
+    if (portraitGuideCloseBtn) portraitGuideCloseBtn.addEventListener('click', dismissPortraitGuide);
+    if (portraitGuideOkBtn) portraitGuideOkBtn.addEventListener('click', dismissPortraitGuide);
+    if (!loadPortraitGuideDismissed()) {
+      portraitGuideCard.hidden = false;
+    }
+  }
+
   if (hudEl && hudToggle) {
     const setHudExpanded = (expanded) => {
       hudEl.classList.toggle('expanded', expanded);
@@ -3182,6 +3319,7 @@ export async function startLabyrinth() {
       hudToggle.setAttribute('aria-label', expanded ? '收合環境詳細資訊' : '展開環境詳細資訊');
       const ico = hudToggle.querySelector('.hud-toggle-icon');
       if (ico) ico.textContent = expanded ? '▴' : '▾';
+      if (expanded) syncGoalSummary();
     };
     hudToggle.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -3204,6 +3342,7 @@ export async function startLabyrinth() {
       hudInvSummaryEl.textContent = parts.join('・');
       hudInvSummaryEl.classList.remove('empty');
     }
+    syncGoalSummary();
   }
   renderInventoryHud();
 
@@ -3214,6 +3353,16 @@ export async function startLabyrinth() {
     h.classList.add('on');
     clearTimeout(hintTimer);
     hintTimer = setTimeout(() => h.classList.remove('on'), ms);
+  }
+
+  const NO_INTERACT_HINT_COOLDOWN_MS = 1500;
+  let lastNoInteractHintAt = -Infinity;
+  function showNoInteractTargetHint() {
+    const now = performance.now();
+    if (now - lastNoInteractHintAt < NO_INTERACT_HINT_COOLDOWN_MS) return false;
+    lastNoInteractHintAt = now;
+    showHint('附近沒有可互動的物件', 1500);
+    return true;
   }
 
   $('audio-banner').addEventListener('click', () => {
@@ -3227,6 +3376,7 @@ export async function startLabyrinth() {
       return;
     }
     soundOn = !soundOn;
+    saveAudioMuted(!soundOn);
     if (!soundOn) {
       bossSfxUntil = 0;
       sceneSfxDuckUntil = 0;
@@ -3241,6 +3391,7 @@ export async function startLabyrinth() {
     if (saoUi && saoUi.isMenuOpen()) saoUi.closeMenu(true);
     keys.clear();
     resetTouchControls();
+    cameraRecenterActive = false;
     Object.assign(player, SPAWN);
     footstepDist = 0;
     lastZoneKey = 'maze';
@@ -3293,11 +3444,10 @@ export async function startLabyrinth() {
     if (isTeleportTransitionActive() || teleportCooldown > 0) return false;
     if (!isNearReturnTeleportCircle()) return false;
     if (saoUi && saoUi.isMenuOpen()) saoUi.closeMenu(true);
-    activateAudioOnGesture();
     keys.clear();
     resetTouchControls();
     sfx.play('teleportCharge');
-    playTeleportSfx(ensureWebAudio(), sfxMaster, soundOn, audioActivated, 'out');
+    if (audioActivated && soundOn) playTeleportSfx(ensureWebAudio(), sfxMaster, soundOn, audioActivated, 'out');
     syncTeleportUi(true);
     return startOutgoingTeleport({
       targetUrl: './index.html',
@@ -3458,7 +3608,6 @@ export async function startLabyrinth() {
   function handleMazeInteract() {
     const near = getNearMazeInteractable();
     if (!near) return false;
-    activateAudioOnGesture();
     if (near.type === 'alcove_shield' && boss.state === 'done' && !boss.rewardGranted) {
       boss.rewardGranted = true;
       saveBossState(boss);
@@ -3484,7 +3633,7 @@ export async function startLabyrinth() {
       resetTouchControls();
       playMazeChime('relic');
       sfx.play('teleportCharge');
-      playTeleportSfx(ensureWebAudio(), sfxMaster, soundOn, audioActivated, 'out');
+      if (audioActivated && soundOn) playTeleportSfx(ensureWebAudio(), sfxMaster, soundOn, audioActivated, 'out');
       syncMazeInteractUi(true);
       return startOutgoingTeleport({
         targetUrl: './index.html',
@@ -3615,7 +3764,6 @@ export async function startLabyrinth() {
   if (mazeInteractBtn) {
     mazeInteractBtn.addEventListener('click', (e) => {
       e.stopPropagation();
-      activateAudioOnGesture();
       handleMazeInteract();
     });
   }
@@ -3763,6 +3911,7 @@ export async function startLabyrinth() {
 
     boss.hp = Math.max(0, boss.hp - 1);
     saveBossState(boss);
+    syncGoalSummary();
     boss.hitFlash = 1.0;
     const impactX = clamp(player.x, BOSS_CENTER_X - BOSS_WALL_HALF_W + 1.5, BOSS_CENTER_X + BOSS_WALL_HALF_W - 1.5);
     triggerInhibitorBurst(impactX, bossWallFrontZ(impactX));
@@ -3787,7 +3936,6 @@ export async function startLabyrinth() {
   if (bossInteractBtn) {
     bossInteractBtn.addEventListener('click', (e) => {
       e.stopPropagation();
-      activateAudioOnGesture();
       handleBossInteract();
     });
   }
@@ -4181,6 +4329,19 @@ export async function startLabyrinth() {
     returnTeleportCircle.update(dt, elapsed, distToReturnTp, isTeleportTransitionActive());
     syncTeleportUi(false);
 
+    if (cameraRecenterActive) {
+      if (isCameraControlBlocked()) {
+        cameraRecenterActive = false;
+      } else {
+        const recenterRate = 1 - Math.exp(-dt * 18);
+        player.pitch = lerp(player.pitch, 0, recenterRate);
+        if (Math.abs(player.pitch) < 0.002) {
+          player.pitch = 0;
+          cameraRecenterActive = false;
+        }
+      }
+    }
+
     const bob = mag > 0.05 ? Math.sin(elapsed * 9.2) * 0.028 : 0;
     const floorY = floorHeightAt(player.x, player.z);
     camera.position.set(player.x, floorY + SPEC.eyeHeight + bob, player.z);
@@ -4259,6 +4420,7 @@ export async function startLabyrinth() {
     page: 'labyrinth',
     player,
     setPlayer: (x, z, yaw = 0, pitch = 0.02) => {
+      cameraRecenterActive = false;
       Object.assign(player, { x, z, yaw, pitch });
       footstepDist = 0;
       lastZoneKey = zoneAt(x, z);

@@ -44,6 +44,21 @@
     display: block; touch-action: none; cursor: grab;
   }
   canvas#world:active { cursor: grabbing; }
+  #center-reticle {
+    position: fixed;
+    left: 50%;
+    top: 50%;
+    width: 7px;
+    height: 7px;
+    transform: translate(-50%, -50%) rotate(45deg);
+    border: 1px solid rgba(154, 240, 232, 0.62);
+    background: rgba(92, 232, 207, 0.16);
+    box-shadow: 0 0 0 1px rgba(8, 18, 22, 0.32), 0 0 6px rgba(92, 232, 207, 0.28);
+    opacity: 0.44;
+    pointer-events: none;
+    user-select: none;
+    z-index: 6;
+  }
   .panel {
     position: fixed; background: var(--panel); border: 1px solid var(--line);
     backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
@@ -52,7 +67,7 @@
   #hud {
     left: max(12px, env(safe-area-inset-left));
     top: max(12px, env(safe-area-inset-top));
-    padding: 10px 14px; min-width: 228px; font-size: 13px; line-height: 1.55;
+    padding: 10px 14px; min-width: 228px; max-width: 296px; font-size: 13px; line-height: 1.55;
     pointer-events: none; z-index: 16;
   }
   #hud .hud-head {
@@ -99,20 +114,195 @@
     text-align: right; color: var(--lime); word-break: keep-all; overflow-wrap: anywhere;
   }
   #hud-inv-summary.empty { color: var(--dim); }
+  #hud .hud-summary {
+    margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line);
+    display: flex; flex-direction: column; gap: 3px;
+  }
+  #hud .hud-summary-row { align-items: flex-start; gap: 10px; }
+  #hud .hud-ops-row { display: none; }
+  #hud-goal-summary,
+  #hud-ops-summary {
+    text-align: right; word-break: keep-all; overflow-wrap: anywhere; line-height: 1.4;
+  }
+  #hud-goal-summary { color: #9df4e8; }
+  #hud-ops-summary { color: var(--dim); }
   .lbl-short { display: none; }
+
+  /* ─── Portrait (<=680px) First-Visit Guide Card (SAO Chamfered Ice-Cyan) ─── */
+  #portrait-guide-card {
+    display: none;
+    position: fixed;
+    left: 50%;
+    top: calc(var(--safe-top) + 92px);
+    transform: translateX(-50%);
+    width: min(344px, calc(100vw - var(--safe-left) - var(--safe-right)));
+    max-height: calc(100dvh - var(--safe-top) - var(--safe-bottom) - 210px);
+    padding: 1.5px;
+    background: linear-gradient(135deg, rgba(128, 240, 232, 0.84), rgba(66, 156, 188, 0.36) 52%, rgba(128, 240, 232, 0.74));
+    clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
+    filter: drop-shadow(0 12px 26px rgba(0, 0, 0, 0.54));
+    z-index: 17;
+  }
+  #portrait-guide-card[hidden] { display: none !important; }
+  .portrait-guide-surface {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: calc(100dvh - var(--safe-top) - var(--safe-bottom) - 213px);
+    overflow-y: auto;
+    padding: 10px 12px 11px;
+    background: linear-gradient(180deg, rgba(13, 27, 37, 0.91) 0%, rgba(8, 17, 25, 0.94) 100%);
+    clip-path: polygon(13px 0, 100% 0, 100% calc(100% - 13px), calc(100% - 13px) 100%, 0 100%, 0 13px);
+  }
+  .portrait-guide-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid rgba(92, 232, 207, 0.28);
+  }
+  .portrait-guide-title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+  }
+  .portrait-guide-diamond {
+    width: 8px;
+    height: 8px;
+    flex: 0 0 auto;
+    border: 1.5px solid #6ef0df;
+    background: rgba(92, 232, 207, 0.28);
+    transform: rotate(45deg);
+    box-shadow: 0 0 8px rgba(92, 232, 207, 0.65);
+  }
+  .portrait-guide-title {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    color: #eefbf9;
+    white-space: nowrap;
+  }
+  #portrait-guide-close {
+    position: relative;
+    flex: 0 0 auto;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 1px solid rgba(118, 228, 222, 0.45);
+    background: rgba(14, 32, 44, 0.85);
+    color: rgba(220, 238, 238, 0.88);
+    font: inherit;
+    font-size: 13px;
+    line-height: 1;
+    cursor: pointer;
+    clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
+  }
+  #portrait-guide-close::after {
+    content: "";
+    position: absolute;
+    inset: -7px;
+  }
+  #portrait-guide-close:hover,
+  #portrait-guide-close:focus-visible {
+    outline: none;
+    border-color: var(--teal);
+    background: rgba(92, 232, 207, 0.18);
+    color: #ffffff;
+  }
+  .portrait-guide-ops {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px;
+  }
+  .portrait-guide-op {
+    display: flex;
+    align-items: baseline;
+    gap: 5px;
+    padding: 5px 7px;
+    background: rgba(18, 36, 48, 0.62);
+    border-left: 2px solid rgba(92, 232, 207, 0.62);
+    font-size: 11.5px;
+    line-height: 1.35;
+  }
+  .portrait-guide-op-k {
+    flex: 0 0 auto;
+    font-weight: 600;
+    color: #88f0e2;
+  }
+  .portrait-guide-op-v {
+    color: rgba(228, 240, 240, 0.90);
+    min-width: 0;
+  }
+  .portrait-guide-goal-box {
+    padding: 6px 9px;
+    border-left: 2.5px solid #5ce8cf;
+    background: linear-gradient(90deg, rgba(92, 232, 207, 0.14), rgba(18, 38, 50, 0.42));
+  }
+  .portrait-guide-goal-label {
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    color: #7ee8db;
+    margin-bottom: 2px;
+  }
+  #portrait-guide-goal {
+    font-size: 12px;
+    line-height: 1.45;
+    color: #f2fbfa;
+  }
+  .portrait-guide-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .portrait-guide-note {
+    font-size: 10.5px;
+    line-height: 1.35;
+    color: rgba(190, 218, 220, 0.78);
+  }
+  #portrait-guide-ok {
+    flex: 0 0 auto;
+    min-height: 32px;
+    padding: 5px 13px;
+    border: 1px solid rgba(92, 232, 207, 0.72);
+    background: linear-gradient(90deg, rgba(92, 232, 207, 0.22), rgba(24, 62, 74, 0.78));
+    color: #effffc;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    cursor: pointer;
+    clip-path: polygon(7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%, 0 7px);
+  }
+  #portrait-guide-ok:hover,
+  #portrait-guide-ok:focus-visible {
+    outline: none;
+    border-color: #a6f7ea;
+    background: linear-gradient(90deg, rgba(92, 232, 207, 0.34), rgba(32, 82, 94, 0.88));
+    color: #ffffff;
+  }
 
   #interact-btn,
   #teleport-interact-btn,
   #gather-interact-btn,
   #npc-interact-btn {
     left: 50%; transform: translateX(-50%);
-    bottom: max(76px, calc(env(safe-area-inset-bottom, 0px) + 76px));
+    bottom: max(98px, calc(env(safe-area-inset-bottom, 0px) + 98px));
     padding: 9px 18px; min-height: 40px;
     font: inherit; font-size: 13px; font-weight: 500; color: var(--ink);
     border-color: rgba(92, 232, 207, 0.55);
     display: inline-flex; align-items: center; gap: 8px;
     cursor: pointer; z-index: 22;
-    transition: border-color 0.2s, background 0.2s, transform 0.15s;
+    transition: border-color 0.2s, background 0.2s, transform 0.15s, bottom 0.3s ease;
+  }
+  body.audio-activated #interact-btn,
+  body.audio-activated #teleport-interact-btn,
+  body.audio-activated #gather-interact-btn,
+  body.audio-activated #npc-interact-btn {
+    bottom: max(50px, calc(env(safe-area-inset-bottom, 0px) + 50px));
   }
   #npc-interact-btn {
     min-height: 48px;
@@ -454,9 +644,10 @@
 
   #audio-banner {
     left: 50%; transform: translateX(-50%);
-    bottom: max(18px, env(safe-area-inset-bottom));
+    bottom: max(46px, calc(env(safe-area-inset-bottom, 0px) + 46px));
     padding: 9px 16px; font-size: 13px; color: var(--ink); display: flex; align-items: center; gap: 10px;
     border-color: rgba(92, 232, 207, 0.45); cursor: pointer; z-index: 20;
+    white-space: nowrap;
     transition: opacity 0.35s, transform 0.35s;
   }
   #audio-banner:hover { border-color: var(--teal); }
@@ -484,7 +675,7 @@
     left: max(12px, env(safe-area-inset-left));
     bottom: max(14px, env(safe-area-inset-bottom));
     padding: 8px 12px; font-size: 12px; color: var(--dim);
-    max-width: 315px; line-height: 1.5;
+    max-width: clamp(160px, calc(50vw - 175px), 315px); line-height: 1.5;
   }
   #credit {
     right: max(12px, env(safe-area-inset-right));
@@ -519,8 +710,12 @@
       line-height: 1.4;
     }
     #hud.expanded {
-      max-width: min(244px, calc(100vw - var(--safe-left) - var(--safe-right)));
+      max-width: min(260px, calc(100vw - var(--safe-left) - var(--safe-right)));
+      z-index: 24;
     }
+    #hud .hud-summary { margin-top: 4px; padding-top: 4px; }
+    #hud .hud-ops-row { display: flex; }
+    #portrait-guide-card:not([hidden]) { display: block; }
     #hud .hud-head { gap: 5px; margin-bottom: 2px; }
     #hud .zone {
       font-size: 11.5px;
@@ -1449,6 +1644,7 @@
 </head>
 <body>
 <canvas id="world" aria-label="第 5 層卡爾路因無菌圈與螢光菌毯外環 3D 漫遊原型"></canvas>
+<div id="center-reticle" aria-hidden="true"></div>
 
 <div id="hud" class="panel" aria-live="polite">
   <div class="hud-head">
@@ -1463,6 +1659,10 @@
     <div class="row"><span class="k">氣味氛圍</span><span id="hud-scent">乾燥石灰與微硫磺</span></div>
     <div class="row"><span class="k">塔鐘（JST）</span><span id="hud-sky">--:--</span></div>
     <div class="row"><span class="k">背景音樂</span><span id="hud-bgm">待點擊啟動</span></div>
+    <div class="hud-summary">
+      <div class="row hud-summary-row"><span class="k">目前目標</span><span id="hud-goal-summary">找廣場東側「涅爾」學無菌規矩，了解培養槽用法。</span></div>
+      <div class="row hud-summary-row hud-ops-row"><span class="k">操作摘要</span><span id="hud-ops-summary">左拖移動・右拖視角・靠近互動・左下選單</span></div>
+    </div>
   </div>
   <div class="bar"><i id="hud-hum-bar"></i></div>
   <div id="hud-culture" class="hud-culture" hidden>
@@ -1475,6 +1675,32 @@
 </div>
 
 <div id="hint" class="panel"></div>
+
+<div id="portrait-guide-card" hidden role="region" aria-label="首次操作與目前目標指引">
+  <div class="portrait-guide-surface">
+    <div class="portrait-guide-head">
+      <div class="portrait-guide-title-wrap">
+        <span class="portrait-guide-diamond" aria-hidden="true"></span>
+        <span class="portrait-guide-title">首次指引・操作與目標</span>
+      </div>
+      <button type="button" id="portrait-guide-close" aria-label="關閉首次操作與目標指引">✕</button>
+    </div>
+    <div class="portrait-guide-ops">
+      <div class="portrait-guide-op"><span class="portrait-guide-op-k">移動</span><span class="portrait-guide-op-v">左半邊拖曳</span></div>
+      <div class="portrait-guide-op"><span class="portrait-guide-op-k">視角</span><span class="portrait-guide-op-v">右半邊拖曳</span></div>
+      <div class="portrait-guide-op"><span class="portrait-guide-op-k">互動</span><span class="portrait-guide-op-v">靠近點互動鈕</span></div>
+      <div class="portrait-guide-op"><span class="portrait-guide-op-k">選單</span><span class="portrait-guide-op-v">左下「選單」</span></div>
+    </div>
+    <div class="portrait-guide-goal-box">
+      <div class="portrait-guide-goal-label">目前目標</div>
+      <div id="portrait-guide-goal">找廣場東側「涅爾」學無菌規矩，了解培養槽用法。</div>
+    </div>
+    <div class="portrait-guide-foot">
+      <span class="portrait-guide-note">之後可由選單或展開左上 HUD 查看</span>
+      <button type="button" id="portrait-guide-ok">知道了</button>
+    </div>
+  </div>
+</div>
 
 <button type="button" id="interact-btn" class="panel" hidden aria-label="與培養槽互動">
   <span class="key-cap" aria-hidden="true">E</span>
@@ -1540,7 +1766,7 @@
 
 <button type="button" id="audio-banner" class="panel">
   <span class="dot"></span>
-  <span class="lbl-full">點擊畫面或此處啟動共用 BGM 與熏蒸門聲景</span>
+  <span class="lbl-full">點擊此處啟動共用 BGM 與熏蒸門聲景</span>
   <span class="lbl-short">點擊啟動 BGM 與聲景</span>
 </button>
 
