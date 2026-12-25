@@ -20,7 +20,7 @@ const REVOKE_DELAY_MS = 60000; // 下載網址延後撤銷，大檔下載才讀�
 export const CATEGORIES = ['equipment', 'consumable', 'material'];
 // addKeyItem 帶 category 時，extra 只接受這些物品欄位
 const KEY_ITEM_EXTRA = ['indestructible', 'durability', 'enhance_level', 'crafted_by'];
-// 停止鏡像的開關：第 15 層改用本模組、實機驗證後，由站長在這裡改成 false（全站一起停）。
+// 預設鏡像的開關，改成 false 時全站一起停。第 15 層實機驗證後，是否及何時停止，由站長決定。
 // false 時不再寫回舊鍵；共用存檔是空的時仍會從舊鍵匯入一次。
 export const LEGACY_MIRROR = true;
 // IndexedDB 不能用時給玩家看的提示（樓層自己決定怎麼顯示）
