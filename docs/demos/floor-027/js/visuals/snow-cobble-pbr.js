@@ -222,7 +222,8 @@ const COBBLE_PARS = [
   'float f027Hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }',
   'float f027Noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);',
   '  return mix(mix(f027Hash(i), f027Hash(i + vec2(1.0, 0.0)), f.x), mix(f027Hash(i + vec2(0.0, 1.0)), f027Hash(i + vec2(1.0, 1.0)), f.x), f.y); }',
-  'float f027StoneH() { return texture2D(uF027Height, vF027WP.xz * uF027TexScale).r; }',
+  'uniform float uF027HeightInvert;',
+  'float f027StoneH() { float h = texture2D(uF027Height, vF027WP.xz * uF027TexScale).r; return mix(h, 1.0 - h, uF027HeightInvert); }',
   'float f027SnowPatch() { return smoothstep(0.52, 0.70, f027Noise(vF027WP.xz * 0.21 + 3.0) * 0.7 + f027Noise(vF027WP.xz * 0.63) * 0.3); }',
   'float f027SnowMask() {',
   '  float h = f027StoneH();',
@@ -287,6 +288,7 @@ export function createSnowCobbleMaterial(THREE, opts = {}) {
     uF027Time: { value: 0 },
     uF027Lamps: { value: lampArr },
     uF027LampGain: { value: lampGain },
+    uF027HeightInvert: { value: 0 },
   };
   mat.userData.f027Uniforms = uniforms;
   mat.userData.f027Textures = { map, normalMap, roughnessMap, aoMap, heightMap };
@@ -847,6 +849,101 @@ function readYaw(q) {
   if (q.rotation && typeof q.rotation.y === 'number') return q.rotation.y;
   if (q.object && q.object.rotation) return q.object.rotation.y;
   return 0;
+}
+
+
+/* ---------------- Seamless authored PBR texture sets (textures/*.webp, 1024²) ---------------- */
+export const F027_TEXTURE_BASE = new URL('../../textures/', import.meta.url);
+/** World metres covered by one texture tile (UVs are written in world metres / tile). */
+export const F027_TILE_METRES = Object.freeze({ cobble: 4.0, frost: 5.0 });
+
+function configureSeamless(THREE, tex, srgb) {
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(1, 1);
+  tex.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+  tex.anisotropy = 8;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/** Load the seamless snow-cobble and frost-rock PBR sets. Rejects (loudly) if any file fails. */
+export async function loadSeamlessPbrSets(THREE) {
+  const loader = new THREE.TextureLoader();
+  const load = async (file, srgb) => {
+    const tex = await loader.loadAsync(new URL(file, F027_TEXTURE_BASE).href);
+    return configureSeamless(THREE, tex, srgb);
+  };
+  const names = [
+    ['cobbleBase', 'f027_snow_cobble_basecolor.webp', true],
+    ['cobbleNormal', 'f027_snow_cobble_normal.webp', false],
+    ['cobbleRough', 'f027_snow_cobble_roughness.webp', false],
+    ['frostBase', 'f027_frost_rock_basecolor.webp', true],
+    ['frostNormal', 'f027_frost_rock_normal.webp', false],
+    ['frostRough', 'f027_frost_rock_roughness.webp', false],
+  ];
+  const loaded = await Promise.all(names.map(([, file, srgb]) => load(file, srgb)));
+  const out = {};
+  names.forEach(([key], i) => { out[key] = loaded[i]; });
+  return out;
+}
+
+/**
+ * Swap the procedural cobble canvases for the authored seamless snow-cobble set.
+ * The roughness map doubles as the height source (snow-packed seams are rough and low,
+ * wet cobble faces are smooth and high), so it is inverted for the height-blend snow mask.
+ */
+export function applySeamlessSnowCobble(mat, sets) {
+  if (!mat || !sets) return mat;
+  mat.map = sets.cobbleBase;
+  mat.normalMap = sets.cobbleNormal;
+  mat.roughnessMap = sets.cobbleRough;
+  mat.normalScale.set(0.9, 0.9);
+  // roughnessMap already encodes wet faces 0.15-0.28 and snow seams >= 0.88; keep multiplier at 1.
+  mat.roughness = 1.0;
+  const u = mat.userData.f027Uniforms;
+  if (u) {
+    u.uF027Height.value = sets.cobbleRough;
+    u.uF027HeightInvert.value = 1;
+    u.uF027TexScale.value = 1 / F027_TILE_METRES.cobble;
+  }
+  mat.userData.f027Textures = Object.assign({}, mat.userData.f027Textures, {
+    seamlessBase: sets.cobbleBase, seamlessNormal: sets.cobbleNormal, seamlessRough: sets.cobbleRough,
+  });
+  mat.userData.f027Seamless = 'f027_snow_cobble';
+  mat.needsUpdate = true;
+  return mat;
+}
+
+export function createFrostRockMaterial(THREE, sets) {
+  const mat = new THREE.MeshStandardMaterial({
+    map: sets.frostBase,
+    normalMap: sets.frostNormal,
+    roughnessMap: sets.frostRough,
+    normalScale: new THREE.Vector2(0.85, 0.85),
+    roughness: 1.0,
+    metalness: 0.02,
+    envMapIntensity: 0.7,
+  });
+  mat.name = 'f027_frost_rock';
+  mat.userData.f027Textures = { base: sets.frostBase, normal: sets.frostNormal, rough: sets.frostRough };
+  return mat;
+}
+
+const FROST_MESH_NAMES = new Set(['static-wallStone', 'static-stone', 'rocks-instanced']);
+
+/** Apply frost-rock PBR to corridor / arena stone, stone bases and scattered frost rocks. */
+export function applyFrostRockTo(THREE, scene, sets) {
+  if (!scene || !sets) return [];
+  const mat = createFrostRockMaterial(THREE, sets);
+  const changed = [];
+  scene.traverse((o) => {
+    if (!o.isMesh || !FROST_MESH_NAMES.has(o.name)) return;
+    o.userData.f027PrevMaterial = o.material;
+    o.material = mat;
+    o.receiveShadow = true;
+    changed.push(o.name);
+  });
+  return changed;
 }
 
 /* ---------------- Rig ---------------- */

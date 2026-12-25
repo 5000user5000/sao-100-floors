@@ -55,6 +55,13 @@ export async function initFloor27Visuals(ctx = {}) {
   if (snowOn === false && pbrCtx.pbr.cobble == null) pbrCtx.pbr.materials = false;
 
   const pbr = flags.pbr !== false && ctx.scene ? PBR.createSnowPbrRig(THREE, pbrCtx) : null;
+  // Authored seamless 1024² PBR sets: snow cobble on the terrain, frost rock on corridor / arena stone.
+  if (pbr && pbr.materials && pbr.materials.snowCobble) {
+    const sets = await PBR.loadSeamlessPbrSets(THREE);
+    PBR.applySeamlessSnowCobble(pbr.materials.snowCobble, sets);
+    pbr.frostRockMeshes = PBR.applyFrostRockTo(THREE, ctx.scene, sets);
+    pbr.seamlessSets = sets;
+  }
   const vfx = flags.vfx !== false && ctx.scene ? VFX.createCombatVfx(THREE, ctx) : null;
   const hud = flags.hud !== false && typeof document !== 'undefined' ? HUD.createSaoHud(ctx) : null;
   if (vfx && ctx.lang) vfx.setLang(ctx.lang);

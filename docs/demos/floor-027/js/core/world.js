@@ -52,6 +52,33 @@ function normGeo(geo) {
   return g;
 }
 
+
+// Tile sizes (metres) shared with js/visuals/snow-cobble-pbr.js F027_TILE_METRES.
+const F027_COBBLE_TILE_M = 4.0;
+const F027_FROST_TILE_M = 5.0;
+
+/** Planar-project world-space UVs by dominant face normal so stone keeps a constant texel density. */
+function projectWorldUv(g, tile) {
+  const p = g.attributes.position;
+  const n = g.attributes.normal;
+  const uv = g.attributes.uv;
+  if (!p || !n || !uv) return g;
+  for (let i = 0; i + 2 < p.count; i += 3) {
+    const nx = Math.abs(n.getX(i)), ny = Math.abs(n.getY(i)), nz = Math.abs(n.getZ(i));
+    for (let k = 0; k < 3; k++) {
+      const j = i + k;
+      const x = p.getX(j), y = p.getY(j), z = p.getZ(j);
+      let u, v;
+      if (ny >= nx && ny >= nz) { u = x; v = z; }
+      else if (nx >= nz) { u = z; v = y; }
+      else { u = x; v = y; }
+      uv.setXY(j, u / tile, v / tile);
+    }
+  }
+  uv.needsUpdate = true;
+  return g;
+}
+
 export function buildWorld({ scene, collision, sight, lowPower = false }) {
   const rnd = mulberry32(27);
   const root = new THREE.Group();
@@ -96,6 +123,7 @@ export function buildWorld({ scene, collision, sight, lowPower = false }) {
     s3.set(sx, sy, sz);
     m4.compose(v3, q4, s3);
     g.applyMatrix4(m4);
+    if (matKey === 'wallStone' || matKey === 'stone') projectWorldUv(g, F027_FROST_TILE_M);
     if (!buckets.has(matKey)) buckets.set(matKey, []);
     buckets.get(matKey).push(g);
     rawGeo.dispose();
@@ -128,6 +156,12 @@ export function buildWorld({ scene, collision, sight, lowPower = false }) {
   }
   geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
   geo.computeVertexNormals();
+  // World-metre UVs so the seamless snow-cobble tile repeats every F027_COBBLE_TILE_M metres.
+  {
+    const uv = geo.attributes.uv;
+    for (let i = 0; i < pos.count; i++) uv.setXY(i, pos.getX(i) / F027_COBBLE_TILE_M, pos.getZ(i) / F027_COBBLE_TILE_M);
+    uv.needsUpdate = true;
+  }
   const terrain = new THREE.Mesh(geo, mats.ground);
   terrain.receiveShadow = true;
   terrain.name = 'terrain';

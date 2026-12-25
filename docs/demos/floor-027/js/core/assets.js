@@ -55,7 +55,9 @@ function loadGltf(url) {
  */
 export async function loadHero({ lowPower = false } = {}) {
   const lowRes = await loadModelFromUrl(HERO_SPEC.lowUrl, { targetHeight: HERO_SPEC.height, role: 'player' });
-  const fullRes = lowPower ? null : await loadModelFromUrl(HERO_SPEC.fullUrl, { targetHeight: HERO_SPEC.height, role: 'player' });
+  // Gold texture budget: the full hero's 2K maps cost ~48 MB (RGBA8 + mips); the 11.5k-tri
+  // hero_kirito_low keeps the same silhouette and 512px maps, so it is the hero on every device.
+  const fullRes = null;
   const pick = (res) => res?.group ?? res?.scene ?? res?.root ?? res?.model ?? (res?.isObject3D ? res : null);
   const low = pick(lowRes);
   const full = pick(fullRes);
@@ -144,7 +146,7 @@ function applyTransform(obj, entry, placement = {}) {
  * Skips loading unplaced manifest entries that are not landmarks so unused textures never bloat VRAM.
  * Always loads the 3 built-in vinish landmark GLBs when the manifest does not override them.
  */
-export async function loadFloorModels({ scene, collision, onPlaced, lowPower = false } = {}) {
+export async function loadFloorModels({ scene, collision, onPlaced, lowPower = false, lodIds = [] } = {}) {
   const result = { manifestFound: false, loaded: {}, placed: [], missing: [], entries: [] };
   const mf = await fetchManifest();
   result.manifestFound = !mf.missing;
@@ -163,11 +165,13 @@ export async function loadFloorModels({ scene, collision, onPlaced, lowPower = f
   for (const entry of entries) {
     const isNeeded = entry.placements.length > 0 || !!entry.landmark || LANDMARK_IDS.has(entry.id);
     if (!isNeeded) continue;
-    const chosenFile = (lowPower && entry.lowFile) ? entry.lowFile : entry.file;
+    const useLow = lowPower || lodIds.includes(entry.id);
+    const chosenFile = (useLow && entry.lowFile) ? entry.lowFile : entry.file;
     let gltf;
     try {
       gltf = await loadGltf(resolveModelUrl(chosenFile));
     } catch (err) {
+      console.error('[floor027] floor model failed to load', entry.id, chosenFile, err);
       result.missing.push(entry.id);
       continue;
     }

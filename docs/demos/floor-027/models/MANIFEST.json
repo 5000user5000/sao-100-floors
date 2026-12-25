@@ -18,8 +18,8 @@
   "model_count": 14,
   "file_count": 28,
   "all_pass": true,
-  "total_bytes_full": 4831744,
-  "total_bytes_low": 2404660,
+  "total_bytes_full": 5799616,
+  "total_bytes_low": 2720280,
   "models": [
     {
       "id": "house027_v1",
@@ -1755,28 +1755,28 @@
       "scale": 1,
       "placements": [],
       "full": {
-        "bytes": 537864,
-        "kb": 525.3,
-        "triangles": 10138,
-        "vertices": 20020,
+        "bytes": 995744,
+        "kb": 972.4,
+        "triangles": 30238,
+        "vertices": 53024,
         "bbox": {
           "min": [
-            -3.35,
+            -3.6828,
             0.0,
-            -3.35
+            -3.5851
           ],
           "max": [
-            3.35,
-            14.85,
-            3.35
+            3.6827,
+            16.7448,
+            3.5851
           ],
           "size": [
-            6.7,
-            14.8499,
-            6.7
+            7.3655,
+            16.7448,
+            7.1701
           ]
         },
-        "materials": 10,
+        "materials": 11,
         "images": 23,
         "max_texture_bytes": 41386,
         "max_texture_kb": 40.4,
@@ -1814,28 +1814,28 @@
         "pass": true
       },
       "low_stats": {
-        "bytes": 282612,
-        "kb": 276.0,
-        "triangles": 4097,
-        "vertices": 11577,
+        "bytes": 400032,
+        "kb": 390.7,
+        "triangles": 9665,
+        "vertices": 18820,
         "bbox": {
           "min": [
-            -3.35,
+            -3.6845,
             0.0,
-            -3.35
+            -3.5853
           ],
           "max": [
-            3.35,
-            14.85,
-            3.35
+            3.6842,
+            16.7414,
+            3.5853
           ],
           "size": [
-            6.7,
-            14.85,
-            6.7
+            7.3687,
+            16.7414,
+            7.1706
           ]
         },
-        "materials": 10,
+        "materials": 11,
         "images": 23,
         "max_texture_bytes": 11368,
         "max_texture_kb": 11.1,
@@ -1887,25 +1887,25 @@
       "scale": 1,
       "placements": [],
       "full": {
-        "bytes": 501836,
-        "kb": 490.1,
-        "triangles": 8796,
-        "vertices": 16676,
+        "bytes": 803396,
+        "kb": 784.6,
+        "triangles": 22232,
+        "vertices": 38570,
         "bbox": {
           "min": [
-            -3.8281,
-            -0.0002,
-            -2.9752
+            -4.2388,
+            0.0002,
+            -3.13
           ],
           "max": [
-            3.8281,
-            6.3092,
-            2.9749
+            4.2388,
+            7.4875,
+            3.13
           ],
           "size": [
-            7.6562,
-            6.3094,
-            5.95
+            8.4775,
+            7.4874,
+            6.26
           ]
         },
         "materials": 10,
@@ -1946,25 +1946,25 @@
         "pass": true
       },
       "low_stats": {
-        "bytes": 256932,
-        "kb": 250.9,
-        "triangles": 3541,
-        "vertices": 9606,
+        "bytes": 355132,
+        "kb": 346.8,
+        "triangles": 7068,
+        "vertices": 15938,
         "bbox": {
           "min": [
-            -3.8281,
-            -0.0001,
-            -2.9724
+            -4.2382,
+            0.0001,
+            -3.1277
           ],
           "max": [
-            3.8281,
-            6.3091,
-            2.9726
+            4.2382,
+            7.4925,
+            3.1282
           ],
           "size": [
-            7.6562,
-            6.3092,
-            5.9449
+            8.4763,
+            7.4924,
+            6.2559
           ]
         },
         "materials": 10,
@@ -2019,29 +2019,29 @@
       "scale": 1,
       "placements": [],
       "full": {
-        "bytes": 116876,
-        "kb": 114.1,
-        "triangles": 3292,
-        "vertices": 4155,
+        "bytes": 173552,
+        "kb": 169.5,
+        "triangles": 7230,
+        "vertices": 8159,
         "bbox": {
           "min": [
-            -2.372,
+            -3.1972,
             0.0,
-            -1.824
+            -2.0219
           ],
           "max": [
-            2.372,
-            7.3937,
-            1.8241
+            3.1975,
+            8.1442,
+            2.0219
           ],
           "size": [
-            4.744,
-            7.3937,
-            3.6481
+            6.3947,
+            8.1442,
+            4.0439
           ]
         },
-        "materials": 3,
-        "images": 7,
+        "materials": 4,
+        "images": 6,
         "max_texture_bytes": 22412,
         "max_texture_kb": 21.9,
         "max_texture_dimension": 512,
@@ -2060,10 +2060,10 @@
           "KHR_mesh_quantization"
         ],
         "pbr_texture_slots": {
-          "baseColor": 3,
+          "baseColor": 2,
           "normal": 2,
           "metallicRoughness": 2,
-          "emissive": 1,
+          "emissive": 0,
           "occlusion": 0
         },
         "checks": {
@@ -2078,29 +2078,29 @@
         "pass": true
       },
       "low_stats": {
-        "bytes": 55556,
-        "kb": 54.3,
-        "triangles": 1311,
-        "vertices": 1887,
+        "bytes": 83124,
+        "kb": 81.2,
+        "triangles": 2528,
+        "vertices": 3762,
         "bbox": {
           "min": [
-            -2.3718,
+            -3.202,
             0.0,
-            -1.8243
+            -2.0196
           ],
           "max": [
-            2.3718,
-            7.3896,
-            1.824
+            3.2021,
+            8.1462,
+            2.0196
           ],
           "size": [
-            4.7436,
-            7.3896,
-            3.6483
+            6.404,
+            8.1462,
+            4.0392
           ]
         },
-        "materials": 3,
-        "images": 7,
+        "materials": 4,
+        "images": 6,
         "max_texture_bytes": 7774,
         "max_texture_kb": 7.6,
         "max_texture_dimension": 256,
@@ -2119,10 +2119,10 @@
           "KHR_mesh_quantization"
         ],
         "pbr_texture_slots": {
-          "baseColor": 3,
+          "baseColor": 2,
           "normal": 2,
           "metallicRoughness": 2,
-          "emissive": 1,
+          "emissive": 0,
           "occlusion": 0
         },
         "checks": {
@@ -2151,31 +2151,31 @@
       "scale": 1,
       "placements": [],
       "full": {
-        "bytes": 278948,
-        "kb": 272.4,
-        "triangles": 5090,
-        "vertices": 7277,
+        "bytes": 430704,
+        "kb": 420.6,
+        "triangles": 12582,
+        "vertices": 22697,
         "bbox": {
           "min": [
-            -4.2552,
-            -0.0001,
-            -2.9138
+            -4.4541,
+            0.0,
+            -2.9848
           ],
           "max": [
-            4.2552,
-            8.913,
-            2.9139
+            4.4541,
+            9.627,
+            2.9848
           ],
           "size": [
-            8.5105,
-            8.9131,
-            5.8278
+            8.9083,
+            9.627,
+            5.9697
           ]
         },
-        "materials": 6,
-        "images": 14,
-        "max_texture_bytes": 41386,
-        "max_texture_kb": 40.4,
+        "materials": 8,
+        "images": 10,
+        "max_texture_bytes": 21730,
+        "max_texture_kb": 21.2,
         "max_texture_dimension": 512,
         "texture_formats": [
           "webp"
@@ -2183,7 +2183,9 @@
         "extensionsUsed": [
           "EXT_meshopt_compression",
           "EXT_texture_webp",
+          "KHR_materials_clearcoat",
           "KHR_materials_emissive_strength",
+          "KHR_materials_transmission",
           "KHR_mesh_quantization"
         ],
         "extensionsRequired": [
@@ -2192,10 +2194,10 @@
           "KHR_mesh_quantization"
         ],
         "pbr_texture_slots": {
-          "baseColor": 6,
+          "baseColor": 5,
           "normal": 4,
           "metallicRoughness": 4,
-          "emissive": 2,
+          "emissive": 1,
           "occlusion": 0
         },
         "checks": {
@@ -2210,31 +2212,31 @@
         "pass": true
       },
       "low_stats": {
-        "bytes": 118020,
-        "kb": 115.3,
-        "triangles": 1912,
-        "vertices": 3376,
+        "bytes": 190452,
+        "kb": 186.0,
+        "triangles": 4171,
+        "vertices": 9473,
         "bbox": {
           "min": [
-            -4.2417,
+            -4.4541,
             0.0,
-            -2.9174
+            -2.9848
           ],
           "max": [
-            4.2417,
-            8.9336,
-            2.9173
+            4.4541,
+            9.6321,
+            2.9848
           ],
           "size": [
-            8.4834,
-            8.9335,
-            5.8347
+            8.9083,
+            9.6321,
+            5.9697
           ]
         },
-        "materials": 6,
-        "images": 14,
-        "max_texture_bytes": 9590,
-        "max_texture_kb": 9.4,
+        "materials": 8,
+        "images": 10,
+        "max_texture_bytes": 7844,
+        "max_texture_kb": 7.7,
         "max_texture_dimension": 256,
         "texture_formats": [
           "webp"
@@ -2242,7 +2244,9 @@
         "extensionsUsed": [
           "EXT_meshopt_compression",
           "EXT_texture_webp",
+          "KHR_materials_clearcoat",
           "KHR_materials_emissive_strength",
+          "KHR_materials_transmission",
           "KHR_mesh_quantization"
         ],
         "extensionsRequired": [
@@ -2251,10 +2255,10 @@
           "KHR_mesh_quantization"
         ],
         "pbr_texture_slots": {
-          "baseColor": 6,
+          "baseColor": 5,
           "normal": 4,
           "metallicRoughness": 4,
-          "emissive": 2,
+          "emissive": 1,
           "occlusion": 0
         },
         "checks": {

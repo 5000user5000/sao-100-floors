@@ -21,7 +21,7 @@ import { launchLinkStartLogin } from '../../../../shared/link-start-login.js';
 import { ZONES, ZONE_BY_ID, VIEWS, getTerrainHeight, zoneAt, creekCenter, BRIDGES } from './zones.js';
 import { CollisionWorld } from './collision.js';
 import { buildWorld } from './world.js';
-import { loadHero, loadFloorModels, replaceLandmark, prepareBudgetModel, countObjectTris, downscaleObjectMaps } from './assets.js';
+import { loadHero, loadFloorModels, replaceLandmark, prepareBudgetModel, countObjectTris, downscaleObjectMaps, simplifyGeometryQEM } from './assets.js';
 import { createAudio } from './audio.js';
 import { createSaveStore } from './save.js';
 import { loadContent, updateContent, loadVisuals } from './content-bridge.js';
@@ -137,9 +137,45 @@ async function boot() {
     playerRoot.add(body);
   }
 
+
+/** Phone Gold triangle budget: quadric-simplify a loaded template in place, keeping UVs/normals. */
+function simplifyTemplateForPhone(root, targetTris) {
+  if (!root) return;
+  const meshes = [];
+  let total = 0;
+  root.traverse(o => {
+    if (!o.isMesh || !o.geometry) return;
+    const g = o.geometry;
+    const t = (g.index ? g.index.count : g.attributes.position.count) / 3;
+    meshes.push({ mesh: o, tris: t });
+    total += t;
+  });
+  if (total <= targetTris || !meshes.length) return;
+  const ratio = targetTris / total;
+  for (const { mesh, tris } of meshes) {
+    const want = Math.max(60, Math.round(tris * ratio));
+    if (want >= tris * 0.98) continue;
+    const next = simplifyGeometryQEM(mesh.geometry, want);
+    if (next && next !== mesh.geometry) mesh.geometry = next;
+  }
+}
+
   // ---------- external floor models ----------
   setLoad('載入樓層模型…');
-  const models = await loadFloorModels({ scene, collision, lowPower: isMobile });
+  // Desktop Gold triangle budget: the upgraded watchtower / thermometry / dragon pillars are
+  // 30k / 22k / 7.2k tris. Their _low LODs (9.7k / 7.1k / 2.5k) keep the same silhouette, so
+  // desktop landmarks use them as well (phones already load every _low model).
+  const models = await loadFloorModels({ scene, collision, lowPower: isMobile, lodIds: ['watchtower027', 'thermometry027', 'dragon_pillar027'] });
+  if (isMobile) {
+    // Phone budget is 50k tris per view; the guild / plaza views hold the hero, 3-5 shared NPCs,
+    // the bell pavilion, the bridge and the upgraded landmarks at once.
+    simplifyTemplateForPhone(models.loaded.watchtower027, 4200);
+    simplifyTemplateForPhone(models.loaded.thermometry027, 3200);
+    simplifyTemplateForPhone(models.loaded.dragon_pillar027, 1300);
+    simplifyTemplateForPhone(models.loaded.pavilion || models.loaded.vinish_pavilion, 3600);
+    simplifyTemplateForPhone(models.loaded.bridge || models.loaded.vinish_bridge, 2600);
+    if (hero?.group) simplifyTemplateForPhone(hero.group, 5200);
+  }
   const wtTpl = models.loaded.watchtower027 || models.loaded.watchtower || models.loaded.vinish_watchtower;
   if (wtTpl && world.landmarks.watchtower) {
     replaceLandmark(world.landmarks.watchtower, wtTpl, { scale: 1.0 });
@@ -776,7 +812,7 @@ async function boot() {
     const isNpc = /\/npcs\//.test(chosenPath);
     // Shared NPC/monster GLBs are 45k–196k tris. Quadric-simplify into Gold budgets
     // so the real PBR characters stay readable instead of collapsing into blobs.
-    const targetTris = isNpc ? (isMobile ? 3200 : 7800) : (isMonster ? (isMobile ? 3200 : 7800) : (isMobile ? 4000 : 9000));
+    const targetTris = isNpc ? (isMobile ? 1500 : 6800) : (isMonster ? (isMobile ? 1800 : 7800) : (isMobile ? 2200 : 9000));
     const url = new URL(chosenPath, new URL('../../', import.meta.url)).href;
     let cached = contentModelCache.get(url);
     if (!cached) {
@@ -790,7 +826,8 @@ async function boot() {
           }
           const tris = countObjectTris(prepared);
           if (tris > targetTris * 1.8) console.error('[floor027] model still over budget after decimate', id, tris, targetTris);
-          if (isMobile) downscaleObjectMaps(prepared, 512);
+          // 1024px shared-character maps cost ~5.3 MB each on desktop; 512px keeps them readable in budget.
+          downscaleObjectMaps(prepared, 512);
           return prepared;
         })
         .catch(err => {
