@@ -11,7 +11,7 @@ const ease = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))
 const waves = (x, z) => Math.sin(x * 0.0061 + 1.3) * Math.cos(z * 0.0053 - 0.4) + 0.55 * Math.sin(x * 0.0127 - z * 0.0093 + 2.1) + 0.3 * Math.cos(x * 0.021 + z * 0.026);
 
 /** near(x, z): height of the ground at the edge it joins. */
-function landHeight(x, z, near) {
+export function landHeight(x, z, near) {
   const cx = Math.min(HALF, Math.max(-HALF, x)), cz = Math.min(HALF, Math.max(-HALF, z)), out = Math.hypot(x - cx, z - cz), r = Math.hypot(x, z);
   const hills = 26 * waves(x, z) + 14 + 95 * ease(500, 1300, r) * (0.75 + 0.25 * waves(z * 1.7, x * 1.4)), level = near(cx, cz);
   const h = level + (hills - level) * ease(20, 330, out);
@@ -19,13 +19,13 @@ function landHeight(x, z, near) {
 }
 
 /** near: see above; without it the middle is filled too. y: height of the town's ground in this scene. centre: what lies at the origin.
- *  eye: how high above the town one looks from; high up the land ends below the horizon, and mist fills what is between. */
-export function buildHorizon(scene, { near = null, y = 0, centre = { x: 0, z: 0 }, spire = true, eye = 0 } = {}) {
+ *  eye: how high above the town one looks from; carve(x, z): how far to let the land down where a page draws finer ground itself. High up the land ends below the horizon, and mist fills what is between. */
+export function buildHorizon(scene, { near = null, y = 0, centre = { x: 0, z: 0 }, spire = true, eye = 0, carve = null } = {}) {
   const group = new THREE.Group(), flat = near ?? (() => 0), N = 180, p = [], c = [], index = [], low = new THREE.Color(0x3b6036), high = new THREE.Color(0x66766a), rock = new THREE.Color(0x59616a), tint = new THREE.Color();
   const rings = near ? [-3, 0, 14, 34, 60, 95, 140, 195, 260, 340, 430, 540, 670, 820, 1000, 1200, 1450] : [-189, -120, -60, 0, 34, 80, 140, 200, 270, 350, 440, 550, 680, 830, 1010, 1210, 1450];
   for (const [j, d] of rings.entries()) for (let i = 0; i <= N; i++) {
     const a = i / N * TAU, square = HALF / Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a))), round = ease(0, 500, d), r = (square + (HALF * 1.2 - square) * round) * (d < 0 ? (HALF + d) / HALF : 1) + Math.max(0, d);
-    const x = Math.cos(a) * Math.min(r, FAR), z = Math.sin(a) * Math.min(r, FAR), h = landHeight(x, z, flat) - (near && d < 0 ? 0.8 : 0);
+    const x = Math.cos(a) * Math.min(r, FAR), z = Math.sin(a) * Math.min(r, FAR), h = landHeight(x, z, flat) - (near && d < 0 ? 0.8 : 0) - (carve ? carve(x, z) : 0);
     p.push(x, h, z); tint.copy(low).lerp(high, ease(10, 90, h)).lerp(rock, 0.55 * ease(0.2, 1.1, Math.abs(waves(x * 2.3, z * 2.1)))).multiplyScalar(0.92 + 0.16 * Math.abs(Math.sin(i * 12.9 + j * 78.2)));
     c.push(tint.r, tint.g, tint.b);
     if (j && i < N) { const k = j * (N + 1) + i, o = k - N - 1; index.push(o, o + 1, k, k, o + 1, k + 1); }
@@ -49,8 +49,8 @@ export function buildHorizon(scene, { near = null, y = 0, centre = { x: 0, z: 0 
 /** Danac as one sees it from the spire: walls, roofs and windmills, some hundred metres away. */
 function farTown() {
   const parts = { wall: [], roof: [], sail: [] }, block = (list, x, y, z, w, h, d, turn = 0) => list.push(new THREE.BoxGeometry(w, h, d).rotateY(turn).translate(x, y, z).toNonIndexed());
-  for (const [x, z, w, d] of [[0, 40, 156, 3], [0, -104, 156, 3], [78, -32, 3, 147], [-78, -32, 3, 147]]) block(parts.wall, x, 4, z, w, 8, d);
-  for (let i = 0; i < 9; i++) for (let k = 0; k < 8; k++) {
+  for (const [x, z, w, d] of [[28, 40, 212, 3], [28, -104, 212, 3], [134, -32, 3, 147], [-78, -32, 3, 147]]) block(parts.wall, x, 4, z, w, 8, d);
+  for (let i = 0; i < 12; i++) for (let k = 0; k < 8; k++) {
     const x = -66 + i * 16.5, z = -92 + k * 17, r = Math.abs(Math.sin(i * 12.9 + k * 78.2) * 43.7) % 1; if (Math.hypot(x, z) < 26) continue;
     if ((i * 3 + k) % 9 === 0) { parts.wall.push(new THREE.CylinderGeometry(3, 4.4, 17, 10).translate(x, 8.5, z).toNonIndexed()); parts.roof.push(new THREE.ConeGeometry(4, 5, 10).translate(x, 19.5, z).toNonIndexed()); for (const a of [0.4, 0.4 + Math.PI / 2]) parts.sail.push(new THREE.BoxGeometry(22, 1.7, 0.4).rotateZ(a).translate(x, 17, z + 4.6).toNonIndexed()); continue; }
     const w = 8 + 3 * r, h = 5 + 3 * r; block(parts.wall, x, h / 2, z, w, h, 8); parts.roof.push(new THREE.CylinderGeometry(0.01, 4.9, 4, 4, 1).rotateY(Math.PI / 4).scale(w / 6.6, 1, 1.3).translate(x, h + 2, z).toNonIndexed());

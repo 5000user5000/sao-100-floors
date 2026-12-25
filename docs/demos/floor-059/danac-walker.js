@@ -1,5 +1,5 @@
 // Walking about in a room of boxes: keys, mouse, joystick, the swordsman's figure and the shared follow camera (S21).
-// Used by the Windspine Spire. No combat here.
+// Used by the Windspine Spire and the road to it. No combat here.
 import * as THREE from 'three';
 import { createFollowCamera } from '../../shared/camera/follow-camera.js';
 import { joystick } from '../../shared/status-hud/frame.js';
@@ -8,7 +8,7 @@ import { loadPlayer } from './danac-assets.js';
 const RADIUS = 0.42, clamp = THREE.MathUtils.clamp;
 export const box = (x, y, z, w, h, d) => ({ min: { x: x - w / 2, y: y - h / 2, z: z - d / 2 }, max: { x: x + w / 2, y: y + h / 2, z: z + d / 2 } });
 
-/** boxes: what one cannot walk or look through. floors: [{x0, x1, z0, z1, y, has?(x, z)}], y may change. windAt(p): {x, z, power}. push: m/s of full wind. */
+/** boxes: what one cannot walk or look through. floors: [{x0, x1, z0, z1, y, has?(x, z), at?(x, z)}], y may change; at: height of uneven ground. windAt(p): {x, z, power}. push: m/s of full wind. */
 export function createWalker({ canvas, camera, scene, stick, boxes, floors, windAt, push, drag: slow = 1, rope = null, onRope, active, onUse }) {
   const p = { x: 0, y: 0, z: 0, vx: 0, vz: 0, vy: 0, yaw: Math.PI, wind: 0, phase: 0, speed: 0 }, body = new THREE.Group(), keys = {}, thumb = { x: 0, y: 0 };
   const follow = createFollowCamera({ distance: 6.4, height: 1.55, boxes });
@@ -33,7 +33,7 @@ export function createWalker({ canvas, camera, scene, stick, boxes, floors, wind
   joystick(stick, ({ id, phase, value }) => { const n = phase === 'start' ? value : 0, [axis, sign] = { 'move.right': ['x', 1], 'move.left': ['x', -1], 'move.forward': ['y', 1], 'move.back': ['y', -1] }[id]; if (n || thumb[axis] * sign > 0) thumb[axis] = n * sign; }, 36, active);
 
   /** Height of the floor below someone at that height. */
-  const ground = (x, z, y) => { let h = -Infinity; for (const f of floors) if ((!f.has || f.has(x, z)) && x >= f.x0 && x <= f.x1 && z >= f.z0 && z <= f.z1 && f.y <= y + 0.55 && f.y > h) h = f.y; return h; };
+  const ground = (x, z, y) => { let h = -Infinity; for (const f of floors) if ((!f.has || f.has(x, z)) && x >= f.x0 && x <= f.x1 && z >= f.z0 && z <= f.z1) { const level = f.at ? f.at(x, z) : f.y; if (level <= y + 0.55 && level > h) h = level; } return h; };
   function pushOut() {
     for (let pass = 0; pass < 2; pass++) for (const { min, max } of boxes) {
       if (max.y < p.y + 0.35 || min.y > p.y + 1.6) continue;

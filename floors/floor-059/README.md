@@ -39,7 +39,9 @@ human_curator: "@andyy0216"
   - 街上的路人使用共用系統 S28（`docs/shared/town-life/`），路線取自 `danac-city.js` 的街道，人數隨時段增減。路人與八位可對話的居民（`danac-folk.js`）借用第 24 層的居民模型並換上丹納克的服色；居民的稱呼與台詞為本計畫原創，由 AI 協助撰寫、尚未經人工審校。
   - 風車修理小遊戲（`danac-repair.js`，規則在 `danac-puzzles.js`）：制動桿使用共用解謎模組 S18 的時機條；齒輪箱與葉片配重為本層原創。三號風車的兩段併入《斷裂的主風軸》，也可以請安迪接手；另有四座停擺或抖動的風車可以自由修理，進度與支線旗標存在一起。劇本所寫的 15 秒時限未採用。
   - 守層 Boss 房（`docs/demos/floor-059/boss.html`）：直徑 70 公尺的環形風洞平台（`gale-arena.js`）、高 17.6 公尺的《斷風鐵翼・風脊調律者》程式造型（`gale-knight.js`）與第一階段單人戰鬥（規則 `gale-fight.js`，畫面與操作 `gale-room.js`），由 AI 協助製作。這是 Boss 機制的可玩原型：玩家的攻擊、閃避、血量、回復結晶與按鍵都是暫時做法，等全塔共用的戰鬥系統推出後替換，在那之前不擴充。第二、三階段只保留設計（`boss.md`），難度未經真人驗證。往第 60 層的盤旋梯戰鬥中上鎖，可在「只看造型」模式打開。規則測試：`node --test docs/demos/floor-059/tests/gale-fight.test.mjs`。
-  - 風脊迷宮塔（`docs/demos/floor-059/spire.html`）：L1 進風石拱大廳、L2 雙向導風鐵閘、L3 高空側風窄橋、L4 配重升降井，四層可連續玩到 Boss 房門口。只有解謎探索，沒有戰鬥，由 AI 協助製作。城鎮的入口還沒接上；網址加 `?level=2`～`4` 可直接從該層開始（試玩捷徑，不代表已通過前面的關卡）。規則 `spire-rules.js`，L1、L2 與操作 `spire-room.js`，L3、L4 `spire-high.js`，移動與鏡頭 `danac-walker.js`。城鎮、塔與 Boss 房共用 `danac-horizon.js` 的遠方丘陵與支柱塔。難度未經真人驗證。規則測試：`node --test docs/demos/floor-059/tests/spire-rules.test.mjs`。
+  - 風脊迷宮塔（`docs/demos/floor-059/spire.html`）：L1 進風石拱大廳、L2 雙向導風鐵閘、L3 高空側風窄橋、L4 配重升降井，四層可連續玩到 Boss 房門口。只有解謎探索，沒有戰鬥，由 AI 協助製作。入口是鐵骨狼巡邏道（見下項）；網址加 `?level=1`～`4` 可直接從該層開始（試玩捷徑，不代表已通過前面的關卡）。規則 `spire-rules.js`，L1、L2 與操作 `spire-room.js`，L3、L4 `spire-high.js`，移動與鏡頭 `danac-walker.js`。城鎮、塔與 Boss 房共用 `danac-horizon.js` 的遠方丘陵與支柱塔。難度未經真人驗證。規則測試：`node --test docs/demos/floor-059/tests/spire-rules.test.mjs`。
+  - 風蝕幹道（`docs/demos/floor-059/road.html`，規則 `road-rules.js`）：從丹納克東北門走到風脊迷宮塔，約 270 公尺，是 `map.yaml` 中 1,210 公尺路線的縮小版。主城東北門、幹道、迷宮塔與 Boss 房已可連續走通。
+  - 風蝕鐵骨狼（規則 `wolf-rules.js`，外觀 `wolf-pack.js`）：幹道三隻、迷宮塔巡邏道三隻。只能躲避，沒有戰鬥：狼靠順風的氣味、腳步聲與視線找人，被撲倒會退回上一處避風的地方。身體與動作引用全塔共用模型 `monster_reedshade_wolf`（CC BY-SA 4.0，原作者與跨樓層使用的逐件授權在 ACL 登記中仍待核對），本層另加背甲與配色。由 AI 協助製作，尚未經人工審校。
 - **3D 空間座標規格（供 Three.js 引擎載入）**：見 [`map.yaml`](./map.yaml)
 - **俯視戰術地圖藍圖**：見 [`assets/preview-map.svg`](./assets/preview-map.svg)
 

@@ -272,6 +272,7 @@
         <button class="hud-btn" data-spot="tavern">暖石餐館・赫爾嘉</button>
         <button class="hud-btn" data-spot="elm">靜憩大榆樹</button>
         <button class="hud-btn" data-spot="outpost">蓄風哨站・索倫</button>
+        <button class="hud-btn" data-spot="northeast">東北門・往迷宮塔</button>
         <button class="hud-btn" data-spot="overlook">北側觀景台</button>
       </div>
       <div class="btn-group" id="weather-btns">
@@ -314,7 +315,10 @@
 
     const worldPromise = startDanacWorld(document.getElementById('world-canvas'));
 
-    launchLinkStartLogin({
+    // Back from the road (?spot=northeast): already logged in
+    const spot = document.querySelector(`#teleport-btns [data-spot="${CSS.escape(new URLSearchParams(location.search).get('spot') ?? '')}"]`);
+    if (spot) worldPromise.then(() => spot.click());
+    else launchLinkStartLogin({
       floorNumber: 59,
       floorTitle: '丹納克與風之高原',
       floorSubtitle: 'FLOOR 059 // DANAC & THE WIND PLATEAU',

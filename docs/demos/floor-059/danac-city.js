@@ -91,7 +91,8 @@ const KEEP = [
 // Town wall beyond the gatehouse (which brings its own from x -40 to 40).
 export const WALLS = [
   { a: [40, 32], b: [134, 32] },
-  { a: [134, 32], b: [134, -90] }
+  { a: [134, 32], b: [134, -77.4] }, // the north-east gate stands between these two (danac-town.js)
+  { a: [134, -88.6], b: [134, -90] }
 ];
 
 // Things that stand in the streets. rot: 0 looks to +z.
