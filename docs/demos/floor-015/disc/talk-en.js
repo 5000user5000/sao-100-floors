@@ -607,3 +607,199 @@ export const SITUATIONAL_LINES_EN = Object.freeze({
     'The clay jars at Barrow, Pine Shrine, and Crag Shrine hold wheat, salt, and water again; Old Finn looked at peace.'
   ]
 });
+
+/** Shopkeeper chatter: 5 stall types + default x 6 situations x 3 lines (zero CJK) */
+export const SHOP_CHATTER_EN = Object.freeze({
+  stall_general: {
+    greet: [
+      'Rust oil, smoked fillets, salted bait—check the board and point.',
+      'Stock up before the crosswind picks up again.',
+      'Shelves restock once a day; tell me what you need.'
+    ],
+    buy: [
+      'Double-wrapped in oiled cloth so the spray stays out.',
+      'Good rations save your legs on the outer rim.',
+      'Paid in full—watch the tide bells out there.'
+    ],
+    sell: [
+      'Fair condition; four-tenths harbor rate as posted.',
+      'Just what my crate was short on—count your Col.',
+      'Bought and logged. Bring clean goods back anytime.'
+    ],
+    broke: [
+      'Short a few Col there—come back after a job or two.',
+      'Already priced close to cost; cannot shave a single coin.',
+      'No tabs at this counter. Bring the Col and I will hold one.'
+    ],
+    sold_out: [
+      'Cleared out for today—next haul rolls in tomorrow morning.',
+      'Empty crate right there; not a spare left.',
+      'Half a step too late. Try early at low tide tomorrow.'
+    ],
+    no_buy: [
+      'Cannot take that—either you have none to hand over or my buyback purse is dry.',
+      'Nothing to trade there, or I do not deal in that line.',
+      'No deal on that one; try the main guild depot in town.'
+    ]
+  },
+  stall_fish: {
+    greet: [
+      'Fresh-smoked fillets still smell of alder wood; fresh catch I buy, never sell.',
+      'Bait baskets cured in coarse brine—best thing for a shoreline cast.',
+      'Buying rations or selling fresh fish off the line? Set it on the plank.'
+    ],
+    buy: [
+      'Fattest cut on the rack—pairs fine with hot water on the road.',
+      'Lid is latched tight so the gulls keep off it.',
+      'Packed neat. Full belly handles sea wind better.'
+    ],
+    sell: [
+      'Eyes still clear on that catch—I will take it!',
+      'Prime fish; goes straight into the smokehouse out back.',
+      'Weighed and paid. Rinse the brine off your hands.'
+    ],
+    broke: [
+      'Not enough Col—these are not minnows scooped by hand.',
+      'A few coins short. Go land two fresh fish and sell them to me first.',
+      'Short on coin? Smelling the smokehouse is free until you have the Col.'
+    ],
+    sold_out: [
+      'Rack is picked clean today; next smoke batch comes off at dawn.',
+      'A porter just walked off with the last one. Come early tomorrow.',
+      'All sold out—want fish tonight, cast off the jetty yourself.'
+    ],
+    no_buy: [
+      'I only buy fresh fish and goods matching my board—or my purse ran dry today.',
+      'No stock in your pack, or that pushes past my daily buyback limit.',
+      'Cannot move that at a fish stall; try the general vendor.'
+    ]
+  },
+  stall_ore: {
+    greet: [
+      'Weathered steel ore and salt-shell shards—tap them and hear the ring.',
+      'Fresh off the mine screen; good for forging blades or patching mail.',
+      'Check the grain before buying, and never mix glowing crystal with raw ore.'
+    ],
+    buy: [
+      'Dense chunk there—Klaus will love working that on his anvil.',
+      'Tucked in heavy burlap; mind the sharp edges.',
+      'Sharp eye. Cleanest vein in today’s cart.'
+    ],
+    sell: [
+      'Decent grade—taking it at four-tenths rate.',
+      'Just what the ore cart needed; here is your Col.',
+      'Weighed true. Bring more clean rock whenever you dig it.'
+    ],
+    broke: [
+      'Short on Col—ore does not sell by river-stone rates.',
+      'Gather the full price first; this stuff is too heavy to haul twice.',
+      'Low on coin? Grab a pickaxe and hit the tide hollow yourself.'
+    ],
+    sold_out: [
+      'Bin hit bottom today—fresh mine cart arrives tomorrow morning.',
+      'Raid squad bought the whole lot. Check back tomorrow.',
+      'Not a shard left; even the dust got swept.'
+    ],
+    no_buy: [
+      'Cannot buy that—either your pack is empty or my daily coin budget is spent.',
+      'I deal in ore and shell shards only; anything else sits unsold.',
+      'Paid out my full 1,500 Col limit for today—come back tomorrow.'
+    ]
+  },
+  stall_rope: {
+    greet: [
+      'Fen leather, taut tendons, and cleat boots—the gear that saves ankles on cliff planks.',
+      'Tug the hide and test the snap; cheap cordage is a bad gamble.',
+      'Need leather, sinew, or cleats? Everything is laid out.'
+    ],
+    buy: [
+      'Dense cleats on those soles—wet flagstones will not throw you now.',
+      'Hide is already oiled against sea mist; ready to stitch.',
+      'All yours. Pull your knots tight before crossing the cliff walk.'
+    ],
+    sell: [
+      'Clean tanning on that hide—I will take it.',
+      'Good spring in that tendon; great for cablework. Here is your Col.',
+      'Count it out. Bring more hides whenever you hunt.'
+    ],
+    broke: [
+      'Short a bit of Col—those cleat boots take hours of hand stitching.',
+      'Not enough coin; even the cableway crew fights over this stock.',
+      'Save up the rest and swing back—good gear is worth waiting for.'
+    ],
+    sold_out: [
+      'Sold every strap today; fresh stock comes in tomorrow.',
+      'Last pair walked off on somebody else’s feet. Try tomorrow dawn.',
+      'Empty pegs—Ropewalk is still twisting the next batch.'
+    ],
+    no_buy: [
+      'No deal—either you do not carry it or my buyback budget ran out today.',
+      'Cannot take that off your hands, or my daily cap is hit.',
+      'Out of spare Col for buybacks today; check in tomorrow.'
+    ]
+  },
+  stall_raid: {
+    greet: [
+      'Frontline prices cost a few Col extra—you are paying not to trek back to port.',
+      'Rust oil, fillets, bronze gear core—everything you need before the Labyrinth.',
+      'The bell will not wait while you browse; call out what you want.'
+    ],
+    buy: [
+      'Stow it tight and oil your blade before stepping inside.',
+      'Keep that gear core safe—rare to get one out to the front.',
+      'Come back in one piece so you can buy from me again.'
+    ],
+    sell: [
+      'Frontline eats supplies fast; I will buy it at four-tenths.',
+      'Lighter pack means faster footing—count your Col.',
+      'Logged and paid. Drop off extra loot anytime.'
+    ],
+    broke: [
+      'Short on Col—frontline depot does not cut corners.',
+      'Sell off some extra materials first, then grab your oil.',
+      'No coin, no crate. Run a contract and come right back.'
+    ],
+    sold_out: [
+      'The squad ahead of you cleaned me out; supply cart rolls in tomorrow.',
+      'Empty crates—even the reserve box is gone.',
+      'Out for today. Catch me early before shift change tomorrow.'
+    ],
+    no_buy: [
+      'Frontline buyback purse is spent for today, or you have none to sell.',
+      'Cannot take that right now—fresh coin arrives with tomorrow’s cart.',
+      'No use for that at the front; try the main port merchants.'
+    ]
+  },
+  default: {
+    greet: [
+      'Look over the counter and point to what you need.',
+      'Just checked stock—everything on the plank is fresh.',
+      'Buying or selling, prices are right there on the board.'
+    ],
+    buy: [
+      'Keep a firm grip and watch the tide out there.',
+      'Much obliged—stop by whenever you run low.',
+      'Wrapped and paid in full.'
+    ],
+    sell: [
+      'Solid condition—here is your Col.',
+      'I will take that off your hands, thanks.',
+      'Weighed and settled. Bring more next trip.'
+    ],
+    broke: [
+      'A bit short on Col there—come back when your purse is heavier.',
+      'Missing a few coins. Maybe sell some materials first?',
+      'No credit today—swing back once you have the Col.'
+    ],
+    sold_out: [
+      'All sold out for today—fresh stock arrives tomorrow.',
+      'Bin is empty; try again first thing tomorrow.',
+      'Last one just went out the door.'
+    ],
+    no_buy: [
+      'Cannot take that right now—either none on hand or buyback limit hit.',
+      'No deal on that item, or my purse is empty for the day.',
+      'Cannot settle that trade today; check back tomorrow.'
+    ]
+  }
+});

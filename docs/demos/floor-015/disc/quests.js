@@ -5,6 +5,7 @@ import { persistState, WEATHERS } from '../world-data.js';
 import { FOLK, DISC_QUESTS, DISC_QUEST_MAP, currentStep, advanceStep } from './story.js';
 import { isEn, say, FOLK_EN, DISC_ROLE_EN, DISC_TIDE_LINES_EN, DISC_QUESTS_EN, OUTER_PLACE_NAMES_EN, OUTER_PLACE_NOTES_EN, TITLES_EN } from '../i18n-en.js';
 import { personaForDiscNpc } from '../npc-persona.js';
+import { stallForNpc } from '../floor-systems.js';
 import { pickTalkLine, pickPlaceLine } from './talk.js';
 
 const qEn = (q) => (isEn() ? DISC_QUESTS_EN[q?.id] : null);
@@ -120,13 +121,16 @@ export class DiscStory {
     if (typeof id !== 'string' || !id.startsWith('disc:')) return null; const q = this.npcs?.[+id.slice(5)]; if (!q) return null; const p = this.disc.places.get(q.site), f = q.named && FOLK[q.named], fe = q.named && FOLK_EN[q.named];
     const per = q.named ? null : personaForDiscNpc(q);
     const pEn = p ? (OUTER_PLACE_NAMES_EN[p.id] || p.name) : 'Fjord';
+    const namedRoleMap = { merchant: 'merchant', fisher: 'fisher', ferry: 'fisher', baker: 'cook', elder: 'elder', matron: 'matron', child: 'kid', gateguard: 'guard', spearman: 'guard', knight: 'guard', porter: 'porter' };
+    const roleKey = per ? per.roleKey : (namedRoleMap[f?.[2]] || q.role || 'crowd');
     return {
       id,
       name: this._who(q),
       en: fe ? fe[0] : (per ? per.nameEn : this._whoEn(q)),
       role: isEn() ? (fe ? `${pEn} · ${fe[1]}` : `${pEn} · ${per.roleEn}`) : (f ? `${p?.name || ''}・${f[1]}` : `${p?.name || '鹽峽'}・${per.roleZh}`),
       roleEn: fe ? `${pEn} · ${fe[1]}` : `${pEn} · ${per.roleEn}`,
-      roleKey: per ? per.roleKey : (q.role || 'crowd'),
+      roleKey,
+      shopId: stallForNpc(roleKey, q.site),
       persona: per,
       catchphrase: '', questIds: [], q
     };

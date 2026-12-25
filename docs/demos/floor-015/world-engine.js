@@ -39,6 +39,7 @@ import {
   createFloor15QuestLog,
   createFloor15LifeSkills,
   createFloor15Shops,
+  createFloor15Stalls,
   createFloor15Puzzle
 } from './floor-systems.js';
 import { Floor015WorldAudio } from './world-audio.js';
@@ -320,10 +321,11 @@ export class Floor015WorldEngine {
     if (this.state.lifeSkills) {
       try { this.lifeSkills.load(this.state.lifeSkills); } catch {}
     }
-    this.shops = createFloor15Shops({
-      state: this.state,
-      persist: (s) => { persistState(s); return true; }
-    });
+    const shopPersist = (s) => { persistState(s); return true; };
+    this.shops = {
+      ...createFloor15Shops({ state: this.state, persist: shopPersist }),
+      ...createFloor15Stalls({ state: this.state, persist: shopPersist })
+    };
     this.interactTargets = createInteractTargets({
       margin: 0.5,
       range: 4.5,
@@ -3976,22 +3978,7 @@ export class Floor015WorldEngine {
       return;
     }
     if (it.type === 'village_market') {
-      if (this.state.col >= 180) {
-        this.state.col -= 180;
-        this.state.items['item-f015-smoked-fjord-fillet'] = (this.state.items['item-f015-smoked-fjord-fillet'] || 0) + 1;
-        this.state.items['item-f015-salt-bath-oil'] = (this.state.items['item-f015-salt-bath-oil'] || 0) + 1;
-        this.cb.onToast?.(say(
-          '🛒 索爾特崖鹽市集組合包（-180 Col）：獲得煙燻魚排 ×1 ＋ 鹽浴防鏽油 ×1！',
-          '🛒 Saltledge Market Bundle (-180 Col): Smoked Fjord-Salt Fillet ×1 + Anti-Rust Oil ×1!'
-        ), 'good');
-        persistState(this.state);
-        this._emitHud();
-      } else {
-        this.cb.onToast?.(say(
-          '🛒 鹽市集組合包需 180 Col（魚排×1＋防鏽油×1）。',
-          '🛒 Market Bundle costs 180 Col (Fillet ×1 + Anti-Rust Oil ×1).'
-        ), 'warn');
-      }
+      this.cb.onOpenNpc?.('villager:marin');
       return;
     }
     if (it.type === 'village_rest') {

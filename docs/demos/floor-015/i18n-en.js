@@ -84,9 +84,15 @@ export const SHOP_ITEM_EN = {
 
 export const SHOP_NAME_EN = {
   brinehold_bazaar: 'Sea-Breeze Bazaar · Felix’s Stall',
+  saltledge_market: 'Saltledge Market · Tobias Caravan Depot',
   saltledge_caravan: 'Saltledge · Cloud-Sail Caravan Depot',
   smithy_exchange: 'Brine-Smithy Row · Anti-Rust Supply',
-  wharf_fishmonger: 'Reef-Cove Wharf · Fresh Fjord Fish Stall'
+  wharf_fishmonger: 'Reef-Cove Wharf · Fresh Fjord Fish Stall',
+  stall_general: 'Outer Rim General Stall',
+  stall_fish: 'Fjord Fishmonger Stall',
+  stall_ore: 'Ore & Crystal Salt Stall',
+  stall_rope: 'Rope & Hide Gear Stall',
+  stall_raid: 'Frontline Supply Stall'
 };
 
 export const WEATHER_EN = {

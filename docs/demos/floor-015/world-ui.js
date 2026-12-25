@@ -23,7 +23,7 @@ import { mountPuzzlePanel } from '../../shared/puzzles/puzzle-panel.js';
 import { discMapHtml, bindMap, loadPlaceNames, discGroups, drawDiscRadar, drawDiscOverview } from './disc/map.js';
 import { DISC_QUEST_MAP } from './disc/story.js';
 import { personaForTownCrowd, EAST_VILLAGERS } from './npc-persona.js';
-import { pickTalkLine } from './disc/talk.js';
+import { pickTalkLine, pickShopChatter } from './disc/talk.js';
 import { outside } from './disc/field.js';
 import {
   WEAPONS, ITEMS, MATERIALS, LANDMARKS, WEATHERS, NPC_DEFS,
@@ -605,6 +605,7 @@ try {
     },
     onOpenNpc(npcId) {
       activeNpcId = npcId;
+      npcQuoteOverride = null;
       show('npc');
     },
     onOpenRumors() {
@@ -1305,22 +1306,29 @@ function renderShopSection(shopId) {
   if (!shop?.meta) return '';
   const st = engine.state;
   const en = lang === 'en';
-  const rows = shop.meta.shelfIds.map((itemId) => {
+  const buyOnly = new Set(shop.meta.buyOnlyIds || []);
+  const itemIds = [...shop.meta.shelfIds, ...(shop.meta.buyOnlyIds || [])];
+  const rows = itemIds.map((itemId) => {
     const q = shop.quote(itemId);
     const label = en
       ? (SHOP_ITEM_EN[itemId] || ITEMS[itemId]?.en || MATERIAL_EN[itemId]?.name || itemId)
       : (SHOP_ITEM_LABELS[itemId] || ITEMS[itemId]?.name || MATERIALS[itemId]?.name || itemId);
-    const stockStr = Number.isFinite(q.stock) ? (en ? `Stock ${q.stock}` : `庫存 ${q.stock}`) : (en ? 'Unlimited' : '無限');
+    const isBuyOnly = buyOnly.has(itemId);
+    const stockStr = isBuyOnly
+      ? (en ? 'Buyback Only' : '僅收購')
+      : (Number.isFinite(q.stock) ? (en ? `Stock ${q.stock}` : `庫存 ${q.stock}`) : (en ? 'Unlimited' : '無限'));
     const owned = _ownedCount(itemId);
-    const canBuy = q.buy !== null && !q.buyReason && st.col >= q.buy;
+    const canBuy = !isBuyOnly && q.buy !== null && !q.buyReason && st.col >= q.buy;
     const canSell = q.sell !== null && !q.sellReason && owned > 0;
-    const buyLabel = q.buy !== null ? (en ? `Buy ${q.buy} Col` : `買 ${q.buy} Col`) : (en ? 'Sold Out' : '售罄');
+    const buyLabel = isBuyOnly
+      ? (en ? 'Not Sold' : '不賣')
+      : (q.buy !== null && q.stock !== 0 ? (en ? `Buy ${q.buy} Col` : `買 ${q.buy} Col`) : (en ? 'Sold Out' : '售罄'));
     const sellLabel = q.sell !== null ? (en ? `Sell ${q.sell} Col` : `賣 ${q.sell} Col`) : (en ? 'N/A' : '不收');
     return `<div class="f15-shop-row">
       <div class="f15-shop-info"><strong>${esc(label)}</strong><small>${stockStr} · ${en ? 'Owned' : '持有'} ×${owned}</small></div>
       <div class="f15-shop-btns">
-        <button type="button" class="f15-shop-btn buy" data-action="${esc(`shopbuy-${shopId}::${itemId}`)}" ${canBuy ? '' : 'disabled'}>${buyLabel}</button>
-        <button type="button" class="f15-shop-btn sell" data-action="${esc(`shopsell-${shopId}::${itemId}`)}" ${canSell ? '' : 'disabled'}>${sellLabel}</button>
+        <button type="button" class="f15-shop-btn buy${canBuy ? '' : ' is-dim'}" data-action="${esc(`shopbuy-${shopId}::${itemId}`)}" ${isBuyOnly ? 'disabled' : ''}>${buyLabel}</button>
+        <button type="button" class="f15-shop-btn sell${canSell ? '' : ' is-dim'}" data-action="${esc(`shopsell-${shopId}::${itemId}`)}">${sellLabel}</button>
       </div>
     </div>`;
   }).join('');
@@ -1540,6 +1548,41 @@ function renderNpc() {
 
   if (def.q) {
     engine.disc.story.actions(activeNpcId, { addAct, close: closeWindow });
+    if (def.roleKey === 'cook') {
+      const orderHotFood = (nameZh, nameEn, price, heal) => {
+        if (st.hp >= st.hpMax) {
+          npcQuoteOverride = en
+            ? '“Full health already and still lining up at my soup pot? Go swing a sword or haul a crate first, then come back hungry!”'
+            : '「血條滿成這樣還跑來排我的湯鍋？先去砍兩隻螃蟹或扛趟貨，餓了再回來找我！」';
+          return;
+        }
+        if (st.col < price) {
+          npcQuoteOverride = en
+            ? `“Short on Col—${nameEn} is ${price} Col. Even the broth costs firewood.”`
+            : `「柯爾不夠喔，${nameZh}一碗 ${price} Col，連柴火錢都不夠補呢。」`;
+          return;
+        }
+        st.col -= price;
+        const before = st.hp;
+        st.hp = Math.min(st.hpMax, st.hp + heal);
+        const gained = Math.round(st.hp - before);
+        engine.audio.playUiPing(920);
+        npcQuoteOverride = en
+          ? `“Careful, it’s piping hot! One bowl of ${nameEn} down (+${gained} HP)—now go walk off the chill.”`
+          : `「小心燙嘴！一碗${nameZh}下肚（HP +${gained}），這下身上暖了吧。」`;
+        addToast(say(`🍲 喝下${nameZh}（-${price} Col，HP +${gained}）`, `🍲 Ate ${nameEn} (-${price} Col, +${gained} HP)`), 'good');
+      };
+      addAct(
+        en ? 'Order Hot Fish Soup (40 Col · +120 HP)' : '點一碗熱魚湯（40 Col · 回復 120 HP）',
+        en ? 'Eaten on the spot, does not enter inventory' : '當場喝完，不進背包',
+        () => orderHotFood('熱魚湯', 'Hot Fish Soup', 40, 120)
+      );
+      addAct(
+        en ? 'Order Oat Porridge (25 Col · +60 HP)' : '點一碗燕麥粥（25 Col · 回復 60 HP）',
+        en ? 'Eaten on the spot, does not enter inventory' : '當場吃完，不進背包',
+        () => orderHotFood('燕麥粥', 'Oat Porridge', 25, 60)
+      );
+    }
   } else if (def.villager) {
     const v = def.villager;
     addAct(
@@ -2247,6 +2290,8 @@ function show(id, update = false) {
 }
 
 const npcTalkTurns = new Map();
+let npcQuoteOverride = null;
+let shopChatterTurn = 0;
 function currentTalkContext() {
   const wObj = WEATHERS[engine?.weatherIdx || 0] || {};
   return {
@@ -2258,9 +2303,18 @@ function currentTalkContext() {
 }
 
 function buildNpcQuoteText(npcId) {
+  if (npcQuoteOverride) return npcQuoteOverride;
   const def = npcDef(npcId);
   if (!def) return '';
-  if (def.q) return engine.disc.story.quote(npcId);
+  if (def.q) {
+    if (def.shopId && !engine.disc.story._turns?.has(npcId) && !def.q.named) {
+      const en = lang === 'en';
+      const g = pickShopChatter(def.shopId, 'greet', def.q.idx || 0, en ? 'en' : 'zh');
+      engine.disc.story._turns?.set(npcId, 1);
+      return en ? `“${g}”` : `「${g}」`;
+    }
+    return engine.disc.story.quote(npcId);
+  }
   if (def.villager) {
     const turn = npcTalkTurns.get(npcId) || 0;
     npcTalkTurns.set(npcId, turn + 1);
@@ -2647,18 +2701,25 @@ function useAction(action) {
       : (SHOP_ITEM_LABELS[itemId] || ITEMS[itemId]?.name || MATERIALS[itemId]?.name || itemId);
     if (res?.ok) {
       engine.audio.playUiPing(type === 'shopbuy' ? 980 : 860);
+      const chatter = pickShopChatter(shopId, type === 'shopbuy' ? 'buy' : 'sell', shopChatterTurn++, lang === 'en' ? 'en' : 'zh');
+      npcQuoteOverride = lang === 'en' ? `“${chatter}”` : `「${chatter}」`;
       addToast(type === 'shopbuy'
         ? say(`🛒 已購入《${SHOP_ITEM_LABELS[itemId] || label} ×1》！`, `🛒 Bought ${label} ×1!`)
         : say(`💰 已售出《${SHOP_ITEM_LABELS[itemId] || label} ×1》！`, `💰 Sold ${label} ×1!`), 'good');
       persistState(engine.state);
       engine._emitHud();
     } else {
-      addToast(say(`⚠ 交易無法完成（${res?.reason || 'unknown'}）`, `⚠ Transaction failed (${res?.reason || 'unknown'})`), 'warn');
+      const r = res?.reason || 'unknown';
+      const kind = r === 'not_enough_col' ? 'broke' : (r === 'out_of_stock' ? 'sold_out' : 'no_buy');
+      const chatter = pickShopChatter(shopId, kind, shopChatterTurn++, lang === 'en' ? 'en' : 'zh');
+      npcQuoteOverride = lang === 'en' ? `“${chatter}”` : `「${chatter}」`;
+      addToast(say(`⚠ 交易無法完成（${r}）`, `⚠ Transaction failed (${r})`), 'warn');
     }
     if (sheet.open) show(page, true);
   } else if (type === 'npcact') {
     const fn = npcHandlers[Number(k)];
     if (!fn) return;
+    npcQuoteOverride = null;
     const finalize = (res) => {
       persistState(engine.state);
       engine._syncWorldFlagsVisuals();
