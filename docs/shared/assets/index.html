@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<!-- ai_assisted: true · human_reviewed: false -->
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>全塔素材索引 | SAO 100 Floors</title>
+  <meta name="description" content="搜尋 SAO 100 Floors 各樓層與共用的 3D 模型、貼圖與音檔，查看作者、授權、存放位置與使用樓層。" />
+  <link rel="stylesheet" href="../../styles.css?v=5" />
+  <style>
+    main { max-width: 1080px; margin: 0 auto; padding: 108px clamp(16px, 4vw, 48px) 72px; }
+    h1 { font-family: "Noto Serif TC", serif; font-size: clamp(26px, 3.6vw, 40px); margin: 0 0 8px; }
+    main p { color: var(--ink-stone); font-size: 14.5px; line-height: 1.7; margin: 0; }
+    form { display: grid; grid-template-columns: 1fr 220px 150px; gap: 10px; margin: 24px 0 10px; }
+    input[type=search], select { width: 100%; min-height: 44px; padding: 0 12px; font: inherit; font-size: 16px; color: var(--ink-ivory); background: var(--bg-elevated); border: 1px solid var(--brass-hairline); border-radius: 4px; }
+    .check { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: 14.5px; color: var(--ink-stone); grid-column: 1 / -1; }
+    .check input { width: 18px; height: 18px; accent-color: var(--brass); }
+    #list { list-style: none; margin: 12px 0 0; padding: 0; }
+    #list li { padding: 14px 0; border-top: 1px solid var(--line-subtle); }
+    .row { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; }
+    .row a { color: var(--brass-bright); overflow-wrap: anywhere; font-size: 15.5px; }
+    .row span, dl { color: var(--ink-stone); font-size: 13.5px; }
+    dl { display: grid; grid-template-columns: max-content 1fr; gap: 3px 12px; margin: 6px 0 0; }
+    dt { color: var(--ink-stone); } dd { margin: 0; color: var(--ink-ivory); overflow-wrap: anywhere; }
+    dd a { color: var(--brass-bright); } .gap { color: var(--sao-amber); }
+    #more { min-height: 44px; padding: 0 20px; margin-top: 16px; font: inherit; color: var(--ink-ivory); background: var(--bg-elevated); border: 1px solid var(--brass-hairline); border-radius: 4px; cursor: pointer; }
+    :is(input, select, button, a):focus-visible { outline: 2px solid var(--brass-bright); outline-offset: 2px; }
+    @media (max-width: 720px) { form { grid-template-columns: 1fr 1fr; } form > :first-child { grid-column: 1 / -1; } }
+  </style>
+</head>
+<body>
+  <header class="topbar scrolled">
+    <a class="brand" href="../../"><span class="brand-mark" aria-hidden="true"></span><span class="brand-text">SAO 100 FLOORS</span></a>
+    <nav class="nav" aria-label="素材導覽">
+      <a class="nav-link" href="../models/">共用模型圖鑑</a>
+      <a class="nav-link" href="../../creature-library/">生物素材庫</a>
+    </nav>
+  </header>
+  <main>
+    <h1>全塔素材索引</h1>
+    <p>搜尋各樓層與共用的模型、貼圖和音檔。使用前請先確認作者與授權。</p>
+    <form id="form" role="search">
+      <input id="query" type="search" placeholder="例如：螃蟹、橋、boss、作者名" aria-label="搜尋素材" autocomplete="off" />
+      <select id="area" aria-label="樓層"><option value="">全部樓層</option></select>
+      <select id="kind" aria-label="種類"><option value="">全部種類</option></select>
+      <label class="check"><input id="missing" type="checkbox" />只看缺作者或授權的素材</label>
+    </form>
+    <p id="count" role="status">讀取中…</p>
+    <ul id="list"></ul>
+    <button id="more" type="button" hidden>顯示更多</button>
+  </main>
+  <script type="module">
+    import { KINDS, areaOf, searchAssets } from './asset-search.js';
+    const $ = id => document.getElementById(id), PAGE = 50, REPO = 'https://github.com/waterdolphinkiller/sao-100-floors/blob/main/';
+    const make = (tag, text, props) => Object.assign(document.createElement(tag), text === undefined ? {} : { textContent: text }, props);
+    const size = bytes => (bytes < 104858 ? `${Math.ceil(bytes / 1024)} KiB` : `${(bytes / 1048576).toFixed(1)} MiB`);
+    const areaName = area => (area === 'shared' ? '共用' : area === 'creature-library' ? '生物素材庫' : `第 ${Number(area.slice(6))} 層`);
+    const people = list => list.map(areaName).join('、');
+    let index, found = [], shown = 0;
+
+    function entry(item) {
+      const li = make('li'), row = make('div', undefined, { className: 'row' }), dl = make('dl'), area = areaOf(item.path), floor = index.floors[area];
+      const local = `../../${area.startsWith('floor-') ? 'demos/' : ''}${item.path}`;
+      row.append(make('a', item.name || item.note || item.path.split('/').pop(), { href: item.external ?? local, target: '_blank', rel: 'noopener' }),
+        make('span', areaName(area)), make('span', KINDS[item.kind]), make('span', size(item.bytes)));
+      if (item.external) row.append(make('span', '存放在資產倉'));
+      const add = (label, value, className = '') => { const dd = make('dd', undefined, { className }); dd.append(value); dl.append(make('dt', label), dd); };
+      add('路徑', item.path);
+      add('作者', item.author || '未登記', item.author ? '' : 'gap');
+      add('授權', item.license || '未登記', item.license ? '' : 'gap');
+      if (!(item.author && item.license) && floor) {
+        const ask = make('span', `層主 ${floor.keeper || '未登記'}`);
+        for (const path of floor.credits ?? []) ask.append('、', make('a', path.split('/').pop(), { href: REPO + path, target: '_blank', rel: 'noopener' }));
+        add('可查', ask);
+      }
+      if (item.used) add('使用', people(item.used));
+      if (item.maybe) add('可能使用', people(item.maybe));
+      li.append(row, dl);
+      return li;
+    }
+    function more() {
+      $('list').append(...found.slice(shown, shown += PAGE).map(entry));
+      $('more').hidden = shown >= found.length;
+    }
+    function update() {
+      const filter = { query: $('query').value.trim(), area: $('area').value, kind: $('kind').value, missing: $('missing').checked };
+      found = searchAssets(index.items, filter);
+      const total = found.reduce((sum, item) => sum + item.bytes, 0);
+      $('count').textContent = found.length ? `找到 ${found.length.toLocaleString()} 個素材，共 ${size(total)}` : '沒有符合的素材。可以換個說法，或改用英文檔名搜尋。';
+      const params = new URLSearchParams(Object.entries(filter).filter(([, value]) => value));
+      history.replaceState(null, '', params.size ? `?${params}` : location.pathname);
+      $('list').replaceChildren(); shown = 0; more();
+    }
+    try {
+      const response = await fetch('./index.json');
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      index = await response.json();
+      for (const area of [...new Set(index.items.map(item => areaOf(item.path)))].sort()) {
+        $('area').append(make('option', index.floors[area] ? `${areaName(area)} ${index.floors[area].name}` : areaName(area), { value: area }));
+      }
+      for (const [value, text] of Object.entries(KINDS)) $('kind').append(make('option', text, { value }));
+      const params = new URLSearchParams(location.search);
+      for (const id of ['query', 'area', 'kind']) $(id).value = params.get(id) ?? '';
+      $('missing').checked = params.get('missing') === 'true';
+      $('form').addEventListener('input', update);
+      $('form').addEventListener('submit', event => event.preventDefault());
+      $('more').addEventListener('click', more);
+      update();
+    } catch (error) {
+      $('count').textContent = `讀不到索引（${error.message}）。本機預覽請先執行 node scripts/asset_index.mjs --build。`;
+    }
+  </script>
+</body>
+</html>

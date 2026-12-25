@@ -4,7 +4,7 @@
 //   node scripts/asset_manifest.mjs --check
 //   node scripts/asset_manifest.mjs --fetch docs/demos/floor-015 [更多資料夾]
 //   node scripts/asset_manifest.mjs --add docs/demos/floor-015 --revision <40 位 commit SHA> \
-//     --license CC-BY-4.0 --author "名字" models/a.glb textures/b.webp
+//     --license CC-BY-4.0 --author "名字" [--note "中文說明，供素材索引搜尋"] models/a.glb textures/b.webp
 //
 // --add 讀磁碟上的檔案算大小與 SHA-256，寫進該資料夾的清單；不上傳，也不刪除原檔。只更新列出的檔案，其他檔案的版本不變。
 // --check 也會連到第一個鏡像，確認每個 revision 都在資產倉的 main 上、檔案真的在那個 commit，而且 SHA-256 一致。連不上時只提醒。
@@ -122,11 +122,11 @@ export async function fetchFiles(folder, mirrors = ASSET_BASE_URL, fetch = globa
   return result;
 }
 
-export function addFiles(folder, paths, { revision, license, author }) {
+export function addFiles(folder, paths, { revision, license, author, note }) {
   const target = join(folder, NAME);
   const manifest = existsSync(target) ? JSON.parse(readFileSync(target, 'utf8'))
     : { schema_version: 1, prefix: prefixOf(folder), files: {} };
-  for (const path of paths) manifest.files[path] = { ...manifest.files[path], revision, ...digest(join(folder, path)), license, author };
+  for (const path of paths) manifest.files[path] = { ...manifest.files[path], revision, ...digest(join(folder, path)), license, author, ...(note && { note }) };
   manifest.files = Object.fromEntries(Object.entries(manifest.files).sort(([a], [b]) => (a < b ? -1 : 1)));
   const problems = manifestProblems(manifest);
   if (problems.length) throw new Error(problems.join('\n'));
@@ -140,7 +140,7 @@ export const findManifests = root => readdirSync(root, { recursive: true })
 async function main() {
   const root = fileURLToPath(new URL('..', import.meta.url));
   const { values, positionals } = parseArgs({ allowPositionals: true, options: {
-    check: { type: 'boolean' }, fetch: { type: 'string' }, add: { type: 'string' }, revision: { type: 'string' }, license: { type: 'string' }, author: { type: 'string' },
+    check: { type: 'boolean' }, fetch: { type: 'string' }, add: { type: 'string' }, revision: { type: 'string' }, license: { type: 'string' }, author: { type: 'string' }, note: { type: 'string' },
   } });
   if (values.add) {
     if (!positionals.length) throw new Error('請列出要加入的檔案（相對該資料夾）');
