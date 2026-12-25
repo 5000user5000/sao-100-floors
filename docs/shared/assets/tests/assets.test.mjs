@@ -446,3 +446,75 @@ test('the unread body of a refused response is cancelled', async () => {
     assert.equal(cancelled, 1, JSON.stringify(init));
   }
 });
+
+// ---- 還在排隊寫快取的檔案
+
+test('a file whose cache write is still queued is not downloaded again', async () => {
+  const caches = fakeCaches(), data = body(8);
+  let open;
+  const gate = new Promise(resolve => { open = resolve; });
+  const locks = { request: async (_, run) => { await gate; return run(); } }; // 別的分頁佔著鎖，寫入輪不到
+  const { assets, calls } = make({ [atA('a.glb')]: data }, { 'a.glb': data }, { caches, locks });
+  const first = await assets.bytes('a.glb');
+  structuredClone(first, { transfer: [first] }); // 轉移給 Worker 後，下一個人仍要拿到完整內容
+  assert.deepEqual(await bytesOf(assets.bytes('a.glb')), data);
+  assert.deepEqual(cachedShas(caches), []);
+  assert.equal(calls.length, 1);
+  open();
+  await assets.idle();
+  assert.deepEqual(cachedShas(caches), [sha(data)]);
+});
+
+test('a queued file is let go once its write ends, is skipped or fails', async () => {
+  const data = body(8), full = { storage: { estimate: async () => ({ quota: 10, usage: 9 }) } };
+  for (const [options, wiped] of [[{ caches: fakeCaches() }, true], [{ caches: fakeCaches(), ...full }], [{ caches: fakeCaches({ failPut: true }) }]]) {
+    const { assets, calls } = make({ [atA('a.glb')]: data }, { 'a.glb': data }, options);
+    await assets.bytes('a.glb');
+    await assets.idle();
+    if (wiped) await clearAssetCache(options.caches);
+    assert.deepEqual(await bytesOf(assets.bytes('a.glb')), data);
+    assert.equal(calls.length, 2); // 沒有留在記憶體裡，所以要重新下載
+  }
+});
+
+// ---- 頁面暫停。tick 一次跳過很久，等同頁面凍結後恢復：計時器比預定時間晚很多才觸發。
+
+const settle = async (done = () => false) => { for (let i = 0; i < 200 && !done(); i++) await new Promise(resolve => setImmediate(resolve)); };
+const STALL = 1000, FREEZE = 60_000;
+const pausable = async (t, data) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  let stream;
+  const route = signal => new Response(new ReadableStream({ start(c) { stream = c; signal.addEventListener('abort', () => c.error(signal.reason)); } }));
+  const { assets, calls } = make({ [atA('a.glb')]: route, [`https://b.test/${sha(data)}`]: data }, { 'a.glb': data }, { stallMs: STALL });
+  const result = bytesOf(assets.bytes('a.glb'));
+  await settle(() => stream);
+  return { result, calls, stream };
+};
+
+test('a page that was paused does not drop downloads that are still alive', async t => {
+  const data = body(8), { result, calls, stream } = await pausable(t, data);
+  for (const part of [data.slice(0, 4), data.slice(4)]) { // 收到資料後再暫停一次也一樣
+    t.mock.timers.tick(FREEZE);
+    await settle();
+    stream.enqueue(part);
+    await settle();
+  }
+  stream.close();
+  assert.deepEqual(await result, data);
+  assert.deepEqual(calls, [atA('a.glb')]);
+});
+
+test('a connection that is dead after the pause is still dropped', async t => {
+  const data = body(8);
+  for (const next of [STALL, FREEZE]) { // 準時觸發，或又暫停一次：只多等一回
+    const { result, calls } = await pausable(t, data);
+    t.mock.timers.tick(FREEZE);
+    await settle();
+    assert.equal(calls.length, 1);
+    t.mock.timers.tick(next);
+    await settle(() => calls.length > 1);
+    assert.equal(calls.length, 2);
+    assert.deepEqual(await result, data);
+    t.mock.timers.reset();
+  }
+});
