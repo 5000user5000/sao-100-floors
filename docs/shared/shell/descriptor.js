@@ -42,6 +42,8 @@ export const NOT_MOUNTED = {
   shell: '主程式本身',
   'aincrad-ui': '主程式直接使用（系統選單的外框和設定頁）；選單不算在開關裡',
   'aincrad-hud': '主程式直接使用',
+  almanac: '天氣排程和節日日曆的純函式；由主程式的服務使用，不由這份開關清單控制',
+  assets: '外置資產的載入器，由樓層在自己的程式裡載入；這一版主程式沒有代掛',
   'aincrad-save': '主程式直接使用（共用存檔）；由 save 服務提供給樓層，不由開關控制',
   'desktop-input': '主程式直接使用',
   acceptance: '不是執行時模組',
@@ -132,6 +134,12 @@ function checkZones(zones) {
   return null;
 }
 
+// 曆書服務的開關和設定：沒寫、布林或物件。只查外形；物件裡哪些欄位合法由曆書的設定檢查決定
+function checkAlmanac(value) {
+  if (value === undefined || typeof value === 'boolean' || isObject(value)) return null;
+  return `almanac 要是布林或物件，收到 ${show(value)}`;
+}
+
 // 每個場景照做的設定：場景自己有寫就用場景的，沒寫才用樓層的，兩邊都沒寫是空陣列。
 // 只留認得的鍵、去掉重複（順序照第一次出現）；不認得的鍵不擋，記進提醒。
 // 欄位的外形要先檢查過。結果是新的陣列，不和描述檔共用
@@ -214,6 +222,8 @@ function findFieldProblem(entry) {
   if (questProblem) return questProblem;
   const zoneProblem = checkZones(entry.zones);
   if (zoneProblem) return zoneProblem;
+  const almanacProblem = checkAlmanac(entry.almanac);
+  if (almanacProblem) return almanacProblem;
   const usesProblem = need(entry.uses_settings === undefined || isTextList(entry.uses_settings), 'uses_settings', '要是字串陣列', entry.uses_settings);
   if (usesProblem) return usesProblem;
   const skipProblem = checkLegacySkipLogin(entry.legacy_skip_login);

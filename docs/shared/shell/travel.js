@@ -80,7 +80,7 @@ export function createTravelController(deps) {
   const { FLOORS, resolveDestination } = registry;
 
   let lastUnmount = null;
-  // 一次掛載的記錄：{ floor, scene, instance, scope, abort, saveGrant, stage, retiredFrom }
+  // 一次掛載的記錄：{ floor, scene, instance, scope, abort, saveGrant, stage, retiredFrom, almanac }
   // stage 是這次掛載現在在哪一步：preparing（載入、掛載中）→ committing（寫安全點中）→ entered（正式進場）→ retiring（收掉中）→ gone（收完）。
   // 準備中和寫入中的可以直接到 retiring（被取代、失敗）；retiredFrom 記下它是從哪一步開始收的。
   // 這次掛載現在能做什麼，從階段看，不另外記旗標
@@ -472,7 +472,7 @@ export function createTravelController(deps) {
       const saveGrant = save.forMount(dest, { closed: true }); // 正式進場之前不開放寫入
       scope.defer(() => saveGrant.revoke());
       // 一建好就登記：後面任何一步出錯，失敗收尾都找得到它、收得乾淨
-      const attempt = { ...dest, instance: undefined, scope, abort, saveGrant, stage: 'preparing' };
+      const attempt = { ...dest, instance: undefined, scope, abort, saveGrant, stage: 'preparing', almanac: null };
       attempt.settled = new Promise((resolve) => { attempt.settle = resolve; });
       ctx.attempt = attempt;
       const slot = env.createSlot();
@@ -592,11 +592,23 @@ export function createTravelController(deps) {
         get menuOpen() { return !!ui.menuOpen; },
         onMenuChange,
       };
+      // 曆書服務：描述檔寫 false 就關掉；物件先檢查設定，檢查丟錯時不擋這一層，記警告當成沒有設定。
+      // 主程式沒有這個服務時，樓層拿到關著的介面：讀得到、呼叫不出錯，什麼都不做
+      let almanac = { enabled: false, now: () => null, subscribe: () => () => {}, on: () => () => {}, override: () => () => {}, forecast: () => [] };
+      if (deps.almanac) {
+        let config = {};
+        if (def.almanac === false) config = false;
+        else if (def.almanac !== undefined && def.almanac !== true) {
+          try { config = deps.almanac.checkConfig(def.almanac); } catch (err) { log.warn(`[shell] ${dest.floor}F 曆書設定有問題，當成沒有設定：${errorText(err)}`); }
+        }
+        almanac = deps.almanac.forMount({ floor: dest.floor, config, scope });
+      }
+      attempt.almanac = almanac; // 開發分頁和 window.__shell 讀目前場景的這一份
       // 玩家名稱只讀：樓層讀得到最新的，寫了沒有作用（嚴格模式下會丟錯），不能影響下一個場景
       const sceneSession = Object.freeze(Object.defineProperties({}, Object.fromEntries(
         Object.keys(session ?? {}).map((key) => [key, { get: () => session[key], enumerable: true }]),
       )));
-      const services = { input: sceneInput, frame: sceneFrame, ui: sceneUi, save: saveGrant.api, settings: sceneSettings, session: sceneSession, travel: travelApi };
+      const services = { input: sceneInput, frame: sceneFrame, ui: sceneUi, save: saveGrant.api, settings: sceneSettings, session: sceneSession, travel: travelApi, almanac };
       const context = { signal: abort.signal, scope, floor: dest.floor, scene: dest.scene, safePoint: sceneDef.safe_point, log, shared };
       pending = attempt;
       let failure = 'mount-failed';
