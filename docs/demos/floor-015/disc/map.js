@@ -2,7 +2,7 @@
 // ai_assisted: true
 import { DISC_R, CORE_R } from './field.js';
 import { TYPE_COLOR, PLACE_TEXT, SCENE_PLACES } from './places.js';
-import { isEn, say, CORE_SHORT_EN, CORE_FAR_EN, LANDMARK_EN, OUTER_PLACE_NAMES_EN } from '../i18n-en.js';
+import { isEn, say, CORE_SHORT_EN, CORE_FAR_EN, LANDMARK_EN, OUTER_PLACE_NAMES_EN, OUTER_PLACE_NOTES_EN } from '../i18n-en.js';
 export const MAP_URL = new URL('./data/map.webp', import.meta.url).href;
 const W = 720, C = W / 2, K = (C - 14) / DISC_R, X = (v) => C + v * K;
 let img = null; const image = () => { if (!img) { img = new Image(); img.decoding = 'async'; img.src = MAP_URL; } return img.complete && img.naturalWidth ? img : null; };
@@ -50,6 +50,7 @@ function targets({ disc, landmarks, canWarp }) {
     ...outer.map((p) => ({
       ...p,
       name: en ? (OUTER_PLACE_NAMES_EN[p.id] || p.name) : p.name,
+      note: en ? (OUTER_PLACE_NOTES_EN[p.id] || p.note) : p.note,
       lm: `disc_${p.id}`,
       open: ready,
       why: disc?.failed

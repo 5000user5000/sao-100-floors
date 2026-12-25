@@ -21,6 +21,7 @@ import { Floor015WorldEngine } from './world-engine.js';
 import { createFloor15Puzzle } from './floor-systems.js';
 import { mountPuzzlePanel } from '../../shared/puzzles/puzzle-panel.js';
 import { discMapHtml, bindMap, loadPlaceNames, discGroups, drawDiscRadar, drawDiscOverview } from './disc/map.js';
+import { DISC_QUEST_MAP } from './disc/story.js';
 import { outside } from './disc/field.js';
 import {
   WEAPONS, ITEMS, MATERIALS, LANDMARKS, WEATHERS, NPC_DEFS,
@@ -29,7 +30,9 @@ import {
 } from './world-data.js';
 import {
   isEn, say, TABS_EN, EXTRAS_EN, trTitle, WEAPON_EN, MATERIAL_EN, SHOP_ITEM_EN,
-  SHOP_NAME_EN, WEATHER_EN, PHASE_EN, LANDMARK_EN, GORGE_LABEL_EN, OUTER_PLACE_NAMES_EN, trFrozen
+  SHOP_NAME_EN, WEATHER_EN, PHASE_EN, LANDMARK_EN, GORGE_LABEL_EN, OUTER_PLACE_NAMES_EN,
+  CORE_ITEM_DESC_EN, CORE_SKILL_DESC_EN, CORE_RUMORS_EN, CORE_NPC_EN, CORE_QUEST_EN,
+  DISC_QUESTS_EN, FOLK_EN, trFrozen
 } from './i18n-en.js';
 import { MAP_ROADS, MAP_POIS } from './world-fill.js';
 import { gorgeWestX, gorgeEastX, channelAt } from './world-gorge.js';
@@ -234,6 +237,7 @@ function applyWorldLang(l) {
   hbSet('hb-skill', C.hotbar.skill);
   if ($('hb-fillet')?.children[0]) $('hb-fillet').children[0].textContent = C.hotbar.filletKey;
   if ($('hb-oil')?.children[0]) $('hb-oil').children[0].textContent = C.hotbar.oilKey;
+  if ($('hb-switch')?.children[0]) $('hb-switch').children[0].textContent = lang === 'en' ? '[Q] Chain' : '[Q] 連攜';
   if ($('t-interact')) $('t-interact').textContent = C.touch.interact;
   if ($('t-jump')) $('t-jump').textContent = C.touch.jump;
   if ($('t-skill')) $('t-skill').textContent = C.touch.skill;
@@ -896,7 +900,7 @@ function renderItemDetail() {
   return `<div class="f15-card">
       <div class="f15-card-head"><strong>${esc(en ? it.en : it.name)}</strong><span class="f15-tag">${esc(it.rarity)}</span></div>
       <div class="f15-en">${esc(en ? it.name : it.en)}</div>
-      <p>${esc(en ? (it.descEn || it.desc) : it.desc)}</p>
+      <p>${esc(en ? (CORE_ITEM_DESC_EN[it.id] || it.desc) : it.desc)}</p>
       <div class="f15-meta-line">${en ? `Base Price: ${it.basePrice.toLocaleString()} Col · Status: ${owned}` : `基準價：${it.basePrice.toLocaleString()} Col　·　狀態：${owned}`}</div>
     </div>
     ${it.id === 'item-f015-smoked-fjord-fillet' && (st.items[it.id] || 0) > 0 ? row('use-fillet', en ? 'Eat Smoked Fjord-Salt Fillet Now' : '立刻食用煙燻峽鹽魚排', en ? 'Restores 380 HP and grants Warmth' : '回復 380 HP 並附加驅寒穩息', 'check') : ''}
@@ -930,7 +934,7 @@ function renderSkills() {
     return `<div class="f15-skill-row${isEq ? ' equipped' : ''}" style="--sk-col:${sk.color}">
       <div class="f15-skill-info">
         <strong>${esc(en ? sk.en : sk.name)} <em class="f15-tag">${en ? slotEn : slotZh} [${keyTxt}]</em></strong>
-        <small>${esc(en ? (sk.descEn || sk.desc) : sk.desc)} (${hitInfo} · CD ${sk.cd}s)</small>
+        <small>${esc(en ? (CORE_SKILL_DESC_EN[sk.id] || sk.desc) : sk.desc)} (${hitInfo} · CD ${sk.cd}s)</small>
       </div>
       <div class="f15-skill-btns">
         <button type="button" class="f15-shop-btn buy" data-action="equipskill-${esc(sk.id)}" ${isEq ? 'disabled' : ''}>${isEq ? (en ? 'Equipped' : '使用中') : (en ? 'Equip' : '裝備')}</button>
@@ -964,43 +968,55 @@ function renderSkills() {
 
 function renderJournal() {
   const st = engine.state;
+  const en = lang === 'en';
   const order = { active: 0, available: 1, completed: 2 };
   const questKeys = Object.keys(QUEST_CATALOG).filter((qk) => st.quests[qk]).sort((a, b) => order[st.quests[a].status] - order[st.quests[b].status]);
   const questHtml = questKeys.map((qk) => {
     const meta = QUEST_CATALOG[qk];
     const qs = st.quests[qk];
     const outer = engine.disc?.story?.note(qk);
+    const cq = en ? CORE_QUEST_EN[qk] : null;
+    const dq = en ? DISC_QUESTS_EN[qk] : null;
+    const qType = en ? (cq?.type || (dq ? `Outer · ${dq.type}` : meta.type)) : meta.type;
+    const qTitle = en ? (cq?.title || dq?.title || meta.en || meta.title) : meta.title;
+    const dqDef = en ? DISC_QUEST_MAP.get(qk) : null;
+    const dqFolk = dqDef ? FOLK_EN[dqDef.giver] : null;
+    const qGiver = en ? (cq?.giver || (dqFolk ? `${dqFolk[0]} (${dqFolk[1]})` : meta.giver)) : meta.giver;
+    const qSummary = en ? (cq?.summary || dq?.summary || meta.summary) : meta.summary;
+    const qObjs = en ? (cq?.objectives || (dq ? dq.steps.map((s) => s.obj) : meta.objectives)) : meta.objectives;
     const badgeCls = qs.status === 'completed' ? 'done' : (qs.status === 'active' ? 'active' : '');
-    const badgeTxt = qs.status === 'completed' ? '已完成' : (qs.status === 'active' ? '進行中' : '可接取');
+    const badgeTxt = en
+      ? (qs.status === 'completed' ? 'Completed' : (qs.status === 'active' ? 'Active' : 'Available'))
+      : (qs.status === 'completed' ? '已完成' : (qs.status === 'active' ? '進行中' : '可接取'));
     let extraNote = '';
     if (outer) {
-      extraNote = `<div class="f15-progress">${esc(outer.text)}</div>${outer.warp && exploring() ? row(`warp-disc_${outer.warp}`, `前往${esc(outer.name)}`, '快速傳送', 'map') : ''}`;
+      extraNote = `<div class="f15-progress">${esc(outer.text)}</div>${outer.warp && exploring() ? row(`warp-disc_${outer.warp}`, en ? `Go to ${esc(outer.name)}` : `前往${esc(outer.name)}`, en ? 'Fast Travel' : '快速傳送', 'map') : ''}`;
     } else if (qk === 'bell_listener' && qs.status === 'active') {
-      extraNote = `<div class="f15-progress">目前水位管進度：${qs.pipes.filter(Boolean).length} / 3</div>`;
+      extraNote = `<div class="f15-progress">${en ? `Resonance pipes placed: ${qs.pipes.filter(Boolean).length} / 3` : `目前水位管進度：${qs.pipes.filter(Boolean).length} / 3`}</div>`;
     } else if (qk === 'salt_convoy' && qs.status === 'active') {
-      extraNote = `<div class="f15-progress">選擇路線：${qs.choice === 'A' ? `分支 A 底谷搶運（擊破甲獸 ${qs.canyonKills || 0}/3）` : '分支 B 重絞主鋼索（需精鋼×2＋韌革×2）'}</div>`;
+      extraNote = `<div class="f15-progress">${en ? `Chosen route: ${qs.choice === 'A' ? `Branch A Canyon Convoy (crustaceans cleared ${qs.canyonKills || 0}/3)` : 'Branch B Re-Strand Main Cables (need Ore ×2 + Fen Leather ×2)'}` : `選擇路線：${qs.choice === 'A' ? `分支 A 底谷搶運（擊破甲獸 ${qs.canyonKills || 0}/3）` : '分支 B 重絞主鋼索（需精鋼×2＋韌革×2）'}`}</div>`;
     } else if (qk === 'tide_niche_keeper' && qs.status === 'active') {
-      extraNote = `<div class="f15-progress">南龕 ${qs.southInspected ? '✓' : '·'} ｜ 北龕繩索 ${qs.northRopeFound ? '✓' : '·'} ｜ 中央龕 ${qs.centralResolved ? '✓' : '·'}</div>`;
+      extraNote = `<div class="f15-progress">${en ? `South ${qs.southInspected ? '✓' : '·'} | North Rope ${qs.northRopeFound ? '✓' : '·'} | Central ${qs.centralResolved ? '✓' : '·'}` : `南龕 ${qs.southInspected ? '✓' : '·'} ｜ 北龕繩索 ${qs.northRopeFound ? '✓' : '·'} ｜ 中央龕 ${qs.centralResolved ? '✓' : '·'}`}</div>`;
     } else if (qk === 'bazaar_delivery' && qs.status === 'active') {
-      extraNote = `<div class="f15-progress">${qs.delivered ? '已送達東岸托比亞斯 · 請返回西崖海風市集回報費利克斯' : '請攜帶急件鹽箱前往東岸索爾特崖對話托比亞斯'}</div>`;
+      extraNote = `<div class="f15-progress">${en ? (qs.delivered ? 'Delivered to Tobias in Saltledge · Return to Felix at Sea-Breeze Bazaar' : 'Bring the express salt crate to Tobias in Saltledge') : (qs.delivered ? '已送達東岸托比亞斯 · 請返回西崖海風市集回報費利克斯' : '請攜帶急件鹽箱前往東岸索爾特崖對話托比亞斯')}</div>`;
     } else if (qk === 'windmill_sync' && qs.status === 'active') {
-      extraNote = `<div class="f15-progress">風車轉速校準：${qs.synced ? '已完成' : '前往東台風車鹽田鎮（X 218, Z 4）操作時機條機關'}</div>`;
+      extraNote = `<div class="f15-progress">${en ? `Windmill sync: ${qs.synced ? 'Complete' : 'Head to Windmill Saltworks (X 218, Z 4) for the Timing Bar'}` : `風車轉速校準：${qs.synced ? '已完成' : '前往東台風車鹽田鎮（X 218, Z 4）操作時機條機關'}`}</div>`;
     } else if (qk === 'ruin_valves' && qs.status === 'active') {
-      extraNote = `<div class="f15-progress">北西古閘燈陣：${qs.solved ? '已洩壓' : '前往北西古閘遺跡（X -115, Z -204）破解 3×3 燈陣'}</div>`;
+      extraNote = `<div class="f15-progress">${en ? `NW Sluice lamp array: ${qs.solved ? 'Pressure released' : 'Head to NW Old Sluice Ruins (X -115, Z -204) for the 3×3 Lights Out'}` : `北西古閘燈陣：${qs.solved ? '已洩壓' : '前往北西古閘遺跡（X -115, Z -204）破解 3×3 燈陣'}`}</div>`;
     } else if (qk === 'smuggler_vault' && qs.status === 'active') {
-      extraNote = `<div class="f15-progress">走私鹽庫鐵箱：${qs.opened ? '已解鎖' : '前往礁灣漁村碼頭（X -208, Z 162）破解 1A2B 暗號'}</div>`;
+      extraNote = `<div class="f15-progress">${en ? `Smuggler cipher chest: ${qs.opened ? 'Unlocked' : 'Head to Reef-Cove Wharf (X -208, Z 162) to crack the 1A2B lock'}` : `走私鹽庫鐵箱：${qs.opened ? '已解鎖' : '前往礁灣漁村碼頭（X -208, Z 162）破解 1A2B 暗號'}`}</div>`;
     } else if (qk === 'twin_beacon' && qs.status === 'active') {
-      extraNote = `<div class="f15-progress">雙岬燈塔潮鐘：${qs.chimed ? '已和聲' : '前往南東岬角大燈塔（X 221, Z 208）敲響 4 音順序鐘'}</div>`;
+      extraNote = `<div class="f15-progress">${en ? `Twin-Beacon bell: ${qs.chimed ? 'Harmonized' : 'Head to SE Cape Great Lighthouse (X 221, Z 208) for the 4-tone sequence'}` : `雙岬燈塔潮鐘：${qs.chimed ? '已和聲' : '前往南東岬角大燈塔（X 221, Z 208）敲響 4 音順序鐘'}`}</div>`;
     }
     return `<div class="f15-card">
       <div class="f15-card-head">
-        <div><span class="f15-badge ${badgeCls}">${badgeTxt}</span><span class="f15-tag">${esc(meta.type)}</span></div>
-        <small>${esc(meta.giver)}</small>
+        <div><span class="f15-badge ${badgeCls}">${badgeTxt}</span><span class="f15-tag">${esc(qType)}</span></div>
+        <small>${esc(qGiver)}</small>
       </div>
-      <h3>${esc(meta.title)}</h3>
-      <p>${esc(meta.summary)}</p>
+      <h3>${esc(qTitle)}</h3>
+      <p>${esc(qSummary)}</p>
       ${extraNote}
-      <ul class="f15-obj">${meta.objectives.map((o) => `<li>${esc(o)}</li>`).join('')}</ul>
+      <ul class="f15-obj">${qObjs.map((o) => `<li>${esc(o)}</li>`).join('')}</ul>
     </div>`;
   }).join('');
 
@@ -1017,16 +1033,16 @@ function renderJournal() {
   const lsBrewLv = engine.lifeSkills?.proficiency?.level?.('brew') ?? 1;
   const lsForgeLv = engine.lifeSkills?.proficiency?.level?.('forge') ?? 1;
 
-  return `${caption('共用任務日誌同步（S15 · 跨分頁安全防重複領獎）')}
+  return `${caption(en ? 'SHARED QUEST LOG (S15 · ONE-TIME REWARD PROTECTION)' : '共用任務日誌同步（S15 · 跨分頁安全防重複領獎）')}
     ${qlSummary}
-    ${caption(`生活技能熟練度（S17）· 採集 Lv.${lsGatherLv} / 調製 Lv.${lsBrewLv} / 鍛造 Lv.${lsForgeLv}`)}
-    ${caption(`第 15 層 ${Object.keys(QUEST_CATALOG).length} 條核心、共創與外環探索劇本`)}
+    ${caption(en ? `LIFE SKILLS (S17) · Gathering Lv.${lsGatherLv} / Brewing Lv.${lsBrewLv} / Smithing Lv.${lsForgeLv}` : `生活技能熟練度（S17）· 採集 Lv.${lsGatherLv} / 調製 Lv.${lsBrewLv} / 鍛造 Lv.${lsForgeLv}`)}
+    ${caption(en ? `FLOOR 15 QUESTS (${Object.keys(QUEST_CATALOG).length} CORE, COMMUNITY & OUTER SCRIPTS)` : `第 15 層 ${Object.keys(QUEST_CATALOG).length} 條核心、共創與外環探索劇本`)}
     ${questHtml}
-    ${caption(devMode ? 'WORLD FLAGS（開發模式 · 僅分頁暫存 / Tab only）' : 'WORLD FLAGS（已存入艾恩葛朗特共用存檔）')}
+    ${caption(devMode ? (en ? 'WORLD FLAGS (DEV MODE · TAB ONLY)' : 'WORLD FLAGS（開發模式 · 僅分頁暫存 / Tab only）') : (en ? 'WORLD FLAGS (SHARED AINCRAD SAVE)' : 'WORLD FLAGS（已存入艾恩葛朗特共用存檔）'))}
     <div class="f15-chip-grid">${flagsHtml}</div>
-    ${caption('延伸查閱')}
-    ${row('rumors', '潮痕亭酒館異聞錄', '布萊恩港流傳的三則真假秘聞與伏筆', 'rumor')}
-    ${row('help', '操作手冊', '移動、戰鬥、潮汐與選單快捷鍵', 'help')}`;
+    ${caption(en ? 'MORE' : '延伸查閱')}
+    ${row('rumors', en ? 'Tidemark Inn Tavern Rumors' : '潮痕亭酒館異聞錄', en ? 'Three half-true tales & clues circulating around Brinehold' : '布萊恩港流傳的三則真假秘聞與伏筆', 'rumor')}
+    ${row('help', en ? 'Controls & Guide' : '操作手冊', en ? 'Movement, combat, tides, and menu hotkeys' : '移動、戰鬥、潮汐與選單快捷鍵', 'help')}`;
 }
 
 /** Roads + POIs as SVG for a given projection; `s` scales symbols. */
@@ -1219,13 +1235,17 @@ function renderTools() {
 }
 
 function renderRumors() {
-  return `<p class="f15-intro">已享用熱薑鹽湯休息回滿 HP！這裡流傳著布萊恩港的三則真假秘聞：</p>` +
-    TAVERN_RUMORS.map((r) => `
+  const en = lang === 'en';
+  return `<p class="f15-intro">${en ? 'Hot ginger-salt broth restored your HP to full! Here are three rumors making the rounds in Brinehold:' : '已享用熱薑鹽湯休息回滿 HP！這裡流傳著布萊恩港的三則真假秘聞：'}</p>` +
+    TAVERN_RUMORS.map((r) => {
+      const re = en ? CORE_RUMORS_EN[r.id] : null;
+      return `
       <div class="f15-card">
-        <div class="f15-card-head"><strong>${esc(r.title)}</strong><small>${esc(r.source)}</small></div>
-        <p>${esc(r.body)}</p>
-        <div class="f15-hint">${esc(r.hint)}</div>
-      </div>`).join('');
+        <div class="f15-card-head"><strong>${esc(re?.title || r.title)}</strong><small>${esc(re?.source || r.source)}</small></div>
+        <p>${esc(re?.body || r.body)}</p>
+        <div class="f15-hint">${esc(re?.hint || r.hint)}</div>
+      </div>`;
+    }).join('');
 }
 
 function renderHelp() {
@@ -1467,8 +1487,9 @@ function npcDef(id) {
 
 function renderNpc() {
   npcHandlers = [];
+  const en = lang === 'en';
   const def = npcDef(activeNpcId);
-  if (!def) return '<p>找不到對應的 NPC。</p>';
+  if (!def) return `<p>${en ? 'NPC not found.' : '找不到對應的 NPC。'}</p>`;
   const st = engine.state;
   const f = st.world_flags;
   const actions = [];
@@ -1484,166 +1505,264 @@ function renderNpc() {
     const q = st.quests.bell_listener;
     const planted = q.pipes.filter(Boolean).length;
     if (q.status === 'available') {
-      addAct('接取支線《聽鐘的測潮人》', '領取三根青銅共鳴水位管', () => {
-        q.status = 'active';
-        engine.questLog?.accept?.(15, 'bell_listener');
-        engine.audio.playTuningFork(132, false);
-        addToast('📜 已接取《聽鐘的測潮人》！低潮時前往底谷 3 處藍色標記點按 [E] 打入青銅水位管。', 'good');
-      }, true);
+      addAct(
+        en ? 'Accept Quest: The Bell-Listener of Brinehold' : '接取支線《聽鐘的測潮人》',
+        en ? 'Receive three bronze resonance pipes' : '領取三根青銅共鳴水位管',
+        () => {
+          q.status = 'active';
+          engine.questLog?.accept?.(15, 'bell_listener');
+          engine.audio.playTuningFork(132, false);
+          addToast(say(
+            '📜 已接取《聽鐘的測潮人》！低潮時前往底谷 3 處藍色標記點按 [E] 打入青銅水位管。',
+            '📜 Accepted "The Bell-Listener of Brinehold"! Drive the 3 bronze pipes at the blue markers during low tide.'
+          ), 'good');
+        }, true
+      );
     } else if (q.status === 'active' && planted >= 3) {
-      addAct('回報 3 根水位管數據', '領取《校準懷錶型潮汐刻度尺》＋ 1,800 Col', async () => {
-        await engine.questLog?.accept?.(15, 'bell_listener');
-        await engine.questLog?.advance?.(15, 'bell_listener', 'accept');
-        await engine.questLog?.advance?.(15, 'bell_listener', 'plant-pipes');
-        await engine.questLog?.advance?.(15, 'bell_listener', 'report');
-        const reward = await engine.questLog?.claim?.(15, 'bell_listener');
-        if (!reward && q.status === 'completed') return;
-        q.status = 'completed';
-        f.flag_f015_resonance_pipes_calibrated = true;
-        st.hasDial = true;
-        st.col += 1800;
-        engine.celebrate();
-        addToast('🧭 任務完成！獲得《校準懷錶型潮汐刻度尺》與 1,800 Col，HUD 已解鎖迷宮提前 9m15s 精準倒數！', 'good');
-      }, true);
+      addAct(
+        en ? 'Report All 3 Resonance Pipe Readings' : '回報 3 根水位管數據',
+        en ? 'Claim Calibrated Tide-Gauge Pocket Dial + 1,800 Col' : '領取《校準懷錶型潮汐刻度尺》＋ 1,800 Col',
+        async () => {
+          await engine.questLog?.accept?.(15, 'bell_listener');
+          await engine.questLog?.advance?.(15, 'bell_listener', 'accept');
+          await engine.questLog?.advance?.(15, 'bell_listener', 'plant-pipes');
+          await engine.questLog?.advance?.(15, 'bell_listener', 'report');
+          const reward = await engine.questLog?.claim?.(15, 'bell_listener');
+          if (!reward && q.status === 'completed') return;
+          q.status = 'completed';
+          f.flag_f015_resonance_pipes_calibrated = true;
+          st.hasDial = true;
+          st.col += 1800;
+          engine.celebrate();
+          addToast(say(
+            '🧭 任務完成！獲得《校準懷錶型潮汐刻度尺》與 1,800 Col，HUD 已解鎖迷宮提前 9m15s 精準倒數！',
+            '🧭 Quest Complete! Earned Calibrated Tide-Gauge Pocket Dial + 1,800 Col. Your HUD now tracks the 9m 15s early labyrinth surge!'
+          ), 'good');
+        }, true
+      );
     }
     const chartMapPrice = 120;
-    addAct(`購買峽灣探勘海圖（${chartMapPrice} Col）`, 'S13 解鎖鹽灘／斷崖／鹽沼地圖資訊（未到訪前不可傳送）', () => {
-      if (st.col < chartMapPrice) return addToast('柯爾不足！', 'warn');
-      if (engine.exploration?.chartFjord?.()) {
-        st.col -= chartMapPrice;
-        addToast('🗺️ 已購得峽灣海圖！地圖已顯示鄰近區域（快捷傳送仍需親自抵達後解鎖）。', 'good');
-      } else {
-        addToast('⚠️ 地圖紀錄暫時無法保存，本次不收費。', 'warn');
+    addAct(
+      en ? `Buy Fjord Survey Chart (${chartMapPrice} Col)` : `購買峽灣探勘海圖（${chartMapPrice} Col）`,
+      en ? 'S13: Reveals Crustflat / Cliffline / Fen map info (visit on foot to unlock warp)' : 'S13 解鎖鹽灘／斷崖／鹽沼地圖資訊（未到訪前不可傳送）',
+      () => {
+        if (st.col < chartMapPrice) return addToast(say('柯爾不足！', 'Not enough Col!'), 'warn');
+        if (engine.exploration?.chartFjord?.()) {
+          st.col -= chartMapPrice;
+          addToast(say(
+            '🗺️ 已購得峽灣海圖！地圖已顯示鄰近區域（快捷傳送仍需親自抵達後解鎖）。',
+            '🗺️ Fjord chart purchased! Nearby zones now appear on your map (fast travel still requires visiting on foot).'
+          ), 'good');
+        } else {
+          addToast(say('⚠️ 地圖紀錄暫時無法保存，本次不收費。', '⚠️ Could not save map data—you were not charged.'), 'warn');
+        }
       }
-    });
+    );
     const chartPrice = f.flag_f015_north_niche_prioritized ? 27 : 30;
-    addAct(`購買當日手抄潮汐表（${chartPrice} Col）`, '即時讀取水位、鋼柱頻率與淬火室露口條件', () => {
-      if (st.col < chartPrice) return addToast('柯爾不足！', 'warn');
-      st.col -= chartPrice;
-      engine.audio.playTuningFork(68, true);
-      addToast(`📜 檢閱潮汐表：目前水位 ${engine.waterY.toFixed(1)}m，鋼柱頻率 ${engine.pillarHz.toFixed(0)} Hz，沉鐵淬火室於水位 <1.2m 開啟！`, 'info');
-    });
-    actions.push(row('journal', '檢視主線《搶在鐘響之前》聯軍進度', '前往任務日誌與 World Flags', 'journal'));
+    addAct(
+      en ? `Buy Daily Hand-Copied Tide Chart (${chartPrice} Col)` : `購買當日手抄潮汐表（${chartPrice} Col）`,
+      en ? 'Read live water level, pillar pitch & Quench-Vault window' : '即時讀取水位、鋼柱頻率與淬火室露口條件',
+      () => {
+        if (st.col < chartPrice) return addToast(say('柯爾不足！', 'Not enough Col!'), 'warn');
+        st.col -= chartPrice;
+        engine.audio.playTuningFork(68, true);
+        addToast(say(
+          `📜 檢閱潮汐表：目前水位 ${engine.waterY.toFixed(1)}m，鋼柱頻率 ${engine.pillarHz.toFixed(0)} Hz，沉鐵淬火室於水位 <1.2m 開啟！`,
+          `📜 Tide Chart: Water ${engine.waterY.toFixed(1)}m, Pillar pitch ${engine.pillarHz.toFixed(0)} Hz—Submerged Quench-Vault opens below 1.2m!`
+        ), 'info');
+      }
+    );
+    actions.push(row('journal', en ? 'Check Main Arc: Before the Bronze Bell Tolls' : '檢視主線《搶在鐘響之前》聯軍進度', en ? 'Open Quest Journal & World Flags' : '前往任務日誌與 World Flags', 'journal'));
   } else if (activeNpcId === 'marta') {
     const q = st.quests.salt_convoy;
     const ore = st.materials.weathered_steel_ore || 0;
     const leather = st.materials.fen_leather || 0;
     if (q.status !== 'completed') {
       if (q.status === 'available') {
-        addAct('接受瑪爾塔方案（分支 B）', '收集風蝕精鋼碎塊×2 ＋ 沼澤韌革×2 重絞主鋼索', () => {
-          q.status = 'active';
-          q.choice = 'B';
-          addToast('📜 已選《鹽道渡口的第一班籠》分支 B！前往鋼柱潮穴採礦並到西南海霧鹽沼狩獵礁霧蜥。', 'good');
-        }, true);
+        addAct(
+          en ? 'Side with Marta (Branch B)' : '接受瑪爾塔方案（分支 B）',
+          en ? 'Gather Weathered Steel Ore ×2 + Fen Leather ×2 to re-strand the cables' : '收集風蝕精鋼碎塊×2 ＋ 沼澤韌革×2 重絞主鋼索',
+          () => {
+            q.status = 'active';
+            q.choice = 'B';
+            addToast(say(
+              '📜 已選《鹽道渡口的第一班籠》分支 B！前往鋼柱潮穴採礦並到西南海霧鹽沼狩獵礁霧蜥。',
+              '📜 Chose Branch B of "First Cage Across the Salt Crossing"! Mine in Rivet-Pillar Hollow and hunt Reef-Mist Monitors in Brine-Mist Fen.'
+            ), 'good');
+          }, true
+        );
       }
       if (ore >= 2 && leather >= 2) {
-        addAct('交付精鋼×2 ＋ 韌革×2 · 重絞主鋼索', '吊籠永久提速 25%、終身免票、1,600 Col 與魚排×4', () => {
-          st.materials.weathered_steel_ore -= 2;
-          st.materials.fen_leather -= 2;
-          q.status = 'completed';
-          q.choice = 'B';
-          f.flag_f015_cableway_reinforced = true;
-          st.freeCablePass = true;
-          st.col += 1600;
-          st.items['item-f015-smoked-fjord-fillet'] = (st.items['item-f015-smoked-fjord-fillet'] || 0) + 4;
-          engine.celebrate();
-          addToast('🚠 主懸索渡口全面升級！獲得終身免費通行牌、1,600 Col、魚排 ×4，強風紅旗門檻放寬至 16 m/s！', 'good');
-        }, true);
+        addAct(
+          en ? 'Deliver Ore ×2 + Fen Leather ×2 · Re-Strand Cables' : '交付精鋼×2 ＋ 韌革×2 · 重絞主鋼索',
+          en ? '+25% cage speed, lifetime free pass, 1,600 Col & Fillets ×4' : '吊籠永久提速 25%、終身免票、1,600 Col 與魚排×4',
+          () => {
+            st.materials.weathered_steel_ore -= 2;
+            st.materials.fen_leather -= 2;
+            q.status = 'completed';
+            q.choice = 'B';
+            f.flag_f015_cableway_reinforced = true;
+            st.freeCablePass = true;
+            st.col += 1600;
+            st.items['item-f015-smoked-fjord-fillet'] = (st.items['item-f015-smoked-fjord-fillet'] || 0) + 4;
+            engine.celebrate();
+            addToast(say(
+              '🚠 主懸索渡口全面升級！獲得終身免費通行牌、1,600 Col、魚排 ×4，強風紅旗門檻放寬至 16 m/s！',
+              '🚠 Main Triple Cableway upgraded! Earned lifetime free pass, 1,600 Col, Fillets ×4, and 16 m/s wind tolerance!'
+            ), 'good');
+          }, true
+        );
       }
     }
-    addAct('從西站搭乘高空懸索吊籠前往東岸', st.freeCablePass ? '持有免費通行牌' : '單程 15 Col · 實走跨度 116m（全層設定 650m）', () => {
-      closeWindow();
-      engine.requestCablewayFromDialog?.('west');
-      return 'closed';
-    });
+    addAct(
+      en ? 'Board West Cableway to Saltledge' : '從西站搭乘高空懸索吊籠前往東岸',
+      st.freeCablePass ? (en ? 'Lifetime Free Pass active' : '持有免費通行牌') : (en ? '15 Col one-way · 116m playable span (650m lore)' : '單程 15 Col · 實走跨度 116m（全層設定 650m）'),
+      () => {
+        closeWindow();
+        engine.requestCablewayFromDialog?.('west');
+        return 'closed';
+      }
+    );
   } else if (activeNpcId === 'tobias') {
     const q = st.quests.salt_convoy;
     const filletP = getPrice(180, 'food', f);
     const oilP = getPrice(320, 'oil', f);
     if (q.status !== 'completed') {
       if (q.status === 'available') {
-        addAct('接受托比亞斯方案（分支 A）', '清剿白殼鹽灘 3 隻甲獸護送鹽車', () => {
-          q.status = 'active';
-          q.choice = 'A';
-          addToast('📜 已選《鹽道渡口的第一班籠》分支 A！下切白殼鹽灘擊敗 3 隻鹽殼寄居蟹或巨螯蝦即可交貨。', 'good');
-        }, true);
+        addAct(
+          en ? 'Side with Tobias (Branch A)' : '接受托比亞斯方案（分支 A）',
+          en ? 'Clear 3 crustaceans on White Crustflat to escort the convoy' : '清剿白殼鹽灘 3 隻甲獸護送鹽車',
+          () => {
+            q.status = 'active';
+            q.choice = 'A';
+            addToast(say(
+              '📜 已選《鹽道渡口的第一班籠》分支 A！下切白殼鹽灘擊敗 3 隻鹽殼寄居蟹或巨螯蝦即可交貨。',
+              '📜 Chose Branch A of "First Cage Across the Salt Crossing"! Defeat 3 hermits or lobsters on White Crustflat.'
+            ), 'good');
+          }, true
+        );
       } else if (q.choice === 'A' && (q.canyonKills || 0) >= 3) {
-        addAct('完成底谷搶運交貨', '防鏽油／料理永久 85 折 ＋ 柯爾、魚排×4、防鏽油×3', () => {
-          q.status = 'completed';
-          f.flag_f015_salt_convoy_canyon_route = true;
-          const bonus = f.flag_f015_south_niche_prioritized ? 2000 : 1600;
-          st.col += bonus;
-          st.items['item-f015-smoked-fjord-fillet'] = (st.items['item-f015-smoked-fjord-fillet'] || 0) + 4;
-          st.items['item-f015-salt-bath-oil'] = (st.items['item-f015-salt-bath-oil'] || 0) + 3;
-          engine.celebrate();
-          addToast(`🎉 商隊搶運成功！獲得 ${bonus} Col、魚排 ×4、防鏽油 ×3，全城油料與料理永久 85 折！`, 'good');
-        }, true);
+        addAct(
+          en ? 'Complete Canyon Convoy Delivery' : '完成底谷搶運交貨',
+          en ? 'Permanent -15% on oil & food + Col, Fillets ×4, Anti-Rust Oil ×3' : '防鏽油／料理永久 85 折 ＋ 柯爾、魚排×4、防鏽油×3',
+          () => {
+            q.status = 'completed';
+            f.flag_f015_salt_convoy_canyon_route = true;
+            const bonus = f.flag_f015_south_niche_prioritized ? 2000 : 1600;
+            st.col += bonus;
+            st.items['item-f015-smoked-fjord-fillet'] = (st.items['item-f015-smoked-fjord-fillet'] || 0) + 4;
+            st.items['item-f015-salt-bath-oil'] = (st.items['item-f015-salt-bath-oil'] || 0) + 3;
+            engine.celebrate();
+            addToast(say(
+              `🎉 商隊搶運成功！獲得 ${bonus} Col、魚排 ×4、防鏽油 ×3，全城油料與料理永久 85 折！`,
+              `🎉 Convoy delivered! Gained ${bonus} Col, Fillets ×4, Anti-Rust Oil ×3, and permanent -15% on oil & food!`
+            ), 'good');
+          }, true
+        );
       }
     }
-    addAct(`購買《煙燻峽鹽魚排》（${filletP} Col）`, '回復 380 HP 並附加驅寒穩息', () => {
-      if (st.col < filletP) return addToast('柯爾不足！', 'warn');
-      st.col -= filletP;
-      st.items['item-f015-smoked-fjord-fillet'] = (st.items['item-f015-smoked-fjord-fillet'] || 0) + 1;
-      addToast('🍖 已購入《索爾特崖煙燻峽鹽厚切魚排 ×1》！', 'good');
-    });
-    addAct(`購買《鹽浴回火防鏽油》（${oilP} Col）`, '抵消第 15 層鹽霧武器腐蝕', () => {
-      if (st.col < oilP) return addToast('柯爾不足！', 'warn');
-      st.col -= oilP;
-      st.items['item-f015-salt-bath-oil'] = (st.items['item-f015-salt-bath-oil'] || 0) + 1;
-      addToast('🧪 已購入《鹽浴回火防鏽油 ×1》！', 'good');
-    });
+    addAct(
+      en ? `Buy Smoked Fjord-Salt Fillet (${filletP} Col)` : `購買《煙燻峽鹽魚排》（${filletP} Col）`,
+      en ? 'Restores 380 HP and grants Warmth' : '回復 380 HP 並附加驅寒穩息',
+      () => {
+        if (st.col < filletP) return addToast(say('柯爾不足！', 'Not enough Col!'), 'warn');
+        st.col -= filletP;
+        st.items['item-f015-smoked-fjord-fillet'] = (st.items['item-f015-smoked-fjord-fillet'] || 0) + 1;
+        addToast(say('🍖 已購入《索爾特崖煙燻峽鹽厚切魚排 ×1》！', '🍖 Bought Smoked Fjord-Salt Fillet ×1!'), 'good');
+      }
+    );
+    addAct(
+      en ? `Buy Salt-Bath Anti-Rust Oil (${oilP} Col)` : `購買《鹽浴回火防鏽油》（${oilP} Col）`,
+      en ? 'Negates Floor 15 salt-spray weapon corrosion' : '抵消第 15 層鹽霧武器腐蝕',
+      () => {
+        if (st.col < oilP) return addToast(say('柯爾不足！', 'Not enough Col!'), 'warn');
+        st.col -= oilP;
+        st.items['item-f015-salt-bath-oil'] = (st.items['item-f015-salt-bath-oil'] || 0) + 1;
+        addToast(say('🧪 已購入《鹽浴回火防鏽油 ×1》！', '🧪 Bought Salt-Bath Anti-Rust Oil ×1!'), 'good');
+      }
+    );
     if (!st.hasBoots) {
-      addAct('購買《粗麻防滑縛鞋》（1,450 Col）', '鹽泥與濕鹽苔石道防滑強制 ≥ 0.56', () => {
-        if (st.col < 1450) return addToast('柯爾不足！', 'warn');
-        st.col -= 1450;
-        st.hasBoots = true;
-        addToast('🥾 已裝備《粗麻防滑縛鞋》！白殼鹽灘與濕鹽苔古石道不再打滑！', 'good');
-      });
+      addAct(
+        en ? 'Buy Hemp-Cleat Salt Boots (1,450 Col)' : '購買《粗麻防滑縛鞋》（1,450 Col）',
+        en ? 'Locks minimum wet traction at μ ≥ 0.56' : '鹽泥與濕鹽苔石道防滑強制 ≥ 0.56',
+        () => {
+          if (st.col < 1450) return addToast(say('柯爾不足！', 'Not enough Col!'), 'warn');
+          st.col -= 1450;
+          st.hasBoots = true;
+          addToast(say('🥾 已裝備《粗麻防滑縛鞋》！白殼鹽灘與濕鹽苔古石道不再打滑！', '🥾 Equipped Hemp-Cleat Salt Boots! No more slipping on mud or moss stone!'), 'good');
+        }
+      );
     }
     if (!st.hasCoat) {
       const fl = st.materials.fen_leather || 0;
       const cost = fl >= 3 ? 1900 : 4800;
       addAct(
-        fl >= 3 ? '訂製《礁霧韌革防潮大衣》（韌革×3 ＋ 1,900 Col）' : '購買《礁霧韌革防潮大衣》（4,800 Col）',
-        'HP 上限 +60 · 水中移速懲罰降為 -6%',
+        fl >= 3
+          ? (en ? 'Tailor Brine-Mist Slicker Coat (Fen Leather ×3 + 1,900 Col)' : '訂製《礁霧韌革防潮大衣》（韌革×3 ＋ 1,900 Col）')
+          : (en ? 'Buy Brine-Mist Slicker Coat (4,800 Col)' : '購買《礁霧韌革防潮大衣》（4,800 Col）'),
+        en ? 'Max HP +60 · Cuts knee-deep water drag to -6%' : 'HP 上限 +60 · 水中移速懲罰降為 -6%',
         () => {
-          if (st.col < cost) return addToast(`柯爾不足（需 ${cost} Col）！`, 'warn');
+          if (st.col < cost) return addToast(say(`柯爾不足（需 ${cost} Col）！`, `Not enough Col (need ${cost} Col)!`), 'warn');
           st.col -= cost;
           if (fl >= 3) st.materials.fen_leather -= 3;
           st.hasCoat = true;
           st.hpMax = Math.max(1260, st.hpMax + 60);
           st.hp = Math.min(st.hpMax, st.hp + 60);
-          addToast('🧥 已裝備《礁霧韌革防潮大衣》！齊膝海水移速懲罰壓低至 -6%，鹽沼濃霧視野大幅清晰！', 'good');
+          addToast(say(
+            '🧥 已裝備《礁霧韌革防潮大衣》！齊膝海水移速懲罰壓低至 -6%，鹽沼濃霧視野大幅清晰！',
+            '🧥 Equipped Brine-Mist Slicker Coat! Knee-deep water drag cut to -6% and fen vision cleared!'
+          ), 'good');
         }
       );
     }
     if (st.quests.bazaar_delivery?.status === 'active' && !st.quests.bazaar_delivery.delivered) {
-      addAct('交付費利克斯的「急件鹽箱」', '完成西崖市集跑商交付步驟，返回海風市集領賞', () => {
-        st.quests.bazaar_delivery.delivered = true;
-        engine.audio.playTuningFork(92, true);
-        addToast('📦 已將封印鹽箱交給托比亞斯！返回西崖海風市集向費利克斯回報領取 650 Col。', 'good');
-      }, true);
+      addAct(
+        en ? 'Deliver Felix’s Express Salt Crate' : '交付費利克斯的「急件鹽箱」',
+        en ? 'Hand over the sealed crate, then return to Felix for payment' : '完成西崖市集跑商交付步驟，返回海風市集領賞',
+        () => {
+          st.quests.bazaar_delivery.delivered = true;
+          engine.audio.playTuningFork(92, true);
+          addToast(say(
+            '📦 已將封印鹽箱交給托比亞斯！返回西崖海風市集向費利克斯回報領取 650 Col。',
+            '📦 Handed the sealed salt crate to Tobias! Return to Felix at Sea-Breeze Bazaar for 650 Col.'
+          ), 'good');
+        }, true
+      );
     }
     if (st.quests.tide_niche_keeper.status === 'active' && !st.quests.tide_niche_keeper.centralResolved && (st.materials.salted_crab_bait || 0) === 0) {
-      addAct('購買《鹽漬魚餌筐》（300 Col）', '供洛緹支線和平誘遷中央避潮石龕蟹窩', () => {
-        if (st.col < 300) return addToast('柯爾不足！', 'warn');
-        st.col -= 300;
-        st.materials.salted_crab_bait = 1;
-        addToast('🐟 已購入《鹽漬魚餌筐》！前往中央避潮石龕按 [E] 即可和平誘遷寄居蟹群。', 'good');
-      }, true);
+      addAct(
+        en ? 'Buy Salted Crab Bait (300 Col)' : '購買《鹽漬魚餌筐》（300 Col）',
+        en ? 'Peacefully relocate the Central Niche hermit crabs (Lotti’s quest)' : '供洛緹支線和平誘遷中央避潮石龕蟹窩',
+        () => {
+          if (st.col < 300) return addToast(say('柯爾不足！', 'Not enough Col!'), 'warn');
+          st.col -= 300;
+          st.materials.salted_crab_bait = 1;
+          addToast(say(
+            '🐟 已購入《鹽漬魚餌筐》！前往中央避潮石龕按 [E] 即可和平誘遷寄居蟹群。',
+            '🐟 Bought Salted Crab Bait! Climb to Central Shelter Niche and press [E] to lure the crabs away peacefully.'
+          ), 'good');
+        }, true
+      );
     }
   } else if (activeNpcId === 'klaus') {
     const q = st.quests.quench_seal;
     const oilP = getPrice(320, 'oil', f);
     if (q.status === 'available') {
-      addAct('接取隱藏支線《退潮底谷的鍛造鐵印》', '最低潮前往沉鐵淬火室拓印無名鍛造大師石碑', () => {
-        q.status = 'active';
-        addToast('📜 已接取《退潮底谷的鍛造鐵印》！最低潮時從鋼柱潮穴往西進入沉鐵淬火室。', 'good');
-      }, true);
+      addAct(
+        en ? 'Accept Hidden Quest: The Forgemaster’s Seal' : '接取隱藏支線《退潮底谷的鍛造鐵印》',
+        en ? 'Enter the Submerged Quench-Vault at lowest tide to rub the stele' : '最低潮前往沉鐵淬火室拓印無名鍛造大師石碑',
+        () => {
+          q.status = 'active';
+          addToast(say(
+            '📜 已接取《退潮底谷的鍛造鐵印》！最低潮時從鋼柱潮穴往西進入沉鐵淬火室。',
+            '📜 Accepted "The Forgemaster’s Seal"! At lowest tide, slip into the west cleft inside Rivet-Pillar Hollow.'
+          ), 'good');
+        }, true
+      );
     } else if (q.status === 'active' && q.rubbed) {
       addAct(
-        `交付石碑拓印（${q.choice === 'B' ? '分支 B 完整拓本' : '分支 A 殘文'}）`,
-        '解鎖 24 小時鹽浴回火工藝 ＋ 防鏽油×3 ＋ 1,200 Col',
+        en ? `Deliver Stele Rubbing (${q.choice === 'B' ? 'Branch B: Intact Rubbing' : 'Branch A: Partial Lines'})` : `交付石碑拓印（${q.choice === 'B' ? '分支 B 完整拓本' : '分支 A 殘文'}）`,
+        en ? 'Unlocks 24h Salt-Bath Tempering + Anti-Rust Oil ×3 + 1,200 Col' : '解鎖 24 小時鹽浴回火工藝 ＋ 防鏽油×3 ＋ 1,200 Col',
         () => {
           q.status = 'completed';
           f.flag_f015_salt_bath_tempering_unlocked = true;
@@ -1651,174 +1770,275 @@ function renderNpc() {
           st.items['item-f015-salt-bath-oil'] = (st.items['item-f015-salt-bath-oil'] || 0) + 3;
           if (q.choice === 'B') st.oilTimerMin = 24 * 60;
           engine.celebrate();
-          addToast('🔥 克勞斯右槽燃起紅焰！解鎖 24 小時鹽浴回火防鏽工藝，獲得防鏽油 ×3 與 1,200 Col！', 'good');
+          addToast(say(
+            '🔥 克勞斯右槽燃起紅焰！解鎖 24 小時鹽浴回火防鏽工藝，獲得防鏽油 ×3 與 1,200 Col！',
+            '🔥 Klaus fires up the right tank! Unlocked 24h Salt-Bath Tempering, plus Anti-Rust Oil ×3 and 1,200 Col!'
+          ), 'good');
         },
         true
       );
     }
     const repCost = st.hasFalchion ? 0 : 80;
-    addAct(`武器修繕磨刃（${repCost === 0 ? 'LA 免費' : `${repCost} Col`}）`, '立刻將武器耐久度恢復至 100%', () => {
-      if (st.col < repCost) return addToast('柯爾不足！', 'warn');
-      st.col -= repCost;
-      st.durability = 100;
-      engine.audio.playHit(true);
-      addToast('🔧 克勞斯替你仔細研磨除鏽，武器耐久度恢復 100%！', 'good');
-    });
+    addAct(
+      en ? `Repair & Sharpen Weapon (${repCost === 0 ? 'Free with LA' : `${repCost} Col`})` : `武器修繕磨刃（${repCost === 0 ? 'LA 免費' : `${repCost} Col`}）`,
+      en ? 'Restores weapon durability to 100% immediately' : '立刻將武器耐久度恢復至 100%',
+      () => {
+        if (st.col < repCost) return addToast(say('柯爾不足！', 'Not enough Col!'), 'warn');
+        st.col -= repCost;
+        st.durability = 100;
+        engine.audio.playHit(true);
+        addToast(say('🔧 克勞斯替你仔細研磨除鏽，武器耐久度恢復 100%！', '🔧 Klaus grinds off the rust and hones your edge—durability back to 100%!'), 'good');
+      }
+    );
     addEnhanceActs(addAct);
     if (f.flag_f015_salt_bath_tempering_unlocked) {
-      addAct('進行 24 小時「鹽浴回火防鏽加工」（150 Col）', '耐久回滿且 24 小時免疫鹽霧腐蝕', () => {
-        if (st.col < 150) return addToast('柯爾不足！', 'warn');
-        st.col -= 150;
-        st.oilTimerMin = 24 * 60;
-        st.durability = 100;
-        addToast('♨️ 刀刃浸入熔融鹽浴泛出青灰氧化膜！24 小時完全免疫鹽霧耐久腐蝕！', 'good');
-      });
+      addAct(
+        en ? '24h Salt-Bath Anti-Rust Tempering (150 Col)' : '進行 24 小時「鹽浴回火防鏽加工」（150 Col）',
+        en ? 'Full durability + 24h immunity to brine corrosion' : '耐久回滿且 24 小時免疫鹽霧腐蝕',
+        () => {
+          if (st.col < 150) return addToast(say('柯爾不足！', 'Not enough Col!'), 'warn');
+          st.col -= 150;
+          st.oilTimerMin = 24 * 60;
+          st.durability = 100;
+          addToast(say(
+            '♨️ 刀刃浸入熔融鹽浴泛出青灰氧化膜！24 小時完全免疫鹽霧耐久腐蝕！',
+            '♨️ Molten salt leaves a blue-grey oxide sheen—immune to salt-spray wear for 24h!'
+          ), 'good');
+        }
+      );
     }
-    addAct(`購買《鹽浴回火防鏽油》（${oilP} Col）`, '隨身備用防鏽塗層', () => {
-      if (st.col < oilP) return addToast('柯爾不足！', 'warn');
-      st.col -= oilP;
-      st.items['item-f015-salt-bath-oil'] = (st.items['item-f015-salt-bath-oil'] || 0) + 1;
-      addToast('🧪 已購入《鹽浴回火防鏽油 ×1》！', 'good');
-    });
+    addAct(
+      en ? `Buy Salt-Bath Anti-Rust Oil (${oilP} Col)` : `購買《鹽浴回火防鏽油》（${oilP} Col）`,
+      en ? 'Portable anti-rust coating' : '隨身備用防鏽塗層',
+      () => {
+        if (st.col < oilP) return addToast(say('柯爾不足！', 'Not enough Col!'), 'warn');
+        st.col -= oilP;
+        st.items['item-f015-salt-bath-oil'] = (st.items['item-f015-salt-bath-oil'] || 0) + 1;
+        addToast(say('🧪 已購入《鹽浴回火防鏽油 ×1》！', '🧪 Bought Salt-Bath Anti-Rust Oil ×1!'), 'good');
+      }
+    );
     const craftOilReady = (st.materials.salt_shell_shard || 0) >= 1 && (st.materials.weathered_steel_ore || 0) >= 1;
-    addAct('調製《鹽浴回火防鏽油》（鹽甲×1＋精鋼×1）', `S17 生活技能調製 · 目前調製 Lv.${engine.lifeSkills?.proficiency?.level?.('brew') ?? 1}`, () => {
-      const inv = engine.lifeSkills.inventory;
-      const shells = st.materials.salt_shell_shard || 0;
-      const ore = st.materials.weathered_steel_ore || 0;
-      const haveShell = inv.count('salt_shell_shard');
-      const haveOre = inv.count('weathered_steel_ore');
-      if (shells > haveShell) inv.add('salt_shell_shard', shells - haveShell);
-      if (ore > haveOre) inv.add('weathered_steel_ore', ore - haveOre);
-      const res = engine.lifeSkills.recipes.craft('craft_anti_rust_oil');
-      if (!res?.ok) return addToast('材料不足（需結晶鹽甲片×1 ＋ 風蝕精鋼碎塊×1）！', 'warn');
-      st.materials.salt_shell_shard = Math.max(0, shells - 1);
-      st.materials.weathered_steel_ore = Math.max(0, ore - 1);
-      st.items['item-f015-salt-bath-oil'] = (st.items['item-f015-salt-bath-oil'] || 0) + 1;
-      st.lifeSkills = engine.lifeSkills.toJSON();
-      addToast(`⚗️ 調製成功！獲得《鹽浴回火防鏽油 ×1》（調製 Lv.${engine.lifeSkills.proficiency.level('brew')}）`, 'good');
-    }, craftOilReady);
+    addAct(
+      en ? 'Brew Salt-Bath Anti-Rust Oil (Salt Shell ×1 + Steel Ore ×1)' : '調製《鹽浴回火防鏽油》（鹽甲×1＋精鋼×1）',
+      en ? `S17 Brewing · Current Lv.${engine.lifeSkills?.proficiency?.level?.('brew') ?? 1}` : `S17 生活技能調製 · 目前調製 Lv.${engine.lifeSkills?.proficiency?.level?.('brew') ?? 1}`,
+      () => {
+        const inv = engine.lifeSkills.inventory;
+        const shells = st.materials.salt_shell_shard || 0;
+        const ore = st.materials.weathered_steel_ore || 0;
+        const haveShell = inv.count('salt_shell_shard');
+        const haveOre = inv.count('weathered_steel_ore');
+        if (shells > haveShell) inv.add('salt_shell_shard', shells - haveShell);
+        if (ore > haveOre) inv.add('weathered_steel_ore', ore - haveOre);
+        const res = engine.lifeSkills.recipes.craft('craft_anti_rust_oil');
+        if (!res?.ok) return addToast(say('材料不足（需結晶鹽甲片×1 ＋ 風蝕精鋼碎塊×1）！', 'Missing materials (need Crystal Salt Shell ×1 + Weathered Steel Ore ×1)!'), 'warn');
+        st.materials.salt_shell_shard = Math.max(0, shells - 1);
+        st.materials.weathered_steel_ore = Math.max(0, ore - 1);
+        st.items['item-f015-salt-bath-oil'] = (st.items['item-f015-salt-bath-oil'] || 0) + 1;
+        st.lifeSkills = engine.lifeSkills.toJSON();
+        addToast(say(
+          `⚗️ 調製成功！獲得《鹽浴回火防鏽油 ×1》（調製 Lv.${engine.lifeSkills.proficiency.level('brew')}）`,
+          `⚗️ Brewed Salt-Bath Anti-Rust Oil ×1! (Brewing Lv.${engine.lifeSkills.proficiency.level('brew')})`
+        ), 'good');
+      }, craftOilReady
+    );
   } else if (activeNpcId === 'lotti') {
     const q = st.quests.tide_niche_keeper;
     if (q.status === 'active' && q.northRopeFound && !q.leftSupply) {
-      addAct('在第三座石龕自願留下補給', '換取洛緹回寄《沼澤韌革 ×2》', () => {
-        q.leftSupply = true;
-        st.materials.fen_leather = (st.materials.fen_leather || 0) + 2;
-        addToast('📜 洛緹回寄《沼澤韌革 ×2》與字條：「你的結晶救了採鹽人的腳踝。謝那個留退路的人。」', 'good');
-      });
+      addAct(
+        en ? 'Leave Extra Supplies in the Third Niche' : '在第三座石龕自願留下補給',
+        en ? 'Lotti mails back Fen Leather ×2' : '換取洛緹回寄《沼澤韌革 ×2》',
+        () => {
+          q.leftSupply = true;
+          st.materials.fen_leather = (st.materials.fen_leather || 0) + 2;
+          addToast(say(
+            '📜 洛緹回寄《沼澤韌革 ×2》與字條：「你的結晶救了採鹽人的腳踝。謝那個留退路的人。」',
+            '📜 Lotti sent Fen Leather ×2 with a note: "Your crystal saved a salter’s ankle. Thanks to whoever left a way back."'
+          ), 'good');
+        }
+      );
     }
     if (q.status === 'available') {
-      addAct('接取支線《鐘響之前，先把梯子修好》', '@bruceko 共創支線 · 領取三面黃銅狀態牌', () => {
-        q.status = 'active';
-        addToast('🪜 已接取 @bruceko 共創支線《鐘響之前，先把梯子修好》！低潮時前往南龕、中央龕與北龕調查。', 'good');
-      }, true);
+      addAct(
+        en ? 'Accept Quest: Before the Bell, Mend the Ladder' : '接取支線《鐘響之前，先把梯子修好》',
+        en ? '@bruceko Community Side · Receive three brass status tags' : '@bruceko 共創支線 · 領取三面黃銅狀態牌',
+        () => {
+          q.status = 'active';
+          addToast(say(
+            '🪜 已接取 @bruceko 共創支線《鐘響之前，先把梯子修好》！低潮時前往南龕、中央龕與北龕調查。',
+            '🪜 Accepted @bruceko’s "Before the Bell, Mend the Ladder"! Inspect South, Central, and North Niches at low tide.'
+          ), 'good');
+        }, true
+      );
     } else if (q.status === 'active' && q.southInspected && q.centralResolved) {
-      addAct('優先完整修復「北龕」（攻略組退路）', '稱號「退路守望者」、1,400 Col、潮汐表 9 折', () => {
-        q.status = 'completed';
-        q.priority = 'north';
-        f.flag_f015_tide_niches_inspected = true;
-        f.flag_f015_north_niche_prioritized = true;
-        st.col += 1400;
-        st.title = '退路守望者';
-        if (q.centralResolved === 'relocated') st.hasBoots = true;
-        engine.celebrate();
-        addToast('🪜 任務完成！獲得稱號「退路守望者」、1,400 Col' + (q.centralResolved === 'relocated' ? ' 與洛緹親手綁的《粗麻防滑縛鞋》！' : '！'), 'good');
-      }, true);
-      addAct('優先完整修復「南龕」（採鹽村生路）', '稱號「退路守望者」、1,400 Col、商隊報酬提升', () => {
-        q.status = 'completed';
-        q.priority = 'south';
-        f.flag_f015_tide_niches_inspected = true;
-        f.flag_f015_south_niche_prioritized = true;
-        st.col += 1400;
-        st.title = '退路守望者';
-        if (q.centralResolved === 'relocated') st.hasBoots = true;
-        engine.celebrate();
-        addToast('🪜 任務完成！獲得稱號「退路守望者」、1,400 Col' + (q.centralResolved === 'relocated' ? ' 與洛緹親手綁的《粗麻防滑縛鞋》！' : '！'), 'good');
-      }, true);
+      addAct(
+        en ? 'Prioritize Full Repair of North Niche (Raiders’ Retreat)' : '優先完整修復「北龕」（攻略組退路）',
+        en ? 'Title "Watcher of the Way Back", 1,400 Col, -10% tide charts' : '稱號「退路守望者」、1,400 Col、潮汐表 9 折',
+        () => {
+          q.status = 'completed';
+          q.priority = 'north';
+          f.flag_f015_tide_niches_inspected = true;
+          f.flag_f015_north_niche_prioritized = true;
+          st.col += 1400;
+          st.title = '退路守望者';
+          if (q.centralResolved === 'relocated') st.hasBoots = true;
+          engine.celebrate();
+          addToast(say(
+            '🪜 任務完成！獲得稱號「退路守望者」、1,400 Col' + (q.centralResolved === 'relocated' ? ' 與洛緹親手綁的《粗麻防滑縛鞋》！' : '！'),
+            '🪜 Quest Complete! Earned Title "Watcher of the Way Back", 1,400 Col' + (q.centralResolved === 'relocated' ? ', and Lotti’s hand-lashed Hemp-Cleat Salt Boots!' : '!')
+          ), 'good');
+        }, true
+      );
+      addAct(
+        en ? 'Prioritize Full Repair of South Niche (Salters’ Lifeline)' : '優先完整修復「南龕」（採鹽村生路）',
+        en ? 'Title "Watcher of the Way Back", 1,400 Col, higher caravan pay' : '稱號「退路守望者」、1,400 Col、商隊報酬提升',
+        () => {
+          q.status = 'completed';
+          q.priority = 'south';
+          f.flag_f015_tide_niches_inspected = true;
+          f.flag_f015_south_niche_prioritized = true;
+          st.col += 1400;
+          st.title = '退路守望者';
+          if (q.centralResolved === 'relocated') st.hasBoots = true;
+          engine.celebrate();
+          addToast(say(
+            '🪜 任務完成！獲得稱號「退路守望者」、1,400 Col' + (q.centralResolved === 'relocated' ? ' 與洛緹親手綁的《粗麻防滑縛鞋》！' : '！'),
+            '🪜 Quest Complete! Earned Title "Watcher of the Way Back", 1,400 Col' + (q.centralResolved === 'relocated' ? ', and Lotti’s hand-lashed Hemp-Cleat Salt Boots!' : '!')
+          ), 'good');
+        }, true
+      );
     }
   } else if (activeNpcId === 'felix') {
     const q = st.quests.bazaar_delivery;
     if (q?.status === 'available') {
-      addAct('接取支線《西崖市集的急件鹽箱》', '把封印精鹽送交東岸索爾特崖托比亞斯（650 Col ＋ 防鏽油×2）', () => {
-        q.status = 'active';
-        engine.questLog?.accept?.(15, 'bazaar_delivery');
-        addToast('📦 已接取《西崖市集的急件鹽箱》！前往東岸索爾特崖找托比亞斯交貨。', 'good');
-      }, true);
+      addAct(
+        en ? 'Accept Quest: Express Salt Cargo from West Bazaar' : '接取支線《西崖市集的急件鹽箱》',
+        en ? 'Deliver sealed salt to Tobias in Saltledge (650 Col + Oil ×2)' : '把封印精鹽送交東岸索爾特崖托比亞斯（650 Col ＋ 防鏽油×2）',
+        () => {
+          q.status = 'active';
+          engine.questLog?.accept?.(15, 'bazaar_delivery');
+          addToast(say(
+            '📦 已接取《西崖市集的急件鹽箱》！前往東岸索爾特崖找托比亞斯交貨。',
+            '📦 Accepted "Express Salt Cargo"! Bring the crate to Tobias in Saltledge.'
+          ), 'good');
+        }, true
+      );
     } else if (q?.status === 'active' && q.delivered) {
-      addAct('回報急件鹽箱已送達', '領取 650 Col ＋ 鹽浴防鏽油 ×2', () => {
-        q.status = 'completed';
-        st.col += 650;
-        st.items['item-f015-salt-bath-oil'] = (st.items['item-f015-salt-bath-oil'] || 0) + 2;
-        engine.celebrate();
-        addToast('🎉 《西崖市集的急件鹽箱》完成！獲得 650 Col 與防鏽油 ×2！', 'good');
-      }, true);
+      addAct(
+        en ? 'Report Express Delivery Complete' : '回報急件鹽箱已送達',
+        en ? 'Claim 650 Col + Salt-Bath Anti-Rust Oil ×2' : '領取 650 Col ＋ 鹽浴防鏽油 ×2',
+        () => {
+          q.status = 'completed';
+          st.col += 650;
+          st.items['item-f015-salt-bath-oil'] = (st.items['item-f015-salt-bath-oil'] || 0) + 2;
+          engine.celebrate();
+          addToast(say('🎉 《西崖市集的急件鹽箱》完成！獲得 650 Col 與防鏽油 ×2！', '🎉 "Express Salt Cargo" Complete! Gained 650 Col and Anti-Rust Oil ×2!'), 'good');
+        }, true
+      );
     }
   } else if (activeNpcId === 'mina') {
     const q = st.quests.twin_beacon;
     if (q?.status === 'available') {
-      addAct('接取支線《雙岬燈塔的潮鐘和聲》', '登上南東岬角大燈塔，敲響 4 音順序記憶鐘聲', () => {
-        q.status = 'active';
-        engine.questLog?.accept?.(15, 'twin_beacon');
-        addToast('🔔 已接取《雙岬燈塔的潮鐘和聲》！前往南東岬角大燈塔（X 221, Z 208）操作潮鐘。', 'good');
-      }, true);
+      addAct(
+        en ? 'Accept Quest: Harmonic Chime of the Twin Beacons' : '接取支線《雙岬燈塔的潮鐘和聲》',
+        en ? 'Climb SE Cape Great Lighthouse and ring the 4-tone sequence' : '登上南東岬角大燈塔，敲響 4 音順序記憶鐘聲',
+        () => {
+          q.status = 'active';
+          engine.questLog?.accept?.(15, 'twin_beacon');
+          addToast(say(
+            '🔔 已接取《雙岬燈塔的潮鐘和聲》！前往南東岬角大燈塔（X 221, Z 208）操作潮鐘。',
+            '🔔 Accepted "Harmonic Chime of the Twin Beacons"! Head to SE Cape Great Lighthouse (X 221, Z 208).'
+          ), 'good');
+        }, true
+      );
     } else if (q?.status === 'completed') {
-      addAct('重聽燈塔潮鐘對音筆記', '雙岬和聲已校準完成', () => {
-        engine.audio.playTuningFork(110, true);
-        addToast('🔔 西崖與南東燈塔共振完美同步！', 'info');
-      });
+      addAct(
+        en ? 'Re-listen to Twin-Beacon Resonance Notes' : '重聽燈塔潮鐘對音筆記',
+        en ? 'Twin-cape harmony calibrated' : '雙岬和聲已校準完成',
+        () => {
+          engine.audio.playTuningFork(110, true);
+          addToast(say('🔔 西崖與南東燈塔共振完美同步！', '🔔 West cliff and SE lighthouse ring in perfect harmony!'), 'info');
+        }
+      );
     }
   } else if (activeNpcId === 'ingrid') {
     const q = st.quests.windmill_sync;
     if (q?.status === 'available') {
-      addAct('接取支線《風車鹽田的轉速校準》', '通過「時機條」機關校準抽鹵風車閥門（800 Col ＋ 魚排×3 ＋ 精鋼×3）', () => {
-        q.status = 'active';
-        engine.questLog?.accept?.(15, 'windmill_sync');
-        addToast('🌬️ 已接取《風車鹽田的轉速校準》！在風車旁（X 218, Z 4）按 [E] 校準轉速閥。', 'good');
-      }, true);
+      addAct(
+        en ? 'Accept Quest: Windmill Brine-Pump Sync' : '接取支線《風車鹽田的轉速校準》',
+        en ? 'Calibrate the governor valve via Timing Bar (800 Col + Fillets ×3 + Ore ×3)' : '通過「時機條」機關校準抽鹵風車閥門（800 Col ＋ 魚排×3 ＋ 精鋼×3）',
+        () => {
+          q.status = 'active';
+          engine.questLog?.accept?.(15, 'windmill_sync');
+          addToast(say(
+            '🌬️ 已接取《風車鹽田的轉速校準》！在風車旁（X 218, Z 4）按 [E] 校準轉速閥。',
+            '🌬️ Accepted "Windmill Brine-Pump Sync"! Press [E] by the windmill valve (X 218, Z 4).'
+          ), 'good');
+        }, true
+      );
     } else if (q?.status === 'active' && !q.synced) {
-      addAct('立刻現場校準風車轉速閥', '開啟「時機條」共用解謎面板', () => {
-        closeWindow();
-        openPuzzleModal({
-          questId: 'windmill_sync',
-          kind: 'windmill_sync',
-          title: '風車抽鹵轉速校準（時機條）',
-          onSolved: () => engine._completePuzzleQuest?.('windmill_sync')
-        });
-        return 'closed';
-      }, true);
+      addAct(
+        en ? 'Calibrate Windmill Speed Valve Now' : '立刻現場校準風車轉速閥',
+        en ? 'Open shared Timing Bar puzzle panel' : '開啟「時機條」共用解謎面板',
+        () => {
+          closeWindow();
+          openPuzzleModal({
+            questId: 'windmill_sync',
+            kind: 'windmill_sync',
+            title: en ? 'Windmill Brine-Pump Sync (Timing Bar)' : '風車抽鹵轉速校準（時機條）',
+            onSolved: () => engine._completePuzzleQuest?.('windmill_sync')
+          });
+          return 'closed';
+        }, true
+      );
     }
   } else if (activeNpcId === 'baron') {
     const q = st.quests.ruin_valves;
     if (q?.status === 'available') {
-      addAct('接取支線《北西古閘的洩壓機關》', '破解北西古閘遺跡 3×3 燈陣（1,100 Col ＋ 齒輪軸芯×2）', () => {
-        q.status = 'active';
-        engine.questLog?.accept?.(15, 'ruin_valves');
-        addToast('⚔️ 已接取《北西古閘的洩壓機關》！前往北西古閘遺跡（X -115, Z -204）操作洩壓燈陣。', 'good');
-      }, true);
+      addAct(
+        en ? 'Accept Quest: NW Ruins Pressure-Valve Array' : '接取支線《北西古閘的洩壓機關》',
+        en ? 'Solve the 3×3 Lights Out lock at NW Ruins (1,100 Col + Gear Cores ×2)' : '破解北西古閘遺跡 3×3 燈陣（1,100 Col ＋ 齒輪軸芯×2）',
+        () => {
+          q.status = 'active';
+          engine.questLog?.accept?.(15, 'ruin_valves');
+          addToast(say(
+            '⚔️ 已接取《北西古閘的洩壓機關》！前往北西古閘遺跡（X -115, Z -204）操作洩壓燈陣。',
+            '⚔️ Accepted "NW Ruins Pressure-Valve Array"! Head to NW Old Sluice Ruins (X -115, Z -204).'
+          ), 'good');
+        }, true
+      );
     }
-    actions.push(row('warp-nw_ruins', '前往北西古閘遺跡群', canWarpToLandmark('nw_ruins') ? '已到訪，可直接快速傳送' : '🔒 須先親自抵達探索後解鎖傳送（S13 規則）', canWarpToLandmark('nw_ruins') ? 'map' : 'seal', false, !canWarpToLandmark('nw_ruins')));
+    actions.push(row('warp-nw_ruins', en ? 'Go to NW Old Sluice Ruins' : '前往北西古閘遺跡群', canWarpToLandmark('nw_ruins') ? (en ? 'Visited—ready for fast travel' : '已到訪，可直接快速傳送') : (en ? '🔒 Visit on foot first to unlock fast travel (S13)' : '🔒 須先親自抵達探索後解鎖傳送（S13 規則）'), canWarpToLandmark('nw_ruins') ? 'map' : 'seal', false, !canWarpToLandmark('nw_ruins')));
   } else if (activeNpcId === 'otto') {
     const q = st.quests.smuggler_vault;
     if (q?.status === 'available') {
-      addAct('接取支線《南西暗礁的走私鹽庫》', '前往礁灣漁村碼頭破解 3 碼 1A2B 密碼鐵箱（950 Col）', () => {
-        q.status = 'active';
-        engine.questLog?.accept?.(15, 'smuggler_vault');
-        addToast('🗝️ 已接取《南西暗礁的走私鹽庫》！前往礁灣漁村碼頭（X -208, Z 162）破解密碼箱。', 'good');
-      }, true);
+      addAct(
+        en ? 'Accept Quest: Smuggler Vault at Reef-Cove' : '接取支線《南西暗礁的走私鹽庫》',
+        en ? 'Crack the 3-digit 1A2B chest at Reef-Cove Wharf (950 Col)' : '前往礁灣漁村碼頭破解 3 碼 1A2B 密碼鐵箱（950 Col）',
+        () => {
+          q.status = 'active';
+          engine.questLog?.accept?.(15, 'smuggler_vault');
+          addToast(say(
+            '🗝️ 已接取《南西暗礁的走私鹽庫》！前往礁灣漁村碼頭（X -208, Z 162）破解密碼箱。',
+            '🗝️ Accepted "Smuggler Vault at Reef-Cove"! Head to Reef-Cove Wharf (X -208, Z 162).'
+          ), 'good');
+        }, true
+      );
     }
     addSmokeAct(addAct);
-    actions.push(row('warp-reef_cove', '前往礁灣漁村碼頭', canWarpToLandmark('reef_cove') ? '已到訪，可直接快速傳送' : '🔒 須先親自抵達探索後解鎖傳送（S13 規則）', canWarpToLandmark('reef_cove') ? 'map' : 'seal', false, !canWarpToLandmark('reef_cove')));
+    actions.push(row('warp-reef_cove', en ? 'Go to Reef-Cove Wharf' : '前往礁灣漁村碼頭', canWarpToLandmark('reef_cove') ? (en ? 'Visited—ready for fast travel' : '已到訪，可直接快速傳送') : (en ? '🔒 Visit on foot first to unlock fast travel (S13)' : '🔒 須先親自抵達探索後解鎖傳送（S13 規則）'), canWarpToLandmark('reef_cove') ? 'map' : 'seal', false, !canWarpToLandmark('reef_cove')));
   } else if (activeNpcId === 'ren') {
-    actions.push(row('boss', '檢視北端沉潮海閘總攻路線', '直接挑戰守層 Boss 斷潮重螯・克萊斯', 'sword'));
-    actions.push(row('map', '開啟 Ø8.6 km 圓盤地形圖', '查看北東前進營與周邊地標位置', 'map'));
+    actions.push(row('boss', en ? 'Review Sunken Sluice Boss Assault' : '檢視北端沉潮海閘總攻路線', en ? 'Challenge Crassus the Tide-Breaker directly' : '直接挑戰守層 Boss 斷潮重螯・克萊斯', 'sword'));
+    actions.push(row('map', en ? 'Open 8.6 km Full-Disc Map' : '開啟 Ø8.6 km 圓盤地形圖', en ? 'Inspect NE Raid Camp and nearby landmarks' : '查看北東前進營與周邊地標位置', 'map'));
   }
 
   const shopId = def.shopId || (activeNpcId === 'klaus' ? 'smithy_exchange' : null);
   const shopHtml = shopId ? renderShopSection(shopId) : '';
+  const roleLabel = en ? (CORE_NPC_EN[activeNpcId]?.role || def.roleEn || def.role) : def.role;
 
-  return `<div class="f15-npc-role">${esc(def.role)}</div>
+  return `<div class="f15-npc-role">${esc(roleLabel)}</div>
     <div class="f15-quote" id="f15-npc-quote"></div>
     ${shopHtml}
-    ${caption('互動與任務選項')}
+    ${caption(en ? 'ACTIONS & QUESTS' : '互動與任務選項')}
     ${actions.join('')}`;
 }
 
@@ -1900,7 +2120,8 @@ function show(id, update = false) {
   let heading = (en ? (TABS_EN[id] || EXTRAS_EN[id]) : null) || tabs[id] || extras[id];
   if (id === 'npc') {
     const def = npcDef(activeNpcId);
-    heading = [def ? (en ? (def.en || def.name) : def.name) : (en ? 'Dialogue' : '交談'), def ? (en ? (def.roleEn || def.role || 'DIALOGUE').toUpperCase() : def.en.toUpperCase()) : 'DIALOGUE'];
+    const subEn = CORE_NPC_EN[activeNpcId]?.role || def?.roleEn || def?.role || 'DIALOGUE';
+    heading = [def ? (en ? (CORE_NPC_EN[activeNpcId]?.name || def.en || def.name) : def.name) : (en ? 'Dialogue' : '交談'), def ? (en ? subEn.toUpperCase() : def.en.toUpperCase()) : 'DIALOGUE'];
   } else if (id === 'item') {
     const it = ITEMS[activeItemId];
     heading = [it ? (en ? it.en : it.name) : (en ? 'Item Detail' : '物產詳情'), it ? (en ? 'ITEM DETAIL' : it.en.toUpperCase()) : 'ITEM DETAIL'];
@@ -1954,62 +2175,117 @@ function buildNpcQuoteText(npcId) {
   if (def.q) return engine.disc.story.quote(npcId);
   const st = engine.state;
   const f = st.world_flags;
-  let text = `${def.catchphrase}\n\n`;
+  const en = lang === 'en';
+  let text = `${en ? (CORE_NPC_EN[npcId]?.catchphrase || def.catchphrase) : def.catchphrase}\n\n`;
   if (npcId === 'heinz') {
     const planted = st.quests.bell_listener.pipes.filter(Boolean).length;
-    if (f.flag_f015_boss_cleared) text += '（輕敲黃銅音叉露出一絲笑意）「這層的潮鐘以後不會再是催命鐘，只是這座海港的日常節拍了。」';
-    else if (f.flag_f015_resonance_pipes_calibrated) text += '「多虧了你，沉潮海閘塔北口提前 9 分 15 秒的文丘里湧潮已經徹底鎖死！DKB 與 ALS 兩大公會終於點頭在北岬錨石站聯合突擊。」';
-    else text += `「封測舊潮汐表已經害先遣隊差點滅團了——正式版相位偏移 18 分鐘，迷宮北口更是提前湧潮。請帶著我這三根青銅共鳴水位管，在低潮打入鹽灘、鋼柱潮穴與海閘北口（目前進度 ${planted}/3）。」`;
+    if (f.flag_f015_boss_cleared) text += en
+      ? '(Taps his brass tuning fork with a faint smile) “From today on, this floor’s bronze bell isn’t a death knell anymore—just the harbor keeping time.”'
+      : '（輕敲黃銅音叉露出一絲笑意）「這層的潮鐘以後不會再是催命鐘，只是這座海港的日常節拍了。」';
+    else if (f.flag_f015_resonance_pipes_calibrated) text += en
+      ? '“Thanks to you, that 9-minute-15-second Venturi surge at the labyrinth gate is pinned down to the second! DKB and ALS finally agreed to stage a joint raid out of Anchorpost.”'
+      : '「多虧了你，沉潮海閘塔北口提前 9 分 15 秒的文丘里湧潮已經徹底鎖死！DKB 與 ALS 兩大公會終於點頭在北岬錨石站聯合突擊。」';
+    else text += en
+      ? `“The old beta tide charts nearly wiped the vanguard—release shifted the phase by 18 minutes, and the labyrinth gate floods even earlier. Take these three bronze resonance pipes and drive them into Crustflat, Rivet-Pillar Hollow, and the Sluice North Gate at low tide (${planted}/3 placed).”`
+      : `「封測舊潮汐表已經害先遣隊差點滅團了——正式版相位偏移 18 分鐘，迷宮北口更是提前湧潮。請帶著我這三根青銅共鳴水位管，在低潮打入鹽灘、鋼柱潮穴與海閘北口（目前進度 ${planted}/3）。」`;
   } else if (npcId === 'marta') {
     const ore = st.materials.weathered_steel_ore || 0;
     const leather = st.materials.fen_leather || 0;
-    if (f.flag_f015_cableway_reinforced) text += '「哈哈哈！看看這三條新絞的高碳精鋼主索——提速 25%、16 m/s 強風照跑！你拿著我的免費通行銅牌，這層渡口以後都算我的！」';
-    else if (f.flag_f015_salt_convoy_canyon_route) text += '「哼，托比亞斯那傢伙命大沒被底谷潮水吞掉……下次換你來修南號主索，別老靠運氣硬闖白殼鹽灘！」';
-    else text += `「南號承重鋼索鏽斷了兩股，我絕不讓滿載貨籠硬開！如果你肯站在安全這邊（分支 B），幫我從鋼柱潮穴帶回『風蝕精鋼碎塊 ×2』（現有 ${ore}）與海霧鹽沼『沼澤韌革 ×2』（現有 ${leather}），咱們一天內絞出十年不斷的新主索！」`;
+    if (f.flag_f015_cableway_reinforced) text += en
+      ? '“Hah! Look at those three freshly stranded high-carbon cables—25% faster, and still running in 16 m/s gusts! Keep my brass pass; every ride across this fjord is on me.”'
+      : '「哈哈哈！看看這三條新絞的高碳精鋼主索——提速 25%、16 m/s 強風照跑！你拿著我的免費通行銅牌，這層渡口以後都算我的！」';
+    else if (f.flag_f015_salt_convoy_canyon_route) text += en
+      ? '“Hmph, Tobias got lucky the bore didn’t swallow him whole... Next time, help me fix the south strand instead of gambling on White Crustflat!”'
+      : '「哼，托比亞斯那傢伙命大沒被底谷潮水吞掉……下次換你來修南號主索，別老靠運氣硬闖白殼鹽灘！」';
+    else text += en
+      ? `“Two strands snapped on the south bearing cable—I’m not sending loaded cages out over a 650-meter drop! Stand on the side of safety (Branch B): bring me Weathered Steel Ore ×2 (have ${ore}) from Rivet-Pillar Hollow and Fen Leather ×2 (have ${leather}) from Brine-Mist Fen, and we’ll lay cables good for ten years!”`
+      : `「南號承重鋼索鏽斷了兩股，我絕不讓滿載貨籠硬開！如果你肯站在安全這邊（分支 B），幫我從鋼柱潮穴帶回『風蝕精鋼碎塊 ×2』（現有 ${ore}）與海霧鹽沼『沼澤韌革 ×2』（現有 ${leather}），咱們一天內絞出十年不斷的新主索！」`;
   } else if (npcId === 'tobias') {
     const q = st.quests.salt_convoy;
-    if (f.flag_f015_salt_convoy_canyon_route) text += '「多虧你替商隊搶下交期，東岸三間鹽村工坊都保住了！防鏽油與煙燻魚排全部給你永久八五折！」';
-    else if (f.flag_f015_cableway_reinforced) text += '「雖然這趟折損了三成鮮魚利潤，但看著夜裡平穩滑過峽谷的新吊籠……換一條十年不斷的路，這筆長線帳我認了。」';
-    else text += `「瑪爾塔拉下紅旗不放貨，但我這 12 箱半煙燻魚排再拖就要變質了！若你願幫我走低潮白殼鹽灘護航（分支 A：擊破底谷甲獸 ${q.canyonKills || 0}/3），我立刻讓全城防鏽油與料理永久八五折！」`;
+    if (f.flag_f015_salt_convoy_canyon_route) text += en
+      ? '“You saved the convoy’s deadline—all three east-cliff workshops stay open! Anti-rust oil and smoked fillets are 15% off for you, permanently.”'
+      : '「多虧你替商隊搶下交期，東岸三間鹽村工坊都保住了！防鏽油與煙燻魚排全部給你永久八五折！」';
+    else if (f.flag_f015_cableway_reinforced) text += en
+      ? '“We ate a thirty-percent hit on spoiled fish this run, sure—but watching those new cages glide steady through the night... I’ll take a ten-year crossing over one week’s margin.”'
+      : '「雖然這趟折損了三成鮮魚利潤，但看著夜裡平穩滑過峽谷的新吊籠……換一條十年不斷的路，這筆長線帳我認了。」';
+    else text += en
+      ? `“Marta’s got the red flag up, and twelve and a half crates of smoked fillets are going to spoil! Escort my salt convoy across low-tide White Crustflat (Branch A: clear crustaceans ${q.canyonKills || 0}/3) and I’ll lock in a permanent 15% discount on oil and food!”`
+      : `「瑪爾塔拉下紅旗不放貨，但我這 12 箱半煙燻魚排再拖就要變質了！若你願幫我走低潮白殼鹽灘護航（分支 A：擊破底谷甲獸 ${q.canyonKills || 0}/3），我立刻讓全城防鏽油與料理永久八五折！」`;
   } else if (npcId === 'klaus') {
-    if (st.hasFalchion) text += '（眼神發亮地盯著你的《碎潮曲刃》）「這刀面天然生成的青灰抗鹽氧化膜簡直是活教材！跟失傳的無名大師鹽浴工藝如出一轍——今天這趟保養免費！」';
+    if (st.hasFalchion) text += en
+      ? '(Eyes bright on your Tide-Cleaver Falchion) “That natural blue-grey anti-rust oxide film is a living textbook—the exact lost craft of the Unnamed Forgemaster! Today’s sharpening is on the house.”'
+      : '（眼神發亮地盯著你的《碎潮曲刃》）「這刀面天然生成的青灰抗鹽氧化膜簡直是活教材！跟失傳的無名大師鹽浴工藝如出一轍——今天這趟保養免費！」';
     else if (f.flag_f015_salt_bath_tempering_unlocked) text += f.flag_f015_f033_forgemaster_clue_intact
-      ? '「完整的碑底落款寫著：『風已切、鹽已馴；下一爐在三十三層沉岩深處……』這份 24 小時鹽浴回火防鏽加工，我隨時替你開爐！」'
-      : '「靠你帶回來的上半部殘文，我總算還原出 24 小時鹽浴回火防鏽塗層了！隨時把武器拿來泡一趟熱鹽槽吧。」';
-    else text += '「最低潮水位退到 1.2m 以下時，鋼柱潮穴西側裂縫會露出失傳的『沉鐵淬火室』。洞裡盤踞著一隻巨螯蝦，後方石碑已經裂了——若不想震碎碑底落款，試著敲碎入口乾鹽殼把牠引開再拓印！」';
+      ? (en ? '“The intact lower line reads: ‘Wind cut, salt tamed; the next furnace sleeps deep in the stone of Floor 33...’ Whenever you need 24-hour salt-bath tempering, my forge is hot.”' : '「完整的碑底落款寫著：『風已切、鹽已馴；下一爐在三十三層沉岩深處……』這份 24 小時鹽浴回火防鏽加工，我隨時替你開爐！」')
+      : (en ? '“From the upper lines you brought back, I’ve restored the 24-hour salt-bath tempering mix! Bring your blade by anytime for a hot brine dip.”' : '「靠你帶回來的上半部殘文，我總算還原出 24 小時鹽浴回火防鏽塗層了！隨時把武器拿來泡一趟熱鹽槽吧。」');
+    else text += en
+      ? '“When the tide drops below 1.2 meters, a west cleft in Rivet-Pillar Hollow exposes the lost Submerged Quench-Vault. A giant lobster guards the cracked stele inside—smash dry salt crust at the entrance to lure it out if you don’t want the fighting to shatter the lower inscription!”'
+      : '「最低潮水位退到 1.2m 以下時，鋼柱潮穴西側裂縫會露出失傳的『沉鐵淬火室』。洞裡盤踞著一隻巨螯蝦，後方石碑已經裂了——若不想震碎碑底落款，試著敲碎入口乾鹽殼把牠引開再拓印！」';
   } else if (npcId === 'lotti') {
     const q = st.quests.tide_niche_keeper;
     const bootLine = st.hasBoots
-      ? '（低頭瞥了一眼你的粗麻防滑縛鞋，微微點頭）「鞋底有鹽泥、也綁了粗麻繩——你下去過，也回來了。」'
-      : '（先低頭看你的鞋底）「鞋底沒鹽，你還沒下去過吧？記住，下去之前先告訴我你打算從哪一座石龕退回來。」';
+      ? (en ? '(Glances down at your Hemp-Cleat Salt Boots and gives a small nod) “Brine mud on the soles, hemp lashed tight—you’ve been down there, and you made it back.”' : '（低頭瞥了一眼你的粗麻防滑縛鞋，微微點頭）「鞋底有鹽泥、也綁了粗麻繩——你下去過，也回來了。」')
+      : (en ? '(Looks straight at your boots first) “Clean soles—haven’t gone down yet, have you? Remember: before you drop into the gorge, tell me which niche you plan to climb back out of.”' : '（先低頭看你的鞋底）「鞋底沒鹽，你還沒下去過吧？記住，下去之前先告訴我你打算從哪一座石龕退回來。」');
     text += `${bootLine}\n\n`;
-    if (q.status === 'completed') text += '「我把你的名字寫進巡查簿『回來領牌子的人』那一欄了。你看，退路不是逃跑用的，是讓你敢再下去一次用的。」\n\n（巡查簿末頁夾著一張第 22 層針葉林湖畔的「歸途登記表」拓本——雲帆商隊正準備把這套退路登記制度試點到更高層。）';
-    else if (q.status === 'available') text += '「這輪低潮，北龕鐵梯第三階鏽斷、中央龕被鹽殼寄居蟹佔了窩、南龕補給箱被搬空。材料只夠修好兩座——幫我下谷巡檢這三座 +20m 避潮石龕吧。」';
-    else text += `巡查簿進度：\n• 南龕補給箱調查：${q.southInspected ? '已讀粉筆字「借繩固定傷者，北龕見，必還」' : '未查（前往南避潮石龕攀梯）'}\n• 北龕傷者繩索回收：${q.northRopeFound ? '已回收半捆繩索（可補齊兩座半）' : '選做（查完南龕後前往北龕檢視）'}\n• 中央龕蟹窩處理：${q.centralResolved === 'relocated' ? '和平誘遷（分支 B）' : (q.centralResolved === 'force' ? '劍技清窩（分支 A）' : '未解（擊破蟹群或找托比亞斯買鹽漬魚餌）')}`;
+    if (q.status === 'completed') text += en
+      ? '“I wrote your name in the ledger under ‘Returned to claim their tag.’ See? A way back isn’t for running away—it’s what lets you dare go down again.”\n\n(Tucked into the back page is a draft “Return Registry” bound for Floor 22’s pine lakes—the Cloud-Sail Caravan plans to pilot her system higher up the tower.)'
+      : '「我把你的名字寫進巡查簿『回來領牌子的人』那一欄了。你看，退路不是逃跑用的，是讓你敢再下去一次用的。」\n\n（巡查簿末頁夾著一張第 22 層針葉林湖畔的「歸途登記表」拓本——雲帆商隊正準備把這套退路登記制度試點到更高層。）';
+    else if (q.status === 'available') text += en
+      ? '“This low tide, North Niche’s third rung rusted through, hermit crabs nested in Central Niche, and South Niche’s supply crate was cleaned out. I’ve only got materials to fix two—help me inspect all three +20m Shelter Niches.”'
+      : '「這輪低潮，北龕鐵梯第三階鏽斷、中央龕被鹽殼寄居蟹佔了窩、南龕補給箱被搬空。材料只夠修好兩座——幫我下谷巡檢這三座 +20m 避潮石龕吧。」';
+    else text += en
+      ? `Inspection Ledger:\n• South Niche crate: ${q.southInspected ? 'Read chalk note ("Borrowed rope... Meet at North Niche")' : 'Unchecked (climb South Shelter Niche)'}\n• North Niche rope recovery: ${q.northRopeFound ? 'Recovered half a coil (enough for 2.5 niches)' : 'Optional (check North Niche after South)'}\n• Central Niche crab nest: ${q.centralResolved === 'relocated' ? 'Relocated peacefully (Branch B)' : (q.centralResolved === 'force' ? 'Cleared by force (Branch A)' : 'Unresolved (clear crabs or buy Salted Crab Bait from Tobias)')}`
+      : `巡查簿進度：\n• 南龕補給箱調查：${q.southInspected ? '已讀粉筆字「借繩固定傷者，北龕見，必還」' : '未查（前往南避潮石龕攀梯）'}\n• 北龕傷者繩索回收：${q.northRopeFound ? '已回收半捆繩索（可補齊兩座半）' : '選做（查完南龕後前往北龕檢視）'}\n• 中央龕蟹窩處理：${q.centralResolved === 'relocated' ? '和平誘遷（分支 B）' : (q.centralResolved === 'force' ? '劍技清窩（分支 A）' : '未解（擊破蟹群或找托比亞斯買鹽漬魚餌）')}`;
   } else if (npcId === 'felix') {
     const q = st.quests.bazaar_delivery;
-    if (q?.status === 'completed') text += '「急件鹽箱準時送到東岸了！這趟你幫大忙，市集貨物隨時算你實價！」';
-    else if (q?.delivered) text += '「太好了，托比亞斯已經簽收了吧？快領走你的報酬！」';
-    else if (q?.status === 'active') text += '「記得把鹽箱親手交給東岸索爾特崖的托比亞斯，趁退潮或搭吊籠過去都行！」';
-    else text += '「我們西崖海風市集剛烤好一批封印精鹽急件，正缺快腳送去東岸索爾特崖呢！」';
+    if (q?.status === 'completed') text += en
+      ? '“Express crate arrived right on time! You really bailed me out—fair prices for you anytime at the bazaar.”'
+      : '「急件鹽箱準時送到東岸了！這趟你幫大忙，市集貨物隨時算你實價！」';
+    else if (q?.delivered) text += en
+      ? '“Tobias signed for it? Brilliant—take your pay!”'
+      : '「太好了，托比亞斯已經簽收了吧？快領走你的報酬！」';
+    else if (q?.status === 'active') text += en
+      ? '“Hand that sealed crate straight to Tobias over in Saltledge—cross at low tide or take the cable-cage!”'
+      : '「記得把鹽箱親手交給東岸索爾特崖的托比亞斯，趁退潮或搭吊籠過去都行！」';
+    else text += en
+      ? '“We just kiln-dried an urgent batch of fine salt at Sea-Breeze Bazaar and need a quick runner to Saltledge!”'
+      : '「我們西崖海風市集剛烤好一批封印精鹽急件，正缺快腳送去東岸索爾特崖呢！」';
   } else if (npcId === 'mina') {
     const q = st.quests.twin_beacon;
-    if (q?.status === 'completed') text += '「風吹過峽灣時，我真的聽到南東燈塔傳回來的潮鐘和聲了！你真是我們西崖的恩人。」';
-    else text += '「只要爬上南東岬角大燈塔（圓盤最高瞭望點），按順序敲響『鐘、潮、風、礁』四音，兩座岬角就會共振！」';
+    if (q?.status === 'completed') text += en
+      ? '“When the wind blew across the fjord, I actually heard the harmonic chime echoing back from the SE lighthouse! Thank you!”'
+      : '「風吹過峽灣時，我真的聽到南東燈塔傳回來的潮鐘和聲了！你真是我們西崖的恩人。」';
+    else text += en
+      ? '“Climb the SE Cape Great Lighthouse—the highest point on the disc—and ring the four-tone sequence so both capes resonate together!”'
+      : '「只要爬上南東岬角大燈塔（圓盤最高瞭望點），按順序敲響『鐘、潮、風、礁』四音，兩座岬角就會共振！」';
   } else if (npcId === 'ingrid') {
     const q = st.quests.windmill_sync;
-    if (q?.status === 'completed') text += '「聽見這四座抽鹵風車均勻的呼呼聲了嗎？整片梯田鹽池的產量至少提升三成！」';
-    else text += '「海風變強時，風車轉速閥得抓準指針落在目標區的瞬間鎖定！幫我試試吧？」';
+    if (q?.status === 'completed') text += en
+      ? '“Hear that steady hum from all four brine windmills? The terraced pans are already producing thirty percent more salt!”'
+      : '「聽見這四座抽鹵風車均勻的呼呼聲了嗎？整片梯田鹽池的產量至少提升三成！」';
+    else text += en
+      ? '“When the sea wind picks up, you have to lock the governor valve the instant the needle hits the sweet spot. Give it a shot?”'
+      : '「海風變強時，風車轉速閥得抓準指針落在目標區的瞬間鎖定！幫我試試吧？」';
   } else if (npcId === 'baron') {
     const q = st.quests.ruin_valves;
-    if (q?.status === 'completed') text += '「北西古閘的洩壓燈陣已穩定，DKB 盾衛隊終於能安心支援北端海閘突擊！」';
-    else text += '「遺跡裡那隻重裝哨兵可不好惹，燈陣洩壓閥得把 3×3 所有燈號調成一致狀態才能打開壓力鎖。」';
+    if (q?.status === 'completed') text += en
+      ? '“Pressure array at the NW ruins is stable—DKB’s shield squad can finally back up the northern sluice assault!”'
+      : '「北西古閘的洩壓燈陣已穩定，DKB 盾衛隊終於能安心支援北端海閘突擊！」';
+    else text += en
+      ? '“That heavy sentinel in the ruins is tough, and the 3×3 lamp array has to match across every light to pop the pressure lock.”'
+      : '「遺跡裡那隻重裝哨兵可不好惹，燈陣洩壓閥得把 3×3 所有燈號調成一致狀態才能打開壓力鎖。」';
   } else if (npcId === 'otto') {
     const q = st.quests.smuggler_vault;
-    if (q?.status === 'completed') text += '「沒想到你真的解開 1A2B 暗號箱了！礁灣碼頭的魚排攤永遠替你留著最新鮮的一盤。」';
-    else text += '「西南礁灣碼頭藏著走私鹽庫密碼箱，3 碼不重複數字，照 1A2B 提示推理很快就能撬開！」';
+    if (q?.status === 'completed') text += en
+      ? '“You actually cracked that 1A2B lock! Reef-Cove’s fish stall will always keep the freshest plate waiting for you.”'
+      : '「沒想到你真的解開 1A2B 暗號箱了！礁灣碼頭的魚排攤永遠替你留著最新鮮的一盤。」';
+    else text += en
+      ? '“There’s a smuggler’s iron chest down at Reef-Cove Wharf—three non-repeating digits. Follow the 1A2B clues and it’ll pop right open!”'
+      : '「西南礁灣碼頭藏著走私鹽庫密碼箱，3 碼不重複數字，照 1A2B 提示推理很快就能撬開！」';
   } else if (npcId === 'ren') {
-    text += '「這裡是 ALS 北東前進營。遠方 8.6 公里的巨型圓盤峽灣一覽無遺——隨時準備好就從西面突襲沉潮海閘塔吧！」';
+    text += en
+      ? '“Welcome to the ALS Northeast Vanguard Camp. You can survey the entire 8.6 km fjord from here—push west on the Sunken Sluice whenever you’re ready!”'
+      : '「這裡是 ALS 北東前進營。遠方 8.6 公里的巨型圓盤峽灣一覽無遺——隨時準備好就從西面突襲沉潮海閘塔吧！」';
   }
   return text;
 }

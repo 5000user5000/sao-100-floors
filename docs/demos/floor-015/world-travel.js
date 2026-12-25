@@ -20,20 +20,41 @@ export function createFloorTravel(engine) {
   shade.style.cssText = 'position:fixed;inset:0;background:#05080c;opacity:0;pointer-events:none;z-index:35;display:none';
   document.body.append(shade);
 
-  let trip = null, count = 0, shown = 0, resumeTo = null, resumeLeft = 0, from = [0, 0], nextLook = 0;
+  let trip = null, count = 0, tripLang = null, shown = 0, resumeTo = null, resumeLeft = 0, from = [0, 0], nextLook = 0;
   const explored = (lm) => lm.disc || lm.zone === 'brinehold' || (engine.exploration?.canTravelToLocal?.(lm.zone) ?? false);
   const at = () => [engine.playerPos.x, engine.playerPos.z];
   // The outer ring joins LANDMARKS once it has loaded, so the stones are gathered again when the list grows
   const travel = () => {
     const places = Object.values(LANDMARKS);
-    if (trip && (places.length === count || trip.moving)) return trip;
+    const curLang = isEn() ? 'en' : 'zh';
+    if (trip && ((places.length === count && tripLang === curLang) || trip.moving)) return trip;
     count = places.length;
+    tripLang = curLang;
+    const en = curLang === 'en';
     trip = createTravel({
       all,
-      texts: {
-        remembered: (name) => say(`已記錄傳送點：${name}`, `Waypoint recorded: ${name}`),
-        unknown: say('還沒親自到過這裡，走到一次後才能傳送', 'Visit this place on foot first to unlock fast travel.')
+      texts: en ? {
+        moving: 'Warping...',
+        closed: 'Not open yet',
+        unknown: 'Visit this place on foot first to unlock fast travel.',
+        here: 'You are already here.',
+        lost: 'Cannot reach that destination right now.',
+        busy: 'Cannot fast-travel right now.',
+        remembered: (name) => `Waypoint recorded: ${name}`,
+        stone: 'Use Waystone',
+        gate: 'Use Teleport Gate',
+        route: 'This route is not open yet.'
+      } : {
+        remembered: (name) => `已記錄傳送點：${name}`,
+        unknown: '還沒親自到過這裡，走到一次後才能傳送'
       },
+      reasons: en ? {
+        duel: 'Cannot fast-travel during a duel.',
+        boss: 'Cannot fast-travel during a Boss fight.',
+        trial: 'Press Esc to end the trial first.',
+        down: 'Cannot fast-travel while incapacitated.',
+        combat: 'Leave combat for 8 seconds before fast-traveling.'
+      } : undefined,
       stones: places.map((lm) => ({ id: lm.id, name: lmDisplayName(lm), stone: [lm.x, lm.z], arrive: [lm.x, lm.z], open: true, always: !!lm.disc, gate: lm.id === 'plaza' ? lmDisplayName(lm) : undefined })),
       at,
       unlocked: (p) => explored(LANDMARKS[p.id]),

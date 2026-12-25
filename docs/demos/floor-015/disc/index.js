@@ -16,7 +16,7 @@ import { DiscStory } from './quests.js';
 import { airUniforms } from './air.js';
 import { PLACE_TEXT, SCENE_PLACES, HERO, FRONT, DECKED } from './places.js';
 import { LANDMARKS } from '../world-data.js';
-import { isEn, say, OUTER_PLACE_NAMES_EN, trFrozen } from '../i18n-en.js';
+import { isEn, say, OUTER_PLACE_NAMES_EN, OUTER_PLACE_NOTES_EN, trFrozen } from '../i18n-en.js';
 
 const DATA = new URL('./data/', import.meta.url), MODELS = new URL('../models/disc/', import.meta.url), TEX = new URL('../textures/disc/', import.meta.url);
 const NICHE_Y = 20.6, WADE = 1.5, LAMP = { afternoon: 0.35, dawn: 0.75, dusk: 1.5, warning: 1.7 };
@@ -81,7 +81,7 @@ export class DiscWorld {
   }
 
   _registerPlaces() {
-    const add = (id, o) => this.places.set(id, { id, zone: `disc_${id}`, elev: Math.round(o.y), ...o });
+    const add = (id, o) => this.places.set(id, { id, zone: `disc_${id}`, elev: Math.round(o.y), noteEn: OUTER_PLACE_NOTES_EN[id] || o.note, ...o });
     for (const [id, s] of Object.entries(field.meta.sites)) { const [safe, note] = PLACE_TEXT[id] || [0, '']; add(id, { name: s.name, type: s.type, safe: !!safe, note, cx: s.x, cz: s.z, r: s.r, ...this._arrival(s, id) }); }
     for (const [id, s] of Object.entries(SCENE_PLACES)) {
       const [x, , z] = field.meta.scenes[id], [px, py, pz, lx, lz] = s.arrive, st = this._standing(px, pz, py + 0.6);
