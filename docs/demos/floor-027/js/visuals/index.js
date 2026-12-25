@@ -52,7 +52,10 @@ export async function initFloor27Visuals(ctx = {}) {
     try { snowOn = new URLSearchParams(location.search).get('snow') !== '0'; } catch (err) { console.error('[floor027] snow query parse failed', err); snowOn = true; }
   }
   const pbrCtx = Object.assign({}, ctx, { pbr: Object.assign({}, ctx.pbr || {}) });
-  if (snowOn === false && pbrCtx.pbr.cobble == null) pbrCtx.pbr.materials = false;
+  if (snowOn === false) {
+    pbrCtx.pbr.cobble = Object.assign({ snowAmount: 0 }, pbrCtx.pbr.cobble || {});
+    pbrCtx.pbr.roof = Object.assign({ coverage: 0 }, pbrCtx.pbr.roof || {});
+  }
 
   const pbr = flags.pbr !== false && ctx.scene ? PBR.createSnowPbrRig(THREE, pbrCtx) : null;
   // Authored seamless 1024² PBR sets: snow cobble on the terrain, frost rock on corridor / arena stone.

@@ -869,7 +869,7 @@ export function setLang(lang) {
   const prev = current;
   current = next;
   for (const cb of Array.from(listeners)) {
-    try { cb(current, prev); } catch (err) { /* listener errors must not break language switching */ }
+    try { cb(current, prev); } catch (err) { console.error("[floor027] lang listener failed", err); }
   }
   return current;
 }

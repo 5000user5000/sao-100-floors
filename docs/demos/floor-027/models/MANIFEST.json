@@ -2,7 +2,7 @@
   "floor": 27,
   "title": "龍眠溪谷與隆貝爾",
   "schema": "floor-027 models manifest v1",
-  "generator": "docs/demos/floor-027/scripts/{extract_embedded_glb.py, f027_textures.py, build_f027_models.py, compress_f027_models.py, verify_f027_models.py, make_f027_manifest.py}",
+  "generator": "floors/floor-027/tools/{extract_embedded_glb.py, f027_textures.py, build_f027_models.py, build_f027_pines_v2.py, f027_pine_textures.py, compress_f027_models.py, verify_f027_models.py, make_f027_manifest.py}",
   "pipeline": "Blender 4.3.2 procedural modelling + PIL procedural PBR textures (512px BaseColor / Normal / ORM metallicRoughness, emissive for windows & lanterns) -> gltf-transform dedup + prune + webp + meshopt; _low = Blender collapse decimate + 256px WebP + meshopt",
   "coordinate_system": "glTF Y-up, scene units matching the placed originals; base at Y=0; X/Z pivot kept from the original template",
   "red_lines": {
@@ -15,11 +15,11 @@
       "EXT_texture_webp"
     ]
   },
-  "model_count": 14,
-  "file_count": 28,
+  "model_count": 16,
+  "file_count": 32,
   "all_pass": true,
-  "total_bytes_full": 5765548,
-  "total_bytes_low": 2710824,
+  "total_bytes_full": 6319492,
+  "total_bytes_low": 2994288,
   "models": [
     {
       "id": "house027_v1",
@@ -543,8 +543,8 @@
     {
       "id": "tree_foliage_v1",
       "embedded_key": "../models/batch2/tree_foliage_v1.glb",
-      "name_zh": "覆雪松樹",
-      "name_en": "Snow-laden pine",
+      "name_zh": "高聳高山雲杉（透空針葉）",
+      "name_en": "Tall alpine spruce (alpha-cutout)",
       "file": "batch2/tree_foliage_v1.glb",
       "low": "batch2/tree_foliage_v1_low.glb",
       "low_file": "batch2/tree_foliage_v1_low.glb",
@@ -552,32 +552,14 @@
       "scale": 1,
       "placements": [],
       "full": {
-        "bytes": 272012,
-        "kb": 265.6,
-        "triangles": 1192,
-        "vertices": 2117,
-        "bbox": {
-          "min": [
-            -1.6005,
-            0.0,
-            -1.5849
-          ],
-          "max": [
-            1.6005,
-            5.0,
-            1.5849
-          ],
-          "size": [
-            3.201,
-            5.0,
-            3.1698
-          ]
-        },
+        "bytes": 275836,
+        "kb": 269.4,
+        "triangles": 307,
+        "vertices": 620,
         "materials": 3,
         "images": 9,
-        "max_texture_bytes": 138726,
-        "max_texture_kb": 135.5,
-        "max_texture_dimension": 512,
+        "max_texture_bytes": 121818,
+        "max_texture_kb": 119.0,
         "texture_formats": [
           "webp"
         ],
@@ -610,32 +592,14 @@
         "pass": true
       },
       "low_stats": {
-        "bytes": 84652,
-        "kb": 82.7,
-        "triangles": 428,
-        "vertices": 872,
-        "bbox": {
-          "min": [
-            -1.5959,
-            0.0,
-            -1.5803
-          ],
-          "max": [
-            1.5959,
-            5.0,
-            1.5803
-          ],
-          "size": [
-            3.1917,
-            5.0,
-            3.1607
-          ]
-        },
+        "bytes": 122792,
+        "kb": 119.9,
+        "triangles": 142,
+        "vertices": 287,
         "materials": 3,
         "images": 9,
-        "max_texture_bytes": 32766,
-        "max_texture_kb": 32.0,
-        "max_texture_dimension": 256,
+        "max_texture_bytes": 41550,
+        "max_texture_kb": 40.6,
         "texture_formats": [
           "webp"
         ],
@@ -2274,6 +2238,190 @@
       },
       "up_axis": "Y",
       "grounded": true
+    },
+    {
+      "id": "tree_pine_broad",
+      "embedded_key": null,
+      "upAxis": "Y",
+      "scale": 1,
+      "placements": [],
+      "name_zh": "寬冠積雪冷杉（透空針葉）",
+      "name_en": "Broad snow-laden fir (alpha-cutout)",
+      "file": "batch2/tree_pine_broad.glb",
+      "low": "batch2/tree_pine_broad_low.glb",
+      "low_file": "batch2/tree_pine_broad_low.glb",
+      "full": {
+        "bytes": 275944,
+        "kb": 269.5,
+        "triangles": 307,
+        "vertices": 619,
+        "materials": 3,
+        "images": 9,
+        "max_texture_bytes": 121818,
+        "max_texture_kb": 119.0,
+        "texture_formats": [
+          "webp"
+        ],
+        "extensionsUsed": [
+          "EXT_meshopt_compression",
+          "EXT_texture_webp",
+          "KHR_mesh_quantization"
+        ],
+        "extensionsRequired": [
+          "EXT_meshopt_compression",
+          "EXT_texture_webp",
+          "KHR_mesh_quantization"
+        ],
+        "pbr_texture_slots": {
+          "baseColor": 3,
+          "normal": 3,
+          "metallicRoughness": 3,
+          "emissive": 0,
+          "occlusion": 0
+        },
+        "checks": {
+          "file_le_3mb": true,
+          "textures_le_500kb": true,
+          "grounded_y0": true,
+          "meshopt": true,
+          "webp": true,
+          "pbr_present": true,
+          "gltf2": true
+        },
+        "pass": true
+      },
+      "low_stats": {
+        "bytes": 123076,
+        "kb": 120.2,
+        "triangles": 156,
+        "vertices": 314,
+        "materials": 3,
+        "images": 9,
+        "max_texture_bytes": 41550,
+        "max_texture_kb": 40.6,
+        "texture_formats": [
+          "webp"
+        ],
+        "extensionsUsed": [
+          "EXT_meshopt_compression",
+          "EXT_texture_webp",
+          "KHR_mesh_quantization"
+        ],
+        "extensionsRequired": [
+          "EXT_meshopt_compression",
+          "EXT_texture_webp",
+          "KHR_mesh_quantization"
+        ],
+        "pbr_texture_slots": {
+          "baseColor": 3,
+          "normal": 3,
+          "metallicRoughness": 3,
+          "emissive": 0,
+          "occlusion": 0
+        },
+        "checks": {
+          "file_le_3mb": true,
+          "textures_le_500kb": true,
+          "grounded_y0": true,
+          "meshopt": true,
+          "webp": true,
+          "pbr_present": true,
+          "gltf2": true
+        },
+        "pass": true
+      }
+    },
+    {
+      "id": "tree_pine_windswept",
+      "embedded_key": null,
+      "upAxis": "Y",
+      "scale": 1,
+      "placements": [],
+      "name_zh": "迎風山脊勁松（透空針葉）",
+      "name_en": "Windswept mountain pine (alpha-cutout)",
+      "file": "batch2/tree_pine_windswept.glb",
+      "low": "batch2/tree_pine_windswept_low.glb",
+      "low_file": "batch2/tree_pine_windswept_low.glb",
+      "full": {
+        "bytes": 274176,
+        "kb": 267.8,
+        "triangles": 229,
+        "vertices": 466,
+        "materials": 3,
+        "images": 9,
+        "max_texture_bytes": 121818,
+        "max_texture_kb": 119.0,
+        "texture_formats": [
+          "webp"
+        ],
+        "extensionsUsed": [
+          "EXT_meshopt_compression",
+          "EXT_texture_webp",
+          "KHR_mesh_quantization"
+        ],
+        "extensionsRequired": [
+          "EXT_meshopt_compression",
+          "EXT_texture_webp",
+          "KHR_mesh_quantization"
+        ],
+        "pbr_texture_slots": {
+          "baseColor": 3,
+          "normal": 3,
+          "metallicRoughness": 3,
+          "emissive": 0,
+          "occlusion": 0
+        },
+        "checks": {
+          "file_le_3mb": true,
+          "textures_le_500kb": true,
+          "grounded_y0": true,
+          "meshopt": true,
+          "webp": true,
+          "pbr_present": true,
+          "gltf2": true
+        },
+        "pass": true
+      },
+      "low_stats": {
+        "bytes": 122248,
+        "kb": 119.4,
+        "triangles": 116,
+        "vertices": 234,
+        "materials": 3,
+        "images": 9,
+        "max_texture_bytes": 41550,
+        "max_texture_kb": 40.6,
+        "texture_formats": [
+          "webp"
+        ],
+        "extensionsUsed": [
+          "EXT_meshopt_compression",
+          "EXT_texture_webp",
+          "KHR_mesh_quantization"
+        ],
+        "extensionsRequired": [
+          "EXT_meshopt_compression",
+          "EXT_texture_webp",
+          "KHR_mesh_quantization"
+        ],
+        "pbr_texture_slots": {
+          "baseColor": 3,
+          "normal": 3,
+          "metallicRoughness": 3,
+          "emissive": 0,
+          "occlusion": 0
+        },
+        "checks": {
+          "file_le_3mb": true,
+          "textures_le_500kb": true,
+          "grounded_y0": true,
+          "meshopt": true,
+          "webp": true,
+          "pbr_present": true,
+          "gltf2": true
+        },
+        "pass": true
+      }
     }
   ]
 }

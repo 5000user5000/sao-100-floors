@@ -173,7 +173,10 @@ export function createAudio() {
     if (!e) return;
     e.removed = true;
     clearTimeout(e.timer);
-    if (e.node) { try { e.node.src.stop(); } catch { /* already stopped */ } e.node.panner.disconnect(); }
+    if (e.node) {
+      try { e.node.src.stop(); } catch (err) { console.warn('[floor027] audio emitter already stopped', e.id, err); }
+      e.node.panner.disconnect();
+    }
     emitters.delete(id);
   }
 

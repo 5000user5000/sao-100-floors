@@ -28,13 +28,14 @@ export const HUD_CATEGORIES = Object.freeze([
 
 /** Default Floor 27 points (js/core/zones.js ZONES, metre coordinates). */
 export const DEFAULT_POINTS = Object.freeze([
-  { id: 'plaza', zh: '隆貝爾廣場', en: 'Ronbaru Plaza', x: 0, z: 20, category: 'town', teleport: true },
-  { id: 'watchtower', zh: '守望台', en: 'Vigil Watchtower', x: 34, z: 30, category: 'landmark', teleport: true },
-  { id: 'thermo', zh: '測溫所', en: 'Thermometry Station', x: 50, z: -26, category: 'town', teleport: true },
-  { id: 'guild', zh: '公會聯絡所', en: 'Guild Contact Office', x: 14, z: -30, category: 'town', teleport: true },
-  { id: 'ravine', zh: '溪谷巡查', en: 'Valley Patrol', x: 90, z: 22, category: 'landmark', teleport: true },
-  { id: 'corridor', zh: '龍眠迴廊', en: 'Dragon-Sleep Corridor', x: 130, z: 0, category: 'dungeon', teleport: true },
-  { id: 'boss', zh: '守望台 Boss 房・磐瞳', en: 'Watchtower Boss Room · Pan-Tong', x: 174, z: 0, category: 'boss', teleport: false },
+  { id: 'plaza', zh: '隆貝爾廣場', en: 'Ronbaru Plaza', sub_zh: '雪燈映著靜默石階，溫熱溪霧在橋下緩流', sub_en: 'Snow lanterns gleam on silent stone as warm mist drifts beneath the bridge', x: 0, z: 20, tx: 0, tz: 14, category: 'town', teleport: true },
+  { id: 'watchtower', zh: '守望台', en: 'Vigil Watchtower', sub_zh: '木石高台俯瞰整條溪谷，鈴響提醒著山谷的呼吸', sub_en: 'The timber watchtower surveys the valley; bells mark its slow breath', x: 34, z: 30, tx: 34, tz: 22, category: 'landmark', teleport: true },
+  { id: 'thermo', zh: '溫度觀測站', en: 'Thermometry Station', sub_zh: '銅管與指針記錄著溪水每一次異常升溫', sub_en: 'Brass pipes and gauges chart every warm tremor rising from the creek', x: 50, z: -26, tx: 50, tz: -18, category: 'town', teleport: true },
+  { id: 'guild', zh: '公會聯絡處', en: 'Guild Contact Office', sub_zh: '暖窗後的長桌前，靜默公約的爭論從未平息', sub_en: 'Behind amber windows, debates over the Silent Covenant endure', x: 14, z: -30, tx: 14, tz: -20, category: 'town', teleport: true },
+  { id: 'ravine', zh: '龍眠溪谷', en: 'Dragon-Sleep Valley', sub_zh: '雪松夾岸的寂靜谷地，腳步太重會驚動沉眠的脈動', sub_en: 'Pines frame a hushed ravine where heavy steps stir the sleeping pulse', x: 90, z: 22, tx: 90, tz: 22, category: 'landmark', teleport: true },
+  { id: 'corridor', zh: '龍眠迴廊', en: 'Dragon-Sleep Corridor', sub_zh: '斷裂巨石柱夾峙的長廊，靜默鈴與熱氣閥靜待開啟', sub_en: 'Fractured monoliths flank the hall of silent bells and steam valves', x: 130, z: 0, tx: 122, tz: 0, labelDy: -18, category: 'dungeon', teleport: true },
+  { id: 'boss-gate', zh: 'Boss 室入口', en: 'Boss Room Gate', sub_zh: '巨門之後，石與冰晶構成的守望者正傾聽回聲', sub_en: 'Beyond the great gate, the stone-and-ice guardian listens in silence', x: 151, z: 0, tx: 151, tz: 0, labelDy: 30, category: 'boss', teleport: true },
+  { id: 'boss', zh: '磐瞳 Boss 房', en: 'Pan-Tong Boss Room', sub_zh: '龍眠守望者・磐瞳的露天石陣', sub_en: 'Open-air stone arena of Pan-Tong, Watcher of the Dragon-Sleep', x: 174, z: 0, labelDy: -18, category: 'boss', teleport: false },
 ]);
 
 /** 0–9 fixed camera presets (labels per spec §9.5; positions from zones.js VIEWS where available). */
@@ -98,9 +99,15 @@ const CSS = `
 .f027v-switch{position:absolute;left:50%;top:28%;transform:translateX(-50%);display:none;padding:8px 16px;border:1px solid #ffd27a;background:rgba(10,16,26,.78);color:#ffe6b0;font:700 18px "Noto Serif TC",serif;letter-spacing:.18em;text-shadow:0 0 12px rgba(255,210,122,.7)}
 .f027v-switch.on{display:block}
 .f027v-skill{pointer-events:auto;cursor:pointer;position:relative;width:60px;height:60px;border-radius:50%;border:1px solid rgba(201,178,122,.55);background:rgba(16,18,22,.72);color:#ece6d6;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;padding:0}
-.f027v-skill .nm{font-size:9.5px;line-height:1.1;text-align:center;max-width:54px;overflow:hidden}
-.f027v-skill .sp{font:600 9px ui-monospace,monospace;color:#8fc7ff}
-.f027v-skill .key{position:absolute;top:2px;right:6px;font:700 9px ui-monospace,monospace;color:var(--amber)}
+.f027v-skill .key{position:absolute;top:5px;left:50%;transform:translateX(-50%);font:700 8px ui-monospace,monospace;color:var(--amber);line-height:1}
+.f027v-skill .nm{font-size:9.5px;line-height:1.1;text-align:center;max-width:54px;overflow:hidden;margin-top:8px}
+.f027v-tp-fade{position:fixed;inset:0;z-index:48;pointer-events:none;background:radial-gradient(circle at center,rgba(125,205,255,.28),rgba(6,14,26,.94) 68%);opacity:0;transition:opacity .38s ease}
+.f027v-tp-fade.on{opacity:1}
+.f027v-zonebanner{position:fixed;left:22px;bottom:24px;z-index:37;pointer-events:none;padding:10px 16px 10px 14px;background:linear-gradient(90deg,rgba(9,18,32,.86),rgba(9,18,32,.52) 82%,rgba(9,18,32,0));border-left:3px solid #ffd27a;opacity:0;transform:translateX(-14px);transition:opacity .45s ease,transform .45s ease;max-width:min(380px,78vw)}
+.f027v-zonebanner.show{opacity:1;transform:translateX(0)}
+.f027v-zonebanner .zb-title{font:700 17px "Noto Serif TC","Microsoft JhengHei",serif;letter-spacing:.12em;color:#fff4db;text-shadow:0 1px 6px rgba(0,0,0,.75)}
+.f027v-zonebanner .zb-sub{margin-top:3px;font-size:11.5px;letter-spacing:.04em;color:#b8d6ee;text-shadow:0 1px 4px rgba(0,0,0,.75)}
+.f027v-maptip{grid-column:1/-1;font-size:11.5px;color:#b8d6ee;min-height:18px;letter-spacing:.03em;padding:2px 4px;border-top:1px solid rgba(200,212,224,.12)}
 .f027v-skill .cd{position:absolute;inset:0;border-radius:50%;background:conic-gradient(rgba(0,0,0,.66) calc(var(--left,0)*1turn),rgba(0,0,0,0) 0);display:flex;align-items:center;justify-content:center;font:700 13px ui-monospace,monospace;color:#fff;opacity:0}
 .f027v-skill.cooling .cd{opacity:1}
 .f027v-skill.active{border-color:#8fd0ff;box-shadow:0 0 14px rgba(90,184,255,.75),inset 0 0 10px rgba(90,184,255,.35)}
@@ -109,7 +116,8 @@ const CSS = `
 .f027v-chip{pointer-events:auto;cursor:pointer;display:inline-flex;align-items:center;gap:5px;border:1px solid var(--border);background:rgba(255,255,255,.04);color:#ece8df;border-radius:4px;font-size:11px;padding:3px 8px}
 .f027v-chip .k{font:700 10px ui-monospace,monospace;color:var(--amber)}
 .f027v-chip.active{border-color:var(--amber);background:rgba(240,168,84,.2)}
-.f027v-map{position:absolute;inset:0;display:none;align-items:center;justify-content:center;background:rgba(4,8,14,.55);pointer-events:auto}
+.f027v-hud.map-open{z-index:48}
+.f027v-map{position:fixed;inset:0;z-index:49;display:none;align-items:center;justify-content:center;background:rgba(4,8,14,.62);backdrop-filter:blur(4px);pointer-events:auto}
 .f027v-map.open{display:flex}
 .f027v-mapcard{width:min(94vw,980px);max-height:90vh;display:grid;grid-template-columns:1fr 260px;gap:12px;padding:14px;background:rgba(12,18,30,.92);border:1px solid rgba(201,178,122,.5);border-radius:10px;box-shadow:0 20px 60px rgba(0,0,0,.6)}
 .f027v-maphead{grid-column:1/-1;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
@@ -121,7 +129,7 @@ const CSS = `
 .f027v-item{pointer-events:auto;cursor:pointer;text-align:left;border:1px solid var(--border);background:rgba(255,255,255,.03);color:#ece8df;border-radius:4px;padding:6px 8px;font-size:12px;display:flex;justify-content:space-between;gap:6px}
 .f027v-item small{color:#a8cce0}
 .f027v-item[disabled]{opacity:.5;cursor:not-allowed}
-@media (max-width:900px),(pointer:coarse){.f027v-mapcard{grid-template-columns:1fr}.f027v-skill{width:44px;height:44px}.f027v-skill .nm{font-size:8px;max-width:40px}.f027v-cams{display:none}.f027v-track{width:108px}.f027v-mini{width:78px;height:78px}.f027v-mini canvas{width:78px;height:78px}.f027v-tl{top:8px;left:68px;gap:4px}.f027v-tr{top:8px;right:8px}.f027v-hpframe{padding:5px 10px 5px 8px;gap:6px}.f027v-env{font-size:10px;padding:4px 8px}.f027v-skills{left:200px;right:auto;bottom:8px;gap:5px;padding:8px 10px 8px}.f027v-bossbars{width:min(240px,46vw);top:8px}.f027v-bottom{width:min(70vw,420px);bottom:8px}}
+@media (max-width:900px),(pointer:coarse){.f027v-mapcard{grid-template-columns:1fr}.f027v-skills,.f027v-cams{display:none!important}.f027v-track{width:108px}.f027v-mini{width:76px;height:76px}.f027v-mini canvas{width:76px;height:76px}.f027v-tl{top:8px;left:66px;gap:4px}.f027v-tr{top:8px;right:8px}.f027v-hpframe{padding:5px 10px 5px 8px;gap:6px}.f027v-env{font-size:10px;padding:4px 8px}.f027v-bossbars{width:min(240px,46vw);top:8px}.f027v-bottom{display:none}.f027v-zonebanner{left:14px;bottom:16px;padding:7px 12px}.f027v-zonebanner .zb-title{font-size:14px}.f027v-zonebanner .zb-sub{font-size:10.5px}}
 @media (prefers-reduced-motion:reduce){.f027v-dot{animation:none}}
 `;
 
@@ -229,11 +237,48 @@ export function createSaoHud(ctx = {}) {
   mapCanvas.className = 'f027v-mapcanvas';
   mapCanvas.width = 1024; mapCanvas.height = 512;
   const list = el('div', 'f027v-list');
-  card.append(head, mapCanvas, list);
+  const mapTip = el('div', 'f027v-maptip', lang === 'en' ? 'Hover or click a landmark node to fast-travel' : '滑過查看氛圍簡介，點擊節點即可發動光環傳送');
+  card.append(head, mapCanvas, list, mapTip);
   map.appendChild(card);
 
-  root.append(tl, tr, bottom, skillBar, bossBars, switchEl, map);
+  const tpFade = el('div', 'f027v-tp-fade');
+  const zoneBanner = el('div', 'f027v-zonebanner');
+  const zbTitle = el('div', 'zb-title');
+  const zbSub = el('div', 'zb-sub');
+  zoneBanner.append(zbTitle, zbSub);
+  let bannerTimer = 0;
+  function showZoneBanner(ptOrName, subText) {
+    let tZh = '', sZh = '';
+    if (typeof ptOrName === 'string') {
+      const hit = points.find((q) => q.id === ptOrName || q.zh === ptOrName || q.en === ptOrName);
+      tZh = hit ? loc(hit, lang) : ptOrName;
+      sZh = subText || (hit ? (lang === 'en' ? hit.sub_en : hit.sub_zh) : '');
+    } else if (ptOrName) {
+      const hit = points.find((q) => q.id === ptOrName.id || q.zh === ptOrName.name);
+      tZh = loc(ptOrName.zh || ptOrName.en ? ptOrName : (hit || { zh: ptOrName.name || '' }), lang);
+      sZh = subText || (hit ? (lang === 'en' ? hit.sub_en : hit.sub_zh) : (lang === 'en' ? ptOrName.sub_en : ptOrName.sub_zh) || '');
+    }
+    zbTitle.textContent = tZh;
+    zbSub.textContent = sZh || '';
+    zbSub.style.display = sZh ? 'block' : 'none';
+    zoneBanner.classList.add('show');
+    clearTimeout(bannerTimer);
+    bannerTimer = setTimeout(() => zoneBanner.classList.remove('show'), 3800);
+  }
+  function playTeleportFade(onMid) {
+    tpFade.classList.add('on');
+    setTimeout(() => {
+      if (typeof onMid === 'function') onMid();
+      setTimeout(() => tpFade.classList.remove('on'), 180);
+    }, 280);
+  }
+
+  root.append(tl, tr, bottom, skillBar, bossBars, switchEl, zoneBanner, tpFade, map);
   document.body.appendChild(root);
+
+  let hoveredPt = null;
+  let terrainCache = null;
+  const getH = ctx.getTerrainHeight || o.getTerrainHeight || null;
 
   let filter = 'all';
   let query = '';
@@ -299,8 +344,11 @@ export function createSaoHud(ctx = {}) {
   }
   function teleport(pt) {
     if (!pt || pt.teleport === false) return false;
-    if (cb.onTeleport) cb.onTeleport(pt, pt.id);
     closeMap();
+    playTeleportFade(() => {
+      if (cb.onTeleport) cb.onTeleport(pt, pt.id);
+      showZoneBanner(pt);
+    });
     return true;
   }
   function renderList() {
@@ -313,8 +361,8 @@ export function createSaoHud(ctx = {}) {
       list.appendChild(b);
     }
   }
-  function openMap() { map.classList.add('open'); renderList(); drawMap(); }
-  function closeMap() { map.classList.remove('open'); }
+  function openMap() { map.classList.add('open'); root.classList.add('map-open'); renderList(); drawMap(); }
+  function closeMap() { map.classList.remove('open'); root.classList.remove('map-open'); }
   function toggleMap() { if (map.classList.contains('open')) closeMap(); else openMap(); }
 
   on(mapBtn, 'click', toggleMap);
@@ -330,43 +378,126 @@ export function createSaoHud(ctx = {}) {
   });
   const CAT_COLOR = { landmark: '#ffd76a', town: '#9fe3c6', dungeon: '#b48cff', boss: '#ef7a64', waypoint: '#e9d9a6' };
   let mapHits = [];
+  function buildTerrainCache(w, h) {
+    const off = document.createElement('canvas');
+    off.width = w; off.height = h;
+    const g = off.getContext('2d');
+    const bg = g.createLinearGradient(0, 0, 0, h);
+    bg.addColorStop(0, '#182a42'); bg.addColorStop(1, '#0e1b2d');
+    g.fillStyle = bg; g.fillRect(0, 0, w, h);
+    const pad = 24;
+    if (typeof getH === 'function') {
+      const step = 8;
+      for (let py = pad; py < h - pad; py += step) {
+        for (let px = pad; px < w - pad; px += step) {
+          const wx = world.minX + ((px - pad) / (w - pad * 2)) * (world.maxX - world.minX);
+          const wz = world.maxZ - ((py - pad) / (h - pad * 2)) * (world.maxZ - world.minZ);
+          const elev = getH(wx, wz);
+          const shade = clamp((elev + 0.5) / 14, 0, 1);
+          const r = Math.round(28 + shade * 68);
+          const gr = Math.round(44 + shade * 78);
+          const bl = Math.round(64 + shade * 88);
+          g.fillStyle = 'rgb(' + r + ',' + gr + ',' + bl + ')';
+          g.fillRect(px, py, step, step);
+          if (Math.abs((elev % 3.0)) < 0.14) {
+            g.fillStyle = 'rgba(180,210,240,0.09)';
+            g.fillRect(px, py, step, step);
+          }
+        }
+      }
+    }
+    // subtle grid
+    g.strokeStyle = 'rgba(200,220,240,.08)'; g.lineWidth = 1;
+    for (let i = 1; i < 8; i++) { g.beginPath(); g.moveTo((w * i) / 8, pad); g.lineTo((w * i) / 8, h - pad); g.stroke(); }
+    for (let j = 1; j < 4; j++) { g.beginPath(); g.moveTo(pad, (h * j) / 4); g.lineTo(w - pad, (h * j) / 4); g.stroke(); }
+    // town trails
+    const trail = (x0, z0, x1, z1) => {
+      const a = project(x0, z0, w, h), b = project(x1, z1, w, h);
+      g.beginPath(); g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
+    };
+    g.strokeStyle = 'rgba(218,196,158,.36)'; g.lineWidth = 5; g.lineCap = 'round';
+    trail(0, 20, 34, 30); trail(0, 20, 6, 1); trail(6, 1, 14, -30); trail(14, -30, 50, -26); trail(34, 30, 74, 22); trail(74, 22, 116, 0);
+    // glacial creek ribbon
+    g.strokeStyle = 'rgba(92,188,232,.72)'; g.lineWidth = 12;
+    g.beginPath();
+    for (let x = -40; x <= 112; x += 3) {
+      const cz = Math.sin(x * 0.032) * 5.2 + Math.cos(x * 0.015) * 2.1;
+      const q = project(x, cz, w, h);
+      if (x === -40) g.moveTo(q.x, q.y); else g.lineTo(q.x, q.y);
+    }
+    g.stroke();
+    g.strokeStyle = 'rgba(185,235,255,.45)'; g.lineWidth = 3; g.stroke();
+    // corridor & boss arena footprint
+    const c0 = project(116, 6.2, w, h), c1 = project(146, -6.2, w, h);
+    g.fillStyle = 'rgba(120,145,175,.38)';
+    g.fillRect(c0.x, c0.y, c1.x - c0.x, c1.y - c0.y);
+    g.strokeStyle = 'rgba(200,220,245,.65)'; g.lineWidth = 2;
+    g.strokeRect(c0.x, c0.y, c1.x - c0.x, c1.y - c0.y);
+    const bc = project(174, 0, w, h);
+    const br = (23 / (world.maxX - world.minX)) * (w - pad * 2);
+    g.beginPath(); g.arc(bc.x, bc.y, br, 0, Math.PI * 2);
+    g.fillStyle = 'rgba(195,88,72,.22)'; g.fill();
+    g.strokeStyle = 'rgba(239,122,100,.75)'; g.lineWidth = 2.5; g.stroke();
+    // compass & title watermark
+    g.fillStyle = 'rgba(255,215,106,.85)'; g.font = '700 18px ui-monospace,monospace'; g.textAlign = 'center';
+    g.fillText('N', w - 42, 46);
+    g.beginPath(); g.moveTo(w - 42, 54); g.lineTo(w - 48, 70); g.lineTo(w - 36, 70); g.closePath(); g.fill();
+    return off;
+  }
   function drawMap() {
     const g = mapCanvas.getContext('2d');
     const w = mapCanvas.width, h = mapCanvas.height;
+    if (!terrainCache) terrainCache = buildTerrainCache(w, h);
     g.clearRect(0, 0, w, h);
-    const bg = g.createLinearGradient(0, 0, 0, h);
-    bg.addColorStop(0, '#16243a'); bg.addColorStop(1, '#0c1624');
-    g.fillStyle = bg; g.fillRect(0, 0, w, h);
-    // creek hint
-    g.strokeStyle = 'rgba(120,170,210,.35)'; g.lineWidth = 10;
-    g.beginPath();
-    for (let x = -40; x <= 112; x += 4) { const q = project(x, Math.sin(x * 0.028) * 3.2, w, h); if (x === -40) g.moveTo(q.x, q.y); else g.lineTo(q.x, q.y); }
-    g.stroke();
-    g.strokeStyle = 'rgba(200,212,224,.12)'; g.lineWidth = 1;
-    for (let i = 1; i < 8; i++) { g.beginPath(); g.moveTo((w * i) / 8, 0); g.lineTo((w * i) / 8, h); g.stroke(); }
+    g.drawImage(terrainCache, 0, 0);
     mapHits = [];
     for (const pt of visiblePoints()) {
       const q = project(pt.x, pt.z, w, h);
       const col = CAT_COLOR[pt.category] || '#e9d9a6';
+      const isHov = hoveredPt && hoveredPt.id === pt.id;
+      if (isHov || pt.teleport !== false) {
+        g.beginPath(); g.arc(q.x, q.y, isHov ? 20 : 13, 0, Math.PI * 2);
+        g.fillStyle = isHov ? 'rgba(255,210,122,.28)' : 'rgba(143,208,255,.11)';
+        g.fill();
+      }
       g.save(); g.translate(q.x, q.y); g.rotate(Math.PI / 4);
+      const sz = isHov ? 10 : 8;
       g.fillStyle = pt.teleport === false ? 'rgba(239,122,100,.9)' : col;
-      g.fillRect(-8, -8, 16, 16);
-      g.strokeStyle = '#0c1624'; g.lineWidth = 2; g.strokeRect(-8, -8, 16, 16);
+      g.fillRect(-sz, -sz, sz * 2, sz * 2);
+      g.strokeStyle = isHov ? '#ffffff' : '#0c1624'; g.lineWidth = isHov ? 3 : 2; g.strokeRect(-sz, -sz, sz * 2, sz * 2);
       g.restore();
-      g.font = '600 18px "Noto Sans TC", sans-serif'; g.textAlign = 'center';
-      g.fillStyle = '#ece8df'; g.fillText(loc(pt, lang), q.x, q.y - 16);
+      g.font = (isHov ? '700 19px' : '600 16px') + ' "Noto Sans TC", sans-serif'; g.textAlign = 'center';
+      g.strokeStyle = 'rgba(6,12,22,.85)'; g.lineWidth = 4;
+      g.strokeText(loc(pt, lang), q.x, q.y + (pt.labelDy ?? -18));
+      g.fillStyle = isHov ? '#fff4cf' : '#ece8df'; g.fillText(loc(pt, lang), q.x, q.y + (pt.labelDy ?? -18));
       mapHits.push({ pt, x: q.x, y: q.y });
     }
     const pp = project(view.player.x, view.player.z, w, h);
     g.save(); g.translate(pp.x, pp.y); g.rotate(view.player.yaw || 0);
-    g.fillStyle = '#8fd0ff'; g.beginPath(); g.moveTo(0, -11); g.lineTo(8, 8); g.lineTo(0, 4); g.lineTo(-8, 8); g.closePath(); g.fill();
+    g.fillStyle = '#8fd0ff'; g.strokeStyle = '#071424'; g.lineWidth = 2;
+    g.beginPath(); g.moveTo(0, -12); g.lineTo(9, 9); g.lineTo(0, 4); g.lineTo(-9, 9); g.closePath(); g.fill(); g.stroke();
     g.restore();
   }
+  on(mapCanvas, 'mousemove', (e) => {
+    const r = mapCanvas.getBoundingClientRect();
+    const x = ((e.clientX - r.left) / r.width) * mapCanvas.width;
+    const y = ((e.clientY - r.top) / r.height) * mapCanvas.height;
+    let best = null, bd = 28;
+    for (const hpt of mapHits) { const d = Math.hypot(hpt.x - x, hpt.y - y); if (d < bd) { bd = d; best = hpt.pt; } }
+    if (best !== hoveredPt) {
+      hoveredPt = best;
+      mapCanvas.style.cursor = best && best.teleport !== false ? 'pointer' : 'default';
+      mapTip.textContent = best
+        ? (loc(best, lang) + ' — ' + ((lang === 'en' ? best.sub_en : best.sub_zh) || '') + (best.teleport === false ? (lang === 'en' ? ' (Locked)' : '（不可傳送）') : (lang === 'en' ? ' · Click to teleport' : ' · 點擊傳送')))
+        : (lang === 'en' ? 'Hover or click a landmark node to fast-travel' : '滑過查看氛圍簡介，點擊節點即可發動光環傳送');
+      drawMap();
+    }
+  });
   on(mapCanvas, 'click', (e) => {
     const r = mapCanvas.getBoundingClientRect();
     const x = ((e.clientX - r.left) / r.width) * mapCanvas.width;
     const y = ((e.clientY - r.top) / r.height) * mapCanvas.height;
-    let best = null, bd = 22;
+    let best = null, bd = 28;
     for (const hpt of mapHits) { const d = Math.hypot(hpt.x - x, hpt.y - y); if (d < bd) { bd = d; best = hpt.pt; } }
     if (best) teleport(best);
   });
@@ -530,7 +661,7 @@ export function createSaoHud(ctx = {}) {
 
   return {
     root, update, setState, dispose, toggleMap, openMap, closeMap,
-    selectCamera: selectCam, triggerSkill,
+    selectCamera: selectCam, triggerSkill, showZoneBanner, playTeleportFade,
     setSkillCooldown(id, seconds) { const s = skills.find((q) => q.id === id); if (s) { s.cdLeft = seconds; s.externalCd = false; } },
     setLang(l) { lang = l || 'zh-TW'; relabel(); },
     get mapOpen() { return map.classList.contains('open'); },

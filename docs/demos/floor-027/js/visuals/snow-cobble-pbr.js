@@ -224,7 +224,26 @@ const COBBLE_PARS = [
   '  return mix(mix(f027Hash(i), f027Hash(i + vec2(1.0, 0.0)), f.x), mix(f027Hash(i + vec2(0.0, 1.0)), f027Hash(i + vec2(1.0, 1.0)), f.x), f.y); }',
   'uniform float uF027HeightInvert;',
   'float f027StoneH() { float h = texture2D(uF027Height, vF027WP.xz * uF027TexScale).r; return mix(h, 1.0 - h, uF027HeightInvert); }',
-  'float f027SnowPatch() { return smoothstep(0.52, 0.70, f027Noise(vF027WP.xz * 0.21 + 3.0) * 0.7 + f027Noise(vF027WP.xz * 0.63) * 0.3); }',
+  'float f027SnowPatch() { return smoothstep(0.42, 0.72, f027Noise(vF027WP.xz * 0.14 + 3.0) * 0.65 + f027Noise(vF027WP.xz * 0.42 + 11.7) * 0.35); }',
+  'float f027Fbm2(vec2 p) { return f027Noise(p) * 0.58 + f027Noise(p * 2.17 + 7.3) * 0.28 + f027Noise(p * 4.43 + 19.1) * 0.14; }',
+  'float f027SegDist(vec2 p, vec2 a, vec2 b) { vec2 pa = p - a, ba = b - a; float h = clamp(dot(pa, ba) / max(dot(ba, ba), 1e-4), 0.0, 1.0); return length(pa - ba * h); }',
+  'float f027TownMask() {',
+  '  vec2 p = vF027WP.xz;',
+  '  float m = 0.0;',
+  '  m = max(m, 1.0 - smoothstep(10.5, 19.5, length(p - vec2(0.0, 20.0))));',
+  '  m = max(m, 1.0 - smoothstep(6.5, 13.5, length(p - vec2(34.0, 30.0))));',
+  '  m = max(m, 1.0 - smoothstep(6.5, 13.0, length(p - vec2(50.0, -26.0))));',
+  '  m = max(m, 1.0 - smoothstep(7.5, 14.5, length(p - vec2(14.0, -30.0))));',
+  '  m = max(m, 1.0 - smoothstep(2.6, 5.2, f027SegDist(p, vec2(0.0, 20.0), vec2(34.0, 30.0))));',
+  '  m = max(m, 1.0 - smoothstep(2.4, 5.0, f027SegDist(p, vec2(0.0, 20.0), vec2(6.0, 1.0))));',
+  '  m = max(m, 1.0 - smoothstep(2.4, 5.0, f027SegDist(p, vec2(6.0, 1.0), vec2(14.0, -30.0))));',
+  '  m = max(m, 1.0 - smoothstep(2.4, 5.0, f027SegDist(p, vec2(14.0, -30.0), vec2(50.0, -26.0))));',
+  '  m = max(m, 1.0 - smoothstep(2.4, 4.8, f027SegDist(p, vec2(34.0, 30.0), vec2(74.0, 22.0))));',
+  '  float corr = (1.0 - smoothstep(5.4, 7.6, abs(p.y))) * smoothstep(113.0, 118.0, p.x) * (1.0 - smoothstep(145.0, 150.0, p.x));',
+  '  m = max(m, corr * 0.85);',
+  '  m = max(m, (1.0 - smoothstep(17.0, 23.0, length(p - vec2(174.0, 0.0)))) * 0.72);',
+  '  return clamp(m, 0.0, 1.0);',
+  '}',
   'float f027SnowMask() {',
   '  float h = f027StoneH();',
   '  float snowPatch = f027SnowPatch();',
@@ -238,20 +257,23 @@ const COBBLE_PARS = [
   '    vec4 L = uF027Lamps[i];',
   '    vec2 d = L.xy - vF027WP.xz;',
   '    float dist = length(d);',
-  '    float k = L.z * (1.0 - smoothstep(L.w * 0.35, max(L.w, 0.01), dist)) * step(0.001, L.w);',
+  '    float r = max(L.w, 0.01);',
+  '    float t = clamp(1.0 - dist / r, 0.0, 1.0);',
+  '    float att = t * t * (3.0 - 2.0 * t);',
+  '    float k = L.z * att * step(0.001, L.w);',
   '    sum += k;',
-  '    grad += (d / max(dist, 0.001)) * k * smoothstep(0.0, 1.5, dist);',
+  '    grad += (d / max(dist, 0.001)) * k * smoothstep(0.0, 1.8, dist);',
   '  }',
-  '  gradConf = clamp(length(grad) * 1.6, 0.0, 1.0);',
+  '  gradConf = clamp(length(grad) * 1.15, 0.0, 1.0);',
   '  lampDir = grad / max(length(grad), 1e-4);',
-  '  return clamp(sum, 0.0, 1.5);',
+  '  return clamp(sum, 0.0, 1.25);',
   '}',
   'float f027GlazeMask() {',
   '  float h = f027StoneH();',
-  '  float stMask = smoothstep(0.30, 0.62, h);',
-  '  float snowDry = smoothstep(0.08, 0.38, f027SnowMask());',
-  '  float topPolish = smoothstep(0.32, 0.72, stMask * (0.65 + 0.35 * h)) * (1.0 - snowDry);',
-  '  return topPolish * 0.92;',
+  '  float stMask = smoothstep(0.32, 0.66, h);',
+  '  float snowDry = smoothstep(0.10, 0.42, f027SnowMask());',
+  '  float topPolish = smoothstep(0.34, 0.74, stMask * (0.65 + 0.35 * h)) * (1.0 - snowDry);',
+  '  return topPolish * 0.72 * f027TownMask();',
   '}',
 ].join('\n');
 
@@ -310,73 +332,92 @@ export function createSnowCobbleMaterial(THREE, opts = {}) {
       .replace('#include <common>', '#include <common>\n' + COBBLE_PARS)
       .replace('#include <map_fragment>', [
         '#include <map_fragment>',
+        'float f027Town = f027TownMask();',
         'float f027Snow = f027SnowMask();',
-        'float f027SnowDry = smoothstep(0.08, 0.38, f027Snow);',
+        'float f027SnowAmt = clamp(uF027SnowAmount, 0.0, 1.0);',
+        'vec3 f027Wn = normalize(vF027WN);',
+        'float f027Slope = 1.0 - clamp(f027Wn.y, 0.0, 1.0);',
+        'float f027Macro = f027Fbm2(vF027WP.xz * 0.045 + 2.1);',
+        'float f027Drift = f027Fbm2(vF027WP.xz * 0.19 + vec2(f027Macro * 2.2, -f027Macro * 1.4));',
+        'float f027Fine = f027Noise(vF027WP.xz * 1.7 + 9.4);',
+        // Soften town cobblestone contrast so stones feel carved & frosted instead of stark black/white dots
+        'vec3 f027CobbleTone = mix(vec3(0.24, 0.28, 0.34), diffuseColor.rgb, 0.42);',
         'float f027WetRim = smoothstep(0.05, 0.35, f027Snow) * (1.0 - smoothstep(0.55, 0.90, f027Snow));',
-        'diffuseColor.rgb *= mix(vec3(1.0), vec3(0.76, 0.80, 0.88), f027WetRim * 0.36);',
+        'f027CobbleTone = mix(f027CobbleTone, vec3(0.68, 0.75, 0.84), f027Snow * 0.58 * f027SnowAmt);',
+        'f027CobbleTone *= mix(vec3(1.0), vec3(0.84, 0.88, 0.94), f027WetRim * 0.24);',
+        // Wilderness alpine snowfield & stratified cool slate rock on slopes / clear-mode meadow rock
+        'vec3 f027AlpineSnow = mix(vec3(0.58, 0.68, 0.80), vec3(0.84, 0.89, 0.95), f027Drift * 0.72 + f027Fine * 0.28);',
+        'float f027Strata = 0.5 + 0.5 * sin(vF027WP.y * 2.6 + f027Macro * 6.0);',
+        'vec3 f027RockCol = mix(vec3(0.18, 0.23, 0.29), vec3(0.32, 0.38, 0.45), f027Strata * 0.55 + f027Drift * 0.45);',
+        'vec3 f027ClearMeadow = mix(vec3(0.20, 0.29, 0.24), vec3(0.34, 0.41, 0.33), f027Drift * 0.75 + f027Fine * 0.25);',
+        'vec3 f027WildBase = mix(f027ClearMeadow, f027AlpineSnow, f027SnowAmt);',
+        'float f027RockMask = smoothstep(0.14, 0.40, f027Slope + (f027Macro - 0.5) * 0.14);',
+        'vec3 f027WildCol = mix(f027WildBase, f027RockCol, f027RockMask * (0.85 - f027SnowAmt * 0.16));',
+        // Damp darkened riverbank pebbles along the creek
+        'float f027CreekZ = sin(vF027WP.x * 0.032) * 5.2 + cos(vF027WP.x * 0.015) * 2.1;',
+        'float f027Bank = (1.0 - smoothstep(2.8, 6.2, abs(vF027WP.z - f027CreekZ))) * step(-42.0, vF027WP.x) * step(vF027WP.x, 114.0);',
+        'f027WildCol = mix(f027WildCol, vec3(0.20, 0.26, 0.31), f027Bank * 0.62);',
+        'float f027SnowDry = mix(f027SnowAmt * (1.0 - f027RockMask * 0.75), smoothstep(0.10, 0.40, f027Snow) * f027SnowAmt, f027Town);',
+        'diffuseColor.rgb = mix(f027WildCol, f027CobbleTone, f027Town);',
       ].join('\n'))
       .replace('#include <roughnessmap_fragment>', [
         '#include <roughnessmap_fragment>',
         '{',
         '  vec2 f027LD; float f027GC;',
-        '  float f027Lamp = f027WarmLamp(f027LD, f027GC);',
+        '  float f027Town = f027TownMask();',
+        '  float f027Lamp = f027WarmLamp(f027LD, f027GC) * f027Town;',
         '  float f027Glaze = f027GlazeMask();',
-        '  float f027IceRough = mix(0.26, 0.16, clamp(f027Lamp * 1.45, 0.0, 1.0));',
-        '  float f027WetBare = mix(0.28, 0.18, clamp(f027Lamp * 1.2, 0.0, 1.0));',
+        '  float f027IceRough = mix(0.36, 0.24, clamp(f027Lamp * 0.9, 0.0, 1.0));',
+        '  float f027WetBare = mix(0.42, 0.28, clamp(f027Lamp * 0.85, 0.0, 1.0));',
         '  float f027StoneRough = mix(f027WetBare, f027IceRough, f027Glaze);',
-        '  roughnessFactor = mix(f027StoneRough, max(roughnessFactor, 0.90), f027SnowDry);',
-        '  roughnessFactor = clamp(roughnessFactor, 0.15, 0.96);',
+        '  float f027WildRough = mix(0.86, 0.76, smoothstep(0.15, 0.5, 1.0 - normalize(vF027WN).y));',
+        '  float f027SnowBlend = mix(uF027SnowAmount * 0.8, smoothstep(0.08, 0.38, f027SnowMask()) * uF027SnowAmount, f027Town);',
+        '  roughnessFactor = mix(mix(f027WildRough, f027StoneRough, f027Town), 0.90, clamp(f027SnowBlend, 0.0, 1.0));',
+        '  roughnessFactor = clamp(roughnessFactor, 0.22, 0.96);',
         '}',
       ].join('\n'))
       .replace('#include <metalnessmap_fragment>', [
         '#include <metalnessmap_fragment>',
-        'metalnessFactor = max(metalnessFactor, f027GlazeMask() * 0.075);',
-        'metalnessFactor = mix(metalnessFactor, 0.03, f027SnowDry);',
+        'float f027SnowAmtM = clamp(uF027SnowAmount, 0.0, 1.0);',
+        'metalnessFactor = mix(0.02, max(metalnessFactor, f027GlazeMask() * 0.06), f027TownMask());',
+        'metalnessFactor = mix(metalnessFactor, 0.02, f027SnowAmtM * 0.65);',
       ].join('\n'))
       .replace('#include <emissivemap_fragment>', [
         '#include <emissivemap_fragment>',
         '{',
         '  vec2 f027LD; float f027GC;',
+        '  float f027Town = f027TownMask();',
         '  float f027Lamp = f027WarmLamp(f027LD, f027GC) * uF027LampGain;',
         '  float f027Glaze = f027GlazeMask();',
+        '  float f027SnowAmtE = clamp(uF027SnowAmount, 0.0, 1.0);',
+        '  float f027SnowDry = mix(f027SnowAmtE * (1.0 - smoothstep(0.16, 0.42, 1.0 - normalize(vF027WN).y)), smoothstep(0.08, 0.38, f027SnowMask()) * f027SnowAmtE, f027Town);',
         '  vec3 f027Nw = normalize(vF027WN);',
         '  vec3 f027Vw = normalize(cameraPosition - vF027WP);',
         '  float f027CamDist = length(cameraPosition - vF027WP);',
-        '  if (f027Lamp > 0.008) {',
-        '    float lampComp = clamp(f027Lamp / (0.68 + f027Lamp * 0.58), 0.0, 1.0);',
-        '    float lampSoft = pow(lampComp, 1.48);',
-        '    vec3 warmAmberCol = mix(vec3(1.0, 0.667, 0.333), vec3(1.0, 0.816, 0.533), lampSoft * 0.68);',
-        '    vec3 Lw = normalize(vec3(f027LD.x, 0.55, f027LD.y));',
+        '  if (f027Lamp > 0.01) {',
+        '    float lampComp = clamp(f027Lamp / (1.05 + f027Lamp * 0.72), 0.0, 1.0);',
+        '    float lampSoft = pow(lampComp, 1.85);',
+        '    vec3 warmAmberCol = mix(vec3(1.0, 0.56, 0.22), vec3(1.0, 0.78, 0.46), lampSoft * 0.55);',
+        '    vec3 Lw = normalize(vec3(f027LD.x, 0.65, f027LD.y));',
         '    vec3 Hw = normalize(Lw + f027Vw);',
         '    float crownLambert = max(dot(f027Nw, Lw), 0.0);',
-        '    float crownSpec = pow(max(dot(f027Nw, Hw), 0.0), 16.0);',
-        '    float cobbleSheen = f027Glaze * pow(lampComp, 1.12) * (0.28 * crownLambert + 0.64 * crownSpec);',
-        '    totalEmissiveRadiance += warmAmberCol * (lampSoft * 0.22 * (1.0 - f027SnowDry * 0.5) + cobbleSheen);',
-        '    vec2 viewXZ = normalize(f027Vw.xz + vec2(1e-4));',
-        '    float reflAlign = smoothstep(0.22, 0.92, dot(viewXZ, f027LD));',
-        '    vec2 hv = normalize(f027LD + viewXZ + vec2(1e-4));',
-        '    float hx = dot(hv, viewXZ), hy = hv.x * viewXZ.y - hv.y * viewXZ.x;',
-        '    float aT = 0.44, aB = 0.24;',
-        '    float denom = (hx * hx) / (aT * aT) + (hy * hy) / (aB * aB) + max(f027Vw.y, 0.05);',
-        '    float anisoGGX = 1.0 / (3.14159 * aT * aB * denom * denom);',
-        '    float iceFresnel = 0.08 + 0.92 * pow(1.0 - max(dot(f027Nw, f027Vw), 0.0), 3.4);',
-        '    float glazeDistFade = 1.0 - smoothstep(40.0, 92.0, f027CamDist);',
-        '    float streak = anisoGGX * reflAlign * f027GC * iceFresnel * f027Glaze * glazeDistFade * clamp(f027Lamp * 2.1, 0.0, 1.15);',
-        '    totalEmissiveRadiance += mix(vec3(1.0, 0.667, 0.333), vec3(1.0, 0.816, 0.533), 0.45) * streak * 0.78;',
+        '    float crownSpec = pow(max(dot(f027Nw, Hw), 0.0), 18.0);',
+        '    float cobbleSheen = f027Glaze * pow(lampComp, 1.3) * (0.14 * crownLambert + 0.34 * crownSpec);',
+        '    totalEmissiveRadiance += warmAmberCol * (lampSoft * 0.14 + cobbleSheen);',
         '  }',
-        '  float snowSssVis = f027SnowDry * clamp(dot(f027Nw, normalize(vec3(-0.64, 0.34, 0.69))) * 0.5 + 0.5, 0.0, 1.0);',
-        '  totalEmissiveRadiance += vec3(0.048, 0.062, 0.088) * snowSssVis;',
-        '  vec2 cell = floor(vF027WP.xz * 20.0);',
+        '  float snowSssVis = clamp(f027SnowDry, 0.0, 1.0) * clamp(dot(f027Nw, normalize(vec3(-0.64, 0.38, 0.66))) * 0.5 + 0.5, 0.0, 1.0);',
+        '  totalEmissiveRadiance += vec3(0.055, 0.075, 0.115) * snowSssVis;',
+        '  vec2 cell = floor(vF027WP.xz * 18.0);',
         '  float sh = f027Hash(cell);',
         '  vec3 Rs = reflect(-f027Vw, f027Nw);',
-        '  float sparkDir = pow(max(dot(Rs, normalize(vec3(0.3, 0.8, 0.5))), 0.0), 42.0);',
-        '  float sparkFade = 1.0 - smoothstep(14.0, 26.0, f027CamDist);',
-        '  float twinkle = 0.6 + 0.4 * sin(uF027Time * 3.0 + sh * 50.0);',
-        '  totalEmissiveRadiance += vec3(0.84, 0.92, 1.0) * 0.78 * step(0.90, sh) * sparkDir * sparkFade * f027SnowDry * twinkle;',
+        '  float sparkDir = pow(max(dot(Rs, normalize(vec3(0.3, 0.8, 0.5))), 0.0), 38.0);',
+        '  float sparkFade = 1.0 - smoothstep(14.0, 28.0, f027CamDist);',
+        '  float twinkle = 0.6 + 0.4 * sin(uF027Time * 2.8 + sh * 50.0);',
+        '  totalEmissiveRadiance += vec3(0.82, 0.92, 1.0) * 0.52 * step(0.92, sh) * sparkDir * sparkFade * clamp(f027SnowDry, 0.0, 1.0) * twinkle;',
         '}',
       ].join('\n'));
   };
-  mat.customProgramCacheKey = () => 'f027-snow-wet-cobble-glaze-v2';
+  mat.customProgramCacheKey = () => 'f027-snow-wet-cobble-biome-v3';
   setCobbleLamps(mat, lamps);
   return mat;
 }
@@ -915,17 +956,61 @@ export function applySeamlessSnowCobble(mat, sets) {
 }
 
 export function createFrostRockMaterial(THREE, sets) {
+  const uniforms = { uF027FrostSnow: { value: 1.0 } };
   const mat = new THREE.MeshStandardMaterial({
     map: sets.frostBase,
     normalMap: sets.frostNormal,
     roughnessMap: sets.frostRough,
-    normalScale: new THREE.Vector2(0.85, 0.85),
-    roughness: 1.0,
-    metalness: 0.02,
-    envMapIntensity: 0.7,
+    color: new THREE.Color(0x9fb0c2),
+    normalScale: new THREE.Vector2(0.55, 0.55),
+    roughness: 0.92,
+    metalness: 0.04,
+    envMapIntensity: 0.85,
   });
   mat.name = 'f027_frost_rock';
+  mat.userData.f027FrostUniforms = uniforms;
   mat.userData.f027Textures = { base: sets.frostBase, normal: sets.frostNormal, rough: sets.frostRough };
+  mat.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, uniforms);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vF027FrWP;\nvarying vec3 vF027FrWN;')
+      .replace('#include <project_vertex>', [
+        '#include <project_vertex>',
+        '{ vec4 p = vec4(transformed, 1.0); vec3 n = objectNormal;',
+        '#ifdef USE_INSTANCING',
+        '  p = instanceMatrix * p; n = mat3(instanceMatrix) * n;',
+        '#endif',
+        '  vF027FrWP = (modelMatrix * p).xyz;',
+        '  vF027FrWN = normalize(mat3(modelMatrix) * n); }',
+      ].join('\n'));
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', [
+        '#include <common>',
+        'varying vec3 vF027FrWP;',
+        'varying vec3 vF027FrWN;',
+        'uniform float uF027FrostSnow;',
+        'float frHash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }',
+        'float frNoise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);',
+        '  return mix(mix(frHash(i),frHash(i+vec2(1,0)),f.x), mix(frHash(i+vec2(0,1)),frHash(i+vec2(1,1)),f.x), f.y); }',
+      ].join('\n'))
+      .replace('#include <map_fragment>', [
+        '#include <map_fragment>',
+        '{',
+        '  vec3 wn = normalize(vF027FrWN);',
+        '  float macro = frNoise(vF027FrWP.xz * 0.12 + vF027FrWP.y * 0.18);',
+        '  float courses = 0.5 + 0.5 * sin(vF027FrWP.y * 3.8 + macro * 1.4);',
+        '  float fine = frNoise(vF027FrWP.xz * 1.1 + vF027FrWP.y * 1.4);',
+        // Calm Nordic blue-slate carved stone replacing harsh black/white shattered marble
+        '  vec3 slate = mix(vec3(0.24, 0.29, 0.36), vec3(0.39, 0.45, 0.53), macro * 0.55 + courses * 0.28 + fine * 0.17);',
+        '  float mortar = smoothstep(0.92, 0.99, abs(sin(vF027FrWP.y * 2.1)));',
+        '  slate = mix(slate, vec3(0.16, 0.20, 0.26), mortar * 0.32);',
+        '  diffuseColor.rgb = mix(slate, diffuseColor.rgb * 0.72, 0.18);',
+        '  float up = smoothstep(0.46, 0.85, wn.y + (macro - 0.5) * 0.24);',
+        '  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.76, 0.83, 0.91), up * 0.68 * clamp(uF027FrostSnow, 0.0, 1.0));',
+        '}',
+      ].join('\n'));
+  };
+  mat.customProgramCacheKey = () => 'f027-nordic-slate-frost-v2';
   return mat;
 }
 
@@ -977,26 +1062,60 @@ export function createSnowPbrRig(THREE, ctx = {}) {
     pool = createWarmLightPool(THREE, scene, opts.lightPoolOptions || {});
     pool.setAnchors(opts.lamps || ctx.lamps || []);
   }
+  const makeSoftFlakeTex = (size = 64, soft = 0.4) => {
+    const c = document.createElement('canvas'); c.width = c.height = size;
+    const g = c.getContext('2d');
+    const grd = g.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+    grd.addColorStop(0, 'rgba(255,255,255,1)');
+    grd.addColorStop(soft, 'rgba(232,242,255,0.68)');
+    grd.addColorStop(1, 'rgba(220,235,255,0)');
+    g.fillStyle = grd; g.fillRect(0, 0, size, size);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    textures.push(t);
+    return t;
+  };
+  const softFlakeTex = hasDom ? makeSoftFlakeTex(64, 0.35) : null;
+  const softMistTex = hasDom ? makeSoftFlakeTex(128, 0.22) : null;
+  let mistPts = null;
   const snowLayersOn = opts.snowLayers !== false && ctx.snow !== false;
-  if (snowLayersOn) {
-    const makeFlakes = (count, size, opacity, name) => {
+  if (hasDom) {
+    const makeFlakes = (count, size, opacity, name, tex) => {
       const pos = new Float32Array(count * 3);
       for (let i = 0; i < count; i++) {
-        pos[i * 3] = (Math.random() - 0.5) * 46;
-        pos[i * 3 + 1] = Math.random() * 18;
-        pos[i * 3 + 2] = (Math.random() - 0.5) * 46;
+        pos[i * 3] = (Math.random() - 0.5) * 54;
+        pos[i * 3 + 1] = Math.random() * 20;
+        pos[i * 3 + 2] = (Math.random() - 0.5) * 54;
       }
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-      const mat = new THREE.PointsMaterial({ color: 0xe8f2fa, size, transparent: true, opacity, depthWrite: false, sizeAttenuation: true });
+      const mat = new THREE.PointsMaterial({ color: 0xeaf3ff, map: tex, size, transparent: true, opacity, depthWrite: false, sizeAttenuation: true });
       const pts = new THREE.Points(geo, mat);
       pts.name = name;
       pts.frustumCulled = false;
+      pts.visible = snowLayersOn;
       group.add(pts);
       return pts;
     };
-    snowFar = makeFlakes(opts.mobile ? 120 : 240, 0.28, 0.34, 'f027_snow_far_mist');
-    snowNear = makeFlakes(opts.mobile ? 90 : 180, 0.085, 0.82, 'f027_snow_near_fine');
+    snowFar = makeFlakes(opts.mobile ? 110 : 220, 0.42, 0.42, 'f027_snow_far_mist', softMistTex);
+    snowNear = makeFlakes(opts.mobile ? 90 : 180, 0.16, 0.85, 'f027_snow_near_fine', softFlakeTex);
+
+    // Subtle drifting valley mist wisps hugging the creek & ravine (1 draw call)
+    const mCount = opts.mobile ? 22 : 44;
+    const mPos = new Float32Array(mCount * 3);
+    for (let i = 0; i < mCount; i++) {
+      const x = -28 + (i / mCount) * 145 + (Math.random() - 0.5) * 12;
+      const cz = Math.sin(x * 0.032) * 5.2 + Math.cos(x * 0.015) * 2.1;
+      mPos[i * 3] = x;
+      mPos[i * 3 + 1] = 1.4 + Math.random() * 2.8;
+      mPos[i * 3 + 2] = cz + (Math.random() - 0.5) * 18;
+    }
+    const mGeo = new THREE.BufferGeometry();
+    mGeo.setAttribute('position', new THREE.BufferAttribute(mPos, 3));
+    const mMat = new THREE.PointsMaterial({ color: 0xbdd6ee, map: softMistTex, size: 11.5, transparent: true, opacity: 0.16, depthWrite: false, sizeAttenuation: true });
+    mistPts = new THREE.Points(mGeo, mMat);
+    mistPts.name = 'f027_valley_mist_wisps';
+    mistPts.frustumCulled = false;
+    group.add(mistPts);
   }
   const heroObj = ctx.playerObject || (ctx.player && ctx.player.isObject3D ? ctx.player : null);
   if (heroRig && heroObj && opts.heroEmissive !== false) restores.push(applyHeroRimEmissive(THREE, heroObj, { intensity: 0.22 }));
@@ -1032,20 +1151,29 @@ export function createSnowPbrRig(THREE, ctx = {}) {
     if (pool) pool.update(dt || 0, hasP ? { x: tmp.x, z: tmp.z } : ctx.camera);
     const cam = ctx.camera;
     const driftSnow = (pts, fall, sway) => {
-      if (!pts || !cam) return;
+      if (!pts || !pts.visible || !cam) return;
       pts.position.set(cam.position.x, 0, cam.position.z);
       const arr = pts.geometry.attributes.position;
       for (let i = 0; i < arr.count; i++) {
         let y = arr.getY(i) - fall * (dt || 0);
         let x = arr.getX(i) + Math.sin(time * 0.7 + i) * sway * (dt || 0);
-        if (y < 0) y += 18;
-        if (x > 23) x -= 46; if (x < -23) x += 46;
+        if (y < 0) y += 20;
+        if (x > 27) x -= 54; if (x < -27) x += 54;
         arr.setXYZ(i, x, y, arr.getZ(i));
       }
       arr.needsUpdate = true;
     };
     driftSnow(snowFar, 0.55, 0.35);
     driftSnow(snowNear, 1.15, 0.18);
+    if (mistPts) {
+      const mArr = mistPts.geometry.attributes.position;
+      for (let i = 0; i < mArr.count; i++) {
+        let x = mArr.getX(i) + (0.45 + 0.15 * (i % 3)) * (dt || 0);
+        if (x > 125) x = -35;
+        mArr.setX(i, x);
+      }
+      mArr.needsUpdate = true;
+    }
     for (const m of flickerMats) {
       m.emissiveIntensity = m.userData.f027BaseIntensity * (0.95 + 0.05 * Math.sin(time * 7.3) * Math.sin(time * 2.1));
     }
@@ -1077,9 +1205,29 @@ export function createSnowPbrRig(THREE, ctx = {}) {
     for (const t of new Set(textures)) if (t && t.dispose) t.dispose();
   }
 
+  function setSnowMode(on) {
+    const v = on ? 1.0 : 0.0;
+    if (snowFar) snowFar.visible = !!on;
+    if (snowNear) snowNear.visible = !!on;
+    if (mistPts) mistPts.material.opacity = on ? 0.16 : 0.08;
+    if (materials.snowCobble?.userData?.f027Uniforms) {
+      materials.snowCobble.userData.f027Uniforms.uF027SnowAmount.value = v;
+    }
+    if (materials.roofSnow?.userData?.f027RoofSnowUniforms) {
+      materials.roofSnow.userData.f027RoofSnowUniforms.uF027SnowCov.value = on ? 0.85 : 0.0;
+    }
+    if (scene) {
+      scene.traverse((o) => {
+        if (o.isMesh && o.material?.userData?.f027FrostUniforms) {
+          o.material.userData.f027FrostUniforms.uF027FrostSnow.value = v;
+        }
+      });
+    }
+  }
+
   return {
     group, materials, sky, canopy, heroRig, lightPool: pool,
-    update, dispose, applyCobbleTo, setLamps,
+    update, dispose, applyCobbleTo, setLamps, setSnowMode,
     registerFlickerWindow(mat) { if (mat) { mat.userData.f027BaseIntensity ??= mat.emissiveIntensity; flickerMats.add(mat); } },
     createSnowCobbleMaterial: (o) => createSnowCobbleMaterial(THREE, o),
     createRoofSnowMaterial: (o) => createRoofSnowMaterial(THREE, o),

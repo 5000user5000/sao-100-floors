@@ -48,11 +48,11 @@ export function getTerrainHeight(x, z) {
   h += smooth(40, 64, az) * 16;
   h += smooth(-26, -46, x) * 14;
 
-  // creek carve
+  // creek carve (deep enough so the continuous icy stream never clips under terrain)
   if (x > CREEK_START - 6 && x < CREEK_END + 4) {
     const d = Math.abs(z - creekCenter(x));
     const along = smooth(CREEK_START - 6, CREEK_START + 4, x) * (1 - smooth(CREEK_END - 6, CREEK_END + 4, x));
-    h -= (1 - smooth(1.6, CREEK_HALF_WIDTH, d)) * 1.35 * along;
+    h -= (1 - smooth(1.8, CREEK_HALF_WIDTH + 0.6, d)) * 1.95 * along;
   }
 
   // corridor floor slightly raised and flat

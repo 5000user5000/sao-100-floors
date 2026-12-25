@@ -91,20 +91,22 @@ export function buildWorld({ scene, collision, sight, lowPower = false }) {
   groundTex.repeat.set(40, 24);
   const mats = {
     ground: new THREE.MeshStandardMaterial({ map: groundTex, roughness: 0.95, vertexColors: true }),
-    stone: new THREE.MeshStandardMaterial({ map: noiseTexture(0x4e605c, 0.2, 5), roughness: 0.9 }),
-    plaster: new THREE.MeshStandardMaterial({ color: 0xaebbb0, roughness: 0.85 }),
-    timber: new THREE.MeshStandardMaterial({ color: 0x2e1c0e, roughness: 0.8 }),
-    roof: new THREE.MeshStandardMaterial({ color: 0x1b3440, roughness: 0.7 }),
-    snow: new THREE.MeshStandardMaterial({ color: 0xe8eef4, roughness: 0.8 }),
-    wood: new THREE.MeshStandardMaterial({ color: 0x4a3016, roughness: 0.85 }),
-    bark: new THREE.MeshStandardMaterial({ color: 0x2c1e12, roughness: 1 }),
-    pine: new THREE.MeshStandardMaterial({ color: 0x1e3a2c, roughness: 0.9 }),
-    iron: new THREE.MeshStandardMaterial({ color: 0x232c31, roughness: 0.5, metalness: 0.6 }),
-    lamp: new THREE.MeshStandardMaterial({ color: 0xffd088, emissive: 0xffaa55, emissiveIntensity: 2.45 }),
-    window: new THREE.MeshStandardMaterial({ color: 0xffd9a0, emissive: 0xffb45a, emissiveIntensity: 1.65 }),
-    rock: new THREE.MeshStandardMaterial({ map: noiseTexture(0x465a54, 0.25, 9), roughness: 0.95 }),
-    wallStone: new THREE.MeshStandardMaterial({ map: noiseTexture(0x7d8a96, 0.22, 9), roughness: 0.9 }),
-    boss: new THREE.MeshStandardMaterial({ color: 0x3c4744, roughness: 0.8 }),
+    stone: new THREE.MeshStandardMaterial({ map: noiseTexture(0x5d6e7e, 0.16, 5), roughness: 0.88 }),
+    plaster: new THREE.MeshStandardMaterial({ color: 0xbac3cb, roughness: 0.86 }),
+    timber: new THREE.MeshStandardMaterial({ color: 0x3b2615, roughness: 0.82 }),
+    roof: new THREE.MeshStandardMaterial({ color: 0x243b4c, roughness: 0.74 }),
+    roofSnow: new THREE.MeshStandardMaterial({ color: 0xe6eff8, emissive: 0x6f8fb5, emissiveIntensity: 0.18, roughness: 0.84 }),
+    snow: new THREE.MeshStandardMaterial({ color: 0xe6eff8, emissive: 0x6f8fb5, emissiveIntensity: 0.18, roughness: 0.84 }),
+    wood: new THREE.MeshStandardMaterial({ color: 0x5c3c20, roughness: 0.84 }),
+    bark: new THREE.MeshStandardMaterial({ color: 0x362417, roughness: 1 }),
+    pine: new THREE.MeshStandardMaterial({ color: 0x274d3d, roughness: 0.9 }),
+    iron: new THREE.MeshStandardMaterial({ color: 0x2b3640, roughness: 0.45, metalness: 0.65 }),
+    lamp: new THREE.MeshStandardMaterial({ color: 0xffd58f, emissive: 0xffaa48, emissiveIntensity: 2.3 }),
+    window: new THREE.MeshStandardMaterial({ color: 0xffd9a0, emissive: 0xffa640, emissiveIntensity: 1.55 }),
+    rock: new THREE.MeshStandardMaterial({ map: noiseTexture(0x546472, 0.2, 9), roughness: 0.92 }),
+    wallStone: new THREE.MeshStandardMaterial({ map: noiseTexture(0x6e8091, 0.18, 9), roughness: 0.88 }),
+    boss: new THREE.MeshStandardMaterial({ color: 0x4b585f, roughness: 0.78 }),
+    ice: new THREE.MeshStandardMaterial({ color: 0x8fd6ff, emissive: 0x3d8ec4, emissiveIntensity: 0.42, roughness: 0.18, metalness: 0.12, transparent: true, opacity: 0.84 }),
   };
   for (const m of [mats.bark, mats.pine, mats.wood, mats.iron]) { sight.patch(m); thinMaterials.push(m); }
 
@@ -179,7 +181,7 @@ export function buildWorld({ scene, collision, sight, lowPower = false }) {
       wp.setXYZ(i, x, 0.18, z);
     }
     wg.computeVertexNormals();
-    const wm = new THREE.MeshStandardMaterial({ color: 0x1b4b60, roughness: 0.18, metalness: 0.35, transparent: true, opacity: 0.85 });
+    const wm = new THREE.MeshStandardMaterial({ color: 0x276e8e, emissive: 0x0c2d42, emissiveIntensity: 0.25, roughness: 0.14, metalness: 0.35, transparent: true, opacity: 0.88 });
     const water = new THREE.Mesh(wg, wm);
     water.name = 'creek-water';
     root.add(water);
@@ -196,24 +198,74 @@ export function buildWorld({ scene, collision, sight, lowPower = false }) {
     const tx = (lx, lz) => x + lx * cy + lz * sy;
     const tz = (lx, lz) => z - lx * sy + lz * cy;
 
-    // stone base + plaster walls
-    addBox('stone', bw + 0.4, 0.7, bd + 0.4, x, base + 0.25, z, rotY);
+    // stone plinth + plaster walls
+    addBox('stone', bw + 0.55, 0.72, bd + 0.55, x, base + 0.28, z, rotY);
     addBox('plaster', bw, bh, bd, x, base + 0.6 + bh / 2, z, rotY);
-    // corner timber beams
+    // half-timber framing: corners + horizontal mid/eave beams
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-      addBox('timber', 0.28, bh + 0.2, 0.28, tx(sx * bw / 2, sz * bd / 2), base + 0.6 + bh / 2, tz(sx * bw / 2, sz * bd / 2), rotY);
+      addBox('timber', 0.26, bh + 0.18, 0.26, tx(sx * bw / 2, sz * bd / 2), base + 0.6 + bh / 2, tz(sx * bw / 2, sz * bd / 2), rotY);
     }
-    // hipped roof + snow cap
-    const rad = Math.hypot(bw, bd) * 0.62;
-    addStatic('roof', new THREE.ConeGeometry(rad, 2.3, 4), x, base + 0.6 + bh + 1.15, z, 0, rotY + Math.PI / 4, 0);
-    addStatic('snow', new THREE.ConeGeometry(rad * 0.92, 0.55, 4), x, base + 0.6 + bh + 2.02, z, 0, rotY + Math.PI / 4, 0);
-    // door + two warm windows on +Z local face
-    addBox('timber', 1.2, 2.2, 0.14, tx(0, bd / 2 + 0.04), base + 1.7, tz(0, bd / 2 + 0.04), rotY);
+    for (const fy of [0.6 + bh * 0.56, 0.6 + bh - 0.08]) {
+      for (const sz of [-1, 1]) addBox('timber', bw + 0.22, 0.16, 0.18, tx(0, sz * bd / 2), base + fy, tz(0, sz * bd / 2), rotY);
+      for (const sx of [-1, 1]) addBox('timber', 0.18, 0.16, bd + 0.22, tx(sx * bw / 2, 0), base + fy, tz(sx * bw / 2, 0), rotY);
+    }
+    // properly seated overhanging pitched roof (box-pyramid aligned to wall footprint!)
+    const roofH = 2.4;
+    const eaveX = bw + 1.0, eaveZ = bd + 1.0;
+    const roofBaseY = base + 0.6 + bh - 0.12;
+    const roofGeo = new THREE.ConeGeometry(Math.SQRT1_2, roofH, 4);
+    roofGeo.rotateY(Math.PI / 4);
+    roofGeo.scale(eaveX, 1, eaveZ);
+    addStatic('roof', roofGeo, x, roofBaseY + roofH / 2, z, 0, rotY, 0);
+    // flush snow blanket matching exact roof slope, offset slightly outward (+0.07m) — NO floating lid!
+    const snowGeo = new THREE.ConeGeometry(Math.SQRT1_2, roofH + 0.04, 4);
+    snowGeo.rotateY(Math.PI / 4);
+    snowGeo.scale(eaveX * 0.96, 0.96, eaveZ * 0.96);
+    addStatic('roofSnow', snowGeo, x, roofBaseY + roofH / 2 + 0.12, z, 0, rotY, 0);
+    // stone chimney with snow cap
+    addBox('stone', 0.68, 2.35, 0.68, tx(bw * 0.28, -bd * 0.22), roofBaseY + 1.55, tz(bw * 0.28, -bd * 0.22), rotY);
+    addBox('stone', 0.88, 0.18, 0.88, tx(bw * 0.28, -bd * 0.22), roofBaseY + 2.75, tz(bw * 0.28, -bd * 0.22), rotY);
+    // entry porch step + timber awning + door + framed warm windows (front + sides)
+    addBox('stone', 1.9, 0.22, 0.95, tx(0, bd / 2 + 0.45), base + 0.35, tz(0, bd / 2 + 0.45), rotY);
+    addBox('timber', 1.24, 2.24, 0.14, tx(0, bd / 2 + 0.05), base + 1.66, tz(0, bd / 2 + 0.05), rotY);
+    addBox('wood', 1.75, 0.14, 0.88, tx(0, bd / 2 + 0.45), base + 2.88, tz(0, bd / 2 + 0.45), rotY);
     for (const wx of [-bw * 0.28, bw * 0.28]) {
-      addBox('window', 0.95, 1.0, 0.12, tx(wx, bd / 2 + 0.05), base + 2.2, tz(wx, bd / 2 + 0.05), rotY);
+      addBox('window', 0.96, 1.02, 0.1, tx(wx, bd / 2 + 0.05), base + 2.2, tz(wx, bd / 2 + 0.05), rotY);
+      addBox('timber', 1.18, 0.12, 0.22, tx(wx, bd / 2 + 0.08), base + 1.64, tz(wx, bd / 2 + 0.08), rotY);
+    }
+    for (const sx of [-1, 1]) {
+      addBox('window', 0.1, 0.94, 0.92, tx(sx * (bw / 2 + 0.05), 0), base + 2.2, tz(sx * (bw / 2 + 0.05), 0), rotY);
+    }
+    // cozy base snowdrift cushions tucked against house walls
+    for (const sx of [-1, 1]) {
+      const mx = tx(sx * bw * 0.36, bd / 2 + 0.45), mz = tz(sx * bw * 0.36, bd / 2 + 0.45);
+      addStatic('roofSnow', new THREE.SphereGeometry(0.75, 6, 4), mx, getTerrainHeight(mx, mz) - 0.12, mz, 0, rotY, 0, 1.5, 0.48, 0.9);
     }
     const c = Math.abs(Math.cos(rotY)), s = Math.abs(Math.sin(rotY));
     collision.addBox('house:' + id, x, z, (bw * c + bd * s) / 2 + 0.25, (bw * s + bd * c) / 2 + 0.25, base, bh + 2.5);
+  }
+
+  function fenceRun(x0, z0, x1, z1, posts = 4) {
+    const len = Math.hypot(x1 - x0, z1 - z0);
+    const ry = Math.atan2(x1 - x0, z1 - z0);
+    for (let i = 0; i <= posts; i++) {
+      const t = i / posts;
+      const fx = x0 + (x1 - x0) * t, fz = z0 + (z1 - z0) * t;
+      const gy = getTerrainHeight(fx, fz);
+      addBox('timber', 0.14, 1.05, 0.14, fx, gy + 0.5, fz, ry);
+    }
+    const mx = (x0 + x1) * 0.5, mz = (z0 + z1) * 0.5;
+    const mgy = (getTerrainHeight(x0, z0) + getTerrainHeight(x1, z1)) * 0.5;
+    addBox('wood', 0.08, 0.1, len, mx, mgy + 0.82, mz, ry);
+    addBox('wood', 0.08, 0.1, len, mx, mgy + 0.48, mz, ry);
+  }
+
+  function signpost(x, z, rotY = 0) {
+    const gy = getTerrainHeight(x, z);
+    addBox('timber', 0.16, 2.3, 0.16, x, gy + 1.15, z, rotY);
+    addBox('wood', 1.25, 0.28, 0.08, x + Math.cos(rotY) * 0.45, gy + 1.98, z - Math.sin(rotY) * 0.45, rotY);
+    addBox('wood', 0.95, 0.24, 0.08, x - Math.cos(rotY) * 0.3, gy + 1.62, z + Math.sin(rotY) * 0.3, rotY + 0.35);
+    addStatic('roofSnow', new THREE.BoxGeometry(1.18, 0.08, 0.14), x + Math.cos(rotY) * 0.45, gy + 2.14, z - Math.sin(rotY) * 0.45, 0, rotY, 0);
   }
 
   function lamp(x, z) {
@@ -271,11 +323,12 @@ export function buildWorld({ scene, collision, sight, lowPower = false }) {
   }
 
   // ---------- the seven zones ----------
-  // 隆貝爾廣場
+  // 隆貝爾廣場 (carved concentric plaza stone ring flush with the cobblestone ground)
   {
     const q = ZONES[0];
     const gy = getTerrainHeight(q.x, q.z);
-    addStatic('stone', new THREE.CylinderGeometry(10, 10.6, 0.25, 20), q.x, gy + 0.12, q.z);
+    addStatic('stone', new THREE.TorusGeometry(9.6, 0.34, 6, 28), q.x, gy + 0.08, q.z, Math.PI / 2, 0, 0);
+    addStatic('stone', new THREE.TorusGeometry(4.4, 0.22, 6, 22), q.x, gy + 0.06, q.z, Math.PI / 2, 0, 0);
 
     // teleport gate on west side, clear of acceptance camera sight line
     const gBase = getTerrainHeight(q.x - 20, q.z - 2);
@@ -301,11 +354,16 @@ export function buildWorld({ scene, collision, sight, lowPower = false }) {
     root.add(bell);
     landmarks.plazaBell = bell;
 
-    house('plaza-inn', q.x - 12, q.z + 16, 8, 4.2, 6, 0.15);
+    // Reposition plaza-inn clear of ronbaru-plaza / snow-night-plaza / day-plaza camera rays
+    house('plaza-inn', q.x - 22, q.z + 10, 7.6, 4.0, 5.8, 0.85);
     house('plaza-shop', q.x + 12, q.z + 16, 7, 3.8, 5.5, -0.2);
     house('plaza-east', q.x + 16, q.z + 6, 6.5, 3.6, 5, -1.4);
+    fenceRun(q.x - 10.5, q.z + 6.5, q.x - 16.5, q.z + 12.5, 4);
+    fenceRun(q.x + 10.2, q.z - 5.5, q.x + 15.5, q.z - 2.0, 3);
+    signpost(q.x + 5.6, q.z - 7.8, 0.45);
+    signpost(q.x - 9.2, q.z - 3.5, -0.6);
     for (const [lx, lz] of [[-6, 12], [7, 13], [-14, 8], [14, 8], [0, 8]]) lamp(q.x + lx, q.z + lz);
-    label('隆貝爾廣場', q.x, gy + 7, q.z);
+    label('隆貝爾廣場', q.x, gy + 7.2, q.z);
   }
 
   // 守望台 (replaceable by vinish-watchtower.glb)
@@ -327,8 +385,10 @@ export function buildWorld({ scene, collision, sight, lowPower = false }) {
     collision.addBox('watchtower', q.x, q.z, 2.0, 2.0, gy, 8);
     house('watch-barracks', q.x + 10, q.z + 5, 6.5, 3.5, 5, -0.6);
     lamp(q.x - 6, q.z - 4);
+    fenceRun(q.x - 7.5, q.z - 5.5, q.x - 2.0, q.z - 8.5, 3);
+    signpost(q.x - 8.0, q.z + 2.5, 0.3);
     lampAnchors.push({ x: q.x + 1.4, y: gy + 6.4, z: q.z + 1.1, intensity: 14, radius: 11, distance: 22, decay: 1.55, color: 0xffb060, priorityBoost: 8 });
-    label('守望台', q.x, gy + 11, q.z);
+    label('守望台', q.x, gy + 12.8, q.z);
   }
 
   // 測溫所 (replaceable by thermometry027.glb)
@@ -361,7 +421,9 @@ export function buildWorld({ scene, collision, sight, lowPower = false }) {
     addBox('timber', 0.14, 1.8, 0.14, q.x + 5.6, gy + 0.9, q.z + 6);
     addBox('timber', 0.14, 1.8, 0.14, q.x + 7.4, gy + 0.9, q.z + 6);
     lamp(q.x + 5, q.z + 8); lamp(q.x - 6, q.z + 9);
-    label('公會聯絡所', q.x, gy + 8.5, q.z);
+    fenceRun(q.x - 10.5, q.z + 7.5, q.x - 3.5, q.z + 9.0, 4);
+    signpost(q.x + 9.0, q.z + 8.0, -0.35);
+    label('公會聯絡所', q.x, gy + 9.2, q.z);
   }
 
   // 溪谷巡查
@@ -382,15 +444,28 @@ export function buildWorld({ scene, collision, sight, lowPower = false }) {
       const zc = s * (c.halfZ + c.wall / 2);
       const gy = Math.min(getTerrainHeight(midX, zc), getTerrainHeight(c.x0, zc), getTerrainHeight(c.x1, zc));
       addBox('wallStone', c.x1 - c.x0, c.height + 2, c.wall, midX, gy - 1 + (c.height + 2) / 2, zc);
+      // monumental stone pilasters & overhead cap cornice
+      for (const px of [120, 128, 136, 144]) {
+        addBox('stone', 1.1, c.height + 2.4, c.wall + 0.5, px, gy - 1 + (c.height + 2.4) / 2, zc);
+      }
+      addBox('roofSnow', c.x1 - c.x0 + 0.4, 0.25, c.wall + 0.35, midX, gy + c.height + 1.05, zc);
       collision.addBox('corridor-wall' + s, midX, zc, (c.x1 - c.x0) / 2, c.wall / 2, gy - 1, c.height + 2);
     }
+    // ornate iron lantern shrine / silent bell pedestal (replaces plain yellow cone)
     const bellBase = getTerrainHeight(124, 3.6);
-    addStatic('stone', new THREE.CylinderGeometry(0.9, 1.2, 1.2, 8), 124, bellBase + 0.6, 3.6);
-    addStatic('lamp', new THREE.ConeGeometry(0.6, 1.1, 8), 124, bellBase + 1.7, 3.6);
+    addStatic('stone', new THREE.CylinderGeometry(0.95, 1.25, 0.95, 8), 124, bellBase + 0.47, 3.6);
+    addStatic('stone', new THREE.CylinderGeometry(1.08, 1.08, 0.16, 8), 124, bellBase + 1.02, 3.6);
+    for (const a of [0, 1.57, 3.14, 4.71]) {
+      addStatic('iron', new THREE.CylinderGeometry(0.055, 0.055, 1.25, 5), 124 + Math.cos(a) * 0.52, bellBase + 1.72, 3.6 + Math.sin(a) * 0.52);
+    }
+    addStatic('iron', new THREE.ConeGeometry(0.85, 0.48, 8), 124, bellBase + 2.52, 3.6);
+    addStatic('lamp', new THREE.OctahedronGeometry(0.28, 0), 124, bellBase + 1.65, 3.6);
     const valBase = getTerrainHeight(136, -3.6);
     addStatic('stone', new THREE.CylinderGeometry(0.9, 1.1, 1.0, 8), 136, valBase + 0.5, -3.6);
     addStatic('iron', new THREE.TorusGeometry(0.55, 0.1, 6, 12), 136, valBase + 1.35, -3.6, Math.PI / 2, 0, 0);
-    label('龍眠迴廊', midX, getTerrainHeight(midX, 0) + 9, 0);
+    addStatic('ice', new THREE.ConeGeometry(0.45, 2.2, 5), 118.5, getTerrainHeight(118.5, -5.0) + 1.0, -5.0, 0.12, 0.4, -0.15);
+    addStatic('ice', new THREE.ConeGeometry(0.38, 1.8, 5), 141.5, getTerrainHeight(141.5, 5.0) + 0.85, 5.0, -0.1, 1.1, 0.12);
+    label('龍眠迴廊', midX, getTerrainHeight(midX, 0) + 9.2, 0);
   }
 
   // Boss 房
@@ -413,7 +488,15 @@ export function buildWorld({ scene, collision, sight, lowPower = false }) {
       addBox('stone', 2.4, 9.5, 2.4, px, gy + 4.75, pz);
       collision.addBox('boss-gate-pillar' + s, px, pz, 1.3, 1.3, gy, 9.5);
     }
-    label('Boss 房・磐瞳', a.x, getTerrainHeight(a.x, a.z) + 12, a.z);
+    // subtle frost-crystal outcrops ringing the Boss arena for dramatic blue-amber contrast
+    for (let i = 0; i < 6; i++) {
+      const ang = 0.35 + i * (Math.PI * 1.4 / 5) - 0.9;
+      const cx = a.x + Math.cos(ang) * (a.radius - 2.6);
+      const cz = a.z + Math.sin(ang) * (a.radius - 2.6);
+      const cy = getTerrainHeight(cx, cz);
+      addStatic('ice', new THREE.ConeGeometry(0.55, 2.6 + (i % 2) * 0.9, 5), cx, cy + 1.1, cz, 0.18 * (i % 2 ? 1 : -1), ang, 0.12);
+    }
+    label('Boss 房・磐瞳', a.x, getTerrainHeight(a.x, a.z) + 12.2, a.z);
   }
 
   // ---------- pines and rocks scatter ----------
@@ -452,8 +535,36 @@ export function buildWorld({ scene, collision, sight, lowPower = false }) {
   for (const lx of [120, 130, 140]) { lamp(lx, CORRIDOR.halfZ - 0.8); lamp(lx, -CORRIDOR.halfZ + 0.8); }
   for (const a of [0.6, 2.5, 4.2]) lamp(BOSS_ARENA.x + Math.cos(a) * (BOSS_ARENA.radius - 2), BOSS_ARENA.z + Math.sin(a) * (BOSS_ARENA.radius - 2));
 
+  // ---------- subtle distant alpine mountain silhouettes (1 draw call) ----------
+  {
+    const mSegs = lowPower ? 32 : 56;
+    const mRad = 210;
+    const mPts = [];
+    const mIdx = [];
+    const cx = 80, cz = 0;
+    for (let i = 0; i <= mSegs; i++) {
+      const a = (i / mSegs) * Math.PI * 2;
+      const pk = 22 + Math.abs(Math.sin(a * 5 + 0.4)) * 28 + Math.abs(Math.cos(a * 11 - 0.8)) * 16 + Math.sin(a * 3) * 8;
+      mPts.push(cx + Math.cos(a) * mRad, -8, cz + Math.sin(a) * mRad);
+      mPts.push(cx + Math.cos(a) * (mRad + 22), pk, cz + Math.sin(a) * (mRad + 22));
+    }
+    for (let i = 0; i < mSegs; i++) {
+      const b = i * 2;
+      mIdx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);
+    }
+    const mg = new THREE.BufferGeometry();
+    mg.setAttribute('position', new THREE.Float32BufferAttribute(mPts, 3));
+    mg.setIndex(mIdx);
+    mg.computeVertexNormals();
+    const mMat = new THREE.MeshStandardMaterial({ color: 0x3b536b, emissive: 0x16263a, emissiveIntensity: 0.42, roughness: 0.96, side: THREE.DoubleSide });
+    const ridge = new THREE.Mesh(mg, mMat);
+    ridge.name = 'distant-alpine-ridge';
+    root.add(ridge);
+  }
+
   // ---------- flush merged static meshes (1 draw call per material) ----------
   const shadowCasters = new Set(['plaster', 'roof', 'wallStone', 'stone']);
+  const snowStaticMeshes = [];
   for (const [matKey, geos] of buckets.entries()) {
     if (!geos.length) continue;
     const merged = mergeGeometries(geos, false);
@@ -462,6 +573,7 @@ export function buildWorld({ scene, collision, sight, lowPower = false }) {
     mesh.name = 'static-' + matKey;
     mesh.castShadow = !lowPower && shadowCasters.has(matKey);
     mesh.receiveShadow = true;
+    if (matKey === 'roofSnow') snowStaticMeshes.push(mesh);
     root.add(mesh);
   }
 
@@ -515,7 +627,70 @@ export function buildWorld({ scene, collision, sight, lowPower = false }) {
     root.add(poles, glows);
   }
 
-  return { root, terrain, mats, landmarks, thinMaterials, house, lamp, lampAnchors, pineInstances };
+  return { root, terrain, mats, landmarks, thinMaterials, house, lamp, lampAnchors, pineInstances, snowStaticMeshes };
+}
+
+/**
+ * Low-cost circling alpine birds (1 draw call InstancedMesh of sleek V-wing silhouettes).
+ */
+export function createAlpineBirds(world, { count = 9, lowPower = false } = {}) {
+  const n = lowPower ? Math.min(count, 6) : count;
+  const g = new THREE.BufferGeometry();
+  // Clean 4-tri V-wing bird silhouette facing +Z
+  const verts = new Float32Array([
+    0, 0.0, 0.35,   -0.95, 0.24, -0.18,   0, 0.0, -0.18,
+    0, 0.0, 0.35,    0, 0.0, -0.18,       0.95, 0.24, -0.18,
+  ]);
+  g.setAttribute('position', new THREE.BufferAttribute(verts, 3));
+  g.computeVertexNormals();
+  const mat = new THREE.MeshBasicMaterial({ color: 0x0f1a28, side: THREE.DoubleSide, transparent: true, opacity: 0.82 });
+  const mesh = new THREE.InstancedMesh(g, mat, n);
+  mesh.name = 'alpine-birds';
+  mesh.frustumCulled = false;
+  world.root.add(mesh);
+
+  const orbits = [];
+  for (let i = 0; i < n; i++) {
+    orbits.push({
+      cx: 15 + (i % 3) * 48,
+      cz: -12 + ((i * 19) % 44) - 22,
+      rx: 22 + (i % 4) * 9,
+      rz: 16 + ((i + 1) % 3) * 8,
+      y: 26 + (i % 4) * 5.5,
+      speed: 0.14 + (i % 3) * 0.045,
+      phase: i * 1.15,
+      flap: 2.8 + (i % 3) * 0.65,
+      scale: 0.9 + (i % 3) * 0.22,
+    });
+  }
+  const m4 = new THREE.Matrix4();
+  const q4 = new THREE.Quaternion();
+  const e4 = new THREE.Euler();
+  const v3 = new THREE.Vector3();
+  const s3 = new THREE.Vector3();
+
+  function update(t) {
+    for (let i = 0; i < n; i++) {
+      const o = orbits[i];
+      const ang = t * o.speed + o.phase;
+      const x = o.cx + Math.cos(ang) * o.rx;
+      const z = o.cz + Math.sin(ang) * o.rz;
+      const y = o.y + Math.sin(t * 0.6 + o.phase) * 1.6;
+      const dx = -Math.sin(ang) * o.rx;
+      const dz = Math.cos(ang) * o.rz;
+      const yaw = Math.atan2(dx, dz);
+      const wing = 0.72 + Math.sin(t * o.flap + o.phase) * 0.38;
+      e4.set(0.06, yaw, 0.14);
+      q4.setFromEuler(e4);
+      v3.set(x, y, z);
+      s3.set(o.scale * wing, o.scale * (0.65 + Math.abs(Math.sin(t * o.flap + o.phase)) * 0.65), o.scale);
+      m4.compose(v3, q4, s3);
+      mesh.setMatrixAt(i, m4);
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+  }
+  update(0);
+  return { mesh, update };
 }
 
 /**
@@ -606,6 +781,19 @@ export function installSnowPines(world, templates, { sight, lowPower = false, vi
         mat.transparent = false;
         mat.side = THREE.DoubleSide;
         mat.depthWrite = true;
+      }
+      if (part.label === 'foliage') {
+        // Lift alpine conifer needle tone so boughs read crisp blue-emerald instead of dark charcoal
+        mat.color?.set?.(0xd9f0e8);
+        mat.emissive?.set?.(0x18342d);
+        mat.emissiveIntensity = 0.28;
+        mat.roughness = 0.84;
+      } else if (part.label === 'snow') {
+        // Crisp sunlit/moonlit snow pillows perched on conifer boughs (hidden cleanly when snow is off)
+        mat.color?.set?.(0xffffff);
+        mat.emissive?.set?.(0x88aad2);
+        mat.emissiveIntensity = 0.36;
+        mat.roughness = 0.78;
       }
       const mesh = new THREE.InstancedMesh(part.geo, mat, Math.max(1, n));
       mesh.name = 'pines-v' + vi + '-' + part.label;

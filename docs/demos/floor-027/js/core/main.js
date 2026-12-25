@@ -20,7 +20,7 @@ import { launchLinkStartLogin } from '../../../../shared/link-start-login.js';
 
 import { ZONES, ZONE_BY_ID, VIEWS, getTerrainHeight, zoneAt, creekCenter, BRIDGES } from './zones.js';
 import { CollisionWorld } from './collision.js';
-import { buildWorld, installSnowPines } from './world.js';
+import { buildWorld, installSnowPines, createAlpineBirds } from './world.js';
 import { loadHero, loadFloorModels, loadSnowPineTemplates, replaceLandmark, prepareBudgetModel, countObjectTris, downscaleObjectMaps, simplifyGeometryQEM } from './assets.js';
 import { createAudio } from './audio.js';
 import { createSaveStore } from './save.js';
@@ -37,16 +37,21 @@ const SKY_PRESET = {
   id: 'floor-027',
   floor: 27,
   name: { zh: '第 27 層・龍眠溪谷雪夜', en: 'Floor 27 · Dragon-Sleep Valley snow night' },
-  time: { lock: 'night' },
+  time: { lock: SNOW_DEFAULT ? 'night' : 'day' },
   dome: { heightM: 380, seams: 0.25 },
   atmosphere: {
-    turbidity: 3.2, rayleigh: 0.9, exposure: 0.95, tint: '#dfe8f2',
-    gradient: { mix: 0.5, night: { zenith: '#0d1a2a', horizon: '#24384c' }, dusk: { zenith: '#2a3446', horizon: '#5d6472' }, day: { zenith: '#6f8aa6', horizon: '#c3d0da' } },
+    turbidity: 2.6, rayleigh: 1.15, exposure: 1.02, tint: SNOW_DEFAULT ? '#dcebff' : '#e6f3ff',
+    gradient: {
+      mix: 0.65,
+      night: { zenith: '#0b1e38', horizon: '#2a4d74' },
+      dusk: { zenith: '#1d3658', horizon: '#5a7898' },
+      day: { zenith: '#4c86c6', horizon: '#c8dff2' },
+    },
   },
-  fog: { color: '#2a4258', density: 0.0068, horizonHaze: 0.7 },
-  clouds: { coverage: 0.85, density: 1.2, speed: 1.0, altitudeM: 900, windDeg: 135, color: '#9fb0c2' },
-  weather: { type: 'snow', intensity: 0.7 },
-  stars: { brightness: 0.8, milkyWay: 0.4 },
+  fog: { color: SNOW_DEFAULT ? '#284566' : '#8cb2d4', density: SNOW_DEFAULT ? 0.0056 : 0.0042, horizonHaze: 0.65 },
+  clouds: { coverage: SNOW_DEFAULT ? 0.68 : 0.42, density: 0.95, speed: 1.0, altitudeM: 900, windDeg: 135, color: SNOW_DEFAULT ? '#a6c0dc' : '#eef6ff' },
+  weather: { type: SNOW_DEFAULT ? 'snow' : 'clear', intensity: SNOW_DEFAULT ? 0.72 : 0 },
+  stars: { brightness: 0.95, milkyWay: 0.52 },
 };
 
 async function boot() {
@@ -62,21 +67,21 @@ async function boot() {
   renderer.setSize(innerWidth, innerHeight);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  // Visual benchmark (Floor 90 reference): ACES exposure 1.04; snow mode keeps the previous 1.08.
-  renderer.toneMappingExposure = SNOW_DEFAULT ? 1.08 : 1.04;
+  // Visual benchmark: crisp luminous ACES Filmic exposure with clear cold-north / warm-town contrast
+  renderer.toneMappingExposure = SNOW_DEFAULT ? 1.18 : 1.12;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
   const scene = new THREE.Scene();
-  scene.fog = new THREE.FogExp2(0x2a4258, 0.0068);
+  scene.fog = new THREE.FogExp2(SNOW_DEFAULT ? 0x284566 : 0x8cb2d4, SNOW_DEFAULT ? 0.0056 : 0.0042);
   const camera = new THREE.PerspectiveCamera(54, innerWidth / innerHeight, 0.1, 900);
 
-  const hemi = new THREE.HemisphereLight(0x9fb6cc, 0x2a3338, 0.7);
-  // Night fill so the snow-night default stays readable (moonlit snow bounce).
-  const nightFill = new THREE.AmbientLight(0x8fa8c4, 0.55);
+  const hemi = new THREE.HemisphereLight(SNOW_DEFAULT ? 0x8cb7e2 : 0x9ecbf2, SNOW_DEFAULT ? 0x334154 : 0x4b5c49, SNOW_DEFAULT ? 1.05 : 0.98);
+  // Crisp moonlight snow bounce so shadows stay luminous blue-indigo instead of crushed black
+  const nightFill = new THREE.AmbientLight(SNOW_DEFAULT ? 0x89add4 : 0xc4ddf5, SNOW_DEFAULT ? 0.62 : 0.34);
   scene.add(nightFill);
   scene.add(hemi);
-  const sun = new THREE.DirectionalLight(0xcfe0ff, 1.4);
+  const sun = new THREE.DirectionalLight(SNOW_DEFAULT ? 0xd2e6ff : 0xfff3dc, SNOW_DEFAULT ? 1.72 : 2.15);
   sun.castShadow = true;
   sun.shadow.mapSize.set(isMobile ? 512 : 1024, isMobile ? 512 : 1024);
   Object.assign(sun.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 220 });
@@ -105,6 +110,7 @@ async function boot() {
   const collision = new CollisionWorld();
   const sight = createSeeThrough();
   const world = buildWorld({ scene, collision, sight, lowPower: isMobile });
+  const birds = createAlpineBirds(world, { count: 9, lowPower: isMobile });
 
   // ---------- player ----------
   const player = {
@@ -749,16 +755,20 @@ function simplifyTemplateForPhone(root, targetTris) {
     type: state.snow ? 'snow' : 'clear',
     intensity: state.snow ? 0.85 : 0,
   });
+  let visuals = null;
   function setSnow(on) {
     state.snow = !!on;
     prefs.snow = state.snow;
     nearWeather.setOptions(state.snow
       ? { source: createSkySource(sky), type: 'snow', intensity: 0.85 }
       : { source: null, type: 'clear', intensity: 0 });
+    renderer.toneMappingExposure = state.snow ? 1.18 : 1.12;
     $('snowBtn')?.setAttribute('aria-pressed', String(state.snow));
     if ($('snowBtn')) $('snowBtn').textContent = state.snow ? '雪景：開' : '雪景：關';
-    // Snow caps live on their own instanced primitive, so turning snow off reveals the green conifer.
+    // Snow caps & roof snow live on their own meshes, so turning snow off reveals clean green conifers & slate roofs.
     for (const mesh of pineSnowMeshes) mesh.visible = state.snow;
+    for (const mesh of world.snowStaticMeshes || []) mesh.visible = state.snow;
+    if (visuals?.pbr?.setSnowMode) visuals.pbr.setSnowMode(state.snow);
   }
   $('snowBtn')?.addEventListener('click', () => setSnow(!state.snow));
   setSnow(state.snow);
@@ -794,8 +804,8 @@ function simplifyTemplateForPhone(root, targetTris) {
     bai: { x: 1, z: 11 }, lu: { x: 20, z: -24 }, gu: { x: 14, z: -24 },
   };
   const CONTENT_OBJECTS = {
-    bulletin: { x: 6, z: 24 }, record_chart: { x: 53, z: -20 }, record_log: { x: 31, z: 25 },
-    record_ledger: { x: 8, z: -22 }, letter_wall: { x: -8, z: 14 },
+    bulletin: { x: 2.2, z: 27.6 }, record_chart: { x: 53, z: -20 }, record_log: { x: 31, z: 25 },
+    record_ledger: { x: 8, z: -22 }, letter_wall: { x: -8.6, z: 14.2 },
     shoal_survey: { x: 90, z: 22 }, pine_watch: { x: 70, z: 44 }, silver_sand: { x: 96, z: -30 },
     blackrock_ore: { x: 108, z: -44 }, measure_pine: { x: 66, z: 40 }, creek_measure: { x: 60, z: -8 },
     hot_pipe: { x: 104, z: -40 }, hot_pool: { x: 106, z: -46 }, mist_wall: { x: 112, z: 0 },
@@ -920,6 +930,19 @@ function simplifyTemplateForPhone(root, targetTris) {
       for (const ch of pb.children) ch.visible = false;
       const bModel = models.loaded.boss_pantong027.clone(true);
       bModel.name = 'model-boss_pantong027';
+      // Lift Pantong's stone albedo subtly so its carved silhouette reads boldly against the arena wall
+      bModel.traverse(o => {
+        if (!o.isMesh || !o.material) return;
+        const m = o.material.clone();
+        if (m.color && !/eye|glow|crystal/i.test(m.name || '')) {
+          m.color.lerp(new THREE.Color(0x88a0b8), 0.28);
+          if (m.emissive && m.emissiveIntensity < 0.2) {
+            m.emissive.set(0x1f3042);
+            m.emissiveIntensity = 0.22;
+          }
+        }
+        o.material = m;
+      });
       pb.add(bModel);
     }
     registerContentTargets(contentCtl);
@@ -929,15 +952,19 @@ function simplifyTemplateForPhone(root, targetTris) {
   if (content.present) console.info('[floor027] content module initialised');
 
   function registerContentTargets(ctl) {
+    const NPC_DISPLAY_NAMES = {
+      shen: '沈守拙', awu: '阿霧', tao: '陶銀紋', bai: '白芷', lu: '陸小舟', gu: '顧長夜',
+    };
     const q = ctl.quests;
     if (!q) return;
     const openFromContent = () => syncContentDialogue(ctl);
     for (const n of q.npcs ?? []) {
+      const displayName = (n.name && n.name !== n.id) ? n.name : (NPC_DISPLAY_NAMES[n.id] ?? n.id);
       addInteractable({
         id: 'npc-' + n.id,
         position: [n.pos.x, 0, n.pos.z],
         range: 3.4,
-        prompt: () => '與' + (n.name ?? n.id) + '對話',
+        prompt: () => '與' + displayName + '對話',
         available: () => n.visible !== false,
         use: () => { ctl.interact(n.id); openFromContent(); },
       });
@@ -967,9 +994,27 @@ function simplifyTemplateForPhone(root, targetTris) {
     say(d.speakerName || d.speaker || '', lines, buttons);
   }
 
+  // Teleport ring VFX pool (expanding glowing ring when fast-traveling from the bird's-eye map)
+  const teleportRings = [];
+  function spawnTeleportRing(x, z) {
+    const gy = collision.groundHeight(x, z, Infinity) + 0.14;
+    const ringGeo = new THREE.RingGeometry(0.65, 1.05, 32);
+    ringGeo.rotateX(-Math.PI / 2);
+    const ringMat = new THREE.MeshBasicMaterial({ color: 0x8be6ff, transparent: true, opacity: 0.95, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const ring = new THREE.Mesh(ringGeo, ringMat);
+    ring.position.set(x, gy, z);
+    scene.add(ring);
+    const pillarGeo = new THREE.CylinderGeometry(0.85, 1.15, 5.2, 20, 1, true);
+    const pillarMat = new THREE.MeshBasicMaterial({ color: 0xffd98a, transparent: true, opacity: 0.38, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const pillar = new THREE.Mesh(pillarGeo, pillarMat);
+    pillar.position.set(x, gy + 2.6, z);
+    scene.add(pillar);
+    teleportRings.push({ ring, pillar, life: 1.0 });
+  }
+
   // ---------- optional visuals module ----------
   setLoad('載入視覺模組…');
-  const visuals = await loadVisuals({
+  visuals = await loadVisuals({
     THREE, scene, camera, renderer,
     player: playerRoot,
     playerObject: hero ? hero.group : playerRoot,
@@ -979,7 +1024,7 @@ function simplifyTemplateForPhone(root, targetTris) {
     snow: state.snow,
     // Floor 74 SAO HUD + wet-cobble PBR enabled by default (legacy #hudLeft docked cleanly below .f027v-tl)
     modules: { pbr: true, vfx: true, hud: params.get('vhud') !== '0' },
-    pbr: { lamps: world.lampAnchors, sky: false, canopy: !isMobile, heroLight: true, heroLightOptions: { fillIntensity: 0.95, rimIntensity: 1.95 }, lightPool: !isMobile, applyAtmosphere: false, snowLayers: state.snow, mobile: isMobile },
+    pbr: { lamps: world.lampAnchors, sky: false, canopy: !isMobile, heroLight: true, heroLightOptions: { fillIntensity: 1.12, rimIntensity: 2.35 }, lightPool: !isMobile, applyAtmosphere: false, snowLayers: state.snow, mobile: isMobile },
     hud: {
       keyboard: true,
       cameraKeys: false,
@@ -994,12 +1039,30 @@ function simplifyTemplateForPhone(root, targetTris) {
         else if (preset?.view) setView(preset.view);
       },
       onTeleport: point => {
-        const x = point?.x ?? point?.position?.[0], z = point?.z ?? point?.position?.[2];
-        if (Number.isFinite(x) && Number.isFinite(z)) ctx.player.teleport(x, z);
+        const x = point?.tx ?? point?.x ?? point?.position?.[0], z = point?.tz ?? point?.z ?? point?.position?.[2];
+        if (Number.isFinite(x) && Number.isFinite(z)) {
+          audio.playSfx('lock', { volume: 0.55 });
+          ctx.player.teleport(x, z);
+          spawnTeleportRing(x, z);
+        }
       },
     },
   });
+  // Subtle anime-style silhouette rim lift on NPCs so they pop cleanly against the PBR snow town
+  const nRootInit = scene.getObjectByName('floor27-content-npcs-quests');
+  if (nRootInit) {
+    nRootInit.traverse(o => {
+      if (!o.isMesh || !o.material || !o.parent || !String(o.parent.name || '').startsWith('model-')) return;
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      for (const m of mats) {
+        if (!m.emissive) continue;
+        m.emissive.set(0x2d4b6e);
+        m.emissiveIntensity = Math.max(m.emissiveIntensity || 0, 0.24);
+      }
+    });
+  }
   if (visuals?.pbr?.applyCobbleTo && world.terrain) visuals.pbr.applyCobbleTo(world.terrain);
+  if (visuals?.pbr?.setSnowMode) visuals.pbr.setSnowMode(state.snow);
   if (visuals?.pbr) {
     scene.traverse(obj => {
       if (!obj.isMesh || !obj.material) return;
@@ -1091,6 +1154,9 @@ function simplifyTemplateForPhone(root, targetTris) {
   ready.controls = true;
   canvas.focus({ preventScroll: true });
   audio.playBgm('town');
+  if (!params.has('shot') && visuals?.hud?.showZoneBanner) {
+    visuals.hud.showZoneBanner(state.zone);
+  }
 
   // ---------- loop ----------
   const moveDir = new THREE.Vector3();
@@ -1122,6 +1188,9 @@ function simplifyTemplateForPhone(root, targetTris) {
     if (contentCtl && h.dialogue && !state.dialogOpen) syncContentDialogue(contentCtl);
   }
 
+  let ridgeMesh = null;
+  world.root.traverse(o => { if (o.name === 'distant-alpine-ridge') ridgeMesh = o; });
+  const canopyShell = () => visuals?.pbr?.canopy?.getObjectByName?.('f027_canopy_shell') || null;
   let last = performance.now();
   let autoSave = 0;
   let lastZone = null;
@@ -1290,18 +1359,70 @@ function simplifyTemplateForPhone(root, targetTris) {
     sun.target.position.copy(player.pos);
     sun.target.updateMatrixWorld();
 
-    // sky + weather
+      // sky + weather (sculpt crisp cold-north key light + luminous snow bounce after sky.applyLighting)
     sky.update(clock.tick(dt), dt);
     sky.applyLighting({ sun, hemi, fog: scene.fog, scene, target: sun.target.position, distance: 120 });
     const night = sky.lighting?.night ?? 0;
-    nightFill.intensity = 0.25 + night * 1.05;
-    if (night > 0.5) {
-      sun.intensity = Math.max(sun.intensity, 0.9);
-      hemi.intensity = Math.max(hemi.intensity, 0.85);
+    if (state.snow) {
+      // Crisp luminous northern moonlight snow-night (no muddy dark shadow crush)
+      nightFill.color.set(0x88add4);
+      nightFill.intensity = 0.42 + night * 0.48;
+      sun.color.set(0xd4e8ff);
+      sun.intensity = Math.max(sun.intensity, 1.55);
+      hemi.color.set(0x8cb8e4);
+      hemi.groundColor.set(0x36465c);
+      hemi.intensity = Math.max(hemi.intensity, 1.05);
+      if (scene.fog) {
+        scene.fog.color.set(0x284566);
+        scene.fog.density = 0.0056;
+      }
+      if (ridgeMesh?.material) {
+        ridgeMesh.material.color.set(0x3a5470);
+        ridgeMesh.material.emissive.set(0x16263a);
+        ridgeMesh.material.emissiveIntensity = 0.42;
+      }
+      const cs = canopyShell();
+      if (cs?.material?.uniforms?.uOpacity) cs.material.uniforms.uOpacity.value = 0.36;
+    } else {
+      // Crisp bright northern alpine daylight / clear mode
+      nightFill.color.set(0xcbe2f8);
+      nightFill.intensity = 0.36;
+      sun.color.set(0xfff2d8);
+      sun.intensity = Math.max(sun.intensity, 2.05);
+      hemi.color.set(0x9ecbf2);
+      hemi.groundColor.set(0x4c5f4c);
+      hemi.intensity = Math.max(hemi.intensity, 0.96);
+      if (scene.fog) {
+        scene.fog.color.set(0x8cb2d4);
+        scene.fog.density = 0.0042;
+      }
+      if (ridgeMesh?.material) {
+        ridgeMesh.material.color.set(0x7ca2c4);
+        ridgeMesh.material.emissive.set(0x4c78a0);
+        ridgeMesh.material.emissiveIntensity = 0.38;
+      }
+      const cs = canopyShell();
+      if (cs?.material?.uniforms?.uOpacity) cs.material.uniforms.uOpacity.value = 0.06;
     }
-    if (scene.fog) scene.fog.density = Math.min(scene.fog.density, 0.009);
+    birds.update(now * 0.001);
     nearWeather.update(dt);
     audio.updateListener(camera);
+
+    // teleport ring animations
+    for (let i = teleportRings.length - 1; i >= 0; i--) {
+      const tr = teleportRings[i];
+      tr.life -= dt * 1.15;
+      const t = 1 - Math.max(0, tr.life);
+      tr.ring.scale.setScalar(1 + t * 3.8);
+      tr.ring.material.opacity = Math.max(0, tr.life * 0.95);
+      tr.pillar.scale.set(1 + t * 0.65, 1 + t * 0.35, 1 + t * 0.65);
+      tr.pillar.material.opacity = Math.max(0, tr.life * 0.38);
+      if (tr.life <= 0) {
+        scene.remove(tr.ring); tr.ring.geometry.dispose(); tr.ring.material.dispose();
+        scene.remove(tr.pillar); tr.pillar.geometry.dispose(); tr.pillar.material.dispose();
+        teleportRings.splice(i, 1);
+      }
+    }
 
     // hit fx
     for (let i = hitFx.length - 1; i >= 0; i--) {
