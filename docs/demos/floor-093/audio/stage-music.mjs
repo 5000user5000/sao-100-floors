@@ -38,10 +38,11 @@ export function createStageMusic({
     cue = null,
     held = false,
     zero = 0,
-    hushed = false;
+    hushed = false,
+    hall = null;
   const parts = {},
     level = () => (mute ? 0 : (vol / 100) * 0.55);
-  for (const [id, spec] of Object.entries(scores))
+  const grow = (id, spec) => {
     parts[id] = Object.entries(split(spec)).map(([layer, one]) => {
       const p = { id, layer, gain: null, send: null, want: 1 },
         plain = createScorePlayer(() => ac, { x: one }, { out: () => p.gain }),
@@ -57,11 +58,20 @@ export function createStageMusic({
       };
       return p;
     });
+  };
+  for (const [id, spec] of Object.entries(scores)) grow(id, spec);
   const ramp = (g, v, sec) => {
     const t = ac.currentTime;
     g.gain.cancelScheduledValues(t);
     g.gain.setValueAtTime(g.gain.value, t);
     g.gain.linearRampToValueAtTime(v, t + sec);
+  };
+  // 一層樂器接上兩條線：直接的聲音、送進殘響的
+  const wire = p => {
+    p.gain = ac.createGain();
+    p.gain.connect(duck);
+    p.send = ac.createGain();
+    if (hall) p.send.connect(hall);
   };
   // 一層樂器：直接的聲音與殘響一起變
   const turn = (p, v, sec) => {
@@ -108,17 +118,19 @@ export function createStageMusic({
         }
         duck.connect(glue ?? master);
         glue?.connect(master);
-        const hall = band && ac.createConvolver ? createHall(ac, { seconds: phone ? 1.6 : 2.6 }) : null;
+        hall = band && ac.createConvolver ? createHall(ac, { seconds: phone ? 1.6 : 2.6 }) : null;
         hall?.connect(duck);
-        for (const list of Object.values(parts))
-          for (const p of list) {
-            p.gain = ac.createGain();
-            p.gain.connect(duck);
-            p.send = ac.createGain();
-            if (hall) p.send.connect(hall);
-          }
+        for (const list of Object.values(parts)) list.forEach(wire);
       }
       if (!held) ac.resume?.();
+    },
+    has: id => !!parts[id],
+    // 再加一首（節日活動用）。loud：和其他曲子對齊的音量
+    add(id, spec, loud = 1) {
+      scores[id] = spec;
+      LOUD[id] = loud;
+      grow(id, spec);
+      if (ac) parts[id].forEach(wire);
     },
     // 每格呼叫：現在該放哪一首、每一層多大聲。同一首不會重頭播。id 給 null 就停
     scene(id, mix = null, fade = 2.4) {

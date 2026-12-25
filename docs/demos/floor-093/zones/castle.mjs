@@ -11,6 +11,7 @@ import { quality } from '../core/env.mjs';
 import { createGuards } from '../models/guards.mjs';
 import { createSmith } from '../models/smith.mjs';
 import { near as within2 } from '../audio/stage-music.mjs';
+import { xmasOn } from '../season/day.mjs';
 import { PI, hypot, round, max, min, smooth } from '../core/math.mjs';
 const byId = Object.fromEntries(SHAPES.map(s => [s.id, s])),
   within = (s, p) => (s.r ? hypot(p.x - s.x, p.z - s.z) <= s.r : p.x >= s.x0 && p.x <= s.x1 && p.z >= s.z0 && p.z <= s.z1);
@@ -78,7 +79,8 @@ const song = (p, w) => {
 export const createZone = ctx =>
   createWalkZone(ctx, {
     id: 'castle', kind: 'safe', fight: false,
-    music: p => ({ id: song(p, ctx.world), mix: { answer: ctx.world.cleared ? 1 : 0 } }),
+    music: (p, g, zone) =>
+      zone.xmas?.song ? { id: 'carol', fade: 1 } : { id: song(p, ctx.world), mix: { answer: ctx.world.cleared ? 1 : 0 } },
     views: VIEWS,
     build: ({ env, ctx }) => withStones(buildCastle({ env, dawn: ctx.world.cleared }), 'castle'),
     spawns: {
@@ -101,6 +103,13 @@ export const createZone = ctx =>
         lit = [-2, 0, false],
         spot = null;
       setHouses(stage.plan);
+      // 聖誕點燈：只有那幾天才載入，載好了才接上來。載不到就是平常的城
+      let xmas = null;
+      if (xmasOn(Date.now(), location.search))
+        import('../season/xmas.mjs')
+          .then(m => m.createXmas({ zone, root: scene, stage, env, ctx, low: quality.low }))
+          .then(x => (zone.dead ? x?.dispose() : (zone.xmas = xmas = x)))
+          .catch(e => console.warn('[floor-093] 聖誕點燈沒有載到，城照常', e));
       const folk = [...GUARDS.map(([x, z]) => ({ x, z, kind: 'folk' })), { x: SMITH.x, z: SMITH.z, kind: 'folk' }];
       stage.kindle(w.gate ? 1 : 0);
       zone.kindle = v => stage.kindle(v); // 標題畫面按下進入時，門先亮一次
@@ -159,6 +168,7 @@ export const createZone = ctx =>
         marks: () => folk,
         update(dt, g, clock) {
           const p = g.player;
+          xmas?.update(dt, p, clock);
           guards.update(dt, clock, p, w.cleared);
           if (smith.update(dt, p, ctx.music?.beat ?? (clock * 76) / 60, w.cleared) && hypot(p.x - ANVIL.x, p.z - ANVIL.z) < 30)
             zone.fx.spark(ANVIL.x, 0.95, ANVIL.z, '#ffb56a', 0.5);
@@ -202,6 +212,8 @@ export const createZone = ctx =>
         },
         report: () => `守誓騎士城 ${round(zone.S.dist)} m，守軍 ${guards.count} 名`,
         dispose: () => {
+          zone.dead = true;
+          xmas?.dispose();
           guards.dispose();
           smith.dispose();
         },

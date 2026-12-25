@@ -85,6 +85,8 @@ function track({
   note = '',
   level = 1,
   accent = 0.05,
+  // 公版旋律重新編曲的不算原創，寫清楚
+  own = true,
 }) {
   const bars = Math.max(...voices.map(v => v[2].length)),
     patterns = {},
@@ -120,8 +122,8 @@ function track({
     id: 'f093-' + id,
     title,
     scene,
-    description: '原創樂譜。' + note,
-    original: true,
+    description: (own ? '原創樂譜。' : '公版旋律，編曲是本層做的。') + note,
+    original: own,
     bpm,
     timeSignature: sig, key: { tonic: key[0], scale: key[1] },
     bars,
@@ -377,6 +379,82 @@ const last = track({
   ],
 });
 
+/* ---------- 聖誕點燈〈平安夜〉：104、三拍、D 大調。只有那幾天才下載（season/） ---------- */
+// 旋律是 Franz Xaver Gruber 1818 年寫的，早已是公版。第一段豎琴獨奏，像音樂盒；第二段弦樂接手，最高的那個音（第 44 小節）是最後一發煙火
+const NIGHT = {
+  c: 'D D D D A A D D G G D D G G D D A A D D D A D D',
+  m: [
+    'A4:1.5 B4:.5 A4:1', 'F#4:3', 'A4:1.5 B4:.5 A4:1', 'F#4:3', 'E5:2 E5:1', 'C#5:3', 'D5:2 D5:1', 'A4:3', 'B4:2 B4:1',
+    'D5:1.5 C#5:.5 B4:1', 'A4:1.5 B4:.5 A4:1', 'F#4:3', 'B4:2 B4:1', 'D5:1.5 C#5:.5 B4:1', 'A4:1.5 B4:.5 A4:1', 'F#4:3',
+    'E5:2 E5:1', 'G5:1.5 E5:.5 C#5:1', 'D5:3', 'F#5:3', 'D5:1 A4:1 F#4:1', 'A4:1.5 G4:.5 E4:1', 'D4:3', '',
+  ],
+  // 第二部：大多在下面三度或六度
+  h: [
+    'F#4:1.5 G4:.5 F#4:1', 'D4:3', 'F#4:1.5 G4:.5 F#4:1', 'D4:3', 'C#5:2 C#5:1', 'A4:3', 'A4:2 A4:1', 'F#4:3', 'G4:2 G4:1',
+    'B4:1.5 A4:.5 G4:1', 'F#4:1.5 G4:.5 F#4:1', 'D4:3', 'G4:2 G4:1', 'B4:1.5 A4:.5 G4:1', 'F#4:1.5 G4:.5 F#4:1', 'D4:3',
+    'C#5:2 C#5:1', 'E5:1.5 C#5:.5 A4:1', 'A4:3', 'D5:3', 'A4:1 F#4:1 D4:1', 'E4:1.5 E4:.5 C#4:1', 'A3:3', '',
+  ],
+  horn: [
+    'D4:3', 'D4:3', 'D4:3', 'A3:3', 'D4:3', 'D4:3', 'D4:3', 'A3:3', 'C#4:3', 'E4:3', 'F#4:3', 'F#4:3', 'F#4:3', 'E4:3', 'D4:3',
+    'D4:3',
+  ],
+};
+const lift = s => s.replace(/([A-G]#?)(\d)/g, (_, n, o) => n + (+o + 1)),
+  roll = { D: 'D3 A3 D4 F#4 D4 A3', A: 'A2 E3 A3 C#4 A3 E3', G: 'G2 D3 G3 B3 G3 D3' },
+  hold = { D: 'A3+D4+F#4:3', A: 'A3+C#4+E4:3', G: 'B3+D4+G4:3' },
+  low = { D: 'D3:3', A: 'A2:3', G: 'G2:3' },
+  deep2 = { D: 'D2:3', A: 'A2:3', G: 'G2:3' },
+  still = Array(24).fill(''),
+  chords = NIGHT.c.split(' '),
+  only = o => Array.from({ length: 48 }, (_, i) => o[i + 1] ?? ''),
+  // 第二段由輕到重，第 43、44 小節最滿，之後收回來
+  grow2 = v => i => (i < 24 ? 0 : +(v * (i < 42 ? 0.62 + 0.022 * (i - 24) : i < 44 ? 1.12 : 0.9 - 0.06 * (i - 44))).toFixed(3));
+const carol = track({
+  id: 'carol', own: false, level: 1.5, title: '平安夜', scene: '聖誕點燈', bpm: 104, loop: false,
+  note: '〈平安夜〉（Franz Xaver Gruber，1818）。第一段豎琴，第二段弦樂。',
+  voices: [
+    ['bell', 'harp', [...NIGHT.m.map(lift).slice(0, 23), 'D5:.5 F#5:.5 A5:.5 D6:.5 F#6:.5 A6:.5', ...still], 0.74],
+    [
+      'harp',
+      'harp',
+      [
+        ...chords.map(c =>
+          roll[c]
+            .split(' ')
+            .filter((_, i) => i % 2 === 0)
+            .map(n => n + ':1')
+            .join(' '),
+        ),
+        ...chords.map((c, i) =>
+          i > 21
+            ? ''
+            : roll[c]
+                .split(' ')
+                .map(n => n + ':.5')
+                .join(' '),
+        ),
+      ],
+      i => (i < 24 ? 0.36 : 0.42),
+    ],
+    ['harp', 'harp', only({ 47: 'D4:.5 F#4:.5 A4:.5 D5:.5 F#5:.5 A5:.5', 48: 'D6:3' }), 0.5],
+    [
+      'pad',
+      'strings',
+      [...chords.map((c, i) => (i < 8 ? '' : hold[c])), ...chords.map(c => hold[c])],
+      i => (i < 24 ? 0.42 : 0.5),
+    ],
+    ['lead', 'violins', [...still, ...NIGHT.m.slice(0, 23), 'D4:3'], grow2(0.86)],
+    ['lead', 'violins2', [...still, ...NIGHT.h.slice(0, 23), 'A3:3'], grow2(0.66)],
+    ['low', 'celli', [...still, ...chords.map(c => low[c])], grow2(0.7)],
+    ['low', 'basses', [...still, ...chords.map((c, i) => (i < 8 ? '' : deep2[c]))], grow2(0.6)],
+    ['horn', 'hornsoft', [...still, ...Array(8).fill(''), ...NIGHT.horn], grow2(0.6)],
+    ['peak', 'swell', only({ 42: '-:1 C4:2@.6', 43: 'C4:3@.8' }), 0.6],
+    ['peak', 'cymbal', only({ 44: 'C4:3' }), 0.44],
+    ['peak', 'timp', only({ 43: 'A2:1 A2:1 A2:1', 44: 'D2:3' }), 0.6],
+  ],
+});
+export const SEASON = { carol };
+
 export const SCORES = {
   city,
   avenue,
@@ -392,5 +470,7 @@ export const SCORES = {
 if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').pop())) {
   for (const f of readdirSync(here('.'))) if (f.endsWith('.json')) unlinkSync(here(f));
   for (const [k, s] of Object.entries(SCORES)) writeFileSync(here(k + '.json'), JSON.stringify(s) + '\n');
-  console.log('寫好', Object.keys(SCORES).length, '首');
+  for (const [k, s] of Object.entries(SEASON))
+    writeFileSync(new URL(`../season/sounds/${k}.json`, import.meta.url), JSON.stringify(s) + '\n');
+  console.log('寫好', Object.keys(SCORES).length + Object.keys(SEASON).length, '首');
 }

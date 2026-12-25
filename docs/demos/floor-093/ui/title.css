@@ -14,6 +14,7 @@
 html:lang(en) .tl-sub { display: none; }
 .tl-sub { margin: 8px 0 0; font-size: 12.5px; letter-spacing: .3em; text-indent: .3em; color: #c9d6df; text-shadow: 0 1px 10px rgba(5, 9, 16, .9); }
 .tl-main { grid-row: 3; display: grid; justify-items: center; gap: 12px; margin-bottom: 1.2vh; }
+.tl-xmas { margin: 0; padding: 5px 14px 6px; border: 1px solid rgba(255, 176, 208, .5); border-radius: 999px; background: rgba(46, 14, 34, .5); color: #ffdbe8; font-size: 13px; letter-spacing: .08em; } .tl-xmas[hidden] { display: none; }
 .tl-vow { margin: 0; font-family: 'Songti TC', 'Noto Serif TC', 'Hiragino Mincho ProN', PMingLiU, serif; font-size: 16px; letter-spacing: .22em; text-indent: .22em; color: #f3cdd8; text-shadow: 0 1px 12px rgba(5, 9, 16, .95); }
 /* 黑鋼的板子，切角，極光色的邊 */
 #go.tl-go { position: relative; min-width: 268px; min-height: 58px; padding: 0 34px; border: 0; color: #f4fbff; font: inherit; font-size: 19px; font-weight: 600; letter-spacing: .2em; text-indent: .2em; cursor: pointer; isolation: isolate;

@@ -74,6 +74,8 @@ export function createSound({ volume = 70, muted = false, onError = () => {}, pa
   return {
     ready,
     has: n => !!set[n],
+    // 再加一包音效（節日活動用）。格式同 blows/，名字不可以重複
+    more: base => Promise.all([ready, pack({ base })]).then(([, s]) => (set = { ...s, ...set })),
     // 配樂的播放器（stage-music.mjs）做好之後接上來
     attach(m) {
       music = m;

@@ -15,22 +15,23 @@ import { createGlassLines } from '../../ui/glass-lines.mjs';
 import { clamp, cos, ease, exp, hypot, max, min, mix, sin, smooth } from '../../core/math.mjs';
 
 const u = value => ({ value }),
-  // 裂到哪裡：[第幾秒, 裂到離中心多遠]。從中心一段一段往外跳，每一段都停住讓人看清楚（層主 2026-12-25：原本 0.64 秒就破掉，太快）
+  // 裂到哪裡：[第幾秒, 裂到離中心多遠]。從中心一段一段往外跳，每一段都停住讓人看清楚，越來越急。
+  // 層主 2026-12-25 調過兩次：0.64 秒就破掉太快，1.3 秒又慢了一點，現在 0.9 秒
   STEPS = [
-    [0.05, 0.17],
-    [0.34, 0.36],
-    [0.62, 0.62],
-    [0.88, 0.98],
-    [1.1, 1.6],
+    [0.04, 0.17],
+    [0.24, 0.36],
+    [0.43, 0.62],
+    [0.6, 0.98],
+    [0.75, 1.6],
   ],
-  // 破也是由中心往外：離中心多遠以內的，在破開之後第幾秒掉下來
+  // 破也是由中心往外：離中心多遠以內的，在破開之後第幾秒掉下來。音效 shatter 裡的三波照這個時間做，要一起改
   RINGS = [
     [0.3, 0],
-    [0.6, 0.2],
-    [9, 0.42],
+    [0.6, 0.14],
+    [9, 0.29],
   ],
-  // 一塊碎片飛多久
-  FLY = 0.78,
+  // 一塊碎片飛多久。只影響快慢，飛的路線一樣
+  FLY = 0.56,
   // 光從左上方來（螢幕座標，y 往下）：朝這個方向的邊會亮
   LIGHT = [0.5, 0.866],
   // 裂縫最粗與最細，單位是螢幕上的點
@@ -38,7 +39,7 @@ const u = value => ({ value }),
   THIN = 0.5;
 
 // 第幾秒開始破
-export const BURST = 1.3;
+export const BURST = 0.9;
 
 export function createPane({ root, flash }) {
   const lines = createGlassLines(),
@@ -160,21 +161,24 @@ export function createPane({ root, flash }) {
       H = lines.height;
     for (const b of bits) {
       const [r0, r1, r2, r3] = b.r,
-        s = max(0, T - RINGS[b.ring][1] - r3 * 0.07),
+        // 掉下來幾秒了；s 是飛到哪裡，0 到 1
+        age = max(0, T - RINGS[b.ring][1] - r3 * 0.05),
+        s = age / FLY,
         lean = (r1 - 0.5) * 0.05 * b.loose,
-        ax = (r0 - 0.5) * 13 * s,
-        ay = (r2 - 0.5) * 13 * s,
+        ax = (r0 - 0.5) * 10 * s,
+        ay = (r2 - 0.5) * 10 * s,
         cx = ox + (b.cx - 0.5) * side,
         cy = oy - (b.cy - 0.5) * side,
         wx = b.cx - 0.5 + (r1 - 0.5) * 0.1,
         wy = 0.5 - b.cy + (r2 - 0.5) * 0.1,
-        way = ((0.34 + 0.95 * r1) * s * (1.2 - b.far * 0.3)) / (hypot(wx, wy) || 1),
+        way = ((0.27 + 0.74 * r1) * s * (1.2 - b.far * 0.3)) / (hypot(wx, wy) || 1),
         X = cx + (r0 - 0.5) * 0.014 * b.loose + wx * way,
-        Y = cy + (r2 - 0.5) * 0.014 * b.loose + wy * way - 1.15 * s * s,
-        Z = (0.35 + 1.5 * r3) * s * max(0.3, 1 - b.far * 0.4);
-      b.left = 1 - smooth((s - FLY * 0.45) / (FLY * 0.55));
+        Y = cy + (r2 - 0.5) * 0.014 * b.loose + wy * way - 0.7 * s * s,
+        Z = (0.27 + 1.17 * r3) * s * max(0.3, 1 - b.far * 0.4);
+      b.left = 1 - smooth((s - 0.45) / 0.55);
       // 破開的那一格全部閃一下，之後各自轉到正對光的時候才閃。一起亮的話，整個畫面會泛灰
-      const glint = s <= 0 ? 0 : 0.3 * exp(-s * 45) + 0.6 * max(0, cos(ax + (r1 - 0.5) * 2.4) * cos(ay + (r3 - 0.5) * 2.4)) ** 40;
+      const glint =
+        s <= 0 ? 0 : 0.3 * exp(-age * 45) + 0.6 * max(0, cos(ax + (r1 - 0.5) * 2.4) * cos(ay + (r3 - 0.5) * 2.4)) ** 40;
       for (let i = 0; i < b.pts.length; i++) {
         const lx = (b.pts[i][0] - b.cx) * side,
           ly = (b.cy - b.pts[i][1]) * side,

@@ -680,6 +680,7 @@ export function buildCastle({ env, dawn = false }) {
   return {
     scene,
     area,
+    mats,
     houses: taken.length,
     plan,
     kindle: v => {

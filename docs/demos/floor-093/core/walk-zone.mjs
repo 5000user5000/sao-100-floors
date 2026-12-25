@@ -338,7 +338,8 @@ export function createWalkZone(ctx, def) {
     E.z = mix(S.cz + cx * 6.9, S.fz + cos(S.cf) * cr, T);
     stage.eye(E, p, T, S.cy);
     camera.position.set(E.x + sin(S.clock * 71) * sh, E.y + sin(S.clock * 83) * sh, E.z);
-    aim.set(mix(S.cx - sx * 5, S.fx, T), S.cy + mix(1.9, 1.3, T), mix(S.cz - cx * 5, S.fz, T));
+    // S.gaze：站著看天上的東西時，鏡頭往上抬幾成（season/xmas.mjs）
+    aim.set(mix(S.cx - sx * 5, S.fx, T), S.cy + mix(1.9, 1.3, T) + (S.gaze ?? 0) * 2.6, mix(S.cz - cx * 5, S.fz, T));
     if (S.act?.view) {
       const a = S.act,
         k = smooth(min(a.t / 0.9, (a.dur - a.t) / 0.8));
@@ -384,7 +385,7 @@ export function createWalkZone(ctx, def) {
     clash.update(real);
     const py = height(p.x, p.z),
       dim0 = 1 - 0.55 * (stage.dark?.(p) ?? 0);
-    hemi.intensity = 2.1 * dim0;
+    hemi.intensity = 2.1 * dim0 * (stage.flare ?? 1);
     key.intensity = 2.2 * dim0;
     key.position.set(p.x + 6, py + 14, p.z + 9);
     key.target.position.set(p.x, py, p.z);

@@ -14,7 +14,7 @@ import { PI, cos, ease, hypot, max, min, mix, sin, smooth } from '../core/math.m
 
 const V = () => new THREE.Vector3();
 // 落地之後，鏡頭還要留幾秒
-const STAY = { endgame: 0.25, reverie: 0.35, sakura: BURST + 0.75, demise: 1.5 };
+const STAY = { endgame: 0.25, reverie: 0.35, sakura: BURST + 0.55, demise: 1.5 };
 
 export function createArtShot({ game, S, camera, calm = () => false }) {
   const eye = V(),

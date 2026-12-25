@@ -33,6 +33,7 @@ import { createTitle } from './ui/title.mjs';
 import { createAtlas } from './ui/atlas.mjs';
 import { createJourney } from './core/journey.mjs';
 import { STOPS, skips } from './scene/floor-plan.mjs';
+import { xmasOn } from './season/day.mjs';
 
 const $ = s => document.querySelector(s),
   sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -48,6 +49,7 @@ export async function main({ touch = null, login = { on: false, done: Promise.re
       document.title = t('page.title');
     };
   relabel();
+  $('.tl-xmas').hidden = !xmasOn(Date.now(), location.search);
 
   /* ---------- 畫面 ---------- */
   // 上游 #305：減少動態效果管全畫面，選單動畫也要停。只寫玩家自己的選擇，系統設定由共用模組自己讀
@@ -525,6 +527,10 @@ export async function main({ touch = null, login = { on: false, done: Promise.re
       e.preventDefault();
       return vows.show();
     }
+    if (e.code === 'KeyF' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey && zone.xmas?.near) {
+      e.preventDefault();
+      return zone.xmas.again();
+    }
     if (zone === cueItems() && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey && (e.code === 'KeyE' || e.code === 'KeyF')) {
       e.preventDefault();
       return zone.input.press(e.code === 'KeyE' ? 'potion' : 'crystal');
@@ -718,6 +724,11 @@ export async function main({ touch = null, login = { on: false, done: Promise.re
     get atVow() {
       return !!zone?.vow?.near && !busy;
     },
+    // 站在廣場的聖誕樹旁邊，可以再放一次煙火
+    get atTree() {
+      return !!zone?.xmas?.near && !busy;
+    },
+    fete: () => zone?.xmas?.again(),
     get lang() {
       return i18n.lang;
     },

@@ -79,6 +79,8 @@ export async function mountPhone() {
         press: () => api.zone.input.north?.(),
       },
       { cls: 'swear', text: '立誓', wide: [330, 58, 66], tall: [48, 288, 66], show: () => !!api?.atVow, press: () => api.vow() },
+      // 聖誕點燈：走到廣場的樹旁邊才出現（season/xmas.mjs）
+      { cls: 'fete', text: '煙火', wide: [330, 58, 66], tall: [48, 288, 66], show: () => !!api?.atTree, press: () => api.fete() },
       // 有人花眠或被纏住、樹根斬得斷時才出現：按一下就自己跑過去砍到他醒（層主 2026-12-24）
       {
         cls: 'aid', text: '救人', wide: [306, 134, 78], tall: [54, 136, 80],
