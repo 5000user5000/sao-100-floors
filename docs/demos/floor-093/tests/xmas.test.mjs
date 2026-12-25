@@ -1,7 +1,7 @@
 // 聖誕點燈（season/）：哪幾天開、雪橇飛的路線、禮物落在哪裡、煙火一秒閃幾次
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { midi } from '../audio/compose.mjs';
 import { xmasOn } from '../season/day.mjs';
 import { bar, FALL, FLIGHT, flightAt, giftAt, GIFTS, programme, SHOW, SONG, TREE } from '../season/show.mjs';
@@ -129,6 +129,29 @@ test('煙火任何一秒內不超過三次閃光，最後一朵最大', () => {
   // 第 44 小節的第一拍：旋律最高的那個音（carol.json）
   assert.ok(Math.abs(SHOW.fire + list.at(-1).t - bar(44)) < 0.01);
   assert.ok(SHOW.fire + list.at(-1).t < SHOW.end - 3);
+});
+test('聖誕的音效：叫得到的都在包裡、沒有多餘的、不和打鬥的撞名、手機上聽得到', () => {
+  const pack = f => JSON.parse(readFileSync(new URL(f, import.meta.url), 'utf8')).sounds,
+    S = pack('../season/sounds/index.json'),
+    used = new Set(
+      readdirSync(new URL('../season/', import.meta.url))
+        .filter(f => f.endsWith('.mjs'))
+        .flatMap(f => [...readFileSync(new URL('../season/' + f, import.meta.url), 'utf8').matchAll(/sfx\(([^,)]*)/g)])
+        .flatMap(m => [...m[1].matchAll(/'([a-z]+)'/g)].map(q => q[1])),
+    );
+  assert.deepEqual([...used].sort(), Object.keys(S).sort());
+  // 同名時遊戲會放打鬥的那一個：煙火的 burst 就這樣放錯過（2026-12-25）
+  const fight = pack('../audio/blows/index.json');
+  assert.deepEqual(
+    Object.keys(S).filter(k => fight[k]),
+    [],
+  );
+  for (const [k, s] of Object.entries(S)) assert.ok(s.db > -27 && s.db < -7, `${k} ${s.db}`);
+  // 一直重複的有好幾個版本，聽起來才不像同一個
+  for (const k of ['bells', 'glide', 'toss', 'gift', 'rise', 'firework', 'crackle', 'tinkle'])
+    assert.ok(S[k].takes.length >= 3, k);
+  // 咻聲在綻開之前收掉；毛筆字的聲音不比字幕長太多
+  assert.ok(S.rise.takes.every(([, len]) => len < 1.7) && S.ink.takes[0][1] < SHOW.title + 0.6);
 });
 test('〈平安夜〉的樂譜和時間表對得上，寫明是公版旋律', () => {
   const s = JSON.parse(readFileSync(new URL('../season/sounds/carol.json', import.meta.url), 'utf8'));

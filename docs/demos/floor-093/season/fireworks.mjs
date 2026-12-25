@@ -36,11 +36,11 @@ export async function createFireworks({ THREE, sky, scene, wide = false }) {
     made = F.createFireworks(THREE, sky, { plan: () => shells, nights: [night] }),
     { at: zero } = C.fireworksNear(C.jstToMs(YEAR, 12, 25), [night]),
     parent = sky.lateGroup ?? scene,
-    // 綻開時照亮地面：每一發的時間、顏色與大小。寫的字也算，亮一點點
+    // 綻開時照亮地面：每一發的時間、顏色與大小。寫的字也算，亮一點點。聲音也照這份排（word：從這一發開始寫字）
     flashes = [
       ...shells.map(f => ({ t: f.burst, c: f.colA, k: f.radius / 11, az: f.az, big: f.radius > 16 })),
-      ...(night.words().length ? wordsOf(YEAR, night).slice(0, WORDS.length) : []).map(w => ({
-        t: w.burst, c: [2.3, 1.2, 0.32], k: 0.5, az: 0, big: false,
+      ...(night.words().length ? wordsOf(YEAR, night).slice(0, WORDS.length) : []).map((w, i) => ({
+        t: w.burst, c: [2.3, 1.2, 0.32], k: 0.5, az: 0, big: false, word: !i,
       })),
     ].sort((a, b) => a.t - b.t);
   made.mesh.visible = false;

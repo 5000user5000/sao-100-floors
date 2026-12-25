@@ -116,7 +116,8 @@ export async function main({ touch = null, login = { on: false, done: Promise.re
     sound = createSound({
       volume: prefs.volume, muted: prefs.muted,
       onError: trouble('音訊'),
-      pack: () => quiet.then(() => loadPack()),
+      // 要載哪一包由 sound.more 指定，一定要轉交：漏了的話，聖誕那包會變成把打鬥的再載一次，全部沒聲音（2026-12-25）
+      pack: o => quiet.then(() => loadPack(o)),
     });
 
   /* ---------- 天空（S04）與音訊（S09） ---------- */

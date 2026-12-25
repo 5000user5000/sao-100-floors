@@ -5,14 +5,17 @@ import * as THREE from 'three';
 import { clamp, ease, hypot, min, PI, sin } from '../core/math.mjs';
 import { disposeTree } from '../core/dispose.mjs';
 import { createPrimer } from '../core/prime.mjs';
-import { SHOW, SONG, TREE } from './show.mjs';
+import { GIFTS, SHOW, SONG, TREE } from './show.mjs';
 import { createTree } from './tree.mjs';
 import { createSleigh } from './sleigh.mjs';
 import { createFireworks } from './fireworks.mjs';
 import { createSnow } from './snow.mjs';
 import { createNightTitle } from './title.mjs';
 
-const NEAR = [7.5, 9]; // 走到樹旁幾公尺出現「再放一次」、離開幾公尺收起
+const NEAR = [7.5, 9], // 走到樹旁幾公尺出現「再放一次」、離開幾公尺收起
+  LATE = 0.32, // 煙火很遠：光先到，聲音晚幾秒
+  CLIMB = 1.4, // 升空的咻聲多長，綻開前剛好收掉
+  APART = 1.1; // 兩聲咻至少隔幾秒，不會疊成一片
 // 一次遊玩只有第一次進城會自動點燈；之後進城，樹已經亮著
 let kindled = false;
 
@@ -83,7 +86,11 @@ export async function createXmas({ zone, root: place, stage, env, ctx, low }) {
     near = false,
     told = false,
     heard = 0,
+    risen = 0,
+    whistled = -9,
     bells = 0,
+    ring = 1.5,
+    rung = 0,
     lift = 0;
   tree.light(kindled ? 1 : 0);
   const cue = (from, to, at) => from < at && to >= at,
@@ -91,8 +98,12 @@ export async function createXmas({ zone, root: place, stage, env, ctx, low }) {
       // 燈已經亮著（再放一次）：不必再寫字、點燈，直接從音樂開始之前接著演
       opening = !tree.lit;
       clock = opening ? 0 : SONG.at - 0.5;
-      if (opening) title.show();
-      heard = 0;
+      if (opening) {
+        title.show();
+        sfx('ink', { gain: 0.95 });
+      } else sfx('star', { gain: 0.7 });
+      heard = risen = 0;
+      whistled = -9;
       kindled = true;
     };
   const api = {
@@ -151,20 +162,30 @@ export async function createXmas({ zone, root: place, stage, env, ctx, low }) {
           const far = hypot(at.x - camera.position.x, at.y - camera.position.y, at.z - camera.position.z);
           if (bells <= 0) {
             bells = 0.92;
-            sfx('bells', { gain: clamp(1.15 - far / 150, 0, 0.8), pan: panOf(at, camera) });
+            const pan = panOf(at, camera);
+            sfx('bells', { gain: clamp(1.15 - far / 150, 0, 0.8), pan });
+            // 滑過空中的風聲：飛到廣場上方才聽得到，從樹前面經過時最大聲
+            if (far < 84) sfx('glide', { gain: clamp(1.3 - far / 68), pan });
           }
+          for (const g of GIFTS)
+            if (cue(was - SHOW.sleigh, s, g.at)) sfx('toss', { gain: clamp(1.2 - far / 90), pan: panOf(at, camera) });
         }
-        if (landed) sfx('gift', { gain: 0.55 });
+        if (landed) sfx('gift', { gain: 0.8 });
         // 煙火：減少閃爍開著時不放
         const f = clock - SHOW.fire;
         if (fire && !calm && f > -3) {
           const k = fire.update(f, tint);
-          while (heard < fire.flashes.length && f >= fire.flashes[heard].t + 0.32) {
+          const side = x => 0.8 * sin((x.az * PI) / 180);
+          while (risen < fire.flashes.length && f >= fire.flashes[risen].t + LATE - CLIMB) {
+            const x = fire.flashes[risen++];
+            if (f - whistled < APART) continue;
+            whistled = f;
+            sfx('rise', { gain: 0.6 + 0.25 * x.k, pan: side(x) });
+          }
+          while (heard < fire.flashes.length && f >= fire.flashes[heard].t + LATE) {
             const x = fire.flashes[heard++];
-            sfx(x.big ? 'grand' : 'burst', {
-              gain: (x.big ? 0.95 : 0.34 + 0.3 * x.k) * (x.k < 0.55 ? 0.7 : 1),
-              pan: 0.8 * sin((x.az * PI) / 180),
-            });
+            if (x.word) sfx('spell', { gain: 0.9 });
+            sfx(x.big ? 'grand' : 'firework', { gain: (x.big ? 0.95 : 0.34 + 0.3 * x.k) * (x.k < 0.55 ? 0.7 : 1), pan: side(x) });
             if (heard % 3 === 0) sfx('crackle', { gain: 0.34 });
           }
           lift += (k - lift) * ease(18, dt);
@@ -197,6 +218,14 @@ export async function createXmas({ zone, root: place, stage, env, ctx, low }) {
       zone.S.gaze = now + (look - now) * ease(look ? 0.9 : 3, dt);
       const d = hypot(p.x - TREE.x, p.z - TREE.z);
       near = d < (near ? NEAR[1] : NEAR[0]);
+      // 樹本身：燈亮著、走近了才聽得到，晶石與花燈被風碰響。煙火在放的時候讓開
+      if (tree.lit && d < 13 && clock < SHOW.fire) {
+        ring -= dt;
+        if (ring <= 0) {
+          ring = 2.2 + 2.4 * ((rung++ * 0.618) % 1);
+          sfx('tinkle', { gain: clamp(1.25 - d / 13, 0.25), pan: panOf(TREE_TOP, camera) });
+        }
+      }
       if (near && !told && clock < 0 && on) {
         told = true;
         zone.say(t('xmas.tree'), t(ctx.touch ? 'xmas.againTouch' : 'xmas.again'), 4);
@@ -214,7 +243,8 @@ export async function createXmas({ zone, root: place, stage, env, ctx, low }) {
   if (kindled) tree.lit = true;
   return api;
 }
-const side = new THREE.Vector3();
+const TREE_TOP = new THREE.Vector3(TREE.x, 4, TREE.z),
+  side = new THREE.Vector3();
 function panOf(p, camera) {
   side.copy(p).project(camera);
   return clamp(side.z > 1 ? 0 : side.x * 0.7, -0.9, 0.9);
