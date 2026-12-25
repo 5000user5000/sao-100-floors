@@ -2178,6 +2178,13 @@ export class Floor015BossGame {
     this._faceBoss(p);
     this.audio.playSlash(kind !== 'light');
     if (move.name) this.hud.showCallout(this._say(move.name, move.en), WEAPONS[this.weaponKey].trailCss);
+    if (move.step >= 1.4) {
+      this.attackFx?.onFootworkDust({
+        x: p.x, y: p.y, z: p.z,
+        vx: Math.sin(p.yaw) * 4.5, vz: Math.cos(p.yaw) * 4.5,
+        style: 'step', waterLevel: this.waterLevel, onPlatform: p.onPlatform
+      });
+    }
     if (this.playerAvatar?.playMove) this.playerAvatar.playMove(move);
     else this.playerAvatar?.playAction?.(clipAt(move, 0)[0], { fadeIn: 0.06, duration: move.dur });
   }
@@ -2202,7 +2209,21 @@ export class Floor015BossGame {
     p.timer = 0.34;
     p.invuln = 0.38;
     this.audio.playSlash(false);
+    p.dodgeWay = way;
+    this.attackFx?.onFootworkDust({
+      x: p.x, y: p.y, z: p.z,
+      vx: p.dodgeX * 6.0, vz: p.dodgeZ * 6.0,
+      style: way === 'forward' ? 'roll' : 'step',
+      waterLevel: this.waterLevel, onPlatform: p.onPlatform
+    });
     const move = HERO_MOVES.dodge[way];
+    if (move.step >= 1.4) {
+      this.attackFx?.onFootworkDust({
+        x: p.x, y: p.y, z: p.z,
+        vx: Math.sin(p.yaw) * 4.5, vz: Math.cos(p.yaw) * 4.5,
+        style: 'step', waterLevel: this.waterLevel, onPlatform: p.onPlatform
+      });
+    }
     if (this.playerAvatar?.playMove) this.playerAvatar.playMove(move);
     else this.playerAvatar?.playAction?.(move.clip, { fadeIn: 0.06, duration: move.dur });
   }
@@ -2766,6 +2787,15 @@ export class Floor015BossGame {
         p.x += p.dodgeX * dodgeSpd * dt;
         p.z += p.dodgeZ * dodgeSpd * dt;
         this.playerRig.body.rotation.x = 0.55;
+        this._rollDustTimer = (this._rollDustTimer || 0) - dt;
+        if (p.dodgeWay === 'forward' && this._rollDustTimer <= 0) {
+          this._rollDustTimer = 0.065;
+          this.attackFx?.onFootworkDust({
+            x: p.x, y: p.y, z: p.z,
+            vx: p.dodgeX * dodgeSpd, vz: p.dodgeZ * dodgeSpd,
+            style: 'roll', waterLevel: this.waterLevel, onPlatform: p.onPlatform
+          });
+        }
       } else if (p.action === 'move') {
         this._stepMove(dt, spec);
       } else if (p.action === 'charge') {
@@ -2883,11 +2913,19 @@ export class Floor015BossGame {
 
     const strong = p.kind !== 'light';
     for (const hit of hitsBetween(m, from, k)) {
+      const hitIdx = m.hits.indexOf(hit);
       const last = hit === m.hits.at(-1);
       if (m.quake) {
         const x = p.x + Math.sin(p.yaw) * 1.5, z = p.z + Math.cos(p.yaw) * 1.5;
-        this._spawnShockwave(x, Math.max(p.y, this.waterLevel), z, spec.trailHex, last ? 5.2 : 3.2, 0);
-        this._spawnSparks(x, p.y + 0.2, z, 0xd9d2c2, last ? 26 : 12, 5.5);
+        const quakeScale = m.id === 'anchor_drop' ? ([0.72, 0.96, 1.48][hitIdx] || 1.0) : (last ? 1.25 : 0.85);
+        this.attackFx?.onHammerQuake({
+          x, y: p.y, z,
+          waterLevel: this.waterLevel,
+          onPlatform: p.onPlatform,
+          scale: quakeScale,
+          isFinal: last,
+          colorHex: spec.trailHex
+        });
         if (last) this.feel.emit('heavy');
       }
       const reach = spec.range + (this.boss.phase === 3 ? (strong ? 5.6 : 4.4) : (strong ? 3.2 : 2.6));

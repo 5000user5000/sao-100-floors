@@ -8,7 +8,8 @@ import {
   WEAPON_PROFILES,
   getBossMoveFx,
   activeWindowIndex,
-  computeBossHitPoint
+  computeBossHitPoint,
+  resolveGroundMedium
 } from './attack-fx-config.js';
 import { createAttackFxParticles } from './attack-fx-particles.js';
 
@@ -300,6 +301,123 @@ export function createBossAttackFx({ THREE: T, scene, camera, quality = 'balance
           speed: 6.2,
           size: 0.082
         });
+      }
+    },
+
+    /**
+     * F3: Hammer slam & heavy ground impact (replaces old flat yellow RingGeometry pancake).
+     * Automatically selects dry salt dust (0xd9d2c2), water splash+spray (0xbfe6f2), or platform dust+splinters.
+     * Anchor Drop's 3rd hit scales noticeably larger than hits 1 & 2 while keeping hero unobstructed.
+     */
+    onHammerQuake({
+      x, y, z,
+      waterLevel = 0.2,
+      onPlatform = false,
+      scale = 1.0,
+      isFinal = false,
+      colorHex = 0xf7c976
+    }) {
+      const groundY = onPlatform ? y : Math.max(y, waterLevel);
+      const med = resolveGroundMedium(groundY, waterLevel, onPlatform);
+      const s = Math.max(0.55, Math.min(1.65, scale));
+
+      // 1. Outward rolling ring of volumetric dust / sea-spray mist (center stays clear for Kirito!)
+      particles.spawnDustRing({
+        x, y: groundY, z,
+        colorHex: med.colorHex,
+        count: Math.round((isFinal ? 20 : 12) * s),
+        innerR: 0.65 * s,
+        speed: (med.isWater ? 5.6 : 4.4) * s,
+        size0: 0.58 * s,
+        size1: 1.72 * s,
+        life: med.isWater ? 0.72 : 0.84,
+        opacity: med.isWater ? 0.56 : 0.50,
+        lift: med.isWater ? 1.55 * s : 0.95 * s,
+        isWater: med.isWater
+      });
+
+      // 2. Upward flying debris chips (salt/rock/wood) or foaming water droplets
+      if (med.isWater) {
+        particles.spawnWaterDroplets({
+          x, y: groundY, z,
+          colorHex: med.colorHex,
+          count: Math.round((isFinal ? 30 : 16) * s),
+          speed: 6.2 * s,
+          radius: 0.75 * s
+        });
+      } else {
+        particles.spawnChips({
+          x, y: groundY + 0.12, z,
+          nx: 0, ny: 0.95, nz: 0,
+          colorHex: med.chipHex,
+          count: Math.round((isFinal ? 24 : 13) * s),
+          speed: 6.6 * s,
+          size: (med.kind === 'platform' ? 0.085 : 0.095) * Math.sqrt(s),
+          spread: 0.95
+        });
+        // Tight warm amber impact sparks at hammer contact point
+        particles.spawnDirectionalSparks({
+          x, y: groundY + 0.18, z,
+          dx: 0, dy: 0.85, dz: 0.15,
+          tx: 1, ty: 0, tz: 0,
+          colorHex,
+          count: isFinal ? 16 : 8,
+          speed: 7.5 * s,
+          spread: 1.15,
+          width: 0.034,
+          lenMul: 0.048,
+          lifeMin: 0.14,
+          lifeMax: 0.28
+        });
+      }
+
+      // 3. Procedural radial fracture cracks on ground (or concentric foaming splash ripples on water)
+      // Visual radius deliberately kept <= 3.6m so it never misleads beyond actual hit reach
+      const crackR = Math.min(3.6, (isFinal ? 2.55 : 1.75) * s);
+      particles.spawnGroundCrack({
+        x, y: groundY, z,
+        radius: crackR,
+        isWater: med.isWater,
+        colorHex: med.isWater ? med.colorHex : colorHex,
+        life: med.isWater ? 0.68 : (isFinal ? 1.08 : 0.82),
+        intensity: isFinal ? 1.0 : 0.82
+      });
+    },
+
+    /** F3: Subtle footstep kick dust / roll drag dust (automatically turns into water splash when flooded). */
+    onFootworkDust({ x, y, z, vx = 0, vz = 0, style = 'step', waterLevel = 0.2, onPlatform = false }) {
+      const groundY = onPlatform ? y : Math.max(y, waterLevel);
+      const med = resolveGroundMedium(groundY, waterLevel, onPlatform);
+      if (style === 'roll') {
+        particles.spawnDustPuff({
+          x, y: groundY, z,
+          vx: -vx * 0.18, vy: med.isWater ? 0.95 : 0.45, vz: -vz * 0.18,
+          colorHex: med.colorHex,
+          count: 2,
+          spread: 0.32,
+          size0: 0.34,
+          size1: 0.92,
+          life: 0.48,
+          opacity: med.isWater ? 0.46 : 0.36
+        });
+        if (med.isWater) {
+          particles.spawnWaterDroplets({ x, y: groundY, z, colorHex: med.colorHex, count: 4, speed: 3.4, radius: 0.28 });
+        }
+      } else {
+        particles.spawnDustPuff({
+          x, y: groundY, z,
+          vx: -vx * 0.22, vy: med.isWater ? 0.9 : 0.52, vz: -vz * 0.22,
+          colorHex: med.colorHex,
+          count: 3,
+          spread: 0.35,
+          size0: 0.32,
+          size1: 0.88,
+          life: 0.46,
+          opacity: med.isWater ? 0.48 : 0.38
+        });
+        if (med.isWater) {
+          particles.spawnWaterDroplets({ x, y: groundY, z, colorHex: med.colorHex, count: 6, speed: 3.8, radius: 0.25 });
+        }
       }
     },
 
