@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>第 5 層 菌母巢道迷宮與深巢競技場｜瀏覽器漫遊原型 v0.6｜SAO 100 Floors</title>
+<title>第 5 層 菌母巢道迷宮與深巢競技場｜瀏覽器漫遊原型 v0.8｜SAO 100 Floors</title>
 <meta name="description" content="SAO 100 Floors 第 5 層獨立迷宮頁：迷宮入口層回程傳送陣、7×16 孢子霧五色地標迷宮、菌膜門、菌母・米塞莉亞 Boss 房與後方龕室。">
 <link rel="stylesheet" href="./teleport-fx.css?v=1">
 <script>
@@ -44,6 +44,21 @@
     display: block; touch-action: none; cursor: grab;
   }
   canvas#world:active { cursor: grabbing; }
+  #center-reticle {
+    position: fixed;
+    left: 50%;
+    top: 50%;
+    width: 7px;
+    height: 7px;
+    transform: translate(-50%, -50%) rotate(45deg);
+    border: 1px solid rgba(154, 240, 232, 0.62);
+    background: rgba(92, 232, 207, 0.16);
+    box-shadow: 0 0 0 1px rgba(8, 18, 22, 0.32), 0 0 6px rgba(92, 232, 207, 0.28);
+    opacity: 0.44;
+    pointer-events: none;
+    user-select: none;
+    z-index: 6;
+  }
   .panel {
     position: fixed; background: var(--panel); border: 1px solid var(--line);
     backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
@@ -52,7 +67,7 @@
   #hud {
     left: max(12px, env(safe-area-inset-left));
     top: max(12px, env(safe-area-inset-top));
-    padding: 10px 14px; min-width: 228px; font-size: 13px; line-height: 1.55;
+    padding: 10px 14px; min-width: 228px; max-width: 296px; font-size: 13px; line-height: 1.55;
     pointer-events: none; z-index: 16;
   }
   #hud .hud-head {
@@ -92,19 +107,193 @@
     text-align: right; color: var(--lime); word-break: keep-all; overflow-wrap: anywhere;
   }
   #hud-inv-summary.empty { color: var(--dim); }
+  #hud .hud-summary {
+    margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line);
+    display: flex; flex-direction: column; gap: 3px;
+  }
+  #hud .hud-summary-row { align-items: flex-start; gap: 10px; }
+  #hud .hud-ops-row { display: none; }
+  #hud-goal-summary,
+  #hud-ops-summary {
+    text-align: right; word-break: keep-all; overflow-wrap: anywhere; line-height: 1.4;
+  }
+  #hud-goal-summary { color: #9df4e8; }
+  #hud-ops-summary { color: var(--dim); }
   .lbl-short { display: none; }
+
+  /* ─── Portrait (<=680px) First-Visit Guide Card (SAO Chamfered Ice-Cyan) ─── */
+  #portrait-guide-card {
+    display: none;
+    position: fixed;
+    left: 50%;
+    top: calc(var(--safe-top) + 92px);
+    transform: translateX(-50%);
+    width: min(344px, calc(100vw - var(--safe-left) - var(--safe-right)));
+    max-height: calc(100dvh - var(--safe-top) - var(--safe-bottom) - 210px);
+    padding: 1.5px;
+    background: linear-gradient(135deg, rgba(128, 240, 232, 0.84), rgba(66, 156, 188, 0.36) 52%, rgba(128, 240, 232, 0.74));
+    clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
+    filter: drop-shadow(0 12px 26px rgba(0, 0, 0, 0.54));
+    z-index: 17;
+  }
+  #portrait-guide-card[hidden] { display: none !important; }
+  .portrait-guide-surface {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: calc(100dvh - var(--safe-top) - var(--safe-bottom) - 213px);
+    overflow-y: auto;
+    padding: 10px 12px 11px;
+    background: linear-gradient(180deg, rgba(13, 27, 37, 0.91) 0%, rgba(8, 17, 25, 0.94) 100%);
+    clip-path: polygon(13px 0, 100% 0, 100% calc(100% - 13px), calc(100% - 13px) 100%, 0 100%, 0 13px);
+  }
+  .portrait-guide-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid rgba(92, 232, 207, 0.28);
+  }
+  .portrait-guide-title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+  }
+  .portrait-guide-diamond {
+    width: 8px;
+    height: 8px;
+    flex: 0 0 auto;
+    border: 1.5px solid #6ef0df;
+    background: rgba(92, 232, 207, 0.28);
+    transform: rotate(45deg);
+    box-shadow: 0 0 8px rgba(92, 232, 207, 0.65);
+  }
+  .portrait-guide-title {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    color: #eefbf9;
+    white-space: nowrap;
+  }
+  #portrait-guide-close {
+    position: relative;
+    flex: 0 0 auto;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 1px solid rgba(118, 228, 222, 0.45);
+    background: rgba(14, 32, 44, 0.85);
+    color: rgba(220, 238, 238, 0.88);
+    font: inherit;
+    font-size: 13px;
+    line-height: 1;
+    cursor: pointer;
+    clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
+  }
+  #portrait-guide-close::after {
+    content: "";
+    position: absolute;
+    inset: -7px;
+  }
+  #portrait-guide-close:hover,
+  #portrait-guide-close:focus-visible {
+    outline: none;
+    border-color: var(--teal);
+    background: rgba(92, 232, 207, 0.18);
+    color: #ffffff;
+  }
+  .portrait-guide-ops {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px;
+  }
+  .portrait-guide-op {
+    display: flex;
+    align-items: baseline;
+    gap: 5px;
+    padding: 5px 7px;
+    background: rgba(18, 36, 48, 0.62);
+    border-left: 2px solid rgba(92, 232, 207, 0.62);
+    font-size: 11.5px;
+    line-height: 1.35;
+  }
+  .portrait-guide-op-k {
+    flex: 0 0 auto;
+    font-weight: 600;
+    color: #88f0e2;
+  }
+  .portrait-guide-op-v {
+    color: rgba(228, 240, 240, 0.90);
+    min-width: 0;
+  }
+  .portrait-guide-goal-box {
+    padding: 6px 9px;
+    border-left: 2.5px solid #5ce8cf;
+    background: linear-gradient(90deg, rgba(92, 232, 207, 0.14), rgba(18, 38, 50, 0.42));
+  }
+  .portrait-guide-goal-label {
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    color: #7ee8db;
+    margin-bottom: 2px;
+  }
+  #portrait-guide-goal {
+    font-size: 12px;
+    line-height: 1.45;
+    color: #f2fbfa;
+  }
+  .portrait-guide-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .portrait-guide-note {
+    font-size: 10.5px;
+    line-height: 1.35;
+    color: rgba(190, 218, 220, 0.78);
+  }
+  #portrait-guide-ok {
+    flex: 0 0 auto;
+    min-height: 32px;
+    padding: 5px 13px;
+    border: 1px solid rgba(92, 232, 207, 0.72);
+    background: linear-gradient(90deg, rgba(92, 232, 207, 0.22), rgba(24, 62, 74, 0.78));
+    color: #effffc;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    cursor: pointer;
+    clip-path: polygon(7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%, 0 7px);
+  }
+  #portrait-guide-ok:hover,
+  #portrait-guide-ok:focus-visible {
+    outline: none;
+    border-color: #a6f7ea;
+    background: linear-gradient(90deg, rgba(92, 232, 207, 0.34), rgba(32, 82, 94, 0.88));
+    color: #ffffff;
+  }
 
   #boss-interact-btn,
   #teleport-interact-btn,
   #maze-interact-btn {
     left: 50%; transform: translateX(-50%);
-    bottom: max(76px, calc(env(safe-area-inset-bottom, 0px) + 76px));
+    bottom: max(98px, calc(env(safe-area-inset-bottom, 0px) + 98px));
     padding: 9px 18px; min-height: 40px;
     font: inherit; font-size: 13px; font-weight: 500; color: var(--ink);
     border-color: rgba(92, 232, 207, 0.55);
     display: inline-flex; align-items: center; gap: 8px;
     cursor: pointer; z-index: 22;
-    transition: border-color 0.2s, background 0.2s, transform 0.15s;
+    transition: border-color 0.2s, background 0.2s, transform 0.15s, bottom 0.3s ease;
+  }
+  body.audio-activated #boss-interact-btn,
+  body.audio-activated #teleport-interact-btn,
+  body.audio-activated #maze-interact-btn {
+    bottom: max(50px, calc(env(safe-area-inset-bottom, 0px) + 50px));
   }
   #boss-interact-btn[hidden],
   #teleport-interact-btn[hidden],
@@ -217,9 +406,10 @@
 
   #audio-banner {
     left: 50%; transform: translateX(-50%);
-    bottom: max(18px, env(safe-area-inset-bottom));
+    bottom: max(46px, calc(env(safe-area-inset-bottom, 0px) + 46px));
     padding: 9px 16px; font-size: 13px; color: var(--ink); display: flex; align-items: center; gap: 10px;
     border-color: rgba(92, 232, 207, 0.45); cursor: pointer; z-index: 20;
+    white-space: nowrap;
     transition: opacity 0.35s, transform 0.35s;
   }
   #audio-banner:hover { border-color: var(--teal); }
@@ -247,7 +437,7 @@
     left: max(12px, env(safe-area-inset-left));
     bottom: max(14px, env(safe-area-inset-bottom));
     padding: 8px 12px; font-size: 12px; color: var(--dim);
-    max-width: 315px; line-height: 1.5;
+    max-width: clamp(160px, calc(50vw - 175px), 315px); line-height: 1.5;
   }
   #credit {
     right: max(12px, env(safe-area-inset-right));
@@ -282,8 +472,12 @@
       line-height: 1.4;
     }
     #hud.expanded {
-      max-width: min(244px, calc(100vw - var(--safe-left) - var(--safe-right)));
+      max-width: min(260px, calc(100vw - var(--safe-left) - var(--safe-right)));
+      z-index: 24;
     }
+    #hud .hud-summary { margin-top: 4px; padding-top: 4px; }
+    #hud .hud-ops-row { display: flex; }
+    #portrait-guide-card:not([hidden]) { display: block; }
     body.boss-hud-visible #hud,
     body.boss-hud-visible #hud.expanded {
       max-width: min(198px, 50vw);
@@ -384,14 +578,803 @@
       bottom: calc(var(--safe-bottom) + 94px);
     }
   }
+
+  /* ─── SAO Main Menu Button, Chamfered Polygonal Menu & Opening Sequence ─── */
+  #sao-menu-btn {
+    position: fixed;
+    right: max(12px, env(safe-area-inset-right));
+    top: max(50px, calc(env(safe-area-inset-top, 0px) + 50px));
+    z-index: 20;
+    padding: 1.5px;
+    border: 0;
+    background: linear-gradient(135deg, rgba(128, 240, 232, 0.78), rgba(76, 178, 206, 0.36) 55%, rgba(128, 240, 232, 0.72));
+    clip-path: polygon(11px 0, 100% 0, 100% calc(100% - 11px), calc(100% - 11px) 100%, 0 100%, 0 11px);
+    cursor: pointer;
+    font: inherit;
+    color: var(--ink);
+    min-width: 102px;
+    min-height: 42px;
+    filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.42));
+    transition: transform 0.16s ease, filter 0.18s ease, background 0.18s ease;
+  }
+  #sao-menu-btn .sao-btn-inner {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 39px;
+    padding: 7px 14px;
+    background: linear-gradient(180deg, rgba(14, 28, 38, 0.88), rgba(8, 17, 25, 0.90));
+    clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+    font-size: 13.5px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    color: #eef8f7;
+    white-space: nowrap;
+  }
+  #sao-menu-btn .sao-btn-diamond {
+    width: 9px;
+    height: 9px;
+    flex: 0 0 auto;
+    border: 1.5px solid #6ef0df;
+    background: rgba(92, 232, 207, 0.28);
+    transform: rotate(45deg);
+    box-shadow: 0 0 8px rgba(92, 232, 207, 0.65);
+    transition: border-color 0.18s, background 0.18s, box-shadow 0.18s;
+  }
+  #sao-menu-btn:hover,
+  #sao-menu-btn:focus-visible {
+    outline: none;
+    background: linear-gradient(135deg, rgba(242, 198, 118, 0.92), rgba(92, 232, 207, 0.68));
+    transform: translateY(-1px);
+  }
+  #sao-menu-btn.active {
+    background: linear-gradient(135deg, rgba(244, 196, 104, 0.95), rgba(226, 168, 78, 0.62));
+  }
+  #sao-menu-btn.active .sao-btn-diamond {
+    border-color: #ffe2a4;
+    background: #f0b856;
+    box-shadow: 0 0 10px rgba(240, 184, 86, 0.85);
+  }
+
+  #sao-menu-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 45;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+    background: rgba(5, 11, 18, 0.50);
+    backdrop-filter: blur(3px);
+    -webkit-backdrop-filter: blur(3px);
+  }
+  #sao-menu-modal[hidden] { display: none; }
+  #sao-menu-modal.open {
+    animation: saoMenuBackdropIn 0.19s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  #sao-menu-modal.closing {
+    animation: saoMenuBackdropOut 0.17s ease-in forwards;
+    pointer-events: none;
+  }
+  @keyframes saoMenuBackdropIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes saoMenuBackdropOut {
+    from { opacity: 1; }
+    to { opacity: 0; }
+  }
+  @keyframes saoMenuShellIn {
+    from { opacity: 0; transform: scale(0.96) translateY(8px); }
+    to { opacity: 1; transform: scale(1) translateY(0); }
+  }
+  @keyframes saoMenuShellOut {
+    from { opacity: 1; transform: scale(1) translateY(0); }
+    to { opacity: 0; transform: scale(0.97) translateY(6px); }
+  }
+
+  #sao-menu-shell {
+    width: min(636px, calc(100vw - 20px));
+    max-height: calc(100dvh - var(--safe-top) - var(--safe-bottom) - 16px);
+    display: flex;
+    flex-direction: column;
+    padding: 1.5px;
+    background: linear-gradient(140deg, rgba(132, 242, 234, 0.78), rgba(66, 152, 188, 0.34) 48%, rgba(132, 242, 234, 0.66));
+    clip-path: polygon(18px 0, 100% 0, 100% calc(100% - 18px), calc(100% - 18px) 100%, 0 100%, 0 18px);
+    filter: drop-shadow(0 18px 40px rgba(0, 0, 0, 0.62));
+  }
+  #sao-menu-modal.open #sao-menu-shell {
+    animation: saoMenuShellIn 0.21s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  #sao-menu-modal.closing #sao-menu-shell {
+    animation: saoMenuShellOut 0.17s ease-in forwards;
+  }
+  .sao-menu-surface {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    max-height: calc(100dvh - var(--safe-top) - var(--safe-bottom) - 15px);
+    background:
+      linear-gradient(180deg, rgba(14, 28, 38, 0.90) 0%, rgba(8, 16, 24, 0.92) 100%);
+    clip-path: polygon(17px 0, 100% 0, 100% calc(100% - 17px), calc(100% - 17px) 100%, 0 100%, 0 17px);
+    overflow: hidden;
+  }
+
+  .sao-menu-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 14px 10px 18px;
+    border-bottom: 1px solid rgba(110, 224, 220, 0.26);
+    background: linear-gradient(90deg, rgba(92, 232, 207, 0.12), rgba(20, 44, 60, 0.18) 65%, transparent);
+    flex: 0 0 auto;
+  }
+  .sao-header-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+  .sao-header-emblem {
+    width: 12px;
+    height: 12px;
+    flex: 0 0 auto;
+    border: 1.5px solid #6ef0df;
+    background: rgba(92, 232, 207, 0.24);
+    transform: rotate(45deg);
+    box-shadow: 0 0 10px rgba(92, 232, 207, 0.55);
+  }
+  .sao-header-copy {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .sao-header-title {
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    color: #f2fbfa;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .sao-header-sub {
+    font-size: 13px;
+    letter-spacing: 0.08em;
+    color: rgba(142, 226, 222, 0.82);
+  }
+
+  #sao-menu-close {
+    flex: 0 0 auto;
+    width: 44px;
+    height: 44px;
+    padding: 1.5px;
+    border: 0;
+    background: linear-gradient(135deg, rgba(128, 236, 230, 0.64), rgba(68, 158, 186, 0.34));
+    color: #dceeed;
+    font: inherit;
+    font-size: 16px;
+    line-height: 1;
+    cursor: pointer;
+    clip-path: polygon(9px 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%, 0 9px);
+    transition: background 0.16s, color 0.16s;
+  }
+  #sao-menu-close .sao-close-inner {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    background: rgba(14, 30, 42, 0.88);
+    clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+    transition: background 0.16s, color 0.16s;
+  }
+  #sao-menu-close:hover,
+  #sao-menu-close:focus-visible {
+    outline: none;
+    background: linear-gradient(135deg, rgba(244, 198, 108, 0.95), rgba(226, 168, 78, 0.65));
+  }
+  #sao-menu-close:hover .sao-close-inner,
+  #sao-menu-close:focus-visible .sao-close-inner {
+    background: rgba(42, 34, 22, 0.90);
+    color: #fff2d4;
+  }
+
+  .sao-menu-grid {
+    display: flex;
+    flex-direction: row;
+    align-items: stretch;
+    gap: 12px;
+    padding: 12px 14px 14px;
+    min-height: 0;
+    flex: 1 1 auto;
+    overflow: hidden;
+  }
+
+  .sao-menu-nav {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    flex: 0 0 206px;
+  }
+  .sao-menu-tab {
+    position: relative;
+    display: block;
+    width: 100%;
+    min-height: 46px;
+    padding: 1.5px;
+    border: 0;
+    background: linear-gradient(120deg, rgba(118, 224, 220, 0.40), rgba(64, 146, 174, 0.18));
+    clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+    cursor: pointer;
+    font: inherit;
+    text-align: left;
+    transition: background 0.16s ease, transform 0.14s ease;
+  }
+  .sao-menu-tab-inner {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 43px;
+    padding: 8px 12px;
+    background: rgba(14, 26, 36, 0.86);
+    clip-path: polygon(9px 0, 100% 0, 100% calc(100% - 9px), calc(100% - 9px) 100%, 0 100%, 0 9px);
+    color: rgba(226, 238, 238, 0.86);
+    transition: background 0.16s ease, color 0.16s ease;
+  }
+  .sao-tab-ico {
+    width: 26px;
+    height: 26px;
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid rgba(118, 226, 220, 0.42);
+    background: rgba(92, 232, 207, 0.08);
+    clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
+    color: #7ee8dd;
+  }
+  .sao-tab-ico svg {
+    width: 15px;
+    height: 15px;
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .sao-tab-label {
+    flex: 1 1 auto;
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    white-space: nowrap;
+  }
+  .sao-tab-badge {
+    flex: 0 0 auto;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    color: rgba(162, 224, 220, 0.86);
+  }
+  .sao-tab-marker {
+    width: 7px;
+    height: 7px;
+    flex: 0 0 auto;
+    border: 1px solid rgba(124, 228, 220, 0.48);
+    transform: rotate(45deg);
+    transition: background 0.08s, border-color 0.08s, box-shadow 0.08s;
+  }
+  .sao-menu-tab:hover .sao-menu-tab-inner,
+  .sao-menu-tab:focus-visible .sao-menu-tab-inner {
+    background: rgba(24, 48, 62, 0.90);
+    color: #ffffff;
+  }
+  .sao-menu-tab:focus-visible { outline: none; }
+  .sao-menu-tab.active {
+    background: linear-gradient(120deg, rgba(244, 198, 108, 0.96), rgba(108, 232, 220, 0.72));
+  }
+  .sao-menu-tab.active .sao-menu-tab-inner {
+    background: linear-gradient(90deg, rgba(240, 184, 86, 0.24), rgba(18, 42, 54, 0.92) 72%);
+    color: #ffffff;
+  }
+  .sao-menu-tab.active .sao-tab-ico {
+    border-color: rgba(246, 206, 126, 0.82);
+    background: rgba(240, 184, 86, 0.22);
+    color: #ffe2a0;
+  }
+  .sao-menu-tab.active .sao-tab-badge { color: #ffe4a8; }
+  .sao-menu-tab.active .sao-tab-marker {
+    border-color: #ffe6ae;
+    background: #f2be5c;
+    box-shadow: 0 0 8px rgba(242, 190, 92, 0.85);
+  }
+
+  .sao-menu-connector {
+    flex: 0 0 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+  .sao-conn-line {
+    width: 1px;
+    flex: 1 1 auto;
+    background: linear-gradient(180deg, transparent, rgba(114, 232, 224, 0.45), transparent);
+  }
+  .sao-conn-node {
+    width: 8px;
+    height: 8px;
+    flex: 0 0 auto;
+    border: 1.5px solid #f0be6a;
+    background: rgba(240, 190, 106, 0.30);
+    transform: rotate(45deg);
+    box-shadow: 0 0 8px rgba(240, 190, 106, 0.65);
+  }
+
+  .sao-detail-frame {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    padding: 1px;
+    background: linear-gradient(160deg, rgba(124, 236, 228, 0.56), rgba(66, 150, 180, 0.22));
+    clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px);
+  }
+  .sao-detail-surface {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    background: rgba(10, 21, 30, 0.88);
+    clip-path: polygon(11px 0, 100% 0, 100% calc(100% - 11px), calc(100% - 11px) 100%, 0 100%, 0 11px);
+    overflow: hidden;
+  }
+  .sao-detail-head {
+    padding: 10px 14px 8px;
+    border-bottom: 1px solid rgba(114, 226, 220, 0.22);
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    flex: 0 0 auto;
+  }
+  #sao-detail-title {
+    font-size: 15px;
+    font-weight: 600;
+    color: #f4fbfa;
+    letter-spacing: 0.06em;
+  }
+  #sao-detail-code {
+    font-size: 13px;
+    color: rgba(142, 222, 218, 0.78);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  #sao-detail-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 12px 14px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    font-size: 13.5px;
+    line-height: 1.5;
+  }
+
+  .sao-stat-hero {
+    padding: 10px 12px;
+    border-left: 2.5px solid #5ce8cf;
+    background: linear-gradient(90deg, rgba(92, 232, 207, 0.12), rgba(20, 40, 52, 0.24));
+  }
+  .sao-stat-hero-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 4px;
+  }
+  .sao-stat-zone {
+    font-size: 15.5px;
+    font-weight: 600;
+    color: #f4f1e2;
+    letter-spacing: 0.04em;
+  }
+  .sao-clock-readout {
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    color: #8ee8dc;
+  }
+  .sao-tag-pill {
+    display: inline-block;
+    padding: 1px 8px;
+    font-size: 13px;
+    color: #8cece0;
+    border: 1px solid rgba(102, 228, 218, 0.42);
+    background: rgba(92, 232, 207, 0.10);
+    clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%);
+  }
+  .sao-kv-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .sao-kv-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    padding: 6px 8px;
+    background: rgba(220, 240, 240, 0.04);
+    border-bottom: 1px solid rgba(118, 216, 216, 0.12);
+  }
+  .sao-kv-key {
+    color: rgba(196, 222, 224, 0.78);
+    font-size: 13px;
+    flex: 0 0 auto;
+  }
+  .sao-kv-val {
+    color: #eef8f7;
+    font-size: 13.5px;
+    text-align: right;
+  }
+  .sao-gauge-block,
+  .sao-sub-block {
+    padding: 9px 10px;
+    border: 1px solid rgba(112, 216, 214, 0.22);
+    background: rgba(16, 34, 44, 0.56);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .sao-gauge-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .sao-gauge-track {
+    height: 6px;
+    background: rgba(210, 234, 234, 0.14);
+    overflow: hidden;
+  }
+  .sao-gauge-fill {
+    display: block;
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #4cd8c8, #88f4e8);
+    transition: width 0.25s ease;
+  }
+  .sao-sub-note {
+    font-size: 13px;
+    color: rgba(224, 238, 238, 0.88);
+    line-height: 1.5;
+  }
+  .sao-badge-cyan,
+  .sao-badge-gold,
+  .sao-badge-dim {
+    font-size: 13px;
+    font-weight: 600;
+    padding: 1px 8px;
+    white-space: nowrap;
+    clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%);
+  }
+  .sao-badge-cyan {
+    color: #7ff4e4;
+    background: rgba(92, 232, 207, 0.16);
+    border: 1px solid rgba(92, 232, 207, 0.50);
+  }
+  .sao-badge-gold {
+    color: #ffe2a4;
+    background: rgba(240, 184, 86, 0.18);
+    border: 1px solid rgba(240, 184, 86, 0.58);
+  }
+  .sao-badge-dim {
+    color: rgba(196, 216, 218, 0.78);
+    background: rgba(180, 204, 208, 0.10);
+    border: 1px solid rgba(180, 204, 208, 0.28);
+  }
+
+  .sao-empty-box {
+    padding: 16px 12px;
+    border: 1px dashed rgba(116, 222, 218, 0.34);
+    background: rgba(14, 30, 40, 0.48);
+    text-align: center;
+  }
+  .sao-empty-title {
+    font-size: 14.5px;
+    font-weight: 600;
+    color: #d8eceb;
+    margin-bottom: 6px;
+  }
+  .sao-empty-desc {
+    margin: 0;
+    font-size: 13px;
+    color: rgba(198, 220, 222, 0.80);
+    line-height: 1.55;
+  }
+
+  .sao-item-list,
+  .sao-quest-list,
+  .sao-help-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .sao-item-card,
+  .sao-quest-card {
+    padding: 10px 11px;
+    border-left: 2.5px solid rgba(102, 228, 218, 0.62);
+    background: rgba(18, 36, 48, 0.60);
+    border-top: 1px solid rgba(112, 218, 216, 0.16);
+    border-right: 1px solid rgba(112, 218, 216, 0.16);
+    border-bottom: 1px solid rgba(112, 218, 216, 0.16);
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .sao-quest-card.done {
+    border-left-color: #f0be6a;
+  }
+  .sao-item-head,
+  .sao-quest-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .sao-item-title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+  .sao-diamond-dot {
+    width: 7px;
+    height: 7px;
+    flex: 0 0 auto;
+    background: #68ecd9;
+    transform: rotate(45deg);
+    box-shadow: 0 0 6px rgba(92, 232, 207, 0.72);
+  }
+  .sao-item-name,
+  .sao-quest-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: #f2fbfa;
+  }
+  .sao-item-qty {
+    font-size: 14px;
+    font-weight: 600;
+    color: #ffe2a4;
+    font-variant-numeric: tabular-nums;
+    flex: 0 0 auto;
+  }
+  .sao-item-desc,
+  .sao-quest-desc {
+    font-size: 13px;
+    color: rgba(206, 226, 228, 0.84);
+    line-height: 1.48;
+  }
+
+  .sao-help-row {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding: 8px 10px;
+    background: rgba(18, 36, 48, 0.56);
+    border-left: 2px solid rgba(102, 228, 218, 0.58);
+  }
+  .sao-help-key {
+    font-size: 13.5px;
+    font-weight: 600;
+    color: #8cece0;
+  }
+  .sao-help-desc {
+    font-size: 13px;
+    color: rgba(224, 238, 238, 0.88);
+  }
+
+  /* ─── SAO Opening Title Sequence & Cross-Page Ribbon ─── */
+  #sao-intro {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: radial-gradient(circle at 50% 45%, rgba(15, 44, 62, 0.90) 0%, rgba(7, 20, 30, 0.95) 56%, rgba(4, 10, 16, 0.98) 100%);
+    opacity: 1;
+    transition: opacity 0.52s ease;
+    cursor: pointer;
+    overflow: hidden;
+  }
+  #sao-intro[hidden] { display: none; }
+  #sao-intro.active { opacity: 1; }
+  #sao-intro.fading { opacity: 0; pointer-events: none; }
+  #sao-intro.skipping { transition-duration: 0.22s; }
+
+  #sao-intro-canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    pointer-events: none;
+  }
+  .sao-intro-card {
+    position: relative;
+    z-index: 2;
+    width: min(440px, calc(100vw - 36px));
+    padding: 24px 20px 20px;
+    text-align: center;
+    border-top: 1px solid rgba(126, 236, 232, 0.52);
+    border-bottom: 1px solid rgba(126, 236, 232, 0.52);
+    background: linear-gradient(180deg, rgba(10, 26, 38, 0.56), rgba(6, 16, 24, 0.72));
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    clip-path: polygon(18px 0, 100% 0, 100% calc(100% - 18px), calc(100% - 18px) 100%, 0 100%, 0 18px);
+    animation: saoIntroEnter 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  @keyframes saoIntroEnter {
+    from { opacity: 0; transform: translateY(10px) scale(0.97); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  .sao-intro-eyebrow {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.22em;
+    color: #88eaf0;
+    text-shadow: 0 0 12px rgba(92, 224, 240, 0.65);
+    margin-bottom: 10px;
+  }
+  .sao-intro-title {
+    margin: 0;
+    font-size: clamp(22px, 6.0vw, 32px);
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    color: #f4fcff;
+    text-shadow: 0 0 22px rgba(102, 226, 255, 0.55);
+  }
+  .sao-intro-rule {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    margin: 14px auto;
+    width: min(260px, 84%);
+  }
+  .sao-intro-rule span {
+    height: 1px;
+    flex: 1 1 auto;
+    background: linear-gradient(90deg, transparent, rgba(132, 242, 236, 0.85), transparent);
+  }
+  .sao-intro-rule i {
+    width: 8px;
+    height: 8px;
+    border: 1.5px solid #f0be6a;
+    background: rgba(240, 190, 106, 0.45);
+    transform: rotate(45deg);
+    box-shadow: 0 0 10px rgba(240, 190, 106, 0.80);
+  }
+  .sao-intro-sub {
+    margin: 0;
+    font-size: 14.5px;
+    letter-spacing: 0.14em;
+    color: rgba(222, 242, 244, 0.92);
+  }
+  .sao-intro-skip {
+    margin-top: 18px;
+    font-size: 13px;
+    letter-spacing: 0.12em;
+    color: rgba(176, 218, 224, 0.72);
+  }
+
+  #sao-intro-ribbon {
+    position: fixed;
+    left: 50%;
+    top: max(18px, calc(env(safe-area-inset-top, 0px) + 14px));
+    transform: translate(-50%, -8px);
+    z-index: 35;
+    padding: 8px 18px;
+    border: 1px solid rgba(118, 232, 226, 0.52);
+    background: rgba(8, 20, 30, 0.82);
+    color: #eefbfb;
+    font-size: 13.5px;
+    font-weight: 600;
+    letter-spacing: 0.10em;
+    clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+    pointer-events: none;
+    white-space: nowrap;
+    opacity: 0;
+    transition: opacity 0.34s ease, transform 0.34s ease;
+  }
+  #sao-intro-ribbon[hidden] { display: none; }
+  #sao-intro-ribbon.on {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+
+  @media (max-width: 680px) {
+    #sao-menu-btn {
+      right: auto;
+      top: auto;
+      left: var(--safe-left);
+      bottom: calc(var(--safe-bottom) + 38px);
+      min-width: 96px;
+      min-height: 42px;
+    }
+    #sao-menu-btn .sao-btn-inner {
+      min-height: 39px;
+      padding: 6px 12px;
+      font-size: 13.5px;
+    }
+    #sao-menu-shell {
+      width: min(366px, calc(100vw - 20px));
+      max-height: calc(100dvh - 148px);
+      margin-bottom: 34px;
+    }
+    .sao-menu-surface {
+      max-height: calc(100dvh - 151px);
+    }
+    .sao-menu-header {
+      padding: 8px 10px 8px 14px;
+    }
+    .sao-menu-grid {
+      flex-direction: column;
+      gap: 8px;
+      padding: 10px 10px 12px;
+    }
+    .sao-menu-nav {
+      flex: 0 0 auto;
+      gap: 5px;
+    }
+    .sao-menu-tab {
+      min-height: 44px;
+    }
+    .sao-menu-tab-inner {
+      min-height: 41px;
+      padding: 6px 11px;
+    }
+    .sao-menu-connector {
+      flex: 0 0 10px;
+      flex-direction: row;
+    }
+    .sao-conn-line {
+      height: 1px;
+      width: auto;
+      background: linear-gradient(90deg, transparent, rgba(114, 232, 224, 0.45), transparent);
+    }
+    .sao-detail-head {
+      padding: 8px 12px 7px;
+    }
+    #sao-detail-body {
+      padding: 10px 12px 12px;
+      max-height: 42dvh;
+    }
+  }
 </style>
 <script type="importmap">
-{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  }
+}
 </script>
   <meta name="robots" content="noindex, follow" />
 </head>
 <body>
 <canvas id="world" aria-label="第 5 層菌母巢道迷宮與深巢競技場 3D 漫遊原型"></canvas>
+<div id="center-reticle" aria-hidden="true"></div>
 
 <div id="hud" class="panel" aria-live="polite">
   <div class="hud-head">
@@ -406,6 +1389,10 @@
     <div class="row"><span class="k">氣味氛圍</span><span id="hud-scent">濃烈孢子霧與潮濕古石寒氣</span></div>
     <div class="row"><span class="k">塔鐘（JST）</span><span id="hud-sky">--:--</span></div>
     <div class="row"><span class="k">背景音樂</span><span id="hud-bgm">待點擊啟動</span></div>
+    <div class="hud-summary">
+      <div class="row hud-summary-row"><span class="k">目前目標</span><span id="hud-goal-summary">循五色菌光穿過菌膜門，以培養抑制劑擊敗菌母。</span></div>
+      <div class="row hud-summary-row hud-ops-row"><span class="k">操作摘要</span><span id="hud-ops-summary">左拖移動・右拖視角・靠近互動・左下選單</span></div>
+    </div>
   </div>
   <div class="bar"><i id="hud-hum-bar"></i></div>
   <div id="hud-inv" class="hud-inv">
@@ -428,6 +1415,32 @@
 
 <div id="hint" class="panel"></div>
 
+<div id="portrait-guide-card" hidden role="region" aria-label="首次操作與目前目標指引">
+  <div class="portrait-guide-surface">
+    <div class="portrait-guide-head">
+      <div class="portrait-guide-title-wrap">
+        <span class="portrait-guide-diamond" aria-hidden="true"></span>
+        <span class="portrait-guide-title">首次指引・操作與目標</span>
+      </div>
+      <button type="button" id="portrait-guide-close" aria-label="關閉首次操作與目標指引">✕</button>
+    </div>
+    <div class="portrait-guide-ops">
+      <div class="portrait-guide-op"><span class="portrait-guide-op-k">移動</span><span class="portrait-guide-op-v">左半邊拖曳</span></div>
+      <div class="portrait-guide-op"><span class="portrait-guide-op-k">視角</span><span class="portrait-guide-op-v">右半邊拖曳</span></div>
+      <div class="portrait-guide-op"><span class="portrait-guide-op-k">互動</span><span class="portrait-guide-op-v">靠近點互動鈕</span></div>
+      <div class="portrait-guide-op"><span class="portrait-guide-op-k">選單</span><span class="portrait-guide-op-v">左下「選單」</span></div>
+    </div>
+    <div class="portrait-guide-goal-box">
+      <div class="portrait-guide-goal-label">目前目標</div>
+      <div id="portrait-guide-goal">循五色菌光穿過菌膜門，以培養抑制劑擊敗菌母。</div>
+    </div>
+    <div class="portrait-guide-foot">
+      <span class="portrait-guide-note">之後可由選單或展開左上 HUD 查看</span>
+      <button type="button" id="portrait-guide-ok">知道了</button>
+    </div>
+  </div>
+</div>
+
 <button type="button" id="boss-interact-btn" class="panel" hidden aria-label="對菌母・米塞莉亞使用培養抑制劑">
   <span class="key-cap" aria-hidden="true">E</span>
   <span id="boss-interact-full" class="lbl-full">按 E 使用・培養抑制劑</span>
@@ -447,12 +1460,12 @@
 </button>
 
 <div id="credit" class="panel">
-  SAO 100 Floors・v0.6 迷宮區・<a href="https://github.com/waterdolphinkiller/sao-100-floors/tree/main/floors/floor-005" target="_blank" rel="noopener">第 5 層規格</a>
+  SAO 100 Floors・v0.8 迷宮區・<a href="https://github.com/waterdolphinkiller/sao-100-floors/tree/main/floors/floor-005" target="_blank" rel="noopener">第 5 層規格</a>
 </div>
 
 <button type="button" id="audio-banner" class="panel">
   <span class="dot"></span>
-  <span class="lbl-full">點擊畫面或此處啟動共用 BGM 與迷宮聲景</span>
+  <span class="lbl-full">點擊此處啟動共用 BGM 與迷宮聲景</span>
   <span class="lbl-short">點擊啟動 BGM 與聲景</span>
 </button>
 
@@ -468,13 +1481,101 @@
 </div>
 
 <div id="stick"><i></i></div>
+
+<button type="button" id="sao-menu-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="sao-menu-modal" aria-label="開啟 SAO 系統選單">
+  <span class="sao-btn-inner">
+    <span class="sao-btn-diamond" aria-hidden="true"></span>
+    <span>選單</span>
+  </span>
+</button>
+
+<div id="sao-menu-modal" hidden>
+  <div id="sao-menu-shell" role="dialog" aria-modal="true" aria-labelledby="sao-menu-heading">
+    <div class="sao-menu-surface">
+      <div class="sao-menu-header">
+        <div class="sao-header-brand">
+          <span class="sao-header-emblem" aria-hidden="true"></span>
+          <div class="sao-header-copy">
+            <span id="sao-menu-heading" class="sao-header-title">第五層 菌母巢道・系統選單</span>
+            <span class="sao-header-sub">AINCRAD // FLOOR 005 LABYRINTH</span>
+          </div>
+        </div>
+        <button type="button" id="sao-menu-close" aria-label="關閉系統選單"><span class="sao-close-inner">✕</span></button>
+      </div>
+      <div class="sao-menu-grid">
+        <div class="sao-menu-nav" role="tablist" aria-label="選單分類" aria-orientation="vertical">
+          <button type="button" class="sao-menu-tab active" data-tab="status" role="tab" aria-selected="true" aria-controls="sao-detail-panel">
+            <span class="sao-menu-tab-inner">
+              <span class="sao-tab-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M5 20c1.5-3.6 4.2-5.4 7-5.4s5.5 1.8 7 5.4"/></svg></span>
+              <span class="sao-tab-label">玩家狀態</span>
+              <span class="sao-tab-badge">HUD</span>
+              <span class="sao-tab-marker" aria-hidden="true"></span>
+            </span>
+          </button>
+          <button type="button" class="sao-menu-tab" data-tab="inventory" role="tab" aria-selected="false" aria-controls="sao-detail-panel">
+            <span class="sao-menu-tab-inner">
+              <span class="sao-tab-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg></span>
+              <span class="sao-tab-label">背包物品</span>
+              <span id="sao-tab-badge-inventory" class="sao-tab-badge">0</span>
+              <span class="sao-tab-marker" aria-hidden="true"></span>
+            </span>
+          </button>
+          <button type="button" class="sao-menu-tab" data-tab="quest" role="tab" aria-selected="false" aria-controls="sao-detail-panel">
+            <span class="sao-menu-tab-inner">
+              <span class="sao-tab-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><polygon points="12,3 21,12 12,21 3,12"/><circle cx="12" cy="12" r="2.2"/></svg></span>
+              <span class="sao-tab-label">任務進度</span>
+              <span id="sao-tab-badge-quest" class="sao-tab-badge">0/8</span>
+              <span class="sao-tab-marker" aria-hidden="true"></span>
+            </span>
+          </button>
+          <button type="button" class="sao-menu-tab" data-tab="help" role="tab" aria-selected="false" aria-controls="sao-detail-panel">
+            <span class="sao-menu-tab-inner">
+              <span class="sao-tab-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="1"/><path d="M8 10h8M8 14h5"/></svg></span>
+              <span class="sao-tab-label">操作說明</span>
+              <span class="sao-tab-badge">GUIDE</span>
+              <span class="sao-tab-marker" aria-hidden="true"></span>
+            </span>
+          </button>
+        </div>
+        <div class="sao-menu-connector" aria-hidden="true">
+          <span class="sao-conn-line"></span>
+          <span class="sao-conn-node"></span>
+          <span class="sao-conn-line"></span>
+        </div>
+        <div id="sao-detail-panel" class="sao-detail-frame" role="tabpanel">
+          <div class="sao-detail-surface">
+            <div class="sao-detail-head">
+              <span id="sao-detail-title">玩家狀態</span>
+              <span id="sao-detail-code">STATUS</span>
+            </div>
+            <div id="sao-detail-body"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="sao-intro" hidden aria-hidden="true" role="presentation">
+  <canvas id="sao-intro-canvas"></canvas>
+  <div class="sao-intro-card">
+    <div class="sao-intro-eyebrow">◆ AINCRAD // FLOOR 005 LABYRINTH ◆</div>
+    <h1 class="sao-intro-title">第五層 菌母巢道迷宮</h1>
+    <div class="sao-intro-rule" aria-hidden="true"><span></span><i></i><span></span></div>
+    <p class="sao-intro-sub">孢子霧五色地標與深巢競技場</p>
+    <div class="sao-intro-skip">輕觸任意處跳過</div>
+  </div>
+</div>
+
+<div id="sao-intro-ribbon" hidden aria-hidden="true">◆ 第五層 菌母巢道迷宮・入口層</div>
+
 <div id="sao-tp-overlay" aria-hidden="true">
   <canvas id="sao-tp-canvas"></canvas>
   <div id="sao-tp-label"></div>
 </div>
 
 <script type="module">
-  import { startLabyrinth } from './labyrinth.js?v=1';
+  import { startLabyrinth } from './labyrinth.js?v=3';
   startLabyrinth();
 </script>
   <a id="sao-seo-backlink" href="../../" style="position:fixed;bottom:8px;left:50%;transform:translateX(-50%);z-index:25;padding:4px 12px;border-radius:999px;background:rgba(8,10,14,0.72);border:1px solid rgba(201,169,110,0.38);color:#e6ce9e;font-family:monospace;font-size:11px;letter-spacing:0.06em;text-decoration:none;opacity:0.74;backdrop-filter:blur(8px);white-space:nowrap;" title="返回 SAO 100 Floors 百層觀測塔">🏰 SAO 100 Floors 觀測塔 ↗</a>

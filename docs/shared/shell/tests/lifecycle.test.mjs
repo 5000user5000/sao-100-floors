@@ -1143,17 +1143,18 @@ test('自動回退過一次之後，下一趟要去的就是最後成功的場�
 test('介面文件：自動回退過一次之後，失敗的那一趟沒有被更新的要求接手才顯示復原按鈕；已有新要求接手、描述檔檢查沒過、進場回呼改道的情況照實寫；按鈕不是固定三顆', () => {
   const line = lineStarting('- 主程式自動回退過一次之後');
   assert.ok(line, '第 5 節找不到這一條');
-  assert.ok(line.includes('直到從主程式這邊（選單、錯誤畫面上的按鈕、開頁、測試入口）要求的一趟換層成功提交安全點並進場為止，載入、掛載或提交失敗的那一趟只要沒有被更新的要求接手，就顯示復原按鈕，不再自動回退'));
+  assert.ok(line.includes('直到從主程式這邊（選單、錯誤畫面上的按鈕、開頁、測試入口）要求的一趟換層成功提交安全點並進場為止，這一頁還沒進入重新載入時，載入、掛載或提交失敗的那一趟只要沒有被更新的要求接手，就顯示復原按鈕，不再自動回退'));
   assert.ok(line.includes('若已有新要求接手，原寫入失敗時仍由新要求接手。描述檔檢查未通過也不會中止原本正在進行的換層。進場回呼自動改道時，這些情況仍可能重複'));
   assert.ok(!line.includes('之後的載入、掛載或提交失敗都不再自動回退'), '舊的說法寫得太滿，沒有限定是哪一趟失敗');
   assert.ok(line.includes('場景自己用 `services.travel.request` 要求的換層成功，不算。從主程式這邊要求去的場景如果在掛載時又轉交出去，看它自己有沒有先進場：它先提交進場，算；它還沒提交就被轉交的那一趟取代、最後進場的是轉交的目的地，不算（那一趟是場景要求的）'));
-  assert.ok(line.includes('玩家只用樓層裡的傳送門換層的話，之後失敗的那一趟只要沒有被更新的要求接手，就不會自動回退，會停在有「重試」和「開原本的單層網址」的錯誤畫面（最後成功的場景和這次失敗的目的地不同時，另外有「回到上一個場景」）；從選單換層、按「重試」或按「回到上一個場景」成功之後才恢復'));
+  assert.ok(line.includes('玩家只用樓層裡的傳送門換層的話，這一頁還沒進入重新載入時，之後失敗的那一趟只要沒有被更新的要求接手，就不會自動回退，會停在有「重試」和「開原本的單層網址」的錯誤畫面（最後成功的場景和這次失敗的目的地不同時，另外有「回到上一個場景」）；從選單換層、按「重試」或按「回到上一個場景」成功之後才恢復'));
   assert.ok(line.includes('復原按鈕是「重試」和「開原本的單層網址」'));
   assert.ok(line.includes('最後成功的場景和這次失敗的目的地不同時，另外有「回到上一個場景」；兩者相同時按「重試」就是回去'));
   assert.ok(line.includes('「回到上一個場景」是一趟一般的換層'));
   assert.ok(line.includes('回退那一趟自己失敗時的畫面除外：畫面說明兩件事都失敗，按鈕是「重試」（再去原本要去的目的地）、「開原本的單層網址」和「回到上一個場景」（再試一次回退）'));
   assert.ok(line.includes('只供檢視的場景進場不提交，不算'));
-  assert.ok(line.includes('這一頁正在重新載入時照上表處理'));
+  assert.ok(line.includes('這一頁已經進入重新載入時，失敗的那一趟不回退、不顯示這些按鈕，見「寫安全點太久」那一條'));
+  assert.ok(!line.includes('照上表處理'), '上面的表沒有重新載入那一列，不能指向它');
   for (const promised of ['一定', '永遠', '只記一筆']) assert.ok(!line.includes(promised), `不能寫「${promised}」`);
 });
 
@@ -1316,7 +1317,7 @@ test('更新函式出錯之後再被描述檔檢查擋下：一趟有效的換�
   assert.equal(w.input.owner, 'scene');
 });
 
-test('這一頁正在重新載入的時候，進場的場景更新函式出錯：「正在重新載入」的畫面不被蓋掉', OPTS, async () => {
+test('這一頁正在重新載入的時候寫完的場景不進場，它的更新函式不會再被叫到：「正在重新載入」的畫面不被蓋掉', OPTS, async () => {
   const w = frameRejectWorld({ rejectFirst: false });
   w.add('dock', { onMount: (svc) => { svc.frame.onFrame(() => { throw new Error('更新壞了'); }); } });
   await w.controller.travel(80, 'town');
@@ -1330,7 +1331,7 @@ test('這一頁正在重新載入的時候，進場的場景更新函式出錯�
   const errorsBefore = w.ui.errors.length;
   commit.open();
   await toDock;
-  step(); // dock 進場之後第一幀就出錯
+  step(); // dock 沒有進場，這一幀不會叫到它
   assert.equal(w.ui.errors.length, errorsBefore, '沒有新的錯誤畫面');
   assert.equal(lastError(w).text, shown, '正在重新載入的畫面還在');
   assert.notEqual(w.input.owner, 'scene', '不交出操作');
