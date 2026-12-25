@@ -1148,3 +1148,26 @@ test('切回分頁時 dt 怎麼重新起算寫了；改名之後 context.shared 
   assert.ok(doc.includes('交給場景的 `context.shared` 裡只有 `waystone-travel`，沒有 `travel`'), '沒有寫 context.shared 只有新名字');
   assert.ok(doc.includes('系統選單固定的那幾頁不看這些開關'), '沒有寫固定的選單頁不看開關');
 });
+
+test('§4.2 frame.onFrame：dt 的上下限和壞時間戳寫了；第二個參數照原樣交出', () => {
+  const part = section('### 4.2 `frame`', '### 4.3');
+  assert.match(part, /在 0 到 0\.05 之間/);
+  assert.match(part, /不會是負的/);
+  assert.match(part, /時間戳倒退或不是有限的數字時，那一幀的 `dt` 是 0/);
+  assert.match(part, /照原樣交給訂閱者/);
+});
+
+test('§8 實作狀態的表有 title_en 那一列：檢查已實作、主程式還沒有拿它顯示任何東西', () => {
+  const part = doc.slice(doc.indexOf('## 8.'));
+  const row = part.split('\n').find((l) => l.startsWith('|') && l.includes('`title_en`'));
+  assert.ok(row, '§8 的表沒有 title_en');
+  assert.match(row, /非空字串/);
+  assert.match(row, /還沒有拿它顯示任何東西/);
+});
+
+test('範例描述檔的 shared 註解寫明 waystone-travel 是鍵名、目錄是 docs/shared/travel/', () => {
+  const src = readFileSync(new URL('../examples/floor-entry.js', import.meta.url), 'utf8');
+  const line = src.split('\n').find((l) => l.includes('鍵名用共用目錄名'));
+  assert.ok(line, '範例沒有鍵名的註解');
+  assert.match(line, /鍵名是 `waystone-travel`，目錄是 `docs\/shared\/travel\/`/);
+});

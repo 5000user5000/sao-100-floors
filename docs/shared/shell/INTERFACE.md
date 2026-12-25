@@ -185,7 +185,7 @@ const options = {
 
 ### 4.2 `frame`
 
-- `frame.onFrame(fn)`：`fn` 是函式，必填。每一幀呼叫 `fn(dt, t)`：`dt` 是距離上一幀的秒數，上限 0.05（實際經過的時間更久，也只給 0.05）；`t` 是瀏覽器給的時間戳，單位是毫秒。回傳解除函式，要交給 `scope.defer`。
+- `frame.onFrame(fn)`：`fn` 是函式，必填。每一幀呼叫 `fn(dt, t)`：`dt` 是距離上一幀的秒數，在 0 到 0.05 之間：不會是負的，實際經過的時間更久也只給 0.05；時間戳倒退或不是有限的數字時，那一幀的 `dt` 是 0。`t` 是瀏覽器給的時間戳，單位是毫秒，照原樣交給訂閱者。回傳解除函式，要交給 `scope.defer`。
 - `onFrame` 給的是每一幀實際經過的時間（有上限），不是固定步長；固定步長的物理由樓層自己做。分頁從隱藏切回來時重新起算：收到切回來的通知之後，第一幀的 `dt` 是 0。瀏覽器如果在通知之前就先送出幀，那些幀照常算，各不超過 0.05。
 - `fn` 丟出錯誤時，主程式會移除這個訂閱並記一筆錯誤。其他訂閱照常執行。
 - 樓層模組用這個，不要自己開畫面更新迴圈。嵌入的舊頁除外。
@@ -572,6 +572,7 @@ window.addEventListener('message', (event) => {
 | 項目 | 狀態 |
 |---|---|
 | 描述檔的 `floor`、`module_api`、`title`、`renderer`、`zone_id`、`entry`、`scenes`、`required`、`optional`、`actions`、`hud_slots` 欄位 | 已實作，換層前會檢查欄位格式、`module_api` 和 `required`。 |
+| `title_en`（描述檔和場景都可以寫） | 檢查已實作：有寫的話要是非空字串，寫錯會被拒，沒寫不算錯。主程式還沒有拿它顯示任何東西。 |
 | `mount`、`unmount`、`focus`、`debug`、`context`、`scope` | 已實作 |
 | `scope.listen`、`scope.close`、`context.log` | 已實作 |
 | `scenes[id].renderer` | 尚未實作 |
