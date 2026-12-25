@@ -123,7 +123,7 @@ function buildFallbackQuestStages(q) {
       : !labEntered && !raidPrep
         ? '先進入迷宮並備足培養抑制劑，再展開深巢攻略。'
         : !raidPrep
-          ? `找維奧拉或哈根確認攻略備料（需抑制劑>=7瓶且已進迷宮；目前 ${inhibCount} 瓶），或直接深入擊敗菌母。`
+          ? `找維奧拉或哈根確認攻略備料（需抑制劑>=15瓶且已進迷宮；目前 ${inhibCount} 瓶），或直接深入擊敗菌母。`
           : '穿過菌膜門，以培養抑制劑擊敗菌母。';
 
   return [

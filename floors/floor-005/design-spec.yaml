@@ -165,10 +165,12 @@ demo_implementation:
   boss_prototype:                    # 對齊 labyrinth.js；與上方 progression（72,000 HP／4 條血條）分欄並列
     spec_boss_hp_total: 72000
     spec_boss_hp_bars: 4
-    demo_boss_max_hp: 3
+    demo_boss_max_hp: 12000
+    demo_boss_segments: 4
+    demo_boss_segment_hp: 3000
     breath_period_sec: 6.0
     push_amp_by_hp_m: [0, 2.2, 2.9, 3.5]
-    inhibitor_hit_effect: "每瓶培養抑制劑扣除 1 HP 段，分段熄滅（外翼→中段→中央核心）"
+    inhibitor_hit_effect: "每瓶培養抑制劑扣除 800 HP，全程 15 瓶（培養每批產出 3 瓶、約 20 秒/批，備滿約 5 批）；血條 4 段＋數字顯示，分段熄滅（外翼→中段→中央核心）"
     membrane_door_z: -195.0
     arena_bounds: { x_range: [483, 517], z_range: [-227, -197] }
     rear_alcove_bounds: { x_range: [494, 506], z_range: [-235, -227] }

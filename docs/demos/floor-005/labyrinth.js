@@ -2291,12 +2291,15 @@ export async function startLabyrinth() {
   // ─── 4. Boss Area: Mycelia, the Breathing Wall (菌母・米塞莉亞 — Boss 房北牆) ──
   const BOSS_CENTER_X = brCx; // 500.0
   // v0.10.1: numeric HP aligned to the spec's 4-bar structure (Demo values,
-  // NOT the spec's 72,000). One inhibitor bottle = 3/5 of a segment (180),
-  // so a full clear takes 7 bottles; the culture vat is repeatable.
-  const BOSS_MAX_HP = 1200;
-  const BOSS_SEG_HP = 300;
+  // NOT the spec's 72,000).
+  // v0.10.2: HP scale ×10 (1,200 → 12,000) so the numbers read at boss scale
+  // for the future unified combat system. One inhibitor bottle = 800 damage,
+  // so a full clear takes 15 bottles; the culture vat yields 3 bottles per
+  // batch (5 batches ≈ 100 s of culturing) and is repeatable.
+  const BOSS_MAX_HP = 12000;
+  const BOSS_SEG_HP = 3000;
   const BOSS_SEGMENTS = 4;
-  const INHIBITOR_DAMAGE = 180;
+  const INHIBITOR_DAMAGE = 800;
   const BOSS_BREATH_PERIOD = 6.0;
   // Breathing quickens as segments fall (later segments compress faster).
   const BOSS_PERIOD_BY_SEG = [6.0, 4.6, 5.2, 5.6, 6.0]; // index = segments remaining 0..4
@@ -3936,7 +3939,7 @@ export async function startLabyrinth() {
         bossHudEl.hidden = !hudVisible;
         bossHudEl.classList.toggle('inhaling', inhaling);
       }
-      if (bossHpTextEl) bossHpTextEl.textContent = `HP ${boss.hp}/${boss.maxHp}`;
+      if (bossHpTextEl) bossHpTextEl.textContent = `HP ${boss.hp.toLocaleString('en-US')}/${boss.maxHp.toLocaleString('en-US')}`;
       if (bossHpTrackEl) bossHpTrackEl.setAttribute('aria-valuenow', String(boss.hp));
       if (bossHpBarEl) {
         bossHpBarEl.style.width = `${pct}%`;
