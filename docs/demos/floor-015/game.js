@@ -32,6 +32,7 @@ import { loadSharedGlb, getSharedGltfLoader } from './shared-rig-loader.js';
 import { loadFloor15Kirito } from './hero-kirito-loader.js';
 import { createFollowCamera } from '../../shared/camera/follow-camera.js';
 import { createBossCameraState } from './boss-camera.js';
+import { createBossAttackFx } from './attack-fx.js';
 import { sight } from './sight.js';
 import { createFloor15Stats } from './floor-systems.js';
 import { loadFloor15Model } from './world-assets.js';
@@ -915,8 +916,6 @@ export class Floor015BossGame {
     this.waveWalls = [];
     this.thrownProps = [];
     this.shatterShards = [];
-    this.trailPoints = [];
-    this.maxTrailSeg = 18;
     this.saltShots = [];
     this._lookAt = new THREE.Vector3();
     this.waterJets = [];
@@ -979,6 +978,7 @@ export class Floor015BossGame {
   setQuality(mode = 'cinema', silent = false) {
     if (!['cinema', 'balanced', 'fast'].includes(mode)) mode = 'cinema';
     this.qualityMode = mode;
+    this.attackFx?.setQuality?.(mode);
     if (!silent) this._qualityPinned = true;
     const dpr = window.devicePixelRatio || 1;
     if (mode === 'cinema') {
@@ -1904,27 +1904,14 @@ export class Floor015BossGame {
   }
 
   _initVfx() {
-    // Sword Skill Volumetric Trail Ribbon
-    this.trailGeo = new THREE.BufferGeometry();
-    const verts = new Float32Array(this.maxTrailSeg * 2 * 3);
-    const indices = [];
-    for (let i = 0; i < this.maxTrailSeg - 1; i++) {
-      const a = i * 2, b = i * 2 + 1, c = (i + 1) * 2, d = (i + 1) * 2 + 1;
-      indices.push(a, b, c, b, d, c);
-    }
-    this.trailGeo.setAttribute('position', new THREE.BufferAttribute(verts, 3));
-    this.trailGeo.setIndex(indices);
-    this.trailMat = new THREE.MeshBasicMaterial({
-      color: WEAPONS[this.weaponKey].trailHex,
-      transparent: true,
-      opacity: 0.72,
-      blending: THREE.AdditiveBlending,
-      side: THREE.DoubleSide,
-      depthWrite: false
+    // S33 shared sword-trail + Boss arena attack VFX controller
+    this.attackFx = createBossAttackFx({
+      THREE,
+      scene: this.scene,
+      camera: this.camera,
+      quality: this.qualityMode
     });
-    this.trailMesh = new THREE.Mesh(this.trailGeo, this.trailMat);
-    this.trailMesh.frustumCulled = false;
-    this.scene.add(this.trailMesh);
+    this.attackFx.warmup(this.renderer, this.camera);
 
     // Drifting coastal sea-mist & salt-spray motes
     const mistCount = 480;
@@ -1994,7 +1981,7 @@ export class Floor015BossGame {
     if (!WEAPONS[key]) return;
     this.weaponKey = key;
     const spec = WEAPONS[key];
-    this.trailMat.color.setHex(spec.trailHex);
+    this.attackFx?.clear();
     this.playerRig.blade.scale.set(1, spec.bladeLen / 1.2, 1);
     this.playerRig.bladeMat.color.setHex(spec.bladeCol);
     this._attachPlayerWeaponToGlb();
@@ -2144,8 +2131,7 @@ export class Floor015BossGame {
     for (const jet of this.waterJets) jet.material.opacity = 0;
     for (const cb of this.climbBeacons) cb.material.opacity = 0;
     this.portalGroup.visible = false;
-    this.trailPoints = [];
-    this._updateTrailMesh();
+    this.attackFx?.clear();
 
     this.playerRig.root.position.set(this.player.x, 0, this.player.z);
     this.playerRig.root.rotation.y = this.player.yaw;
@@ -2225,6 +2211,13 @@ export class Floor015BossGame {
     this._faceBoss(p);
     this.audio.playSlash(kind !== 'light', this.weaponKey);
     if (move.name) this.hud.showCallout(this._say(move.name, move.en), WEAPONS[this.weaponKey].trailCss);
+    if (move.step >= 1.4) {
+      this.attackFx?.onFootworkDust({
+        x: p.x, y: p.y, z: p.z,
+        vx: Math.sin(p.yaw) * 4.5, vz: Math.cos(p.yaw) * 4.5,
+        style: 'step', waterLevel: this.waterLevel, onPlatform: p.onPlatform
+      });
+    }
     if (this.playerAvatar?.playMove) this.playerAvatar.playMove(move);
     else this.playerAvatar?.playAction?.(clipAt(move, 0)[0], { fadeIn: 0.06, duration: move.dur });
   }
@@ -2249,6 +2242,13 @@ export class Floor015BossGame {
     p.timer = 0.34;
     p.invuln = 0.38;
     this.audio.playDodge();
+    p.dodgeWay = way;
+    this.attackFx?.onFootworkDust({
+      x: p.x, y: p.y, z: p.z,
+      vx: p.dodgeX * 6.0, vz: p.dodgeZ * 6.0,
+      style: way === 'forward' ? 'roll' : 'step',
+      waterLevel: this.waterLevel, onPlatform: p.onPlatform
+    });
     const move = HERO_MOVES.dodge[way];
     if (this.playerAvatar?.playMove) this.playerAvatar.playMove(move);
     else this.playerAvatar?.playAction?.(move.clip, { fadeIn: 0.06, duration: move.dur });
@@ -2320,27 +2320,7 @@ export class Floor015BossGame {
    * VFX SPAWNERS (SHARED GEOMETRY & MATERIAL POOLS — ZERO LEAKS!)
    * ========================================================= */
   _spawnSparks(x, y, z, colorHex, count = 28, speed = 7.5) {
-    let mat = this._sparkMats.get(colorHex);
-    if (!mat) {
-      mat = new THREE.MeshBasicMaterial({ color: colorHex });
-      this._sparkMats.set(colorHex, mat);
-    }
-    const scale = this.qualityMode === 'fast' ? 0.35 : (this.qualityMode === 'balanced' ? 0.6 : 0.85);
-    const capped = Math.min(Math.max(8, Math.round(count * scale)), Math.max(0, 110 - this.sparks.length));
-    for (let i = 0; i < capped; i++) {
-      const m = new THREE.Mesh(this._sparkGeo, mat);
-      m.position.set(x, y, z);
-      const a = Math.random() * Math.PI * 2;
-      const spd = speed * (0.35 + Math.random() * 0.85);
-      this.scene.add(m);
-      this.sparks.push({
-        mesh: m,
-        vx: Math.cos(a) * spd,
-        vy: 2.2 + Math.random() * 5.8,
-        vz: Math.sin(a) * spd,
-        life: 0.35 + Math.random() * 0.45
-      });
-    }
+    this.attackFx?.spawnSparks(x, y, z, colorHex, count, speed);
   }
 
   _spawnShockwave(x, y, z, colorHex = 0x7de8ff, maxR = 10.5, dmg = 165) {
@@ -2446,17 +2426,7 @@ export class Floor015BossGame {
       if (!sp.visible) continue;
       sp.visible = false;
       sp.getWorldPosition(this._tmpProj);
-      const shard = new THREE.Mesh(this._saltChunkGeo, this._saltChunkMat);
-      shard.position.copy(this._tmpProj);
-      this.scene.add(shard);
-      const ang = Math.random() * Math.PI * 2;
-      this.thrownProps.push({
-        mesh: shard,
-        vx: Math.cos(ang) * (5 + Math.random() * 5),
-        vy: 4.5 + Math.random() * 4.5,
-        vz: Math.sin(ang) * (5 + Math.random() * 5),
-        life: 1.8
-      });
+      this.attackFx?.spawnSaltShatter(this._tmpProj);
     }
     this.bossRig.rSaltCap.visible = false;
 
@@ -2572,14 +2542,17 @@ export class Floor015BossGame {
     const dmg = Math.round(amount * mult);
     this.boss.hp = Math.max(0, this.boss.hp - dmg);
     this.audio.playHit(isSkill || style === 'break', armoredDeflect, style === 'break');
-    this._spawnSparks(
-      this.boss.x,
-      this.boss.y + 2.4 * BOSS_SIZE,
-      this.boss.z,
-      armoredDeflect ? 0xe6e1d7 : (isSkill ? spec.trailHex : 0xffd57a),
-      isSkill ? 42 : 20,
-      8.5
-    );
+    this.attackFx?.onBossHit({
+      player: this.player,
+      boss: this.boss,
+      weaponKey: this.weaponKey,
+      colorHex: spec.trailHex,
+      isSkill,
+      finisher,
+      armoredDeflect,
+      saltBroken: this.boss.saltBroken,
+      isBreak: style === 'break'
+    });
     this.hitstopTimer = this.feel.land({ heavy: finisher, crit: finisher && style === 'break' });
     this.bossMotion?.hit(this.player.x, this.player.z, finisher ? 2.6 : 1);
 
@@ -2687,7 +2660,7 @@ export class Floor015BossGame {
       this.audio.playParryClang();
       this.audio.boss.hush();
       this.audio.boss.event('parried');
-      this._spawnSparks(this.player.x, this.player.y + 1.35, this.player.z, 0xfff5cc, 100, 12.0);
+      this.attackFx?.onPerfectParry(this.player, this.boss, this.playerRig);
       this.hud.showCallout(this._say('PERFECT PARRY — 彈反破防 ×1.75', 'PERFECT PARRY — Guard broken ×1.75'), '#fde68a');
       return false;
     }
@@ -2835,6 +2808,15 @@ export class Floor015BossGame {
         p.x += p.dodgeX * dodgeSpd * dt;
         p.z += p.dodgeZ * dodgeSpd * dt;
         this.playerRig.body.rotation.x = 0.55;
+        this._rollDustTimer = (this._rollDustTimer || 0) - dt;
+        if (p.dodgeWay === 'forward' && this._rollDustTimer <= 0) {
+          this._rollDustTimer = 0.065;
+          this.attackFx?.onFootworkDust({
+            x: p.x, y: p.y, z: p.z,
+            vx: p.dodgeX * dodgeSpd, vz: p.dodgeZ * dodgeSpd,
+            style: 'roll', waterLevel: this.waterLevel, onPlatform: p.onPlatform
+          });
+        }
       } else if (p.action === 'move') {
         this._stepMove(dt, spec);
       } else if (p.action === 'charge') {
@@ -2842,8 +2824,9 @@ export class Floor015BossGame {
         p.chargeT += dt;
         this._faceBoss(p);
         const full = HERO_MOVES.charge.full, was = p.chargeT - dt;
-        if (was < full && p.chargeT >= full) {
-          this._spawnSparks(p.x, p.y + 1.2, p.z, spec.trailHex, 22, 4.2);
+        const justFull = was < full && p.chargeT >= full;
+        this.attackFx?.onChargeHold(p, this.weaponKey, this.playerRig, p.chargeT / full, justFull);
+        if (justFull) {
           this.audio.playCharge();
         }
         if (p.chargeAuto ? p.chargeT >= full : !p.held) {
@@ -2930,25 +2913,15 @@ export class Floor015BossGame {
       });
     }
 
-    // Sword Skill volumetric ribbon trail update
-    if (p.action === 'move' && p.moveK > 0.12 && p.moveK < 0.94) {
-      const tip = new THREE.Vector3();
-      const base = new THREE.Vector3();
-      this.playerRig.bladeTip.getWorldPosition(tip);
-      this.playerRig.bladeBase.getWorldPosition(base);
-      this.trailPoints.unshift({ tip, base });
-      if (this.trailPoints.length > this.maxTrailSeg) this.trailPoints.pop();
-    } else if (this.trailPoints.length > 0) {
-      this.trailPoints.pop();
-    }
-    this._updateTrailMesh();
+    // Sample S33 blade trail strictly AFTER character/weapon bone pose update (zero 1-frame lag)
+    this.attackFx?.samplePlayer(p, this.weaponKey, this.playerRig, dt, this.waterLevel, this.boss);
   }
 
   /** One frame of an attack: the step into it, each blow as it lands, and the roll into the next one. */
   _stepMove(dt, spec) {
     const p = this.player, m = p.move, b = this.boss, from = p.moveK;
     p.moveK = Math.min(1, from + dt / m.dur);
-    const k = p.moveK, glow = p.kind === 'light' ? 1.4 : 3.2;
+    const k = p.moveK, glow = this.attackFx?.suppressBladeGlow?.(p, this.weaponKey) ? 0 : (p.kind === 'light' ? 1.4 : 3.2);
     this.playerRig.armPivot.rotation.set(-0.7, (p.chain % 2 ? 1 : -1) * (1.6 - k * 3.2), 0.3);
     this.playerRig.bladeMat.emissive.setHex(spec.trailHex);
     this.playerRig.bladeMat.emissiveIntensity = glow;
@@ -2966,12 +2939,28 @@ export class Floor015BossGame {
 
     const strong = p.kind !== 'light';
     for (const hit of hitsBetween(m, from, k)) {
+      const hitIdx = m.hits.indexOf(hit);
       const last = hit === m.hits.at(-1);
       if (m.quake) {
         const x = p.x + Math.sin(p.yaw) * 1.5, z = p.z + Math.cos(p.yaw) * 1.5;
-        this._spawnShockwave(x, Math.max(p.y, this.waterLevel), z, spec.trailHex, last ? 5.2 : 3.2, 0);
-        this._spawnSparks(x, p.y + 0.2, z, 0xd9d2c2, last ? 26 : 12, 5.5);
+        const quakeScale = m.id === 'anchor_drop' ? ([0.72, 0.96, 1.48][hitIdx] || 1.0) : (last ? 1.25 : 0.85);
+        this.attackFx?.onHammerQuake({
+          x, y: p.y, z,
+          waterLevel: this.waterLevel,
+          onPlatform: p.onPlatform,
+          scale: quakeScale,
+          isFinal: last,
+          colorHex: spec.trailHex
+        });
         if (last) this.feel.emit('heavy');
+      } else {
+        this.attackFx?.onMoveHitAccent({
+          player: p,
+          weaponKey: this.weaponKey,
+          kind: p.kind,
+          isFinal: last,
+          waterLevel: this.waterLevel
+        });
       }
       const reach = spec.range + GROWN + (this.boss.phase === 3 ? (strong ? 5.6 : 4.4) : (strong ? 3.2 : 2.6));
       if (Math.hypot(b.x - p.x, b.z - p.z) > reach || b.under) continue;
@@ -2991,23 +2980,6 @@ export class Floor015BossGame {
     p.vx = Math.sin(b.yaw) * 9;
     p.vz = Math.cos(b.yaw) * 9;
     this.playerAvatar?.stopMove?.();
-  }
-
-  _updateTrailMesh() {
-    const pos = this.trailGeo.attributes.position.array;
-    const n = this.trailPoints.length;
-    if (n < 2) {
-      this.trailMesh.visible = false;
-      return;
-    }
-    this.trailMesh.visible = true;
-    for (let i = 0; i < this.maxTrailSeg; i++) {
-      const pt = this.trailPoints[Math.min(i, n - 1)];
-      const idx = i * 6;
-      pos[idx] = pt.tip.x; pos[idx + 1] = pt.tip.y; pos[idx + 2] = pt.tip.z;
-      pos[idx + 3] = pt.base.x; pos[idx + 4] = pt.base.y; pos[idx + 5] = pt.base.z;
-    }
-    this.trailGeo.attributes.position.needsUpdate = true;
   }
 
   _updateAlly(dt) {
@@ -3064,7 +3036,8 @@ export class Floor015BossGame {
       this.bossMotion?.hit(a.x, a.z, 0.6);
       if (this.player.action === 'held') this.player.struggle += 2;
       this.allyRig.armPivot.rotation.set(-0.9, 0.2, 0);
-      this._spawnSparks(this.boss.x, this.boss.y + 2.2 * BOSS_SIZE, this.boss.z, 0xffb8cc, 14, 5.5);
+      this.attackFx?.triggerAllyThrust(a, this.boss, this.allyRig);
+      this.attackFx?.onAllyHit(a, this.boss);
       const allyDmg = this.boss.state === 'claw_stuck' ? 92 : (a.aggroTimer > 0 ? 64 : 36);
       this.boss.hp = Math.max(1, this.boss.hp - allyDmg);
       const pt = this._projectToScreen(this.boss.x - 0.5, this.boss.y + 3.0 * BOSS_SIZE, this.boss.z);
@@ -3649,6 +3622,7 @@ export class Floor015BossGame {
         this.shatterShards.splice(i, 1);
       }
     }
+    this.attackFx?.update(dt, this.camera, this.waterLevel);
   }
 
   _updateCamera(dt, t) {
@@ -3819,6 +3793,7 @@ export class Floor015BossGame {
     this.bossMixer?.stopAllAction?.();
     this.fpsMeter?.dispose();
     this.warnings?.dispose();
+    this.attackFx?.dispose();
     this.bossMotion?.dispose();
     for (const g of this._heroGhost || []) g.removeFromParent();
     this._heroGhost = null;
