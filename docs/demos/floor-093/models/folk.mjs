@@ -9,6 +9,7 @@ import {
 import { toned, onShell, ringPlate, cusp, cape, folds, leaf, rosette, hands, hilt } from './knight-parts.mjs';
 import { refineFace, neck } from './head.mjs';
 import { retire } from '../core/retire.mjs';
+import { twin } from '../core/twin.mjs';
 import { strands, sway, onHead, SKULL } from './hair.mjs';
 
 const { sin, cos, PI, max, min, abs, pow, sqrt } = Math;
@@ -1010,7 +1011,7 @@ export function buildFolk({ env, kind = 'guard', which = 0, low = false, share =
         S.add(put(prim(new THREE.BoxGeometry(0.17, 0.013, 0.017), dim(C.steel, 1.25)), T(0, 0.048, 0)));
         for (const s of [-1, 1]) S.add(put(prim(new THREE.SphereGeometry(0.0105, 8, 6), C.edge), T(s * 0.086, 0.048, 0)));
       });
-    const o = new THREE.Mesh(share?.sword.geometry ?? S.merge(), body.material);
+    const o = new THREE.Mesh(share?.sword.geometry ?? S.merge(), twin(body.material));
     g.add(o);
     f.parts = { sword: o };
   }

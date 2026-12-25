@@ -7,16 +7,17 @@ import { MOVES } from './moves.mjs';
 import { beatOf, strikeLines, turnOf } from './armour-strike.mjs';
 import { enliven } from '../core/motion.mjs';
 import { rebound } from '../core/rebound.mjs';
+import { twin } from '../core/twin.mjs';
 import { clamp, smooth } from '../core/math.mjs';
 const { sin, cos, min, max, PI } = Math;
 
 // 細根的亮度：站著等的時候很弱，起手時變亮，跪下讓路後熄掉
 const LIFE = { wait: 0.3, greet: 1, tele: 1.7, strike: 2, stagger: 0.5, yield: 0.4, kneel: 0 };
 // i：第幾具（0–5），有給就用第二版造型（world/models/knights.mjs）；沒給用第一版
-export function buildArmour({ kind, v = 0, i = -1, env, first = false }) {
+export function buildArmour({ kind, v = 0, i = -1, env, first = false, low = false }) {
   // 接上動作層：腳踩住不滑、姿勢之間有過渡、手肘不翻面，和主角、團長同一套
   const f = enliven(buildCaptain({ env, plain: true, short: true, noSkirt: true }), { role: 'armour' }),
-    look = i >= 0 && !first ? buildKnight({ i, env, rig: f }) : buildLook({ kind, v, env, rig: f }),
+    look = i >= 0 && !first ? buildKnight({ i, env, rig: f, low }) : buildLook({ kind, v, env, rig: f }),
     { shield, U } = look;
   for (const m of f.meshes) {
     m.removeFromParent();
@@ -29,6 +30,12 @@ export function buildArmour({ kind, v = 0, i = -1, env, first = false }) {
   f.root.add(look.body);
   if (shield) f.root.add(shield);
   if (look.veil) f.root.add(look.veil);
+  // 兵器與盾借用身體的材質，但身體是蒙皮的：給它們一份分身
+  const solid = twin(look.body.material);
+  for (const part of [look.weapon, shield])
+    part?.traverse(o => {
+      if (o.material === look.body.material) o.material = solid;
+    });
   f.root.scale.setScalar(look.scale);
   // 兵器尖端在握把往上多遠：弧光照它實際走的路畫
   const long = new THREE.Box3();

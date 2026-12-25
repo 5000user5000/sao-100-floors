@@ -3,7 +3,7 @@
 // 庭院原本一格被打斷九次：天空的小圖一次，角色的骨架（three.js 用貼圖傳）八次。電腦上幾乎沒感覺，手機會變慢、發燙。
 // 順便把「現在是空的」特效跳過，少畫幾次。
 // three.js 每格開畫之前會先叫 scene.onBeforeRender，這裡在那時把會打斷的事先做完。畫出來的結果不變；次數用 tools/lab/pass-breaks.mjs 數。
-import { Skeleton } from 'three';
+import { DoubleSide, Skeleton } from 'three';
 
 const AGAIN = 30; // 每隔幾格重新找一次有哪些蒙皮：換地圖、換裝之後才跟得上
 const plain = Skeleton.prototype.update;
@@ -35,6 +35,8 @@ export function createOnePass({ scene, sky }) {
       const g = o.geometry,
         a = g?.attributes;
       if (g && (o.isInstancedMesh || g.isInstancedBufferGeometry || g.drawRange.count !== Infinity)) pools.push(o);
+      // 半透明又雙面的，three.js 會先畫背面再畫正面，還每格重查兩次著色器。我們的都是花瓣、地上的範圍這類薄片，一次畫完就好
+      for (const m of [o.material].flat()) if (m?.transparent && m.side === DoubleSide) m.forceSinglePass = true;
       if (o.isSkinnedMesh) {
         tame(o.skeleton);
         skins.push(o);

@@ -1,7 +1,7 @@
 // 動態解析度：忽快忽慢維持 100%，真的太重才降，順了調回
 import test from 'node:test';
 import assert from 'node:assert/strict';
-const { createPace } = await import('../fx/pace.mjs');
+const { createPace } = await import('../core/pace.mjs');
 const { seeded } = await import('./bots.mjs');
 
 // cost(scale, 秒, 亂數) 回傳這一格的毫秒；回傳倍率的歷程與平均 FPS
@@ -50,7 +50,8 @@ test('全解析度要 26 ms（約 38 FPS）：會降，但不會一路降到底'
   t.diagnostic(`最低倍率 ${r.low}、平均 ${r.fps.toFixed(0)} FPS、改了 ${r.log.length} 次`);
 });
 test('一次只降一級；負擔消失後調回 100%', () => {
-  const r = play(150, (k, t) => (t < 20 ? 40 : 16.7));
+  // 2026-12-25 改過情境：原本不管幾成都是 40 ms，那是「降了沒用」，現在會直接還原（見下面 30 FPS 那條）。改成降了會變快，斷言沒有動
+  const r = play(150, (k, t) => (t < 20 ? 14 + 26 * k * k : 16.7));
   let was = 1;
   for (const [, k] of r.log) {
     assert.ok(Math.abs(k - was) < 0.101);
@@ -67,4 +68,20 @@ test('關閉時不動；reset 之後不拿舊的格子來算', () => {
   p.reset(3200);
   for (let i = 1; i < 400; i++) p.sample(3200 + i * 16.7, 16.7);
   assert.equal(n, 0);
+});
+// iPhone 的低耗電模式把網頁鎖在每秒 30 格：顯示卡明明很閒，降解析度只會變糊
+test('更新率被鎖在 30 FPS：發現降了沒用就還原，不會整場都糊', () => {
+  let blur = 0,
+    t = 0;
+  const r = play(300, k => {
+    if (k < 1) blur += 33.3;
+    t += 33.3;
+    return 33.3;
+  });
+  assert.equal(r.scale, 1);
+  assert.ok(blur < 20000, `五分鐘裡有 ${(blur / 1000).toFixed(0)} 秒是糊的`);
+});
+test('降到底還是偏慢，但比原本快得多：留在最低，不還原', () => {
+  const r = play(120, k => vsync(6 + 60 * k * k));
+  assert.equal(r.scale, 0.6);
 });

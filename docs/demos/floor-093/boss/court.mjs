@@ -554,7 +554,7 @@ export function createZone(ctx) {
           (S.early?.length ? `第一分鐘每 10 秒：${Array.from(S.early, n => n ?? 0).join('、')}\n` : '') +
           // 一直連著掉是顯示卡來不及，零零星星是系統偶爾搶走時間
           (S.longest
-            ? `掉格長短：差一格 ${S.gaps[0]}、差兩格 ${S.gaps[1]}、更久 ${S.gaps[2]}；最長連續 ${S.longest.n} 格（開打 ${S.longest.at.toFixed(0)} 秒）\n`
+            ? `掉格長短：差一格 ${S.gaps[0]}、差兩格 ${S.gaps[1]}、更久 ${S.gaps[2]}；最長連續 ${S.longest.n} 格（開打 ${S.longest.at.toFixed(0)} 秒）${S.longest.n > 300 ? '，像是更新率被鎖住，手機可能開著低耗電模式' : ''}\n`
             : '') +
           (Object.keys(S.rest ?? {}).length
             ? `「其他」裡面：${Object.entries(S.rest)

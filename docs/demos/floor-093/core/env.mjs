@@ -1,6 +1,7 @@
 // 夜裡的環境反射：三張地圖用同一張，只做一次。每換一次地圖就重做，舊的那張不會被釋放，顯示記憶體會一直增加。
 // 庭院沿用的正式 Demo 也經由 index.html 的 scopes 走這裡，所以這裡把 captain.mjs 的其他東西原樣轉出去。
 import { makeEnv as make, buildCaptain as captainOf } from '../models/captain.mjs';
+import { swiftRoots } from './captain-roots.mjs';
 import { enliven } from './motion.mjs';
 import { refineCaptain } from '../models/captain-armour.mjs';
 export * from '../models/captain.mjs';
@@ -22,6 +23,7 @@ export function buildCaptain(o = {}) {
   const fine = !o.echo && !o.plain,
     c = captainOf(fine ? { ...o, noSkirt: true } : o);
   if (o.plain) return c;
+  if (c.roots) swiftRoots(c.roots);
   if (fine) refineCaptain(c, o.env, quality);
   enliven(c, { role: o.echo ? 'echo' : 'boss' });
   if (fine) captain.now = c;

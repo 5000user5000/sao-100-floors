@@ -1,4 +1,5 @@
 // 櫻並木道：六具空甲擋路、北段有花影。規則在 avenue/duel.mjs、shade.mjs，走路與鏡頭在 core/walk-zone.mjs。
+import { quality } from '../core/env.mjs';
 import { AMOUNT } from '../core/petal-amount.mjs';
 import * as THREE from 'three';
 import { createWalkZone } from '../core/walk-zone.mjs';
@@ -127,7 +128,7 @@ function actors({ zone, env, scene, ctx, stage }) {
     else if (way.lengthSq() > 0) arc.strikes.slash({ ...arcOf(at, tip, way), half, inner: 0.5, ...look });
   }
   const armours = FOES.map((d, i) => {
-    const a = buildArmour({ i, kind: d.kind, v: FOES.slice(0, i).filter(o => o.kind === d.kind).length, env });
+    const a = buildArmour({ i, kind: d.kind, v: FOES.slice(0, i).filter(o => o.kind === d.kind).length, env, low: quality.low });
     scene.add(a.root, a.world);
     return a;
   });

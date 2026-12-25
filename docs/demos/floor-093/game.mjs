@@ -14,7 +14,7 @@ import { createBand } from './audio/band.mjs';
 import { createStageMusic, loadScores } from './audio/stage-music.mjs';
 import { context, playWhenSilent, unlockOnTap } from './audio/context.mjs';
 import { createFlash } from './fx/flash.mjs';
-import { createPace } from './fx/pace.mjs';
+import { createPace } from './core/pace.mjs';
 import { skyVariant } from './sky/variants.mjs';
 import { CFG, rescueOf, saving, summary } from './boss/rules/combat.mjs';
 import { createWalkHud } from './ui/walk-hud.mjs';

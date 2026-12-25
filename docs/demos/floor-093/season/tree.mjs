@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { at, instances, merge, V } from '../core/build.mjs';
 import { atan2, clamp, cos, exp, floor, hash, hypot, lehmer, max, min, mix, PI, sin, smooth } from '../core/math.mjs';
+import { twin } from '../core/twin.mjs';
 import { TREE } from './show.mjs';
 
 const TALL = TREE.tall;
@@ -365,7 +366,7 @@ export async function createTree({ mats, env, atlas, low = false }) {
     g.setAttribute('color', new THREE.BufferAttribute(c, 3));
     root.add(instances(g, lit, gems, 'xmas-gems'));
   }
-  const star = new THREE.Mesh(crown(0.95), lit);
+  const star = new THREE.Mesh(crown(0.95), twin(lit)); // 燈與吊飾是實例網格
   star.name = 'xmas-star';
   star.position.y = top;
   root.add(star, haloes(halo, uLit, uT, 'xmas-haloes'));
