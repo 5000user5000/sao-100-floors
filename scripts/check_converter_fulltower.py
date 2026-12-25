@@ -9,7 +9,9 @@ Exit codes (warn-first):
 - default: 0 after printing the report, even when floors are refused;
 - --strict: 1 when any floor is refused, errors or is not idempotent;
 - --baseline FILE: 1 only for refusal keys (floor + reason) missing from FILE;
-- 2 on usage errors (unknown floor, missing Seed SDK).
+  combined with --strict, both apply (known refusals still fail under --strict);
+- 2 on usage errors (unknown floor, no floors found, missing or unreadable
+  baseline file, missing Seed SDK).
 
 Limits:
 - Reasons are the converter's own messages with digits folded to "N", so a moved
@@ -53,6 +55,9 @@ def run_converter(cf, floors_dir, name, out, sdk):
             code = cf.main(argv)
         except SystemExit as e:
             code = e.code if isinstance(e.code, int) else 2
+        except Exception as e:  # e.g. a malformed world-pack.yaml: keep the true cause
+            code = 2
+            print(f'error: {type(e).__name__}: {e}', file=buf)
     return code, buf.getvalue()
 
 
@@ -73,7 +78,16 @@ def refusal_reasons(text):
         lines = [x.strip() for x in tail.splitlines() if x.strip() and not x.startswith('Output not replaced')]
         return ['seed audit: ' + x for x in lines] or ['seed audit failed']
     errors = [x for x in text.splitlines() if x.startswith('error:')]
-    return errors or ['converter exited without a reason']
+    if errors:
+        return errors
+    # Fall back to the converter's own lines (e.g. an unknown world-pack.yaml
+    # field) instead of hiding the true cause behind a generic message.
+    lines = [x.strip() for x in text.splitlines()
+             if x.strip() and not x.startswith('  preserved extras')
+             and not x.startswith('Output not replaced')]
+    flagged = [x for x in lines if any(k in x.lower() for k in
+               ('world-pack', 'unknown', 'invalid', 'failed', 'refused'))]
+    return flagged or lines[-5:] or ['converter exited without a reason']
 
 
 def snapshot(root):
@@ -140,11 +154,24 @@ def main(argv=None, root=ROOT):
     ap.add_argument('--floor', action='append', metavar='NNN', help='only this floor (repeatable), e.g. 007')
     ap.add_argument('--seed-sdk', help='The Seed checkout holding sdk/python (default: as the converter finds it)')
     ap.add_argument('--json', metavar='PATH', help='also write the full report as JSON')
-    ap.add_argument('--strict', action='store_true', help='exit 1 on any refusal, error or idempotence failure')
-    ap.add_argument('--baseline', metavar='JSON', help='exit 1 only for refusal reasons not in this earlier report')
+    ap.add_argument('--strict', action='store_true',
+                    help='exit 1 on any refusal, error or idempotence failure (also applies with --baseline)')
+    ap.add_argument('--baseline', metavar='JSON',
+                    help='exit 1 only for refusal reasons not in this earlier report; '
+                         'with --strict, known refusals still exit 1')
     args = ap.parse_args(argv)
 
+    baseline = None
+    if args.baseline:
+        try:
+            baseline = json.loads(Path(args.baseline).read_text(encoding='utf-8'))
+        except (OSError, ValueError) as e:
+            print(f'error: cannot read baseline {args.baseline}: {e}', file=sys.stderr)
+            return 2
     floors_dir = Path(args.floors)
+    if not floors_dir.is_dir():
+        print(f'error: no such floors directory: {floors_dir}', file=sys.stderr)
+        return 2
     cf = load_converter()
     sdk = cf.find_seed_sdk(args.seed_sdk)
     if sdk is None:
@@ -159,17 +186,20 @@ def main(argv=None, root=ROOT):
             print(f"error: no such floor: {', '.join(missing)}", file=sys.stderr)
             return 2
     report = scan(floors_dir, sdk, only)
+    if report['total'] == 0:
+        print(f'error: no floors found under {floors_dir}', file=sys.stderr)
+        return 2
     print_report(report)
     if args.json:
         Path(args.json).write_text(json.dumps(report, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
 
     failed = bool(report['errors'] or report['not_idempotent'])
-    if args.baseline:
-        fresh = new_refusals(report, json.loads(Path(args.baseline).read_text(encoding='utf-8')))
+    if baseline is not None:
+        fresh = new_refusals(report, baseline)
         for floor, key in fresh:
             print(f'NEW {floor}: {key}')
         print(f'new refusal reasons vs baseline: {len(fresh)}')
-        return 1 if fresh or failed else 0
+        return 1 if fresh or failed or (args.strict and report['refused']) else 0
     if args.strict:
         return 1 if failed or report['refused'] else 0
     return 0

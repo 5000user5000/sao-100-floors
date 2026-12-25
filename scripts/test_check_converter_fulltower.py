@@ -115,6 +115,28 @@ class FullTowerTests(unittest.TestCase):
     def test_unknown_floor_is_usage_error(self):
         self.assertEqual(self.run_main('--floor', '999')[0], 2)
 
+    def test_empty_floors_dir_is_usage_error_not_pass(self):
+        code, text = self.run_main('--strict')
+        self.assertEqual(code, 2)
+        self.assertIn('no floors found', text)
+
+    def test_missing_baseline_is_usage_error(self):
+        self.add()
+        code, text = self.run_main('--baseline', str(self.root / 'nope.json'))
+        self.assertEqual(code, 2)
+        self.assertIn('cannot read baseline', text)
+
+    def test_strict_still_applies_with_baseline(self):
+        self.add('floor-002', extra=REFUSE)
+        base = self.root / 'base.json'
+        self.assertEqual(self.run_main('--json', str(base))[0], 0)
+        self.assertEqual(self.run_main('--baseline', str(base))[0], 0)
+        self.assertEqual(self.run_main('--baseline', str(base), '--strict')[0], 1)
+
+    def test_unknown_world_pack_field_shows_true_cause(self):
+        text = 'world-pack.yaml: unknown field "bogus"\n'
+        self.assertEqual(ft.refusal_reasons(text), ['world-pack.yaml: unknown field "bogus"'])
+
     def test_reason_key_ignores_numbers(self):
         self.assertEqual(ft.reason_key('a.md line 12: x'), ft.reason_key('a.md line 40: x'))
 
