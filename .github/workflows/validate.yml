@@ -55,7 +55,7 @@ jobs:
           node-version: "22"
       - name: Shared asset loader and external asset manifests
         run: |
-          node --test "docs/shared/assets/tests/*.test.mjs" scripts/asset_manifest.test.mjs scripts/asset_index.test.mjs
+          node --test "docs/shared/assets/tests/*.test.mjs" scripts/asset_manifest.test.mjs scripts/asset_index.test.mjs scripts/asset_backup.test.mjs
           node scripts/asset_manifest.mjs --check
 
       - name: List external asset changes for reviewers (never blocks)

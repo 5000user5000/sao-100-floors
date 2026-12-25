@@ -2,7 +2,7 @@
 
 讓模型、貼圖、音檔可以放在主倉以外，樓層程式仍用原本的相對路徑取用。純 ES 模組，不匯入 three.js。設計依據見 [#684](https://github.com/waterdolphinkiller/sao-100-floors/issues/684)。位置與命名見 [NAMING.md](NAMING.md)。
 
-> **目前狀態**：資產倉 [sao-100-floors-assets](https://huggingface.co/datasets/sao-100-floors/sao-100-floors-assets) 已接上，還沒有樓層使用。單層試搬通過、備份流程完成之前，**請先不要把檔案移出主倉**。
+> **目前狀態**：資產倉 [sao-100-floors-assets](https://huggingface.co/datasets/sao-100-floors/sao-100-floors-assets) 已接上，第 15 層外圈是第一個試搬的樓層。**要把檔案移出主倉，請先確認[已經備份](#備份與還原)**。
 
 ## 用法
 
@@ -108,6 +108,23 @@ node scripts/asset_index.mjs --find 螃蟹
 - 索引在網站部署時自動產生，不要手改，也不提交 `index.json`。本機預覽網頁先執行 `node scripts/asset_index.mjs --build`。
 - 名稱、作者與授權取自資產清單、共用模型表、生物登記與 `assets/models/manifest.yaml`。用 `--add` 登記時加上 `--note "中文說明"`，之後就能用中文找到。
 - **移出主倉前先查有誰在用**。「使用」是程式直接寫出這個檔案，「可能使用」是只寫出它的資料夾。執行時才組出來的路徑可能漏列，仍要請相關樓層確認。
+
+## 備份與還原
+
+清單合併到 `main` 後，[`asset-backup.yml`](../../../.github/workflows/asset-backup.yml) 會從資產倉下載登記的檔案，逐個核對 SHA-256，打包放到 [GitHub Releases](https://github.com/waterdolphinkiller/sao-100-floors/releases)（標籤 `asset-backup-年份`）。每週再檢查一次有沒有漏掉。網頁不讀這裡，只供資產倉出問題時還原。
+
+- 每份清單一個 zip，裡面有清單（作者與授權）與全部檔案。素材、作者或授權有變動才新增一份，舊的不覆蓋。**請勿刪除舊備份**。
+- **從主倉移除原檔前**，先執行 `--status`，看到「已備份」才移除。
+
+```
+node scripts/asset_backup.mjs --status
+node scripts/asset_backup.mjs --verify floor-015_xxxxxxxxxxxx.zip
+```
+
+還原時，先用 `--verify` 核對下載的備份檔，再解壓縮：
+
+- **放回主倉或本機**：`floor-NNN/` 解壓縮到 `docs/demos/`，`shared/` 與 `creature-library/` 解壓縮到 `docs/`。磁碟上有檔案時，本機預覽會直接使用。
+- **換新的資產倉**：zip 內的路徑與資產倉相同，解壓縮後整份上傳。再用新的 commit 重跑 `--add`，並改 `assets.js` 的 `ASSET_BASE_URL`。
 
 ## 離線遊玩
 
