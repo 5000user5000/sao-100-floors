@@ -227,7 +227,7 @@ test('提交失敗：卸載準備中的場景，之後的回退挑真正成功�
   assert.equal(w.where(), '80/town');
   assert.equal(w.lastGood(), '80/town');
 
-  // 自動回退過一次之後，要有一趟不是回退的換層成功，之後的失敗才會再自動回退
+  // 自動回退過一次之後，要有一趟從主程式這邊要求的（不是回退、不是場景自己要求的）換層成功，之後的失敗才會再自動回退
   assert.equal(await w.controller.travel(80, 'town'), true);
   w.stats.dock.failMount = true;
   await w.controller.travel(80, 'dock');
@@ -351,7 +351,7 @@ test('commitTravel：回報結果，失敗不拖累後面排隊的請求', OPTS,
   const later = grant.api.request('flag.set', { name: 'seen', value: true });
   assert.deepEqual(await failed, { ok: false, reason: '寫入失敗', detail: 'rejected: 寫入失敗' });
   assert.equal((await later).ok, true);
-  assert.deepEqual(await w.save.commitTravel(80, 'town', 'gate'), { ok: true });
+  assert.deepEqual(await w.save.commitTravel(80, 'town', 'gate'), { ok: true, persistent: true });
 });
 
 test('lastTravel：成功、沒登錄、掛載失敗、提交失敗', OPTS, async () => {

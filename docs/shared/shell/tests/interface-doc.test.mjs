@@ -831,7 +831,7 @@ test('文件寫的續玩位置欄位和例子（第 80 層的小院），和換�
   const adapter = memoryAdapter();
   const save = createSaveService({ adapter, handle: () => 'Tester', channel: null, log: { warn() {} } });
   try {
-    assert.deepEqual(await save.commitTravel(80, 'yard', 'yard-gate'), { ok: true });
+    assert.deepEqual(await save.commitTravel(80, 'yard', 'yard-gate'), { ok: true, persistent: true });
     const stored = JSON.parse(adapter.map.get('main'));
     assert.equal(stored.progression.current_floor, 80);
     assert.deepEqual(stored.progression.resume, { floor: 80, scene: 'yard', safe_point: 'yard-gate' });
