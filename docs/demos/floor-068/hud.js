@@ -20,7 +20,7 @@ export function hud({ send }) {
   const status = createStatusHud({ name: '68F', colors, send, foldAfter: 6, labels: { ...(en ? { fold: 'H Help', effects: 'Effects', seconds: 's' } : {}), currency: t('塊銘牌', 'plates') } });
   const touch = () => document.documentElement.dataset.hud === 'shared';
   const hints = s => [
-    ...(en ? ['WASD Move · Shift Run · Space Dodge', 'LMB Cut, hold for Heavy · RMB Parry', 'Tab Lock on · F Eat · E Use · Esc Menu'] : ['WASD 移動　Shift 奔跑　Space 閃避', '左鍵 揮劍，按住重擊　右鍵 格開', 'Tab 鎖定　F 吃餅　E 互動　Esc 選單']),
+    ...(en ? ['WASD Move · Shift Run · Space Dodge', 'LMB Cut, hold for Heavy · RMB Parry', 'Tab Lock on · C Eat · E Use · Esc Menu'] : ['WASD 移動　Shift 奔跑　Space 閃避', '左鍵 揮劍，按住重擊　右鍵 格開', 'Tab 鎖定　C 吃餅　E 互動　Esc 選單']),
     ...(s.f068_handbell || s.f068_lamp ? [[s.f068_handbell && t('B 搖鈴', 'B Bell'), s.f068_lamp && t('G 提燈', 'G Lamp'), t('R 用道具', 'R Item')].filter(Boolean).join(en ? ' · ' : '　')] : []),
   ];
 
@@ -57,7 +57,7 @@ export function hud({ send }) {
         place: areas[area], ready: true, hints: hints(state), message: told, warning: [warning, sharedWarning].filter(Boolean).join('\n'), effects, wallet: state.plates || '',
         objective: quest === null ? '' : (state.f068_mourner_defeated ? '' : bell(state.f068_bell_birth, t('初誕之鐘', 'Birth')) + '　' + bell(state.f068_bell_rest, t('長眠之鐘', 'Rest')) + '\n') + quest,
         hp: { now: Math.ceil(player.hp), max: player.max },
-        quick: [{ id: 'loaf', name: t('熱餅', 'Loaf'), count: player.loaves, slot: slot('F') }, ...(item ? [{ id: 'item', name: goods[item].name, count: state.bag[item], slot: slot('R') }] : [])],
+        quick: [{ id: 'loaf', name: t('熱餅', 'Loaf'), count: player.loaves, slot: slot('C') }, ...(item ? [{ id: 'item', name: goods[item].name, count: state.bag[item], slot: slot('R') }] : [])],
         combat: {
           title: over && { name: title.name, x: over.x + 0.05, y: over.y, age: title.age },
           numbers: numbers.flatMap(n => { const p = put(n.at, 0.2 + n.age * 0.7); return p ? [{ ...n, ...p }] : []; }),

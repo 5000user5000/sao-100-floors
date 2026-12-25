@@ -26,7 +26,10 @@ human_curator: "@5000user5000"
 ```yaml
 persona:
   speech_style: "慣用短句。說起拓印時，常先做一遍給人看。"
-  knowledge_scope: ["舊井街碑文的位置", "拓紙與炭條的用法", "辨認石面風化和淺刻的筆畫"]
+  knowledge_scope:
+    knows: ["舊井街碑文的位置", "拓紙與炭條的用法", "辨認石面風化和淺刻的筆畫"]
+    does_not_know:
+      - 僅憑墓廊的編號，無法辨認哪一個是洛恩或伊芙
   values: ["保住淺刻的小字", "缺字處留白", "先問物主再搬動石頭"]
   daily_routine:
     morning: "在拓碑桌磨炭，收起昨夜晾乾的紙。"

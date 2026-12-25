@@ -226,4 +226,3 @@ function fires(b) {
   list.forEach(([tag, site], i) => b.in(tag, () => hearth(b, b.out.sites[site], 81 + i)));
   b.in('names', () => hearth(b, [0.6, ossuary.y, 29.4], 96, false));
 }
-

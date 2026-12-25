@@ -45,7 +45,7 @@ export default async function finale({ page, reload, key, ev, wait, until, press
     if (!f.action) {
       if (f.phase==='broken' && !f.opened && f.d<3) await key.tap('j');
       else if (f.phase==='dash' && f.d<5) await key.tap('l');
-      else if (f.hero<55 && f.loaves && !['windup','stepout','dash','charge'].includes(f.phase)) await key.tap('f');
+      else if (f.hero<55 && f.loaves && !['windup','stepout','dash','charge'].includes(f.phase)) await key.tap('c');
       else if (!hold.has(f.phase) && f.d<3 && f.sp>=12) await key.tap('k');
     }
     await wait(.05);

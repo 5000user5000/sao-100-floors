@@ -34,7 +34,7 @@ import { createShades } from './shades.js';
 import { createSmall } from './small.js';
 import { systemMenu, loadPrefs } from './panel.js';
 import { questLog } from './quests.js';
-import { KEY, readProgress, fresh, writeProgress } from './progress.js';
+import { openRun, restoreProgress, fresh, writeProgress } from './progress.js';
 import { areas, objective, goods } from './lore.js';
 import { arm } from './arms.js';
 import { air } from './surface.js';
@@ -45,8 +45,10 @@ const wrap = a => atan2(sin(a), cos(a)), wait = seconds => new Promise(r => setT
 const params = new URLSearchParams(location.search), dev = params.get('dev') === '1', touch = matchMedia('(pointer: coarse)').matches;
 const calm = dev && params.get('calm') === '1'; // ?dev=1&calm=1: for looking round. No foe wakes, the Mourner included.
 const canvas = document.getElementById('view');
+document.querySelector('#veil strong').textContent = t('灰燼聖都', 'The Ashen Sanctuary');
+document.getElementById('sao-seo-backlink').textContent = t('🏰 SAO 100 Floors 觀測塔 ↗', '🏰 SAO 100 Floors Observatory ↗');
 const hud = createHud({ send: e => { if (e.id === 'item.use') act(e.item === 'loaf' ? 'eat' : 'item'); } });
-const state = readProgress(), prefs = loadPrefs();
+const prefs = loadPrefs();
 
 function loading(fraction) {
   const percent = Math.floor(fraction * 100);
@@ -57,15 +59,17 @@ loading(0);
 const signIn = prefs.skip || ['nologin', 'dev', 'cut'].some(name => params.has(name)) ? null
   : launchLinkStartLogin({ floorNumber: 68, allowCustomId: true, floorTitle: t('灰燼聖都・鐸瓦倫', 'Dolvarren, the Ashen Sanctuary'), floorSubtitle: t('不得留一人未應', 'Leave no one unanswered') });
 
-let playerName = t('旅人', 'Traveller');
+let playerName = t('旅人', 'Traveller'), state;
 function warnShared() {
   if (dev) return;
-  hud.warnShared(state.pendingClear
+  hud.warnShared(state?.pendingClear
     ? t('通關尚未寫入共用存檔。請確認瀏覽器可儲存，重新進入本層再試。', 'Clear not synced. Check browser storage and reopen Floor 68 to retry.')
     : t('共用存檔目前無法寫入。', 'Shared save unavailable.'));
 }
 async function openShared() {
   if (dev) return {};
+  // load() may commit a legacy migration. Keep even that behind sign-in.
+  if (signIn) await signIn;
   let s;
   try {
     s = openSave({ floor: 68, onStorageIssue: warnShared });
@@ -73,7 +77,7 @@ async function openShared() {
     if (doc?.player?.handle) playerName = doc.player.handle;
     const ready = status === 'ok' || status === 'empty';
     if (!ready) warnShared();
-    return { s, ready };
+    return { s, ready, doc: ready ? doc : null };
   } catch (error) {
     console.warn('Floor 068: shared save unavailable', error);
     warnShared();
@@ -90,18 +94,20 @@ const [built, hero, rules, shared] = await Promise.all([
 ]);
 
 // ── What everybody shares ────────────────────────────────────────────────────
+const localRun = openRun();
+state = restoreProgress(localRun.state, shared.doc);
 const events = new AbortController(), on = (target, name, handler, options) => target.addEventListener(name, handler, { signal: events.signal, ...options });
 const { mass } = hero, pos = mass.pos, walk = createWalk(city), audio = soundscape({ sampled: !dev || params.get('foley') !== '0' }), fx = effects(scene, camera, touch), feel = createFeel({ vibrate: browserVibrate(), reducedMotion: prefs.quiet });
 let control, seat = null, gone = 0, using = null, drawn = 0, footstep = 0, dropped = null, quick = Object.keys(goods).find(id => goods[id].use && state.bag[id]) ?? null;
-const game = { T, state, prefs, dev, calm, touch, scene, camera, stage, renderer, city, built, hero, pos, walk, audio, fx, feel, hud, time: 0, quarter: 'hearth', busy: true, gait: null, safe: pos.clone(), save, record, stop, give, rest, lamp, place };
+const game = { T, state, prefs, dev, calm, touch, signal: events.signal, scene, camera, stage, renderer, city, built, hero, pos, walk, audio, fx, feel, hud, time: 0, quarter: 'hearth', busy: true, gait: null, safe: pos.clone(), save, record, stop, give, rest, lamp, place };
 Object.defineProperty(game, 'quick', { get: () => quick, set: v => { quick = v; } });
 audio.levels(prefs);
-async function record() {
+async function record(options) {
   if (dev) return;
   if (!shared.ready) { warnShared(); return; }
   const snapshot = { ...state };
   try {
-    const result = await shared.s.patch(w => writeProgress(w, snapshot));
+    const result = await shared.s.patch(w => writeProgress(w, snapshot, options));
     if (!result.ok || !result.persistent) {
       console.warn('Floor 068: shared save not persisted', result.reason ?? result.backend ?? result.status);
       warnShared(); return;
@@ -109,25 +115,19 @@ async function record() {
     hud.warnShared('');
     if (snapshot.pendingClear) {
       delete state.pendingClear;
-      // Re-entry advances the clock before the write completes. Acknowledge
-      // only the receipt, without replacing newer local progress from another tab.
-      try {
-        const saved = JSON.parse(localStorage.getItem(KEY));
-        if (saved?.pendingClear === true && saved.f068_mourner_defeated) {
-          delete saved.pendingClear;
-          localStorage.setItem(KEY, JSON.stringify(saved));
-        }
-      } catch { /* A stale receipt is safe to replay. */ }
+      localRun.acknowledge();
     }
   } catch (error) {
     console.warn('Floor 068: shared save unavailable', error);
     warnShared();
   }
 }
-const log = questLog({ readOnly: dev }), seen = game.seen = createExploration({ readOnly: dev, ...(dev ? { storage: null } : {}) }); seen.enterFloor(68, 'hearth');
+const log = questLog({ readOnly: dev }), seen = game.seen = createExploration({ readOnly: dev, ...(dev ? { storage: null } : {}) });
 function save() {
-  try { localStorage.setItem(KEY, JSON.stringify(state)); }
-  catch { hud.warn(t('進度未儲存，僅限本次遊玩。', 'Not saved. Progress is limited to this session.')); return false; }
+  if (!localRun.save(state)) {
+    hud.warn(t('無法儲存本機進度。請檢查儲存空間或其他分頁。', 'Local progress not saved. Check storage or other tabs.'));
+    return false;
+  }
   log.follow(state); hud.warn(seen.warning); return true;
 }
 function give(item, n = 1) { state.bag[item] = min(99, (state.bag[item] ?? 0) + n); if (goods[item].use && !quick) quick = item; hud.notice(goods[item].name + ' × ' + n, 3); save(); }
@@ -137,7 +137,7 @@ const fight = game.fight = combat({ rules, hero, audio, fx, feel, walk, onFall: 
   onMove: name => { if (skills[name]) hud.skill(skills[name]); stand(); },
   onAct: (kind, foe) => { if (kind === 'use') useNow(); else if (kind === 'cut') game.foes.cut?.(); else if (kind === 'struck') game.trade.struck?.(foe); } });
 const { player } = fight; game.player = player;
-const mech = game.mech = createMechanisms({ swings: built.swings, walk, state, save, audio, fx, feel, say: (line, seconds) => hud.say(line, seconds), onBridge: () => stage.shake(1.2),
+const mech = game.mech = createMechanisms({ swings: built.swings, walk, state, save, audio, fx, feel, onCar: () => record({ carMoved: true }), say: (line, seconds) => hud.say(line, seconds), onBridge: () => stage.shake(1.2),
   onJolt: loud => { if (loud > 0.3) feel.emit('hurt'); }, onRing: id => { if (id === 'hour') game.foes?.toll?.(); } });
 const eye = game.eye = createEye({ camera, hero, walk, feel }), talk = game.talk = createTalk({ eye, audio, stop: () => { stop(); control.release(); }, walk });
 game.cast = createCast({ touch });
@@ -243,7 +243,12 @@ const menu = game.menu = systemMenu({ sheet: document.getElementById('window'), 
   act(kind, name) {
     if (kind === 'fire') { menu.close(); if (free()) rest(state.fire, { warp: true }); }
     else if (kind === 'layout') { menu.close(); control.fingers?.pad.edit?.(true); }
-    else if (kind === 'reset') { if (confirm(t('從頭開始？這一層的進度會清空。', 'Begin again? This floor’s progress will be erased.'))) { localStorage.removeItem(KEY); state.seconds = -1; location.reload(); } }
+    else if (kind === 'reset') {
+      if (!confirm(t('從頭開始？清空本機這一輪的進度，保留全塔通關紀錄。', 'Restart this local run? Tower clear records will be kept.'))) return;
+      try { localRun.restart(); }
+      catch { hud.warn(t('無法重置本機進度。', 'Could not reset local progress.')); return; }
+      state.seconds = -1; location.reload();
+    }
     else if (kind === 'quick') quick = name;
     else if (kind === 'use') { menu.close(); if (name === 'loaf') act('eat'); else if (free()) { stand(); using = name; fight.request('use'); } }
   } });
@@ -257,7 +262,9 @@ on(document.getElementById('action'), 'click', interact);
 const dynres = createDynres({ on: enabled(params.get('dynres')), apply: () => prefs.quality === 'auto' && resize() }), meter = createFpsMeter({ getScale: () => dynres.scale });
 function resize() {
   const detail = prefs.quality === 'detail', most = touch ? 1.1e6 : prefs.quality === 'smooth' ? 1.2e6 : detail ? 3.8e6 : 2.3e6;
-  renderer.setPixelRatio(min(devicePixelRatio, detail ? 2 : 1.5, Math.sqrt(most / (innerWidth * innerHeight))) * (prefs.quality === 'auto' ? dynres.scale : 1)); renderer.setSize(innerWidth, innerHeight, false);
+  const limit = touch ? 1.25 : detail ? 1.55 : 1.5;
+  const ratio = min(devicePixelRatio, limit, Math.sqrt(most / (innerWidth * innerHeight)));
+  renderer.setPixelRatio(ratio * (prefs.quality === 'auto' ? dynres.scale : 1)); renderer.setSize(innerWidth, innerHeight, false);
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); talk.reframe();
 }
 resize(); on(window, 'resize', resize);
@@ -340,10 +347,24 @@ function frame(now) {
 }
 
 export function dispose() {
-  control.dispose(); renderer.setAnimationLoop(null); events.abort(); audio.dispose(); fx.dispose(); hero.dispose(); meter?.dispose?.(); hud.dispose(); shared.s?.close();
-  const all = new Set();
-  scene.traverse(o => { if (o.isInstancedMesh || o.isBatchedMesh) o.dispose(); if (o.geometry) all.add(o.geometry); for (const m of [o.material].flat()) if (m) { all.add(m); for (const v of Object.values(m)) if (v?.isTexture) all.add(v); } });
-  for (const x of all) x.dispose?.(); stage.dispose();
+  if (events.signal.aborted) return;
+  control.dispose(); renderer.setAnimationLoop(null); events.abort(); audio.dispose(); meter?.dispose?.(); hud.dispose(); shared.s?.close();
+  // Collect before the avatar and effect helpers detach their meshes. The stone
+  // atlas and light volumes are bound by onBeforeCompile, outside material.map.
+  const all = new Set([built.atlas.colour, built.atlas.relief, air.uGlow.value, air.uAim.value]);
+  scene.traverse(o => {
+    if (o.isInstancedMesh || o.isBatchedMesh) all.add(o);
+    if (o.skeleton) all.add(o.skeleton);
+    if (o.geometry) all.add(o.geometry);
+    for (const m of [o.material].flat()) if (m) {
+      all.add(m);
+      for (const v of Object.values(m)) if (v?.isTexture) all.add(v);
+      for (const u of Object.values(m.uniforms ?? {})) if (u.value?.isTexture && !u.value.isRenderTargetTexture) all.add(u.value);
+    }
+  });
+  fx.dispose(); hero.dispose();
+  for (const x of all) x.dispose();
+  stage.dispose();
 }
 on(window, 'pagehide', e => { if (e.persisted) return; if (state.seconds >= 0) save(); dispose(); });
 
@@ -374,8 +395,14 @@ for (let calm = 0, last = performance.now(), end = last + 12000; calm < 12 && la
 if (signIn) {
   renderer.setAnimationLoop(null); // Warm and waiting. Nothing is drawn behind the white room.
   playerName = (await signIn).playerId; audio.start(); // Pressing LINK START or SKIP is the gesture sound needs, so the opening is heard.
-  previous = undefined; renderer.setAnimationLoop(frame); while (document.querySelector('.sao-ls-overlay')) await wait(0.05); canvas.focus({ preventScroll: true });
+  previous = undefined; renderer.setAnimationLoop(frame); while (document.querySelector('.sao-ls-overlay')) await wait(0.05);
 }
+function focusGame() {
+  if (!document.querySelector('dialog[open], .sao-ls-overlay')) canvas.focus({ preventScroll: true });
+}
+for (const dialog of document.querySelectorAll('dialog')) on(dialog, 'close', focusGame);
+focusGame();
+seen.enterFloor(68, 'hearth');
 if (state.pendingClear) record();
 log.follow(state); game.busy = false; hud.veil(false, false);
 if (fresh(state) && params.get('cut') !== '1' && !prefs.quiet) await scenes.arrival();

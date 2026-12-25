@@ -34,3 +34,22 @@ test('flags in the documents are the ones the save keeps', () => {
   const written = [...air.slice(air.indexOf('world_flags:')).matchAll(/^ {2}(f068_\w+): false\b/gm)].map(m => m[1]).sort();
   assert.deepEqual(written, flags);
 });
+
+test('the Seed place list follows the 22 playable map locations', () => {
+  const places = [...map.matchAll(/^  \w+: \{name: ([^,]+),/gm)].map(m => m[1]);
+  const section = read('README.md').split('## 地圖與地標\n')[1].split('\n## ')[0];
+  assert.deepEqual([...section.matchAll(/^- \*\*([^*]+)\*\*/gm)].map(m => m[1]), places);
+});
+
+test('each playable side quest has a Seed card using real floor flags', async () => {
+  const { quests } = await import('../../docs/demos/floor-068/quests.js');
+  for (const q of quests.filter(q => q.id !== 'the-relief')) {
+    const card = read('quests/' + q.id + '.md');
+    assert.ok(card.includes('quest_id: quest-f068-' + q.id));
+    assert.ok(card.includes('title_zh: ' + q.title));
+    const declared = card.match(/^world_flags_set: \[(.+)\]$/m)[1].split(', ');
+    const written = [...card.matchAll(/world_flag\.(flag_f068_\w+) = true/g)].map(m => m[1]);
+    assert.deepEqual(written, declared);
+    for (const flag of declared) assert.ok(flags.includes(flag.slice(5)), flag);
+  }
+});

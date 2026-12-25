@@ -53,7 +53,7 @@ function names() {
 }
 function bronze() {
   const map = { value: names() };
-  return inCity(new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4, metalness: 0.58 }), { reach: '0.45', key: ':names', body(shader) {
+  const material = inCity(new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.4, metalness: 0.58 }), { reach: '0.45', key: ':names', body(shader) {
     candlelit(shader); shader.uniforms.uNames = map;
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aName; varying vec3 vName; varying vec2 vTag;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvName = aName; vTag = vec2(position.x + 0.5, (position.y + 1.56) / 1.7);');
@@ -64,6 +64,9 @@ function bronze() {
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = roughness + (1.0 - cutIn) * 0.4;')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(1.0, 0.46, 0.14) * vName.z * mix(3.2, 0.7, cutIn);');
   } });
+  // The nameplate canvas is a custom shader uniform, not a standard map.
+  material.addEventListener('dispose', () => map.value.dispose());
+  return material;
 }
 // A hood with nobody in it. The opening is at the front, +Z, and deep enough to lose a helmet in.
 function hood() {

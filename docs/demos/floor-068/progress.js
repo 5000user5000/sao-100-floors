@@ -27,6 +27,7 @@ const spot = v => v && Array.isArray(v.at) && v.at.length === 3 && v.at.every(Nu
 // A damaged record loses only what is damaged.
 export function mend(saved) {
   const s = initial(); if (!saved || typeof saved !== 'object') return s;
+  if (saved.replay === true) s.replay = true;
   for (const k of Object.keys(s)) if (typeof s[k] === 'boolean' && typeof saved[k] === 'boolean') s[k] = saved[k];
   s.plates = count(saved.plates, 1e6); s.returned = count(saved.returned, 30); s.vigour = count(saved.vigour, 10); s.breath = count(saved.breath, 10); s.arm = count(saved.arm, 10); s.seconds = count(saved.seconds, 1e8); s.falls = count(saved.falls, 1e6);
   s.lost = spot(saved.lost);
@@ -46,7 +47,45 @@ export function mend(saved) {
   if (s.f068_mourner_defeated && saved.pendingClear === true) s.pendingClear = true;
   return s;
 }
-export function readProgress(store = globalThis.localStorage) { try { return mend(JSON.parse(store.getItem(KEY))); } catch { return initial(); } }
+// The tower's transactional document is authoritative for shared flags. This
+// local cache only holds this run. Don't replace a damaged or newer tab's copy.
+export function openRun(store) {
+  let latest, valid = false, state;
+  try {
+    store ??= globalThis.localStorage;
+    latest = store.getItem(KEY);
+    const data = JSON.parse(latest);
+    valid = latest === null || (data !== null && typeof data === 'object' && !Array.isArray(data));
+    state = mend(data);
+  } catch { state = initial(); }
+  function write(data) {
+    const raw = JSON.stringify(data);
+    store.setItem(KEY, raw);
+    latest = raw;
+  }
+  return {
+    state,
+    save(data) {
+      try {
+        if (!valid || latest !== store.getItem(KEY)) return false;
+        write(data);
+        return true;
+      } catch { return false; }
+    },
+    // Only a user-confirmed restart may replace an unreadable local copy.
+    restart() { write({ replay: true }); },
+    acknowledge() {
+      try {
+        const data = JSON.parse(latest);
+        if (data?.pendingClear === true && data.f068_mourner_defeated) {
+          delete data.pendingClear;
+          this.save(data);
+        }
+      } catch { /* A stale receipt is safe to replay. */ }
+    },
+  };
+}
+export function readProgress(store) { return openRun(store).state; }
 
 export const both = s => s.f068_bell_birth && s.f068_bell_rest;
 // Two halves of one record: a height cut into a door frame, and a line in the registry.
@@ -56,15 +95,53 @@ export const knowsWhy = s => s.f068_told && s.f068_diary;
 // Who will answer when her number is called.
 export const answers = s => ({ own: !!knowsIve(s), his: !!(s.f068_promise && s.f068_handbell) });
 export const lit = s => Object.entries(fires).filter(([, f]) => !f.flag || s[f.flag]).map(([id]) => id);
-export const fresh = s => JSON.stringify({ ...s, seconds: 0 }) === JSON.stringify(initial());
+export const fresh = ({ replay, ...s }) => JSON.stringify({ ...s, seconds: 0 }) === JSON.stringify(initial());
 
 // Keep local door IDs intact. The shared writer accepts only lower-case snake_case.
-export function writeProgress(w, state) {
-  w.enterFloor();
-  for (const [key, value] of Object.entries(state)) {
-    if (!key.startsWith('f068_') || typeof value !== 'boolean') continue;
-    w.setFlag('flag_' + key.replace(/[A-Z]/g, c => '_' + c.toLowerCase()), value);
+const flagName = key => 'flag_' + key.replace(/[A-Z]/g, c => '_' + c.toLowerCase());
+const keys = Object.keys(initial()).filter(k => k.startsWith('f068_'));
+
+// Recover the floor before building its doors, bridge, quest log and encounter.
+// A deliberate restart has a local run of its own. Never reissue a clear here.
+export function restoreProgress(local, doc) {
+  if (!doc || local.replay) return local;
+  const state = { ...local }, flags = doc.world_flags;
+  for (const key of keys) {
+    const value = flags[flagName(key)];
+    if (value === true || (key === 'f068_car_down' && value === false)) state[key] = value;
   }
+  if (doc.progression.cleared_bosses.includes(68)) state.f068_mourner_defeated = true;
+  if (flags.flag_f068_mourner_defeated === true) {
+    for (const key of ['f068_morning', 'f068_relieved']) {
+      const value = flags[flagName(key)];
+      if (typeof value === 'boolean') state[key] = value;
+    }
+  }
+  if (state.f068_mourner_defeated || state.f068_waiting) {
+    // Older snapshots did not mirror reached. Both encounters require both bells.
+    state.f068_bell_birth = state.f068_bell_rest = state.reached = true;
+  }
+  if (flags.flag_f068_reached === true) state.reached = true;
+  return mend(state);
+}
+
+export function writeProgress(w, state, { carMoved = false } = {}) {
+  w.enterFloor();
+  const cleared = w.flag('flag_f068_mourner_defeated') === true;
+  for (const key of keys) {
+    const name = flagName(key), current = w.flag(name);
+    let value = state[key];
+    if (typeof value !== 'boolean') continue;
+    // Check the latest document inside the transaction, including other tabs.
+    // Resting never moves the cable car or changes a recorded ending.
+    if (key === 'f068_car_down') {
+      if (current !== undefined && !carMoved) continue;
+    } else if (key === 'f068_waiting' && (cleared || state.f068_mourner_defeated)) {
+      value = false;
+    } else if (current === true || (cleared && (key === 'f068_morning' || key === 'f068_relieved'))) continue;
+    if (current === undefined || (typeof current === 'boolean' && current !== value)) w.setFlag(name, value);
+  }
+  if (state.reached && w.flag('flag_f068_reached') !== true) w.setFlag('flag_f068_reached', true);
   // Only a completed encounter queues this transaction. Reopening a cleared save
   // or the results door does not itself confer a bonus.
   if (state.pendingClear && state.f068_mourner_defeated) {

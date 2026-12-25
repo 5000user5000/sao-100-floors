@@ -50,7 +50,7 @@ export default async function ({ page, key, ev, wait, log, shot, args, ending, r
       } else if (!f.action && f.phase==='strike' && f.attack==='dive' && f.age>.43) { await key.down('w'); await key.tap('Space'); await key.up('w'); }
       else if (!f.action && f.phase==='broken' && !f.opened) {
         if (f.d<3) await key.tap('j'); else await key.tap('w',.12);
-      } else if (!f.action && ['reel','roar'].includes(f.phase) && f.age<.95 && f.hero<60 && f.loaves) await key.tap('f');
+      } else if (!f.action && ['reel','roar'].includes(f.phase) && f.age<.95 && f.hero<60 && f.loaves) await key.tap('c');
       else if (!f.action && ['recover','reel','roar'].includes(f.phase) && f.age<.9 && f.d<3.2 && f.sp>=62) await key.tap('k');
       else if (!f.action && f.phase==='stalk' && f.d>3) await key.tap('w',.09);
       await wait(.04);
@@ -138,7 +138,7 @@ export default async function ({ page, key, ev, wait, log, shot, args, ending, r
   }
   async function eatIfHurt() {
     if ((await read()).hp < 80 && await ev(() => __f068.player.loaves > 0)) {
-      await key.tap('f'); await wait(1.6);
+      await key.tap('c'); await wait(1.6);
     }
   }
   async function climb(id, height) {
@@ -191,13 +191,13 @@ export default async function ({ page, key, ev, wait, log, shot, args, ending, r
     if (args[0]==='village') return await village();
     if (args[0]==='west' || args[0]==='bells') {
       await go(-23.4,5.4); await go(-36.4,5.4,.28); await go(-36.8,15.4); await mark('lanes');
-      if((await read()).hp<75) { await key.tap('f'); await wait(1.6); }
+      if((await read()).hp<75) { await key.tap('c'); await wait(1.6); }
       await go(-40.5,19.8); await go(-44,21.6); await go(-55.8,20); await go(-56.7,18.8);
       await go(-56.7,13); await go(-51.3,7.2); await go(-51.4,4.5); await mark('well');
       await key.tap('e'); await wait(.6); await press(['s','Shift']);
       await until(() => __f068.pos.y < -17.95, null, {timeout:4000});
       await mark('bottom');
-      if ((await read()).hp<70) { await key.tap('f'); await wait(1.6); }
+      if ((await read()).hp<70) { await key.tap('c'); await wait(1.6); }
       await go(-53,8.1); await go(-52,10.4); await go(-12,10.4); await go(0,13.5); await go(6,16.5);
       await mark('chapel');
       for(let n=0;n<55;n++) {
@@ -213,7 +213,7 @@ export default async function ({ page, key, ev, wait, log, shot, args, ending, r
       await go(-3,10); await go(-12,-8); await go(-23.4,-13.5); await go(-34.2,-14.4); await go(-36,-16.2);
       await go(-37,-21.6); await go(-59.4,-21.6); await go(-59.4,-5.4); await go(-58.5,-5.4); await go(-53.6,-6.4); await go(-53.6,-9); // Round the end of the desk, not through it.
       await mark('registry');
-      await go(-52.2,-4.5); await go(-50.4,-1.8); await go(-45.9,2.7); await go(-45.9,20.7); await mark('crypt'); if ((await read()).hp<85) { await key.tap('f'); await wait(1.6); }
+      await go(-52.2,-4.5); await go(-50.4,-1.8); await go(-45.9,2.7); await go(-45.9,20.7); await mark('crypt'); if ((await read()).hp<85) { await key.tap('c'); await wait(1.6); }
       await go(-39.6,24.3); await go(-14.4,25.2); await go(0,27); await go(5.4,24.3);
       await go(14.4,24.3); await go(15.3,25.2); await go(15.3,35);
       await mark('digger'); await go(13,38); await press();
@@ -232,11 +232,11 @@ export default async function ({ page, key, ev, wait, log, shot, args, ending, r
     await go(58.5,20.7); await go(64.8,23.4); await go(69.5,23); await mark('ridge');
     await go(71.9,17); await go(72,6); await go(74.8,4); await go(74.8,-3.3); await go(78.4,-3.3,.29); await go(78.3,-5.4); await go(78,-14.6); await go(76,-16.3); await go(71.4,-16.3); await go(69.6,-18.6);
     await go(66.8,-23); await mark('watch');
-    await go(58,-24); await go(50.7,-31.3); await mark('tower'); if ((await read()).hp < 70) { await key.tap('f'); await wait(1.6); }
+    await go(58,-24); await go(50.7,-31.3); await mark('tower'); if ((await read()).hp < 70) { await key.tap('c'); await wait(1.6); }
     for(let i=0;i<=43;i++) {
       if ([22,36].includes(i)) {
         await press(); await wait(.7); await mark('step'+i);
-        if ((await read()).hp<80) { await key.tap('f'); await wait(1.55); }
+        if ((await read()).hp<80) { await key.tap('c'); await wait(1.55); }
       }
       const a=1.2054+(Math.PI*4-.9)*i/44;
       await go(46+6.35*Math.sin(a),-36+6.35*Math.cos(a),.52);

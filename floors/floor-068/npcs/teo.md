@@ -33,7 +33,11 @@ human_curator: "@5000user5000"
 ```yaml
 persona:
   speech_style: "聲音很輕，像怕吵醒誰。談起燈時句子完整，談起伊芙時常停下來。"
-  knowledge_scope: ["月亮這盞燈的油量與吊鏈", "守鐘長交代的話", "伊芙的生日與身高"]
+  knowledge_scope:
+    knows: ["月亮這盞燈的油量與吊鏈", "守鐘長交代的話", "伊芙的生日與身高"]
+    does_not_know:
+      - 旅人告知前，伊芙被找到時的情形與編號
+      - 糧倉已經空了
   values: ["答應過的事要做到", "底下看著月亮的人不能沒有光"]
   daily_routine:
     morning: "把空桶用纜繩放下去，換上裝滿的一桶。"

@@ -3,7 +3,7 @@ import * as T from '../floor-041/three.module.min.js';
 import { touchControls } from './touch.js';
 
 const editing = target => target instanceof HTMLElement && (target.isContentEditable || target.matches('input, textarea, select'));
-export const bindings = { KeyJ: 'cut', KeyK: 'heavy', Space: 'evade', KeyL: 'parry', KeyF: 'eat', KeyR: 'item', KeyB: 'bell', KeyG: 'lamp', Tab: 'lock' };
+export const bindings = { KeyJ: 'cut', KeyK: 'heavy', Space: 'evade', KeyL: 'parry', KeyC: 'eat', KeyR: 'item', KeyB: 'bell', KeyG: 'lamp', Tab: 'lock' };
 
 export function createControl({ canvas, signal, pick, act, look, zoom, page, isPage, skip, interact, wake, held, inFight, talking, storage }) {
   const keys = new Set(), on = (target, name, handler, options) => target.addEventListener(name, handler, { signal, ...options });
@@ -16,15 +16,20 @@ export function createControl({ canvas, signal, pick, act, look, zoom, page, isP
   function release() { if (document.pointerLockElement === canvas) document.exitPointerLock(); }
   on(window, 'blur', stop); on(document, 'visibilitychange', stop);
   on(document, 'pointerlockchange', () => { if (document.pointerLockElement !== canvas) stop(); });
-  on(document, 'focusin', e => { if (e.composedPath().some(editing)) stop(); });
+  on(canvas, 'blur', stop);
   on(window, 'keydown', e => {
     if (e.defaultPrevented || e.isComposing || e.ctrlKey || e.altKey || e.metaKey || editing(document.activeElement) || e.composedPath().some(editing) || document.querySelector('.sao-ls-overlay')) return;
-    if (skip() || talking()) return;
+    if (talking()) return;
     const wanted = { KeyM: 'map', KeyI: 'storage' }[e.code];
+    if (isPage()) {
+      if (wanted && !e.repeat) page(wanted);
+      return; // Native dialog navigation and Escape.
+    }
+    if (document.activeElement !== canvas || !document.hasFocus()) return;
+    if (skip()) return;
     if (wanted && !e.repeat) { page(wanted); return; }
-    if (isPage()) return; // Escape closes it by itself.
     if (e.code === 'Escape') { e.preventDefault(); page(); return; } // Or the same press closes it again.
-    if (e.code === 'Space' || e.code === 'Tab') { if (document.activeElement?.matches('button:focus-visible, a:focus-visible')) return; e.preventDefault(); }
+    if (e.code === 'Space' || e.code === 'Tab') e.preventDefault();
     if (e.code.startsWith('Arrow')) e.preventDefault();
     if (e.repeat) return;
     wake(); keys.add(e.code);
@@ -36,6 +41,7 @@ export function createControl({ canvas, signal, pick, act, look, zoom, page, isP
   const drag = new T.Vector2(), press = new T.Vector2();
   on(canvas, 'contextmenu', e => e.preventDefault());
   on(canvas, 'pointerdown', e => {
+    canvas.focus({ preventScroll: true });
     wake(); if (skip()) return;
     if (e.button === 1) { e.preventDefault(); act('lock'); return; }
     if (e.button === 2) { act('parry'); return; }

@@ -27,7 +27,7 @@ const hours = [
 const OUTSIDE = { el: 8, bearing: 86 };
 
 export function createDaybreak({ renderer, scene, camera, still = false, touch = false } = {}) {
-  let sky = null, clock = null, preset = null, making = null, until = null, broken = false;
+  let sky = null, clock = null, preset = null, making = null, until = null, broken = false, disposed = false;
   const light = { el: -90, day: 0, way: new T.Vector3(0, 0.42, -0.9), key: new T.Color(), power: 0, sky: new T.Color(), ground: new T.Color(), horizon: new T.Color(), far: new T.Color(0.6, 0.62, 0.7), tint: new T.Vector3(), haze: 0, exposure: 1, sat: 1, moon: false }, mix = new T.Color();
 
   const sunAt = ms => skyState(ms, preset).dome.sun;
@@ -41,9 +41,12 @@ export function createDaybreak({ renderer, scene, camera, still = false, touch =
     return making ??= (async () => {
       try {
         const [shared] = await Promise.all([loadPreset(new URL('../../shared/sky/presets/floor-068.json', import.meta.url).href), loadSkyData().catch(() => {})]), open = deepMerge(shared, OPEN);
+        if (disposed) return false;
         preset = resolvePreset(open); clock = new AincradClock();
         sky = new AincradSky({ renderer, scene, camera, preset: open, quality: touch ? 'mobile' : 'auto', reduceFlicker: still ? true : 'auto', twinkle: still ? 0 : 1 });
-        sky.setEnvironment(false); face(clock.tick(0)); sky.update(clock.tick(0), 0); await sky.precompile({ renderTarget: target }); sky.group.visible = false; return true;
+        sky.setEnvironment(false); face(clock.tick(0)); sky.update(clock.tick(0), 0); await sky.precompile({ renderTarget: target });
+        if (disposed) return false;
+        sky.group.visible = false; return true;
       } catch (error) { console.warn('Floor 068: the shared sky did not open', error); broken = true; sky?.group && (sky.group.visible = false); return false; }
     })();
   }
@@ -68,6 +71,12 @@ export function createDaybreak({ renderer, scene, camera, still = false, touch =
     // From then on it goes by the clock of the tower, like everybody else.
     arrive() { if (until == null) return; clock.setMs(until); clock.setSpeed(1); until = null; sky.update(clock.ms, 0); sky.refreshLighting({ environment: false }); },
     update(dt) { if (!sky || broken) return; const ms = clock.tick(dt); if (until != null && ms >= until) this.arrive(); else sky.update(ms, dt, { previewSpeed: clock.speed ?? 1 }); },
-    dispose() { sky?.dispose(); },
+    dispose() {
+      disposed = true;
+      // The current shared sky owns a separate offscreen LUT scene. Its
+      // fullscreen quad isn't under sky.group, which sky.dispose traverses.
+      sky?.lutScene?.traverse(o => o.geometry?.dispose());
+      sky?.dispose();
+    },
   };
 }

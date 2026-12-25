@@ -104,6 +104,7 @@ export function createFolk(game) {
   }
   async function kneel() {
     for (const [name, places] of Object.entries(gather())) {
+      if (game.signal?.aborted) return;
       const mesh = await cast.crowd(name, places, { tag: 'south' }); crowds.push(mesh); scene.add(mesh); for (const q of places) if (left(q)) mesh.userData.hide(q);
       if (rising) mesh.visible = false;
     }
@@ -112,6 +113,7 @@ export function createFolk(game) {
   async function rise() {
     if (prepared) return; prepared = true; risen = [];
     for (const [name, places] of Object.entries(gather())) {
+      if (game.signal?.aborted) return;
       const up = places.filter(q => !left(q)).map(q => ({ ...q, close: false, pose: q.first ? 'clasp' : dice(q.x, q.z, 2.3) < 0.34 ? 'shade' : 'gaze', yaw: q.first ? q.yaw : wrap(atan2(q.x * 0.5, q.z + 150) + (dice(q.z, q.x, 3.1) - 0.5) * 0.7) }));
       const mesh = await cast.crowd(name, up, { tag: 'south', ash: 0.42 }); mesh.visible = false; scene.add(mesh); risen.push(mesh);
     }
@@ -143,6 +145,7 @@ export function createFolk(game) {
   async function lie() {
     const sets = new Map(); for (const q of city.bodies) { const key = q.name + q.tag; if (!sets.has(key)) sets.set(key, []); sets.get(key).push(q); }
     for (const list of sets.values()) {
+      if (game.signal?.aborted) return;
       const { name, tag, stone } = list[0], m = await cast.crowd(name, list.map(q => ({ x: q.at[0], y: q.at[1], z: q.at[2], yaw: q.yaw, pose: q.pose, size: q.size ?? 1, shade: 0.8 + dice(q.at[0], q.at[2]) * 0.34 })), { tag, near: stone ? 15 : 7.5, dot: stone ? 40 : 19, dust: stone ? carved : undefined });
       scene.add(m); crowds.push(m);
     }
@@ -154,7 +157,24 @@ export function createFolk(game) {
 
   const ready = (async () => { await Promise.all(['mira', 'oren', 'holen', 'pedlar'].map(spawn)); })();
   // Everybody else comes in behind the first picture, one model at a time.
-  ready.then(async () => { try { if (state.f068_mourner_defeated) { rising = true; await rise(); for (const m of risen) m.visible = true; } else await kneel(); await spawn('dagan'); await lie(); await guard(); await dine(); await spawn('lighter'); } catch (error) { console.warn('Floor 068: the crowd is thinner than it should be', error); } api.full = true; });
+  ready.then(async () => {
+    // A reload during the background crowd build cancels outstanding fetches.
+    // Stop scheduling the remaining districts as soon as the floor is gone.
+    try {
+      if (game.signal?.aborted) return;
+      if (state.f068_mourner_defeated) {
+        rising = true; await rise();
+        for (const m of risen) m.visible = true;
+      } else await kneel();
+      for (const load of [() => spawn('dagan'), lie, guard, dine, () => spawn('lighter')]) {
+        if (game.signal?.aborted) return;
+        await load();
+      }
+      api.full = true;
+    } catch (error) {
+      if (!game.signal?.aborted) console.warn('Floor 068: the crowd is thinner than it should be', error);
+    }
+  });
 
   const api = {
     ready, people, crowds, speak, full: false,

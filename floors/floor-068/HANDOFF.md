@@ -9,6 +9,15 @@ human_reviewed: false
 
 **工作清單第 1–23 項都做過一輪。下一步是真人試玩。** 所有提交都在本機分支 `feat/floor-068-v0.5`，沒有推送。只改第 68 層的兩個目錄。
 
+## 2026-12-25 發布前修整
+
+進場後先用共用存檔恢復已完成的機關與守層戰，再建立場景。共用存檔可恢復旗標，本機的背包、銘牌、補劍、火盆位置仍屬於本輪快照。確認重玩會重置本輪，保留全塔通關、首次結局及獎勵。鍵盤以 C 吃餅，F、Q 保留。雙鐘和進入灰幕仍用 E。
+
+- 本層回歸可用 `node --test docs/demos/floor-068/prototype.test.mjs floors/floor-068/*.test.mjs`。瀏覽器沿用下方的本機服務及 Playwright 設定。新增 `node floors/floor-068/release.browser.mjs`，驗登入取消、焦點、只剩共用存檔後在火旁休息。使用獨立合成紀錄，略過大部分繪製。
+- 用 `node floors/floor-068/session.browser.mjs --sparse` 及加上 `--retry` 的版本驗結算。開發入口的 `play.mjs morning --sparse --step` 預置前置進度，沒有驗真人平衡。
+- 世界包從倉庫根目錄執行 `python3 systems/cardinal/convert_floors.py --only floor-068 --out "$(mktemp -d)/pack"`。源頭是 README 的 22 個地點、六張 NPC 卡和三條支線。單層入口尚未嵌入 The Seed 的網站。
+- 舊井街及育幼庭重測數字見[畫面抽測](v06-render-check.md)，素材來源複查見[清冊](assets.md)。
+
 ## 待真人處理
 
 1. **真人試玩。** 迷路、伏擊是否公平、守層戰難度都沒有真人紀錄。砸杖與鐘波曾在約 0.23 秒內連扣 54 HP，優先看這一段。

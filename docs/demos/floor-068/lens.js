@@ -202,6 +202,10 @@ export function createLens(renderer, { samples = 4, steps = 20 } = {}) {
       draw(finish, null);
       renderer.autoClear = auto; renderer.toneMapping = tone;
     },
-    dispose() { for (const t of [full, mist, mist2, shade, ...chain, ...rise]) t.dispose(); triangle.dispose(); },
+    dispose() {
+      for (const t of [full, mist, mist2, shade, ...chain, ...rise]) t.dispose();
+      for (const m of [mistPass, mistSmooth, shadePass, pick, lift, finish]) m.dispose();
+      triangle.dispose();
+    },
   };
 }

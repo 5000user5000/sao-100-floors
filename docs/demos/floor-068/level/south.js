@@ -71,10 +71,12 @@ function plaza(b) {
   }
 
   // West and east: guild houses over arcades. An archway opens on each side.
-  const west = [[-34, -26, -24, -15.2, 4, 'n'], [-35, -15.2, -24, -7.2, 3, 'ns'], [-34, -7.2, -24, 1.6, 4, 'ns'], [-35, 6.4, -24, 14.2, 3, 'ns'], [-34, 14.2, -24, 24, 4, 'n']];
-  const east = [[24, -16.4, 34, -8, 4, 'ns'], [24, -8, 35, 3.6, 3, 's'], [24, 8.4, 34, 16, 4, 'ns'], [24, 16, 35, 24, 3, 'n']];
-  west.forEach(([x0, z0, x1, z1, floors, party], i) => house(b, [x0, z0, x1, z1], 0, { front: 'e', faces: 'ew', floors, party, seed: 311 + i, upperC: i % 2 ? 0xaf9885 : 0x928e85, bay: i % 2 ? 3.3 : 2.6, lit: 0.08, dormers: i % 2 ? 2 : 1, ground: 4.4, along: i % 2 ? 'x' : 'z' }));
-  east.forEach(([x0, z0, x1, z1, floors, party], i) => house(b, [x0, z0, x1, z1], 0, { front: 'w', faces: 'ew', floors, party, seed: 431 + i, stone: 'ashlar', timber: i === 3, c: tone.bone, bay: 3.3, lit: 0.23, dormers: i % 2 ? 1 : 2, ground: 4.4, along: i % 2 ? 'z' : 'x' }));
+  // The backs step in and out by a metre. Their returns are visible from the
+  // lanes, even where the fronts share a wall. Keep the solid side faces.
+  const west = [[-34, -26, -24, -15.2, 4], [-35, -15.2, -24, -7.2, 3], [-34, -7.2, -24, 1.6, 4], [-35, 6.4, -24, 14.2, 3], [-34, 14.2, -24, 24, 4]];
+  const east = [[24, -16.4, 34, -8, 4], [24, -8, 35.2, 3.6, 3], [24, 8.4, 35.2, 16, 4], [24, 16, 35, 24, 3]];
+  west.forEach(([x0, z0, x1, z1, floors], i) => house(b, [x0, z0, x1, z1], 0, { front: 'e', faces: 'ew', floors, seed: 311 + i, upperC: i % 2 ? 0xaf9885 : 0x928e85, bay: i % 2 ? 3.3 : 2.6, lit: 0.08, dormers: i % 2 ? 2 : 1, ground: 4.4, along: i % 2 ? 'x' : 'z' }));
+  east.forEach(([x0, z0, x1, z1, floors], i) => house(b, [x0, z0, x1, z1], 0, { front: 'w', faces: 'ew', floors, seed: 431 + i, stone: 'ashlar', timber: i === 3, c: tone.bone, bay: 3.3, lit: 0.23, dormers: i % 2 ? 1 : 2, ground: 4.4, along: i % 2 ? 'z' : 'x' }));
   // West passage to Old Well Street, east passage up to the Foundling Court.
   passage(b, -24, 1.6, 6.4, -1); passage(b, 24, 3.6, 8.4, 1);
   // Shopfronts, awnings, and what was left on the stalls.
@@ -123,7 +125,7 @@ function plaza(b) {
 function passage(b, x, z0, z1, s) {
   const mid = (z0 + z1) / 2, far = x + s * 10.5;
   const [p, q] = s < 0 ? [[x, z1], [x, z0]] : [[x, z0], [x, z1]];
-  for (const [e, front] of [[x, true], [far, false]]) b.wall([e - s * 0.3, p[1]], [e - s * 0.3, q[1]], 0, 9.6, 'ashlar', { t: 0.7, c: tone.lime, cornice: front ? 1 : 0, caps: false,
+  for (const [e, front] of [[x, true], [far, false]]) b.wall([e - s * 0.3, p[1]], [e - s * 0.3, q[1]], 0, 9.6, 'ashlar', { t: 0.7, c: tone.lime, cornice: front ? 1 : 0, caps: !front,
     holes: [{ at: 2.4, w: 3.6, h: 4.3, sill: 0, rise: 2.4, frameW: 0.42 }, { at: 1.3, w: 1, h: 2, sill: 5.9, glass: { c: 0xffb263, glow: front ? 0.9 : 0.04, plain: true }, lamp: front ? 'out' : null }, { at: 3.5, w: 1, h: 2, sill: 5.9, glass: { c: 0x31405c, glow: 0.05, plain: true } }] });
   for (const z of [z0 + 0.3, z1 - 0.3]) b.wall([Math.min(x, far), z], [Math.max(x, far), z], 0, 4.4, 'brick', { t: 0.6, c: tone.grey });
   b.vault([Math.min(x, far), z0 + 0.6, (x + far) / 2, z1 - 0.6], 2.6, 1.9, 'brick', { c: tone.grey, rib: 'ashlar', ribC: tone.lime }); b.vault([(x + far) / 2, z0 + 0.6, Math.max(x, far), z1 - 0.6], 2.6, 1.9, 'brick', { c: tone.grey, rib: 'ashlar', ribC: tone.lime });

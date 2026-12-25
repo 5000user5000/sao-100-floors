@@ -22,7 +22,7 @@ const held = {
   rope: ['繩子繃得很直，一直垂到看不見的地方。底下那口鐘還沒有響過。', 'The rope is drawn tight, down past where you can see. The bell at the end of it has not rung.'],
 };
 
-export function createMechanisms({ swings, walk, state, save, audio, fx, feel, say = () => {}, onDoor = () => {}, onRing = () => {}, onBridge = () => {}, onJolt = () => {} }) {
+export function createMechanisms({ swings, walk, state, save, audio, fx, feel, say = () => {}, onDoor = () => {}, onCar = () => {}, onRing = () => {}, onBridge = () => {}, onJolt = () => {} }) {
   let time = 0;
   const far = new T.Vector3(), swing = new T.Vector3().fromArray(city.swings.swing);
   const heard = (x, y, z, reach = 34) => max(0, 1 - hypot(far.x - x, (far.y - y) * 1.2, far.z - z) / reach);
@@ -189,6 +189,7 @@ export function createMechanisms({ swings, walk, state, save, audio, fx, feel, s
     if (!r.empty) { const g = car.g.position, on = smoothstep(r.age, -0.7, 0); body.pos.set(lerp(r.start.x, g.x, on), lerp(r.start.y, g.y, on), lerp(r.start.z, g.z, on)); body.air = false; body.vy = 0; if (time - (r.tick ?? 0) > 0.42) { r.tick = time; audio.ratchet?.(1, 0.35); } }
     if (k >= 1) {
       state.f068_car_down = r.to === 1; car.ride = null; audio.thud?.(0.7);
+      onCar();
       if (!r.empty) { feel?.emit('guard'); const [x, y, z] = city.sites[r.to ? 'cableFoot' : 'cableTop']; body.pos.set(x, y, z); return save(), 'landed'; }
       save();
     }

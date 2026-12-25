@@ -14,6 +14,7 @@ const NIGHT = { moon: new T.Color(0.6, 0.77, 1), key: 2.5, sky: new T.Color(0.08
 
 export function createStage({ canvas, scene, camera, touch = false, still = false } = {}) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance' });
+  renderer.setClearColor(0x151621, 1);
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
   renderer.toneMapping = T.NoToneMapping; renderer.info.autoReset = false;
 
@@ -61,7 +62,7 @@ export function createStage({ canvas, scene, camera, touch = false, still = fals
     touchShadows() { renderer.shadowMap.needsUpdate = true; },
     update(dt, player, live = true) {
       time += dt; air.uTime.value = time; air.uLamps.value = damp(air.uLamps.value, lamps, 2.6, dt);
-      dawn = dawnGoal > dawn ? min(1, dawn + dt * pace) : dawn; flame = damp(flame, flameGoal, 1.6, dt); 
+      dawn = dawnGoal > dawn ? min(1, dawn + dt * pace) : dawn; flame = damp(flame, flameGoal, 1.6, dt);
       // Past the last gate the day is outside already, whatever they believe in the city.
       const rim = quarter === 'rim'; outside = rim ? damp(outside, 1, 2.6, dt) : 0; if (rim && !dawnGoal && !looked && daybreak.ready) looked = daybreak.outlook(); const early = rim && !dawnGoal && looked; if (dawnGoal || early) { daybreak.update(dt); daybreak.read(); }
       const open = early ? outside : smoothstep(dawn, 0, 0.55), day = open * sunny.day, sun = early || dawnGoal > 0 && flame < 0.06, own = 0.32 + 0.68 * flame, inside = quarter === 'under' || quarter === 'dark' || quarter === 'hall';

@@ -41,11 +41,11 @@ test('looking down in a narrow passage stops below the vaulted ceiling, without 
 });
 
 // Probe the actual front faces, including the coarse cut, rather than the walking slope.
-function hits(mesh, ray, start, end) {
+function hits(mesh, ray, start, end, distance = 0.1) {
   const v = i => new Vector3().fromArray(mesh.pos, mesh.idx[i] * 3);
   for (let i = start; i < end; i += 3) {
     const p = ray.intersectTriangle(v(i), v(i + 1), v(i + 2), true, new Vector3());
-    if (p && ray.origin.distanceTo(p) < 0.1) return true;
+    if (p && ray.origin.distanceTo(p) < distance) return true;
   }
   return false;
 }
@@ -67,5 +67,27 @@ test('a straight stair has a soffit and no slit under the projecting lip in eith
     const below = (y, z) => new Ray(new Vector3(0, y, z), new Vector3(0, 1, 0));
     assert.ok(hits(mesh, below(up / 2 - 0.55, 1), 0, mesh.close));
     assert.ok(hits(mesh, below(up > 0 ? 0.1 : -0.08, up > 0 ? -0.02 : 0.42), 0, mesh.close));
+  }
+});
+
+// Shoot from the landing toward each side of the arch. A collision box alone
+// won't hide the sky when two adjoining houses omit their shared walls.
+test('both ends of the square arcades have closed returns at street level', () => {
+  const walls = city.parts.filter(p => ['south', 'east', 'old'].includes(p.tag) &&
+    p.k === 'wall' && p.y < 4 && p.y + p.h > 0 &&
+    Math.abs(p.p[0]) > 22 && Math.abs(p.p[0]) < 46 && Math.min(p.p[1], p.q[1]) < 11 && Math.max(p.p[1], p.q[1]) > -1);
+  const meshes = build(walls);
+  for (const [s, mid] of [[-1, 4], [1, 6]]) for (const side of [-1, 1]) {
+    for (const height of [0.65, 1.55, 3.1]) for (let i = 0; i < 36; i++) {
+      const x = s * (33.8 + 0.05 * i + 0.025);
+      // At x < -35 the straight southern sightline is the open stair down
+      // the street. Look diagonally back at the masonry from that landing.
+      const dx = x < -35 && side > 0 ? 0.85 : 0;
+      const ray = new Ray(new Vector3(x, height, mid + side * 1.5), new Vector3(dx, 0, side).normalize());
+      for (const rough of [false, true]) {
+        const closed = meshes.some(mesh => hits(mesh, ray, rough ? mesh.close : 0, rough ? mesh.idx.length : mesh.close, 3));
+        assert.ok(closed, JSON.stringify({ x, height, mid, side, rough }));
+      }
+    }
   }
 });

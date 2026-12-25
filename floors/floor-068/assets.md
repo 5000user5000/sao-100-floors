@@ -32,6 +32,19 @@ human_reviewed: false
 
 `docs/demos/floor-068/lod/` 是從上述模型算出的減面索引，不含頂點或貼圖，權利隨原模型。
 
+## 來源複查　2026-12-25
+
+逐檔讀取本層引用的 31 個跨層 GLB 檔頭。以下版本可回查倉庫內資料，工具名稱只能確認匯出流程。這些檔案的 `asset.copyright` 都是空的，作者、原始素材條款及跨層使用許可仍需確認。
+
+| 資料 | 倉庫版本 | GLB 的 `asset.generator` |
+| --- | --- | --- |
+| 第 90 層 29 個模型及四張 `fortress_*` 漫反射圖 | `f1aa49e88` | Khronos glTF Blender I/O v5.3.43 |
+| 第 1 層 `env_gothic_brazier.glb` | `58cbc0f76` | glTF-Transform v4.5.1 |
+| 第 15 層 `cable_cage.glb` | `ce3a79cb5` | glTF-Transform v4.5.1 |
+| 第 15 層 `floor15_resin_timber_*` 與 `floor15_basalt_cliff_*` 的六張貼圖 | `32bd216c2` | 不適用 |
+
+這次修整沒有加入模型、貼圖或音檔。送葬者的銘牌貼圖在材質卸載時一併釋放，未改造型與招式。以「送葬」查 ACL 無登記，指定 `shroud.js` 複查仍未列為候選。
+
 ## 程式造型
 
 最後的送葬者（`shroud.js`）、跪著的人群（`puppet.js`）、爐後的孩子（`small.js`）、鐘、月亮與橋由本層程式產生，AI 協助製作，程式碼採 MIT。

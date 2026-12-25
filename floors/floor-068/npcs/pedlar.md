@@ -27,7 +27,10 @@ human_curator: "@5000user5000"
 ```yaml
 persona:
   speech_style: "先把難聽的話自己說完，再談買賣。"
-  knowledge_scope: ["轉移門暗下去的經過", "吊架底下的油桶", "老井上那盞沒有主人的提燈"]
+  knowledge_scope:
+    knows: ["轉移門暗下去的經過", "吊架底下的油桶", "老井上那盞沒有主人的提燈"]
+    does_not_know:
+      - 送油人的身分
   values: ["收下的名字都要念過一遍", "不賣來歷說不清的東西而不說清楚"]
   daily_routine:
     morning: "到吊架底下看有沒有新的油桶。"

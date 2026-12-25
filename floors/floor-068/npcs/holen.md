@@ -27,7 +27,11 @@ human_curator: "@5000user5000"
 ```yaml
 persona:
   speech_style: "先聽再說。用聲音形容東西的好壞。"
-  knowledge_scope: ["鐘銅與鋼的差別", "年祭橋守衛像的數目", "屋脊街那只裂鈴的聲音"]
+  knowledge_scope:
+    knows: ["鐘銅與鋼的差別", "年祭橋守衛像的數目", "屋脊街那只裂鈴的聲音"]
+    does_not_know:
+      - 哪一尊守衛像會動
+      - 大鐘停擺的原因及機室內的情形
   values: ["東西敲下去，要聽得見它自己的名字", "不糟蹋一塊碎鐘"]
   daily_routine:
     morning: "把撿回來的碎鐘排在地上，逐塊敲過分類。"

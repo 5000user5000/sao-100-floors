@@ -92,7 +92,7 @@ export function createScenes(game) {
   // ── The veil of ash ────────────────────────────────────────────────────────
   let met = false;
   async function through() {
-    if (!state.reached) { state.reached = true; save(); }
+    if (!state.reached) { state.reached = true; save(); record(); }
     hero.form('combat'); const { boss } = game, from = pos.clone(), to = new T.Vector3(0, 0, -140.6), walkIn = 2.1;
     const shots = [{ at: [2.6, 1.05, -143.4], to: [1.5, 1.5, -145], look: [0, 1.3, -136], lookTo: [0, 1.5, -139], seconds: walkIn, fov: 50, hero: true,
       run: () => { audio.breeze?.(); hero.body.rotation.y = Math.atan2(from.x - to.x, from.z - to.z); game.quarter = 'rest'; }, each: (dt, age) => { pos.lerpVectors(from, to, smoothstep(age, 0, walkIn)); game.gait = age < walkIn - 0.1 ? 3 : 0; } }];

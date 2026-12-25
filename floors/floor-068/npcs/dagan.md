@@ -27,7 +27,11 @@ human_curator: "@5000user5000"
 ```yaml
 persona:
   speech_style: "句子很短，先說要做的事。提到同伴時只說人數。"
-  knowledge_scope: ["廣場上跪著的人數", "兩座鐘與年祭橋的關係", "送葬者直線推進的前兆"]
+  knowledge_scope:
+    knows: ["廣場上跪著的人數", "兩座鐘與年祭橋的關係", "送葬者直線推進的前兆"]
+    does_not_know:
+      - 四一七的姓名
+      - 名冊庫裡的記載
   values: ["不讓人空著手過橋", "記得走過去的有幾個人"]
   daily_routine:
     morning: "數一遍廣場上的人，在斷欄上刻一道。"
