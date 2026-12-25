@@ -299,7 +299,7 @@ export function computeBossHitPoint(player, boss, out = null) {
   const ux = dx / dist;
   const uz = dz / dist;
 
-  // March from player chest toward Boss center to find the FIRST point intersecting Crassus's shell
+  // March from player chest toward Boss center to find the FIRST point intersecting Crassus's solid carapace
   let hitX = null;
   let hitZ = null;
   let hitShellH = 0;
@@ -309,7 +309,7 @@ export function computeBossHitPoint(player, boss, out = null) {
     const sx = px + ux * s;
     const sz = pz + uz * s;
     const sh = bossShellHeight(boss, sx, sz);
-    if (sh > 0.15) {
+    if (sh >= 0.95) {
       hitX = sx;
       hitZ = sz;
       hitShellH = sh;
@@ -327,7 +327,7 @@ export function computeBossHitPoint(player, boss, out = null) {
 
   // Clamp hit Y to player's blade height within the vertical span of Crassus's carapace at (hitX, hitZ)
   const minY = by + 0.75;
-  const maxY = by + Math.max(1.6, hitShellH - 0.15);
+  const maxY = by + Math.max(minY, hitShellH - 0.10);
   const hitY = Math.max(minY, Math.min(maxY, py + 0.12));
 
   // Outward normal faces back toward the player with slight upward lift

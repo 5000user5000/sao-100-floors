@@ -3,6 +3,7 @@
 // Wraps S33 shared sword-trail (../../shared/sword-trail/sword-trail.js) + pooled instanced VFX.
 
 import { createSwordTrail } from '../../shared/sword-trail/sword-trail.js';
+import { prefersReducedMotion } from '../../shared/burst/burst-cinema.js';
 import {
   BOSS_TRAIL_COLORS,
   WEAPON_PROFILES,
@@ -21,7 +22,14 @@ import { createAttackFxParticles } from './attack-fx-particles.js';
  * F2: Carapace hit points (bossShellHeight), single-draw-call velocity-stretched sparks & salt chips,
  *     3 unmistakable hit states (armored / exposed / break), and <=0.25s perfect parry clash.
  */
-export function createBossAttackFx({ THREE: T, scene, camera, quality = 'balanced', reducedMotion = false }) {
+export function createBossAttackFx({
+  THREE: T,
+  scene,
+  camera,
+  quality = 'balanced',
+  reducedMotion = prefersReducedMotion()
+}) {
+  let _reduced = !!reducedMotion;
   let trail = createSwordTrail({
     THREE: T,
     scene,
@@ -34,7 +42,7 @@ export function createBossAttackFx({ THREE: T, scene, camera, quality = 'balance
     THREE: T,
     scene,
     quality,
-    reducedMotion,
+    reducedMotion: _reduced,
     brightnessCap: 1.12
   });
 
@@ -254,9 +262,9 @@ export function createBossAttackFx({ THREE: T, scene, camera, quality = 'balance
       if (playerRig?.bladeMat) {
         const wp = WEAPON_PROFILES[weaponKey] || WEAPON_PROFILES.sword;
         playerRig.bladeMat.emissive.setHex(wp.trailHex);
-        playerRig.bladeMat.emissiveIntensity = 0.25 + Math.min(1, Math.max(0, ratio)) * 2.6;
+        playerRig.bladeMat.emissiveIntensity = 0.25 + Math.min(1, Math.max(0, ratio)) * (_reduced ? 1.1 : 2.6);
       }
-      if (justFull) {
+      if (justFull && !_reduced) {
         _chargeGlintFired = true;
         if (_readBladeWorld(playerRig)) {
           const wp = WEAPON_PROFILES[weaponKey] || WEAPON_PROFILES.sword;
@@ -729,7 +737,26 @@ export function createBossAttackFx({ THREE: T, scene, camera, quality = 'balance
     },
 
     setReducedMotion(flag) {
-      particles.setReducedMotion(flag);
+      _reduced = !!flag;
+      particles.setReducedMotion(_reduced);
+    },
+
+    /** F6: Pre-compile S33 trail & all 4 particle shaders on entry so the first attack never hitches. */
+    warmup(renderer, cam = camera) {
+      if (!renderer?.compile || !cam) return;
+      _base.set(0, -9999, 0);
+      _tip.set(0.01, -9999, 0);
+      trail.sample(_base, _tip, 'sword', { hand: 0 });
+      _tip.set(0.02, -9999, 0.01);
+      trail.sample(_base, _tip, 'sword', { hand: 0 });
+      trail.thrust(_base, _tip, 'rapier', false, 0.5);
+      trail.update(0.016, cam);
+      try {
+        particles.warmup(renderer, cam);
+      } finally {
+        _resetMoveTracker();
+        trail.clear();
+      }
     },
 
     update(dt, cam = camera, floorY = 0) {
@@ -756,13 +783,19 @@ export function createBossAttackFx({ THREE: T, scene, camera, quality = 'balance
  * Connects F2 surface-anchored hit points & directional sparks/scars + F3 volumetric
  * procedural-noise dust, water splashes & ground cracks to Open World light combos & 9 sword skills.
  */
-export function createWorldAttackFx({ THREE: T, scene, camera, quality = 'balanced', reducedMotion = false }) {
+export function createWorldAttackFx({
+  THREE: T,
+  scene,
+  camera,
+  quality = 'balanced',
+  reducedMotion = prefersReducedMotion()
+}) {
   // Keep particle pools off BLOOM_LAYER so metallic sparks stay razor-sharp and dust never washes out
   const particles = createAttackFxParticles({
     THREE: T,
     scene,
     quality,
-    reducedMotion,
+    reducedMotion: !!reducedMotion,
     brightnessCap: 1.12,
     bloomLayer: null
   });
@@ -1077,6 +1110,24 @@ export function createWorldAttackFx({ THREE: T, scene, camera, quality = 'balanc
 
     setQuality(mode) { particles.setQuality(mode); },
     setReducedMotion(flag) { particles.setReducedMotion(flag); },
+    /** F6: Pre-compile Open World trail, glyph & particle shaders on entry (zero first-swing hitch). */
+    warmup(renderer, cam = camera, combatFx = null) {
+      if (!renderer?.compile || !cam) return;
+      if (combatFx?.sampleBlade && combatFx?.spawnGlyph) {
+        const p0 = new T.Vector3(0, -9999, 0);
+        const p1 = new T.Vector3(0.01, -9999, 0.1);
+        const p2 = new T.Vector3(0.02, -9999, 0.1);
+        combatFx.sampleBlade(p0, p1, 0x5ab8ff, 0.3);
+        combatFx.sampleBlade(p0, p2, 0x5ab8ff, 0.3);
+        combatFx.spawnGlyph('lens', p0, p1, 0x5ab8ff, 0.01, 0, 0.1);
+        combatFx.update(0.016, cam);
+      }
+      try {
+        particles.warmup(renderer, cam);
+      } finally {
+        combatFx?.clear?.();
+      }
+    },
     update(dt, cam = camera, floorY = 0) { particles.update(dt, cam, floorY); },
     clear() { particles.clear(); },
     dispose() { particles.dispose(); }

@@ -1027,6 +1027,28 @@ export function createAttackFxParticles({
     crackMesh.count = 0; crackMesh.visible = false;
   }
 
+  /** Pre-compiles all 4 VFX ShaderMaterials & primes GPU PSOs on entry so the first attack never stalls >50ms. */
+  function warmup(renderer, camera) {
+    if (!renderer?.compile || !camera) return;
+    _obj.position.set(0, -9999, 0);
+    _obj.rotation.set(0, 0, 0);
+    _obj.scale.set(0.0001, 0.0001, 0.0001);
+    _obj.updateMatrix();
+    const allMeshes = [sparkMesh, impactMesh, dustMesh, crackMesh];
+    for (let i = 0; i < allMeshes.length; i++) {
+      allMeshes[i].setMatrixAt(0, _obj.matrix);
+      allMeshes[i].instanceMatrix.needsUpdate = true;
+      allMeshes[i].count = 1;
+      allMeshes[i].visible = true;
+    }
+    try {
+      renderer.compile(scene, camera);
+      if (typeof renderer.render === 'function') renderer.render(scene, camera);
+    } finally {
+      clear();
+    }
+  }
+
   function dispose() {
     clear();
     scene.remove(sparkMesh);
@@ -1058,9 +1080,13 @@ export function createAttackFxParticles({
     get activeDustCount() { return dustMesh.count; },
     get activeCrackCount() { return crackMesh.count; },
     get maxSparks() { return MAX_SPARKS; },
+    get maxImpacts() { return MAX_IMPACTS; },
     get maxDust() { return MAX_DUST; },
     get maxCracks() { return MAX_CRACKS; },
+    get fastMode() { return dustMat.uniforms.uFastMode.value > 0.5; },
+    get reducedMotion() { return _reduced; },
     get meshes() { return [sparkMesh, impactMesh, dustMesh, crackMesh]; },
+    warmup,
     update,
     clear,
     dispose

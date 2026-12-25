@@ -1882,6 +1882,7 @@ export class Floor015BossGame {
       camera: this.camera,
       quality: this.qualityMode
     });
+    this.attackFx.warmup(this.renderer, this.camera);
 
     // Drifting coastal sea-mist & salt-spray motes
     const mistCount = 300;

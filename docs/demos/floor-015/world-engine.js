@@ -1472,6 +1472,7 @@ export class Floor015WorldEngine {
       camera: this.camera,
       quality: this.qualityMode
     });
+    this.worldAttackFx.warmup(this.renderer, this.camera, this.combatFx);
     this._lightTrailActive = false;
     this._lastBladeTipY = null;
     this.trainingDummies = createTrainingDummies(this.scene, this.mats, getFloor15WalkableHeight);
