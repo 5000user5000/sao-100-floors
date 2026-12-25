@@ -11,10 +11,14 @@ import {
   saveInventory,
   loadCollectedStrains,
   saveCollectedStrains,
+  loadBossState,
   consumeSpawnFlag,
+  INHIBITOR_ITEM_NAME,
   WILD_STRAIN_ITEM_NAME,
+  BUCKLER_ITEM_NAME,
   TOTAL_WILD_STRAINS,
 } from './floor005-state.js';
+import { initSaoUi } from './sao-ui.js';
 import {
   startOutgoingTeleport,
   runArrivalTeleport,
@@ -41,7 +45,12 @@ import {
   buildTeleportCircle,
   buildMushroomKit,
   createWildStrainSpot,
-} from './floor005-common.js';
+  setupRoomEnvironment,
+  createPostFxPipeline,
+  scaleBoxUVsToMeters,
+  myceliumPatchAlphaTexture,
+  createPbrTextureBank,
+} from './floor005-common.js?v=2';
 
 const SPEC = {
   eyeHeight: 1.62,
@@ -437,15 +446,22 @@ export async function startWorld() {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.28;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(SPEC.zones.plaza.fogColor);
   scene.fog = new THREE.FogExp2(SPEC.zones.plaza.fogColor, SPEC.zones.plaza.fogDensity);
+  setupRoomEnvironment(renderer, scene, 0.32);
+  const pbr = createPbrTextureBank(renderer, 'floor-005:world');
+  const matPatchAlphaTex = myceliumPatchAlphaTexture();
+  const MOSS_OFFSETS = [[0.0, 0.0], [0.37, 0.19], [0.63, 0.41], [0.18, 0.73]];
 
   const computeFov = (aspect) => (aspect >= 1 ? 68 : clamp(68 + (1 - aspect) * 22, 68, 80));
   const camera = new THREE.PerspectiveCamera(68, 1, 0.25, 6500);
   camera.rotation.order = 'YXZ';
 
+  let postFx = null;
   let steamMat = null;
   let innerSteamMat = null;
   let northEntrySteamMat = null;
@@ -467,6 +483,9 @@ export async function startWorld() {
     renderer.setPixelRatio(dpr);
     // Keep updateStyle = false so CSS (position: fixed; inset: 0; 100%/100dvh) owns display sizing on mobile Safari.
     renderer.setSize(w, h, false);
+    if (postFx) {
+      postFx.resize(w, h, dpr);
+    }
     const aspect = w / h;
     isPortrait = aspect < 1;
     camera.aspect = aspect;
@@ -490,28 +509,59 @@ export async function startWorld() {
   const hemiLight = new THREE.HemisphereLight(0x2a6a72, 0x16333a, 1.0);
   scene.add(hemiLight);
 
+  const DIR_LIGHT_OFFSET = { x: 45, y: 95, z: 35 };
   const dirLight = new THREE.DirectionalLight(0x458b94, 0.40);
-  dirLight.position.set(45, 95, 35);
+  dirLight.position.set(DIR_LIGHT_OFFSET.x, DIR_LIGHT_OFFSET.y, DIR_LIGHT_OFFSET.z);
+  dirLight.castShadow = true;
+  dirLight.shadow.mapSize.set(1024, 1024);
+  dirLight.shadow.camera.left = -36;
+  dirLight.shadow.camera.right = 36;
+  dirLight.shadow.camera.top = 36;
+  dirLight.shadow.camera.bottom = -36;
+  dirLight.shadow.camera.near = 10;
+  dirLight.shadow.camera.far = 180;
+  dirLight.shadow.bias = -0.0005;
+  dirLight.shadow.normalBias = 0.04;
   scene.add(dirLight);
   scene.add(dirLight.target);
 
   // Spatial Sterile Ring Plaza lights (always active, physically confined to the plaza skylight
   // so the plaza stays dry & luminous white even when viewed back through the Fumigation Gate).
-  const plazaSun = new THREE.SpotLight(0xfffaf0, 16.5, 86, 0.69, 0.24, 0.42);
-  plazaSun.position.set(8, 46, 5);
-  plazaSun.target.position.set(0, 0, 1);
+  // Balanced with RoomEnvironment IBL so lit white limestone stays below the 0.85 HDR bloom threshold
+  // while plazaSun casts crisp soft shadows across the courtyard.
+  const plazaSun = new THREE.SpotLight(0xfffaf0, 5.4, 92, 0.82, 0.30, 0.42);
+  plazaSun.position.set(16, 34, 14);
+  plazaSun.target.position.set(0, 0, -2);
+  plazaSun.castShadow = true;
+  plazaSun.shadow.mapSize.set(1024, 1024);
+  plazaSun.shadow.camera.near = 10;
+  plazaSun.shadow.camera.far = 85;
+  plazaSun.shadow.bias = -0.0004;
+  plazaSun.shadow.normalBias = 0.04;
   scene.add(plazaSun);
   scene.add(plazaSun.target);
 
-  const plazaFill = new THREE.PointLight(0xfff7e8, 22.0, 42.5, 0.72);
+  postFx = createPostFxPipeline({
+    renderer,
+    scene,
+    camera,
+    pageTag: 'floor-005:world',
+    bloomStrength: 0.40,
+    bloomRadius: 0.6,
+    bloomThreshold: 0.85,
+    shadowLights: [dirLight],
+    secondaryShadowLights: [plazaSun],
+  });
+
+  const plazaFill = new THREE.PointLight(0xfff7e8, 3.0, 42.5, 0.72);
   plazaFill.position.set(0, 15, 0);
   scene.add(plazaFill);
 
-  const plazaNorthFill = new THREE.PointLight(0xfff8ec, 21.0, 28.5, 0.78);
+  const plazaNorthFill = new THREE.PointLight(0xfff8ec, 2.8, 28.5, 0.78);
   plazaNorthFill.position.set(0, 11.5, -13.5);
   scene.add(plazaNorthFill);
 
-  const plazaSouthFill = new THREE.PointLight(0xfff6e6, 18.0, 32.0, 0.82);
+  const plazaSouthFill = new THREE.PointLight(0xfff6e6, 2.6, 32.0, 0.82);
   plazaSouthFill.position.set(0, 12, 18);
   scene.add(plazaSouthFill);
 
@@ -582,6 +632,34 @@ export async function startWorld() {
     roughness: 0.88,
     metalness: 0.02,
   });
+  pbr.applyToMaterial(limeFloorMat, 'plazaPaving', {
+    repeat: [7, 7], // 4x4 stone slabs/tile -> ~2.34m per slab across 65.6m Sterile Ring plaza
+    offset: [0.12, 0.08],
+    normalScale: [0.85, 0.85],
+    roughness: 0.94,
+    color: 0xffffff,
+    emissive: 0xecf3ff,
+    emissiveIntensity: 0.06,
+    syncEmissiveMap: true,
+  });
+  const daisFloorMat = new THREE.MeshStandardMaterial({
+    map: limeFloorTex,
+    emissive: 0xfff8ec,
+    emissiveMap: limeFloorTex,
+    emissiveIntensity: 0.22,
+    roughness: 0.88,
+    metalness: 0.02,
+  });
+  pbr.applyToMaterial(daisFloorMat, 'plazaPaving', {
+    repeat: [1, 1], // ~1.85m per slab across 7.4m Teleport Gate dais
+    offset: [0.05, 0.05],
+    normalScale: [0.85, 0.85],
+    roughness: 0.94,
+    color: 0xffffff,
+    emissive: 0xecf3ff,
+    emissiveIntensity: 0.06,
+    syncEmissiveMap: true,
+  });
   const limeWallMat = new THREE.MeshStandardMaterial({
     map: limeWallTex,
     emissive: 0xfff8ec,
@@ -643,7 +721,12 @@ export async function startWorld() {
     roughness: 0.82,
   });
   const brassMat = new THREE.MeshStandardMaterial({ color: 0xb38e52, metalness: 0.78, roughness: 0.34 });
-  const warmLampMat = new THREE.MeshBasicMaterial({ color: 0xfff0cc });
+  const warmLampMat = new THREE.MeshStandardMaterial({
+    color: 0xfff0cc,
+    emissive: 0xffd480,
+    emissiveIntensity: 1.75,
+    roughness: 0.22,
+  });
   const ruinGroundTex = dampRuinGroundTexture();
   const outerGroundTex = ruinGroundTex.clone();
   outerGroundTex.repeat.set(28, 60);
@@ -656,7 +739,24 @@ export async function startWorld() {
     roughness: 0.68,
     metalness: 0.06,
   });
+  pbr.applyToMaterial(ruinGroundMat, 'outerSoil', {
+    repeat: [56, 120], // ~4.3m x 4.3m dark damp soil tile across 240x520m outer ground
+    offset: [0.23, 0.11],
+    normalScale: [1.10, 1.10],
+    roughness: 0.95,
+    color: 0x486266,
+    emissive: 0x264b4e,
+    emissiveIntensity: 0.36,
+    syncEmissiveMap: true,
+  });
   const ruinWallMat = new THREE.MeshStandardMaterial({ map: ruinStoneTexture(), roughness: 0.92, metalness: 0.05 });
+  pbr.applyToMaterial(ruinWallMat, 'ruinRock', {
+    repeat: [3, 2],
+    offset: [0.15, 0.05],
+    normalScale: [1.15, 1.15],
+    roughness: 0.96,
+    color: 0x90a0a4,
+  });
 
   // ─── 1. Sterile Ring Plaza (無菌圈廣場) ──────────────────────────────────
   // Solid raised limestone plinth (top y = 0.08, 8 cm above outerGround y = 0) prevents mobile Z-fighting.
@@ -665,16 +765,19 @@ export async function startWorld() {
     limeFloorMat
   );
   plazaDisc.position.y = 0.0;
+  plazaDisc.receiveShadow = true;
   scene.add(plazaDisc);
 
   // Quiet felt-lined walkways inside the Sterile Ring with clean limestone curbs & gate landing transition
   const northWalk = new THREE.Mesh(new THREE.BoxGeometry(5.36, 0.023, 27.6), feltMat);
   northWalk.position.set(0, 0.0795, -14.8);
+  northWalk.receiveShadow = true;
   scene.add(northWalk);
 
   for (const side of [-1, 1]) {
     const curb = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.027, 24.0), limeTrimMat);
     curb.position.set(side * 2.8, 0.0815, -16.6);
+    curb.receiveShadow = true;
     scene.add(curb);
   }
 
@@ -693,6 +796,7 @@ export async function startWorld() {
   });
   const southGateThreshold = new THREE.Mesh(new THREE.BoxGeometry(9.2, 0.027, 0.90), plazaThresholdMat);
   southGateThreshold.position.set(0, 0.0815, -29.05);
+  southGateThreshold.receiveShadow = true;
   scene.add(southGateThreshold);
 
   const southThresholdBarMat = new THREE.MeshStandardMaterial({
@@ -709,11 +813,13 @@ export async function startWorld() {
   // East felt walkway starts flush outside northWalk's east curb (zero coplanar overlap)
   const eastWalk = new THREE.Mesh(new THREE.BoxGeometry(14.6, 0.023, 3.4), feltEastMat);
   eastWalk.position.set(10.22, 0.0795, -4);
+  eastWalk.receiveShadow = true;
   scene.add(eastWalk);
 
   for (const ez of [-5.8, -2.2]) {
     const eCurb = new THREE.Mesh(new THREE.BoxGeometry(14.6, 0.027, 0.20), limeTrimMat);
     eCurb.position.set(10.22, 0.0815, ez);
+    eCurb.receiveShadow = true;
     scene.add(eCurb);
   }
 
@@ -732,18 +838,23 @@ export async function startWorld() {
     const wall = new THREE.Mesh(new THREE.BoxGeometry(segLen, 6.2, 1.4), limeWallMat);
     wall.position.set(Math.sin(am) * SPEC.plazaRadius, 3.1, Math.cos(am) * SPEC.plazaRadius);
     wall.rotation.y = am;
+    wall.castShadow = true;
+    wall.receiveShadow = true;
     scene.add(wall);
 
     // Capstone & buttress pilaster every second segment
     const cap = new THREE.Mesh(new THREE.BoxGeometry(segLen + 0.1, 0.45, 1.75), limeTrimMat);
     cap.position.set(Math.sin(am) * SPEC.plazaRadius, 6.35, Math.cos(am) * SPEC.plazaRadius);
     cap.rotation.y = am;
+    cap.castShadow = true;
     scene.add(cap);
 
     if (i % 2 === 0) {
       const pilaster = new THREE.Mesh(new THREE.BoxGeometry(1.1, 6.6, 1.9), limeTrimMat);
       pilaster.position.set(Math.sin(a0) * (SPEC.plazaRadius - 0.1), 3.3, Math.cos(a0) * (SPEC.plazaRadius - 0.1));
       pilaster.rotation.y = a0;
+      pilaster.castShadow = true;
+      pilaster.receiveShadow = true;
       scene.add(pilaster);
     }
   }
@@ -753,9 +864,13 @@ export async function startWorld() {
   southGate.position.set(0, 0, SPEC.plazaRadius - 0.4);
   const sLintel = new THREE.Mesh(new THREE.BoxGeometry(10.5, 7.6, 2.2), limeWallMat);
   sLintel.position.y = 3.8;
+  sLintel.castShadow = true;
+  sLintel.receiveShadow = true;
   southGate.add(sLintel);
   const sDoor = new THREE.Mesh(new THREE.BoxGeometry(5.2, 4.8, 2.4), new THREE.MeshStandardMaterial({ color: 0x6f6a60, roughness: 0.85 }));
   sDoor.position.y = 2.4;
+  sDoor.castShadow = true;
+  sDoor.receiveShadow = true;
   southGate.add(sDoor);
   const sSign = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 1.25), new THREE.MeshBasicMaterial({ map: signTexture('南熏蒸門（檢修中）', 'SOUTH FUMIGATION GATE') }));
   sSign.position.set(0, 5.9, -1.16);
@@ -767,26 +882,44 @@ export async function startWorld() {
   const gateGroup = new THREE.Group();
   const dais1 = new THREE.Mesh(new THREE.CylinderGeometry(4.8, 5.3, 0.35, 32), limeTrimMat);
   dais1.position.y = 0.175;
+  dais1.castShadow = true;
+  dais1.receiveShadow = true;
   gateGroup.add(dais1);
-  const dais2 = new THREE.Mesh(new THREE.CylinderGeometry(3.7, 4.0, 0.25, 32), limeFloorMat);
+  const dais2 = new THREE.Mesh(
+    new THREE.CylinderGeometry(3.7, 4.0, 0.25, 32),
+    [limeTrimMat, daisFloorMat, limeTrimMat]
+  );
   dais2.position.y = 0.47;
+  dais2.castShadow = true;
+  dais2.receiveShadow = true;
   gateGroup.add(dais2);
   for (const sx of [-3.1, 3.1]) {
     const pylon = new THREE.Mesh(new THREE.BoxGeometry(0.95, 5.8, 0.95), limeWallMat);
     pylon.position.set(sx, 3.3, 0);
+    pylon.castShadow = true;
+    pylon.receiveShadow = true;
     gateGroup.add(pylon);
     const fin = new THREE.Mesh(new THREE.BoxGeometry(0.24, 5.2, 1.15), brassMat);
     fin.position.set(sx, 3.3, 0);
+    fin.castShadow = true;
     gateGroup.add(fin);
     addCircleCollider(sx, 0, 0.72);
   }
   const gateBeam = new THREE.Mesh(new THREE.BoxGeometry(7.6, 0.7, 1.15), limeTrimMat);
   gateBeam.position.set(0, 6.25, 0);
+  gateBeam.castShadow = true;
+  gateBeam.receiveShadow = true;
   gateGroup.add(gateBeam);
 
   const portalRing = new THREE.Mesh(
     new THREE.TorusGeometry(2.35, 0.14, 12, 48),
-    new THREE.MeshBasicMaterial({ color: 0x9de6f5 })
+    new THREE.MeshStandardMaterial({
+      color: 0x9de6f5,
+      emissive: 0x5cd8f5,
+      emissiveIntensity: 1.55,
+      roughness: 0.25,
+      metalness: 0.12,
+    })
   );
   portalRing.position.set(0, 3.35, 0);
   gateGroup.add(portalRing);
@@ -807,17 +940,26 @@ export async function startWorld() {
 
     const body = new THREE.Mesh(new THREE.BoxGeometry(13, 6.4, 8.2), limeWallMat);
     body.position.y = 3.2;
+    body.castShadow = true;
+    body.receiveShadow = true;
     g.add(body);
     const roof = new THREE.Mesh(new THREE.BoxGeometry(13.8, 0.65, 8.8), roofSlateMat);
     roof.position.y = 6.65;
+    roof.castShadow = true;
     g.add(roof);
     const chimney = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.7, 3.2, 10), limeTrimMat);
     chimney.position.set(4.5, 8.1, -1.8);
+    chimney.castShadow = true;
     g.add(chimney);
 
     // Viewing bay windows with glowing culture vat silhouettes
     const bayMat = new THREE.MeshBasicMaterial({ color: 0x2a3335 });
-    const vatMat = new THREE.MeshBasicMaterial({ color: 0xffe0a6 });
+    const vatMat = new THREE.MeshStandardMaterial({
+      color: 0xffe0a6,
+      emissive: 0xffc668,
+      emissiveIntensity: 1.45,
+      roughness: 0.28,
+    });
     for (const bx of [-3.6, 0, 3.6]) {
       const frame = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.7, 0.25), bayMat);
       frame.position.set(bx, 2.7, 4.12);
@@ -884,9 +1026,12 @@ export async function startWorld() {
     // Limestone plinth & brass collar
     const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.06, 0.34, 24), limeTrimMat);
     plinth.position.y = 0.17;
+    plinth.castShadow = true;
+    plinth.receiveShadow = true;
     g.add(plinth);
     const lowerCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.82, 0.18, 24), brassMat);
     lowerCollar.position.y = 0.43;
+    lowerCollar.castShadow = true;
     g.add(lowerCollar);
 
     // Glowing culture liquid column & bright top meniscus (animated in tick)
@@ -935,13 +1080,16 @@ export async function startWorld() {
       const a = (i / 3) * Math.PI * 2 + Math.PI / 6;
       const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 1.82, 8), brassMat);
       strut.position.set(Math.cos(a) * 0.71, 1.38, Math.sin(a) * 0.71);
+      strut.castShadow = true;
       g.add(strut);
     }
     const upperCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.77, 0.74, 0.18, 24), brassMat);
     upperCollar.position.y = 2.28;
+    upperCollar.castShadow = true;
     g.add(upperCollar);
     const dome = new THREE.Mesh(new THREE.SphereGeometry(0.36, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), brassMat);
     dome.position.y = 2.36;
+    dome.castShadow = true;
     g.add(dome);
 
     const statusRingMat = new THREE.MeshStandardMaterial({
@@ -990,10 +1138,13 @@ export async function startWorld() {
 
     const body = new THREE.Mesh(new THREE.BoxGeometry(10.8, 5.6, 7.2), limeWallMat);
     body.position.y = 2.8;
+    body.castShadow = true;
+    body.receiveShadow = true;
     g.add(body);
     const roof = new THREE.Mesh(new THREE.ConeGeometry(7.2, 2.4, 4), roofSlateMat);
     roof.rotation.y = Math.PI / 4;
     roof.position.y = 6.75;
+    roof.castShadow = true;
     g.add(roof);
 
     for (const wx of [-3.0, 3.0]) {
@@ -1029,10 +1180,14 @@ export async function startWorld() {
 
     const plinth = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.36, 1.45), limeTrimMat);
     plinth.position.y = 0.18;
+    plinth.castShadow = true;
+    plinth.receiveShadow = true;
     g.add(plinth);
 
     const stele = new THREE.Mesh(new THREE.BoxGeometry(1.42, 4.15, 0.68), grayStone);
     stele.position.y = 2.36;
+    stele.castShadow = true;
+    stele.receiveShadow = true;
     g.add(stele);
 
     // Subtle recessed circular button on front face
@@ -1058,6 +1213,7 @@ export async function startWorld() {
   for (const [lx, lz] of lanternCoords) {
     const post = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.24, 3.2, 8), limeTrimMat);
     post.position.set(lx, 1.6, lz);
+    post.castShadow = true;
     scene.add(post);
     const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.26, 10, 8), warmLampMat);
     bulb.position.set(lx, 3.35, lz);
@@ -1073,6 +1229,7 @@ export async function startWorld() {
   // Dry-to-damp threshold slab inside the corridor (top y = 0.10: cleanly above plazaDisc 0.08 & outerGround 0.00)
   const gateFloor = new THREE.Mesh(new THREE.BoxGeometry(9.6, 0.18, gateLen + 2), gateFloorMat);
   gateFloor.position.set(0, 0.01, gateMidZ);
+  gateFloor.receiveShadow = true;
   fGate.add(gateFloor);
 
   // North exit threshold bar & weathered damp step apron (smoothly steps gateFloor y=0.10 -> step y=0.08 -> flagstones y=0.065)
@@ -1099,17 +1256,21 @@ export async function startWorld() {
   });
   const northExitStep = new THREE.Mesh(new THREE.BoxGeometry(8.6, 0.12, 1.05), northStepMat);
   northExitStep.position.set(0, 0.020, -43.025);
+  northExitStep.receiveShadow = true;
   fGate.add(northExitStep);
 
   // Twin heavy gate walls & watch towers flanking the corridor
   for (const side of [-1, 1]) {
     const tower = new THREE.Mesh(new THREE.BoxGeometry(3.4, 8.6, gateLen + 1.2), gateWallMat);
     tower.position.set(side * 6.0, 4.3, gateMidZ);
+    tower.castShadow = true;
+    tower.receiveShadow = true;
     fGate.add(tower);
     addBoxCollider(side * 6.0, gateMidZ, 3.4, gateLen + 1.2);
 
     const trim = new THREE.Mesh(new THREE.BoxGeometry(3.7, 0.5, gateLen + 1.5), gateTrimMat);
     trim.position.set(side * 6.0, 8.75, gateMidZ);
+    trim.castShadow = true;
     fGate.add(trim);
 
     // Brass steam pipes lining the inside of the fumigation corridor
@@ -1127,6 +1288,8 @@ export async function startWorld() {
   // Overhead corridor roof & lintel arches
   const gateRoof = new THREE.Mesh(new THREE.BoxGeometry(10.8, 1.4, gateLen + 1.0), gateWallMat);
   gateRoof.position.set(0, 6.2, gateMidZ);
+  gateRoof.castShadow = true;
+  gateRoof.receiveShadow = true;
   fGate.add(gateRoof);
 
   const northGateSign = new THREE.Mesh(
@@ -1292,6 +1455,7 @@ export async function startWorld() {
   const outerGround = new THREE.Mesh(new THREE.PlaneGeometry(240, 520, 32, 64), ruinGroundMat);
   outerGround.rotation.x = -Math.PI / 2;
   outerGround.position.set(0, 0, -205);
+  outerGround.receiveShadow = true;
   scene.add(outerGround);
 
   // Shared unit geometries for extended wilderness architecture & props (minimal GPU/draw overhead)
@@ -1346,6 +1510,7 @@ export async function startWorld() {
     const slab = new THREE.Mesh(new THREE.BoxGeometry(3.8 + rand() * 1.1, 0.11, 2.3 + rand() * 0.4), flagstoneMat);
     slab.position.set(curveX + (rand() - 0.5) * 0.4, 0.01 + (i % 4) * 0.003, z);
     slab.rotation.y = (rand() - 0.5) * 0.12;
+    slab.receiveShadow = true;
     scene.add(slab);
   }
 
@@ -1416,6 +1581,7 @@ export async function startWorld() {
   extFlagInst.instanceMatrix.needsUpdate = true;
   extFlagInst.computeBoundingSphere();
   extFlagInst.frustumCulled = false;
+  extFlagInst.receiveShadow = true;
   scene.add(extFlagInst);
 
   // Bioluminescent mycelium mat patches on the damp ground (soft feathered glow, positioned clear of flagstones & gate exit)
@@ -1442,11 +1608,17 @@ export async function startWorld() {
       : minOffset + 4.5 + rSpread * Math.max(2.0, 23.5 - minOffset - 4.5);
     const x = clamp(roadX + side * distFromRoad, -31, 31);
     const col = matPalette[i % matPalette.length];
-    const m = new THREE.MeshBasicMaterial({
+    const baseOp = 0.34 + rOp * 0.18;
+    const m = new THREE.MeshStandardMaterial({
       map: matPatchTex,
       color: col,
+      emissive: col,
+      emissiveMap: matPatchTex,
+      emissiveIntensity: 0.72,
+      roughness: 0.94,
+      metalness: 0.02,
       transparent: true,
-      opacity: 0.34 + rOp * 0.18,
+      opacity: baseOp,
       depthWrite: false,
       blending: THREE.NormalBlending,
       polygonOffset: true,
@@ -1457,8 +1629,21 @@ export async function startWorld() {
     patch.rotation.x = -Math.PI / 2;
     patch.rotation.z = rRot * Math.PI * 2;
     patch.position.set(x, 0.018 + (i % 6) * 0.003, z);
+    patch.receiveShadow = true;
     scene.add(patch);
-    glowMats.push({ mat: m, base: m.opacity, phase: rPhase * Math.PI * 2 });
+    const gmEntry = { mat: m, base: baseOp, phase: rPhase * Math.PI * 2 };
+    glowMats.push(gmEntry);
+    pbr.applyToMaterial(m, 'myceliumMoss', {
+      repeat: [1.8, 1.8],
+      offset: MOSS_OFFSETS[i % MOSS_OFFSETS.length],
+      normalScale: [1.15, 1.15],
+      roughness: 0.94,
+      color: new THREE.Color(col).lerp(new THREE.Color(0x528876), 0.45),
+      emissiveIntensity: 0.68,
+      alphaMap: matPatchAlphaTex,
+    }).then((ok) => {
+      if (ok) gmEntry.base = Math.min(0.88, baseOp + 0.34);
+    });
   }
   // Additional Band 1 mycelium mat patches covering near-belt east/west flanks & former excavation site (now normal belt landscape)
   for (let i = 0; i < 64; i++) {
@@ -1483,11 +1668,17 @@ export async function startWorld() {
       z = -48 - rZ * 124;
     }
     const col = matPalette[(i + 1) % matPalette.length];
-    const m = new THREE.MeshBasicMaterial({
+    const baseOp = 0.30 + rOp * 0.20;
+    const m = new THREE.MeshStandardMaterial({
       map: matPatchTex,
       color: col,
+      emissive: col,
+      emissiveMap: matPatchTex,
+      emissiveIntensity: 0.72,
+      roughness: 0.94,
+      metalness: 0.02,
       transparent: true,
-      opacity: 0.30 + rOp * 0.20,
+      opacity: baseOp,
       depthWrite: false,
       blending: THREE.NormalBlending,
       polygonOffset: true,
@@ -1498,8 +1689,21 @@ export async function startWorld() {
     patch.rotation.x = -Math.PI / 2;
     patch.rotation.z = rRot * Math.PI * 2;
     patch.position.set(x, 0.018 + (i % 6) * 0.003, z);
+    patch.receiveShadow = true;
     scene.add(patch);
-    glowMats.push({ mat: m, base: m.opacity, phase: rPhase * Math.PI * 2 });
+    const gmEntry = { mat: m, base: baseOp, phase: rPhase * Math.PI * 2 };
+    glowMats.push(gmEntry);
+    pbr.applyToMaterial(m, 'myceliumMoss', {
+      repeat: [2.0, 2.0],
+      offset: MOSS_OFFSETS[(i + 1) % MOSS_OFFSETS.length],
+      normalScale: [1.15, 1.15],
+      roughness: 0.94,
+      color: new THREE.Color(col).lerp(new THREE.Color(0x528876), 0.45),
+      emissiveIntensity: 0.68,
+      alphaMap: matPatchAlphaTex,
+    }).then((ok) => {
+      if (ok) gmEntry.base = Math.min(0.88, baseOp + 0.34);
+    });
   }
 
   // Band 2 (Mid Belt z -175..-310) & Band 3 (Deep Belt z -310..-435) instanced ground glow patches (6 shared materials)
@@ -1528,18 +1732,37 @@ export async function startWorld() {
     for (let cIdx = 0; cIdx < 3; cIdx++) {
       const list = buckets[cIdx];
       if (!list.length) continue;
-      const mat = new THREE.MeshBasicMaterial({
+      const baseOp = bIdx === 0 ? 0.40 : 0.44;
+      const col = band.cols[cIdx];
+      const mat = new THREE.MeshStandardMaterial({
         map: matPatchTex,
-        color: band.cols[cIdx],
+        color: col,
+        emissive: col,
+        emissiveMap: matPatchTex,
+        emissiveIntensity: 0.74,
+        roughness: 0.94,
+        metalness: 0.02,
         transparent: true,
-        opacity: bIdx === 0 ? 0.40 : 0.44,
+        opacity: baseOp,
         depthWrite: false,
         blending: THREE.NormalBlending,
         polygonOffset: true,
         polygonOffsetFactor: -1,
         polygonOffsetUnits: -1,
       });
-      glowMats.push({ mat, base: mat.opacity, phase: (bIdx * 3 + cIdx) * 1.15 });
+      const gmEntry = { mat, base: baseOp, phase: (bIdx * 3 + cIdx) * 1.15 };
+      glowMats.push(gmEntry);
+      pbr.applyToMaterial(mat, 'myceliumMoss', {
+        repeat: [2.0, 2.0],
+        offset: MOSS_OFFSETS[(bIdx * 3 + cIdx) % MOSS_OFFSETS.length],
+        normalScale: [1.15, 1.15],
+        roughness: 0.94,
+        color: new THREE.Color(col).lerp(new THREE.Color(0x4b7e7c), 0.42),
+        emissiveIntensity: 0.70,
+        alphaMap: matPatchAlphaTex,
+      }).then((ok) => {
+        if (ok) gmEntry.base = Math.min(0.88, baseOp + 0.34);
+      });
       const inst = new THREE.InstancedMesh(sharedPatchGeo, mat, list.length);
       for (let k = 0; k < list.length; k++) {
         const p = list[k];
@@ -1552,6 +1775,7 @@ export async function startWorld() {
       inst.instanceMatrix.needsUpdate = true;
       inst.computeBoundingSphere();
       inst.frustumCulled = false;
+      inst.receiveShadow = true;
       scene.add(inst);
     }
   }
@@ -1613,6 +1837,7 @@ export async function startWorld() {
         withRing: scale >= 0.5,
         jitterX: 0.92 + rand() * 0.16,
         jitterZ: 0.92 + rand() * 0.16,
+        castShadow: scale >= 0.45,
       });
       scene.add(g);
     }
@@ -1705,6 +1930,7 @@ export async function startWorld() {
   extStemInst.instanceMatrix.needsUpdate = true;
   extStemInst.computeBoundingSphere();
   extStemInst.frustumCulled = false;
+  extStemInst.castShadow = true;
   scene.add(extStemInst);
 
   const extCapMatList = [...midBeltCapMats, ...deepBeltCapMats];
@@ -1716,6 +1942,7 @@ export async function startWorld() {
     inst.instanceMatrix.needsUpdate = true;
     inst.computeBoundingSphere();
     inst.frustumCulled = false;
+    inst.castShadow = true;
     scene.add(inst);
   }
 
@@ -1833,12 +2060,14 @@ export async function startWorld() {
     mesh.scale.set(rw.w, rw.h, rw.d);
     mesh.position.set(rw.x, rw.h * 0.5, rw.z);
     mesh.rotation.y = rw.ry;
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
     scene.add(mesh);
     addBoxCollider(rw.x, rw.z, rw.w + 1.1, rw.d + 0.5);
   }
 
   // Outer perimeter ruin cliff walls sealing cleanly into the vaulted cavern roof (x = ±60, z -39..-443 in 3 shared segments)
-  const outerCliffGeo = new THREE.BoxGeometry(4.0, 18, 135);
+  const outerCliffGeo = scaleBoxUVsToMeters(new THREE.BoxGeometry(4.0, 18, 135), 4.8, 4.8, [3, 2]);
   for (const sx of [-60, 60]) {
     for (const cz of [-106.5, -241.0, -375.5]) {
       const cliff = new THREE.Mesh(outerCliffGeo, ruinWallMat);
@@ -1871,6 +2100,8 @@ export async function startWorld() {
     col.scale.set(0.92, ph, 0.92);
     col.position.set(px, ph * 0.5, pz);
     col.rotation.z = (rand() - 0.5) * 0.08;
+    col.castShadow = true;
+    col.receiveShadow = true;
     scene.add(col);
     addCircleCollider(px, pz, 1.05);
   }
@@ -1886,6 +2117,8 @@ export async function startWorld() {
     drum.position.set(dx, 0.62, dz);
     drum.rotation.z = Math.PI / 2;
     drum.rotation.y = ry;
+    drum.castShadow = true;
+    drum.receiveShadow = true;
     scene.add(drum);
     addCircleCollider(dx, dz, 1.15);
   }
@@ -1900,6 +2133,8 @@ export async function startWorld() {
       const col = new THREE.Mesh(unitColGeo, ruinWallMat);
       col.scale.set(1.15, height, 1.15);
       col.position.set(px, height * 0.5, pz);
+      col.castShadow = true;
+      col.receiveShadow = true;
       scene.add(col);
       addCircleCollider(px, pz, 1.25);
     }
@@ -1908,6 +2143,8 @@ export async function startWorld() {
     archTop.position.set(cx, height + 0.1, cz);
     archTop.rotation.y = ry;
     archTop.rotation.z = lintelTilt;
+    archTop.castShadow = true;
+    archTop.receiveShadow = true;
     scene.add(archTop);
   }
 
@@ -1925,8 +2162,13 @@ export async function startWorld() {
   buildRuinArch(beltRoadX(-412), -412, 0.14, 6.8, 8.2, -0.03);
 
   // Northern boundary: mycelium-choked ruined barricade toward North Pass (z = -439.5)
-  const northWall = new THREE.Mesh(new THREE.BoxGeometry(124, 12.0, 5.0), ruinWallMat);
+  const northWall = new THREE.Mesh(
+    scaleBoxUVsToMeters(new THREE.BoxGeometry(124, 12.0, 5.0), 4.5, 4.5, [3, 2]),
+    ruinWallMat
+  );
   northWall.position.set(0, 6.0, -439.5);
+  northWall.castShadow = true;
+  northWall.receiveShadow = true;
   scene.add(northWall);
   // Dense glowing mycelium curtain draping the northern barricade (Band 3 deep-belt caps)
   for (let x = -52; x <= 52; x += 4.2) {
@@ -2094,6 +2336,34 @@ export async function startWorld() {
     roughness: 0.92,
     metalness: 0.04,
   });
+  pbr.applyToMaterial(gravelMat, 'outerSoil', {
+    repeat: [10, 15], // Reuses #3 Ground036 at ~2.7m compacted gravel scale (0 extra downloads)
+    offset: [0.41, 0.27],
+    normalScale: [1.05, 1.05],
+    roughness: 0.96,
+    color: 0x868a82,
+    emissive: 0x3b423c,
+    emissiveIntensity: 0.28,
+    syncEmissiveMap: true,
+  });
+  const gravelSmallMat = new THREE.MeshStandardMaterial({
+    map: gravelTex,
+    emissive: 0x4a504a,
+    emissiveMap: gravelTex,
+    emissiveIntensity: 0.38,
+    roughness: 0.92,
+    metalness: 0.04,
+  });
+  pbr.applyToMaterial(gravelSmallMat, 'outerSoil', {
+    repeat: [2, 2],
+    offset: [0.19, 0.53],
+    normalScale: [1.05, 1.05],
+    roughness: 0.96,
+    color: 0x868a82,
+    emissive: 0x3b423c,
+    emissiveIntensity: 0.28,
+    syncEmissiveMap: true,
+  });
   const woodTex = woodPlankTexture([2, 2]);
   const woodMat = new THREE.MeshStandardMaterial({
     map: woodTex,
@@ -2125,6 +2395,7 @@ export async function startWorld() {
   // Compacted crushed-gravel pad spanning the relocated far-north east excavation branch (open entry, zero doors/signs)
   const excavPad = new THREE.Mesh(new THREE.BoxGeometry(27.5, 0.05, 42.0), gravelMat);
   excavPad.position.set(43.0, 0.005, -140.5 + EXCAV_DZ);
+  excavPad.receiveShadow = true;
   scene.add(excavPad);
 
   // Irregular gravel/stone edging slabs blending the excavation border naturally into the mycelium belt
@@ -2133,10 +2404,11 @@ export async function startWorld() {
     [35.5, -119.5 + EXCAV_DZ, 6.2, 3.4, -0.12], [46.5, -119.8 + EXCAV_DZ, 7.0, 3.2, 0.16], [37.0, -161.2 + EXCAV_DZ, 6.8, 3.4, 0.08],
   ];
   for (const [bx, bz, bw, bd, ry] of excavBorderSlabs) {
-    const pad = new THREE.Mesh(unitBoxGeo, gravelMat);
+    const pad = new THREE.Mesh(unitBoxGeo, gravelSmallMat);
     pad.scale.set(bw, 0.04, bd);
     pad.position.set(bx, 0.006, bz);
     pad.rotation.y = ry;
+    pad.receiveShadow = true;
     scene.add(pad);
   }
 
@@ -2149,6 +2421,7 @@ export async function startWorld() {
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(pw, pd), pitFloorMat);
     floor.rotation.x = -Math.PI / 2;
     floor.position.y = 0.036;
+    floor.receiveShadow = true;
     g.add(floor);
 
     // Timber shoring retaining walls & corner posts around the pit rim
@@ -2156,18 +2429,22 @@ export async function startWorld() {
     const northShore = new THREE.Mesh(unitBoxGeo, woodMat);
     northShore.scale.set(pw + 0.4, rimH, 0.28);
     northShore.position.set(0, rimH * 0.5, -pd * 0.5);
+    northShore.castShadow = true;
     g.add(northShore);
     const southShore = new THREE.Mesh(unitBoxGeo, woodMat);
     southShore.scale.set(pw + 0.4, rimH, 0.28);
     southShore.position.set(0, rimH * 0.5, pd * 0.5);
+    southShore.castShadow = true;
     g.add(southShore);
     const westShore = new THREE.Mesh(unitBoxGeo, woodMat);
     westShore.scale.set(0.28, rimH, pd + 0.4);
     westShore.position.set(-pw * 0.5, rimH * 0.5, 0);
+    westShore.castShadow = true;
     g.add(westShore);
     const eastShore = new THREE.Mesh(unitBoxGeo, woodMat);
     eastShore.scale.set(0.28, rimH, pd + 0.4);
     eastShore.position.set(pw * 0.5, rimH * 0.5, 0);
+    eastShore.castShadow = true;
     g.add(eastShore);
 
     // Timber cross-struts & exposed stone foundation blocks inside pit
@@ -2175,6 +2452,7 @@ export async function startWorld() {
       const strut = new THREE.Mesh(unitBoxGeo, woodMat);
       strut.scale.set(pw, 0.16, 0.18);
       strut.position.set(0, 0.44, sz);
+      strut.castShadow = true;
       g.add(strut);
     }
     for (const [rx, rz, rw, rh, rd] of [
@@ -2184,6 +2462,8 @@ export async function startWorld() {
       block.scale.set(rw, rh, rd);
       block.position.set(rx * (pw / 6.8), rh * 0.5, rz * (pd / 7.8));
       block.rotation.y = (rx + rz) * 0.12;
+      block.castShadow = true;
+      block.receiveShadow = true;
       g.add(block);
     }
 
@@ -2191,8 +2471,10 @@ export async function startWorld() {
     for (const [mx, mz, mr, mh] of [
       [-pw * 0.5 - 0.8, -1.5, 1.35, 0.65], [pw * 0.5 + 0.75, 1.8, 1.4, 0.72],
     ]) {
-      const mound = new THREE.Mesh(new THREE.ConeGeometry(mr, mh, 7), gravelMat);
+      const mound = new THREE.Mesh(new THREE.ConeGeometry(mr, mh, 7), gravelSmallMat);
       mound.position.set(mx, mh * 0.5, mz);
+      mound.castShadow = true;
+      mound.receiveShadow = true;
       g.add(mound);
     }
 
@@ -2201,6 +2483,7 @@ export async function startWorld() {
       const post = new THREE.Mesh(unitBoxGeo, woodMat);
       post.scale.set(0.24, 4.4, 0.24);
       post.position.set(side * (pw * 0.5 + 0.2), 2.2, 0);
+      post.castShadow = true;
       g.add(post);
       for (const braceDir of [-1, 1]) {
         const brace = new THREE.Mesh(unitBoxGeo, woodMat);
@@ -2213,6 +2496,7 @@ export async function startWorld() {
     const crossBeam = new THREE.Mesh(unitBoxGeo, woodMat);
     crossBeam.scale.set(pw + 1.2, 0.26, 0.26);
     crossBeam.position.set(0, 4.3, 0);
+    crossBeam.castShadow = true;
     g.add(crossBeam);
     const pulleyWheel = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.14, 12), ironBandMat);
     pulleyWheel.rotation.x = Math.PI / 2;
@@ -2233,6 +2517,7 @@ export async function startWorld() {
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(pw, pd), pitFloorMat);
     floor.rotation.x = -Math.PI / 2;
     floor.position.y = 0.036;
+    floor.receiveShadow = true;
     g.add(floor);
     for (const sz of [-pd * 0.5, pd * 0.5]) {
       const plank = new THREE.Mesh(unitBoxGeo, woodMat);
@@ -2265,6 +2550,7 @@ export async function startWorld() {
         const post = new THREE.Mesh(unitBoxGeo, woodMat);
         post.scale.set(0.20, h, 0.20);
         post.position.set(sx, h * 0.5, sz);
+        post.castShadow = true;
         g.add(post);
       }
     }
@@ -2273,6 +2559,8 @@ export async function startWorld() {
     const deck = new THREE.Mesh(unitBoxGeo, woodMat);
     deck.scale.set(w + 0.35, 0.14, d + 0.35);
     deck.position.set(0, deckY, 0);
+    deck.castShadow = true;
+    deck.receiveShadow = true;
     g.add(deck);
     for (const sz of [-hd, hd]) {
       const rail = new THREE.Mesh(unitBoxGeo, woodMat);
@@ -2320,6 +2608,8 @@ export async function startWorld() {
     slab.position.set(0, height * 0.36, 0);
     slab.rotation.x = tiltX;
     slab.rotation.z = tiltZ;
+    slab.castShadow = true;
+    slab.receiveShadow = true;
     g.add(slab);
 
     // Weathered recessed carved glyph band
@@ -2331,8 +2621,10 @@ export async function startWorld() {
     g.add(band);
 
     // Base rubble mound burying the lower half
-    const baseMound = new THREE.Mesh(steleMoundGeo, gravelMat);
+    const baseMound = new THREE.Mesh(steleMoundGeo, gravelSmallMat);
     baseMound.position.set(0, 0.24, 0.12);
+    baseMound.castShadow = true;
+    baseMound.receiveShadow = true;
     g.add(baseMound);
 
     scene.add(g);
@@ -2350,6 +2642,8 @@ export async function startWorld() {
       box.scale.set(sx, sy, sz);
       box.position.set(cx + ox, oy + sy * 0.5, cz + oz);
       box.rotation.y = ry;
+      box.castShadow = true;
+      box.receiveShadow = true;
       scene.add(box);
       // Iron corner straps
       const band = new THREE.Mesh(unitBoxGeo, ironBandMat);
@@ -2421,6 +2715,8 @@ export async function startWorld() {
   excavScreenWall.scale.set(4.0, 2.4, 0.95);
   excavScreenWall.position.set(43.5, 1.2, -150.5 + EXCAV_DZ);
   excavScreenWall.rotation.y = 0.22;
+  excavScreenWall.castShadow = true;
+  excavScreenWall.receiveShadow = true;
   scene.add(excavScreenWall);
   addBoxCollider(43.5, -150.5 + EXCAV_DZ, 4.1, 1.35);
 
@@ -2428,6 +2724,7 @@ export async function startWorld() {
   const westExcavPad = new THREE.Mesh(unitBoxGeo, gravelMat);
   westExcavPad.scale.set(23.5, 0.05, 33.0);
   westExcavPad.position.set(-42.0, 0.005, -247.0);
+  westExcavPad.receiveShadow = true;
   scene.add(westExcavPad);
   for (const [bx, bz, bw, bd, ry] of [
     [-30.0, -236.0, 3.2, 5.0, -0.15],
@@ -2435,10 +2732,11 @@ export async function startWorld() {
     [-38.0, -230.2, 5.8, 3.0, 0.12],
     [-45.5, -263.8, 6.2, 3.0, -0.10],
   ]) {
-    const pad = new THREE.Mesh(unitBoxGeo, gravelMat);
+    const pad = new THREE.Mesh(unitBoxGeo, gravelSmallMat);
     pad.scale.set(bw, 0.04, bd);
     pad.position.set(bx, 0.006, bz);
     pad.rotation.y = ry;
+    pad.receiveShadow = true;
     scene.add(pad);
   }
   buildExcavationPit(-42.5, -247.5, 5.4, 6.2);
@@ -2503,6 +2801,8 @@ export async function startWorld() {
     rock.scale.set(1.05, bh / br, 0.92);
     rock.position.set(bx, bh * 0.42, bz);
     rock.rotation.set(0.25, ry, 0.18);
+    rock.castShadow = true;
+    rock.receiveShadow = true;
     cornerFrameGroup.add(rock);
   }
   addCircleCollider(owTpX + 2.8, owTpZ - 0.6, 1.25);
@@ -2525,6 +2825,7 @@ export async function startWorld() {
       withRing: sc >= 0.5,
       jitterX: 0.92 + rand() * 0.16,
       jitterZ: 0.92 + rand() * 0.16,
+      castShadow: sc >= 0.45,
     });
     cornerFrameGroup.add(mGroup);
   }
@@ -2969,6 +3270,7 @@ export async function startWorld() {
     panelOpen: false,
   };
   const inventory = loadInventory();
+  let saoUi = null;
 
   function isNearCultureVat() {
     return Math.hypot(player.x - CULTURE_VAT_POS.x, player.z - CULTURE_VAT_POS.z) <= CULTURE_INTERACT_RADIUS;
@@ -2977,13 +3279,25 @@ export async function startWorld() {
   window.addEventListener('keydown', (e) => {
     const tag = e.target && e.target.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    if (e.code === 'Escape' && saoUi && saoUi.isMenuOpen()) {
+      e.preventDefault();
+      saoUi.closeMenu(false);
+      return;
+    }
     if (e.code === 'Escape' && culture.panelOpen) {
       e.preventDefault();
       closeCulturePanel();
       return;
     }
+    if (e.code === 'KeyM' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      if (!isTeleportTransitionActive() && !culture.panelOpen && saoUi) {
+        e.preventDefault();
+        saoUi.toggleMenu();
+        return;
+      }
+    }
     if (e.code === 'KeyE' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
-      if (isTeleportTransitionActive()) return;
+      if (isTeleportTransitionActive() || (saoUi && saoUi.isMenuOpen())) return;
       if (culture.panelOpen) {
         e.preventDefault();
         closeCulturePanel();
@@ -3005,7 +3319,7 @@ export async function startWorld() {
         return;
       }
     }
-    if (culture.panelOpen || isTeleportTransitionActive()) return;
+    if (culture.panelOpen || (saoUi && saoUi.isMenuOpen()) || isTeleportTransitionActive()) return;
     keys.add(e.code);
   });
   window.addEventListener('keyup', (e) => {
@@ -3034,7 +3348,7 @@ export async function startWorld() {
   }
 
   canvas.addEventListener('pointerdown', (e) => {
-    if (culture.panelOpen || isTeleportTransitionActive()) return;
+    if (culture.panelOpen || (saoUi && saoUi.isMenuOpen()) || isTeleportTransitionActive()) return;
     activateAudioOnGesture();
     const isTouch = e.pointerType === 'touch';
     if (isTouch && e.clientX < (canvas.clientWidth || window.innerWidth) * 0.5 && movePointer === null) {
@@ -3217,6 +3531,7 @@ export async function startWorld() {
 
   $('btn-reset').addEventListener('click', () => {
     if (isTeleportTransitionActive()) return;
+    if (saoUi && saoUi.isMenuOpen()) saoUi.closeMenu(true);
     if (culture.panelOpen) closeCulturePanel();
     keys.clear();
     resetTouchControls();
@@ -3271,6 +3586,7 @@ export async function startWorld() {
   function handleTeleportInteract() {
     if (isTeleportTransitionActive() || teleportCooldown > 0) return false;
     if (!isNearTeleportCircle()) return false;
+    if (saoUi && saoUi.isMenuOpen()) saoUi.closeMenu(true);
     activateAudioOnGesture();
     keys.clear();
     resetTouchControls();
@@ -3548,6 +3864,7 @@ export async function startWorld() {
 
   function openCulturePanel() {
     if (!cultureModalEl || !culturePanelEl) return;
+    if (saoUi && saoUi.isMenuOpen()) saoUi.closeMenu(true);
     keys.clear();
     resetTouchControls();
     prevFocusEl = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -3895,8 +4212,9 @@ export async function startWorld() {
       ? '透過龕室傳送光碑返回卡爾路因・無菌圈廣場。'
       : '卡爾路因無菌圈：腳下是乾燥的白灰石板。往北穿過熏蒸門即可進入螢光菌毯外環。';
 
+  let arrivalDonePromise = Promise.resolve();
   if (arrivalFlag && arrivalFlag.transition) {
-    runArrivalTeleport({
+    arrivalDonePromise = runArrivalTeleport({
       readyPromise: sceneReadyPromise,
       label: landedFromObelisk ? '傳送抵達・無菌圈廣場' : '傳送抵達・遺跡挖掘場',
       durationMs: 1250,
@@ -3910,8 +4228,97 @@ export async function startWorld() {
     showHint(initialHint, 5600);
   }
 
-  function tick() {
+  saoUi = initSaoUi({
+    page: 'overworld',
+    arrivalFlag,
+    readyPromise: sceneReadyPromise,
+    arrivalPromise: arrivalDonePromise,
+    titleConfig: { durationMs: 2200 },
+    isBlocked: () => isTeleportTransitionActive(),
+    onOpen: () => {
+      if (culture.panelOpen) closeCulturePanel();
+      keys.clear();
+      resetTouchControls();
+    },
+    getStatusData: () => {
+      const humWidth = parseFloat(($('hud-hum-bar') && $('hud-hum-bar').style.width) || '28');
+      const humColor = ($('hud-hum-bar') && $('hud-hum-bar').style.background) || '#5ce8cf';
+      const pct = culture.state === 'ready'
+        ? 100
+        : culture.state === 'culturing'
+          ? Math.min(99, Math.floor((culture.elapsed / CULTURE_DURATION_SEC) * 100))
+          : 0;
+      return {
+        pageLabel: '第 5 層 主世界',
+        zone: ($('hud-zone') && $('hud-zone').textContent) || '無菌圈・轉移門廣場',
+        climate: ($('hud-climate') && $('hud-climate').textContent) || '22.0°C／28%',
+        vis: ($('hud-vis') && $('hud-vis').textContent) || '92 m',
+        scent: ($('hud-scent') && $('hud-scent').textContent) || '乾燥石灰與微硫磺',
+        skyClock: ($('hud-sky') && $('hud-sky').textContent) || '--:--',
+        bgm: ($('hud-bgm') && $('hud-bgm').textContent) || '待點擊啟動',
+        humidityPct: Number.isFinite(humWidth) ? Math.round(humWidth) : 28,
+        humidityColor: humColor,
+        culture: culture.strain
+          ? {
+            state: culture.state,
+            strainName: culture.strain.name,
+            productName: culture.strain.product,
+            hex: culture.strain.hex,
+            pct,
+          }
+          : null,
+      };
+    },
+    getInventoryData: () => {
+      const items = [];
+      for (const [name, count] of inventory.entries()) {
+        if (count > 0) items.push({ name, count });
+      }
+      let cultureSummary = '待命（可於東側培養槽選擇菌株）';
+      if (culture.state === 'culturing' && culture.strain) {
+        const pct = Math.min(99, Math.floor((culture.elapsed / CULTURE_DURATION_SEC) * 100));
+        cultureSummary = `培養中：${culture.strain.name} → ${culture.strain.product}（${pct}%）`;
+      } else if (culture.state === 'ready' && culture.strain) {
+        cultureSummary = `可領取：${culture.strain.product}`;
+      }
+      return { items, cultureSummary };
+    },
+    getQuestData: () => {
+      let overworldStrains = 0;
+      let labyrinthStrains = 0;
+      for (const id of collectedStrains) {
+        if (id.startsWith('overworld_')) overworldStrains += 1;
+        else labyrinthStrains += 1;
+      }
+      const bossSnap = loadBossState(3);
+      let cultureStatusText = '待命';
+      if (culture.state === 'culturing' && culture.strain) {
+        const pct = Math.min(99, Math.floor((culture.elapsed / CULTURE_DURATION_SEC) * 100));
+        cultureStatusText = `培養中 ${culture.strain.product} ${pct}%`;
+      } else if (culture.state === 'ready' && culture.strain) {
+        cultureStatusText = `可領取 ${culture.strain.product}`;
+      }
+      return {
+        strainsCollected: collectedStrains.size,
+        strainsTotal: TOTAL_WILD_STRAINS,
+        overworldStrains,
+        labyrinthStrains,
+        inhibitorCount: Math.max(0, inventory.get(INHIBITOR_ITEM_NAME) || 0),
+        cultureStatusText,
+        bossState: bossSnap.state,
+        bossHp: bossSnap.hp,
+        bossMaxHp: 3,
+        rewardGranted: Boolean(bossSnap.rewardGranted || (inventory.get(BUCKLER_ITEM_NAME) || 0) > 0),
+      };
+    },
+    getHelpData: () => ({
+      routeNote: '東側培養槽大廳前可培養菌株；往北穿過「北熏蒸門」可探索菌毯外環與遠北遺跡挖掘場，並由挖掘場傳送陣深入迷宮。',
+    }),
+  });
+
+  function tick(nowMs = performance.now()) {
     syncViewport();
+    postFx.recordFrame(nowMs, isTeleportTransitionActive());
     const dt = Math.min(frameClock.getDelta(), 0.05);
     elapsed += dt;
 
@@ -3919,9 +4326,9 @@ export async function startWorld() {
       teleportCooldown = Math.max(0, teleportCooldown - dt);
     }
 
-    // 1) Player movement (paused while culture panel is open or teleporting)
+    // 1) Player movement (paused while culture panel or SAO menu is open or teleporting)
     let mx = 0, mz = 0;
-    if (!culture.panelOpen && !isTeleportTransitionActive()) {
+    if (!culture.panelOpen && !(saoUi && saoUi.isMenuOpen()) && !isTeleportTransitionActive()) {
       if (keys.has('KeyW') || keys.has('ArrowUp')) mz += 1;
       if (keys.has('KeyS') || keys.has('ArrowDown')) mz -= 1;
       if (keys.has('KeyA') || keys.has('ArrowLeft')) mx -= 1;
@@ -3970,19 +4377,29 @@ export async function startWorld() {
     const deeperBelt = smooth(55, 425, -player.z);
 
     const nightFactor = sky ? sky.lighting.night : 0;
-    plazaSun.intensity = lerp(16.5, 6.2, nightFactor);
+    plazaSun.intensity = lerp(5.4, 4.4, nightFactor);
     plazaSun.color.setHex(0xfffaf0).lerp(tmpColorA.setHex(0xcfe0ec), nightFactor * 0.55);
-    plazaFill.intensity = lerp(22.0, 14.5, nightFactor);
-    plazaNorthFill.intensity = lerp(21.0, 13.5, nightFactor);
-    plazaSouthFill.intensity = lerp(18.0, 11.5, nightFactor);
+    plazaFill.intensity = lerp(3.0, 2.4, nightFactor);
+    plazaNorthFill.intensity = lerp(2.8, 2.2, nightFactor);
+    plazaSouthFill.intensity = lerp(2.6, 2.0, nightFactor);
 
-    limeFloorMat.emissiveIntensity = lerp(0.22, 0.11, nightFactor);
-    limeWallMat.emissiveIntensity = lerp(0.22, 0.10, nightFactor);
-    limeTrimMat.emissiveIntensity = lerp(0.18, 0.09, nightFactor);
+    limeFloorMat.emissiveIntensity = lerp(0.06, 0.04, nightFactor);
+    daisFloorMat.emissiveIntensity = limeFloorMat.emissiveIntensity;
+    limeWallMat.emissiveIntensity = lerp(0.06, 0.04, nightFactor);
+    limeTrimMat.emissiveIntensity = lerp(0.05, 0.03, nightFactor);
+
+    // Keep directional shadow frustum tightly centered on the player (0.5 m snap avoids edge shimmer)
+    const snapX = Math.round(player.x * 2) * 0.5;
+    const snapZ = Math.round(player.z * 2) * 0.5;
+    dirLight.target.position.set(snapX, 0, snapZ);
+    dirLight.position.set(snapX + DIR_LIGHT_OFFSET.x, DIR_LIGHT_OFFSET.y, snapZ + DIR_LIGHT_OFFSET.z);
+    dirLight.target.updateMatrixWorld();
+    plazaSun.castShadow = postFx.secondaryShadowsAllowed && player.z > -58;
 
     plazaFogLiveCol.copy(plazaFogDayCol).lerp(plazaFogNightCol, nightFactor);
     gateFogLiveCol.copy(gateFogDayCol).lerp(gateFogNightCol, nightFactor);
-    const fogColorSpace = renderer.outputColorSpace;
+    // RenderPass writes linear HDR into EffectComposer; OutputPass applies tone mapping + sRGB once.
+    const fogColorSpace = postFx.fogColorSpace;
     spatialFogUniforms.uSpatialCamPos.value.copy(camera.position);
     plazaFogLiveCol.getRGB(spatialFogUniforms.uPlazaFogColor.value, fogColorSpace);
     gateFogLiveCol.getRGB(spatialFogUniforms.uGateFogColor.value, fogColorSpace);
@@ -4151,7 +4568,7 @@ export async function startWorld() {
     // 5) HUD update
     syncHudDisplay(newZone, outerMix, inGateFactor, gateSteamDepth, deeperBelt);
 
-    renderer.render(scene, camera);
+    postFx.render();
     if (!sceneReadyResolved) {
       sceneReadyResolved = true;
       if (resolveSceneReady) resolveSceneReady();
@@ -4185,7 +4602,19 @@ export async function startWorld() {
     get skyReady() { return Boolean(sky); },
     get inventory() { return Object.fromEntries(inventory); },
     get teleportCircleActivation() { return overworldTeleportCircle.getActivation(); },
+    get perf() {
+      return {
+        tier: postFx.tier,
+        avgFps: postFx.avgFps,
+        bloomEnabled: postFx.bloomEnabled,
+        bloomResScale: postFx.bloomResScale,
+        shadowMapSize: dirLight.shadow.mapSize.x,
+      };
+    },
+    get pbr() { return pbr.status; },
+    pbrSettled: () => pbr.whenSettled(),
     previewTeleportFx,
+    ui: saoUi,
     get worldBounds() {
       return {
         beltMinZ: SPEC.beltMinZ,

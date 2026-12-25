@@ -2,6 +2,11 @@
 // Reused by both index.html (world.js) and labyrinth.html (labyrinth.js).
 
 import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 export const lerp = (a, b, t) => a + (b - a) * t;
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -791,12 +796,14 @@ export function buildMushroomKit() {
     jitterX = 1,
     jitterZ = 1,
     ringMat: customRingMat = null,
+    castShadow = false,
   }) {
     const jx = Array.isArray(jitter) ? jitter[0] : (typeof jitter === 'number' ? jitter : jitterX);
     const jz = Array.isArray(jitter) ? jitter[1] : (typeof jitter === 'number' ? jitter : jitterZ);
 
     const stem = new THREE.Mesh(stemGeo, stemMat);
     stem.scale.set(scale, h, scale);
+    stem.castShadow = castShadow;
     group.add(stem);
 
     const capW = scale * 0.95;
@@ -804,6 +811,7 @@ export function buildMushroomKit() {
     const cap = new THREE.Mesh(capGeo, capMat);
     cap.position.y = h;
     cap.scale.set(capW * jx, capH, capW * jz);
+    cap.castShadow = castShadow;
     group.add(cap);
 
     const gill = new THREE.Mesh(gillGeo, gillMat);
@@ -849,6 +857,8 @@ export function createWildStrainSpot({
   const rock = new THREE.Mesh(rockGeo, rockMat);
   rock.scale.set(1.25, 0.62, 1.1);
   rock.position.y = 0.24;
+  rock.castShadow = true;
+  rock.receiveShadow = true;
   g.add(rock);
 
   const specimenGroup = new THREE.Group();
@@ -912,5 +922,501 @@ export function createWildStrainSpot({
     specMat,
     halo,
     haloMat,
+  };
+}
+
+// ─── v0.8 Shared Post-Processing, RoomEnvironment, Shadows & Adaptive Perf ──
+
+/**
+ * Generates a procedural PMREM environment texture via Three.js RoomEnvironment
+ * (zero external assets) and assigns it to scene.environment with low intensity
+ * so PBR materials gain specular depth without washing out cool/warm color balance.
+ */
+export function setupRoomEnvironment(renderer, scene, intensity = 0.30) {
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const roomEnv = new RoomEnvironment();
+  const envRT = pmrem.fromScene(roomEnv, 0.04);
+  scene.environment = envRT.texture;
+  scene.environmentIntensity = intensity;
+  roomEnv.dispose();
+  pmrem.dispose();
+  return envRT;
+}
+
+/**
+ * Reallocates a light's shadow map to a new square resolution cleanly in Three.js r170.
+ */
+export function resizeLightShadowMap(light, size) {
+  if (!light || !light.shadow) return;
+  light.shadow.mapSize.set(size, size);
+  if (light.shadow.map) {
+    light.shadow.map.dispose();
+    light.shadow.map = null;
+  }
+  if (light.shadow.mapPass) {
+    light.shadow.mapPass.dispose();
+    light.shadow.mapPass = null;
+  }
+  light.shadow.needsUpdate = true;
+}
+
+/**
+ * Creates the EffectComposer pipeline (RenderPass -> UnrealBloomPass -> OutputPass)
+ * and a monotonic rolling-FPS auto-degradation controller.
+ *
+ * Degradation ladder (sustained avg FPS < 45, never auto-upgrades):
+ *   Tier 0: Full bloom resolution (1.0x), conservative bloom strength, 1024 shadows
+ *   Tier 1: Bloom resolution halved (0.5x)
+ *   Tier 2: Bloom disabled (enabled = false, strength = 0)
+ *   Tier 3: Primary shadow map downgraded to 512x512 (and secondary shadow lights disabled)
+ */
+export function createPostFxPipeline({
+  renderer,
+  scene,
+  camera,
+  pageTag = 'floor-005',
+  bloomStrength = 0.42,
+  bloomRadius = 0.6,
+  bloomThreshold = 0.85,
+  shadowLights = [],
+  secondaryShadowLights = [],
+  fpsThreshold = 45,
+  sampleWindowMs = 2000,
+  consecutiveWindows = 2,
+  warmupMs = 2000,
+} = {}) {
+  const initialSize = renderer.getSize(new THREE.Vector2());
+  const initialDpr = renderer.getPixelRatio();
+  let viewW = Math.max(1, initialSize.x);
+  let viewH = Math.max(1, initialSize.y);
+  let viewDpr = initialDpr;
+
+  const composer = new EffectComposer(renderer);
+  composer.setPixelRatio(viewDpr);
+  composer.setSize(viewW, viewH);
+
+  const renderPass = new RenderPass(scene, camera);
+  composer.addPass(renderPass);
+
+  const bloomPass = new UnrealBloomPass(
+    new THREE.Vector2(Math.max(64, Math.round(viewW * viewDpr)), Math.max(64, Math.round(viewH * viewDpr))),
+    bloomStrength,
+    bloomRadius,
+    bloomThreshold
+  );
+  composer.addPass(bloomPass);
+
+  const outputPass = new OutputPass();
+  composer.addPass(outputPass);
+
+  let tier = 0; // 0: full, 1: half-res bloom, 2: bloom off, 3: shadow 512
+  let bloomResScale = 1.0;
+  let lastAvgFps = null;
+
+  // Rolling FPS window state (measured in real wall-clock ms, ignoring hidden tabs & spikes)
+  let startNow = 0;
+  let lastFrameNow = 0;
+  let windowElapsedMs = 0;
+  let windowFrames = 0;
+  let lowFpsStreak = 0;
+
+  function applyBloomSize() {
+    const bw = Math.max(64, Math.round(viewW * viewDpr * bloomResScale));
+    const bh = Math.max(64, Math.round(viewH * viewDpr * bloomResScale));
+    bloomPass.resolution.set(bw, bh);
+    bloomPass.setSize(bw, bh);
+  }
+
+  function resize(w, h, dpr) {
+    viewW = Math.max(1, w);
+    viewH = Math.max(1, h);
+    viewDpr = dpr;
+    composer.setPixelRatio(viewDpr);
+    composer.setSize(viewW, viewH);
+    // EffectComposer.setSize resets every pass to full resolution; re-apply degraded bloom scale.
+    if (bloomResScale !== 1.0) {
+      applyBloomSize();
+    }
+  }
+
+  function degradeOneTier(avgFps) {
+    if (tier >= 3) return;
+    tier += 1;
+    lowFpsStreak = 0;
+    if (tier === 1) {
+      bloomResScale = 0.5;
+      applyBloomSize();
+      console.log(
+        `[${pageTag}][perf] degrade -> tier 1 (avg ${avgFps.toFixed(1)} FPS < ${fpsThreshold}): bloom resolution 0.5x`
+      );
+    } else if (tier === 2) {
+      bloomPass.strength = 0;
+      bloomPass.enabled = false;
+      console.log(
+        `[${pageTag}][perf] degrade -> tier 2 (avg ${avgFps.toFixed(1)} FPS < ${fpsThreshold}): bloom disabled`
+      );
+    } else if (tier === 3) {
+      for (const light of shadowLights) {
+        resizeLightShadowMap(light, 512);
+      }
+      for (const light of secondaryShadowLights) {
+        if (light) light.castShadow = false;
+      }
+      renderer.shadowMap.needsUpdate = true;
+      console.log(
+        `[${pageTag}][perf] degrade -> tier 3 (avg ${avgFps.toFixed(1)} FPS < ${fpsThreshold}): shadow map 512`
+      );
+    }
+  }
+
+  function recordFrame(nowMs, paused = false) {
+    if (paused || (typeof document !== 'undefined' && document.hidden)) {
+      lastFrameNow = 0;
+      return;
+    }
+    if (!startNow) {
+      startNow = nowMs;
+      lastFrameNow = nowMs;
+      return;
+    }
+    if (!lastFrameNow) {
+      lastFrameNow = nowMs;
+      return;
+    }
+    const rawDtMs = nowMs - lastFrameNow;
+    lastFrameNow = nowMs;
+
+    // Ignore tab-switch or debugger pauses > 1s
+    if (rawDtMs <= 0 || rawDtMs > 1000) return;
+
+    // Warmup period protects desktop/normal GPUs during initial shader compilation
+    if (nowMs - startNow < warmupMs) return;
+
+    windowElapsedMs += rawDtMs;
+    windowFrames += 1;
+
+    if (windowElapsedMs >= sampleWindowMs) {
+      const avgFps = (windowFrames * 1000) / windowElapsedMs;
+      lastAvgFps = avgFps;
+      windowElapsedMs = 0;
+      windowFrames = 0;
+
+      if (tier < 3) {
+        if (avgFps < fpsThreshold) {
+          lowFpsStreak += 1;
+          if (lowFpsStreak >= consecutiveWindows) {
+            degradeOneTier(avgFps);
+          }
+        } else {
+          lowFpsStreak = 0;
+        }
+      }
+    }
+  }
+
+  function render() {
+    composer.render();
+  }
+
+  return {
+    composer,
+    renderPass,
+    bloomPass,
+    outputPass,
+    resize,
+    recordFrame,
+    render,
+    get tier() { return tier; },
+    get avgFps() { return lastAvgFps; },
+    get bloomEnabled() { return bloomPass.enabled; },
+    get bloomResScale() { return bloomResScale; },
+    get secondaryShadowsAllowed() { return tier < 3; },
+    get fogColorSpace() { return THREE.LinearSRGBColorSpace; },
+  };
+}
+
+// ─── v0.8 CC0 PBR Texture Bank, UV Helpers & Canvas Fallback ────────────────
+
+export const PBR_TEXTURE_SETS = {
+  plazaPaving: {
+    id: 'PavingStones136',
+    color: './assets/tex/plaza-paving_color.jpg',
+    normal: './assets/tex/plaza-paving_normal.jpg',
+    roughness: './assets/tex/plaza-paving_roughness.jpg',
+  },
+  ruinRock: {
+    id: 'Rock014',
+    color: './assets/tex/ruin-rock_color.jpg',
+    normal: './assets/tex/ruin-rock_normal.jpg',
+    roughness: './assets/tex/ruin-rock_roughness.jpg',
+  },
+  outerSoil: {
+    id: 'Ground036',
+    color: './assets/tex/outer-soil_color.jpg',
+    normal: './assets/tex/outer-soil_normal.jpg',
+    roughness: './assets/tex/outer-soil_roughness.jpg',
+  },
+  myceliumMoss: {
+    id: 'Moss003',
+    color: './assets/tex/mycelium-moss_color.jpg',
+    normal: './assets/tex/mycelium-moss_normal.jpg',
+    roughness: './assets/tex/mycelium-moss_roughness.jpg',
+  },
+};
+
+/**
+ * Scales a BoxGeometry's per-face UVs to physical world meters so non-uniform walls
+ * and pillars maintain uniform PBR texel density without stretching.
+ */
+export function scaleBoxUVsToMeters(boxGeo, tileW = 3.2, tileH = 3.2, baseRepeat = [1, 1]) {
+  const uv = boxGeo.attributes.uv;
+  const norm = boxGeo.attributes.normal;
+  const p = boxGeo.parameters || {};
+  if (!uv || !norm || !p.width || !p.height || !p.depth) return boxGeo;
+  const rx = baseRepeat[0] || 1;
+  const ry = baseRepeat[1] || 1;
+  for (let i = 0; i < uv.count; i++) {
+    const nx = Math.abs(norm.getX(i));
+    const ny = Math.abs(norm.getY(i));
+    let su, sv;
+    if (nx > 0.5) {
+      su = p.depth / (tileW * rx);
+      sv = p.height / (tileH * ry);
+    } else if (ny > 0.5) {
+      su = p.width / (tileW * rx);
+      sv = p.depth / (tileH * ry);
+    } else {
+      su = p.width / (tileW * rx);
+      sv = p.height / (tileH * ry);
+    }
+    uv.setXY(i, uv.getX(i) * su, uv.getY(i) * sv);
+  }
+  uv.needsUpdate = true;
+  return boxGeo;
+}
+
+/**
+ * Scales a PlaneGeometry's UVs to physical world meters.
+ */
+export function scalePlaneUVsToMeters(planeGeo, tileW = 3.6, tileH = 3.6, baseRepeat = [1, 1]) {
+  const uv = planeGeo.attributes.uv;
+  const p = planeGeo.parameters || {};
+  if (!uv || !p.width || !p.height) return planeGeo;
+  const su = p.width / (tileW * (baseRepeat[0] || 1));
+  const sv = p.height / (tileH * (baseRepeat[1] || 1));
+  for (let i = 0; i < uv.count; i++) {
+    uv.setXY(i, uv.getX(i) * su, uv.getY(i) * sv);
+  }
+  uv.needsUpdate = true;
+  return planeGeo;
+}
+
+/**
+ * Scales a CylinderGeometry's UVs to physical world meters (circumference x height).
+ */
+export function scaleCylinderUVsToMeters(cylGeo, tileW = 3.0, tileH = 3.0, baseRepeat = [1, 1]) {
+  const uv = cylGeo.attributes.uv;
+  const p = cylGeo.parameters || {};
+  if (!uv || !p.height) return cylGeo;
+  const rMean = ((p.radiusTop ?? 1) + (p.radiusBottom ?? 1)) * 0.5;
+  const circ = Math.max(0.5, 2 * Math.PI * rMean);
+  const su = circ / (tileW * (baseRepeat[0] || 1));
+  const sv = p.height / (tileH * (baseRepeat[1] || 1));
+  for (let i = 0; i < uv.count; i++) {
+    uv.setXY(i, uv.getX(i) * su, uv.getY(i) * sv);
+  }
+  uv.needsUpdate = true;
+  return cylGeo;
+}
+
+/**
+ * Generates an organic radial grayscale alphaMap for ground mycelium moss patches
+ * so PBR moss textures feather seamlessly into the surrounding dark soil.
+ */
+export function myceliumPatchAlphaTexture() {
+  const r = createPrng(5683);
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 256;
+  const g = c.getContext('2d');
+  g.fillStyle = '#000000';
+  g.fillRect(0, 0, 256, 256);
+
+  const core = g.createRadialGradient(128, 128, 6, 128, 128, 108);
+  core.addColorStop(0.0, 'rgba(255,255,255,1.0)');
+  core.addColorStop(0.38, 'rgba(255,255,255,0.88)');
+  core.addColorStop(0.68, 'rgba(255,255,255,0.34)');
+  core.addColorStop(0.90, 'rgba(255,255,255,0.04)');
+  core.addColorStop(1.0, 'rgba(255,255,255,0.0)');
+  g.fillStyle = core;
+  g.fillRect(0, 0, 256, 256);
+
+  for (let i = 0; i < 12; i++) {
+    const a = r() * Math.PI * 2;
+    const dist = 20 + r() * 32;
+    const px = 128 + Math.cos(a) * dist;
+    const py = 128 + Math.sin(a) * dist;
+    const rad = 18 + r() * 24;
+    const lobe = g.createRadialGradient(px, py, 0, px, py, rad);
+    lobe.addColorStop(0.0, 'rgba(255,255,255,0.42)');
+    lobe.addColorStop(0.60, 'rgba(255,255,255,0.12)');
+    lobe.addColorStop(1.0, 'rgba(255,255,255,0.0)');
+    g.fillStyle = lobe;
+    g.beginPath();
+    g.arc(px, py, rad, 0, Math.PI * 2);
+    g.fill();
+  }
+
+  // Paint a smooth black RGB vignette around the perimeter (alphaMap reads the G channel,
+  // not canvas alpha, so painting #000000 guarantees zero outer rim ring at the edge).
+  const vignette = g.createRadialGradient(128, 128, 62, 128, 128, 118);
+  vignette.addColorStop(0.0, 'rgba(0,0,0,0.0)');
+  vignette.addColorStop(0.55, 'rgba(0,0,0,0.32)');
+  vignette.addColorStop(0.84, 'rgba(0,0,0,0.82)');
+  vignette.addColorStop(1.0, 'rgba(0,0,0,1.0)');
+  g.fillStyle = vignette;
+  g.fillRect(0, 0, 256, 256);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.NoColorSpace;
+  tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
+  return tex;
+}
+
+/**
+ * Shared CC0 PBR texture bank with deduplicated HTTP loading, renderer-capped
+ * anisotropy (<= 8), proper colorSpace (SRGB for Color, NoColorSpace for Normal/Roughness),
+ * and automatic Canvas fallback if any texture fails to load.
+ */
+export function createPbrTextureBank(renderer, pageTag = 'floor-005') {
+  const loader = new THREE.TextureLoader();
+  const maxAniso = Math.min(renderer?.capabilities?.getMaxAnisotropy?.() || 4, 8);
+  const setPromises = new Map();
+  const variantCache = new Map();
+  const loadedSets = new Set();
+  const failedSets = new Set();
+  const pendingPromises = [];
+
+  function loadOne(url, colorSpace) {
+    return new Promise((resolve, reject) => {
+      loader.load(
+        url,
+        (tex) => {
+          tex.colorSpace = colorSpace;
+          tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+          tex.anisotropy = maxAniso;
+          resolve(tex);
+        },
+        undefined,
+        (err) => reject(err || new Error(`Failed to load texture: ${url}`))
+      );
+    });
+  }
+
+  function loadSet(setKey) {
+    if (setPromises.has(setKey)) return setPromises.get(setKey);
+    const spec = PBR_TEXTURE_SETS[setKey];
+    if (!spec) {
+      const p = Promise.resolve(null);
+      setPromises.set(setKey, p);
+      return p;
+    }
+    const p = Promise.all([
+      loadOne(spec.color, THREE.SRGBColorSpace),
+      loadOne(spec.normal, THREE.NoColorSpace),
+      loadOne(spec.roughness, THREE.NoColorSpace),
+    ])
+      .then(([color, normal, roughness]) => {
+        loadedSets.add(setKey);
+        return { color, normal, roughness };
+      })
+      .catch((err) => {
+        failedSets.add(setKey);
+        console.warn(`[${pageTag}][pbr] Fallback to Canvas texture for "${setKey}" (${spec.id}):`, err?.message || err);
+        return null;
+      });
+    setPromises.set(setKey, p);
+    return p;
+  }
+
+  function getVariant(setKey, baseSet, repeat, offset) {
+    const rx = repeat[0] ?? 1;
+    const ry = repeat[1] ?? 1;
+    const ox = offset[0] ?? 0;
+    const oy = offset[1] ?? 0;
+    const key = `${setKey}|${rx}|${ry}|${ox}|${oy}`;
+    if (variantCache.has(key)) return variantCache.get(key);
+
+    const makeClone = (src, colorSpace) => {
+      const t = src.clone();
+      t.colorSpace = colorSpace;
+      t.wrapS = t.wrapT = THREE.RepeatWrapping;
+      t.repeat.set(rx, ry);
+      t.offset.set(ox, oy);
+      t.anisotropy = maxAniso;
+      t.needsUpdate = true;
+      return t;
+    };
+
+    const variant = {
+      color: makeClone(baseSet.color, THREE.SRGBColorSpace),
+      normal: makeClone(baseSet.normal, THREE.NoColorSpace),
+      roughness: makeClone(baseSet.roughness, THREE.NoColorSpace),
+    };
+    variantCache.set(key, variant);
+    return variant;
+  }
+
+  /**
+   * Upgrades an existing MeshStandardMaterial (which already holds its procedural Canvas
+   * fallback texture) to a CC0 PBR texture set once loaded. On any load error, the material
+   * cleanly remains on its original Canvas texture without throwing.
+   */
+  function applyToMaterial(mat, setKey, {
+    repeat = [1, 1],
+    offset = [0, 0],
+    normalScale = [0.85, 0.85],
+    roughness = 0.92,
+    color = null,
+    emissive = null,
+    emissiveIntensity = null,
+    syncEmissiveMap = false,
+    alphaMap = null,
+    opacity = null,
+  } = {}) {
+    if (!mat) return Promise.resolve(false);
+    const task = loadSet(setKey).then((baseSet) => {
+      if (!baseSet) return false;
+      const v = getVariant(setKey, baseSet, repeat, offset);
+      mat.map = v.color;
+      mat.normalMap = v.normal;
+      mat.normalScale = new THREE.Vector2(normalScale[0], normalScale[1]);
+      mat.roughnessMap = v.roughness;
+      mat.roughness = roughness;
+      if (color !== null) mat.color.set(color);
+      if (emissive !== null && mat.emissive) mat.emissive.set(emissive);
+      if (emissiveIntensity !== null) mat.emissiveIntensity = emissiveIntensity;
+      if (syncEmissiveMap) mat.emissiveMap = v.color;
+      if (alphaMap !== null) mat.alphaMap = alphaMap;
+      if (opacity !== null) mat.opacity = opacity;
+      mat.needsUpdate = true;
+      return true;
+    });
+    pendingPromises.push(task);
+    return task;
+  }
+
+  return {
+    maxAnisotropy: maxAniso,
+    applyToMaterial,
+    whenSettled: () => Promise.all(pendingPromises),
+    get status() {
+      return {
+        maxAnisotropy: maxAniso,
+        loaded: [...loadedSets],
+        failed: [...failedSets],
+        totalSetsRequested: setPromises.size,
+      };
+    },
   };
 }

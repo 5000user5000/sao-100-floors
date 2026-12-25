@@ -26,6 +26,7 @@ import {
   playTeleportSfx,
   previewTeleportFx,
 } from './teleport-fx.js';
+import { initSaoUi } from './sao-ui.js';
 import {
   lerp,
   clamp,
@@ -47,7 +48,14 @@ import {
   buildTeleportCircle,
   buildMushroomKit,
   createWildStrainSpot,
-} from './floor005-common.js';
+  setupRoomEnvironment,
+  createPostFxPipeline,
+  scaleBoxUVsToMeters,
+  scalePlaneUVsToMeters,
+  scaleCylinderUVsToMeters,
+  myceliumPatchAlphaTexture,
+  createPbrTextureBank,
+} from './floor005-common.js?v=2';
 
 const SPEC = {
   eyeHeight: 1.62,
@@ -662,15 +670,22 @@ export async function startLabyrinth() {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.28;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(SPEC.zones.maze.fogColor);
   scene.fog = new THREE.FogExp2(SPEC.zones.maze.fogColor, SPEC.zones.maze.fogDensity);
+  setupRoomEnvironment(renderer, scene, 0.28);
+  const pbr = createPbrTextureBank(renderer, 'floor-005:labyrinth');
+  const matPatchAlphaTex = myceliumPatchAlphaTexture();
+  const MOSS_OFFSETS = [[0.0, 0.0], [0.37, 0.19], [0.63, 0.41], [0.18, 0.73]];
 
   const computeFov = (aspect) => (aspect >= 1 ? 68 : clamp(68 + (1 - aspect) * 22, 68, 80));
   const camera = new THREE.PerspectiveCamera(68, 1, 0.25, 6500);
   camera.rotation.order = 'YXZ';
 
+  let postFx = null;
   let lastViewW = 0;
   let lastViewH = 0;
   let lastViewDpr = 0;
@@ -687,6 +702,9 @@ export async function startLabyrinth() {
     lastViewDpr = dpr;
     renderer.setPixelRatio(dpr);
     renderer.setSize(w, h, false);
+    if (postFx) {
+      postFx.resize(w, h, dpr);
+    }
     const aspect = w / h;
     camera.aspect = aspect;
     camera.fov = computeFov(aspect);
@@ -698,10 +716,33 @@ export async function startLabyrinth() {
   const hemiLight = new THREE.HemisphereLight(0x2a6a72, 0x16333a, 1.0);
   scene.add(hemiLight);
 
+  const DIR_LIGHT_OFFSET = { x: 45, y: 95, z: 45 };
   const dirLight = new THREE.DirectionalLight(0x458b94, 0.40);
-  dirLight.position.set(545, 95, -95);
+  dirLight.position.set(500 + DIR_LIGHT_OFFSET.x, DIR_LIGHT_OFFSET.y, -60 + DIR_LIGHT_OFFSET.z);
+  dirLight.target.position.set(500, 0, -60);
+  dirLight.castShadow = true;
+  dirLight.shadow.mapSize.set(1024, 1024);
+  dirLight.shadow.camera.left = -36;
+  dirLight.shadow.camera.right = 36;
+  dirLight.shadow.camera.top = 36;
+  dirLight.shadow.camera.bottom = -36;
+  dirLight.shadow.camera.near = 10;
+  dirLight.shadow.camera.far = 190;
+  dirLight.shadow.bias = -0.0005;
+  dirLight.shadow.normalBias = 0.04;
   scene.add(dirLight);
   scene.add(dirLight.target);
+
+  postFx = createPostFxPipeline({
+    renderer,
+    scene,
+    camera,
+    pageTag: 'floor-005:labyrinth',
+    bloomStrength: 0.40,
+    bloomRadius: 0.6,
+    bloomThreshold: 0.85,
+    shadowLights: [dirLight],
+  });
 
   // Shared JST Tower Clock (for HUD display)
   const skyClock = new AincradClock();
@@ -739,6 +780,13 @@ export async function startLabyrinth() {
   const brassMat = new THREE.MeshStandardMaterial({ color: 0xb38e52, metalness: 0.78, roughness: 0.34 });
   const ruinGroundTex = dampRuinGroundTexture();
   const ruinWallMat = new THREE.MeshStandardMaterial({ map: ruinStoneTexture(), roughness: 0.92, metalness: 0.05 });
+  pbr.applyToMaterial(ruinWallMat, 'ruinRock', {
+    repeat: [2, 2],
+    offset: [0.08, 0.12],
+    normalScale: [1.15, 1.15],
+    roughness: 0.96,
+    color: 0x86979a,
+  });
 
   const flagstoneTex = flagstoneTexture([1, 1]);
   const flagstoneMat = new THREE.MeshStandardMaterial({
@@ -796,9 +844,23 @@ export async function startLabyrinth() {
     roughness: 0.78,
     metalness: 0.06,
   });
-  const mazeFloor = new THREE.Mesh(new THREE.PlaneGeometry(mazeHW * 2 + 2.4, mazeHD * 2 + 2.4, 8, 8), mazeFloorMat);
+  pbr.applyToMaterial(mazeFloorMat, 'outerSoil', {
+    repeat: [1, 1],
+    offset: [0.14, 0.31],
+    normalScale: [1.10, 1.10],
+    roughness: 0.94,
+    color: 0x526b6e,
+    emissive: 0x204042,
+    emissiveIntensity: 0.30,
+    syncEmissiveMap: true,
+  });
+  const mazeFloor = new THREE.Mesh(
+    scalePlaneUVsToMeters(new THREE.PlaneGeometry(mazeHW * 2 + 2.4, mazeHD * 2 + 2.4, 8, 8), 3.6, 3.6, [1, 1]),
+    mazeFloorMat
+  );
   mazeFloor.rotation.x = -Math.PI / 2;
   mazeFloor.position.y = 0.0;
+  mazeFloor.receiveShadow = true;
   mazeGroup.add(mazeFloor);
 
   // Damp ancient stone pavers leading from south return teleport circle toward north open archway
@@ -806,49 +868,78 @@ export async function startLabyrinth() {
     const paver = new THREE.Mesh(new THREE.BoxGeometry(3.2 + (rand() - 0.5) * 0.5, 0.08, 1.9), flagstoneMat);
     paver.position.set((rand() - 0.5) * 0.25, (i % 4) * 0.003, lz);
     paver.rotation.y = (rand() - 0.5) * 0.08;
+    paver.receiveShadow = true;
     mazeGroup.add(paver);
   }
 
   // Four chamber stone walls (west, east, south, and north with recessed sealed passage opening for Relay 2)
   const wallT = 1.6;
-  const westMazeWall = new THREE.Mesh(new THREE.BoxGeometry(wallT, mazeH, mazeHD * 2 + wallT * 2), ruinWallMat);
+  const westMazeWall = new THREE.Mesh(
+    scaleBoxUVsToMeters(new THREE.BoxGeometry(wallT, mazeH, mazeHD * 2 + wallT * 2), 3.2, 3.2, [2, 2]),
+    ruinWallMat
+  );
   westMazeWall.position.set(-(mazeHW + wallT * 0.5), mazeH * 0.5, 0);
+  westMazeWall.castShadow = true;
+  westMazeWall.receiveShadow = true;
   mazeGroup.add(westMazeWall);
   addBoxCollider(mazeCx - (mazeHW + wallT * 0.5), mazeCz, wallT, mazeHD * 2 + wallT * 2);
 
-  const eastMazeWall = new THREE.Mesh(new THREE.BoxGeometry(wallT, mazeH, mazeHD * 2 + wallT * 2), ruinWallMat);
+  const eastMazeWall = new THREE.Mesh(
+    scaleBoxUVsToMeters(new THREE.BoxGeometry(wallT, mazeH, mazeHD * 2 + wallT * 2), 3.2, 3.2, [2, 2]),
+    ruinWallMat
+  );
   eastMazeWall.position.set(mazeHW + wallT * 0.5, mazeH * 0.5, 0);
+  eastMazeWall.castShadow = true;
+  eastMazeWall.receiveShadow = true;
   mazeGroup.add(eastMazeWall);
   addBoxCollider(mazeCx + (mazeHW + wallT * 0.5), mazeCz, wallT, mazeHD * 2 + wallT * 2);
 
-  const southMazeWall = new THREE.Mesh(new THREE.BoxGeometry(mazeHW * 2 + wallT * 2, mazeH, wallT), ruinWallMat);
+  const southMazeWall = new THREE.Mesh(
+    scaleBoxUVsToMeters(new THREE.BoxGeometry(mazeHW * 2 + wallT * 2, mazeH, wallT), 3.2, 3.2, [2, 2]),
+    ruinWallMat
+  );
   southMazeWall.position.set(0, mazeH * 0.5, mazeHD + wallT * 0.5);
+  southMazeWall.castShadow = true;
+  southMazeWall.receiveShadow = true;
   mazeGroup.add(southMazeWall);
   addBoxCollider(mazeCx, mazeCz + (mazeHD + wallT * 0.5), mazeHW * 2 + wallT * 2, wallT);
 
   // North wall: two flanking sections + upper lintel framing a 6.0m wide open passage into the Maze body
   for (const side of [-1, 1]) {
-    const wing = new THREE.Mesh(new THREE.BoxGeometry(6.6, mazeH, 1.5), ruinWallMat);
+    const wing = new THREE.Mesh(
+      scaleBoxUVsToMeters(new THREE.BoxGeometry(6.6, mazeH, 1.5), 3.2, 3.2, [2, 2]),
+      ruinWallMat
+    );
     wing.position.set(side * 6.3, mazeH * 0.5, -(mazeHD + 0.75));
+    wing.castShadow = true;
+    wing.receiveShadow = true;
     mazeGroup.add(wing);
     addBoxCollider(mazeCx + side * 6.3, mazeCz - (mazeHD + 0.75), 6.6, 1.5);
 
     const jamb = new THREE.Mesh(new THREE.BoxGeometry(0.42, 4.9, 1.55), gateTrimMat);
     jamb.position.set(side * 3.05, 2.45, -(mazeHD + 0.75));
+    jamb.castShadow = true;
     mazeGroup.add(jamb);
   }
-  const northLintel = new THREE.Mesh(new THREE.BoxGeometry(6.6, 2.55, 1.75), ruinWallMat);
+  const northLintel = new THREE.Mesh(
+    scaleBoxUVsToMeters(new THREE.BoxGeometry(6.6, 2.55, 1.75), 3.2, 3.2, [2, 2]),
+    ruinWallMat
+  );
   northLintel.position.set(0, 6.12, -(mazeHD + 0.75));
+  northLintel.castShadow = true;
   mazeGroup.add(northLintel);
   const archKeystone = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.48, 1.85), gateTrimMat);
   archKeystone.position.set(0, 4.86, -(mazeHD + 0.75));
   mazeGroup.add(archKeystone);
 
   // Four interior stone corner pilasters
+  const entryPilGeo = scaleCylinderUVsToMeters(new THREE.CylinderGeometry(0.68, 0.84, mazeH, 8), 3.2, 3.2, [2, 2]);
   for (const sx of [-1, 1]) {
     for (const sz of [-1, 1]) {
-      const pil = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.84, mazeH, 8), ruinWallMat);
+      const pil = new THREE.Mesh(entryPilGeo, ruinWallMat);
       pil.position.set(sx * (mazeHW - 0.8), mazeH * 0.5, sz * (mazeHD - 0.8));
+      pil.castShadow = true;
+      pil.receiveShadow = true;
       mazeGroup.add(pil);
       addCircleCollider(mazeCx + sx * (mazeHW - 0.8), mazeCz + sz * (mazeHD - 0.8), 0.85);
     }
@@ -892,9 +983,15 @@ export async function startLabyrinth() {
   ];
   for (let i = 0; i < mazeMossSpecs.length; i++) {
     const [mx, mz, mr] = mazeMossSpecs[i];
-    const m = new THREE.MeshBasicMaterial({
+    const col = matPalette[i % matPalette.length];
+    const m = new THREE.MeshStandardMaterial({
       map: matPatchTex,
-      color: matPalette[i % matPalette.length],
+      color: col,
+      emissive: col,
+      emissiveMap: matPatchTex,
+      emissiveIntensity: 0.72,
+      roughness: 0.94,
+      metalness: 0.02,
       transparent: true,
       opacity: 0.36,
       depthWrite: false,
@@ -906,8 +1003,21 @@ export async function startLabyrinth() {
     patch.rotation.x = -Math.PI / 2;
     patch.rotation.z = i * 1.1;
     patch.position.set(mx, 0.022, mz);
+    patch.receiveShadow = true;
     mazeGroup.add(patch);
-    glowMats.push({ mat: m, base: m.opacity, phase: i * 1.3 });
+    const gmEntry = { mat: m, base: 0.36, phase: i * 1.3 };
+    glowMats.push(gmEntry);
+    pbr.applyToMaterial(m, 'myceliumMoss', {
+      repeat: [1.6, 1.6],
+      offset: MOSS_OFFSETS[i % MOSS_OFFSETS.length],
+      normalScale: [1.15, 1.15],
+      roughness: 0.94,
+      color: new THREE.Color(col).lerp(new THREE.Color(0x4c8276), 0.45),
+      emissiveIntensity: 0.68,
+      alphaMap: matPatchAlphaTex,
+    }).then((ok) => {
+      if (ok) gmEntry.base = 0.72;
+    });
   }
   for (const [mx, mz, sc] of [
     [-6.6, -2.2, 0.65], [-6.4, 1.8, 0.55], [6.5, -1.6, 0.70], [6.6, 2.4, 0.58],
@@ -922,6 +1032,7 @@ export async function startLabyrinth() {
       h: sc * 0.9,
       scale: sc,
       withRing: sc >= 0.5,
+      castShadow: sc >= 0.45,
     });
     mazeGroup.add(mg);
   }
@@ -989,6 +1100,8 @@ export async function startLabyrinth() {
 
   // Shared mycelium wall & frontier ribbon textures reused by Maze, Boss Room & overworld Boss
   const myceliaWallTex = myceliaWallTexture();
+  myceliaWallTex.repeat.set(1, 1);
+  myceliaWallTex.needsUpdate = true;
   const frontierTex = bossFrontierRibbonTexture();
 
   // ─── 3d. Handcrafted Maze Body (x 470..530, z -70..-190), Landmarks & Exploration ──
@@ -1007,6 +1120,16 @@ export async function startLabyrinth() {
     roughness: 0.90,
     metalness: 0.05,
   });
+  pbr.applyToMaterial(mazeStoneWallMat, 'ruinRock', {
+    repeat: [1, 1],
+    offset: [0.22, 0.09],
+    normalScale: [1.20, 1.20],
+    roughness: 0.95,
+    color: 0x8e9fa3,
+    emissive: 0x162c30,
+    emissiveIntensity: 0.28,
+    syncEmissiveMap: true,
+  });
   const mazeMyceliaWallMat = new THREE.MeshStandardMaterial({
     map: myceliaWallTex,
     color: 0x7ba49e,
@@ -1015,6 +1138,16 @@ export async function startLabyrinth() {
     emissiveIntensity: 0.42,
     roughness: 0.80,
     metalness: 0.04,
+  });
+  pbr.applyToMaterial(mazeMyceliaWallMat, 'myceliumMoss', {
+    repeat: [1, 1],
+    offset: [0.19, 0.07],
+    normalScale: [1.25, 1.25],
+    roughness: 0.92,
+    color: 0x5c948c,
+    emissive: 0x246e64,
+    emissiveIntensity: 0.56,
+    syncEmissiveMap: false, // Preserves glowing Canvas mycelium veins over PBR moss
   });
 
   // Handcrafted 7×16 spanning-tree labyrinth: 1 unique main path (32 cells) + 11 junctions + 11 dead ends
@@ -1065,16 +1198,11 @@ export async function startLabyrinth() {
   // Continuous damp floor & rough cavern rock ceiling covering entire extended 7×16 maze footprint
   const mazeSpanZ = MG.rows * MG.pitch + 10.0; // 130m (z -68.0..-198.0)
   const mazeCenterZ = -68.0 - mazeSpanZ * 0.5; // -133.0
-  const mazeFloorGeo = new THREE.PlaneGeometry(62, mazeSpanZ, 12, 24);
-  const mazeFloorUv = mazeFloorGeo.attributes.uv;
-  if (mazeFloorUv) {
-    for (let i = 0; i < mazeFloorUv.count; i++) {
-      mazeFloorUv.setY(i, mazeFloorUv.getY(i) * (mazeSpanZ / 84));
-    }
-  }
+  const mazeFloorGeo = scalePlaneUVsToMeters(new THREE.PlaneGeometry(62, mazeSpanZ, 12, 24), 3.6, 3.6, [1, 1]);
   const mazeCorridorFloor = new THREE.Mesh(mazeFloorGeo, mazeFloorMat);
   mazeCorridorFloor.rotation.x = -Math.PI / 2;
   mazeCorridorFloor.position.set(500, 0.0, mazeCenterZ);
+  mazeCorridorFloor.receiveShadow = true;
   mazeBodyGroup.add(mazeCorridorFloor);
 
   const mazeCeilGeo = new THREE.PlaneGeometry(62, mazeSpanZ, 10, 22);
@@ -1094,9 +1222,9 @@ export async function startLabyrinth() {
   const mazeRibGeo = new THREE.BoxGeometry(MG.corrW + 0.4, 0.72, 0.88);
   const mazeLinkHGeo = new THREE.BoxGeometry(3.5, 0.08, 2.8);
   const mazeLinkVGeo = new THREE.BoxGeometry(2.8, 0.08, 3.5);
-  const mazeHWallGeo = new THREE.BoxGeometry(MG.corrW, MG.wallH, MG.wallT);
-  const mazeVWallGeo = new THREE.BoxGeometry(MG.wallT, MG.wallH, MG.corrW);
-  const mazePillarGeo = new THREE.BoxGeometry(MG.wallT, MG.wallH, MG.wallT);
+  const mazeHWallGeo = scaleBoxUVsToMeters(new THREE.BoxGeometry(MG.corrW, MG.wallH, MG.wallT), 3.0, 3.0, [1, 1]);
+  const mazeVWallGeo = scaleBoxUVsToMeters(new THREE.BoxGeometry(MG.wallT, MG.wallH, MG.corrW), 3.0, 3.0, [1, 1]);
+  const mazePillarGeo = scaleBoxUVsToMeters(new THREE.BoxGeometry(MG.wallT, MG.wallH, MG.wallT), 3.0, 3.0, [1, 1]);
 
   // Stone flagstones along every carved cell and passage + overhead cavern rock ribs
   for (const [c, r] of carvedCellMap.values()) {
@@ -1105,6 +1233,7 @@ export async function startLabyrinth() {
     const paver = new THREE.Mesh(mazePaverGeo, flagstoneMat);
     paver.position.set(cx, 0.005 + ((c + r * 7) % 4) * 0.003, cz);
     paver.rotation.y = (((c * 7 + r * 13) % 5) - 2) * 0.03;
+    paver.receiveShadow = true;
     mazeBodyGroup.add(paver);
 
     // Subtle overhead stone rib across alternating cells for underground depth
@@ -1120,11 +1249,13 @@ export async function startLabyrinth() {
     const horiz = r1 === r2;
     const linkSlab = new THREE.Mesh(horiz ? mazeLinkHGeo : mazeLinkVGeo, flagstoneMat);
     linkSlab.position.set(mx, 0.005 + ((c1 + r1 * 7 + 2) % 4) * 0.003, mz);
+    linkSlab.receiveShadow = true;
     mazeBodyGroup.add(linkSlab);
   }
   // Entry transition paver from chamber (500, -68) to cell (3, 0) (500, -72.5)
   const entryLinkPaver = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.08, 3.6), flagstoneMat);
   entryLinkPaver.position.set(500, 0.011, -69.5);
+  entryLinkPaver.receiveShadow = true;
   mazeBodyGroup.add(entryLinkPaver);
 
   // Deduplicated wall segments (6.0m visual length + 1.5m corner pillars -> zero Z-fighting)
@@ -1170,6 +1301,8 @@ export async function startLabyrinth() {
     const wz = (MG.originZ + MG.pitch * 0.5) - rowLine * MG.pitch; // rowLine 0 -> -68.75, rowLine 16 -> -188.75
     const wall = new THREE.Mesh(mazeHWallGeo, pickMazeWallMat(c, rowLine, 1));
     wall.position.set(wx, MG.wallH * 0.5, wz);
+    wall.castShadow = true;
+    wall.receiveShadow = true;
     mazeBodyGroup.add(wall);
     addBoxCollider(wx, wz, MG.pitch, MG.wallT);
   }
@@ -1178,6 +1311,8 @@ export async function startLabyrinth() {
     const wz = mazeCellZ(r);
     const wall = new THREE.Mesh(mazeVWallGeo, pickMazeWallMat(colLine, r, 2));
     wall.position.set(wx, MG.wallH * 0.5, wz);
+    wall.castShadow = true;
+    wall.receiveShadow = true;
     mazeBodyGroup.add(wall);
     addBoxCollider(wx, wz, MG.wallT, MG.pitch);
   }
@@ -1187,6 +1322,8 @@ export async function startLabyrinth() {
     const wz = (MG.originZ + MG.pitch * 0.5) - vr * MG.pitch;
     const pillar = new THREE.Mesh(mazePillarGeo, pickMazeWallMat(vc, vr, 3));
     pillar.position.set(wx, MG.wallH * 0.5, wz);
+    pillar.castShadow = true;
+    pillar.receiveShadow = true;
     mazeBodyGroup.add(pillar);
   }
 
@@ -1198,10 +1335,17 @@ export async function startLabyrinth() {
 
     const plinth = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.34, 0.85), gateTrimMat);
     plinth.position.y = 0.17;
+    plinth.castShadow = true;
+    plinth.receiveShadow = true;
     g.add(plinth);
 
-    const slab = new THREE.Mesh(new THREE.BoxGeometry(1.86, 2.55, 0.42), mazeStoneWallMat);
+    const slab = new THREE.Mesh(
+      scaleBoxUVsToMeters(new THREE.BoxGeometry(1.86, 2.55, 0.42), 3.0, 3.0, [1, 1]),
+      mazeStoneWallMat
+    );
     slab.position.y = 1.60;
+    slab.castShadow = true;
+    slab.receiveShadow = true;
     g.add(slab);
 
     const tex = steleTextTexture(title, lines, accentHex);
@@ -1292,20 +1436,40 @@ export async function startLabyrinth() {
   };
   const LM_PATCH_MATS = {};
   const LM_HALO_MATS = {};
+  let lmIdx = 0;
   for (const [tier, colHex] of Object.entries(LM_COL_HEX)) {
     const isDeadEnd = tier === 'coldWhite';
-    const pMat = new THREE.MeshBasicMaterial({
+    const baseOp = isDeadEnd ? 0.28 : 0.48;
+    const pMat = new THREE.MeshStandardMaterial({
       map: matPatchTex,
       color: colHex,
+      emissive: colHex,
+      emissiveMap: matPatchTex,
+      emissiveIntensity: isDeadEnd ? 0.62 : 0.80,
+      roughness: 0.94,
+      metalness: 0.02,
       transparent: true,
-      opacity: isDeadEnd ? 0.28 : 0.48,
+      opacity: baseOp,
       depthWrite: false,
       polygonOffset: true,
       polygonOffsetFactor: -2,
       polygonOffsetUnits: -2,
     });
     LM_PATCH_MATS[tier] = pMat;
-    glowMats.push({ mat: pMat, base: pMat.opacity, phase: Object.keys(LM_PATCH_MATS).length * 0.9 });
+    const gmEntry = { mat: pMat, base: baseOp, phase: (lmIdx + 1) * 0.9 };
+    glowMats.push(gmEntry);
+    pbr.applyToMaterial(pMat, 'myceliumMoss', {
+      repeat: [1.6, 1.6],
+      offset: MOSS_OFFSETS[lmIdx % MOSS_OFFSETS.length],
+      normalScale: [1.15, 1.15],
+      roughness: 0.94,
+      color: new THREE.Color(colHex).lerp(new THREE.Color(0x4c8276), 0.42),
+      emissiveIntensity: isDeadEnd ? 0.56 : 0.74,
+      alphaMap: matPatchAlphaTex,
+    }).then((ok) => {
+      if (ok) gmEntry.base = isDeadEnd ? 0.58 : 0.78;
+    });
+    lmIdx += 1;
 
     LM_HALO_MATS[tier] = new THREE.SpriteMaterial({
       map: landmarkHaloTex,
@@ -1340,6 +1504,7 @@ export async function startLabyrinth() {
         h,
         scale: sc,
         withRing: sc >= 0.5,
+        castShadow: sc >= 0.45,
       });
       g.add(m);
     }
@@ -1442,12 +1607,15 @@ export async function startLabyrinth() {
 
     const base = new THREE.Mesh(relicBaseGeo, gateTrimMat);
     base.position.y = 0.36;
+    base.castShadow = true;
+    base.receiveShadow = true;
     g.add(base);
 
     const tablet = new THREE.Mesh(relicTabletGeo, brassMat);
     tablet.position.set(0, 1.08, 0);
     tablet.rotation.x = -0.18;
     tablet.rotation.y = 0.32;
+    tablet.castShadow = true;
     g.add(tablet);
 
     const runeStrip = new THREE.Mesh(relicRuneGeo, relicRuneMat);
@@ -1514,9 +1682,12 @@ export async function startLabyrinth() {
   // Boss Approach Corridor linking maze cell (3,15) (z = -188.0) to Boss Room doorway (z = -197.0)
   const approachLen = 9.0;
   const approachMidZ = BR.maxZ + approachLen * 0.5; // -192.5
+  const approachWallGeo = scaleBoxUVsToMeters(new THREE.BoxGeometry(1.5, MG.wallH, approachLen), 3.0, 3.0, [1, 1]);
   for (const side of [-1, 1]) {
-    const appWall = new THREE.Mesh(new THREE.BoxGeometry(1.5, MG.wallH, approachLen), mazeMyceliaWallMat);
+    const appWall = new THREE.Mesh(approachWallGeo, mazeMyceliaWallMat);
     appWall.position.set(500 + side * 3.75, MG.wallH * 0.5, approachMidZ);
+    appWall.castShadow = true;
+    appWall.receiveShadow = true;
     bossRoomGroup.add(appWall);
     addBoxCollider(500 + side * 3.75, approachMidZ, 1.5, approachLen);
   }
@@ -1527,6 +1698,7 @@ export async function startLabyrinth() {
   for (const [idx, pz] of [BR.maxZ + 7.2, BR.maxZ + 4.2, BR.maxZ + 1.2].entries()) {
     const slab = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.08, 2.2), flagstoneMat);
     slab.position.set(500, 0.005 + (idx % 4) * 0.003, pz);
+    slab.receiveShadow = true;
     bossRoomGroup.add(slab);
   }
 
@@ -1534,10 +1706,12 @@ export async function startLabyrinth() {
   for (const side of [-1, 1]) {
     const jamb = new THREE.Mesh(new THREE.BoxGeometry(0.55, 5.4, 1.15), gateTrimMat);
     jamb.position.set(500 + side * 2.98, 2.7, BR.doorZ);
+    jamb.castShadow = true;
     bossRoomGroup.add(jamb);
   }
   const doorArchTop = new THREE.Mesh(new THREE.BoxGeometry(6.6, 1.1, 1.25), gateTrimMat);
   doorArchTop.position.set(500, 5.65, BR.doorZ);
+  doorArchTop.castShadow = true;
   bossRoomGroup.add(doorArchTop);
 
   const membraneDoorTex = membraneDoorTexture();
@@ -1570,15 +1744,20 @@ export async function startLabyrinth() {
   const brCz = (BR.minZ + BR.maxZ) * 0.5; // -167
   const brWallH = 11.4;
 
-  const brFloor = new THREE.Mesh(new THREE.PlaneGeometry(brW + 3.0, brD + 3.0, 12, 12), mazeFloorMat);
+  const brFloor = new THREE.Mesh(
+    scalePlaneUVsToMeters(new THREE.PlaneGeometry(brW + 3.0, brD + 3.0, 12, 12), 3.6, 3.6, [1, 1]),
+    mazeFloorMat
+  );
   brFloor.rotation.x = -Math.PI / 2;
   brFloor.position.set(brCx, 0.0, brCz);
+  brFloor.receiveShadow = true;
   bossRoomGroup.add(brFloor);
 
   // Entry flagstones from south membrane door toward center arena safe circle
   for (let z = BR.maxZ - 1.5, i = 0; z >= BR.maxZ - 7.5; z -= 2.4, i++) {
     const slab = new THREE.Mesh(new THREE.BoxGeometry(4.0, 0.08, 1.9), flagstoneMat);
     slab.position.set(brCx, 0.005 + (i % 4) * 0.003, z);
+    slab.receiveShadow = true;
     bossRoomGroup.add(slab);
   }
 
@@ -1641,30 +1820,42 @@ export async function startLabyrinth() {
   const safeStoneRing = new THREE.Mesh(new THREE.RingGeometry(6.9, 7.42, 48), safeStoneRingMat);
   safeStoneRing.rotation.x = -Math.PI / 2;
   safeStoneRing.position.set(brCx, 0.02, brCz);
+  safeStoneRing.receiveShadow = true;
   bossRoomGroup.add(safeStoneRing);
 
   // Boss Room Perimeter Walls (West, East, South wings with 6m door opening, North wings with 12m alcove portal)
-  const brWestWall = new THREE.Mesh(new THREE.BoxGeometry(1.5, brWallH, brD + 3.0), mazeStoneWallMat);
+  const brSideWallGeo = scaleBoxUVsToMeters(new THREE.BoxGeometry(1.5, brWallH, brD + 3.0), 3.0, 3.0, [1, 1]);
+  const brWestWall = new THREE.Mesh(brSideWallGeo, mazeStoneWallMat);
   brWestWall.position.set(BR.minX - 0.75, brWallH * 0.5, brCz);
+  brWestWall.castShadow = true;
+  brWestWall.receiveShadow = true;
   bossRoomGroup.add(brWestWall);
   addBoxCollider(BR.minX - 0.75, brCz, 1.5, brD + 3.0);
 
-  const brEastWall = new THREE.Mesh(new THREE.BoxGeometry(1.5, brWallH, brD + 3.0), mazeStoneWallMat);
+  const brEastWall = new THREE.Mesh(brSideWallGeo, mazeStoneWallMat);
   brEastWall.position.set(BR.maxX + 0.75, brWallH * 0.5, brCz);
+  brEastWall.castShadow = true;
+  brEastWall.receiveShadow = true;
   bossRoomGroup.add(brEastWall);
   addBoxCollider(BR.maxX + 0.75, brCz, 1.5, brD + 3.0);
 
   // South flanking walls (opening x 497..503)
+  const brSouthWingGeo = scaleBoxUVsToMeters(new THREE.BoxGeometry(15.5, brWallH, 1.5), 3.0, 3.0, [1, 1]);
   for (const side of [-1, 1]) {
-    const sWing = new THREE.Mesh(new THREE.BoxGeometry(15.5, brWallH, 1.5), mazeStoneWallMat);
+    const sWing = new THREE.Mesh(brSouthWingGeo, mazeStoneWallMat);
     sWing.position.set(brCx + side * 10.75, brWallH * 0.5, BR.maxZ + 0.75);
+    sWing.castShadow = true;
+    sWing.receiveShadow = true;
     bossRoomGroup.add(sWing);
     addBoxCollider(brCx + side * 10.75, BR.maxZ + 0.75, 15.5, 1.5);
   }
   // North flanking rock walls (opening x 494..506 for Rear Alcove behind Boss Mycelium Wall)
+  const brNorthWingGeo = scaleBoxUVsToMeters(new THREE.BoxGeometry(12.5, brWallH, 1.5), 3.0, 3.0, [1, 1]);
   for (const side of [-1, 1]) {
-    const nWing = new THREE.Mesh(new THREE.BoxGeometry(12.5, brWallH, 1.5), mazeStoneWallMat);
+    const nWing = new THREE.Mesh(brNorthWingGeo, mazeStoneWallMat);
     nWing.position.set(brCx + side * 12.25, brWallH * 0.5, BR.minZ - 0.75);
+    nWing.castShadow = true;
+    nWing.receiveShadow = true;
     bossRoomGroup.add(nWing);
     addBoxCollider(brCx + side * 12.25, BR.minZ - 0.75, 12.5, 1.5);
   }
@@ -1723,17 +1914,26 @@ export async function startLabyrinth() {
   bossRoomGroup.add(brNorthGableMesh);
 
   // Perimeter stone pilasters & floor bioluminescent moss patches lining the arena flanks
+  const brPilGeo = scaleCylinderUVsToMeters(new THREE.CylinderGeometry(0.78, 0.96, brWallH, 8), 3.0, 3.0, [1, 1]);
+  let brMossIdx = 0;
   for (const side of [-1, 1]) {
     for (const pz of [BR.maxZ - 5, brCz, BR.minZ + 5]) {
       const pilX = brCx + side * 16.1;
-      const pil = new THREE.Mesh(new THREE.CylinderGeometry(0.78, 0.96, brWallH, 8), mazeStoneWallMat);
+      const pil = new THREE.Mesh(brPilGeo, mazeStoneWallMat);
       pil.position.set(pilX, brWallH * 0.5, pz);
+      pil.castShadow = true;
+      pil.receiveShadow = true;
       bossRoomGroup.add(pil);
       addCircleCollider(pilX, pz, 0.98);
 
-      const mMat = new THREE.MeshBasicMaterial({
+      const mMat = new THREE.MeshStandardMaterial({
         map: matPatchTex,
         color: 0x32d4ba,
+        emissive: 0x32d4ba,
+        emissiveMap: matPatchTex,
+        emissiveIntensity: 0.72,
+        roughness: 0.94,
+        metalness: 0.02,
         transparent: true,
         opacity: 0.34,
         depthWrite: false,
@@ -1744,8 +1944,21 @@ export async function startLabyrinth() {
       const patch = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 4.2), mMat);
       patch.rotation.x = -Math.PI / 2;
       patch.position.set(brCx + side * 13.8, 0.02, pz);
+      patch.receiveShadow = true;
       bossRoomGroup.add(patch);
-      glowMats.push({ mat: mMat, base: 0.34, phase: pz * 0.2 + side });
+      const gmEntry = { mat: mMat, base: 0.34, phase: pz * 0.2 + side };
+      glowMats.push(gmEntry);
+      pbr.applyToMaterial(mMat, 'myceliumMoss', {
+        repeat: [1.6, 1.6],
+        offset: MOSS_OFFSETS[brMossIdx++ % MOSS_OFFSETS.length],
+        normalScale: [1.15, 1.15],
+        roughness: 0.94,
+        color: 0x3ea894,
+        emissiveIntensity: 0.68,
+        alphaMap: matPatchAlphaTex,
+      }).then((ok) => {
+        if (ok) gmEntry.base = 0.70;
+      });
     }
   }
 
@@ -1769,21 +1982,32 @@ export async function startLabyrinth() {
   const alcFloor = new THREE.Mesh(new THREE.PlaneGeometry(alcW + 1.5, alcD + 1.5), flagstoneMat);
   alcFloor.rotation.x = -Math.PI / 2;
   alcFloor.position.set(brCx, 0.0, alcCz);
+  alcFloor.receiveShadow = true;
   alcoveGroup.add(alcFloor);
 
   // Enclosed alcove stone walls (West, East, North) + colliders
-  const alcWest = new THREE.Mesh(new THREE.BoxGeometry(1.5, alcH, alcD + 1.5), mazeStoneWallMat);
+  const alcSideGeo = scaleBoxUVsToMeters(new THREE.BoxGeometry(1.5, alcH, alcD + 1.5), 3.0, 3.0, [1, 1]);
+  const alcWest = new THREE.Mesh(alcSideGeo, mazeStoneWallMat);
   alcWest.position.set(BR.alcoveMinX - 0.75, alcH * 0.5, alcCz - 0.4);
+  alcWest.castShadow = true;
+  alcWest.receiveShadow = true;
   alcoveGroup.add(alcWest);
   addBoxCollider(BR.alcoveMinX - 0.75, alcCz - 0.4, 1.5, alcD + 1.5);
 
-  const alcEast = new THREE.Mesh(new THREE.BoxGeometry(1.5, alcH, alcD + 1.5), mazeStoneWallMat);
+  const alcEast = new THREE.Mesh(alcSideGeo, mazeStoneWallMat);
   alcEast.position.set(BR.alcoveMaxX + 0.75, alcH * 0.5, alcCz - 0.4);
+  alcEast.castShadow = true;
+  alcEast.receiveShadow = true;
   alcoveGroup.add(alcEast);
   addBoxCollider(BR.alcoveMaxX + 0.75, alcCz - 0.4, 1.5, alcD + 1.5);
 
-  const alcNorth = new THREE.Mesh(new THREE.BoxGeometry(alcW + 3.0, alcH, 1.5), mazeStoneWallMat);
+  const alcNorth = new THREE.Mesh(
+    scaleBoxUVsToMeters(new THREE.BoxGeometry(alcW + 3.0, alcH, 1.5), 3.0, 3.0, [1, 1]),
+    mazeStoneWallMat
+  );
   alcNorth.position.set(brCx, alcH * 0.5, BR.alcoveMinZ - 0.75);
+  alcNorth.castShadow = true;
+  alcNorth.receiveShadow = true;
   alcoveGroup.add(alcNorth);
   addBoxCollider(brCx, BR.alcoveMinZ - 0.75, alcW + 3.0, 1.5);
 
@@ -1806,9 +2030,13 @@ export async function startLabyrinth() {
   pedestalGroup.position.set(ALCOVE_PEDESTAL_POS.x, 0, ALCOVE_PEDESTAL_POS.z);
   const pedStep = new THREE.Mesh(new THREE.CylinderGeometry(1.18, 1.32, 0.24, 8), limeTrimMat);
   pedStep.position.y = 0.12;
+  pedStep.castShadow = true;
+  pedStep.receiveShadow = true;
   pedestalGroup.add(pedStep);
   const pedBody = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.92, 0.72, 8), gateTrimMat);
   pedBody.position.y = 0.60;
+  pedBody.castShadow = true;
+  pedBody.receiveShadow = true;
   pedestalGroup.add(pedBody);
   const pedRim = new THREE.Mesh(new THREE.TorusGeometry(0.74, 0.05, 8, 24), brassMat);
   pedRim.rotation.x = Math.PI / 2;
@@ -1859,12 +2087,17 @@ export async function startLabyrinth() {
   obeliskGroup.rotation.y = -0.35;
   const obPlinth = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.88, 0.28, 8), limeTrimMat);
   obPlinth.position.y = 0.14;
+  obPlinth.castShadow = true;
+  obPlinth.receiveShadow = true;
   obeliskGroup.add(obPlinth);
   const obBody = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.46, 2.75, 6), limeWallMat);
   obBody.position.y = 1.64;
+  obBody.castShadow = true;
+  obBody.receiveShadow = true;
   obeliskGroup.add(obBody);
   const obCap = new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.62, 6), brassMat);
   obCap.position.y = 3.32;
+  obCap.castShadow = true;
   obeliskGroup.add(obCap);
   const obRuneMat = new THREE.MeshBasicMaterial({ color: 0x9ef0ff });
   const obRune = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 1.65), obRuneMat);
@@ -1901,11 +2134,15 @@ export async function startLabyrinth() {
     const sh = 0.30;
     const step = new THREE.Mesh(new THREE.BoxGeometry(4.4, sh * (i + 1), 0.48), limeWallMat);
     step.position.set(brCx, sh * (i + 1) * 0.5, BR.alcoveMaxZ - 3.9 - i * 0.46);
+    step.castShadow = true;
+    step.receiveShadow = true;
     alcoveGroup.add(step);
   }
   for (const side of [-1, 1]) {
     const rail = new THREE.Mesh(new THREE.BoxGeometry(0.45, 2.7, 3.9), gateTrimMat);
     rail.position.set(brCx + side * 2.42, 1.35, BR.alcoveMaxZ - 5.6);
+    rail.castShadow = true;
+    rail.receiveShadow = true;
     alcoveGroup.add(rail);
     addBoxCollider(brCx + side * 2.42, BR.alcoveMaxZ - 5.6, 0.48, 3.9);
   }
@@ -2108,6 +2345,8 @@ export async function startLabyrinth() {
       const body = new THREE.Mesh(new THREE.BoxGeometry(lb.w, lb.h, lb.d), bossFleshMat);
       body.position.set(wx, lb.y, arcZ - lb.d * 0.5 - 0.65);
       body.rotation.y = -side * lb.cx * 0.016;
+      body.castShadow = true;
+      body.receiveShadow = true;
       wing.add(body);
 
       // Organic sculpted ridge mound crowning each lobe so the top silhouette reads as living fungal flesh
@@ -2115,12 +2354,15 @@ export async function startLabyrinth() {
       const crown = new THREE.Mesh(crownGeo, bossFleshMat);
       crown.scale.set(lb.w * 0.62, 1.85, lb.d * 0.48);
       crown.position.set(wx, lb.h - 0.35, arcZ - lb.d * 0.42 - 0.45);
+      crown.castShadow = true;
       wing.add(crown);
 
       // Organic rounded root buttresses tucked cleanly behind the lower sacs into the floor
       const root = new THREE.Mesh(new THREE.CylinderGeometry(lb.w * 0.34, lb.w * 0.48, 1.9, 10), bossFleshMat);
       root.scale.set(1.0, 1.0, 0.58);
       root.position.set(wx, 0.85, arcZ - 1.35);
+      root.castShadow = true;
+      root.receiveShadow = true;
       wing.add(root);
     }
 
@@ -2145,6 +2387,8 @@ export async function startLabyrinth() {
       const sac = new THREE.Mesh(sacGeo, bossSacMats[sc.seg]);
       sac.position.set(sx, sc.y, arcZ + (sc.seg === 2 ? 0.14 : -baseRz * 0.10));
       sac.scale.set(sc.rx, sc.ry, baseRz);
+      sac.castShadow = true;
+      sac.receiveShadow = true;
       wing.add(sac);
 
       // FrontSide Fresnel rim-light overlay shell outlining the organic silhouette in warm amber
@@ -2637,12 +2881,25 @@ export async function startLabyrinth() {
 
   // ─── Player Controls & Collision ─────────────────────────────────────────
   const keys = new Set();
+  let saoUi = null;
 
   window.addEventListener('keydown', (e) => {
     const tag = e.target && e.target.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    if (e.code === 'Escape' && saoUi && saoUi.isMenuOpen()) {
+      e.preventDefault();
+      saoUi.closeMenu(false);
+      return;
+    }
+    if (e.code === 'KeyM' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      if (!isTeleportTransitionActive() && saoUi) {
+        e.preventDefault();
+        saoUi.toggleMenu();
+        return;
+      }
+    }
     if (e.code === 'KeyE' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
-      if (isTeleportTransitionActive()) return;
+      if (isTeleportTransitionActive() || (saoUi && saoUi.isMenuOpen())) return;
       if (isNearBossWall()) {
         e.preventDefault();
         handleBossInteract();
@@ -2659,7 +2916,7 @@ export async function startLabyrinth() {
         return;
       }
     }
-    if (isTeleportTransitionActive()) return;
+    if (isTeleportTransitionActive() || (saoUi && saoUi.isMenuOpen())) return;
     keys.add(e.code);
   });
   window.addEventListener('keyup', (e) => {
@@ -2688,7 +2945,7 @@ export async function startLabyrinth() {
   }
 
   canvas.addEventListener('pointerdown', (e) => {
-    if (isTeleportTransitionActive()) return;
+    if (isTeleportTransitionActive() || (saoUi && saoUi.isMenuOpen())) return;
     activateAudioOnGesture();
     const isTouch = e.pointerType === 'touch';
     if (isTouch && e.clientX < (canvas.clientWidth || window.innerWidth) * 0.5 && movePointer === null) {
@@ -2888,6 +3145,7 @@ export async function startLabyrinth() {
 
   $('btn-reset').addEventListener('click', () => {
     if (isTeleportTransitionActive()) return;
+    if (saoUi && saoUi.isMenuOpen()) saoUi.closeMenu(true);
     keys.clear();
     resetTouchControls();
     Object.assign(player, SPAWN);
@@ -2940,6 +3198,7 @@ export async function startLabyrinth() {
   function handleReturnTeleportInteract() {
     if (isTeleportTransitionActive() || teleportCooldown > 0) return false;
     if (!isNearReturnTeleportCircle()) return false;
+    if (saoUi && saoUi.isMenuOpen()) saoUi.closeMenu(true);
     activateAudioOnGesture();
     keys.clear();
     resetTouchControls();
@@ -3116,6 +3375,7 @@ export async function startLabyrinth() {
     }
     if (near.type === 'return_obelisk' && boss.state === 'done') {
       if (isTeleportTransitionActive() || teleportCooldown > 0) return false;
+      if (saoUi && saoUi.isMenuOpen()) saoUi.closeMenu(true);
       keys.clear();
       resetTouchControls();
       playMazeChime('relic');
@@ -3662,8 +3922,9 @@ export async function startLabyrinth() {
     ? '傳送陣光粒子消散，已抵達濃霧瀰漫的迷宮入口石室……'
     : '迷宮・入口層：北側拱門通往五色菌光巢道，南側回程傳送陣可返回遺跡挖掘場。';
 
+  let arrivalDonePromise = Promise.resolve();
   if (arrivalFlag && arrivalFlag.transition) {
-    runArrivalTeleport({
+    arrivalDonePromise = runArrivalTeleport({
       readyPromise: sceneReadyPromise,
       label: '傳送抵達・迷宮入口層',
       durationMs: 1250,
@@ -3677,8 +3938,68 @@ export async function startLabyrinth() {
     showHint(initialHint, 5200);
   }
 
-  function tick() {
+  saoUi = initSaoUi({
+    page: 'labyrinth',
+    arrivalFlag,
+    readyPromise: sceneReadyPromise,
+    arrivalPromise: arrivalDonePromise,
+    titleConfig: { durationMs: 1650 },
+    isBlocked: () => isTeleportTransitionActive(),
+    onOpen: () => {
+      keys.clear();
+      resetTouchControls();
+    },
+    getStatusData: () => {
+      const humWidth = parseFloat(($('hud-hum-bar') && $('hud-hum-bar').style.width) || '95');
+      const humColor = ($('hud-hum-bar') && $('hud-hum-bar').style.background) || '#4cd8c8';
+      return {
+        pageLabel: '第 5 層 迷宮區',
+        zone: ($('hud-zone') && $('hud-zone').textContent) || '迷宮・入口層',
+        climate: ($('hud-climate') && $('hud-climate').textContent) || '14.5°C／95%',
+        vis: ($('hud-vis') && $('hud-vis').textContent) || '15 m',
+        scent: ($('hud-scent') && $('hud-scent').textContent) || '濃烈孢子霧與潮濕古石寒氣',
+        skyClock: ($('hud-sky') && $('hud-sky').textContent) || '--:--',
+        bgm: ($('hud-bgm') && $('hud-bgm').textContent) || '待點擊啟動',
+        humidityPct: Number.isFinite(humWidth) ? Math.round(humWidth) : 95,
+        humidityColor: humColor,
+        boss: { state: boss.state, hp: boss.hp, maxHp: boss.maxHp },
+      };
+    },
+    getInventoryData: () => {
+      const items = [];
+      for (const [name, count] of inventory.entries()) {
+        if (count > 0) items.push({ name, count });
+      }
+      return { items };
+    },
+    getQuestData: () => {
+      let overworldStrains = 0;
+      let labyrinthStrains = 0;
+      for (const id of collectedStrains) {
+        if (id.startsWith('overworld_')) overworldStrains += 1;
+        else labyrinthStrains += 1;
+      }
+      return {
+        strainsCollected: collectedStrains.size,
+        strainsTotal: TOTAL_WILD_STRAINS,
+        overworldStrains,
+        labyrinthStrains,
+        inhibitorCount: getInhibitorCount(),
+        cultureStatusText: '位於主世界無菌圈東側',
+        bossState: boss.state,
+        bossHp: boss.hp,
+        bossMaxHp: boss.maxHp,
+        rewardGranted: Boolean(boss.rewardGranted || (inventory.get(BUCKLER_ITEM_NAME) || 0) > 0),
+      };
+    },
+    getHelpData: () => ({
+      routeNote: '循五色菌光（青→藍→紫→緋→琥珀）深入菌母之室；南側回程傳送陣可返回遺跡挖掘場。',
+    }),
+  });
+
+  function tick(nowMs = performance.now()) {
     syncViewport();
+    postFx.recordFrame(nowMs, isTeleportTransitionActive());
     const dt = Math.min(frameClock.getDelta(), 0.05);
     elapsed += dt;
 
@@ -3686,9 +4007,9 @@ export async function startLabyrinth() {
       teleportCooldown = Math.max(0, teleportCooldown - dt);
     }
 
-    // 1) Player movement (paused while teleport transition is active)
+    // 1) Player movement (paused while SAO menu is open or teleport transition is active)
     let mx = 0, mz = 0;
-    if (!isTeleportTransitionActive()) {
+    if (!isTeleportTransitionActive() && !(saoUi && saoUi.isMenuOpen())) {
       if (keys.has('KeyW') || keys.has('ArrowUp')) mz += 1;
       if (keys.has('KeyS') || keys.has('ArrowDown')) mz -= 1;
       if (keys.has('KeyA') || keys.has('ArrowLeft')) mx -= 1;
@@ -3718,9 +4039,15 @@ export async function startLabyrinth() {
     camera.position.set(player.x, floorY + SPEC.eyeHeight + bob, player.z);
     camera.rotation.set(player.pitch, player.yaw, 0, 'YXZ');
 
-    // 2) Tower Clock + Spatial Fog
+    // 2) Tower Clock + Spatial Fog + Player-centered crisp directional shadow frustum
     skyClock.tick(dt);
-    const fogColorSpace = renderer.outputColorSpace;
+    const snapX = Math.round(player.x * 2) * 0.5;
+    const snapZ = Math.round(player.z * 2) * 0.5;
+    dirLight.target.position.set(snapX, 0, snapZ);
+    dirLight.position.set(snapX + DIR_LIGHT_OFFSET.x, DIR_LIGHT_OFFSET.y, snapZ + DIR_LIGHT_OFFSET.z);
+    dirLight.target.updateMatrixWorld();
+    // RenderPass writes linear HDR into EffectComposer; OutputPass applies tone mapping + sRGB once.
+    const fogColorSpace = postFx.fogColorSpace;
     spatialFogUniforms.uSpatialCamPos.value.copy(camera.position);
     mazeFogCol.getRGB(spatialFogUniforms.uMazeFogColor.value, fogColorSpace);
     bossRoomFogCol.getRGB(spatialFogUniforms.uBossRoomFogColor.value, fogColorSpace);
@@ -3763,7 +4090,7 @@ export async function startLabyrinth() {
 
     // 5) HUD update & Render
     syncHudDisplay(newZone);
-    renderer.render(scene, camera);
+    postFx.render();
     if (!sceneReadyResolved) {
       sceneReadyResolved = true;
       if (resolveSceneReady) resolveSceneReady();
@@ -3797,7 +4124,19 @@ export async function startLabyrinth() {
     get membraneState() { return membraneDoor.state; },
     get inventory() { return Object.fromEntries(inventory); },
     get teleportCircleActivation() { return returnTeleportCircle.getActivation(); },
+    get perf() {
+      return {
+        tier: postFx.tier,
+        avgFps: postFx.avgFps,
+        bloomEnabled: postFx.bloomEnabled,
+        bloomResScale: postFx.bloomResScale,
+        shadowMapSize: dirLight.shadow.mapSize.x,
+      };
+    },
+    get pbr() { return pbr.status; },
+    pbrSettled: () => pbr.whenSettled(),
     previewTeleportFx,
+    ui: saoUi,
     get worldBounds() {
       return {
         teleportCircle: SPEC.teleportCircle.maze,
