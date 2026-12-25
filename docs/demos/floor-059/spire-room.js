@@ -1,4 +1,4 @@
-// The Windspine Spire. Level 1: the hall of arches, where the wind is read. Level 2: pipes and louvres, where it is turned. Levels
+// The Windspine Spire. Before level 1: the patrol way of the ironwolves (wolf-rules.js), where one hides. Level 1: the hall of arches, where the wind is read. Level 2: pipes and louvres, where it is turned. Levels
 // 3 and 4 are built in spire-high.js. Rules in spire-rules.js. North is −z. Level 1 lies at y = 0, level 2 at y = UP, joined by a
 // lift; levels 3 and 4 lie at Y3 and Y4 and are reached through doors, behind which one climbs the stairs inside the tower.
 import * as THREE from 'three';
@@ -12,6 +12,8 @@ import { createMusic } from './danac-music.js';
 import { createDanacSky } from './danac-sky.js';
 import { buildHorizon, SPIRE } from './danac-horizon.js';
 import { box, createWalker } from './danac-walker.js';
+import { WAY, createWay, wayCell, wayWalls, wayWind } from './wolf-rules.js';
+import { createWolves } from './wolf-pack.js';
 import { REAL, Y3, Y4, buildBridges, buildLift } from './spire-high.js';
 import { BRIDGES, COMPASS, DRAG, DUCTS, HALL, LIFT, PUSH, SWING, bridgeWind, createDucts, createLift, createRope, createSwing, createHall, gust, platformAt, source, windAt } from './spire-rules.js';
 
@@ -23,6 +25,7 @@ const NODE = { W: [-20.5, 13.5], J1: [-12, 13.5], J2: [0, 13.5], J4: [12, 13.5],
 const MARK = { J4: ['1', '#5fa8d8'], J2: ['2', '#e8c34a'], J1: ['3', '#e2725b'], J5: ['4', '#b58ad6'], J3: ['5', '#6fb96a'] };
 const turns = (lever) => [...DUCTS.levers[lever]].sort((a, b) => MARK[a][0] - MARK[b][0]); // louvres of a lever, in that order
 const VENTS = { lanes: [{ x: -4, z: 11, dx: 0, dz: -1, long: 27, wide: 5 }, { x: 4, z: 11, dx: 0, dz: -1, long: 27, wide: 5 }], screens: [] };
+const LANTERNS = [[0, 95], [0, 86], [-17, 86], [17, 86], [0, 63.5], [-17, 63.5], [17, 63.5], [-19.5, 51], [19.5, 51], [-12, 38.5], [12, 38.5]].map(([x, z]) => [x, z]); // lamps of the patrol way
 const LEVERS = [[-10, UP, -3], [10, UP, -3], [-19.4, GALLERY, -12], [-19.4, GALLERY, -20]];
 
 export async function startSpire(canvas) {
@@ -69,13 +72,32 @@ export async function startSpire(canvas) {
     for (const [p, q] of parts) boxes.push(axis === 'x' ? box(at, y + h / 2, (p + q) / 2, thick, h, q - p) : box((p + q) / 2, y + h / 2, at, q - p, h, thick));
   }
 
+  // The patrol way: passages between blocks of masonry, windows where the wind enters, and niches too narrow for a wolf
+  function buildWay() {
+    const { x0, z0, z1, cell: s, height: H } = WAY, X = -x0, bright = (n) => (n % 2 ? 0xb9b2a2 : 0xaaa598);
+    floor(x0, X, z0, z1, 0); floor(-2.5, 2.5, 31.5, z0 + 0.1, 0);
+    for (let r = 0; r < WAY.map.length; r++) for (let c = 0; c < 14; c++) if (WAY.map[r][c] !== '#') { const x = x0 + c * s, z = z0 + r * s, e = 0.03; b.quad('floor', WAY.map[r][c] === 's' ? 0xcfc4a6 : (r + c) % 2 ? 0xa7a6a0 : 0x919494, V(x + e, 0, z + s - e), V(x + s - e, 0, z + s - e), V(x + s - e, 0, z + e), V(x + e, 0, z + e)); }
+    b.box('floor', DARK, 0, -0.53, (z0 + z1) / 2, X * 2 + 4, 1, z1 - z0 + 2); b.box('floor', SLATE, 0, -0.02, 32.8, 5, 0.04, 1.7);
+    wayWalls().forEach((q, n) => { const x = (q.x0 + q.x1) / 2, z = (q.z0 + q.z1) / 2, w = q.x1 - q.x0, d = q.z1 - q.z0; solid('stone', bright(n), x, H / 2, z, w, H, d); b.box('stone', SLATE, x, 0.25, z, w + 0.16, 0.5, d + 0.16); b.box('stone', PALE, x, H - 1.1, z, w + 0.2, 0.35, d + 0.2, ALL); });
+    const windows = WAY.winds.map((w) => [z0 + (w.rows[0] + 1) * s, 4.6, 5.6, 1.1]); for (const k of [-1, 1]) wall('x', k * (X + 0.8), z0, z1, 0, H, windows);
+    wall('z', z1 + 0.8, x0, X, 0, H, [[0, 4.6, 6]]); b.box('wood', 0x8a6a48, 0, 3, z1 + 0.45, 4.6, 6, 0.3, ALL);
+    solid('stone', 0x86827a, 0, H + 0.5, (z0 + z1) / 2, X * 2 + 3.4, 1, z1 - z0 + 1.6);
+    for (const w of WAY.winds) for (let c = 1; c < 14; c += 4) b.box('stone', STONE, x0 + (c + 0.5) * s, H - 0.35, z0 + (w.rows[0] + 1) * s, 0.9, 0.7, s * 2, ALL); // ribs of the vault
+    // Bars before each niche: a man slips through, a wolf does not
+    const bars = (x, z, w, alongX) => { const n = Math.round(w / 0.8); for (let i = 1; i < n; i++) { const u = -w / 2 + i * w / n; b.box('steel', BRASS, x + (alongX ? u : 0), 1.5, z + (alongX ? 0 : u), 0.08, 3, 0.08); } b.box('steel', BRASS, x, 3, z, alongX ? w : 0.14, 0.14, alongX ? 0.14 : w, ALL); };
+    WAY.map.forEach((row, r) => [...row].forEach((c, k) => { if (c !== 's') return; const x = x0 + (k + 0.5) * s, z = z0 + (r + 0.5) * s; for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (WAY.map[r + j]?.[k + i] === '.') bars(x + i * s / 2, z + j * s / 2, s, j !== 0); if (r > 0 && r < 17) { const m = WAY.map[r][k - 1] === '#' ? -1 : 1; b.box('lamp', 0xffffff, x + m * 1.5, 2.6, z, 0.12, 0.4, 0.4, ALL); } }));
+    for (const [x, z] of LANTERNS) { b.box('steel', DARK, x, H - 1, z, 0.05, 2, 0.05); b.box('lamp', 0xffffff, x, H - 2.2, z, 0.34, 0.5, 0.34, ALL); b.box('steel', DARK, x, H - 1.9, z, 0.6, 0.1, 0.6, ALL); }
+    for (const { at: [x, z] } of WAY.whistles) { const k = Math.sign(x); b.box('steel', STEEL, x + k * 0.5, 1.6, z, 0.5, 3.2, 0.9, ALL); b.box('wood', 0x9b3632, x + k * 0.35, 3.9, z, 0.9, 1.3, 1.3, ALL); b.box('steel', BRASS, x + k * 0.1, 4.9, z, 0.3, 0.8, 0.3, ALL); b.box('steel', BRASS, x, 1.5, z, 0.07, 1.6, 0.07); boxes.push(box(x + k * 0.5, 1.6, z, 0.5, 3.2, 0.9)); }
+    for (const [x, z, y] of [[x0 + 2 * s + 0.02, 52, 1.3], [-x0 - 2 * s - 0.02, 86, 1.2], [-x0 - 2 * s - 0.02, 47, 1.4]]) for (let k = 0; k < 4; k++) b.box('steel', 0x1c1c1e, x, y, z + k * 0.3, 0.05, 1.3, 0.05, { skip: '', turn: new THREE.Matrix4().makeRotationX(0.32) }); // claws
+  }
+
   // Level 1: 48 by 64 metres
   floor(-24, 24, -32, 32, 0); floor(-4, 4, -41, -32, 0);
   for (let i = -4; i < 4; i++) for (let k = -6; k < 6; k++) { const x = i * 6, z = k * 32 / 6, e = 0.03; b.quad('floor', (i + k) % 2 ? 0xb4b2ac : 0x9b9d9d, V(x + e, 0, z + 32 / 6 - e), V(x + 6 - e, 0, z + 32 / 6 - e), V(x + 6 - e, 0, z + e), V(x + e, 0, z + e)); }
   b.box('floor', DARK, 0, -0.53, 0, 48, 1, 64); b.box('floor', SLATE, 0, -0.5, -36.5, 9, 1, 9); boxes.push(box(0, -0.52, -4, 60, 1, 90));
   wall('x', -24.8, -33, 33, 0, 14, [[16, 9, 8.5], [0, 9, 8.5], [-17, 9, 8.5]]); wall('x', 24.8, -33, 33, 0, 14, [[16, 9, 8.5], [0, 9, 8.5], [-17, 9, 8.5]]);
-  wall('z', 32.8, -24, 24, 0, 14, [[0, 5, 6.5], [-13, 3, 11, 6], [13, 3, 11, 6]]); wall('z', -32.8, -24, 24, 0, 14, [[0, 5, 6.5, 0, true], [13, 3, 11, 6]]);
-  b.box('wood', 0x8a6a48, 0, 3.2, 32.4, 5, 6.4, 0.3, ALL); for (const y of [1, 3.2, 5.4]) b.box('steel', DARK, 0, y, 32.2, 5, 0.24, 0.12, ALL);
+  wall('z', 32.8, -24, 24, 0, 14, [[0, 5, 6.5, 0, true], [-13, 3, 11, 6], [13, 3, 11, 6]]); wall('z', -32.8, -24, 24, 0, 14, [[0, 5, 6.5, 0, true], [13, 3, 11, 6]]);
+  buildWay();
   b.box('stone', 0x8f8b82, 0, 14.6, 0, 51, 1.2, 67, ALL); boxes.push(box(0, 14.6, 0, 51, 1.2, 67));
   for (const z of [-21.5, -8.6, 8, 24]) { // stone arches across the hall
     for (const s of [-1, 1]) { b.box('stone', PALE, s * 23.2, 3.5, z, 1.7, 7, 2.2, ALL); boxes.push(box(s * 23.2, 3.5, z, 1.7, 7, 2.2)); b.box('stone', STONE, s * 23.1, 0.4, z, 2.1, 0.8, 2.6, ALL); }
@@ -205,20 +227,25 @@ export async function startSpire(canvas) {
   const motes = Array.from({ length: COUNT }, (_, i) => ({ lane: i % lanes.length, at: Math.random(), side: Math.random() - 0.5, up: 0.3 + 2.6 * Math.random(), pace: 9 + 7 * Math.random() })); dust.frustumCulled = false; scene.add(dust);
   function blowDust(dt, level) {
     motes.forEach((m, i) => { const [l, y, vane] = lanes[m.lane]; // vane: the wind that a vane measures, at the height of its arrow
-      m.at = (m.at + m.pace * (vane ? 0.35 : 1) * dt / l.long) % 1; const x = l.x + l.dx * m.at * l.long + l.dz * m.side * l.wide, z = l.z + l.dz * m.at * l.long - l.dx * m.side * l.wide, on = levelOf(y) === level && (level > 2 || (Math.abs(x) < 24 && Math.abs(z) < 32)) ? (vane ? (i < lanes.length * 16 ? 0.8 : 0) : windHere(x, y, z).power) : 0;
+      m.at = (m.at + m.pace * (vane ? 0.35 : 1) * dt / l.long) % 1; const x = l.x + l.dx * m.at * l.long + l.dz * m.side * l.wide, z = l.z + l.dz * m.at * l.long - l.dx * m.side * l.wide, on = p.z < 33 && levelOf(y) === level && (level > 2 || (Math.abs(x) < 24 && Math.abs(z) < 32)) ? (vane ? (i < lanes.length * 16 ? 0.8 : 0) : windHere(x, y, z).power) : 0;
       Q.position.set(x, vane ? 1.7 + m.up * 0.45 : y + m.up, z); Q.rotation.set(0, Math.atan2(-l.dz, l.dx), 0); Q.scale.set(on ? 1.8 * on : 0, on ? 1 : 0, 1); Q.updateMatrix(); dust.setMatrixAt(i, Q.matrix); });
     dust.instanceMatrix.needsUpdate = true;
+  }
+  const wisps = Array.from({ length: 130 }, (_, i) => ({ w: WAY.winds[i % 3], at: Math.random(), side: Math.random(), up: 0.3 + 3 * Math.random(), pace: 7 + 5 * Math.random() })), air = new THREE.InstancedMesh(dust.geometry, dust.material, wisps.length); air.frustumCulled = false; scene.add(air);
+  function blowWay(dt) { // the wind that carries the scent, along the cross passages
+    air.visible = p.z > 28 && p.y < 9; if (!air.visible) return;
+    wisps.forEach((m, i) => { m.at = (m.at + m.pace * dt / 45) % 1; Q.position.set(m.w.dx * (m.at - 0.5) * 45, m.up, WAY.z0 + (m.w.rows[0] + 0.1 + 1.8 * m.side) * WAY.cell); Q.rotation.set(0, 0, 0); Q.scale.set(1.5, 1, 1); Q.updateMatrix(); air.setMatrixAt(i, Q.matrix); }); air.instanceMatrix.needsUpdate = true;
   }
   // Andy's chart, from the quest of windmill three: in which wind a gap or a vane is calm
   let flags = {}; try { flags = JSON.parse(localStorage.getItem('sao_f059_world_flags_v2')) || {}; } catch { /* no storage: no chart */ }
   const hasChart = !!flags.flag_f059_windmill_three_repaired;
   if (hasChart) for (const r of HALL.rows) { const W = ['西', '東']; for (const k of [-1, 1]) sign([W[r.open], '風', '可', '過'], '#f4f0e2', 0.3, r.gap, 0.03, r.z + k * 1.6, true).rotation.z = k < 0 ? Math.PI : 0; sign([W[r.vane.calm], '風', '安', '全'], '#f4f0e2', 0.3, r.vane.x, 0.03, r.z + r.vane.side * 3.2, true).rotation.z = r.vane.side < 0 ? Math.PI : 0; }
-  const glow = [0, 1].map(() => { const l = new THREE.PointLight(0xffd2a0, 120, 34, 1.6); scene.add(l); return l; }), LAMPS = { 1: [[0, 5, 22], [0, 6, -10]], 2: [[0, UP + 9, -18], [0, UP + 9, 2]], 3: [[-36, Y3 + 4, -9], [-10, Y3 + 4, 36]], 4: [[0, Y4 + 6, 0], [0, Y4 + 34, 0]] };
+  const glow = [0, 1].map(() => { const l = new THREE.PointLight(0xffd2a0, 120, 34, 1.6); scene.add(l); return l; }), lit = [V(0, 5, 95), V(0, 5, 86)], LAMPS = { 1: [[0, 5, 22], [0, 6, -10]], 2: [[0, UP + 9, -18], [0, UP + 9, 2]], 3: [[-36, Y3 + 4, -9], [-10, Y3 + 4, 36]], 4: [[0, Y4 + 6, 0], [0, Y4 + 34, 0]] };
 
   // ── Play ────────────────────────────────────────────────────────────
   let mode = 'menu', message = '', left = 0, audio = null, noise = null, sound = true, howl = false, told = [], reached = 0, ended = false, held = false;
   const say = (text, seconds = 4) => { message = text; left = seconds; };
-  const sfx = createSharedSfx({ map: { turn: { file: 'craft-anvil-strike.ogg', gain: 0.35 }, right: { file: 'gather-complete.ogg', gain: 0.6 }, gate: { file: '../boss_gate_open.ogg', gain: 0.7 }, lift: { file: '../boss_step.ogg', gain: 0.5 } }, getContext: () => audio, isEnabled: () => sound });
+  const sfx = createSharedSfx({ map: { turn: { file: 'craft-anvil-strike.ogg', gain: 0.35 }, right: { file: 'gather-complete.ogg', gain: 0.6 }, gate: { file: '../boss_gate_open.ogg', gain: 0.7 }, lift: { file: '../boss_step.ogg', gain: 0.5 }, alarm: { file: '../ui_alert.ogg', gain: 0.6 } }, getContext: () => audio, isEnabled: () => sound });
   const music = createMusic(['spire']);
   function wake() { // the rush of wind is made here: noise through a filter, as loud as the wind where one stands
     if (audio) return;
@@ -230,6 +257,20 @@ export async function startSpire(canvas) {
   let trip = null; const travel = (...to) => { if (!trip) { trip = { to, k: 0 }; sfx.play('gate', { volume: 0.5 }); } };
   // Outside, the rope is fastened at the last platform and holds after a drop; inside, it draws one out of strong wind
   const line = createRope(); let anchor = null;
+  // The ironwolves. Caught: thrown down, and back to the last niche
+  const pack = createWay(); let wolves = null, refuge = [...WAY.start], leap = null, caught = 0, met = false, whistled = false;
+  createWolves({ scene, count: WAY.wolves.length, ground: () => 0, on: () => (sound && mode === 'play' ? audio : null) }).then((w) => { wolves = w; }).catch((error) => console.warn('鐵骨狼模型未載入，巡邏道上沒有狼', error));
+  const inWay = () => p.z > 32 && p.y < 9;
+  function hunt(dt) {
+    if (wolves) wolves.group.visible = p.y < 9 && p.z > 10; if (!wolves || !inWay()) return;
+    const cell = wayCell(p.x, p.z), was = pack.blowing;
+    if (!trip) { if (cell === 's' && p.z > WAY.z0) refuge = [p.x, p.z]; const e = pack.update(dt, { x: p.x, z: p.z, speed: Math.hypot(p.vx, p.vz) });
+      if (e === 'hunt') { sfx.play('alarm'); say(met ? '被狼發現了！快躲進有黃銅柵的避風龕。' : '鐵骨狼發現你了！牠比你跑得快，躲進有黃銅柵的避風龕，狼鑽不進去。', 4); met = true; }
+      if (e === 'caught') { caught++; leap = pack.wolves.filter((w) => w.state === 'hunt').sort((a, c) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(c.x - p.x, c.z - p.z))[0]; wolves.voice('growl', 0.7); say('被鐵骨狼撲倒！你掙脫後退回上一個避風龕。', 5); trip = { to: [refuge[0], 0, refuge[1], 0], k: 0 }; walker.drop(); } }
+    if (pack.blowing && !was) { sfx.play('gate', { pitch: 1.7 }); wolves.voice('howl', 0.35); say('風哨響了，狼群朝哨聲跑過去！', 5); }
+    wolves.update(dt, pack.wolves, p, trip ? leap : null);
+  }
+  const blowWhistle = (i) => { pack.whistle(...WAY.whistles[i].at); whistled = true; sfx.play('turn', { pitch: 1.3 }); say('風袋開始充氣，五秒後就會響。快離開，找避風龕躲好！', 5); };
   const rope = {
     update(dt, power, x, y, z) {
       if (levelOf(y) !== 3) return line.update(dt, power, x, y, z);
@@ -271,7 +312,8 @@ export async function startSpire(canvas) {
     ...shaft.levers.map((l, i) => ({ id: `lift${i}`, distance: near(l.x, Y4 + shaft.state.y, l.z), range: 1.7, available: shaft.state.inside, prompt: l.fan ? `調整風扇（現在 ${lift.fan}，最大 ${LIFT.fans - 1}）` : !lift.blocks[l.block].free ? `配重 ${l.text}：鎖銷還沒拔` : `${lift.blocks[l.block].on ? '卸下' : '掛上'}配重 ${l.text}`, use: () => ride(l) })),
     ...shaft.pins.map((o, i) => ({ id: `pin${i}`, distance: near(o.x, o.y, o.z), available: !lift.blocks[LIFT.weights.indexOf(o.stop.frees)].free, prompt: `拔掉配重 ${o.stop.frees} 的鎖銷`, use: () => { if (lift.pull()) { sfx.play('right'); say(`配重 ${o.stop.frees} 可以用了。回升降台掛上它。`, 5); } } })),
     { id: 'boss', distance: near(0, Y4 + LIFT.goal, -11.6), prompt: '進入守層 Boss 房', use: () => { location.href = './boss.html'; } },
-    { id: 'town', distance: near(0, 0, 31.5), prompt: '回丹納克', use: () => { location.href = './index.html'; } }
+    ...WAY.whistles.map(({ at: [x, z] }, i) => ({ id: `whistle${i}`, distance: near(x, 0, z), available: inWay() && !pack.call, prompt: '拉開風哨（五秒後響，會引來狼群）', use: () => blowWhistle(i) })),
+    { id: 'road', distance: near(0, 0, WAY.z1 - 0.4), prompt: '出塔，回風蝕幹道', use: () => { location.href = './road.html?from=spire'; } }
   ];
   const hud = createStatusHud({ name: 'floor-059-spire', foldAfter: 1e9 }), menu = $('menu');
   function show(title, text, button) { mode = 'menu'; walker.drop(); if (document.pointerLockElement) document.exitPointerLock(); $('menu-title').textContent = title; $('menu-text').textContent = text; $('go').textContent = button; if (!menu.open) menu.showModal(); $('go').focus(); document.body.dataset.mode = mode; }
@@ -286,11 +328,11 @@ export async function startSpire(canvas) {
 
   function step(dt, way) {
     t += dt; time.value = t; left = Math.max(0, left - dt);
-    if (trip) { const was = trip.k; trip.k += dt / 0.9; if (was < 0.5 && trip.k >= 0.5) { walker.put(...trip.to); const n = levelOf(trip.to[1]); if (n === 3) say('塔外的高空窄橋。紅布條垂下時才跑，每座平台都有擋風板。', 7); if (n === 4) say('站上升降台，讓升力等於牆上的數字。金色的數字有平台。', 7); } $('fade').style.opacity = Math.max(0, 1.4 - Math.abs(trip.k - 0.5) * 3.2); if (trip.k >= 1) { trip = null; $('fade').style.opacity = 0; } }
+    if (trip) { const was = trip.k; trip.k += dt / 0.9; if (was < 0.5 && trip.k >= 0.5) { walker.put(...trip.to); if (leap) { pack.reset(); leap = null; } const n = levelOf(trip.to[1]); if (n === 3) say('塔外的高空窄橋。紅布條垂下時才跑，每座平台都有擋風板。', 7); if (n === 4) say('站上升降台，讓升力等於牆上的數字。金色的數字有平台。', 7); } $('fade').style.opacity = Math.max(0, 1.4 - Math.abs(trip.k - 0.5) * 3.2); if (trip.k >= 1) { trip = null; $('fade').style.opacity = 0; } }
     if (levelOf(p.y) === 3) bridges.update(dt, p, t);
     if (levelOf(p.y) === 4) shaft.update(dt, p, t);
     for (const l of Object.values(lifts)) l.move(dt);
-    walker.step(dt, way);
+    walker.step(dt, way); hunt(dt); blowWay(dt);
     const level = levelOf(p.y), high = level === 2, k = Math.min(1, dt * 5);
     gate.position.y += ((vanes.solved() ? 6.2 : 0) - gate.position.y) * Math.min(1, dt * 1.6);
     arrows.forEach((a, i) => { const d = -vanes.now[i] * Math.PI / 4 - a.arrow.rotation.y; a.arrow.rotation.y += Math.atan2(Math.sin(d), Math.cos(d)) * k; const on = vanes.right(i); a.speed += ((on ? 9 : 0) - a.speed) * Math.min(1, dt * 1.5); a.cups.rotation.y += a.speed * dt; a.lamp.material.emissiveIntensity = on ? 3 : 0; power[i].material.emissiveIntensity = on || vanes.solved() ? 3 : 0; });
@@ -302,11 +344,11 @@ export async function startSpire(canvas) {
     for (const s of streams) { const u = s.mesh.material.uniforms, now = on(w, s) || on(e, s) ? 1 : 0; u.t.value = t; u.on.value += (now - u.on.value) * k; s.mesh.visible = high; }
     for (const n in turbines) { const o = turbines[n], run = w.at(-1) === n || e.at(-1) === n; o.speed += ((run ? 7 : 0) - o.speed) * Math.min(1, dt); o.rotor.rotation.z -= o.speed * dt; }
     blowDust(dt, level); if (level === 3) readRibbons();
-    glow.forEach((l, i) => { l.position.set(...LAMPS[level][i]); }); if (level === 4) glow[0].position.y = Y4 + shaft.state.y + 6;
+    glow.forEach((l, i) => { l.position.set(...LAMPS[level][i]); }); if (inWay()) { const by = [...LANTERNS].sort((a, c) => Math.hypot(a[0] - p.x, a[1] - p.z) - Math.hypot(c[0] - p.x, c[1] - p.z)); lit.forEach((l, i) => l.lerp(V(by[i][0], WAY.height - 2.6, by[i][1]), k)); glow.forEach((l, i) => l.position.copy(lit[i])); } if (level === 4) glow[0].position.y = Y4 + shaft.state.y + 6;
     zones.low.visible = land.visible = level < 3; zones[3].visible = level === 3; zones[4].visible = level === 4; farLand.visible = level > 2; if (level > 2) { farLand.position.y = (level === 3 ? Y3 : Y4) - REAL[level]; farLand.children.at(-1).visible = level === 3; }
-    music.mix(Math.min(1, p.wind));
-    if (noise) noise.gain.setTargetAtTime(sound && mode === 'play' ? 0.05 + 0.4 * Math.max(p.wind, level === 3 ? 0.6 * Math.max(...BRIDGES.spans.map((s, i) => gust(i, t).power * Math.max(0, 1 - Math.hypot(p.x - s.from[0] - s.dir[0] * s.long / 2, p.z - s.from[1] - s.dir[1] * s.long / 2) / 26))) : 0, level === 4 ? lift.fan * 0.1 : 0) : 0, audio.currentTime, 0.15);
-    if (!howl && p.y < 1 && p.z < 7) { howl = true; say('牆上有很深的爪痕。遠處傳來鐵骨狼的長嚎……', 5); }
+    music.mix(inWay() ? (wayWind(p.x, p.z).power > 0 ? 0.6 : 0.25) : Math.min(1, p.wind));
+    if (noise) noise.gain.setTargetAtTime(sound && mode === 'play' ? 0.05 + 0.4 * Math.max(p.wind, inWay() ? wayWind(p.x, p.z).power * 0.3 : 0, level === 3 ? 0.6 * Math.max(...BRIDGES.spans.map((s, i) => gust(i, t).power * Math.max(0, 1 - Math.hypot(p.x - s.from[0] - s.dir[0] * s.long / 2, p.z - s.from[1] - s.dir[1] * s.long / 2) / 26))) : 0, level === 4 ? lift.fan * 0.1 : 0) : 0, audio.currentTime, 0.15);
+    if (!howl && p.y < 1 && p.z < 30) { howl = true; say('狼追不進大廳：這裡的風太亂，牠們聞不到路。石屏上還留著舊爪痕。', 6); }
     if (!ended && level === 2 && p.y > TOP - 0.5 && p.x > 18.3) { ended = true; sfx.play('right'); say('L2 突破！往 L3 的門就在前面。', 6); }
     if (level === 3) reached = Math.max(reached, Math.abs(p.y - Y3) < 0.1 ? [0, 1, 2, 3, 1, 1][platformAt(p.x, p.z)] ?? 0 : 0);
     const target = targets.update(candidates()), count = vanes.now.filter((_, i) => vanes.right(i)).length;
@@ -314,23 +356,23 @@ export async function startSpire(canvas) {
     if (v?.also[1] && !told.includes(v)) { told.push(v); say(`${v.also[1] > 0 ? '北' : '南'}側高窗也灌進一股風，不受絞盤控制。兩股風在這裡合成斜向的風。`, 7); }
     $('prompt').hidden = $('use').hidden = !target; if (target) { const text = `F・${target.prompt}`; if ($('prompt').textContent !== text) { $('prompt').textContent = text; $('use').textContent = target.prompt.replace(/（.*/, ''); } }
     $('facing').textContent = `面向 ${COMPASS[((Math.round(-walker.yaw / (Math.PI / 4)) % 8) + 8) % 8]}`;
-    hud.render({ place: `風脊迷宮塔 ${['L1・進風石拱大廳', 'L2・雙向導風鐵閘', 'L3・高空側風窄橋', 'L4・配重升降井'][level - 1]}`, message: left > 0 ? message : '', ready: true, status: '',
-      objective: mode !== 'play' ? '' : level === 4 ? (lift.solved() && shaft.state.y > LIFT.goal - 1 ? '北側鐵門後就是守層 Boss' : `升力 ${lift.power()}（配重 ${lift.power() - lift.fan}＋風 ${lift.fan}）　目標 ${LIFT.car + LIFT.goal / LIFT.step}`) : level === 3 ? (p.x > -16 ? '走進塔門，往 L4' : reached > 0 && !swing.open ? '借陣風轉動懸臂橋，到外側平台打開鐵柵' : reached === 1 ? '轉動懸臂橋，到南側的第二座平台' : `等風停，跑到下一座平台（${Math.max(reached, 0)}／3）`) : high ? (ducts.solved() ? '搭東側大升降台往上' : ducts.side ? '讓東、西兩座風車輪同時轉動' : '轉動百葉，把風導到西側風車輪') : vanes.solved() ? '走進北側升降台' : `讓三顆風速球同時轉動（${count}／3）`,
-      hints: mode === 'play' && !touch ? ['WASD 移動　Shift 奔跑　滑鼠轉視角', 'F 互動　P 暫停', level === 1 && !vanes.solved() ? '箭頭對準風的來向，風速球才會轉；風一轉向，無風處也會換邊' : level === 3 ? (reached > 0 && reached < 3 && p.x < -38.8 && p.z > 10 ? '放開煞車，陣風會推動橋臂；快對準時拉緊' : '布條開始飄起，風就快到了') : level === 4 ? '升力＝掛上的配重＋風扇' : ''].filter(Boolean) : [] });
+    hud.render({ place: `風脊迷宮塔 ${inWay() ? 'L1・鐵骨狼巡邏道' : ['L1・進風石拱大廳', 'L2・雙向導風鐵閘', 'L3・高空側風窄橋', 'L4・配重升降井'][level - 1]}`, message: left > 0 ? message : '', ready: true, status: '',
+      objective: mode !== 'play' ? '' : inWay() ? (wayCell(p.x, p.z) === 's' && p.z > WAY.z0 ? '避風龕：狼進不來，也聞不到你' : pack.wolves.some((w) => w.state === 'hunt') ? '狼追來了，躲進避風龕！' : pack.blowing ? '狼被風哨引開了，往北穿過去' : whistled ? '再引一次狼，或等牠們走遠' : '北門前有狼守著。用風哨把牠引開') : level === 4 ? (lift.solved() && shaft.state.y > LIFT.goal - 1 ? '北側鐵門後就是守層 Boss' : `升力 ${lift.power()}（配重 ${lift.power() - lift.fan}＋風 ${lift.fan}）　目標 ${LIFT.car + LIFT.goal / LIFT.step}`) : level === 3 ? (p.x > -16 ? '走進塔門，往 L4' : reached > 0 && !swing.open ? '借陣風轉動懸臂橋，到外側平台打開鐵柵' : reached === 1 ? '轉動懸臂橋，到南側的第二座平台' : `等風停，跑到下一座平台（${Math.max(reached, 0)}／3）`) : high ? (ducts.solved() ? '搭東側大升降台往上' : ducts.side ? '讓東、西兩座風車輪同時轉動' : '轉動百葉，把風導到西側風車輪') : vanes.solved() ? '走進北側升降台' : `讓三顆風速球同時轉動（${count}／3）`,
+      hints: mode === 'play' && !touch ? ['WASD 移動　Shift 奔跑　滑鼠轉視角', 'F 互動　P 暫停', inWay() ? `風往${wayWind(p.x, p.z).x ? (wayWind(p.x, p.z).x > 0 ? '東' : '西') : '—（此處無風）'}　狼在下風處聞得到你；奔跑的腳步聲傳得遠` : level === 1 && !vanes.solved() ? '箭頭對準風的來向，風速球才會轉；風一轉向，無風處也會換邊' : level === 3 ? (reached > 0 && reached < 3 && p.x < -38.8 && p.z > 10 ? '放開煞車，陣風會推動橋臂；快對準時拉緊' : '布條開始飄起，風就快到了') : level === 4 ? '升力＝掛上的配重＋風扇' : ''].filter(Boolean) : [] });
   }
-  // ?level=2, 3 or 4 starts there, to try a level without solving those below
-  const start = { 2: [0, UP, -28, Math.PI], 3: [-35, Y3, -9, Math.PI / 2], 4: [0, Y4, 10.4] }[new URLSearchParams(location.search).get('level')];
-  walker.put(...(start ?? [0, 0, 28]));
+  // ?level=1 (the hall), 2, 3 or 4 starts there, to try a level without solving those below
+  const start = { 1: [0, 0, 28], 2: [0, UP, -28, Math.PI], 3: [-35, Y3, -9, Math.PI / 2], 4: [0, Y4, 10.4] }[new URLSearchParams(location.search).get('level')];
+  walker.put(...(start ?? [WAY.start[0], 0, WAY.start[1]]));
   const clock = new THREE.Clock();
   function frame() {
     requestAnimationFrame(frame);
     const dt = Math.min(0.05, clock.getDelta());
     step(dt);
-    if (sky) { sky.update(dt); hemi.intensity *= 0.55; } sun.target.position.set(...[[0, 0, -4], [0, UP, -4], [-24, Y3, 16], [0, Y4 + 12, 0]][levelOf(p.y) - 1]);
+    if (sky) { sky.update(dt); hemi.intensity *= 0.55; } sun.target.position.set(...[inWay() ? [0, 0, 66] : [0, 0, -4], [0, UP, -4], [-24, Y3, 16], [0, Y4 + 12, 0]][levelOf(p.y) - 1]);
     renderer.render(scene, camera);
   }
-  const room = { renderer, scene, camera, walker, vanes, ducts, lifts, swing, lift, shaft, step, get t() { return t; }, get falls() { return falls; }, get busy() { return !!trip; }, use, enter, boxes, get mode() { return mode; }, get sky() { return sky; } };
-  show('風脊迷宮塔', `三道側風橫過大廳，絞盤能讓風換邊吹。石屏背風的一側沒有風，紅布條會垂下。三顆風速球要同時轉動，北側的門才會開。${hasChart ? '安迪的「靜風死角圖」在手上：地上的粉筆字寫著吹哪種風時那裡是安全的。' : ''}`, '進入迷宮');
+  const room = { renderer, scene, camera, walker, vanes, ducts, lifts, swing, lift, shaft, step, get t() { return t; }, get falls() { return falls; }, get caught() { return caught; }, pack, get wolves() { return wolves; }, get busy() { return !!trip; }, use, enter, boxes, get mode() { return mode; }, get sky() { return sky; } };
+  show('風脊迷宮塔', `入口是鐵骨狼的巡邏道：牠們順著風聞味道，跑得比你快，但鑽不進避風龕。用風哨引開守門的狼，才到得了大廳。大廳裡三道側風橫過大廳，絞盤能讓風換邊吹。石屏背風的一側沒有風，紅布條會垂下。三顆風速球要同時轉動，北側的門才會開。${hasChart ? '安迪的「靜風死角圖」在手上：地上的粉筆字寫著吹哪種風時那裡是安全的。' : ''}`, '進入迷宮');
   frame();
   return room;
 }
