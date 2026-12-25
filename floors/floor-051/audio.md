@@ -5,7 +5,8 @@ composer_or_curator: "SmileBear (@billcheng749)"
 license: "CC-BY-SA-4.0"
 version: "V0.3.0.16"
 ai_assisted: true
-ai_role: "人類層主定聲音即情報系統（安靜是預警、鋼構傳聲、信號編碼）；AI 協助整理分區聲景、混音規則與 Boss 階段音訊，經人工審校"
+human_reviewed: false
+ai_role: "人類層主定聲音即情報系統（安靜是預警、鋼構傳聲、信號編碼）；AI 協助整理分區聲景、混音規則與 Boss 階段音訊；尚未經層主逐字審校"
 human_curator: "SmileBear (@billcheng749)"
 ---
 

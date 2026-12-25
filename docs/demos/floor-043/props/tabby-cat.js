@@ -702,7 +702,7 @@ export function createTabbyCatAsset(options = {}) {
   var sdfRes = detail === 'low' ? [26, 36, 48] : (detail === 'high' ? [54, 72, 104] : [48, 64, 92]);
   var targetTris = detail === 'low' ? 3800 : (detail === 'high' ? 20000 : 15500);
 
-  var catBodyMesh = K.buildOrganicSDFMesh({
+  var catBodyMesh = (options.sculpt || K.buildOrganicSDFMesh)({
     name: 'tabby_cat_sculpted_body',
     bounds: [[-0.115, -0.010, -0.44], [0.115, 0.425, 0.245]],
     res: sdfRes,
@@ -713,7 +713,7 @@ export function createTabbyCatAsset(options = {}) {
     reproject: true,
     primitives: prims,
     material: furMat
-  });
+  }, K.buildOrganicSDFMesh);
   catBodyMesh.userData.isFoot = true;
   root.add(catBodyMesh);
 

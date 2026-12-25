@@ -23,4 +23,4 @@ gambling:
   dice: {gold: [0.48, 0.52], gold_odds: 1.7, near: [0.42, 0.58], near_odds: 1.05, jitter: 0.10}
   blackjack_payout_odds: 1.9
 info: {cost: 10, bonus: 0.10, daily_cap: 10, note: "情報揭露 +10% 籤，改選才有正期望"}
-wild_level: {recommended: 15, range: "15-19", note: "與樓層資料 recommended_level 同步，demo 不改 Boss 數值"}
+wild_level: {recommended: 15, range: "15-18", note: "與樓層資料 recommended_level 同步，demo 不改 Boss 數值"}

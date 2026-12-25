@@ -1,4 +1,6 @@
+import { scenery } from './cull.js';
 import { glass } from './joinery.js';
+import { lampLit, shine, spill } from './glow.js';
 import { wear, oriel, shadowFoot, occlusion, garland, doorCraft } from './town-life.js';
 import { mass, joinery, volumes } from './town-structure.js';
 import {
@@ -69,6 +71,11 @@ function pickUV(v) {
   return uv;
 }
 const gable = wedge();
+// 中距離的窗是一塊平板。沿用木紋，黃昏時和近處的玻璃一樣亮燈。
+const dim = wood.clone();
+dim.onBeforeCompile = wood.onBeforeCompile;
+dim.customProgramCacheKey = wood.customProgramCacheKey;
+lampLit(dim, { strength: 3.4 });
 function roof(b, q, x, y, z, w, d, pitch, side = false, split = false) {
   const run = side ? d : w,
     along = side ? w : d,
@@ -236,6 +243,8 @@ function doorway(b, q, x, z, h) {
     b.beam(wood, c, [x + s * 1.53, 3.01, z + 0.15], [x + s * 1.53, 3.81, z + hood * 0.79], 0.14);
   b.add(post, metal, iron, x - 1.65, 3.14, z + 0.69, 0.061, 0.98, 0.061);
   b.add(round, lit, 0xffd083, x - 1.65, 2.66, z + 0.69, 0.171, 0.47, 0.171);
+  shine(b, x - 1.65, 2.66, z + 0.69, 1.35);
+  spill(b, x - 1.65, 0.13, z + 1.4, 2.5);
   for (const y of [2.4, 2.92]) b.add(post, metal, iron, x - 1.65, y, z + 0.69, 0.214, 0.083, 0.214);
 }
 function windowBay(b, q, x, y, z, width, k, close) {
@@ -327,7 +336,7 @@ function panelRow(b, q, width, base, top, door, work, close, mid, side) {
         ground = base === 0 && !l;
       if (mid) {
         b.b(
-          wood,
+          ground && slot === j ? wood : dim,
           ground && slot === j ? 0x613825 : 0x374339,
           x,
           ground && slot === j ? 1.69 : y,
@@ -504,6 +513,7 @@ export function neighborhoods(scene) {
   blocksBatch.finish(scene, true);
   roads.finish(scene, false);
   trees.finish(foliage, false);
+  for (const m of foliage.children) m.userData.live = true;
   const originals = foliage.children.map((m) => m.instanceMatrix.array.slice());
   let lastX = Infinity,
     lastZ = 0,
@@ -537,6 +547,7 @@ export function neighborhoods(scene) {
       decorate(b, q, d, id === 'town' || id === 'shop');
     }
     b.finish(active, true);
+    scenery.revision++;
     for (const child of active.children) if (child.material === occlusion) child.castShadow = false;
     const zero = new T.Matrix4().makeTranslation(0, -1800, 0);
     foliage.children.forEach((m, j) => {
@@ -544,7 +555,8 @@ export function neighborhoods(scene) {
       for (const [i, [q, start]] of treeRefs.entries()) {
         const treeLimit = q.id.startsWith('P') ? 152 : 52;
         if (Math.hypot(q.east - p.x, q.south - p.z) > treeLimit) continue;
-        if (m.geometry === leaf) for (let n = 0; n < 8; n++) m.setMatrixAt(start + n, zero);
+        // 每批有自己的外殼，認頂點資料才知道是不是葉簇。
+        if (m.geometry.attributes.position === leaf.attributes.position) for (let n = 0; n < 8; n++) m.setMatrixAt(start + n, zero);
         else m.setMatrixAt(i, zero);
       }
       m.instanceMatrix.needsUpdate = true;

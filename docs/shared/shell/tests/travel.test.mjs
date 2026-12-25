@@ -227,6 +227,8 @@ test('提交失敗：卸載準備中的場景，之後的回退挑真正成功�
   assert.equal(w.where(), '80/town');
   assert.equal(w.lastGood(), '80/town');
 
+  // 自動回退過一次之後，要有一趟從主程式這邊要求的（不是回退、不是場景自己要求的）換層成功，之後的失敗才會再自動回退
+  assert.equal(await w.controller.travel(80, 'town'), true);
   w.stats.dock.failMount = true;
   await w.controller.travel(80, 'dock');
   assert.equal(w.where(), '80/town');
@@ -349,7 +351,7 @@ test('commitTravel：回報結果，失敗不拖累後面排隊的請求', OPTS,
   const later = grant.api.request('flag.set', { name: 'seen', value: true });
   assert.deepEqual(await failed, { ok: false, reason: '寫入失敗', detail: 'rejected: 寫入失敗' });
   assert.equal((await later).ok, true);
-  assert.deepEqual(await w.save.commitTravel(80, 'town', 'gate'), { ok: true });
+  assert.deepEqual(await w.save.commitTravel(80, 'town', 'gate'), { ok: true, persistent: true });
 });
 
 test('lastTravel：成功、沒登錄、掛載失敗、提交失敗', OPTS, async () => {
@@ -1328,7 +1330,7 @@ test('舊的 ui（沒有 onMenuChange）：場景照常掛載，訂閱回傳可�
 
 // ── 交給樓層的服務 ──
 
-test('樓層拿到的 services 只有這幾個：input、frame、ui、save、settings、session、travel', OPTS, async () => {
+test('樓層拿到的 services 只有這幾個：input、frame、ui、save、settings、session、travel、almanac', OPTS, async () => {
   const w = makeWorld();
   const seen = [];
   w.FLOORS[80].scenes.probe = {
@@ -1342,7 +1344,165 @@ test('樓層拿到的 services 只有這幾個：input、frame、ui、save、set
     }),
   };
   assert.equal(await w.controller.travel(80, 'probe'), true);
-  assert.deepEqual(seen, [['frame', 'input', 'save', 'session', 'settings', 'travel', 'ui']]);
+  assert.deepEqual(seen, [['almanac', 'frame', 'input', 'save', 'session', 'settings', 'travel', 'ui']]);
+});
+
+// ── 曆書服務（services.almanac，草案）──
+
+// 記下 forMount 收到什麼的假服務
+function fakeAlmanac({ checkConfig } = {}) {
+  const calls = { forMount: [], checkConfig: [] };
+  return {
+    calls,
+    checkConfig: (config) => { calls.checkConfig.push(config); return checkConfig ? checkConfig(config) : config; },
+    forMount(args) { calls.forMount.push(args); return { enabled: args.config !== false, tag: `almanac-${args.floor}` }; },
+  };
+}
+
+// 加一個把 services 記下來的場景
+function addServicesProbe(w, id = 'probe') {
+  const probe = { services: null };
+  w.FLOORS[80].scenes[id] = {
+    title: id,
+    safe_point: id,
+    load: async () => ({
+      async mount(_slot, services, context) {
+        probe.services = services;
+        return { focus() {}, unmount: () => context.scope.close() };
+      },
+    }),
+  };
+  return probe;
+}
+
+test('services.almanac：每次掛載拿到 forMount 給的介面，交的是這一次的樓層和 scope', OPTS, async () => {
+  const almanac = fakeAlmanac();
+  const w = makeWorld({ almanac });
+  const probe = addServicesProbe(w);
+  await w.controller.travel(80, 'probe');
+  assert.equal(probe.services.almanac.tag, 'almanac-80');
+  assert.equal(almanac.calls.forMount.length, 1);
+  const { floor, config, scope } = almanac.calls.forMount[0];
+  assert.equal(floor, 80);
+  assert.deepEqual(config, {});
+  assert.equal(scope.closed, false);
+  await w.controller.travel(80, 'town');
+  assert.equal(scope.closed, true, '換層時那一次掛載的 scope 關掉');
+});
+
+test('services.almanac：這一次掛載的曆書介面也記在場景的紀錄上，換場景之後是新的那一份', OPTS, async () => {
+  const almanac = fakeAlmanac();
+  const w = makeWorld({ almanac });
+  const probe = addServicesProbe(w);
+  addServicesProbe(w, 'second');
+  await w.controller.travel(80, 'probe');
+  const first = w.controller.current;
+  assert.equal(first.almanac, probe.services.almanac, '紀錄上的和交給樓層的是同一份');
+  assert.equal(first.almanac.tag, 'almanac-80');
+  assert.equal(await w.controller.travel(80, 'second'), true);
+  const second = w.controller.current;
+  assert.notEqual(second.almanac, first.almanac, '換場景之後是這一次掛載的新介面');
+  assert.equal(almanac.calls.forMount.length, 2);
+  // 關掉曆書的樓層：紀錄上是關著的介面
+  const off = makeWorld({ almanac: fakeAlmanac() });
+  off.FLOORS[80].almanac = false;
+  addServicesProbe(off);
+  await off.controller.travel(80, 'probe');
+  assert.equal(off.controller.current.almanac.enabled, false);
+  // 主程式沒有曆書服務：也有一份關著的介面
+  const none = makeWorld();
+  addServicesProbe(none);
+  await none.controller.travel(80, 'probe');
+  assert.equal(none.controller.current.almanac.enabled, false);
+  assert.equal(none.controller.current.almanac.now(), null);
+});
+
+test('services.almanac：描述檔寫 almanac: false，交給 forMount 的設定是 false', OPTS, async () => {
+  const almanac = fakeAlmanac();
+  const w = makeWorld({ almanac });
+  w.FLOORS[80].almanac = false;
+  const probe = addServicesProbe(w);
+  await w.controller.travel(80, 'probe');
+  assert.equal(almanac.calls.forMount[0].config, false);
+  assert.equal(probe.services.almanac.enabled, false);
+  assert.deepEqual(almanac.calls.checkConfig, [], '關掉時不用檢查設定');
+});
+
+test('services.almanac：描述檔寫的是物件，先經 checkConfig 整理再交出去', OPTS, async () => {
+  const almanac = fakeAlmanac({ checkConfig: (c) => ({ ...c, cleaned: true }) });
+  const w = makeWorld({ almanac });
+  w.FLOORS[80].almanac = { holidays: false };
+  addServicesProbe(w);
+  await w.controller.travel(80, 'probe');
+  assert.deepEqual(almanac.calls.checkConfig, [{ holidays: false }]);
+  assert.deepEqual(almanac.calls.forMount[0].config, { holidays: false, cleaned: true });
+});
+
+test('services.almanac：checkConfig 丟錯時不擋下這一層，記警告，當成沒有設定', OPTS, async () => {
+  const almanac = fakeAlmanac({ checkConfig: () => { throw new Error('climate 格式不對'); } });
+  const w = makeWorld({ almanac });
+  const warnings = [];
+  w.log.warn = (...args) => warnings.push(args.join(' '));
+  w.FLOORS[80].almanac = { climate: 'bad' };
+  const probe = addServicesProbe(w);
+  assert.equal(await w.controller.travel(80, 'probe'), true);
+  assert.equal(w.where(), '80/probe');
+  assert.deepEqual(almanac.calls.forMount[0].config, {});
+  assert.equal(probe.services.almanac.tag, 'almanac-80');
+  assert.equal(warnings.some((m) => m.includes('climate 格式不對')), true);
+});
+
+test('services.almanac：描述檔沒寫或寫 true，設定是空物件', OPTS, async () => {
+  for (const value of [undefined, true]) {
+    const almanac = fakeAlmanac();
+    const w = makeWorld({ almanac });
+    if (value !== undefined) w.FLOORS[80].almanac = value;
+    addServicesProbe(w);
+    await w.controller.travel(80, 'probe');
+    assert.deepEqual(almanac.calls.forMount[0].config, {}, String(value));
+  }
+});
+
+test('services.almanac：主程式沒有曆書服務時，樓層拿到的是關著的介面，不出錯', OPTS, async () => {
+  const w = makeWorld();
+  const probe = addServicesProbe(w);
+  assert.equal(await w.controller.travel(80, 'probe'), true);
+  const a = probe.services.almanac;
+  assert.equal(a.enabled, false);
+  assert.equal(a.now(), null);
+  assert.equal(typeof a.subscribe(() => {}), 'function');
+  assert.equal(typeof a.on('clock.hour', () => {}), 'function');
+  assert.equal(typeof a.override({ kind: 'clear', intensity: 0 }), 'function');
+  assert.deepEqual(a.forecast({ hours: 6 }), []);
+});
+
+test('services.almanac：用真的服務，場景卸載後訂閱清掉（樓層沒有自己解除）', OPTS, async () => {
+  const { createAlmanacService } = await import('../services/almanac.js');
+  const pending = [];
+  let id = 0;
+  const timers = {
+    setTimeout: (fn, ms) => { pending.push({ id: ++id, fn, ms }); return id; },
+    clearTimeout: (n) => { const i = pending.findIndex((p) => p.id === n); if (i >= 0) pending.splice(i, 1); },
+  };
+  const compose = (ms, floor) => ({ v: 1, ms, floor, weather: { kind: 'clear', shown: null, intensity: 0, fadeS: 60, visibilityM: null, source: 'schedule', untilMs: null }, season: 'winter', holidays: [] });
+  const almanac = createAlmanacService({ compose, forecast: () => [], checkConfig: (c) => c, clock: () => 1_800_000_000_000, timers, log: { warn() {} } });
+  const w = makeWorld({ almanac });
+  const seen = [];
+  w.FLOORS[80].scenes.listener = {
+    title: 'listener',
+    safe_point: 'listener',
+    load: async () => ({
+      async mount(_slot, services, context) {
+        services.almanac.subscribe((snap) => seen.push(snap.floor));
+        return { focus() {}, unmount: () => context.scope.close() };
+      },
+    }),
+  };
+  await w.controller.travel(80, 'listener');
+  assert.deepEqual(seen, [80]);
+  assert.equal(pending.length, 1);
+  await w.controller.travel(80, 'town');
+  assert.equal(pending.length, 0, '卸載後計時器停了');
 });
 
 // ── 錯誤畫面要收回操作、鎖住背景 ──
@@ -1988,20 +2148,21 @@ test('C 等 B 的時候又來了 D：只有最新的繼續，C 回被取代，C 
   assert.deepEqual(w.controller.lastTravel, { to: '80/town', status: 'ok' });
 });
 
-test('B 掛載時送出合法的 flag.set，存檔訂閱者收到通知就換去 C（只供檢視）：存檔和 lastGood 一致', OPTS, async () => {
+test('B 掛載時送出 flag.set：正式進場之前不寫入，存檔訂閱者沒有收到通知，換層照常完成', OPTS, async () => {
   const w = serviceWorld();
-  w.capture('b', async (services) => { await services.save.request('flag.set', { name: 'seen', value: true }); });
-  w.capture('c', async () => ({ status: 'view-only' }));
+  let result;
+  w.capture('b', async (services) => { result = await services.save.request('flag.set', { name: 'seen', value: true }); });
   await w.controller.travel(80, 'town');
-  let toC = null;
-  w.save.onChange((e) => { if (e.name === 'flag.set' && !toC) toC = w.controller.travel(80, 'c'); });
-  const toB = w.controller.travel(80, 'b');
-  assert.equal(await toB, false);
-  assert.equal(await toC, true);
-  assert.equal(w.where(), '80/c');
-  assert.equal(w.lastGood(), '80/town');
-  assert.equal(savedScene(w), 'town');
-  assert.equal(w.backend.doc.world_flags.flag_f080_seen, true);
+  const notified = [];
+  w.save.onChange((e) => notified.push(e.name));
+  assert.equal(await w.controller.travel(80, 'b'), true);
+  assert.equal(result.status, 'rejected');
+  assert.equal(result.detail, 'not-committed');
+  assert.deepEqual(notified, []);
+  assert.equal(w.where(), '80/b');
+  assert.equal(w.lastGood(), '80/b');
+  assert.equal(savedScene(w), 'b');
+  assert.equal(w.backend.doc.world_flags?.flag_f080_seen, undefined);
   assert.equal(w.liveSlots(), 1);
 });
 
@@ -2011,13 +2172,14 @@ const settle = () => new Promise((r) => setTimeout(r, 15)); // services.travel.r
 
 test('掛載途中呼叫 travel.request，之後 mount 丟錯：回到上一個場景後不會又被送走，只記一筆警告', OPTS, async () => {
   const w = serviceWorld();
+  const accepted = [];
   w.capture('b', async (services) => {
-    assert.equal(services.travel.request(80, 'dock'), true);
-    assert.equal(services.travel.request(80, 'dock'), true);
+    accepted.push(services.travel.request(80, 'dock'), services.travel.request(80, 'dock'));
     throw new Error('掛載失敗');
   });
   await w.controller.travel(80, 'town');
   assert.equal(await w.controller.travel(80, 'b'), false);
+  assert.deepEqual(accepted, [true, false], '同一次掛載已經有一個請求，後面的不受理');
   await settle();
   assert.equal(w.stats.dock.mounts, 0, '排好的換層不能發動');
   assert.equal(w.where(), '80/town');
@@ -2676,6 +2838,57 @@ test('讀 status 的時候場景同步叫了下一趟換層：這一趟被取代
   assert.equal(w.liveSlots(), 1);
   assert.equal(w.controller.lastTravel.status, 'ok');
   assert.equal(w.controller.lastTravel.to, '80/dock');
+});
+
+// 讀屬性的時候場景同步叫了下一趟換層，下一趟的目的地失敗：這一趟被取代、沒有寫安全點，失敗之後回到更早的場景，不會循環
+// d 的失敗點：load() 丟錯、mount() 丟錯、提交失敗
+for (const [label, setup] of Object.entries({
+  'load() 丟錯': (w, attempts) => { w.FLOORS[80].scenes.d = { title: 'd', safe_point: 'd', load: async () => { attempts.n += 1; throw new Error('d 載入壞了'); } }; },
+  'mount() 丟錯': (w, attempts) => { addScene(w, 'd', async () => { attempts.n += 1; throw new Error('d 掛載壞了'); }); },
+  '提交失敗': (w, attempts) => {
+    addScene(w, 'd', async (_slot, _services, context) => { attempts.n += 1; return { focus() {}, unmount: () => context.scope.close() }; });
+    failFor(w.backend, 'd');
+  },
+})) {
+  test(`讀 status 的時候場景同步叫去會失敗的目的地（${label}）：這一趟被取代，沒有寫安全點，目的地只試一次，回到更早的場景並有操作權`, OPTS, async () => {
+    const w = serviceWorld();
+    const attempts = { n: 0 };
+    const written = [];
+    const failing = w.backend.beforeWrite;
+    setup(w, attempts);
+    const fail = w.backend.beforeWrite ?? failing;
+    w.backend.beforeWrite = (next) => { written.push(sceneInDoc(next)); return fail?.(next); };
+    let nested = null;
+    // 只叫一次：之後重新掛載的 b 不再叫，測試才收得了尾
+    const probe = hostileScene(w, 'b', () => ({
+      status: (n) => { if (n === 1 && !nested) nested = w.controller.travel(80, 'd'); return 'ready'; },
+    }));
+    await w.controller.travel(80, 'town');
+    assert.equal(await w.controller.travel(80, 'b'), false, '被取代的這一趟回 false');
+    assert.equal(await nested, false, 'd 失敗');
+    await flush();
+    assert.equal(attempts.n, 1, 'd 只試一次');
+    assert.equal(probe.unmounts, 1, 'b 卸載一次');
+    assert.ok(!written.includes('b'), `b 沒有寫安全點：${written.join('、')}`);
+    assert.equal(w.where(), '80/town');
+    assert.equal(w.svc.input.owner, 'scene', '回到更早的場景，操作權在場景');
+    assert.equal(w.env.urls.at(-1), '80/town');
+    assert.equal(savedScene(w), 'town');
+  });
+}
+
+test('讀 status 的時候場景同步叫了下一趟換層，這一趟是只供檢視的場景：被取代，不進場，下一趟接手', OPTS, async () => {
+  const w = serviceWorld();
+  let nested = null;
+  const probe = hostileScene(w, 'b', () => ({
+    status: (n) => { if (n === 1) nested = w.controller.travel(80, 'dock'); return 'view-only'; },
+  }));
+  await w.controller.travel(80, 'town');
+  assert.equal(await w.controller.travel(80, 'b'), false, '被取代的這一趟回 false');
+  assert.equal(await nested, true);
+  assert.equal(probe.unmounts, 1, '卸載剛好一次');
+  assert.equal(w.where(), '80/dock');
+  assert.equal(savedScene(w), 'dock');
 });
 
 // 取消訊號的監聽器裡立刻去寫檔：撤權要在送出取消訊號之前
@@ -3377,4 +3590,43 @@ test('寫入失敗、提示收掉之後呼叫舊的按鈕：什麼都不做', OP
   assert.deepEqual(w.controller.lastTravel, lastTravel);
   assert.equal(lastTravel.status, 'commit-failed');
   assert.equal(await w.controller.travel(80, 'dock'), true);
+});
+
+// ── 按下「重新載入」之後，寫入放行之前又直接換層：最後的紀錄不被舊的寫入蓋回去 ──
+
+test('按「重新載入」之後、寫入放行之前又從測試入口換層：放行、收尾都結束之後，最後的紀錄仍是後來要求的目的地', OPTS, async () => {
+  const { w, timers, commit } = await slowCommitWorld();
+  const toArena = w.controller.travel(80, 'arena');
+  await commit.entered;
+  timers.fireAll();
+  pressReload(w);
+  assert.equal(await w.controller.travel(80, 'dock'), false, '離開之後的新要求直接回 false');
+  assert.deepEqual(w.controller.lastTravel, { to: '80/dock', status: 'leaving' }, '離開之後直接提出的要求有紀錄');
+  commit.open();
+  await toArena;
+  await flush();
+  await flush();
+  assert.deepEqual(w.controller.lastTravel, { to: '80/dock', status: 'leaving' }, '舊的寫入收尾不把紀錄蓋回寫的那個場景');
+  assert.equal(w.stats.dock.mounts, 0);
+});
+
+test('按「重新載入」之後、寫入放行之前又從測試入口換層：寫的那一趟回 false，場景收掉一次、存檔請求回 revoked，網址和安全點是寫的那個場景', OPTS, async () => {
+  const { w, timers, commit } = await slowCommitWorld();
+  let unmounts = 0;
+  const arena = w.capture('arena', (svc, ctx) => ({ unmount() { unmounts += 1; return ctx.scope.close(); } }));
+  const toArena = w.controller.travel(80, 'arena');
+  await commit.entered;
+  timers.fireAll();
+  pressReload(w);
+  assert.equal(await w.controller.travel(80, 'dock'), false);
+  commit.open();
+  assert.equal(await toArena, false, '寫的那一趟回 false');
+  await flush();
+  assert.equal(unmounts, 1, '場景收掉一次');
+  const late = await arena.services.save.request('flag.set', { name: 'late', value: true });
+  assert.deepEqual([late.ok, late.status], [false, 'revoked']);
+  assert.equal(w.env.urls.at(-1), '80/arena', '網址跟上寫好的安全點');
+  assert.equal(sceneInDoc(w.backend.doc), 'arena');
+  assert.equal(w.stats.dock.mounts, 0);
+  assert.notEqual(w.svc.input.owner, 'scene');
 });

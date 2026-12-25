@@ -1,0 +1,107 @@
+# 共用資產載入器（assets）
+
+讓模型、貼圖、音檔可以放在主倉以外，樓層程式仍用原本的相對路徑取用。純 ES 模組，不匯入 three.js。設計依據見 [#684](https://github.com/waterdolphinkiller/sao-100-floors/issues/684)。
+
+> **目前狀態**：資產倉 [sao-100-floors-assets](https://huggingface.co/datasets/sao-100-floors/sao-100-floors-assets) 已接上，還沒有樓層使用。單層試搬通過、備份流程完成之前，**請先不要把檔案移出主倉**。
+
+## 用法
+
+```js
+import { createAssets } from '../../shared/assets/assets.js';
+
+// 每個場景各建一個。signal 可省略，主程式（S40）給場景的 AbortSignal 可直接傳入。
+const assets = createAssets({ base: import.meta.url, manifest: './asset-manifest.json', signal });
+
+const gltf = await gltfLoader.parseAsync(await assets.bytes('models/boss.glb'), '');
+
+const url = await assets.blobUrl('textures/stone.webp');
+const texture = await textureLoader.loadAsync(url);
+assets.release(url);   // 解碼完就能先釋放
+
+const sound = await audioContext.decodeAudioData(await assets.bytes('audio/theme.ogg'));
+
+assets.dispose();      // 離場：取消下載中的檔案、釋放這個場景的 Blob URL
+```
+
+- 還沒有外置檔案的樓層省略 `manifest`，全部照舊讀本地檔。
+- 沒列在清單的路徑讀本地檔，不驗證也不另外快取。
+- `onProgress({ path, loaded, total })` 可做載入進度。被限流而要等待時會呼叫 `onWait({ path, seconds })`，請在載入畫面顯示，避免玩家以為當機。
+- 因限流而放棄時，錯誤帶有 `retryAfterSeconds`。請顯示「下載人數過多，約 N 分鐘後再試」並附「重試」按鈕，按下後重新呼叫同一個 `bytes()` 或 `blobUrl()`。其他失敗沒有這個欄位，請顯示一般的載入失敗訊息。
+- **音檔用 `bytes()`，不要用 `blobUrl()`**。樓層放進 The Seed（S42）時，場景頁框不允許 `<audio>` 播放 `blob:` 音檔。
+- 引用外部貼圖的 `.gltf` 不適用，請打包成 `.glb`。
+
+## 讀取順序
+
+1. 本機預覽（`localhost`、區網網址）：**磁碟上的檔案一定優先**。與清單不符時仍使用本機檔，並在主控台提醒重跑 `--add`。本機沒有這個檔案才往下找。
+2. 瀏覽器快取（以 SHA-256 為鍵，讀出後重新核對內容，損壞就重抓）。
+3. 依 `ASSET_BASE_URL` 的順序嘗試。線上最後才試本地路徑。
+4. 連不上、15 秒沒收到資料、大小或 SHA-256 不符，就換下一個來源。被限流（HTTP 429）且沒有其他來源可用時，依伺服器指定的時間等候再試，單一檔案最多共等 60 秒（`maxWaitMs`，背景載入可以調長）。全部失敗會再試一輪，仍失敗則丟出列有每個來源原因的錯誤，由樓層決定顯示什麼。
+
+## 快取與存檔
+
+快取和存檔（IndexedDB、`localStorage`）共用同一個網站額度，因此：
+
+- 總量上限 300 MiB，並至少留 100 MiB 給存檔。超過時先刪最久沒用的，這次造訪用過的不刪；騰不出空間就不快取。
+- 只讀寫 `aincrad-assets-v1`，不碰存檔和其他樓層的快取。`clearAssetCache()` 可做成設定頁的「清除下載資料」。
+- 額度已滿、瀏覽器封鎖快取時，自動改為直接下載。
+- 非安全環境（例如用區網 `http://192.168.x.x` 測手機）沒有 SHA-256，只核對檔案大小，不快取。
+- 直接雙擊開啟 HTML（`file://`）時，瀏覽器本來就不載入 ES 模組。離線試玩請開本機伺服器，見「離線遊玩」。
+
+上限與逾時見 `assets.js` 的 `DEFAULTS`，可在 `createAssets` 覆寫。
+
+## asset-manifest.json
+
+放在 `docs/demos/floor-NNN/`：
+
+```json
+{
+  "schema_version": 1,
+  "revision": "資產倉的 40 位 commit SHA",
+  "prefix": "floor-015/",
+  "files": {
+    "models/boss.glb": { "bytes": 2097152, "sha256": "64 位十六進位", "license": "CC-BY-4.0", "author": "作者" }
+  }
+}
+```
+
+用工具產生，不要手填大小與 SHA-256：
+
+```
+node scripts/asset_manifest.mjs --add docs/demos/floor-015 --revision <commit SHA> --license CC-BY-4.0 --author "作者" models/boss.glb
+node scripts/asset_manifest.mjs --check
+```
+
+`--check` 會確認 `revision` 在資產倉的 `main` 上、檔案真的在那個 commit，而且 SHA-256 一致，所以要**先上傳並合併到資產倉的 `main`，再用那個 commit 產生清單**。
+
+一份清單只有一個 `revision`，所以資產倉的新 commit 必須仍包含清單裡的舊檔。鏡像網址必須含 `{revision}` 或 `{sha256}`，指向 `main` 會直接報錯。
+
+## 離線遊玩
+
+先把外置的檔案抓回本機，再開本機伺服器：
+
+```
+node scripts/asset_manifest.mjs --fetch docs/demos/floor-015
+cd docs && python -m http.server
+```
+
+只會抓缺少的檔案，已存在的一律不覆蓋，中斷後可以重跑。抓回來的檔案只供本機使用，**請不要提交回主倉**。
+
+## 單層預算
+
+`scripts/demo_size_budget.py` 在 CI 摘要列出超過 15 MiB 的樓層，只提醒、不阻擋。判定方式：
+
+|情況|結果|
+|---|---|
+|原本就超額，這次增加不到 0.1 MiB|豁免，只列在表中|
+|原本就超額，這次又增加|提醒|
+|這次才超過，或新樓層一開始就超過|提醒|
+
+`docs/` 達到 GitHub Pages 1 GiB 的 80% 時另外提醒。
+
+## 測試
+
+```
+node --test "docs/shared/assets/tests/*.test.mjs"
+```
+
+實機檢查：開本機伺服器後打開 `docs/shared/assets/tests/browser-check.html`。

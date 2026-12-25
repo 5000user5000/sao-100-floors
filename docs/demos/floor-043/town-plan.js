@@ -1,3 +1,4 @@
+import { shared } from './chance.js';
 import { gate, step, point } from './layout.js';
 import { lot, blocked, shopLots, streets } from './lots.js';
 
@@ -266,7 +267,7 @@ for (let i = 0; i < 5; i++)
       last = q;
     }
   }
-const layout = random(4343),
+const layout = shared('plan', 4343),
   slope = Math.tan(Math.PI / 5);
 for (let i = 0; i < 5; i++)
   for (let row = 0, r = 133; r < 863; r += 27, row++) {

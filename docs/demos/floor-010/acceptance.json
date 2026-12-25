@@ -1,0 +1,139 @@
+{
+  "demo": "docs/demos/floor-010/index.html",
+  "ready_timeout_ms": 60000,
+  "settle_ms": 6000,
+  "sample_ms": 2000,
+  "devices": {
+    "desktop": {
+      "width": 1280,
+      "height": 720
+    },
+    "phone": {
+      "width": 844,
+      "height": 390,
+      "scale": 3,
+      "touch": true
+    }
+  },
+  "budgets": {
+    "desktop": {
+      "draw_calls": 300,
+      "triangles": 120000,
+      "texture_mb": 256,
+      "frame_ms_p95": 22.2
+    },
+    "phone": {
+      "draw_calls": 150,
+      "triangles": 50000,
+      "texture_mb": 128,
+      "frame_ms_p95": 33.3
+    }
+  },
+  "views": [
+    {
+      "name": "taketori-town",
+      "query": "shot=town",
+      "player": {
+        "x": 0,
+        "z": 47,
+        "yaw": 3.1416
+      },
+      "camera": {
+        "position": [
+          0,
+          2.48,
+          54.92
+        ],
+        "target": [
+          0,
+          2.6,
+          43.6
+        ]
+      }
+    },
+    {
+      "name": "torii-approach",
+      "player": {
+        "x": 0,
+        "z": 22,
+        "yaw": 3.1416
+      },
+      "camera": {
+        "position": [
+          0,
+          2.35,
+          28.91
+        ],
+        "target": [
+          0,
+          2.6,
+          18.6
+        ]
+      },
+      "query": "shot=1"
+    },
+    {
+      "name": "bamboo-labyrinth",
+      "query": "shot=maze",
+      "player": {
+        "x": 0,
+        "z": -24,
+        "yaw": 3.1416
+      },
+      "camera": {
+        "position": [
+          0,
+          2.35,
+          -17.09
+        ],
+        "target": [
+          0,
+          2.6,
+          -27.4
+        ]
+      }
+    },
+    {
+      "name": "boss-arena",
+      "query": "shot=boss",
+      "player": {
+        "x": 0,
+        "z": -63,
+        "yaw": 3.1416
+      },
+      "camera": {
+        "position": [
+          0,
+          2.45,
+          -55.29
+        ],
+        "target": [
+          0,
+          2,
+          -66.78
+        ]
+      }
+    },
+    {
+      "name": "snow-town",
+      "query": "shot=town&snow=1",
+      "player": {
+        "x": 0,
+        "z": 47,
+        "yaw": 3.1416
+      },
+      "camera": {
+        "position": [
+          0,
+          2.48,
+          54.92
+        ],
+        "target": [
+          0,
+          2.6,
+          43.6
+        ]
+      }
+    }
+  ]
+}

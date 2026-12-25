@@ -163,7 +163,7 @@ export function createFloor058NPCs(T, scene) {
       hairColor: 0x5c4b3c,
       prop: 'gavel',
       hasCat: false,
-      dialog: '「拍賣行台座上放著《潮汐調律信物》【步驟 1】。拿完沿著東側凌空白石長橋（⚠️ 熱點 B）往南走時，千萬小心兩側開闊處的紅名夾擊與濕滑側滑。」',
+      dialog: '「拍賣行內東側封存室屏風後方藏著《潮汐調律信物》【步驟 1】。拿完若從北側或南側暗門撤離，記得留意展櫃死角與東側白石長橋（⚠️ 熱點 B）上的紅名伏擊。」',
     },
     {
       id: 'kael',

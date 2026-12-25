@@ -1,7 +1,7 @@
+import { shared } from './chance.js';
 import { thinLeaf } from './grove.js';
 import {
   T,
-  random,
   pi,
   tau,
   cos,
@@ -16,7 +16,7 @@ import {
   ball,
 } from './kit.js';
 import { brass, bronze, limestone, ebony } from './artisan.js';
-const rand = random(7815),
+const rand = shared('garden', 7815),
   sprig = new T.PlaneGeometry(1, 1, 3, 3);
 const pos = sprig.attributes.position;
 for (let i = 0; i < pos.count; i++) pos.setZ(i, 0.35 * pos.getX(i) ** 2 - 0.45 * pos.getY(i) ** 2);
@@ -99,6 +99,7 @@ const blossomMat = new T.MeshLambertMaterial({
 });
 thinLeaf(blossomMat, true);
 thinLeaf(vineMat);
+export { vineMat, blossomMat };
 const greens = [0x457329, 0x83aa2a, 0x9db730, 0x60862a, 0x739b2e];
 export function cascade(b, x, y, z, width, drop, count = 8, tone = 0xff93c3) {
   for (let j = 0; j < count; j++) {

@@ -24,6 +24,6 @@ export const exampleFloor = {
   actions: ['move.forward', 'move.back', 'move.left', 'move.right', 'move.jump', 'world.interact'],
   hud_slots: ['objective'],     // HUD 欄位的內容預留，尚未實作
 
-  // 草案，尚未定案：關掉兩個共用系統。鍵名用共用目錄名。主程式現在還沒有掛任何這類系統。
+  // 草案，尚未定案：關掉兩個共用系統。鍵名用共用目錄名；例外是路石快捷傳送，鍵名是 `waystone-travel`，目錄是 `docs/shared/travel/`。主程式現在還沒有掛任何這類系統。
   shared: { 'quest-log': false, 'shop': false },
 };

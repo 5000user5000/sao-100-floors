@@ -158,6 +158,7 @@ export function crownHall(scene) {
   const marble = paint('hallTravertine', 9.2, 0.33, 0.14, { nx: 7, ny: 8, depth: 0.042 });
   const shine = marble.onBeforeCompile;
   const mood = { value: 0 };
+  marble.customProgramCacheKey = () => 'crown-marble';
   marble.onBeforeCompile = (s) => {
     shine(s);
     s.uniforms.stage = mood;
