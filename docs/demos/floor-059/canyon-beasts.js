@@ -6,7 +6,7 @@ const mat = (color, roughness, metalness = 0, more = {}) => new THREE.MeshStanda
 const mesh = (g, m) => { const o = new THREE.Mesh(g, m); o.castShadow = o.receiveShadow = true; return o; };
 const ease = (x) => { const t = Math.min(1, Math.max(0, x)); return t * t * (3 - 2 * t); };
 
-/** As big as a cart: 3.6 m long, 3 m wide. Faces +z. */
+/** As big as a cart: 4.5 m long with its horn, 3.6 m wide with its legs. Faces +z. */
 export function createBeetle() {
   const shell = mat(0x14151f, 0.16, 0.35), edge = mat(0x4a3d63, 0.3, 0.3), belly = mat(0x5b4a39, 0.85), joint = mat(0x23222b, 0.5, 0.2), eye = new THREE.MeshStandardMaterial({ color: 0x2a1505, emissive: 0xffa033, emissiveIntensity: 1.6 });
   const root = new THREE.Group(), tilt = new THREE.Group(), body = new THREE.Group(); root.add(tilt); tilt.add(body); body.position.y = 0.55;
@@ -33,7 +33,7 @@ export function createBeetle() {
   };
 }
 
-/** Wings 4.6 m from tip to tip. Flies towards +z. */
+/** Wings 6 m from tip to tip. Flies towards +z. */
 export function createHawk() {
   const back = mat(0x5a636d, 0.85, 0, { side: THREE.DoubleSide }), dark = mat(0x2c333b, 0.8, 0, { side: THREE.DoubleSide }), pale = mat(0xb9b4a6, 0.9), beak = mat(0xd8a13c, 0.5), root = new THREE.Group();
   const loft = (rings) => { const n = 8, p = [], index = []; rings.forEach(([z, r, y, f]) => { for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2; p.push(Math.cos(a) * r, y + Math.sin(a) * r * f, z); } }); for (let j = 0; j + 1 < rings.length; j++) for (let i = 0; i < n; i++) { const a = j * n + i, b = j * n + (i + 1) % n; index.push(a, a + n, b, b, a + n, b + n); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(index); g.computeVertexNormals(); return g; };
