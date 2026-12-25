@@ -165,6 +165,7 @@ items:
     type: "equipment"
     source: "賭場兌換櫃"
     cost_chips: 1500             # economy-spec redemption_catalog
+    boss_gate_part: true
     tradable: false
   - id: "consumable_recovery_crystal"
     name_zh: "回復結晶"
