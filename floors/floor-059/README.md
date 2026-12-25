@@ -78,7 +78,7 @@ human_curator: "@andyy0216"
 
 ## 3. 關鍵人物與 NPC（Characters）
 
-本層共收錄 5 位完整 AI NPC 人格卡（皆為本計畫原創）：
+本層共收錄 5 位完整 AI NPC 人格卡（皆為本計畫原創）。3D Demo 內五位都有專屬模型，產生方式與來源見 [`tools/README.md`](./tools/README.md)：
 
 - [**安迪・測風者（Andy Vanekeeper）**](./npcs/npc-andy-vanekeeper.md) — **層主專屬常駐角色（`@andyy0216`）**。丹納克大風車鐵軸技師與風速測繪師，負責維護全鎮冷鋼軸承並繪製野外「無風盲區圖」。
 - [**赫爾嘉（Helga Hearth）**](./npcs/npc-helga-hearth.md) — 丹納克暖石餐館老闆娘，能從玩家點餐時的手勢一眼看出誰剛從前線鬼門關走回來。

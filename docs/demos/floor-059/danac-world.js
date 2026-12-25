@@ -15,6 +15,7 @@ import { loadSmartGlb } from '../floor-001/glb-rig-loader.js';
 import { buildDanacTown } from './danac-town.js';
 import { buildDanacNature } from './danac-nature.js';
 import { createDanacQuestSystem } from './danac-quests.js';
+import { loadResident } from './danac-npcs.js';
 
 const PBR_BASE = '../floor-001/textures/pbr/';
 const MODEL_BASE = '../floor-001/models/';
@@ -360,7 +361,7 @@ export async function startDanacWorld(canvas) {
       }
     }
 
-    // 2. All 5 Danac Resident NPCs (including Klaus Ironward!) upgraded to 360° PBR GPU-rigged models
+    // 2. All 5 Danac residents: own models (danac-npcs.js); file and role are the shared stand-in if one fails to load
     const npcConfigs = [
       { id: 'andy',  x: -19.5, z: -25.5, yaw: 0.25,           file: 'player_swordsman.glb',  height: 1.75, role: 'player' },
       { id: 'helga', x: -15.5, z:  21.0, yaw: Math.PI * 0.85, file: 'ally_rapier_fencer.glb',height: 1.66, role: 'ally' },
@@ -368,9 +369,13 @@ export async function startDanacWorld(canvas) {
       { id: 'talia', x:  21.5, z: -21.5, yaw: -0.45,          file: 'ally_rapier_fencer.glb',height: 1.60, role: 'ally' },
       { id: 'soren', x: -67.5, z:   4.0, yaw: Math.PI * 0.5,  file: 'player_swordsman.glb',  height: 1.72, role: 'player' }
     ];
+    const residents = npcConfigs.map(cfg => loadResident(cfg.id).catch(error => {
+      console.warn(`居民模型載入失敗，改用共用模型：${cfg.id}`, error);
+      return loadSmartGlb(cfg.file, { targetHeight: cfg.height, role: cfg.role });
+    }));
     for (let i = 0; i < npcConfigs.length; i++) {
       const cfg = npcConfigs[i];
-      const nRes = await loadSmartGlb(cfg.file, { targetHeight: cfg.height, role: cfg.role });
+      const nRes = await residents[i];
       if (nRes) {
         const holder = new THREE.Group();
         holder.position.set(cfg.x, walkHeight(cfg.x, cfg.z), cfg.z);
@@ -659,8 +664,9 @@ export async function startDanacWorld(canvas) {
           speed: 0, walkPhase: 0, time: t + npc.phaseOffset, combatReady: false, turnBank: 0
         });
       }
-      // Smoothly turn toward player when within 8 meters
       const dist = npc.holder.position.distanceTo(playerRoot.position);
+      if (npc.rig.update) npc.rig.update(dt, dialogueOpen && activeTarget?.id === npc.id, dist);
+      // Smoothly turn toward player when within 8 meters
       const desiredYaw = dist < 8.0
         ? Math.atan2(playerRoot.position.x - npc.holder.position.x, playerRoot.position.z - npc.holder.position.z)
         : npc.baseYaw;
