@@ -16,11 +16,11 @@ export const BOSS_CAM_DEFAULTS = Object.freeze({
   freeDist: 8.4,
   freePitch: 0.34,
   pivotLift: 2.0,
-  bossRadius: 5.0,       // horizontal clearance around Crassus's carapace
-  bossBlendPad: 2.2,     // smooth ramp band outside bossRadius
-  bossShellHeight: 5.6,  // carapace top above boss.y
-  bossClearance: 0.9,    // extra vertical margin above carapace for sightline
-  camClearance: 2.0,     // extra vertical margin when camera itself is over Boss
+  chestHeight: 1.1,
+  maxPitch: 1.12,        // steepest look-down (~64 deg); past that the hero is under the shell
+  liftDist: 11.0,        // chest-to-camera distance once fully lifted
+  sightMargin: 0.9,      // the sightline clears the shell by this much
+  camClearance: 1.8,     // the camera itself stays this far above the shell
   maxCamY: 19.5,         // stay well below the 24m arena ceiling
   arenaRadius: 23.6,
   wallMargin: 0.9,
@@ -28,6 +28,21 @@ export const BOSS_CAM_DEFAULTS = Object.freeze({
   lookRate: 8.0,
   maxStepPerSec: 30.0    // <= 0.5m per 1/60s frame
 });
+
+/**
+ * Height of Crassus above boss.y at a world point, 0 outside the body.
+ * Fitted to the vertices of boss_crassus.glb: the shell peaks at 6.3 m just ahead of the origin and
+ * reaches 4 m back; the claws and head reach 6 m forward at about 3 m.
+ */
+export function bossShellHeight(boss, x, z) {
+  const yaw = boss.yaw || 0, c = Math.cos(yaw), s = Math.sin(yaw), wx = x - boss.x, wz = z - boss.z;
+  const lx = wx * c - wz * s, lz = wx * s + wz * c;
+  const q = Math.hypot(lx / 4.5, (lz + 0.4) / 3.8);
+  const shell = q < 1 ? 3.7 + 2.7 * Math.pow(1 - q, 0.6) : 3.7 * (1 - smoothstep(1, 1.12, q));
+  const f = Math.hypot(lx / 4.6, (lz - 2.4) / 4.0);
+  // The gap between the two claws is open: a hero fighting face to face there is not covered by anything
+  return Math.max(shell, 3.1 * (1 - smoothstep(0.92, 1.06, f)) * smoothstep(0.7, 1.5, Math.abs(lx)));
+}
 
 /**
  * Computes the target { position, lookAt } for the Boss arena camera.
@@ -61,72 +76,63 @@ export function computeBossCameraTarget({
       y: boss.y + 2.8,
       z: player.z * 0.24 + boss.z * 0.76
     };
-    return { position: pos, lookAt: look, liftWeight: 0 };
+    return { position: pos, lookAt: look, liftWeight: 0, hidden: false };
   }
 
-  // Unlocked mode: fixed -Z facing (camera strictly south of player, no horizontal twist)
-  const cp = Math.cos(o.freePitch);
-  const sp = Math.sin(o.freePitch);
-  let dz = cp * o.freeDist;
-  const baseY = playerVisualY + o.pivotLift + sp * o.freeDist;
+  // Unlocked mode: fixed -Z facing (camera strictly south of player, no horizontal twist).
+  // Only the pitch and the distance change, so WASD never swings around.
+  const chestY = playerVisualY + o.chestHeight;
+  const baseDz = Math.cos(o.freePitch) * o.freeDist;
+  const baseDy = o.pivotLift + Math.sin(o.freePitch) * o.freeDist - o.chestHeight;
+  const basePitch = Math.atan2(baseDy, baseDz);
+  const baseDist = Math.hypot(baseDz, baseDy);
+
+  let pitch = basePitch;
+  let hidden = false;
+  const solid = bossAlive && !boss.under;
+  if (solid) {
+    for (let s = 0.25; s <= baseDz; s += 0.25) {
+      const h = bossShellHeight(boss, player.x, player.z + s);
+      if (h <= 0) continue;
+      const need = Math.atan2(boss.y + h + o.sightMargin - chestY, s);
+      if (need > o.maxPitch) hidden = true;
+      // The shell right above the hero counts in gradually, so stepping under it does not kick the camera
+      pitch = Math.max(pitch, basePitch + (Math.min(o.maxPitch, need) - basePitch) * smoothstep(0.2, 1.2, s));
+    }
+    if (bossShellHeight(boss, player.x, player.z) + boss.y > playerVisualY + 1.7) hidden = true;
+  }
+  const liftWeight = clamp((pitch - basePitch) / (o.maxPitch - basePitch), 0, 1);
+  const dist = baseDist + (o.liftDist - baseDist) * liftWeight;
+  let dz = Math.cos(pitch) * dist;
+  let cy = chestY + Math.sin(pitch) * dist;
 
   // Keep camera inside circular arena wall along +Z without changing X
   const maxR = o.arenaRadius - o.wallMargin;
   const maxZAtX = Math.sqrt(Math.max(0, maxR * maxR - player.x * player.x));
+  let squeeze = 1; // below 1 when the south wall keeps the camera from backing off
   if (player.z + dz > maxZAtX) {
-    dz = Math.max(2.6, maxZAtX - player.z);
+    const free = Math.max(2.6, maxZAtX - player.z);
+    squeeze = Math.min(1, free / dz);
+    dz = free;
   }
 
   const cx = player.x;
   const cz = player.z + dz;
-  let cy = baseY;
-  let liftWeight = 0;
-
-  if (bossAlive && !boss.under) {
-    // 2D horizontal segment from player (px, pz) to camera (cx, cz)
-    const segZ = cz - player.z;
-    const t = segZ > 1e-5 ? clamp((boss.z - player.z) / segZ, 0, 1) : 0;
-    const nearX = player.x;
-    const nearZ = player.z + segZ * t;
-    const dSeg = Math.hypot(nearX - boss.x, nearZ - boss.z);
-    const dCam = Math.hypot(cx - boss.x, cz - boss.z);
-    const dMin = Math.min(dSeg, dCam);
-
-    // Smooth blend weight: 0 when clearly away from Boss, 1 when Boss overlaps sightline or camera
-    liftWeight = 1 - smoothstep(o.bossRadius - 0.8, o.bossRadius + o.bossBlendPad, dMin);
-
-    if (liftWeight > 1e-4) {
-      const bossTop = boss.y + o.bossShellHeight;
-      const sightClearY = bossTop + o.bossClearance;
-      const playerChestY = playerVisualY + 1.1;
-
-      // Height needed so the ray from camera -> player chest passes over bossTop at parameter t
-      let neededY = baseY;
-      if (dSeg < o.bossRadius + o.bossBlendPad && t > 0.05) {
-        const rayNeeded = playerChestY + (sightClearY - playerChestY) / Math.max(t, 0.34);
-        if (rayNeeded > neededY) neededY = rayNeeded;
-      }
-      // Height needed so the camera itself stays strictly above Crassus's carapace
-      if (dCam < o.bossRadius + o.bossBlendPad) {
-        const camNeeded = bossTop + o.camClearance;
-        if (camNeeded > neededY) neededY = camNeeded;
-      }
-
-      neededY = Math.min(o.maxCamY, neededY);
-      cy = baseY + (neededY - baseY) * liftWeight;
-    }
+  if (solid) {
+    const under = bossShellHeight(boss, cx, cz);
+    if (under > 0) cy = Math.max(cy, boss.y + under + o.camClearance);
   }
+  cy = Math.min(o.maxCamY, cy);
 
   // Smoothly pull lookAt closer to player as camera lifts, so player stays well-centered in frame
-  const lookAheadZ = 5.0 * (1 - 0.78 * liftWeight);
-  const lookY = playerVisualY + 2.2 - 0.9 * liftWeight;
+  const lookAheadZ = 5.0 * (1 - 0.78 * liftWeight) * squeeze * squeeze;
   const look = {
     x: player.x,
-    y: lookY,
+    y: playerVisualY + 2.2 - 0.9 * liftWeight,
     z: player.z - lookAheadZ
   };
 
-  return { position: { x: cx, y: cy, z: cz }, lookAt: look, liftWeight };
+  return { position: { x: cx, y: cy, z: cz }, lookAt: look, liftWeight, hidden };
 }
 
 /**

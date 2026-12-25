@@ -3637,9 +3637,36 @@ export class Floor015BossGame {
 
     this.camera.position.set(camState.position.x, camState.position.y, camState.position.z);
     this.camLook.set(camState.lookAt.x, camState.lookAt.y, camState.lookAt.z);
+    const bossNear = Math.hypot(this.player.x - this.boss.x, this.player.z - this.boss.z) < 12;
+    this._showHeroThrough(!this.lockOn && bossAlive && bossNear);
 
     this.camera.lookAt(this.camLook);
     this.feel.apply(this.camera, dt);
+  }
+
+  /** Under the shell no camera angle can see the hero, so the covered part is drawn as a flat blue shape. */
+  _showHeroThrough(on) {
+    if (on && this.playerAvatar && !this._heroGhost) {
+      const body = [];
+      this.playerRig.root.traverse((m) => { if (m.isSkinnedMesh) body.push(m); });
+      if (!body.length) return;
+      this._heroGhostMat = new THREE.MeshBasicMaterial({ color: 0x3cc4ee, depthFunc: THREE.GreaterDepth, depthWrite: false, fog: false, toneMapped: false });
+      this._heroGhost = body.map((m) => {
+        const g = new THREE.SkinnedMesh(m.geometry, this._heroGhostMat);
+        g.bind(m.skeleton, m.bindMatrix);
+        g.frustumCulled = false;
+        g.renderOrder = 1; // after the arena and the Boss, before the hero, so he never tints himself
+        m.renderOrder = 2;
+        m.add(g);
+        return g;
+      });
+    }
+    for (const g of this._heroGhost || []) g.visible = on;
+    // The held weapon also comes after the shape, or the hero would shine blue through his own blade
+    if (this._heroGhost && this._ghostWeapon !== this._heldWeapon) {
+      this._ghostWeapon = this._heldWeapon;
+      this._heldWeapon?.traverse((m) => { if (m.isMesh) m.renderOrder = 2; });
+    }
   }
 
   _loop() {
@@ -3742,6 +3769,9 @@ export class Floor015BossGame {
     this.fpsMeter?.dispose();
     this.warnings?.dispose();
     this.bossMotion?.dispose();
+    for (const g of this._heroGhost || []) g.removeFromParent();
+    this._heroGhost = null;
+    this._heroGhostMat?.dispose();
     this.playerAvatar?.dispose?.();
     this.cinemaPipeline?.dispose?.();
     this.followCam?.clearBlockers?.();
