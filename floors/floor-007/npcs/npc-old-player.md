@@ -1,3 +1,30 @@
+---
+floor: 7
+npc_id: "npc_f007_old_player"
+name_zh: "不下注的老玩家"
+name_en: "The Old Player Who Never Bets"
+role: "賭場情報點／跨層方向情報"
+home_location: "賭場下注窗口旁"
+ai_assisted: true
+human_curator: "@kttcat"
+persona:
+  traits: ["從不下注", "收耐心不收錢", "只給方向不給答案"]
+  goal: "讓有耐心的人自己走過去看"
+  bottom_line: "不給座標、不給名字、不給數值"
+  speech_style: "慢條斯理，先看板再看人"
+  knowledge_scope:
+    knows: ["賠率板公開情報的讀法", "賭場窗口旁的人流與傳聞", "一條跨層方向情報：城鎮外圍不用武器的人"]
+    does_not_know: ["目標人物名字與座標", "他層事件與呈現", "Boss 機制細節"]
+  daily_routine:
+    morning: "賭場開門前到窗口旁站定，看賠率板更新"
+    afternoon: "窗口旁閒聊，聽新手聊出來的方向"
+    evening: "夜場人潮中看人下注，自己不下場"
+    night: "賭場收場後離開，行蹤不交代"
+boundaries:
+  will_not: ["下注", "賣情報後半段", "透露名字與座標"]
+aliases: ["老玩家"]
+---
+
 # 不下注的老玩家
 
 ## 定位

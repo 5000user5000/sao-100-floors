@@ -9,7 +9,7 @@ items:
   - id: "currency_volupta_chip"
     name_zh: "沃爾普塔籌碼"
     type: "currency"
-    rate_col: 100                # canon_anchor，economy-spec currency 既有
+    rate_col: 100                # canon_anchor；單向購入基準價（1 籌碼購入價 100 Col），非兌回換算率，籌碼不可兌回 Col
     redeemable_for_col: false    # economy-spec currency：籌碼不可兌回 Col，只換商品目錄
     tradable: false
   - id: "pass_vip_beach_day"
