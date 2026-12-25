@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { markThin } from '../../shared/camera/see-through.js';
+import { sight } from './sight.js';
 import { buildTree, loadLeaves } from './disc/flora.js';
 import { trackDistance } from './world-gorge.js';
 import { getFloor15Height, getFloor15WalkableHeight, isOnWalkableRamp } from './world-assets.js';
@@ -78,6 +80,9 @@ const SHAPES = {
   gorse: () => clumpGeometry(15, 4, 0.36, 1.5, 1.25), redheath: () => clumpGeometry(11, 4, 0.4, 1.5, 0.95), flowers: () => clumpGeometry(8, 3, 0.4, 1.2, 0.85), reed: () => clumpGeometry(3, 3, 0.3, 1.1, 1.9)
 };
 
+/** Low heather and fern stay whole: they never hide the hero, and a bald spot would follow him around. */
+const TALL = new Set(['pine_a', 'pine_b', 'pine_c', 'pine_dead', 'gorse', 'reed']);
+
 export function createFlora(scene, ground) {
   const uniforms = { uLf0: { value: blank() }, uLf1: { value: blank() }, uTime: { value: 0 }, ...ground.uniforms };
   const plants = [];
@@ -116,8 +121,8 @@ export function createFlora(scene, ground) {
   function buildPlants() {
     const geos = {}, ids = {}, col = new THREE.Color();
     let v = 0, n = 0;
-    for (const k in SHAPES) { const g = geos[k] = SHAPES[k](); v += g.attributes.position.count; n += g.index.count; }
-    batch = new THREE.BatchedMesh(plants.length, v, n, plantMaterial(false));
+    for (const k in SHAPES) { const g = geos[k] = SHAPES[k](); markThin(g, TALL.has(k), THREE.BufferAttribute); v += g.attributes.position.count; n += g.index.count; }
+    batch = new THREE.BatchedMesh(plants.length, v, n, sight.patch(plantMaterial(false), true));
     batch.name = 'f015_flora_batch';
     for (const k in geos) { ids[k] = batch.addGeometry(geos[k]); geos[k].dispose(); }
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), s = new THREE.Vector3();

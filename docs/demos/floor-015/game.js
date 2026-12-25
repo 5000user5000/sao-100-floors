@@ -32,6 +32,7 @@ import { loadSharedGlb, getSharedGltfLoader } from './shared-rig-loader.js';
 import { loadFloor15Kirito } from './hero-kirito-loader.js';
 import { createFollowCamera } from '../../shared/camera/follow-camera.js';
 import { createBossCameraState } from './boss-camera.js';
+import { sight } from './sight.js';
 import { createFloor15Stats } from './floor-systems.js';
 import { loadFloor15Model } from './world-assets.js';
 
@@ -1275,6 +1276,11 @@ export class Floor015BossGame {
       roughness: 0.66,
       metalness: 0.08
     });
+    // S21: whatever stands between the camera and the hero opens up. The walls and the big trusses share the iron
+    // and the deck timber, so the thin parts get their own copies.
+    sight.patch(saltPillarMat);
+    const thinIron = sight.patch(ironMat.clone());
+    const thinBronze = sight.patch(bronzeMat.clone());
     const rubbleMat = new THREE.MeshStandardMaterial({
       color: 0xbcb8ae,
       roughness: 0.65,
@@ -1295,7 +1301,7 @@ export class Floor015BossGame {
 
       const intactMesh = new THREE.Group();
       // Main faceted crystal salt column (Ø 3.2m, H 6.2m)
-      const core = new THREE.Mesh(new THREE.CylinderGeometry(1.38, 1.68, 6.2, 7), saltPillarMat.clone());
+      const core = new THREE.Mesh(new THREE.CylinderGeometry(1.38, 1.68, 6.2, 7), sight.patch(saltPillarMat.clone()));
       core.position.y = 3.1;
       core.castShadow = true;
       core.receiveShadow = true;
@@ -1311,7 +1317,7 @@ export class Floor015BossGame {
       }
 
       // Timber/iron bridgehead cap at +5.8m linking toward the outer ring
-      const cap = new THREE.Mesh(new THREE.CylinderGeometry(1.9, 1.6, 0.45, 8), ironMat);
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(1.9, 1.6, 0.45, 8), thinIron);
       cap.position.y = 5.95;
       intactMesh.add(cap);
       group.add(intactMesh);
@@ -1374,7 +1380,8 @@ export class Floor015BossGame {
     const segCount = 32;
     const innerR = 18.0;
     const outerR = 23.8;
-    const cableMat = new THREE.MeshStandardMaterial({ color: 0x627080, roughness: 0.35, metalness: 0.88 });
+    const cableMat = sight.patch(new THREE.MeshStandardMaterial({ color: 0x627080, roughness: 0.35, metalness: 0.88 }));
+    const rungMat = sight.patch(deckMat.clone());
 
     for (let i = 0; i < segCount; i++) {
       // Angle 0 = South (+Z), +/-PI = North (-Z)
@@ -1414,7 +1421,7 @@ export class Floor015BossGame {
 
       // Outer iron handrail posts & suspension cables anchoring to the 24m chamber wall
       if (!isRamp && i % 2 === 0) {
-        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.15, 6), ironMat);
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.15, 6), thinIron);
         post.position.set(Math.sin(aMid) * (innerR + 0.18), elev + 0.55, Math.cos(aMid) * (innerR + 0.18));
         this.scene.add(post);
 
@@ -1444,12 +1451,12 @@ export class Floor015BossGame {
       ladGroup.position.set(lx, 0, lz);
       ladGroup.rotation.y = la;
       for (const sx of [-0.42, 0.42]) {
-        const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 5.8, 5), bronzeMat);
+        const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 5.8, 5), thinBronze);
         rope.position.set(sx, 2.9, 0);
         ladGroup.add(rope);
       }
       for (let rungY = 0.5; rungY <= 5.3; rungY += 0.55) {
-        const rung = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.07, 0.1), deckMat);
+        const rung = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.07, 0.1), rungMat);
         rung.position.set(0, rungY, 0);
         ladGroup.add(rung);
       }
@@ -3642,6 +3649,7 @@ export class Floor015BossGame {
 
     this.camera.lookAt(this.camLook);
     this.feel.apply(this.camera, dt);
+    sight.update(this.playerRig.root.position, dt, this.state === 'playing');
   }
 
   /** Under the shell no camera angle can see the hero, so the covered part is drawn as a flat blue shape. */

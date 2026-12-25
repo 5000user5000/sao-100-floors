@@ -17,6 +17,7 @@ import { installFloor15Grade, setGradeMood, updateGrade } from './world-grade.js
 import { loadSharedGlb } from './shared-rig-loader.js';
 import { loadFloor15Kirito } from './hero-kirito-loader.js';
 import { createFollowCamera } from '../../shared/camera/follow-camera.js';
+import { sight } from './sight.js';
 import { createInteractTargets } from '../../shared/interact/target.js';
 import { AincradClock, validatePreset } from '../../shared/sky/sky-core.js';
 import { AincradSky, loadSkyData, loadPreset } from '../../shared/sky/sky-render.js';
@@ -5434,6 +5435,7 @@ export class Floor015WorldEngine {
     this.warnings?.update(simDt);
     this.trainingDummies?.update(dt);
     this._updateCamera(dt);
+    sight.update(this.playerPos, dt, this.started && this.camMode === 'third' && !this.burst.cutting); // S21：擋住主角的細物件變透
 
     // SAO Critical HP (<20%) pulsing crimson vignette + 420Hz lowpass acoustic tension!
     const hpRatio = this.state.hp / Math.max(1, this.state.hpMax);

@@ -19,6 +19,7 @@ import {
   gorgeWestX, gorgeEastX, westUpperZ, eastUpperZ, noise2, ANCHOR, DECKS, GORGE_MESH_Z, SALT_PILLARS, stairY, filledShore
 } from './world-gorge.js';
 import { coreSwap } from './disc/core-swap.js';
+import { sight, markVertices, DECK_MODULES, isDeckRail } from './sight.js';
 
 const LAYOUT_URL = './scene_layout.json';
 const DEMO_PREFIX = 'docs/demos/floor-015/';
@@ -924,7 +925,7 @@ export function buildFloor15Scene({
       glbs.forEach((g, i) => {
         const b = g && bakeModelGeometry(g);
         if (!b) return;
-        baked.set(TRIM_ASSETS[i], b.geometry);
+        baked.set(TRIM_ASSETS[i], markVertices(b.geometry, DECK_MODULES.has(TRIM_ASSETS[i]) ? isDeckRail : () => false, THREE.BufferAttribute));
         material ??= b.material;
       });
       if (baked.size < TRIM_ASSETS.length) root.add(buildBlockFallback(mats, layout));
@@ -933,6 +934,7 @@ export function buildFloor15Scene({
       material.vertexColors = false;
       for (const t of [material.map, material.normalMap, material.roughnessMap]) if (t) t.anisotropy = 8;
       decorateTrim(material);
+      sight.patch(material, true);
       const built = buildBatch('f015_trim_batch', baked, layout.placements, material);
       baked.forEach((g) => g.dispose());
       if (built) await show(built.batch);
@@ -990,12 +992,17 @@ export function buildFloor15Scene({
       const s = layout.ferry.scale;
       g.scene.scale.multiplyScalar(s);
       g.scene.position.set(-(b.min.x + b.max.x) / 2 * s, -b.min.y * s - 0.10, -(b.min.z + b.max.z) / 2 * s);
+      g.scene.updateMatrixWorld(true);
+      const v = new THREE.Vector3(), seen = new Set();
       g.scene.traverse((o) => {
         if (!o.isMesh) return;
         o.castShadow = true; o.receiveShadow = true;
+        // Posts, rails and roof give way to the view; the floor the hero stands on stays whole.
+        markVertices(o.geometry, (x, y, z) => v.set(x, y, z).applyMatrix4(o.matrixWorld).y > 0.35, THREE.BufferAttribute);
         // The source model is fully metallic, so its timber mirrors the pale sky. Dark tarred oak instead.
         const mat = o.material;
         mat.metalness = 0.12; mat.roughness = 0.9; mat.color.setHex(0x9a7050); mat.envMapIntensity = 0.7;
+        if (!seen.has(mat)) seen.add(sight.patch(mat, true));
       });
       try { await prepare(g.scene); } catch { /* shown anyway */ }
       cage.add(g.scene);

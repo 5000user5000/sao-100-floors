@@ -14,6 +14,7 @@ import { CoreSwap } from './core-swap.js';
 import { DiscCrowd } from './crowd.js';
 import { DiscStory } from './quests.js';
 import { airUniforms } from './air.js';
+import { sight } from '../sight.js';
 import { PLACE_TEXT, SCENE_PLACES, HERO, FRONT, DECKED } from './places.js';
 import { LANDMARKS } from '../world-data.js';
 import { isEn, say, OUTER_PLACE_NAMES_EN, OUTER_PLACE_NOTES_EN, trFrozen } from '../i18n-en.js';
@@ -45,7 +46,7 @@ export class DiscWorld {
     const maps = buildFieldTextures(r);
     this.terrain = new DiscTerrain(r, U, maps); this.water = new DiscWater(U, maps); this.flora = new DiscFlora(r, U, maps, leaves);
     step(0.6, '地形');
-    this.placer = await new DiscPlacer({ data: DATA, models: MODELS, kitU: U, material: createKitMaterial(U) }).load();
+    this.placer = await new DiscPlacer({ data: DATA, models: MODELS, kitU: U, material: createKitMaterial(U), thin: sight.patch(createKitMaterial(U), true) }).load();
     await this.placer.registerScenes(); this.core = new CoreSwap(this.placer, e); step(0.9, '聚落');
     if (e._disposed) return null;
     this.group.add(this.terrain.mesh, this.water.group, this.flora.group, this.placer.group);
