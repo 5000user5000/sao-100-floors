@@ -574,7 +574,11 @@ export async function loadFloor15Kirito({
         }
       }
 
+      // The mixer skips a bone whose clip value did not change since the last frame. What the body adds on top would then
+      // pile up frame after frame (the head turned full circles while standing still), so go back to the clip's own pose first.
+      for (const p of clipPose) { p.bone.position.copy(p.pos); p.bone.quaternion.copy(p.quat); }
       mixer.update(isFrozen ? 0 : safeDt);
+      for (const p of clipPose) { p.pos.copy(p.bone.position); p.quat.copy(p.bone.quaternion); }
 
       // Subtle wind flutter on the coat tails
       const windOsc = Math.sin(state.time * 3.1) * (state.speed > 0.1 ? 0.025 : 0.010);
@@ -606,6 +610,8 @@ export async function loadFloor15Kirito({
 
     fadeToClip(resolveFormIdleClip(), { fadeIn: 0.01, loop: true });
     mixer.update(0);
+    const clipPose = [];
+    model.traverse((b) => { if (b.isBone) clipPose.push({ bone: b, pos: b.position.clone(), quat: b.quaternion.clone() }); });
 
     return {
       group,

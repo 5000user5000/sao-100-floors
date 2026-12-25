@@ -1,6 +1,6 @@
-// ai_assisted: true · human_reviewed: true
+// ai_assisted: true · human_reviewed: false
 // Pure camera solver for the Floor 015 Boss Arena (no Three.js dependency).
-// Lock-on keeps the existing over-the-shoulder framing.
+// Lock-on keeps the over-the-shoulder framing, and gives way only so far that the hero stays in the picture.
 // Unlocked mode keeps horizontal facing fixed (-Z) and smoothly lifts the camera
 // over Crassus's carapace when the Boss sits between the camera and the player.
 
@@ -13,6 +13,8 @@ const smoothstep = (e0, e1, x) => {
 export const BOSS_CAM_DEFAULTS = Object.freeze({
   lockDist: 7.6,
   lockPitch: 0.24,
+  lockLift: 2.4,         // extra height when a wall leaves the camera no room behind the hero
+  lockHeroDrop: 0.31,    // radians the hero's chest may sit below the middle of the picture (its edge is at 0.45)
   freeDist: 8.4,
   freePitch: 0.34,
   pivotLift: 2.0,
@@ -32,21 +34,29 @@ export const BOSS_CAM_DEFAULTS = Object.freeze({
 /**
  * Height of Crassus above boss.y at a world point, 0 outside the body.
  * Fitted to the vertices of boss_crassus.glb: the shell peaks at 6.3 m just ahead of the origin and
- * reaches 4 m back; the claws and head reach 6 m forward at about 3 m.
+ * reaches 4 m back; the claws and head reach 6 m forward at about 3 m. `boss.size` enlarges all of it.
  */
 export function bossShellHeight(boss, x, z) {
-  const yaw = boss.yaw || 0, c = Math.cos(yaw), s = Math.sin(yaw), wx = x - boss.x, wz = z - boss.z;
+  const yaw = boss.yaw || 0, c = Math.cos(yaw), s = Math.sin(yaw), k = boss.size || 1, wx = (x - boss.x) / k, wz = (z - boss.z) / k;
   const lx = wx * c - wz * s, lz = wx * s + wz * c;
   const q = Math.hypot(lx / 4.5, (lz + 0.4) / 3.8);
   const shell = q < 1 ? 3.7 + 2.7 * Math.pow(1 - q, 0.6) : 3.7 * (1 - smoothstep(1, 1.12, q));
   const f = Math.hypot(lx / 4.6, (lz - 2.4) / 4.0);
   // The gap between the two claws is open: a hero fighting face to face there is not covered by anything
-  return Math.max(shell, 3.1 * (1 - smoothstep(0.92, 1.06, f)) * smoothstep(0.7, 1.5, Math.abs(lx)));
+  return k * Math.max(shell, 3.1 * (1 - smoothstep(0.92, 1.06, f)) * smoothstep(0.7, 1.5, Math.abs(lx)));
+}
+
+/** Lock-on looks at the Boss; when that would push the hero out through the bottom edge, look lower. */
+function keepHeroInFrame(pos, look, player, playerVisualY, o) {
+  const flat = Math.hypot(look.x - pos.x, look.z - pos.z);
+  const hero = Math.atan2(pos.y - playerVisualY - o.chestHeight, Math.max(0.5, Math.hypot(player.x - pos.x, player.z - pos.z)));
+  const down = Math.min(1.35, Math.max(Math.atan2(pos.y - look.y, flat), hero - o.lockHeroDrop));
+  return { x: look.x, y: pos.y - Math.tan(down) * flat, z: look.z };
 }
 
 /**
  * Computes the target { position, lookAt } for the Boss arena camera.
- * In lock-on mode, `followPos` (from shared createFollowCamera) is preserved verbatim.
+ * In lock-on mode, `followPos` (from shared createFollowCamera) is kept unless a wall or the Boss itself is in the way.
  * In unlocked mode, keeps camera directly south (+Z) of player and lifts vertically over Crassus.
  */
 export function computeBossCameraTarget({
@@ -73,10 +83,15 @@ export function computeBossCameraTarget({
         };
     const look = {
       x: player.x * 0.24 + boss.x * 0.76,
-      y: boss.y + 2.8,
+      y: boss.y + 2.8 * (boss.size || 1),
       z: player.z * 0.24 + boss.z * 0.76
     };
-    return { position: pos, lookAt: look, liftWeight: 0, hidden: false };
+    // With a wall behind him the camera cannot back off, so what it loses in distance it gains in height
+    const room = clamp(Math.hypot(pos.x - player.x, pos.z - player.z) / (cp * o.lockDist), 0, 1);
+    pos.y += o.lockLift * (1 - smoothstep(0.35, 0.85, room));
+    const over = boss.under ? 0 : bossShellHeight(boss, pos.x, pos.z);
+    if (over > 0) pos.y = Math.max(pos.y, boss.y + over + o.camClearance);
+    return { position: pos, lookAt: keepHeroInFrame(pos, look, player, playerVisualY, o), liftWeight: 0, hidden: false };
   }
 
   // Unlocked mode: fixed -Z facing (camera strictly south of player, no horizontal twist).
@@ -179,7 +194,11 @@ export function createBossCameraState(opts = {}) {
       look.y += (target.lookAt.y - look.y) * al;
       look.z += (target.lookAt.z - look.z) * al;
 
-      return { position: { ...pos }, lookAt: { ...look }, target };
+      // The eased view lags behind a charge, so the hero is kept in frame once more on what is actually shown
+      const shown = input.lockOn && input.bossAlive !== false
+        ? keepHeroInFrame(pos, look, input.player, input.playerVisualY ?? input.player.y, o)
+        : { ...look };
+      return { position: { ...pos }, lookAt: shown, target };
     }
   };
 }

@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Floor 015 Boss 3D 實機試玩：斷潮重螯・克萊斯 | SAO 100 Floors</title>
-  <meta name="description" content="SAO 100 Floors 第 15 層瀏覽器 Three.js PBR 3D 守層 Boss 戰：在直徑 48 公尺的沉潮海蝕石閘廳迎戰「斷潮重螯・克萊斯」，親歷 0.2m → 0.9m → 4.2m 三段水位劇變、結晶鹽甲破甲、+5.5m 鐵索懸台決戰與《斷柱撞擊》3.2 秒卡柱破防。" />
+  <meta name="description" content="SAO 100 Floors 第 15 層瀏覽器 Three.js PBR 3D 守層 Boss 戰：在直徑 64 公尺的沉潮海蝕石閘廳迎戰「斷潮重螯・克萊斯」，親歷 0.2m → 0.9m → 4.2m 三段水位劇變、結晶鹽甲破甲、+5.5m 鐵索懸台決戰與《斷柱撞擊》3.2 秒卡柱破防。" />
   <link rel="canonical" href="https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-015/boss.html" />
   <meta property="og:type" content="website" />
   <meta property="og:title" content="Floor 015 3D 實機試玩 — 斷潮重螯・克萊斯 | SAO 100 Floors" />
@@ -1156,10 +1156,10 @@
     <!-- Pre-Battle Loadout Dialog -->
     <div class="modal-backdrop" id="menu-overlay" role="dialog" aria-modal="true" aria-labelledby="loadout-title">
       <div class="modal-card">
-        <div class="eyebrow">FLOOR 015 // SUNKEN SLUICE CHAMBER · Ø 48M 3D BOSS DEMO</div>
+        <div class="eyebrow">FLOOR 015 // SUNKEN SLUICE CHAMBER · Ø 64M 3D BOSS DEMO</div>
         <h1 class="modal-title" id="loadout-title">斷潮重螯・克萊斯</h1>
         <p class="modal-desc">
-          推開沉潮海閘塔頂層的青銅巨門，步入直徑 48 公尺的海蝕石閘廳。嚴守無魔法純物理法則——面對 5 條血條與三段海閘水位劇變（0.2m → 0.9m → 4.2m）：Phase 1 擊碎結晶鹽甲；Phase 2 應對湧潮齊膝與拍水浪牆；Phase 3 撤上 +5.5m 鐵索懸台，誘使克萊斯撞塌鹽柱卡住右螯（3.2 秒破防窗口）！
+          推開沉潮海閘塔頂層的青銅巨門，步入直徑 64 公尺的海蝕石閘廳。嚴守無魔法純物理法則——面對 5 條血條與三段海閘水位劇變（0.2m → 0.9m → 4.2m）：Phase 1 擊碎結晶鹽甲；Phase 2 應對湧潮齊膝與拍水浪牆；Phase 3 撤上 +5.5m 鐵索懸台，誘使克萊斯撞塌鹽柱卡住右螯（3.2 秒破防窗口）！
         </p>
 
         <div class="sec-head">
@@ -1276,7 +1276,7 @@
     import { devMode, floorQuery, openProgress, progressSettled, readProgress } from './progress.js';
     import { enhanceLevel } from './world-crafts.js';
     import { phoneReady } from './phone-ready.js';
-    import { Floor015BossGame } from './game.js?v=6';
+    import { Floor015BossGame } from './game.js?v=7';
     import { initSaoVfx } from '../../sao-vfx.js?v=3';
     import { createTouchHud } from '../../shared/aincrad-hud/hud.js?v=1';
     import { createActionBridge, bindKeyboard } from '../../shared/aincrad-hud/action-bridge.js?v=1';
@@ -1377,7 +1377,7 @@
       zh: {
         title: 'Floor 015 Boss 3D 實機試玩：斷潮重螯・克萊斯 | SAO 100 Floors',
         loadoutTitle: '斷潮重螯・克萊斯',
-        loadoutDesc: '推開沉潮海閘塔頂層的青銅巨門，步入直徑 48 公尺的海蝕石閘廳。嚴守無魔法純物理法則——面對 5 條血條與三段海閘水位劇變（0.2m → 0.9m → 4.2m）：Phase 1 擊碎結晶鹽甲；Phase 2 應對湧潮齊膝與拍水浪牆；Phase 3 撤上 +5.5m 鐵索懸台，誘使克萊斯撞塌鹽柱卡住右螯（3.2 秒破防窗口）！',
+        loadoutDesc: '推開沉潮海閘塔頂層的青銅巨門，步入直徑 64 公尺的海蝕石閘廳。嚴守無魔法純物理法則——面對 5 條血條與三段海閘水位劇變（0.2m → 0.9m → 4.2m）：Phase 1 擊碎結晶鹽甲；Phase 2 應對湧潮齊膝與拍水浪牆；Phase 3 撤上 +5.5m 鐵索懸台，誘使克萊斯撞塌鹽柱卡住右螯（3.2 秒破防窗口）！',
         backWorld: '← 返回第 15 層完整 3D 世界',
         startBtn: 'LINK START · 推開沉潮海閘門',
         victoryTitle: '斷潮重螯・克萊斯已化為多邊形消散',
@@ -1422,7 +1422,7 @@
       en: {
         title: 'Floor 015 3D Boss Demo: Crassus the Tide-Breaker | SAO 100 Floors',
         loadoutTitle: 'Crassus the Tide-Breaker',
-        loadoutDesc: 'Push open the bronze sluice doors into the 48m Sunken Sluice Chamber. Strictly magic-free physics — 5 HP bars across 3 flooding water levels (0.2m → 0.9m → 4.2m): Phase 1 shatters crystal salt chest armor; Phase 2 battles knee-deep water drag & wave walls; Phase 3 climbs to +5.5m suspended cable platforms to trap Crassus’s claw in shattered pillars (3.2s Break window)!',
+        loadoutDesc: 'Push open the bronze sluice doors into the 64m Sunken Sluice Chamber. Strictly magic-free physics — 5 HP bars across 3 flooding water levels (0.2m → 0.9m → 4.2m): Phase 1 shatters crystal salt chest armor; Phase 2 battles knee-deep water drag & wave walls; Phase 3 climbs to +5.5m suspended cable platforms to trap Crassus’s claw in shattered pillars (3.2s Break window)!',
         backWorld: '← Return to Floor 015 Full 3D World',
         startBtn: 'LINK START · Open Sluice Gate',
         victoryTitle: 'Crassus the Tide-Breaker Shattered!',
