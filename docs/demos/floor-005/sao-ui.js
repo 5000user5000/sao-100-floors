@@ -100,8 +100,18 @@ export function initSaoUi({
   isBlocked = () => false,
   onOpen = null,
   onClose = null,
+  onUiSound = null,
   titleConfig = {},
 }) {
+  function emitUiSound(name) {
+    if (typeof onUiSound === 'function') {
+      try {
+        onUiSound(name);
+      } catch {
+        // Ignore sound callback errors
+      }
+    }
+  }
   const menuBtn = document.getElementById('sao-menu-btn');
   const menuModal = document.getElementById('sao-menu-modal');
   const menuShell = document.getElementById('sao-menu-shell');
@@ -470,6 +480,94 @@ export function initSaoUi({
     }
   }
 
+  function buildFallbackQuestStages(q) {
+    const rawFlags = (q.questProgress && q.questProgress.flags) || q.flags || {};
+    const inhibCount = Math.max(0, Math.floor(Number(q.inhibitorCount) || 0));
+    const bossMaxHp = Number.isFinite(Number(q.bossMaxHp)) && Number(q.bossMaxHp) > 0 ? Number(q.bossMaxHp) : 3;
+    const bossHp = Number.isFinite(Number(q.bossHp)) ? Number(q.bossHp) : bossMaxHp;
+    const bossState = typeof q.bossState === 'string' ? q.bossState : 'inactive';
+    const bossDone = bossState === 'done' || bossHp === 0;
+    const bossWeakened = (bossState !== 'inactive' && bossHp < bossMaxHp) || bossDone;
+    const reward = Boolean(q.rewardGranted);
+
+    const sterile = Boolean(rawFlags.flag_f005_sterile_rule_learned);
+    const vat = Boolean(rawFlags.flag_f005_vat_rented);
+    const cultured = Boolean(rawFlags.flag_f005_first_strain_cultured) || inhibCount > 0;
+    const inhibitor = Boolean(rawFlags.flag_f005_inhibitor_brewed) || inhibCount > 0 || bossWeakened;
+    const tpFound = Boolean(rawFlags.flag_f005_teleport_circle_found);
+    const labEntered = Boolean(rawFlags.flag_f005_labyrinth_entered);
+    const raidPrep = Boolean(rawFlags.flag_f005_raid_prepared);
+    const cleared = Boolean(rawFlags.flag_f005_mycelia_cleared) || bossDone || reward;
+    const buckler = Boolean(rawFlags.flag_f005_buckler_claimed) || (cleared && reward);
+
+    const s1Status = cultured ? 'done' : (sterile || vat ? 'active' : 'not_started');
+    const s1Hint = cultured
+      ? '已完成無菌圈入門培養，可推進至「02 路被吃掉了」。'
+      : !sterile
+        ? '找涅爾學規矩，了解無菌圈與培養槽使用原則。'
+        : !vat
+          ? '開培養面板租槽，啟動東側培養槽。'
+          : '選擇菌株完成培養並領取成品。';
+
+    const s2Status = labEntered ? 'done' : (cultured || inhibitor || tpFound ? 'active' : 'not_started');
+    const s2Hint = labEntered
+      ? '已進入迷宮推進，可展開「03 會呼吸的牆」。'
+      : !cultured && !inhibitor && !tpFound
+        ? '先完成「01 無菌圈的規矩」，再於培養槽培養抑制劑。'
+        : !inhibitor
+          ? '於東側培養槽以「靜苔」培養抑制劑並領取。'
+          : !tpFound
+            ? '去挖掘場深處傳送陣（北隘口・西廊・塔門廳在 Demo 切片中合併於「經傳送陣進入迷宮」呈現）。'
+            : '啟動挖掘場深處傳送陣，進入迷宮推進。';
+
+    const s3Status = buckler ? 'done' : (labEntered || raidPrep || cleared ? 'active' : 'not_started');
+    const s3Hint = buckler
+      ? '主線完成！已擊敗菌母並領取「活織圓盾」。'
+      : cleared
+        ? '前往深巢北側後方龕室台座領取活織圓盾。'
+        : !labEntered && !raidPrep
+          ? '先進入迷宮並備足培養抑制劑，再展開深巢攻略。'
+          : !raidPrep
+            ? `找維奧拉或哈根確認攻略備料（需抑制劑>=3瓶且已進迷宮；目前 ${inhibCount} 瓶），或直接深入擊敗菌母。`
+            : '循五色菌光穿過菌膜門，以培養抑制劑擊敗菌母。';
+
+    return [
+      {
+        id: 'main01',
+        title: '01 無菌圈的規矩',
+        status: s1Status,
+        nextHint: s1Hint,
+        flags: [
+          { id: 'flag_f005_sterile_rule_learned', label: '習得無菌規矩', done: sterile },
+          { id: 'flag_f005_vat_rented', label: '租用培養槽', done: vat },
+          { id: 'flag_f005_first_strain_cultured', label: '領取培養成品', done: cultured },
+        ],
+      },
+      {
+        id: 'main02',
+        title: '02 路被吃掉了',
+        status: s2Status,
+        nextHint: s2Hint,
+        flags: [
+          { id: 'flag_f005_inhibitor_brewed', label: '備妥培養抑制劑', done: inhibitor },
+          { id: 'flag_f005_teleport_circle_found', label: '發現挖掘場傳送陣', done: tpFound },
+          { id: 'flag_f005_labyrinth_entered', label: '進入迷宮推進', done: labEntered },
+        ],
+      },
+      {
+        id: 'main03',
+        title: '03 會呼吸的牆',
+        status: s3Status,
+        nextHint: s3Hint,
+        flags: [
+          { id: 'flag_f005_raid_prepared', label: '確認攻略備料', done: raidPrep },
+          { id: 'flag_f005_mycelia_cleared', label: '擊敗菌母', done: cleared },
+          { id: 'flag_f005_buckler_claimed', label: '領取活織圓盾', done: buckler },
+        ],
+      },
+    ];
+  }
+
   function renderQuestTab(container) {
     const q = typeof getQuestData === 'function' ? getQuestData() : {
       strainsCollected: 0,
@@ -485,83 +583,69 @@ export function initSaoUi({
     };
 
     const list = el('div', 'sao-quest-list');
+    const stages = Array.isArray(q.questStages) && q.questStages.length > 0
+      ? q.questStages
+      : buildFallbackQuestStages(q);
 
-    // 1) Culture vat & Inhibitor preparation
-    const prepDone = q.inhibitorCount > 0 || q.bossState === 'done';
-    const q1 = el('div', `sao-quest-card${prepDone ? ' done' : ''}`);
-    const q1Head = el('div', 'sao-quest-head');
-    q1Head.append(
-      el('span', 'sao-quest-title', '無菌圈培養・備妥培養抑制劑'),
-      el('span', prepDone ? 'sao-badge-cyan' : 'sao-badge-gold', prepDone ? '已持有' : '進行中')
-    );
-    const q1Desc = el(
-      'div',
-      'sao-quest-desc',
-      `目前持有培養抑制劑：${q.inhibitorCount} 瓶（培養槽：${q.cultureStatusText}）。`
-    );
-    q1.append(q1Head, q1Desc);
-    list.appendChild(q1);
+    const statusMeta = {
+      done: { label: '已完成', cls: 'sao-badge-cyan' },
+      active: { label: '進行中', cls: 'sao-badge-gold' },
+      not_started: { label: '未開始', cls: 'sao-badge-dim' },
+    };
 
-    // 2) Wild Strain Collection (8 spots across overworld + labyrinth)
+    // 1) Main story 3-stage cards
+    for (const stage of stages) {
+      const meta = statusMeta[stage.status] || statusMeta.not_started;
+      const card = el('div', `sao-quest-card${stage.status === 'done' ? ' done' : ''}`);
+      const head = el('div', 'sao-quest-head');
+      head.append(
+        el('span', 'sao-quest-title', stage.title || stage.id),
+        el('span', meta.cls, meta.label)
+      );
+      card.appendChild(head);
+
+      if (stage.nextHint) {
+        card.appendChild(el('div', 'sao-quest-desc', stage.nextHint));
+      }
+
+      if (Array.isArray(stage.flags) && stage.flags.length > 0) {
+        const line = stage.flags
+          .map((fl) => {
+            if (fl && typeof fl === 'object') {
+              return `${fl.done ? '✓' : '・'} ${fl.label || fl.id}`;
+            }
+            return `・ ${String(fl)}`;
+          })
+          .join('　');
+        const flagsRow = el('div', 'sao-quest-desc', line);
+        flagsRow.style.fontSize = '11.5px';
+        flagsRow.style.opacity = '0.82';
+        card.appendChild(flagsRow);
+      }
+
+      list.appendChild(card);
+    }
+
+    // 2) Side / Exploration Record: Wild Strain Collection (8 spots across overworld + labyrinth)
     const strainPct = Math.round((q.strainsCollected / Math.max(1, q.strainsTotal)) * 100);
     const strainDone = q.strainsCollected >= q.strainsTotal;
-    const q2 = el('div', `sao-quest-card${strainDone ? ' done' : ''}`);
-    const q2Head = el('div', 'sao-quest-head');
-    q2Head.append(
-      el('span', 'sao-quest-title', '野生菌株採集調查'),
+    const qStrain = el('div', `sao-quest-card${strainDone ? ' done' : ''}`);
+    const qStrainHead = el('div', 'sao-quest-head');
+    qStrainHead.append(
+      el('span', 'sao-quest-title', '支線／探索紀錄・野生菌株採集調查'),
       el('span', strainDone ? 'sao-badge-cyan' : 'sao-badge-gold', `${q.strainsCollected} / ${q.strainsTotal}`)
     );
-    const q2Track = el('div', 'sao-gauge-track');
-    const q2Fill = el('i', 'sao-gauge-fill');
-    q2Fill.style.width = `${strainPct}%`;
-    q2Track.appendChild(q2Fill);
-    const q2Desc = el(
+    const qStrainTrack = el('div', 'sao-gauge-track');
+    const qStrainFill = el('i', 'sao-gauge-fill');
+    qStrainFill.style.width = `${strainPct}%`;
+    qStrainTrack.appendChild(qStrainFill);
+    const qStrainDesc = el(
       'div',
       'sao-quest-desc',
       `菌毯外環 ${q.overworldStrains}/3・菌母巢道迷宮 ${q.labyrinthStrains}/5`
     );
-    q2.append(q2Head, q2Track, q2Desc);
-    list.appendChild(q2);
-
-    // 3) Boss Encounter: Mycelia
-    const bossDone = q.bossState === 'done';
-    const bossBadge = bossDone
-      ? '已攻略'
-      : q.bossState === 'active' || q.bossState === 'paused'
-        ? `HP ${q.bossHp}/${q.bossMaxHp}`
-        : '未遭遇';
-    const q3 = el('div', `sao-quest-card${bossDone ? ' done' : ''}`);
-    const q3Head = el('div', 'sao-quest-head');
-    q3Head.append(
-      el('span', 'sao-quest-title', '深巢攻略・菌母・米塞莉亞'),
-      el('span', bossDone ? 'sao-badge-cyan' : 'sao-badge-gold', bossBadge)
-    );
-    const q3Desc = el(
-      'div',
-      'sao-quest-desc',
-      bossDone
-        ? '菌母已枯萎退去，深巢北側後方龕室與傳送光碑已開啟。'
-        : '經遠北遺跡挖掘場傳送陣進入迷宮，循五色菌光抵達菌母之室並以抑制劑削弱菌牆。'
-    );
-    q3.append(q3Head, q3Desc);
-    list.appendChild(q3);
-
-    // 4) LA Reward: Living Weave Buckler
-    const q4 = el('div', `sao-quest-card${q.rewardGranted ? ' done' : ''}`);
-    const q4Head = el('div', 'sao-quest-head');
-    q4Head.append(
-      el('span', 'sao-quest-title', '後方龕室・活織圓盾'),
-      el('span', q.rewardGranted ? 'sao-badge-cyan' : 'sao-badge-dim', q.rewardGranted ? '已領取' : '未取得')
-    );
-    const q4Desc = el(
-      'div',
-      'sao-quest-desc',
-      q.rewardGranted
-        ? '已於深巢後方龕室寶箱台座領取「活織圓盾」。'
-        : '擊退菌母・米塞莉亞後，可於北側後方龕室台座領取 LA 掉落獎勵。'
-    );
-    q4.append(q4Head, q4Desc);
-    list.appendChild(q4);
+    qStrain.append(qStrainHead, qStrainTrack, qStrainDesc);
+    list.appendChild(qStrain);
 
     container.appendChild(list);
   }
@@ -618,6 +702,7 @@ export function initSaoUi({
     if (!TAB_META[tabId]) return;
     activeTab = tabId;
     renderActiveTab();
+    emitUiSound('uiClick');
   }
 
   function openMenu(initialTab = null) {
@@ -632,6 +717,7 @@ export function initSaoUi({
       if (typeof onOpen === 'function') {
         try { onOpen(); } catch {}
       }
+      emitUiSound('uiOpen');
       if (menuBtn) {
         menuBtn.classList.add('active');
         menuBtn.setAttribute('aria-expanded', 'true');
@@ -663,6 +749,7 @@ export function initSaoUi({
   function closeMenu(immediate = false) {
     if (!menuOpen) return false;
     menuOpen = false;
+    emitUiSound('uiClose');
     clearInterval(refreshTimer);
     refreshTimer = 0;
     clearTimeout(closeAnimTimer);

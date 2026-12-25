@@ -19,7 +19,7 @@ strata_act: 1
 
 > 踏出轉移門的第一口空氣是乾的：石灰粉與硫磺味把鼻腔洗得乾乾淨淨，腳下白石板微涼，四周近乎無聲——直到你走過熏蒸門，濕熱的土腥味與發酵麥糊的甜味像一條毯子蓋上來，腳下的地面開始發出輕輕的『噗』聲。
 
-**層級狀態：🟡 建設中 — 規格 v1.0（自評，待維護者核驗；frontmatter `status` 保守維持 `draft`，升階 `review` 由維護者認定）。** 本包已完成規格檔集合（README／environment／boss／monsters／audio／map／design-spec／NPC／任務／道具）與 Demo 基準值回寫對齊：於 v0.2 接入全服共用 BGM 佔位曲與共用天空 preset，v0.3 起發展 3D 漫遊 Demo（[`docs/demos/floor-005/`](../../docs/demos/floor-005/index.html)），至 v0.7 已擴充為可完整遊玩一輪的閉環——無菌圈培養槽養成抑制劑 → 北熏蒸門 → 467 公尺連續長軸的大世界菌毯帶與遺跡挖掘場 → 深處隱藏傳送陣 → 獨立頁迷宮（7×16 格、主路 32 格、五階冷暖菌光地標、菌膜門、Boss 房與後方龕室領取活織圓盾、傳送光碑回城），出生點至 Boss 龕室總路程 `785.1 m`。v0.8 再補上精緻化三項：EffectComposer 後製（Bloom、PCFSoft 陰影與程式生成環境反射，含 FPS 自動降級）、四套 ambientCG CC0 PBR 材質，以及 SAO 風格層級選單與開場標題序列。
+**層級狀態：🟡 建設中 — 規格 v1.0（自評，待維護者核驗；frontmatter `status` 保守維持 `draft`，升階 `review` 由維護者認定）。** 本包已完成規格檔集合（README／environment／boss／monsters／audio／map／design-spec／NPC／任務／道具）與 Demo 基準值回寫對齊：於 v0.2 接入全服共用 BGM 佔位曲與共用天空 preset，v0.3 起發展 3D 漫遊 Demo（[`docs/demos/floor-005/`](../../docs/demos/floor-005/index.html)），至 v0.7 已擴充為可完整遊玩一輪的閉環——無菌圈培養槽養成抑制劑 → 北熏蒸門 → 467 公尺連續長軸的大世界菌毯帶與遺跡挖掘場 → 深處隱藏傳送陣 → 獨立頁迷宮（7×16 格、主路 32 格、五階冷暖菌光地標、菌膜門、Boss 房與後方龕室領取活織圓盾、傳送光碑回城），出生點至 Boss 龕室總路程 `785.1 m`。v0.8 再補上精緻化三項：EffectComposer 後製（Bloom、PCFSoft 陰影與程式生成環境反射，含 FPS 自動降級）、四套 ambientCG CC0 PBR 材質，以及 SAO 風格層級選單與開場標題序列。v0.9 則把次要石土表面補齊 PBR、讓四名既有 NPC 進場對話並以版本化 localStorage 保存主線任務進度，再加入全程式合成 SFX（新增音檔 0 bytes）。
 > ⚠️ **金標 🔵 門檻缺口誠實標記**：本層**尚未交付原創配樂音檔**（[`audio.md`](./audio.md) 目前為全服共用 BGM 佔位對照＋場景優先 ducking＋傳送過場音效規格），此項屬金標 🔵「規格完備」門檻之一未達，且仍待維護者進行人工零水文核驗，故 `status` 保守維持 `draft`、不自封 `review`。
 
 ## 核心概念
@@ -133,7 +133,7 @@ strata_act: 1
 - 雲帆商隊：卡爾路因的培養液、抑制劑與消毒結晶很適合成為跨層貨物（建議由商隊層主認領）。
 - 數值：Act I 曲線，玩家 Lv13–18，Boss 4 條血、36 人。
 
-## 8. 3D 瀏覽器 Demo（v0.8）與後續計畫
+## 8. 3D 瀏覽器 Demo（v0.9）與後續計畫
 
 - **主頁（大世界）**：[`docs/demos/floor-005/index.html`](../../docs/demos/floor-005/index.html)（實作見 [`world.js`](../../docs/demos/floor-005/world.js)，與迷宮頁共用 [`floor005-common.js`](../../docs/demos/floor-005/floor005-common.js)、[`floor005-state.js`](../../docs/demos/floor-005/floor005-state.js) 與傳送過場 [`teleport-fx.js`](../../docs/demos/floor-005/teleport-fx.js)）。
   - 路線：**無菌圈轉移門廣場**（乾燥石灰白石板、培養槽互動：選菌株培養出抑制劑等成品）→ **北熏蒸門**（可穿越消毒廊道、蒸氣與場景音訊優先 ducking）→ **螢光菌毯帶與遺跡區**（連續長軸 467 公尺，含第二挖掘區與遺跡群落，步行至迷宮入口約 492 公尺）→ **遺跡挖掘場最深處的隱藏傳送陣**（無路標，靠近才充能亮起）。
@@ -160,6 +160,8 @@ strata_act: 1
 
 ## 11. 版本紀錄（Changelog）
 
+- **Demo v0.9.1 實玩回饋修復**：依 Issue #29 公開版實玩回饋修復七點——鏡頭獨立回正（R 鍵／雙擊／雙點）、直式首次進入操作＋目前目標提示卡、BGM 改為僅由聲音按鈕／橫幅啟動並持久化靜音偏好、BGM 提示不再遮擋觀測塔連結、世界邊緣補雙層岩壁剪影與霧色漸層消除黑色地平線、無目標按 E 顯示回饋提示、關鍵招牌與建築窗戶辨識度提升並新增出生點導引石碑。
+- **Demo v0.9 深度補完**：圍牆、熏蒸門、主幹道路、洞窟拱頂、迷宮入口與天花板等次要石土表面以既有四套 ambientCG CC0 PBR 材質補完（新增貼圖 0 bytes）；主城加入涅爾、維奧拉、哈根、歐拉夫四名既有 NPC 的程式幾何本體、名牌、碰撞與依規格知識邊界撰寫的對話；任務進度改以版本化 `localStorage` quest progress 保存主線 01–03 旗標並相容舊存檔推導；新增 `floor005-sfx.js` 全程式合成 SFX（石板／土壤／菌毯腳步、UI、對話、採集、培養、傳送、Boss 命中／受擊／呼吸／倒下與領盾），與既有場景音效優先 BGM ducking 相容，新增音檔 0 bytes。
 - **Demo v0.8 精緻化**：兩頁改走 EffectComposer 後製鏈（UnrealBloom、PCFSoft 陰影、RoomEnvironment PMREM 環境反射），並加入 FPS 監測自動降級（依序降低 Bloom 解析度、關閉 Bloom、降低陰影解析度）；廣場石板、遺跡／迷宮石牆、野外土壤與菌毯四個主要表面換用 ambientCG CC0 PBR 三件套（PavingStones136、Rock014、Ground036、Moss003，貼圖增量約 3.1 MB、Demo 總量約 3.6 MB）；新增 `sao-ui.js` SAO 風格層級選單（玩家狀態／背包／任務／操作）與 2.2 秒可跳過開場標題序列，舊 HUD 與既有玩法流程保留。
 - **規格 v1.0 補件・原創配樂首曲**：主城主題曲〈無菌圈的靜音〉原創音檔 [`audio/floor-005-theme.ogg`](./audio/floor-005-theme.ogg) 交付（80 秒無縫循環、72 BPM、D 多利安、五聲音階主旋律、程式合成無取樣）；`audio.md` 第 1 節補音檔規格與使用場景（`town` 軌正式替換候選），未交付標記同步更新；金標 🔵 其餘門檻（維護者人工核驗等）仍待維護者認定，`status` 維持 `draft`。
 - **規格 v1.0（自評，待維護者核驗）**：全檔回寫對齊 Demo v0.6／v0.7 實作基準值——`map.yaml`／`design-spec.yaml`／`environment.yaml`／`boss.md`／`monsters.md`／`README.md` 均分欄並列全層規格值與 Demo 切片實作值（不刪改原著錨點與正式平衡數值）；主線 01–03 與 `world-flags.yaml` 更新為新閉環路線並補齊傳送陣發現／進入迷宮／領取圓盾旗標；`items/` 三檔補培養／Boss 削弱、龕室領盾與迷宮霧密度對照；`audio.md` 補迷宮頁／Boss 房共用 BGM 對照、場景優先 ducking 與傳送過場音效規格；誠實標記本層原創配樂未交付（金標 🔵 門檻之一未達），frontmatter `status` 保守維持 `draft` 申請維護者核驗。
