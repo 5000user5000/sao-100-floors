@@ -2127,8 +2127,11 @@ export async function startWorld() {
       name: '維奧拉・菲爾',
       shortName: '維奧拉',
       role: '藥劑師公會會長／滴定廳主持',
-      x: 13.6,
-      z: 10.6,
+      // Stood 0.6 m off the Titration Hall collider edge — body/nameplate
+      // visually clipped into the wall/window frame. Pulled ~1.5 m SW into
+      // open plaza ground (playtest fix, v0.10).
+      x: 12.3,
+      z: 9.8,
       scale: 1.0,
       phase: 1.55,
       skinColor: 0xe4c2a8,
@@ -2537,12 +2540,16 @@ export async function startWorld() {
     }
 
     // Overhead nameplate Sprite (Canvas texture, Traditional Chinese, y ≈ 2.3)
+    // depthTest off + top renderOrder: nameplates always read on top of scene
+    // geometry (playtest fix — Viola's plate was half-buried in the hall wall).
     const nameMat = new THREE.SpriteMaterial({
       map: npcNameplateTexture(cfg.name),
       transparent: true,
       depthWrite: false,
+      depthTest: false,
     });
     const nameSprite = new THREE.Sprite(nameMat);
+    nameSprite.renderOrder = 999;
     nameSprite.position.set(0, 2.30, 0);
     nameSprite.scale.set(1.52, 0.38, 1);
     rootGroup.add(nameSprite);
