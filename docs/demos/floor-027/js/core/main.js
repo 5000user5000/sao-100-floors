@@ -21,7 +21,7 @@ import { launchLinkStartLogin } from '../../../../shared/link-start-login.js';
 import { ZONES, ZONE_BY_ID, VIEWS, getTerrainHeight, zoneAt, creekCenter, BRIDGES } from './zones.js';
 import { CollisionWorld } from './collision.js';
 import { buildWorld, installSnowPines } from './world.js';
-import { loadHero, loadFloorModels, loadSnowPineTemplate, replaceLandmark, prepareBudgetModel, countObjectTris, downscaleObjectMaps, simplifyGeometryQEM } from './assets.js';
+import { loadHero, loadFloorModels, loadSnowPineTemplates, replaceLandmark, prepareBudgetModel, countObjectTris, downscaleObjectMaps, simplifyGeometryQEM } from './assets.js';
 import { createAudio } from './audio.js';
 import { createSaveStore } from './save.js';
 import { loadContent, updateContent, loadVisuals } from './content-bridge.js';
@@ -166,28 +166,13 @@ function simplifyTemplateForPhone(root, targetTris) {
   // 30k / 22k / 7.2k tris. Their _low LODs (9.7k / 7.1k / 2.5k) keep the same silhouette, so
   // desktop landmarks use them as well (phones already load every _low model).
   const models = await loadFloorModels({ scene, collision, lowPower: isMobile, lodIds: ['watchtower027', 'thermometry027', 'dragon_pillar027'] });
-  // Sculpted PBR snow pine replaces the procedural cone stacks. The 428-tri _low
-  // keeps the same silhouette and is what both phone and desktop instance, because
-  // the full 1,192-tri mesh times every pine in view exceeds the Gold triangle budgets.
-  const pineTemplate = await loadSnowPineTemplate({ low: true });
-  // The 428-tri _low pine keeps the sculpted silhouette, but every in-frustum instance is still
-  // too heavy for guild-liaison (desktop) and valley-overview (phone). Simplify the loaded copy
-  // to about 250 tris; the source GLBs stay the approved rebuild.
-  pineTemplate.traverse((obj) => {
-    if (!obj.isMesh || !obj.geometry) return;
-    const g = obj.geometry;
-    const tris = (g.index ? g.index.count : g.attributes.position.count) / 3;
-    const target = Math.max(24, Math.round(tris * (250 / 428)));
-    const next = simplifyGeometryQEM(g, target);
-    if (next && next !== g) {
-      obj.geometry = next;
-      g.dispose();
-    }
-    if (!obj.geometry.attributes.tangent && obj.geometry.index) obj.geometry.computeTangents();
-  });
-  const pineField = installSnowPines(world, pineTemplate, { sight, lowPower: isMobile, visualScale: 1.12 });
+  // Three native alpha-cutout conifer variants (spruce / broad snow fir / windswept pine)
+  // replace the procedural cone stacks. They are 116-156 tris each, so no runtime
+  // decimation is needed; the _low LODs are instanced on both desktop and phone.
+  const pineTemplates = await loadSnowPineTemplates({ low: true });
+  const pineField = installSnowPines(world, pineTemplates, { sight, lowPower: isMobile, visualScale: 1.12 });
   const pineMeshes = pineField.meshes;
-  const pineSnowMeshes = pineMeshes.filter(m => m.name === 'pines-snow');
+  const pineSnowMeshes = pineMeshes.filter(m => /^pines-v\d-snow$/.test(m.name));
 
   if (isMobile) {
     // Phone budget is 50k tris per view; the guild / plaza views hold the hero, 3-5 shared NPCs,

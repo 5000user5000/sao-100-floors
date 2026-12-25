@@ -720,10 +720,21 @@ export function groundObjectByBounds(obj) {
   return obj;
 }
 
-/** Load the sculpted snow pine. Phones (and any caller asking for low) get tree_foliage_v1_low. */
-export async function loadSnowPineTemplate({ low = false } = {}) {
-  const file = low ? 'batch2/tree_foliage_v1_low.glb' : 'batch2/tree_foliage_v1.glb';
-  const gltf = await loadGltf(resolveModelUrl(file));
-  if (!gltf || !gltf.scene) throw new Error('[floor027] ' + file + ' loaded without a scene');
-  return gltf.scene;
+export const PINE_VARIANTS = ['tree_foliage_v1', 'tree_pine_broad', 'tree_pine_windswept'];
+
+/**
+ * Load the three alpha-cutout conifer variants (spruce, broad snow fir, windswept pine).
+ * Each GLB has exactly 3 primitives named bark / foliage / snow. Phones get the _low LODs;
+ * desktop also instances the _low LODs because every in-frustum pine is drawn and the
+ * native cutout LODs (116-156 tris) already keep their full silhouette.
+ */
+export async function loadSnowPineTemplates({ low = true } = {}) {
+  const scenes = [];
+  for (const id of PINE_VARIANTS) {
+    const file = 'batch2/' + id + (low ? '_low' : '') + '.glb';
+    const gltf = await loadGltf(resolveModelUrl(file));
+    if (!gltf || !gltf.scene) throw new Error('[floor027] ' + file + ' loaded without a scene');
+    scenes.push(gltf.scene);
+  }
+  return scenes;
 }

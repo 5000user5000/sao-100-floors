@@ -519,85 +519,137 @@ export function buildWorld({ scene, collision, sight, lowPower = false }) {
 }
 
 /**
- * Instance the sculpted snow pine (tree_foliage_v1) at every recorded pine.
- * One InstancedMesh per primitive (bark / foliage / snow) keeps this at 3 draw calls.
- * Node transforms from the GLB are baked into the geometry so instance matrices stay in metres.
- * visualScale lifts the 5.0 m model toward the old ~5.5 m cone-stack silhouette.
+ * Clone a GLB geometry into plain Float32 attributes. meshopt / KHR_mesh_quantization
+ * files store normalized int16 positions; baking the node transform into those
+ * integer arrays would destroy the model scale, so expand them first.
  */
-export function installSnowPines(world, template, { sight, lowPower = false, visualScale = 1.12 } = {}) {
+function dequantizeGeometry(geometry) {
+  const geo = geometry.clone();
+  for (const name of Object.keys(geo.attributes)) {
+    const attr = geo.attributes[name];
+    if (attr.array instanceof Float32Array && !attr.normalized) continue;
+    const size = attr.itemSize;
+    const out = new Float32Array(attr.count * size);
+    for (let i = 0; i < attr.count; i++) {
+      for (let k = 0; k < size; k++) out[i * size + k] = attr.getComponent(i, k);
+    }
+    geo.setAttribute(name, new THREE.BufferAttribute(out, size));
+  }
+  return geo;
+}
+
+/**
+ * Instance the three alpha-cutout conifer variants at every recorded pine:
+ *   v0 tree_foliage_v1 (tall alpine spruce), v1 tree_pine_broad (broad snow fir),
+ *   v2 tree_pine_windswept (windswept mountain pine).
+ * A deterministic hash of each pine position picks the variant, plus a small
+ * per-tree scale / width variation. One InstancedMesh per primitive per variant
+ * (pines-v0-bark ... pines-v2-snow) keeps this at 9 draw calls.
+ * Node transforms from the GLB are baked into the geometry so instance matrices stay in metres.
+ */
+export function installSnowPines(world, templates, { sight, lowPower = false, visualScale = 1.12 } = {}) {
   if (!world || !Array.isArray(world.pineInstances)) {
     throw new Error('[floor027] installSnowPines: world.pineInstances missing');
   }
-  if (!template) throw new Error('[floor027] tree_foliage_v1 template missing');
+  if (!Array.isArray(templates) || templates.length !== 3 || templates.some(t => !t)) {
+    throw new Error('[floor027] installSnowPines: expected 3 pine variant templates');
+  }
   const pines = world.pineInstances;
   if (!pines.length) return { meshes: [], update() {} };
 
-  template.updateMatrixWorld(true);
-  const parts = [];
-  template.traverse((obj) => {
-    if (!obj.isMesh || !obj.geometry) return;
-    const geo = obj.geometry.clone();
-    geo.applyMatrix4(obj.matrixWorld);
-    const material = Array.isArray(obj.material) ? obj.material[0] : obj.material;
-    const label = (material && material.name) || obj.name || '';
-    parts.push({ label, geo, material });
-  });
-  if (parts.length !== 3) {
-    throw new Error('[floor027] tree_foliage_v1 expected 3 mesh primitives, got ' + parts.length);
-  }
-
   const order = ['bark', 'foliage', 'snow'];
-  parts.sort((a, b) => order.indexOf(a.label) - order.indexOf(b.label));
-  for (const key of order) {
-    if (!parts.some(p => p.label === key)) {
-      throw new Error('[floor027] tree_foliage_v1 missing material "' + key + '" (have ' + parts.map(p => p.label).join(',') + ')');
-    }
-  }
-
-  const n = pines.length;
-  const source = new Float32Array(n * 16);
-  const centers = new Float32Array(n * 3);
-  const radii = new Float32Array(n);
-  const m4 = new THREE.Matrix4();
-  const q4 = new THREE.Quaternion();
-  const e4 = new THREE.Euler();
-  const v3 = new THREE.Vector3();
-  const s3 = new THREE.Vector3();
-  for (let i = 0; i < n; i++) {
-    const p = pines[i];
-    const sc = p.s * visualScale;
-    e4.set(0, p.ry, 0);
-    q4.setFromEuler(e4);
-    v3.set(p.x, p.y, p.z);
-    s3.setScalar(sc);
-    m4.compose(v3, q4, s3);
-    m4.toArray(source, i * 16);
-    centers[i * 3] = p.x;
-    centers[i * 3 + 1] = p.y + 2.5 * sc;
-    centers[i * 3 + 2] = p.z;
-    radii[i] = 3.4 * sc;
-  }
+  const variantOf = (p) => {
+    const h = Math.sin(p.x * 12.9898 + p.z * 78.233) * 43758.5453;
+    return Math.min(2, Math.floor((h - Math.floor(h)) * 3));
+  };
+  const hash01 = (p, k) => {
+    const h = Math.sin(p.x * 39.3468 + p.z * 11.135 + k * 74.7) * 24634.6345;
+    return h - Math.floor(h);
+  };
+  const buckets = [[], [], []];
+  for (const p of pines) buckets[variantOf(p)].push(p);
 
   const meshes = [];
-  for (const part of parts) {
-    const mat = part.material;
-    if (sight && (part.label === 'bark' || part.label === 'foliage')) {
-      sight.patch(mat);
-      world.thinMaterials.push(mat);
+  const groups = [];
+  templates.forEach((template, vi) => {
+    template.updateMatrixWorld(true);
+    const parts = [];
+    template.traverse((obj) => {
+      if (!obj.isMesh || !obj.geometry) return;
+      const geo = dequantizeGeometry(obj.geometry);
+      geo.applyMatrix4(obj.matrixWorld);
+      const material = Array.isArray(obj.material) ? obj.material[0] : obj.material;
+      const label = (material && material.name) || obj.name || '';
+      parts.push({ label, geo, material });
+    });
+    if (parts.length !== 3) {
+      throw new Error('[floor027] pine variant ' + vi + ' expected 3 mesh primitives, got ' + parts.length);
     }
-    const mesh = new THREE.InstancedMesh(part.geo, mat, n);
-    mesh.name = 'pines-' + part.label;
-    mesh.castShadow = !lowPower && part.label === 'foliage';
-    mesh.receiveShadow = true;
-    mesh.instanceMatrix.array.set(source);
-    mesh.instanceMatrix.needsUpdate = true;
-    mesh.frustumCulled = false;
-    world.root.add(mesh);
-    meshes.push(mesh);
-  }
+    parts.sort((a, b) => order.indexOf(a.label) - order.indexOf(b.label));
+    for (const key of order) {
+      if (!parts.some(pt => pt.label === key)) {
+        throw new Error('[floor027] pine variant ' + vi + ' missing material "' + key + '" (have ' + parts.map(pt => pt.label).join(',') + ')');
+      }
+    }
 
-  template.traverse((obj) => {
-    if (obj.isMesh && obj.geometry) obj.geometry.dispose();
+    const list = buckets[vi];
+    const n = list.length;
+    const groupMeshes = [];
+    for (const part of parts) {
+      const mat = part.material;
+      if (sight && (part.label === 'bark' || part.label === 'foliage')) {
+        sight.patch(mat);
+        world.thinMaterials.push(mat);
+      }
+      if (part.label === 'foliage' || part.label === 'snow') {
+        mat.alphaTest = 0.45;
+        mat.transparent = false;
+        mat.side = THREE.DoubleSide;
+        mat.depthWrite = true;
+      }
+      const mesh = new THREE.InstancedMesh(part.geo, mat, Math.max(1, n));
+      mesh.name = 'pines-v' + vi + '-' + part.label;
+      mesh.castShadow = !lowPower && part.label === 'foliage';
+      mesh.receiveShadow = true;
+      mesh.count = n;
+      mesh.frustumCulled = false;
+      world.root.add(mesh);
+      meshes.push(mesh);
+      groupMeshes.push(mesh);
+    }
+
+    const source = new Float32Array(Math.max(1, n) * 16);
+    const centers = new Float32Array(n * 3);
+    const radii = new Float32Array(n);
+    const m4 = new THREE.Matrix4();
+    const q4 = new THREE.Quaternion();
+    const e4 = new THREE.Euler();
+    const v3 = new THREE.Vector3();
+    const s3 = new THREE.Vector3();
+    for (let i = 0; i < n; i++) {
+      const p = list[i];
+      const sc = p.s * visualScale * (0.92 + hash01(p, 1) * 0.2);
+      const wide = 0.94 + hash01(p, 2) * 0.14;
+      e4.set(0, p.ry, 0);
+      q4.setFromEuler(e4);
+      v3.set(p.x, p.y, p.z);
+      s3.set(sc * wide, sc, sc * wide);
+      m4.compose(v3, q4, s3);
+      m4.toArray(source, i * 16);
+      centers[i * 3] = p.x;
+      centers[i * 3 + 1] = p.y + 2.6 * sc;
+      centers[i * 3 + 2] = p.z;
+      radii[i] = 3.8 * sc;
+    }
+    for (const mesh of groupMeshes) {
+      mesh.instanceMatrix.array.set(source.subarray(0, Math.max(1, n) * 16));
+      mesh.instanceMatrix.needsUpdate = true;
+    }
+    groups.push({ n, source, centers, radii, meshes: groupMeshes });
+
+    template.traverse((obj) => {
+      if (obj.isMesh && obj.geometry) obj.geometry.dispose();
+    });
   });
 
   const frustum = new THREE.Frustum();
@@ -614,21 +666,23 @@ export function installSnowPines(world, template, { sight, lowPower = false, vis
     last.copy(proj);
     primed = true;
     frustum.setFromProjectionMatrix(proj);
-    let w = 0;
-    for (let i = 0; i < n; i++) {
-      sphere.center.set(centers[i * 3], centers[i * 3 + 1], centers[i * 3 + 2]);
-      sphere.radius = radii[i];
-      if (!frustum.intersectsSphere(sphere)) continue;
-      for (const mesh of meshes) {
-        mesh.instanceMatrix.array.set(source.subarray(i * 16, i * 16 + 16), w * 16);
+    for (const g of groups) {
+      let w = 0;
+      for (let i = 0; i < g.n; i++) {
+        sphere.center.set(g.centers[i * 3], g.centers[i * 3 + 1], g.centers[i * 3 + 2]);
+        sphere.radius = g.radii[i];
+        if (!frustum.intersectsSphere(sphere)) continue;
+        for (const mesh of g.meshes) {
+          mesh.instanceMatrix.array.set(g.source.subarray(i * 16, i * 16 + 16), w * 16);
+        }
+        w++;
       }
-      w++;
-    }
-    for (const mesh of meshes) {
-      mesh.count = w;
-      mesh.instanceMatrix.needsUpdate = true;
+      for (const mesh of g.meshes) {
+        mesh.count = w;
+        mesh.instanceMatrix.needsUpdate = true;
+      }
     }
   }
 
-  return { meshes, update };
+  return { meshes, update, buckets: buckets.map(b => b.length) };
 }
