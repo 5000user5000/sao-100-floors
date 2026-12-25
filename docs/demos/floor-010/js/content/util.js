@@ -1,0 +1,209 @@
+/**
+ * Floor 10 content — shared helpers (internal).
+ * THREE access, ctx normalization, tiny event bus, procedural mesh helpers.
+ * Everything degrades gracefully when ctx fields are missing.
+ */
+
+export function resolveTHREE(ctx) {
+  return ctx?.THREE || ctx?.T || globalThis.THREE || null;
+}
+
+export function resolveScene(ctx) {
+  return ctx?.scene || ctx?.world?.scene || null;
+}
+
+/** Normalize player position from many possible shapes: {x,z}, {px,pz}, Vector3, ctx.getPlayerPosition(). */
+export function playerPos(ctx, state) {
+  const cand = [
+    state?.player?.position, state?.player, state?.position,
+    state && (state.px !== undefined) ? state : null,
+    ctx?.player?.position, ctx?.player,
+    ctx?.state?.player, ctx?.state, ctx?.S,
+  ];
+  if (typeof ctx?.getPlayerPosition === 'function') {
+    try { const p = ctx.getPlayerPosition(); if (p) cand.unshift(p); } catch (_) { /* ignore */ }
+  }
+  for (const c of cand) {
+    if (!c) continue;
+    const x = c.x ?? c.px;
+    const z = c.z ?? c.pz;
+    if (Number.isFinite(x) && Number.isFinite(z)) return { x, z, y: Number.isFinite(c.y) ? c.y : 0 };
+  }
+  return { x: 0, z: 44, y: 0 };
+}
+
+export function dist2(a, b) {
+  return Math.hypot((a.x ?? 0) - (b.x ?? 0), (a.z ?? 0) - (b.z ?? 0));
+}
+
+export function clamp(v, lo, hi) { return Math.min(hi, Math.max(lo, v)); }
+
+export function createEmitter() {
+  const map = new Map();
+  return {
+    on(type, cb) {
+      if (!map.has(type)) map.set(type, new Set());
+      map.get(type).add(cb);
+      return () => map.get(type)?.delete(cb);
+    },
+    off(type, cb) { map.get(type)?.delete(cb); },
+    emit(type, payload) {
+      const set = map.get(type);
+      if (set) for (const cb of [...set]) { try { cb(payload); } catch (e) { console.warn('[floor10] listener error', type, e); } }
+      const any = map.get('*');
+      if (any && type !== '*') for (const cb of [...any]) { try { cb({ type, payload }); } catch (_) { /* ignore */ } }
+    },
+    clear() { map.clear(); },
+  };
+}
+
+/** Forward an event to optional ctx hooks: ctx.onContentEvent(type, payload) and ctx.events.emit. */
+export function forwardToCtx(ctx, type, payload) {
+  try { ctx?.onContentEvent?.(type, payload); } catch (e) { console.warn('[floor10] ctx.onContentEvent failed', e); }
+  try { ctx?.events?.emit?.(type, payload); } catch (_) { /* ignore */ }
+}
+
+export function playSound(ctx, name, opts) {
+  try {
+    if (typeof ctx?.audio?.play === 'function') return ctx.audio.play(name, opts);
+    if (typeof ctx?.playSound === 'function') return ctx.playSound(name, opts);
+    if (typeof ctx?.sfx === 'function') return ctx.sfx(name, opts);
+  } catch (_) { /* audio is optional */ }
+  return undefined;
+}
+
+export function notify(ctx, text, kind = 'info') {
+  try {
+    if (typeof ctx?.hud?.toast === 'function') return ctx.hud.toast(text, kind);
+    if (typeof ctx?.hud?.message === 'function') return ctx.hud.message(text, kind);
+    if (typeof ctx?.msg === 'function') return ctx.msg(text, kind);
+    if (typeof ctx?.ui?.msg === 'function') return ctx.ui.msg(text, kind);
+  } catch (_) { /* HUD is optional */ }
+  return undefined;
+}
+
+export function getDocument(ctx) {
+  return ctx?.document || (typeof document !== 'undefined' ? document : null);
+}
+
+// ---------- procedural mesh helpers (only used when THREE + scene exist) ----------
+
+export function mat(THREE, color, opts = {}) {
+  const params = { color, ...opts };
+  if (THREE.MeshStandardMaterial) return new THREE.MeshStandardMaterial({ roughness: 0.8, metalness: 0.05, ...params });
+  if (THREE.MeshLambertMaterial) return new THREE.MeshLambertMaterial(params);
+  return new THREE.MeshBasicMaterial(params);
+}
+
+export function mesh(THREE, geometry, material, name) {
+  const m = new THREE.Mesh(geometry, material);
+  if (name) m.name = name;
+  m.castShadow = true;
+  m.receiveShadow = true;
+  return m;
+}
+
+export function disposeObject(obj) {
+  if (!obj) return;
+  obj.traverse?.(o => {
+    o.geometry?.dispose?.();
+    const ms = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
+    for (const m of ms) { m.map?.dispose?.(); m.dispose?.(); }
+  });
+  obj.parent?.remove?.(obj);
+}
+
+/** Simple humanoid placeholder: robe cylinder + head sphere + optional hair / hat. */
+export function makeHumanoid(THREE, { robe = 0x33415e, skin = 0xe8c4a0, hair = 0x222222, height = 1.7, hat = null, child = false } = {}) {
+  const g = new THREE.Group();
+  const h = child ? height * 0.72 : height;
+  const body = mesh(THREE, new THREE.CylinderGeometry(h * 0.16, h * 0.24, h * 0.62, 10), mat(THREE, robe), 'body');
+  body.position.y = h * 0.31;
+  const head = mesh(THREE, new THREE.SphereGeometry(h * 0.13, 12, 10), mat(THREE, skin), 'head');
+  head.position.y = h * 0.74;
+  const hairM = mesh(THREE, new THREE.SphereGeometry(h * 0.138, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), mat(THREE, hair), 'hair');
+  hairM.position.y = h * 0.755;
+  g.add(body, head, hairM);
+  if (hat === 'kasa') {
+    const k = mesh(THREE, new THREE.ConeGeometry(h * 0.3, h * 0.14, 14), mat(THREE, 0x8a7a4a), 'kasa');
+    k.position.y = h * 0.88;
+    g.add(k);
+  }
+  g.userData.procedural = true;
+  g.userData.height = h;
+  return g;
+}
+
+/** Floating marker (quest "!" / interact diamond) above an object. */
+export function makeMarker(THREE, color = 0xffd45a, y = 2.4) {
+  const m = mesh(THREE, new THREE.OctahedronGeometry(0.18, 0), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9 }), 'marker');
+  m.position.y = y;
+  m.castShadow = false;
+  return m;
+}
+
+export function makeLantern(THREE, lit = false) {
+  const g = new THREE.Group();
+  const base = mesh(THREE, new THREE.CylinderGeometry(0.22, 0.28, 0.25, 8), mat(THREE, 0x6d6a63), 'lantern-base');
+  base.position.y = 0.12;
+  const post = mesh(THREE, new THREE.CylinderGeometry(0.08, 0.1, 0.9, 8), mat(THREE, 0x7a776f), 'lantern-post');
+  post.position.y = 0.7;
+  const box = mesh(THREE, new THREE.BoxGeometry(0.36, 0.34, 0.36),
+    new THREE.MeshStandardMaterial({ color: lit ? 0xffd28a : 0x8d8a80, emissive: lit ? 0xffa640 : 0x000000, emissiveIntensity: lit ? 1.2 : 0 }), 'lantern-box');
+  box.position.y = 1.3;
+  const roof = mesh(THREE, new THREE.ConeGeometry(0.36, 0.22, 4), mat(THREE, 0x5d5a52), 'lantern-roof');
+  roof.position.y = 1.58;
+  roof.rotation.y = Math.PI / 4;
+  g.add(base, post, box, roof);
+  g.userData.lightBox = box;
+  return g;
+}
+
+export function setLanternLit(lantern, lit) {
+  const box = lantern?.userData?.lightBox;
+  if (!box?.material) return;
+  if (box.material.emissive) box.material.emissive.setHex(lit ? 0xffa640 : 0x000000);
+  box.material.emissiveIntensity = lit ? 1.2 : 0;
+  box.material.color?.setHex(lit ? 0xffd28a : 0x8d8a80);
+}
+
+/** Try to obtain a model from ctx: ctx.models[id] / ctx.assets[id] / ctx.loadModel(id). Returns a clone or null. */
+export async function tryGetModel(ctx, id) {
+  if (!id) return null;
+  const clone = (o) => {
+    if (!o) return null;
+    const src = o.scene || o;
+    try { return src.clone ? src.clone(true) : null; } catch (_) { return null; }
+  };
+  const bag = ctx?.models || ctx?.assets || ctx?.sharedModels;
+  if (bag) {
+    const hit = bag[id] || (typeof bag.get === 'function' ? bag.get(id) : null);
+    const c = clone(hit);
+    if (c) return c;
+  }
+  if (typeof ctx?.loadModel === 'function') {
+    try { return clone(await ctx.loadModel(id)); } catch (_) { return null; }
+  }
+  return null;
+}
+
+/** Normalize a loaded model to a target height and put its feet on y=0 (bounding-box normalization). */
+export function normalizeModel(THREE, obj, targetHeight) {
+  if (!THREE?.Box3 || !obj) return obj;
+  try {
+    const box = new THREE.Box3().setFromObject(obj);
+    const size = new THREE.Vector3();
+    box.getSize(size);
+    if (size.y > 1e-4 && targetHeight) {
+      const s = targetHeight / size.y;
+      obj.scale.multiplyScalar(s);
+    }
+    const box2 = new THREE.Box3().setFromObject(obj);
+    const c = new THREE.Vector3();
+    box2.getCenter(c);
+    obj.position.x -= c.x;
+    obj.position.z -= c.z;
+    obj.position.y -= box2.min.y;
+  } catch (_) { /* leave as is */ }
+  return obj;
+}
