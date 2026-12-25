@@ -1,0 +1,523 @@
+// Procedural Ronbaru valley: terrain, creek, bridges, buildings for the seven zones,
+// instanced pines/rocks/lamps and merged static architecture. Registers colliders in CollisionWorld.
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import {
+  VIEWS, WORLD, ZONES, BRIDGES, CORRIDOR, BOSS_ARENA, getTerrainHeight, creekCenter,
+  CREEK_HALF_WIDTH, CREEK_START, CREEK_END,
+} from './zones.js';
+
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function noiseTexture(base, variance, seed, size = 128) {
+  const c = document.createElement('canvas');
+  c.width = c.height = size;
+  const g = c.getContext('2d');
+  const rnd = mulberry32(seed);
+  const img = g.createImageData(size, size);
+  const col = new THREE.Color(base);
+  for (let i = 0; i < size * size; i++) {
+    const k = 1 + (rnd() - 0.5) * variance;
+    img.data[i * 4] = Math.min(255, col.r * 255 * k);
+    img.data[i * 4 + 1] = Math.min(255, col.g * 255 * k);
+    img.data[i * 4 + 2] = Math.min(255, col.b * 255 * k);
+    img.data[i * 4 + 3] = 255;
+  }
+  g.putImageData(img, 0, 0);
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/** Normalise a geometry for mergeGeometries (non-indexed, position+normal+uv). */
+function normGeo(geo) {
+  const g = geo.index ? geo.toNonIndexed() : geo.clone();
+  if (!g.attributes.normal) g.computeVertexNormals();
+  if (!g.attributes.uv) {
+    const n = g.attributes.position.count;
+    g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2), 2));
+  }
+  for (const k of Object.keys(g.attributes)) {
+    if (k !== 'position' && k !== 'normal' && k !== 'uv') g.deleteAttribute(k);
+  }
+  return g;
+}
+
+export function buildWorld({ scene, collision, sight, lowPower = false }) {
+  const rnd = mulberry32(27);
+  const root = new THREE.Group();
+  root.name = 'floor027-world';
+  scene.add(root);
+  const thinMaterials = [];
+  const landmarks = {};
+
+  const groundTex = noiseTexture(0x8d9aa0, 0.18, 3);
+  groundTex.repeat.set(40, 24);
+  const mats = {
+    ground: new THREE.MeshStandardMaterial({ map: groundTex, roughness: 0.95, vertexColors: true }),
+    stone: new THREE.MeshStandardMaterial({ map: noiseTexture(0x4e605c, 0.2, 5), roughness: 0.9 }),
+    plaster: new THREE.MeshStandardMaterial({ color: 0xaebbb0, roughness: 0.85 }),
+    timber: new THREE.MeshStandardMaterial({ color: 0x2e1c0e, roughness: 0.8 }),
+    roof: new THREE.MeshStandardMaterial({ color: 0x1b3440, roughness: 0.7 }),
+    snow: new THREE.MeshStandardMaterial({ color: 0xe8eef4, roughness: 0.8 }),
+    wood: new THREE.MeshStandardMaterial({ color: 0x4a3016, roughness: 0.85 }),
+    bark: new THREE.MeshStandardMaterial({ color: 0x2c1e12, roughness: 1 }),
+    pine: new THREE.MeshStandardMaterial({ color: 0x1e3a2c, roughness: 0.9 }),
+    iron: new THREE.MeshStandardMaterial({ color: 0x232c31, roughness: 0.5, metalness: 0.6 }),
+    lamp: new THREE.MeshStandardMaterial({ color: 0xffc98a, emissive: 0xffa64d, emissiveIntensity: 2.2 }),
+    window: new THREE.MeshStandardMaterial({ color: 0xffd9a0, emissive: 0xffb45a, emissiveIntensity: 1.4 }),
+    rock: new THREE.MeshStandardMaterial({ map: noiseTexture(0x465a54, 0.25, 9), roughness: 0.95 }),
+    wallStone: new THREE.MeshStandardMaterial({ map: noiseTexture(0x7d8a96, 0.22, 9), roughness: 0.9 }),
+    boss: new THREE.MeshStandardMaterial({ color: 0x3c4744, roughness: 0.8 }),
+  };
+  for (const m of [mats.bark, mats.pine, mats.wood, mats.iron]) { sight.patch(m); thinMaterials.push(m); }
+
+  // ---------- static geometry batcher (1 draw call per material) ----------
+  const buckets = new Map();
+  const m4 = new THREE.Matrix4();
+  const q4 = new THREE.Quaternion();
+  const e4 = new THREE.Euler();
+  const v3 = new THREE.Vector3();
+  const s3 = new THREE.Vector3(1, 1, 1);
+  const addStatic = (matKey, rawGeo, x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => {
+    const g = normGeo(rawGeo);
+    e4.set(rx, ry, rz);
+    q4.setFromEuler(e4);
+    v3.set(x, y, z);
+    s3.set(sx, sy, sz);
+    m4.compose(v3, q4, s3);
+    g.applyMatrix4(m4);
+    if (!buckets.has(matKey)) buckets.set(matKey, []);
+    buckets.get(matKey).push(g);
+    rawGeo.dispose();
+  };
+  const addBox = (matKey, w, h, d, x, y, z, ry = 0) => {
+    addStatic(matKey, new THREE.BoxGeometry(w, h, d), x, y, z, 0, ry, 0);
+  };
+
+  // ---------- terrain ----------
+  const nx = lowPower ? 60 : 96;
+  const nz = lowPower ? 36 : 56;
+  const w = WORLD.maxX - WORLD.minX + 8, d = WORLD.maxZ - WORLD.minZ + 8;
+  const geo = new THREE.PlaneGeometry(w, d, nx, nz);
+  geo.rotateX(-Math.PI / 2);
+  const pos = geo.attributes.position;
+  const colors = new Float32Array(pos.count * 3);
+  const snowCol = new THREE.Color(0xdfe7ee), rockCol = new THREE.Color(0x5d6a6a), bankCol = new THREE.Color(0x7f8d86), bedCol = new THREE.Color(0x4b5a58);
+  const tmp = new THREE.Color();
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i) + (WORLD.minX + WORLD.maxX) / 2;
+    const z = pos.getZ(i) + (WORLD.minZ + WORLD.maxZ) / 2;
+    const h = getTerrainHeight(x, z);
+    pos.setXYZ(i, x, h, z);
+    const cd = x > CREEK_START && x < CREEK_END ? Math.abs(z - creekCenter(x)) : 99;
+    if (cd < 3.6) tmp.copy(bedCol);
+    else if (cd < 6.4) tmp.copy(bankCol).lerp(snowCol, (cd - 3.6) / 2.8);
+    else if (h > 4.2) tmp.copy(rockCol).lerp(snowCol, Math.max(0, 1 - (h - 4.2) / 9));
+    else tmp.copy(snowCol);
+    colors[i * 3] = tmp.r; colors[i * 3 + 1] = tmp.g; colors[i * 3 + 2] = tmp.b;
+  }
+  geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  geo.computeVertexNormals();
+  const terrain = new THREE.Mesh(geo, mats.ground);
+  terrain.receiveShadow = true;
+  terrain.name = 'terrain';
+  root.add(terrain);
+
+  // ---------- creek water ribbon ----------
+  {
+    const segs = lowPower ? 40 : 72;
+    const wg = new THREE.PlaneGeometry(CREEK_END - CREEK_START, CREEK_HALF_WIDTH * 1.95, segs, 1);
+    wg.rotateX(-Math.PI / 2);
+    const wp = wg.attributes.position;
+    for (let i = 0; i < wp.count; i++) {
+      const x = wp.getX(i) + (CREEK_START + CREEK_END) / 2;
+      const z = wp.getZ(i) + creekCenter(x);
+      wp.setXYZ(i, x, 0.18, z);
+    }
+    wg.computeVertexNormals();
+    const wm = new THREE.MeshStandardMaterial({ color: 0x1b4b60, roughness: 0.18, metalness: 0.35, transparent: true, opacity: 0.85 });
+    const water = new THREE.Mesh(wg, wm);
+    water.name = 'creek-water';
+    root.add(water);
+  }
+
+  // ---------- instanced collectors ----------
+  const lampAnchors = [];
+  const pineInstances = [];
+  const rockInstances = [];
+
+  function house(id, x, z, bw, bh, bd, rotY = 0) {
+    const base = getTerrainHeight(x, z);
+    const cy = Math.cos(rotY), sy = Math.sin(rotY);
+    const tx = (lx, lz) => x + lx * cy + lz * sy;
+    const tz = (lx, lz) => z - lx * sy + lz * cy;
+
+    // stone base + plaster walls
+    addBox('stone', bw + 0.4, 0.7, bd + 0.4, x, base + 0.25, z, rotY);
+    addBox('plaster', bw, bh, bd, x, base + 0.6 + bh / 2, z, rotY);
+    // corner timber beams
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+      addBox('timber', 0.28, bh + 0.2, 0.28, tx(sx * bw / 2, sz * bd / 2), base + 0.6 + bh / 2, tz(sx * bw / 2, sz * bd / 2), rotY);
+    }
+    // hipped roof + snow cap
+    const rad = Math.hypot(bw, bd) * 0.62;
+    addStatic('roof', new THREE.ConeGeometry(rad, 2.3, 4), x, base + 0.6 + bh + 1.15, z, 0, rotY + Math.PI / 4, 0);
+    addStatic('snow', new THREE.ConeGeometry(rad * 0.92, 0.55, 4), x, base + 0.6 + bh + 2.02, z, 0, rotY + Math.PI / 4, 0);
+    // door + two warm windows on +Z local face
+    addBox('timber', 1.2, 2.2, 0.14, tx(0, bd / 2 + 0.04), base + 1.7, tz(0, bd / 2 + 0.04), rotY);
+    for (const wx of [-bw * 0.28, bw * 0.28]) {
+      addBox('window', 0.95, 1.0, 0.12, tx(wx, bd / 2 + 0.05), base + 2.2, tz(wx, bd / 2 + 0.05), rotY);
+    }
+    const c = Math.abs(Math.cos(rotY)), s = Math.abs(Math.sin(rotY));
+    collision.addBox('house:' + id, x, z, (bw * c + bd * s) / 2 + 0.25, (bw * s + bd * c) / 2 + 0.25, base, bh + 2.5);
+  }
+
+  function lamp(x, z) {
+    const base = getTerrainHeight(x, z);
+    lampAnchors.push({ x, y: base + 3.15, z, intensity: 12, radius: 12, distance: 24, decay: 1.58 });
+  }
+
+  function pine(x, z, s = 1) {
+    const base = getTerrainHeight(x, z);
+    pineInstances.push({ x, y: base, z, s, ry: rnd() * Math.PI * 2 });
+    collision.addCylinder('pine:' + Math.round(x) + ':' + Math.round(z), x, z, 0.45 * s, base, 4 * s);
+  }
+
+  function rock(x, z, s = 1) {
+    const base = getTerrainHeight(x, z);
+    rockInstances.push({ x, y: base + s * 0.45, z, s, rx: rnd() * 3, ry: rnd() * 3, sy: 0.72 });
+    if (s > 1.1) collision.addCylinder('rock:' + Math.round(x) + ':' + Math.round(z), x, z, s * 0.75, base, s * 1.2);
+  }
+
+  function label(text, x, y, z) {
+    const c = document.createElement('canvas');
+    c.width = 256; c.height = 64;
+    const g = c.getContext('2d');
+    g.font = 'bold 34px "Microsoft JhengHei", system-ui, sans-serif';
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.strokeStyle = 'rgba(0,0,0,0.85)'; g.lineWidth = 8;
+    g.strokeText(text, 128, 34);
+    g.fillStyle = '#ffe2a6';
+    g.fillText(text, 128, 34);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: true }));
+    sp.position.set(x, y, z);
+    sp.scale.set(6, 1.5, 1);
+    root.add(sp);
+  }
+
+  // ---------- bridges (kept as replaceable landmarks) ----------
+  for (const b of BRIDGES) {
+    const cz = creekCenter(b.x);
+    const bg = new THREE.Group();
+    bg.name = b.id;
+    bg.position.set(b.x, b.deckY, cz);
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(b.halfW * 2, 0.35, b.halfL * 2), mats.wood);
+    deck.receiveShadow = true;
+    bg.add(deck);
+    for (const s of [-1, 1]) {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.9, b.halfL * 2), mats.timber);
+      rail.position.set(s * (b.halfW - 0.1), 0.55, 0);
+      bg.add(rail);
+    }
+    root.add(bg);
+    landmarks[b.id] = bg;
+    collision.addPlatform(b.id, b.x, cz, b.halfW, b.halfL, b.deckY + 0.18);
+  }
+
+  // ---------- the seven zones ----------
+  // 隆貝爾廣場
+  {
+    const q = ZONES[0];
+    const gy = getTerrainHeight(q.x, q.z);
+    addStatic('stone', new THREE.CylinderGeometry(10, 10.6, 0.25, 20), q.x, gy + 0.12, q.z);
+
+    // teleport gate on west side, clear of acceptance camera sight line
+    const gBase = getTerrainHeight(q.x - 20, q.z - 2);
+    for (const s of [-1, 1]) {
+      addStatic('stone', new THREE.CylinderGeometry(0.55, 0.65, 6.2, 8), q.x - 20, gBase + 3.1, q.z - 2 + s * 2.6);
+      collision.addCylinder('gate-pillar' + s, q.x - 20, q.z - 2 + s * 2.6, 0.75, gBase, 6.5);
+    }
+    addStatic('stone', new THREE.TorusGeometry(2.6, 0.45, 7, 16, Math.PI), q.x - 20, gBase + 6.2, q.z - 2, 0, Math.PI / 2, 0);
+    const portal = new THREE.Mesh(new THREE.CircleGeometry(2.2, 16), new THREE.MeshBasicMaterial({ color: 0x8be2ff, transparent: true, opacity: 0.35, side: THREE.DoubleSide }));
+    portal.position.set(q.x - 20, gBase + 3.5, q.z - 2);
+    portal.rotation.y = Math.PI / 2;
+    root.add(portal);
+
+    // plaza bell pavilion landmark (replaceable by vinish-temple-bell-pavilion.glb)
+    const bell = new THREE.Group();
+    bell.position.set(q.x + 8, getTerrainHeight(q.x + 8, q.z + 2), q.z + 2);
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(2.6, 1.5, 6), mats.roof);
+    roof.position.y = 4.2; bell.add(roof);
+    for (const a of [0, 1.57, 3.14, 4.71]) {
+      const p = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 3.6, 6), mats.timber);
+      p.position.set(Math.cos(a) * 1.6, 1.8, Math.sin(a) * 1.6); bell.add(p);
+    }
+    root.add(bell);
+    landmarks.plazaBell = bell;
+
+    house('plaza-inn', q.x - 12, q.z + 16, 8, 4.2, 6, 0.15);
+    house('plaza-shop', q.x + 12, q.z + 16, 7, 3.8, 5.5, -0.2);
+    house('plaza-east', q.x + 16, q.z + 6, 6.5, 3.6, 5, -1.4);
+    for (const [lx, lz] of [[-6, 12], [7, 13], [-14, 8], [14, 8], [0, 8]]) lamp(q.x + lx, q.z + lz);
+    label('隆貝爾廣場', q.x, gy + 7, q.z);
+  }
+
+  // 守望台 (replaceable by vinish-watchtower.glb)
+  {
+    const q = ZONES[1];
+    const gy = getTerrainHeight(q.x, q.z);
+    const wt = new THREE.Group();
+    wt.position.set(q.x, gy, q.z);
+    for (const sx of [-1.4, 1.4]) for (const sz of [-1.4, 1.4]) {
+      const post = new THREE.Mesh(new THREE.BoxGeometry(0.28, 7.6, 0.28), mats.timber);
+      post.position.set(sx, 3.8, sz); wt.add(post);
+    }
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.35, 3.8), mats.wood);
+    deck.position.y = 5.4; wt.add(deck);
+    const wtRoof = new THREE.Mesh(new THREE.ConeGeometry(3.2, 1.8, 4), mats.roof);
+    wtRoof.position.y = 8.4; wtRoof.rotation.y = Math.PI / 4; wt.add(wtRoof);
+    root.add(wt);
+    landmarks.watchtower = wt;
+    collision.addBox('watchtower', q.x, q.z, 2.0, 2.0, gy, 8);
+    house('watch-barracks', q.x + 10, q.z + 5, 6.5, 3.5, 5, -0.6);
+    lamp(q.x - 6, q.z - 4);
+    label('守望台', q.x, gy + 11, q.z);
+  }
+
+  // 測溫所 (replaceable by thermometry027.glb)
+  {
+    const q = ZONES[2];
+    const gy = getTerrainHeight(q.x, q.z);
+    const th = new THREE.Group();
+    th.name = 'thermo-landmark';
+    th.position.set(q.x, gy, q.z);
+    const body = new THREE.Mesh(new THREE.BoxGeometry(7.5, 3.8, 6), mats.plaster);
+    body.position.y = 2.5; th.add(body);
+    const rf = new THREE.Mesh(new THREE.ConeGeometry(5.8, 2.2, 4), mats.roof);
+    rf.position.y = 5.4; rf.rotation.y = Math.PI / 4; th.add(rf);
+    root.add(th);
+    landmarks.thermo = th;
+    collision.addBox('house:thermo-main', q.x, q.z, 4.1, 3.3, gy, 6.4);
+    lamp(q.x - 6, q.z + 4);
+    label('測溫所', q.x, gy + 8, q.z);
+  }
+
+  // 公會聯絡所
+  {
+    const q = ZONES[4];
+    const gy = getTerrainHeight(q.x, q.z);
+    house('guild-hall', q.x, q.z, 10, 4.8, 7.5, Math.PI);
+    house('guild-annex', q.x - 11, q.z + 2, 6, 3.6, 5, Math.PI + 0.3);
+    addBox('timber', 2.4, 1.5, 0.16, q.x + 6.5, gy + 1.8, q.z + 6);
+    addBox('timber', 0.14, 1.8, 0.14, q.x + 5.6, gy + 0.9, q.z + 6);
+    addBox('timber', 0.14, 1.8, 0.14, q.x + 7.4, gy + 0.9, q.z + 6);
+    lamp(q.x + 5, q.z + 8); lamp(q.x - 6, q.z + 9);
+    label('公會聯絡所', q.x, gy + 8.5, q.z);
+  }
+
+  // 溪谷巡查
+  {
+    const q = ZONES[3];
+    const gy = getTerrainHeight(q.x, q.z);
+    addBox('timber', 0.2, 2.2, 0.2, q.x, gy + 1.1, q.z);
+    addBox('wood', 1.4, 0.45, 0.14, q.x + 0.5, gy + 2.0, q.z);
+    for (let i = 0; i < 5; i++) rock(q.x - 10 + i * 5, q.z - 8 + (i % 2) * 3, 0.8 + rnd() * 0.8);
+    label('溪谷巡查', q.x, gy + 5, q.z);
+  }
+
+  // 龍眠迴廊
+  {
+    const c = CORRIDOR;
+    const midX = (c.x0 + c.x1) / 2;
+    for (const s of [-1, 1]) {
+      const zc = s * (c.halfZ + c.wall / 2);
+      const gy = Math.min(getTerrainHeight(midX, zc), getTerrainHeight(c.x0, zc), getTerrainHeight(c.x1, zc));
+      addBox('wallStone', c.x1 - c.x0, c.height + 2, c.wall, midX, gy - 1 + (c.height + 2) / 2, zc);
+      collision.addBox('corridor-wall' + s, midX, zc, (c.x1 - c.x0) / 2, c.wall / 2, gy - 1, c.height + 2);
+    }
+    const bellBase = getTerrainHeight(124, 3.6);
+    addStatic('stone', new THREE.CylinderGeometry(0.9, 1.2, 1.2, 8), 124, bellBase + 0.6, 3.6);
+    addStatic('lamp', new THREE.ConeGeometry(0.6, 1.1, 8), 124, bellBase + 1.7, 3.6);
+    const valBase = getTerrainHeight(136, -3.6);
+    addStatic('stone', new THREE.CylinderGeometry(0.9, 1.1, 1.0, 8), 136, valBase + 0.5, -3.6);
+    addStatic('iron', new THREE.TorusGeometry(0.55, 0.1, 6, 12), 136, valBase + 1.35, -3.6, Math.PI / 2, 0, 0);
+    label('龍眠迴廊', midX, getTerrainHeight(midX, 0) + 9, 0);
+  }
+
+  // Boss 房
+  {
+    const a = BOSS_ARENA;
+    const segs = lowPower ? 18 : 24;
+    for (let i = 0; i < segs; i++) {
+      const ang = (i / segs) * Math.PI * 2;
+      const sx = a.x + Math.cos(ang) * a.radius;
+      const sz = a.z + Math.sin(ang) * a.radius;
+      if (sx < a.x - a.radius * 0.7 && Math.abs(sz) < a.gateHalf + 1) continue;
+      const gy = getTerrainHeight(sx, sz);
+      addBox('wallStone', a.wall, a.height, (2 * Math.PI * a.radius) / segs + 0.4, sx, gy + a.height / 2, sz, -ang);
+      collision.addCylinder('arena:' + i, sx, sz, a.wall * 0.9, gy, a.height);
+    }
+    for (const s of [-1, 1]) {
+      const px = a.x - a.radius;
+      const pz = s * (a.gateHalf + 1.2);
+      const gy = getTerrainHeight(px, pz);
+      addBox('stone', 2.4, 9.5, 2.4, px, gy + 4.75, pz);
+      collision.addBox('boss-gate-pillar' + s, px, pz, 1.3, 1.3, gy, 9.5);
+    }
+    label('Boss 房・磐瞳', a.x, getTerrainHeight(a.x, a.z) + 12, a.z);
+  }
+
+  // ---------- pines and rocks scatter ----------
+  const occupied = (x, z) => {
+    for (const q of ZONES) if (Math.hypot(x - q.x, z - q.z) < q.r * 0.8) return true;
+    if (x > CREEK_START && x < CREEK_END && Math.abs(z - creekCenter(x)) < CREEK_HALF_WIDTH + 1.5) return true;
+    for (const b of BRIDGES) if (Math.abs(x - b.x) < 4 && Math.abs(z) < 11) return true;
+    if (x > CORRIDOR.x0 - 4 && x < BOSS_ARENA.x + BOSS_ARENA.radius + 4 && Math.abs(z) < CORRIDOR.halfZ + 4) return true;
+    for (const v of Object.values(VIEWS)) {
+      const [cx, , cz] = v.position, [tx, , tz] = v.target;
+      if (Math.hypot(x - cx, z - cz) < 9) return true;
+      const dx = tx - cx, dz = tz - cz, len2 = dx * dx + dz * dz || 1;
+      const t = Math.max(0, Math.min(1, ((x - cx) * dx + (z - cz) * dz) / len2));
+      if (Math.hypot(x - (cx + dx * t), z - (cz + dz * t)) < 4.5) return true;
+    }
+    return false;
+  };
+  const maxScatter = lowPower ? 55 : 120;
+  let placed = 0;
+  for (let i = 0; i < 900 && placed < maxScatter; i++) {
+    const x = WORLD.minX + rnd() * (WORLD.maxX - WORLD.minX);
+    const z = WORLD.minZ + rnd() * (WORLD.maxZ - WORLD.minZ);
+    if (occupied(x, z)) continue;
+    if (rnd() < 0.82) pine(x, z, 0.8 + rnd() * 0.9); else rock(x, z, 0.7 + rnd() * 1.2);
+    placed++;
+  }
+  const cliffCount = lowPower ? 16 : 30;
+  for (let i = 0; i < cliffCount; i++) {
+    const x = WORLD.minX + rnd() * (WORLD.maxX - WORLD.minX);
+    const z = (rnd() < 0.5 ? -1 : 1) * (46 + rnd() * 16);
+    if (Object.values(VIEWS).some(v => Math.hypot(x - v.position[0], z - v.position[2]) < 12)) continue;
+    pine(x, z, 1 + rnd() * 0.8);
+  }
+
+  // corridor & arena wall lamps
+  for (const lx of [120, 130, 140]) { lamp(lx, CORRIDOR.halfZ - 0.8); lamp(lx, -CORRIDOR.halfZ + 0.8); }
+  for (const a of [0.6, 2.5, 4.2]) lamp(BOSS_ARENA.x + Math.cos(a) * (BOSS_ARENA.radius - 2), BOSS_ARENA.z + Math.sin(a) * (BOSS_ARENA.radius - 2));
+
+  // ---------- flush merged static meshes (1 draw call per material) ----------
+  const shadowCasters = new Set(['plaster', 'roof', 'wallStone', 'stone']);
+  for (const [matKey, geos] of buckets.entries()) {
+    if (!geos.length) continue;
+    const merged = mergeGeometries(geos, false);
+    for (const g of geos) g.dispose();
+    const mesh = new THREE.Mesh(merged, mats[matKey]);
+    mesh.name = 'static-' + matKey;
+    mesh.castShadow = !lowPower && shadowCasters.has(matKey);
+    mesh.receiveShadow = true;
+    root.add(mesh);
+  }
+
+  // ---------- build InstancedMesh for pines (3 draw calls total) ----------
+  if (pineInstances.length) {
+    const segs = lowPower ? 5 : 6;
+    const trunkGeo = new THREE.CylinderGeometry(0.16, 0.24, 1.6, segs);
+    trunkGeo.translate(0, 0.8, 0);
+
+    const coneParts = [], snowParts = [];
+    for (let k = 0; k < 3; k++) {
+      const c = new THREE.ConeGeometry(2.0 - k * 0.45, 2.2, segs);
+      c.translate(0, 1.9 + k * 1.25, 0);
+      coneParts.push(normGeo(c)); c.dispose();
+      const sn = new THREE.ConeGeometry(1.5 - k * 0.38, 0.7, segs);
+      sn.translate(0, 2.55 + k * 1.25, 0);
+      snowParts.push(normGeo(sn)); sn.dispose();
+    }
+    const foliageGeo = mergeGeometries(coneParts, false);
+    const snowCapGeo = mergeGeometries(snowParts, false);
+    for (const g of coneParts) g.dispose();
+    for (const g of snowParts) g.dispose();
+
+    const n = pineInstances.length;
+    const trunks = new THREE.InstancedMesh(trunkGeo, mats.bark, n);
+    const foliage = new THREE.InstancedMesh(foliageGeo, mats.pine, n);
+    const caps = new THREE.InstancedMesh(snowCapGeo, mats.snow, n);
+    trunks.name = 'pines-trunks';
+    foliage.name = 'pines-foliage';
+    caps.name = 'pines-snow';
+    foliage.castShadow = !lowPower;
+    foliage.receiveShadow = true;
+    for (let i = 0; i < n; i++) {
+      const p = pineInstances[i];
+      e4.set(0, p.ry, 0); q4.setFromEuler(e4);
+      v3.set(p.x, p.y, p.z); s3.setScalar(p.s);
+      m4.compose(v3, q4, s3);
+      trunks.setMatrixAt(i, m4);
+      foliage.setMatrixAt(i, m4);
+      caps.setMatrixAt(i, m4);
+    }
+    trunks.instanceMatrix.needsUpdate = true;
+    foliage.instanceMatrix.needsUpdate = true;
+    caps.instanceMatrix.needsUpdate = true;
+    root.add(trunks, foliage, caps);
+  }
+
+  // ---------- build InstancedMesh for rocks (1 draw call total) ----------
+  if (rockInstances.length) {
+    const rGeo = new THREE.DodecahedronGeometry(1, 0);
+    const rocks = new THREE.InstancedMesh(rGeo, mats.rock, rockInstances.length);
+    rocks.name = 'rocks-instanced';
+    rocks.receiveShadow = true;
+    for (let i = 0; i < rockInstances.length; i++) {
+      const r = rockInstances[i];
+      e4.set(r.rx, r.ry, 0); q4.setFromEuler(e4);
+      v3.set(r.x, r.y, r.z); s3.set(r.s, r.s * r.sy, r.s);
+      m4.compose(v3, q4, s3);
+      rocks.setMatrixAt(i, m4);
+    }
+    rocks.instanceMatrix.needsUpdate = true;
+    root.add(rocks);
+  }
+
+  // ---------- build InstancedMesh for street lamps (2 draw calls total) ----------
+  if (lampAnchors.length) {
+    const pole = new THREE.CylinderGeometry(0.07, 0.1, 3.2, 6);
+    pole.translate(0, 1.6, 0);
+    const cap = new THREE.ConeGeometry(0.36, 0.25, 4);
+    cap.translate(0, 3.42, 0);
+    const metalGeo = mergeGeometries([normGeo(pole), normGeo(cap)], false);
+    pole.dispose(); cap.dispose();
+
+    const glowGeo = new THREE.BoxGeometry(0.36, 0.42, 0.36);
+    glowGeo.translate(0, 3.15, 0);
+
+    const n = lampAnchors.length;
+    const poles = new THREE.InstancedMesh(metalGeo, mats.iron, n);
+    const glows = new THREE.InstancedMesh(glowGeo, mats.lamp, n);
+    poles.name = 'lamps-poles';
+    glows.name = 'lamps-glow';
+    for (let i = 0; i < n; i++) {
+      const l = lampAnchors[i];
+      const base = l.y - 3.15;
+      q4.identity(); v3.set(l.x, base, l.z); s3.setScalar(1);
+      m4.compose(v3, q4, s3);
+      poles.setMatrixAt(i, m4);
+      glows.setMatrixAt(i, m4);
+    }
+    poles.instanceMatrix.needsUpdate = true;
+    glows.instanceMatrix.needsUpdate = true;
+    root.add(poles, glows);
+  }
+
+  return { root, terrain, mats, landmarks, thinMaterials, house, lamp, lampAnchors };
+}
