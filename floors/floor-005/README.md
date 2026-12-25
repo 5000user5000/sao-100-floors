@@ -133,7 +133,7 @@ strata_act: 1
 - 雲帆商隊：卡爾路因的培養液、抑制劑與消毒結晶很適合成為跨層貨物（建議由商隊層主認領）。
 - 數值：Act I 曲線，玩家 Lv13–18，Boss 4 條血、36 人。
 
-## 8. 3D 瀏覽器 Demo（v0.9）與後續計畫
+## 8. 3D 瀏覽器 Demo（v0.10）與後續計畫
 
 - **主頁（大世界）**：[`docs/demos/floor-005/index.html`](../../docs/demos/floor-005/index.html)（實作見 [`world.js`](../../docs/demos/floor-005/world.js)，與迷宮頁共用 [`floor005-common.js`](../../docs/demos/floor-005/floor005-common.js)、[`floor005-state.js`](../../docs/demos/floor-005/floor005-state.js) 與傳送過場 [`teleport-fx.js`](../../docs/demos/floor-005/teleport-fx.js)）。
   - 路線：**無菌圈轉移門廣場**（乾燥石灰白石板、培養槽互動：選菌株培養出抑制劑等成品）→ **北熏蒸門**（可穿越消毒廊道、蒸氣與場景音訊優先 ducking）→ **螢光菌毯帶與遺跡區**（連續長軸 467 公尺，含第二挖掘區與遺跡群落，步行至迷宮入口約 492 公尺）→ **遺跡挖掘場最深處的隱藏傳送陣**（無路標，靠近才充能亮起）。
@@ -156,10 +156,11 @@ strata_act: 1
 
 - 登出石碑尺度已獲維護者於 PR #332 明確認可（實機安全登出＋世界觀內幽默石碑雙層區分），維持真的能安全登出、不卡死玩家。
 - 數值（HP、傷害、價格）為暫定，需要實測；`monsters.md` 怪物 HP 目前為估值。
-- **本層原創配樂首曲已交付**：主城主題曲〈無菌圈的靜音〉原創音檔 [`audio/floor-005-theme.ogg`](./audio/floor-005-theme.ogg)（80 秒無縫循環、程式合成、無取樣）已補齊，列為 Demo `town` 軌正式替換候選；Demo 現行仍以相對路徑接入全服共用四曲 placeholder，切換時機待維護者核可；野外／Boss 原創曲仍為後續目標，維護者人工零水文核驗待進行。
+- **本層原創配樂首曲已交付**：主城主題曲〈無菌圈的靜音〉原創音檔 [`audio/floor-005-theme.ogg`](./audio/floor-005-theme.ogg)（80 秒無縫循環、程式合成、無取樣）已補齊，列為 Demo `town` 軌正式替換候選；Demo 現行仍以相對路徑接入全服共用四曲 placeholder，切換時機待維護者核可；野外曲〈菌毯漫遊〉與 Boss 曲〈菌母・米塞莉亞〉原創音檔亦已交付（Demo 對齊版，列為 `plains`／`boss` 軌替換候選、切換待維護者核可；全規格變奏仍為後續目標），維護者人工零水文核驗待進行。
 
 ## 11. 版本紀錄（Changelog）
 
+- **Demo v0.10 共用庫改軌**：開場改掛全站共用 `shared/link-start-login.js` 登入模組（第 5 層字標／副標，跨頁不重播、低階自動簡化），載入改為分階段工序閘門（鋪設菌毯→架設培養槽→點亮菌燈→開啟迷宮門）；系統選單改掛共用 `shared/aincrad-ui`（玩家狀態／背包／任務／操作四分頁，任務存檔沿用 v0.9 版本化 localStorage）；四名 NPC 改用共用 GLB 模型＋`rig-loader` 自動綁骨（載入失敗退回幾何人形，身分道具全數保留）；新增區域橫幅（主城／菌毯帶／挖掘場／遺跡深處／迷宮入口／迷宮深處／Boss 房）；原創野外曲〈菌毯漫遊〉與 Boss 曲〈菌母・米塞莉亞〉交付（Demo 對齊版，列為替換候選）。
 - **Demo v0.9 深度補完**：圍牆、熏蒸門、主幹道路、洞窟拱頂、迷宮入口與天花板等次要石土表面以既有四套 ambientCG CC0 PBR 材質補完（新增貼圖 0 bytes）；主城加入涅爾、維奧拉、哈根、歐拉夫四名既有 NPC 的程式幾何本體、名牌、碰撞與依規格知識邊界撰寫的對話；任務進度改以版本化 `localStorage` quest progress 保存主線 01–03 旗標並相容舊存檔推導；新增 `floor005-sfx.js` 全程式合成 SFX（石板／土壤／菌毯腳步、UI、對話、採集、培養、傳送、Boss 命中／受擊／呼吸／倒下與領盾），與既有場景音效優先 BGM ducking 相容，新增音檔 0 bytes。
 - **Demo v0.8 精緻化**：兩頁改走 EffectComposer 後製鏈（UnrealBloom、PCFSoft 陰影、RoomEnvironment PMREM 環境反射），並加入 FPS 監測自動降級（依序降低 Bloom 解析度、關閉 Bloom、降低陰影解析度）；廣場石板、遺跡／迷宮石牆、野外土壤與菌毯四個主要表面換用 ambientCG CC0 PBR 三件套（PavingStones136、Rock014、Ground036、Moss003，貼圖增量約 3.1 MB、Demo 總量約 3.6 MB）；新增 `sao-ui.js` SAO 風格層級選單（玩家狀態／背包／任務／操作）與 2.2 秒可跳過開場標題序列，舊 HUD 與既有玩法流程保留。
 - **規格 v1.0 補件・原創配樂首曲**：主城主題曲〈無菌圈的靜音〉原創音檔 [`audio/floor-005-theme.ogg`](./audio/floor-005-theme.ogg) 交付（80 秒無縫循環、72 BPM、D 多利安、五聲音階主旋律、程式合成無取樣）；`audio.md` 第 1 節補音檔規格與使用場景（`town` 軌正式替換候選），未交付標記同步更新；金標 🔵 其餘門檻（維護者人工核驗等）仍待維護者認定，`status` 維持 `draft`。

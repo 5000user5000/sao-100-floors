@@ -36,6 +36,7 @@ import {
   previewTeleportFx,
 } from './teleport-fx.js';
 import { initSaoUi } from './sao-ui.js';
+import { createZoneBanner } from './floor005-zone-banner.js?v=1';
 import { createFloor005Sfx } from './floor005-sfx.js';
 import {
   lerp,
@@ -676,6 +677,51 @@ function lightShaftTexture() {
 export async function startLabyrinth() {
   const $ = (id) => document.getElementById(id);
   const canvas = $('world');
+
+  // ─── Staged Loading Gate & Cross-Page Arrival Flag ────────────────────────
+  const arrivalFlag = consumeSpawnFlag();
+  const returningViaTeleport = Boolean(arrivalFlag && arrivalFlag.transition);
+  const loadingEl = $('f005-loading');
+  const loadingFillEl = $('f005-loading-fill');
+  const loadingStageEl = $('f005-loading-stage');
+  const loadingPctEl = $('f005-loading-pct');
+  let loadingActive = !returningViaTeleport;
+  let currentLoadStage = '校準菌光地標';
+  let currentLoadPct = 20;
+  const loadStageHistory = [];
+
+  const yieldToPaint = () => new Promise((resolve) => requestAnimationFrame(() => resolve()));
+
+  function setLoadStage(pct, stageLabel) {
+    currentLoadPct = pct;
+    currentLoadStage = stageLabel;
+    const prev = loadStageHistory[loadStageHistory.length - 1];
+    if (!prev || prev.label !== stageLabel) {
+      loadStageHistory.push({ pct, label: stageLabel, t: Math.round(performance.now()) });
+    } else {
+      prev.pct = pct;
+    }
+    if (loadingFillEl) loadingFillEl.style.width = `${pct}%`;
+    if (loadingStageEl) loadingStageEl.textContent = stageLabel;
+    if (loadingPctEl) loadingPctEl.textContent = `${pct}%`;
+  }
+
+  function dismissLoadingOverlay(immediate = false) {
+    loadingActive = false;
+    document.body.classList.remove('f005-loading');
+    if (!loadingEl) return;
+    if (immediate) {
+      loadingEl.remove();
+      return;
+    }
+    loadingEl.classList.add('fading');
+    setTimeout(() => {
+      if (loadingEl.parentNode) loadingEl.remove();
+    }, 380);
+  }
+
+  setLoadStage(25, '校準菌光地標');
+  if (!returningViaTeleport) await yieldToPaint();
 
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -1732,6 +1778,9 @@ export async function startLabyrinth() {
   );
 
   // ─── 3e. Boss Room Space (x 483..517, z -197..-227), Membrane Door & Rear Alcove ──
+  setLoadStage(68, '開啟菌膜門');
+  if (!returningViaTeleport) await yieldToPaint();
+
   const BR = SPEC.bossRoom;
   const bossRoomGroup = new THREE.Group();
   scene.add(bossRoomGroup);
@@ -2748,7 +2797,6 @@ export async function startLabyrinth() {
   });
 
   // ─── Cross-Page Landing Flag & Persisted Inventory ───────────────────────
-  const arrivalFlag = consumeSpawnFlag();
   const SPAWN = { ...SPEC.teleportCircle.mazeArrival };
   const player = { ...SPAWN };
   const inventory = loadInventory();
@@ -2992,6 +3040,10 @@ export async function startLabyrinth() {
   const keys = new Set();
   let saoUi = null;
 
+  function isGateBlocked() {
+    return loadingActive || isTeleportTransitionActive();
+  }
+
   window.addEventListener('keydown', (e) => {
     const tag = e.target && e.target.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
@@ -3001,7 +3053,7 @@ export async function startLabyrinth() {
       return;
     }
     if (e.code === 'KeyM' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
-      if (!isTeleportTransitionActive() && saoUi) {
+      if (!isGateBlocked() && saoUi) {
         e.preventDefault();
         saoUi.toggleMenu();
         return;
@@ -3015,7 +3067,7 @@ export async function startLabyrinth() {
       }
     }
     if (e.code === 'KeyE' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
-      if (isTeleportTransitionActive() || (saoUi && (saoUi.isMenuOpen() || saoUi.isIntroActive()))) return;
+      if (isGateBlocked() || (saoUi && saoUi.isMenuOpen())) return;
       if (isNearBossWall()) {
         e.preventDefault();
         handleBossInteract();
@@ -3035,7 +3087,7 @@ export async function startLabyrinth() {
       showNoInteractTargetHint();
       return;
     }
-    if (isTeleportTransitionActive() || (saoUi && saoUi.isMenuOpen())) return;
+    if (isGateBlocked() || (saoUi && saoUi.isMenuOpen())) return;
     keys.add(e.code);
   });
   window.addEventListener('keyup', (e) => {
@@ -3062,8 +3114,8 @@ export async function startLabyrinth() {
 
   function isCameraControlBlocked() {
     return (
-      isTeleportTransitionActive() ||
-      (saoUi && (saoUi.isMenuOpen() || saoUi.isIntroActive()))
+      isGateBlocked() ||
+      (saoUi && saoUi.isMenuOpen())
     );
   }
 
@@ -3086,7 +3138,7 @@ export async function startLabyrinth() {
   }
 
   canvas.addEventListener('pointerdown', (e) => {
-    if (isTeleportTransitionActive() || (saoUi && saoUi.isMenuOpen())) return;
+    if (isGateBlocked() || (saoUi && saoUi.isMenuOpen())) return;
     const isTouch = e.pointerType === 'touch';
     if (isTouch && e.clientX < (canvas.clientWidth || window.innerWidth) * 0.5 && movePointer === null) {
       movePointer = e.pointerId;
@@ -3387,7 +3439,7 @@ export async function startLabyrinth() {
   });
 
   $('btn-reset').addEventListener('click', () => {
-    if (isTeleportTransitionActive()) return;
+    if (isGateBlocked()) return;
     if (saoUi && saoUi.isMenuOpen()) saoUi.closeMenu(true);
     keys.clear();
     resetTouchControls();
@@ -4153,6 +4205,34 @@ export async function startLabyrinth() {
     return 'maze';
   }
 
+  const MAZE_MID_Z = SPEC.mazeGrid.originZ - (SPEC.mazeGrid.rows / 2) * SPEC.mazeGrid.pitch;
+  const LABYRINTH_BANNER_ZONES = {
+    mazeEntrance: {
+      title: '迷宮入口・菌光回廊',
+      subtitle: '五色菌光引路的石廊・孢子霧漸次合攏',
+    },
+    mazeDeep: {
+      title: '迷宮深處・菌母巢道',
+      subtitle: '菌絲脈動愈發低沉・深巢氣壓近在前方',
+    },
+    bossRoom: {
+      title: '菌母之室・深巢競技場',
+      subtitle: '層主領域 — 菌母・米塞莉亞 棲息於此',
+      tone: 'boss',
+    },
+  };
+
+  function bannerZoneAt(x, z) {
+    if (z <= SPEC.bossRoom.doorZ - 0.5) return 'bossRoom';
+    if (z <= MAZE_MID_Z) return 'mazeDeep';
+    return 'mazeEntrance';
+  }
+
+  const zoneBanner = createZoneBanner({ zones: LABYRINTH_BANNER_ZONES });
+  if (arrivalFlag && arrivalFlag.transition) {
+    zoneBanner.seedCurrent(bannerZoneAt(player.x, player.z), player.x, player.z);
+  }
+
   function floorHeightAt(x, z) {
     const stairStartZ = SPEC.bossRoom.alcoveMaxZ - 3.6;
     const stairEndZ = SPEC.bossRoom.alcoveMaxZ - 7.6;
@@ -4200,16 +4280,13 @@ export async function startLabyrinth() {
     });
   } else {
     clearArrivalGuardIfIdle();
-    showHint(initialHint, 5200);
   }
 
   saoUi = initSaoUi({
     page: 'labyrinth',
     arrivalFlag,
-    readyPromise: sceneReadyPromise,
     arrivalPromise: arrivalDonePromise,
-    titleConfig: { durationMs: 1650 },
-    isBlocked: () => isTeleportTransitionActive(),
+    isBlocked: () => isGateBlocked(),
     onOpen: () => {
       keys.clear();
       resetTouchControls();
@@ -4291,9 +4368,9 @@ export async function startLabyrinth() {
       teleportCooldown = Math.max(0, teleportCooldown - dt);
     }
 
-    // 1) Player movement (paused while SAO menu is open or teleport transition is active)
+    // 1) Player movement (paused while SAO menu, loading gate, or teleport transition is active)
     let mx = 0, mz = 0;
-    if (!isTeleportTransitionActive() && !(saoUi && saoUi.isMenuOpen())) {
+    if (!isGateBlocked() && !(saoUi && saoUi.isMenuOpen())) {
       if (keys.has('KeyW') || keys.has('ArrowUp')) mz += 1;
       if (keys.has('KeyS') || keys.has('ArrowDown')) mz -= 1;
       if (keys.has('KeyA') || keys.has('ArrowLeft')) mx -= 1;
@@ -4375,6 +4452,12 @@ export async function startLabyrinth() {
       updateBgmHud();
     }
 
+    if (isTeleportTransitionActive()) {
+      zoneBanner.hideImmediate();
+    } else if (!isGateBlocked()) {
+      zoneBanner.update(bannerZoneAt(player.x, player.z), player.x, player.z, nowMs);
+    }
+
     updateSceneAudioMix();
 
     // 4) Ambient bioluminescence & dense floating spores
@@ -4429,6 +4512,7 @@ export async function startLabyrinth() {
       syncBossUi(true);
     },
     get zone() { return zoneAt(player.x, player.z); },
+    get zoneBanner() { return zoneBanner.getState(); },
     get boss() { return { state: boss.state, hp: boss.hp, maxHp: boss.maxHp, rewardGranted: boss.rewardGranted }; },
     get inBossRoom() { return isInBossRoom(player.x, player.z); },
     get membraneState() { return membraneDoor.state; },
@@ -4448,6 +4532,14 @@ export async function startLabyrinth() {
     previewTeleportFx,
     get sfxStats() { return sfx.stats(); },
     playSfx: (n, o) => sfx.play(n, o),
+    get loadingState() {
+      return {
+        active: loadingActive,
+        stage: currentLoadStage,
+        pct: currentLoadPct,
+        history: loadStageHistory.slice(),
+      };
+    },
     ui: saoUi,
     get worldBounds() {
       return {
@@ -4461,4 +4553,14 @@ export async function startLabyrinth() {
   syncTeleportUi(true);
   syncMazeInteractUi(true);
   requestAnimationFrame(tick);
+
+  await sceneReadyPromise;
+  setLoadStage(100, '開啟菌膜門');
+  if (!returningViaTeleport) {
+    await yieldToPaint();
+    dismissLoadingOverlay(false);
+    showHint(initialHint, 5200);
+  } else {
+    dismissLoadingOverlay(true);
+  }
 }
