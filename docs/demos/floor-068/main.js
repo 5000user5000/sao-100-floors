@@ -144,7 +144,7 @@ game.cast = createCast({ touch });
 const trade = game.trade = createTrade(game), folk = game.folk = createFolk(game), foes = game.foes = createFoes(game), scenes = game.scenes = createScenes(game), things = game.things = createThings(game), boss = game.boss = createMourner(game), shades = createShades(game), little = game.small = createSmall(game);
 
 // ── Fires ────────────────────────────────────────────────────────────────────
-const spots = city.parts.filter(p => p.k === 'fire').map(p => ({ x: p.at[0], y: p.at[1], z: p.at[2], size: p.size ?? 1, flag: p.flag }));
+const spots = city.parts.filter(p => p.k === 'fire').map(p => ({ x: p.at[0], y: p.at[1], z: p.at[2], size: p.size ?? 1, flag: p.flag, wick: p.wick }));
 const hearths = Object.entries(fires).map(([id, f]) => ({ x: f.at[0], y: f.at[1] + 0.16, z: f.at[2], size: 1.25, flag: f.flag, id })); spots.push(...hearths);
 for (const f of foes.all) if (f.l.style === 'fire') spots.push({ x: f.l.at[0], y: f.l.at[1] + 0.16, z: f.l.at[2], size: 1.25, f });
 game.spots = spots;
@@ -324,10 +324,15 @@ function tick(elapsed) {
   const apart = eye.film && !eye.film.passing || eye.photo && !talk.open && !dropped, from = apart ? focus.copy(camera.position).setY(camera.position.y - 1.5) : pos, where = apart ? quarterAt(from, 'square') : game.quarter, look = lookAt(where, from);
   built.swings.ascentVeil.visible = !state.f068_mourner_defeated;
   built.swings.journalPin.visible = !state.f068_pin;
-  built.show(views[look.show]); stage.enter(look.air); stage.mirror.height = look.mirror; built.cull(camera.position, stage.frame?.at ?? from); folk.cull?.(camera.position, look.show); little.update(dt, look.show === 'open'); veil(!open(), game.time); spots.forEach((s, i) => { if (s.f) blaze.size(i, s.f.phase === 'hidden' ? s.size : 0); }); blaze.update(game.time);
+  built.show(views[look.show]); stage.enter(look.air); stage.mirror.height = look.mirror; built.cull(camera.position, stage.frame?.at ?? from); folk.cull?.(camera.position, look.show); little.update(dt, look.show === 'open'); veil(!open(), game.time);
   const hideWounds = player.hp > 0 && !!(eye.film || talk.open);
   const { uHurt } = stage.lens.finish; uHurt.value = damp(uHurt.value, player.hp <= 0 ? 0.8 : hideWounds ? 0 : max(player.flash * 1.15, player.hp < player.max * 0.28 ? 0.3 : 0), 8, elapsed);
   shades.update(); stage.update(dt, from, true);
+  spots.forEach((s, i) => {
+    if (s.wick) blaze.size(i, s.size * stage.flame);
+    else if (s.f) blaze.size(i, s.f.phase === 'hidden' ? s.size : 0);
+  });
+  blaze.update(game.time);
   const fire = hearths.reduce((d, h) => !h.flag || state[h.flag] ? min(d, hypot(h.x - pos.x, h.y - pos.y, h.z - pos.z)) : d, 99), great = foes.great?.();
   audio.update(game.time, { pos, yaw: eye.yaw, quarter: where, air: look.air, echo: look.echo, danger: player.hp > 0 && player.hp <= player.max * 0.28, engaged: engaged && !great, boss: !!great, dawn: state.f068_mourner_defeated, talking: talk.open, fire, height: pos.y });
   write(dt || elapsed, engaged, great, hideWounds); stage.render(fine);
@@ -339,7 +344,7 @@ function write(dt, engaged, great, hideWounds) {
   hud.render(dt, { player, hideWounds, area: game.quarter, state, hero: pos, project: eye.project, quest: engaged ? null : objective(game.quarter, state), effects: trade.view(), item: quick && state.bag[quick] ? quick : null,
     foes: fight.foes.filter(q => q !== great && fight.live(q) && q.body.visible && fight.gap(q) < 18 && (q === target || q.hp < q.max)).map(q => ({ id: q.id, name: q.name, level: q.level, hp: q.hp, max: q.max, pos: q.pos, tall: q.tall, broken: q.broken, named: q === target })) });
   hud.lock(target && !eye.film ? eye.project(target.pos, target.boss ? 2.35 : (target.tall ?? 1.7) * 0.6) : null); control.fingers?.render(player, eye.project(pos, 1));
-  if (!eye.film && !game.busy && game.quarter !== entered) { entered = game.quarter; seen.visit(68, entered); hud.enter(entered); if (['watch', 'rest', 'names', 'edge', 'chapel'].includes(entered)) stage.prepare(); }
+  if (!eye.film && !game.busy && game.quarter !== entered) { entered = game.quarter; seen.visit(68, entered); hud.enter(entered, state); if (['watch', 'rest', 'names', 'edge', 'chapel'].includes(entered)) stage.prepare(); }
 }
 function frame(now) {
   const elapsed = previous === undefined ? 0 : (now - previous) / 1000; previous = now; if (document.hidden) return;
@@ -371,7 +376,8 @@ on(window, 'pagehide', e => { if (e.persisted) return; if (state.seconds >= 0) s
 // ── Begin ────────────────────────────────────────────────────────────────────
 {
   const { stand: at, turn } = fires[state.fire]; pos.fromArray(at); mass.peak = pos.y; hero.body.rotation.y = turn; eye.face(turn, 0.08); place(); walk.settle(mass, 0);
-  player.maxLoaves = state.f068_lorn ? 4 : 3; fight.tune(trade.body); fight.reset(); game.safe.copy(pos); if (state.f068_mourner_defeated) { await stage.prepare(); stage.relieve(true); }
+  player.maxLoaves = state.f068_lorn ? 4 : 3; fight.tune(trade.body); fight.reset(); game.safe.copy(pos);
+  if (state.f068_mourner_defeated) { await stage.prepare(); stage.relieve(true, 24, state.f068_morning); }
 }
 if (dev) {
   // Test bench only: teleports and forced states are never balance evidence.

@@ -35,9 +35,9 @@ export function hud({ send }) {
       const node = $('banner'); node.className = kind; node.firstElementChild.textContent = heading; node.lastElementChild.textContent = sub; void node.offsetWidth; flash(node, seconds);
     },
     // Named once, when you first set foot there, and again only after somewhere else.
-    enter(area) {
+    enter(area, state) {
       if (area === place) return; const first = !place; place = area; if (first && !area) return;
-      text('zone', areas[area] ?? ''); text('floor', legend[area] ?? ''); flash($('place'), 3.2);
+      text('zone', areas[area] ?? ''); text('floor', legend(area, state)); flash($('place'), 3.2);
     },
     scene(on) { document.body.classList.toggle('scene', on); },
     async veil(on, quick = true) {

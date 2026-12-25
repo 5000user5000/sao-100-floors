@@ -231,6 +231,8 @@ export function cityStone(atlas, { mirror = true } = {}) {
         // Leaded panes. Every quarry has its own thickness, so each one holds the light differently.
         vec3 leadedGlass(vec2 p, float style, vec3 tint, float power, out float cames) {
           vec2 q; vec2 id;
+          // The perforations in the moon's reflector share its flame.
+          if (style > 9.5) { cames = 0.0; return tint * power * uMoonColor.b; }
           if (style > 8.5) { cames = 0.0; vec2 m = abs(fract(p * vec2(1.0, 1.0)) - 0.5); return tint * power * (0.8 + 0.3 * cityHash(floor(p))); }
           if (style > 7.5) { cames = 0.0; return tint * power * (0.85 + 0.15 * sin(uTime * 13.0 + vCity.x * 9.0 + vCity.z * 7.0)); }
           if (style > 0.5 && style < 1.5) { q = p * vec2(4.2, 3.1); id = floor(q); }

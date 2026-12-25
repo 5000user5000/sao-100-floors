@@ -8,12 +8,23 @@ export const areas = {
   bridge: t('年祭橋', 'Procession Bridge'), court: t('北岸前庭', 'North Court'), wardens: t('守鐘人宿館', 'The Wardens’ Hall'), leads: t('鉛頂', 'The Leads'), works: t('大鐘機室', 'The Clock Room'), crown: t('鐘冠', 'Crown of the Clock'), hand: t('時針', 'The Hour Hand'), moon: t('月背', 'Behind the Moon'),
   watch: t('中央聖堂・前廳', 'Sanctuary Vestibule'), rest: t('安息廳', 'Hall of Rest'),
 };
-export const legend = {
+const captions = {
   hearth: t('最後一座還有炊煙的地方', 'Where smoke still rises'), square: t('他們在等天亮', 'They are waiting for morning'), foundling: t('門框記得每個孩子的身高', 'The door frame remembers every child'), ridge: t('灰埋到屋簷，路就在屋頂上', 'The ash is up to the eaves. The road is the roofs'), tower: t('初誕之鐘', 'The Birth bell'),
   lanes: '', yard: t('一粒也沒有剩', 'Not a grain left'), conduit: t('水往下流', 'Water goes down'), chapel: t('灰從彩窗的縫裡落下', 'Ash sifts through the stained glass'), registry: t('每一個人都寫在這裡', 'Everyone is written down here'), names: t('帶燈', 'Bring a light'), edge: t('世界到這裡為止', 'The world stops here'),
   bridge: t('十二尊守衛', 'Twelve guardians'), court: t('對岸', 'The far side'), wardens: t('燈火通明，一個人都沒有', 'Every lamp is lit. No one is home'), leads: t('風', 'Wind'), works: t('它一直想往前走', 'It keeps trying to go on'), crown: t('', ''), hand: t('子時', 'Midnight'), moon: t('有人在加油', 'Someone is filling the lamp'),
   watch: t('不得留一人未應', 'Leave no one unanswered'), rest: '',
 };
+
+export function legend(area, s) {
+  if (area === 'square' && s.f068_mourner_defeated) return t('灰裡多了許多腳印', 'Footprints in the ash');
+  if (area === 'works' && s.f068_pin_back) return t('齒輪又咬上了', 'The gears mesh again');
+  if (area === 'hand' && s.f068_pin_back) return t('過了子時', 'Past midnight');
+  if (area === 'moon') {
+    if (s.f068_morning) return t('燈熄了', 'The lamp is out');
+    if (s.f068_mourner_defeated || s.f068_promise) return t('油桶擱在腳邊', 'The pail at his feet');
+  }
+  return captions[area] ?? '';
+}
 
 const say = (zh, english) => t(zh, english);
 // Everything that can be read. `body` is given the floor's record, so that what it says may change.
@@ -33,11 +44,13 @@ export const notes = {
   feast: { title: say('長桌', 'The long table'), ask: say('看看桌上的菜', 'Look at the food'), body: () => say('烤鵝、葡萄、剛切開的麵包，熱騰騰的。\n\n盤子是空的。菜是畫上去的。', 'Roast goose, grapes, bread just cut and steaming.\n\nThe plates are empty. The food is painted on.') },
   bigWindow: { title: say('大彩窗', 'The great window'), ask: say('看看彩窗', 'Look at the window'), body: () => say('窗上畫著開倉的那一天：橋放下來，兩岸的人抱在一起。\n右下角寫著完工的日期。是明天。', 'It shows the day the stores were opened: the bridge down, and both banks in each other’s arms.\nThe date of completion is in the corner. It is tomorrow.') },
   terrace: { title: say('露臺', 'The terrace'), ask: say('望向南岸', 'Look south'), body: () => say('欄杆被人握得發亮。', 'The rail has been gripped until it shines.') },
-  rules: { title: say('值更規', 'Rule of the Watch'), ask: say('讀值更規', 'Read the rule of the watch'), body: () => say('「值更者報時，天乃明。\n　名冊點畢，方可交班。\n　不得留一人未應。」', '“When the watch gives the hour, the sky brightens.\nWhen the roll is answered, the watch may be relieved.\nLeave no one unanswered.”') },
+  rules: { title: say('值更規', 'Rule of the Watch'), ask: say('讀值更規', 'Read the rule of the watch'), body: () => say('「值更者，執天閘之索。交班，乃可鬆索。\n　名冊點畢，方可交班。\n　不得留一人未應。」', '“The watch shall hold the shutter cable until relieved.\nWhen the roll is answered, the watch may be relieved.\nLeave no one unanswered.”') },
   lastRoster: { title: say('名冊・末頁', 'The roll, last page'), ask: say('翻開名冊最後一頁', 'Open the last page'), body: s => s.f068_relieved ? say('「四一七。伊芙。四歲。」\n最後一欄簽了字：「點畢。」', '“417. Ive. Aged four.”\nThe last column is signed: “Complete.”') : say('「四一七。」後面還是空的。', '“417.” The rest is still blank.') },
-  crown: { title: say('XII', 'XII'), ask: say('看看時針', 'Look along the hand'), body: () => say('時針停在子時，直直指著北方。月亮就吊在針尖上。\n\n鏈子很舊，但上過油。每一節都上過。', 'The hour hand has stopped at midnight, pointing due north. The moon hangs from its tip.\n\nThe chain is old, but it has been oiled. Every link of it.') },
+  crown: { title: say('XII', 'XII'), ask: say('看看時針', 'Look along the hand'), body: s => s.f068_pin_back
+    ? say('分針又往前挪了一點。時針尖上的吊鏈，跟著輕輕響了一聲。', 'The minute hand inches forward. The chain on the tip of the hour hand gives a little rattle.')
+    : say('時針停在子時，直直指著北方。月亮就吊在針尖上。\n\n鏈子很舊，但上過油。每一節都上過。', 'The hour hand has stopped at midnight, pointing due north. The moon hangs from its tip.\n\nThe chain is old, but it has been oiled. Every link of it.') },
   child: { title: say('爐子後面的孩子', 'The child behind the oven'), ask: say('看看孩子在寫什麼', 'See what the child is writing'), body: s => s.f068_mourner_defeated
-    ? say('孩子一手拉著米拉的圍裙，一手指著上面。\n\n「那個，明天還會來嗎？」', 'One hand has hold of Mira’s apron. The other points up.\n\n“Will that one come back tomorrow?”')
+    ? say('孩子在麵粉上畫了一個圓，四周添了好些短短的線。\n\n「明天，它還會來嗎？」', 'The child draws a circle in the flour, with little lines all around it.\n\n“Will it come back tomorrow?”')
     : s.f068_lorn ? say('麵粉裡寫著「洛恩」，寫正了。\n旁邊又寫了一個名字，寫到一半，被手臂遮住了。\n\n「這個還不能看。」', 'It says Lorn in the flour, the right way up.\nThere is another name beside it, half finished, behind an arm.\n\n“You can’t look at that one yet.”')
       : s.f068_rubbing ? say('孩子盯著你手裡捲起來的紙，手指上還沾著麵粉。\n\n「要給米拉看。她念給我聽。」', 'The child is staring at the paper in your hand, flour on every finger.\n\n“It’s for Mira. She reads them to me.”')
         : say('一塊鋪了麵粉的木板。孩子用手指照著爐邊的石頭抄字，抄得很認真，每一個都是倒的。\n\n看見你，孩子把兜帽拉低，又從底下偷看。', 'A board dusted with flour. The child is copying the letters from the oven stone with one finger, very carefully, every one of them upside down.\n\nThe hood comes down when you look. Then somebody peeps out from under it.') },
@@ -50,14 +63,14 @@ export const notes = {
 export const registryLine = say('名冊翻到最後一頁，最後一行：\n「四一七。女，約四歲。在糧院找到。沒有人來認。」\n\n旁邊是另一個人的字：「不能寫『約』。問到為止。」', 'The last line on the last page:\n“417. Girl, about four. Found in the granary. Unclaimed.”\n\nIn another hand: “Do not write *about*. Keep asking.”');
 export const diaryPages = [
   say('守鐘長日誌\n\n「十一日。對南岸說了：天亮開橋，天亮開倉。大家都鬆了一口氣。\n　倉門我自己去開的。裡面沒有東西。北岸的也沒有。」', 'Journal of the Head Warden\n\n“The 11th. I have told the south bank: at daybreak the bridge, at daybreak the stores. Everyone breathed again.\nI went to open the stores myself. There is nothing in them. Nor in ours.”'),
-  say('「十二日。不能讓他們知道。只要天還沒亮，我就沒有騙人。\n　我把大鐘的銷軸抽了。鐘停在子時。鐘不走，天閘就不會開。」', '“The 12th. They must not find out. So long as it is not morning, I have not lied.\nI have drawn the pin of the great clock. It has stopped at midnight. The shutters open with the clock, or not at all.”'),
+  say('「十二日。不能讓他們知道。只要天還沒亮，我就沒有騙人。\n　我把大鐘的銷軸抽了。鐘停在子時。換更的鐘不響，誰會去接他的班？」', '“The 12th. They must not find out. So long as it is not morning, I have not lied.\nI have drawn the pin of the great clock. It has stopped at midnight. If the bell never calls the next watch, who will come to relieve him?”'),
   say('「二十日。黑得太久，有人起疑。我們在時針上掛了一盞大燈，跟他們說是月亮。\n　新來的點燈的孩子問我，要點到什麼時候。我說，到天亮。」', '“The 20th. Too dark for too long. People are asking. We have hung a great lamp from the hour hand and told them it is the moon.\nThe new lamp boy asked how long he was to keep it lit. I said, until morning.”'),
   say('「今天沒有人來吃飯。桌子還是擺了。畫得很像。」\n\n往後都是空白。最後一頁裡夾著一根青銅銷軸。', '“Nobody came to dinner. We laid the table all the same. The painting is very lifelike.”\n\nThe rest is blank. A bronze pin is pressed between the last pages.'),
 ];
 
 // The next thing worth doing, said as shortly as it can be.
 export function objective(quarter, s) {
-  if (s.f068_mourner_defeated) return quarter === 'rest' ? t('名冊右側　·　往上的門', 'The way up · Right of the roster') : s.f068_rubbing && !s.f068_lorn ? t('把洛恩的拓片帶給米拉', 'Bring Lorn’s rubbing to Mira') : t('天亮了　·　往安息廳尋找出口', 'Morning · Find the exit in the Hall of Rest');
+  if (s.f068_mourner_defeated) return quarter === 'rest' ? t('名冊右側　·　往上的門', 'The way up · Right of the roster') : s.f068_rubbing && !s.f068_lorn ? t('把洛恩的拓片帶給米拉', 'Bring Lorn’s rubbing to Mira') : t('天閘已開　·　往安息廳尋找出口', 'Shutters open · Find the exit in the Hall of Rest');
   if (quarter === 'hearth' && s.f068_rubbing && !s.f068_lorn) return t('把洛恩的拓片帶給米拉', 'Bring Lorn’s rubbing to Mira');
   if (both(s) && ['crown', 'hand', 'moon'].includes(quarter)) {
     if (quarter === 'moon') return s.f068_promise
@@ -111,7 +124,7 @@ export function pack(s, { loaves, maxLoaves, edge = 0 }) {
   if (s.f068_paper || s.f068_rubbing) add('paper', s.f068_rubbing ? t('洛恩的拓片', 'Rubbing of Lorn') : t('拓紙與炭條', 'Paper and charcoal'), s.f068_rubbing ? t('「夏天總把腳泡在井水裡，聽見提桶聲，才慌忙穿鞋。」\n\n碑腳刻著兩隻鞋。一隻大的，一隻小的。', '“He soaked his feet in the well all summer, and scrambled for his boots at the sound of the pail.”\n\nTwo shoes are carved at the foot. One large, one small.') : t('奧倫裁的紙，剛好蓋住一塊碑。', 'Cut by Oren to fit one tablet exactly.'));
   if (s.f068_food && !s.f068_shoes) add('shoes', t('磨平的小木鞋', 'Tiny worn shoes'), t('在糧院的空袋底下找到。鞋底磨平了，鞋帶打的是大人教的結。\n\n廣場上有個人，手裡也有一雙。', 'Found under the empty sacks in the granary. The soles are worn flat. The laces are tied in a knot a grown-up taught.\n\nThere is a man in the plaza holding another pair.'));
   if (s.f068_heights) add('notch', t('記下的刻痕', 'A copied notch'), t('「伊芙，四歲。」\n「提歐，十五歲。去北岸點燈。」\n\n育幼庭的門框。兩道是同一把刀刻的。', '“Ive, four.”\n“Teo, fifteen. Gone north to light lamps.”\n\nFrom the nursery door frame. The same knife cut both.'));
-  if (s.f068_told) add('drawing', t('枕頭底下的畫', 'The drawing under the pillow'), t('月亮、梯子、梯子上的人。\n「睡吧。月亮熄了，我就來接妳。」\n\n月亮一直沒有熄。', 'A moon, a ladder, someone on the ladder.\n“Go to sleep. When the moon goes out I will come and fetch you.”\n\nThe moon has never gone out.'));
+  if (s.f068_told) add('drawing', t('枕頭底下的畫', 'The drawing under the pillow'), t('月亮、梯子、梯子上的人。\n「睡吧。月亮熄了，我就來接妳。」', 'A moon, a ladder, someone on the ladder.\n“Go to sleep. When the moon goes out I will come and fetch you.”') + '\n\n' + (s.f068_morning ? t('月亮熄了。', 'The moon has gone out.') : t('月亮一直沒有熄。', 'The moon has never gone out.')));
   if (s.f068_registry) add('line', t('抄下的末行', 'The last line, copied'), t('「四一七。女，約四歲。在糧院找到。沒有人來認。」\n\n旁邊是另一個人的字：「不能寫『約』。問到為止。」', '“417. Girl, about four. Found in the granary. Unclaimed.”\n\nIn another hand: “Do not write *about*. Keep asking.”'));
   if (s.f068_diary) add('diary', t('守鐘長日誌', 'The Head Warden’s journal'), diaryPages.join('\n\n'));
   if (s.f068_pin && !s.f068_pin_back) add('pin', t('大鐘的銷軸', 'Pin of the great clock'), t('夾在日誌裡。青銅，有我小臂長。\n\n少了它，鐘就走不動。', 'Pressed between the pages of the journal. Bronze, as long as a forearm.\n\nWithout it the clock cannot go.'));

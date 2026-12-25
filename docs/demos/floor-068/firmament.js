@@ -33,12 +33,13 @@ function moonFace(size = 1024) {
 export function createFirmament(scene, { still } = {}) {
   const root = new T.Group(); scene.add(root);
   const open = { value: 0 }, glow = { value: 1 }, dawn = { uSunWay: air.uSunWay, uSunTone: { value: new T.Color(1, 0.6, 0.3) }, uAirTone: { value: new T.Color(0.4, 0.4, 0.5) }, uFarTone: { value: new T.Color(0.8, 0.6, 0.45) } };
+  const rimDay = { value: 0 };
   const dome = new T.Mesh(new T.SphereGeometry(820, 48, 32), new T.ShaderMaterial({
     side: T.BackSide, transparent: true, depthWrite: false, toneMapped: false,
-    uniforms: { uTime: air.uTime, uOpen: open, uGlow: glow, uMoonAt: { value: new T.Vector3(...moon.at) }, ...dawn },
+    uniforms: { uTime: air.uTime, uOpen: open, uGlow: glow, uRimDay: rimDay, uMoonAt: { value: new T.Vector3(...moon.at) }, ...dawn },
     vertexShader: 'varying vec3 vAt; void main() { vAt = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(vAt, 1.0); gl_Position.z = gl_Position.w * 0.99999; }',
     fragmentShader: /* glsl */`
-      varying vec3 vAt; uniform float uTime, uOpen, uGlow; uniform vec3 uMoonAt, uSunWay, uSunTone, uAirTone, uFarTone;
+      varying vec3 vAt; uniform float uTime, uOpen, uGlow, uRimDay; uniform vec3 uMoonAt, uSunWay, uSunTone, uAirTone, uFarTone;
       float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
       float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
       float fbm(vec2 p) { float s = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { s += a * noise(p); p = mat2(1.62, 1.18, -1.18, 1.62) * p; a *= 0.5; } return s; }
@@ -74,8 +75,9 @@ export function createFirmament(scene, { still } = {}) {
         vec3 steel = (vec3(0.011, 0.017, 0.034) + vec3(0.085, 0.115, 0.18) * lit1 * uGlow) * (0.72 + 0.5 * hash(vec2(leaf, 3.0))) * (0.86 + 0.28 * hash(vec2(leaf, floor(tier))));
         steel *= 1.0 - 0.62 * smoothstep(0.955 - w1, 0.985, across); steel += vec3(0.014, 0.02, 0.036) * smoothstep(0.9 - w2, 0.97, rib);
         c = mix(c, mix(steel, vec3(0.03, 0.05, 0.1), 0.35 * smoothstep(60.0, -20.0, high)), wall * 0.85);
-        // One pair of leaves has never quite met. It is morning on the other side.
-        float crack = abs(d.z / max(d.x, 1e-3) - 0.028); if (d.x > 0.3) c += vec3(1.0, 0.7, 0.4) * smoothstep(-34.0, 20.0, high) * smoothstep(112.0, 40.0, high) * (smoothstep(0.0011 + w1 * 0.05, 0.0004, crack) * 1.5 + exp(-crack * 46.0) * 0.075);
+        // The same light that comes through the gap on the outer ledge.
+        vec3 outside = mix(vec3(0.06, 0.1, 0.21), vec3(1.0, 0.7, 0.4), uRimDay);
+        float crack = abs(d.z / max(d.x, 1e-3) - 0.028); if (d.x > 0.3) c += outside * smoothstep(-34.0, 20.0, high) * smoothstep(112.0, 40.0, high) * (smoothstep(0.0011 + w1 * 0.05, 0.0004, crack) * 1.5 + exp(-crack * 46.0) * 0.075);
         // Morning: the shutters fold away, from the horizon upwards, and leave their frames standing against the day.
         float stay = 1.0;
         if (uOpen > 0.0) {
@@ -213,7 +215,7 @@ export function createFirmament(scene, { still } = {}) {
     },
     // Under a roof there is no sky, only what is let in.
     shelter(on, beyond = false) { covered = on; dome.visible = lamp.visible = rose.visible = mist.visible = veil.visible = !on && !beyond; },
-    root, dome, lamp, sea, mist: [mist, veil], lens: lensMaterial, rose, floorGlass, open, glow,
+    root, dome, lamp, sea, mist: [mist, veil], lens: lensMaterial, rose, floorGlass, open, glow, rimDay,
     update(time, sway = 0) {
       dome.position.set(0, 0, 0);
       // It never crosses the sky. It only turns a little on its chains.

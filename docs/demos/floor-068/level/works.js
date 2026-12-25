@@ -126,7 +126,8 @@ function behind(b) {
   for (const [x, z] of [[-8.6, -165.6], [8.6, -165.6], [-8.6, -152], [8.6, -152]]) b.chain([x, y, z], [x * 0.36, HAND - 1, -151 + (z + 151) * 0.2], 0, 0.5, { c: 0x5a5148 });
   // The back of the lamp: ribs, a great dish, and the burner.
   b.custom('dish', { at: [0, y, -150.1], r: 12.6 }); b.block(0, y, -150.4, 25, y + 14, 0.6);
-  b.turn([0, y, -151.7], [[1.3, 0], [1.3, 0.3], [0.7, 0.5], [0.6, 1.2], [1, 1.5], [1.05, 1.9], [0.8, 2]], 'metal', { c: tone.brass, sides: 20, solid: 1.3 }); b.turn([0, y + 2, -151.7], [[0.5, 0], [0.62, 0.6], [0.4, 2.2], [0.1, 3.4], [0, 3.6]], 'glass', { c: 0xfff0d0, glow: 9, sides: 14 }); b.custom('fire', { at: [0, y + 2, -151.7], size: 2.4 });
+  b.turn([0, y, -151.7], [[1.3, 0], [1.3, 0.3], [0.7, 0.5], [0.6, 1.2], [1, 1.5], [1.05, 1.9], [0.8, 2]], 'metal', { c: tone.brass, sides: 20, solid: 1.3 });
+  b.custom('fire', { at: [0, y + 2, -151.7], size: 2.4, wick: true });
   for (const s of [-1, 1]) { b.turn([s * 5.6, y, -152.4], [[1.1, 0], [1.1, 2.6], [0.7, 3], [0, 3.1]], 'metal', { c: 0x8f6f45, sides: 18, solid: 1.1 }); b.rope([s * 5.6, y + 2.9, -152.4], [s * 0.7, y + 1, -151.7], 0.9, 0.09, 'metal', { n: 10, c: tone.brass }); b.custom('cog', { at: [s * 7.6, y + 5, -151], r: 1.6, w: 0.24, teeth: 18, face: 'z', c: 0x8f7a58 }); }
   // What he keeps. The shoes are the size he remembers.
   b.box([6.6, y, -163.2], [2.2, 0.5, 1.1], 'timber', { c: tone.wood, solid: true }); b.box([6.6, y + 0.5, -163.2], [2.1, 0.16, 1], 'cloth', { c: 0x8f95a4, bevel: 0.06 }); b.box([5.9, y + 0.62, -163.2], [0.5, 0.12, 0.7], 'cloth', { c: 0xd9d2c4, bevel: 0.05 });
@@ -143,6 +144,6 @@ extend({
     use('metal', 0x5a5148); for (let i = 0; i < 16; i++) { const a = i * TAU / 16; tube([P(sin(a) * r * 0.18, 1.02, cos(a) * r * 0.18), P(sin(a) * r * 0.5, 0.86, cos(a) * r * 0.5), P(sin(a) * r * 0.99, 0.12, cos(a) * r * 0.99)], 0.14, 5); }
     for (const q of [0.34, 0.66, 0.97]) tube(Array.from({ length: 41 }, (_, i) => { const a = i * TAU / 40; return P(sin(a) * r * q, q < 0.5 ? 0.92 : q < 0.8 ? 0.62 : 0.14, cos(a) * r * q); }), 0.16, 5);
     // Light escapes round the burner.
-    use('glass', 0xfff0d0, { glow: 5, spare: 9 }); for (let i = 0; i < 12; i++) { const a = (i + 0.5) * TAU / 12; place([at[0] + sin(a) * r * 0.24, at[1] + cos(a) * r * 0.24, at[2] - 1], 0, -PI / 2); lathe([[0.42, 0], [0.3, 0.05], [0, 0.06]], 10); }
+    use('glass', 0xfff0d0, { glow: 5, spare: 10 }); for (let i = 0; i < 12; i++) { const a = (i + 0.5) * TAU / 12; place([at[0] + sin(a) * r * 0.24, at[1] + cos(a) * r * 0.24, at[2] - 1], 0, -PI / 2); lathe([[0.42, 0], [0.3, 0.05], [0, 0.06]], 10); }
   },
 });

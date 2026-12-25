@@ -12,8 +12,8 @@ const end = s => s.f068_mourner_defeated;
 
 function mira(s) {
   const title = t('米拉　·　烤餅的人', 'Mira · The Baker');
-  if (end(s) && (s.f068_lorn || !s.f068_rubbing)) return { title, text: t('「今天不用點燈就看得見麵團了。」\n\n米拉拍掉手上的粉，走到爐子前面，抬頭看了很久。孩子拉她的圍裙，問那個亮的東西叫什麼。',
-    '“I could see the dough this morning without a lamp.”\n\nMira dusts off her hands and stands looking up for a long time. The child tugs her apron and asks what the bright thing is called.') };
+  if (end(s) && (s.f068_lorn || !s.f068_rubbing)) return { title, text: t('「天閘剛開那會兒，我還以為哪裡著了火。」\n\n米拉拍掉手上的粉。「那一爐餅全烤焦了。我跟孩子，誰也捨不得低頭。」',
+    '“When the shutters opened, I thought something was on fire.”\n\nMira dusts the flour off her hands. “Burnt the whole batch. Neither of us could bear to look away, the child or me.”') };
   if (s.f068_rubbing && !s.f068_lorn) return { title, text: t('「洛……恩。這個彎，和爐邊那塊石頭上的一樣。」\n\n米拉念到水桶那一句，爐後傳來一聲笑。麵粉裡伸出一隻小手，等你把紙翻過來。',
     '“Lorn. See that curve? Just like the one on the oven stone.”\n\nWhen Mira reads the bit about the pail, someone giggles. A floury little hand reaches out for the page.'),
     choices: [{ label: t('把拓片留在爐邊', 'Leave the rubbing'), main: true, do: { set: ['f068_lorn'], next: { title, text: t('孩子把「洛恩」寫正了。最後一筆，拖出一條濕漉漉的鞋帶。\n\n「他明天還會來泡腳嗎？」\n\n米拉拿起炭條，在名字旁邊補畫了水桶。然後把一塊特別小的餅放進你手裡。',
@@ -36,7 +36,8 @@ function oren(s) {
   const title = t('奧倫　·　拓碑師', 'Oren · Stone Rubbings'), back = { label: t('歸還銘牌', 'Return the plates'), main: true, do: { open: 'returning' } };
   if (end(s)) return { title, choices: [back], text: s.f068_relieved ? t('奧倫把一張新拓的紙攤在桌上。四一七，下面是兩個字：伊芙。\n\n「刻得很深。」他把眼鏡摘下來擦，擦了很久。「第一次下刀的人，都會刻得太深。」',
     'Oren lays out a fresh rubbing. 417, and beneath it one word: Ive.\n\n“Cut deep,” he says, and cleans his glasses for a long while. “They always cut too deep the first time.”')
-    : t('「鐘走了。」奧倫說。「我下去看過，四一七那塊碑還空著。」\n\n他把炭條一根一根收進盒子裡。「我再問問看。總有人記得。」', '“The clock is running,” says Oren. “I went down to look. 417 is still blank.”\n\nHe puts his charcoal away stick by stick. “I’ll keep asking. Somebody will remember.”') };
+    : (s.f068_pin_back ? t('「鐘走了。」', '“The clock is running.” ') : t('「鐘還停著，天閘倒開了。」', '“The clock is still stopped, but the shutters opened.” '))
+      + t('奧倫說。「我下去看過，四一七那塊碑還空著。」\n\n他把炭條一根一根收進盒子裡。「我再問問看。總有人記得。」', 'Oren says. “I went down to look. 417 is still blank.”\n\nHe puts his charcoal away stick by stick. “I’ll keep asking. Somebody will remember.”') };
   if (!s.f068_met_oren) return { title, meet: 'f068_met_oren', choices: [back], text: t('「你身上有響聲。」他沒有抬頭。「是銘牌吧。灰底下的人，每個都掛著一塊。」\n\n「拿來給我，我照著念一遍。念過的，名冊上就能劃掉一筆。他們會鬆口氣，你也會。」\n\n他把眼鏡推上去。「不必客氣。這種事本來就要有人做。」',
     '“You rattle.” He does not look up. “Plates, I expect. Everyone under the ash is wearing one.”\n\n“Bring them to me and I will read them out. Once it has been read, a line can be crossed off in the register. They rest easier. You will too.”\n\nHe pushes up his glasses. “No need for thanks. Somebody has to do it.”') };
   if (knowsIve(s)) return { title, choices: [back], text: t('奧倫把你抄來的那一行看了兩遍。\n\n「約四歲。整本名冊，只有這一行寫『約』。別人都有人報歲數。」他抬頭。「你說育幼庭的門框上，刻的是哪個名字？」\n\n「那一把刀，刻了兩個人。另一個還在嗎？」',
@@ -51,7 +52,7 @@ function oren(s) {
 // Seven went through the veil with him. He has stayed by the bridge ever since.
 function dagan(s) {
   const title = t('達根　·　橋頭', 'Dagan · At the Bridgehead');
-  if (end(s)) return { title, text: t('他把手舉到眼前擋光，像是忘了該怎麼擋。\n\n「七個。」達根說。「我一直不敢數出聲。現在可以一個一個說了。」', 'He lifts a hand against the light as if he had forgotten how.\n\n“Seven,” says Dagan. “I never dared count them aloud. I think I can say them now, one at a time.”') };
+  if (end(s)) return { title, text: t('他伸出一隻手，又攤開另一隻，慢慢數到第二根指頭。\n\n「七個。」達根說。「我一直不敢數出聲。現在可以一個一個說了。」', 'He holds up one hand, then opens the other and slowly counts off two more fingers.\n\n“Seven,” says Dagan. “I never dared count them aloud. I think I can say them now, one at a time.”') };
   if (!s.f068_met_dagan) return { title, text: both(s)
     ? t('「橋落下來的時候，我以為他們會站起來。」\n\n他把手從斷欄上移開。木頭上留下五道指印。\n\n「你要過去，就帶著這個。」他解下腰間的小鈴。', '“When the bridge came down, I thought they’d stand up.”\n\nHe lifts his hand from the broken rail. Five finger marks in the dust.\n\n“If you’re going across, take this.” He unhooks a little bell from his belt.')
     : t('「先去把手烤暖。別在這裡跟他們一起跪。」\n\n那人靠著斷欄，沒有看你。「橋是從對面收起來的。鎖銷朝哪邊，你自己去看。」\n\n「東邊往上有座鐘，西邊往下有座鐘。敲了，橋就落。對面有什麼？」他想了想。「對面什麼也沒有。」\n\n他從腰上解下一只小鈴。「這個給你。我用不著了。」',
@@ -92,7 +93,7 @@ function mason(s) {
 function lighter(s) {
   const title = s.f068_met_lighter ? t('提歐　·　點燈人', 'Teo · The Lamplighter') : t('點燈的人', 'Someone tending the lamp');
   if (end(s) && s.f068_morning) return { title, text: t('他坐在熄掉的燈前面，兩條腿掛在外頭，第一次往下看。\n\n「原來從這裡看得到育幼庭的屋頂。」他把用完的火柴一根一根排好。「我等一下就下去。我要走很遠的路，去接一個人。」', 'He is sitting in front of the dead lamp with his legs over the edge, looking down for the first time.\n\n“You can see the roof of the Foundling Court from here.” He lines up his spent matches one by one. “I’ll be going down soon. It’s a long way, and I have someone to fetch.”') };
-  if (end(s)) return { title, text: t('燈還亮著，在白天裡幾乎看不見。\n\n「天亮了，對不對？」他沒有回頭。「那我遲到了。」', 'The lamp is still burning. In daylight you can hardly see it.\n\n“It’s morning, isn’t it?” He does not turn round. “Then I’m late.”') };
+  if (end(s)) return { title, text: t('燈芯上還留著一點火。油桶就擱在他腳邊。\n\n「天閘開了，對不對？」他沒有回頭。「那我遲到了。」', 'A little flame still clings to the wick. The oil pail rests at his feet.\n\n“The shutters opened, didn’t they?” He does not turn round. “Then I’m late.”') };
   if (!s.f068_met_lighter) return { title, text: t('他背對著你，提著桶，往一盞比屋子還大的燈裡加油。哼著一支很短的調子，只有四個音，反覆地哼。\n\n「油放那邊就好。」他說。「別擋著光。底下有人在看。」', 'He has his back to you. He is carrying a pail, topping up a lamp larger than a house, and humming a tune that is only four notes long, over and over.\n\n“Leave the oil over there,” he says. “Don’t stand in the light. Somebody’s watching from below.”'),
     choices: [{ label: t('把那四個音還給他', 'Give the four notes back to him'), main: true, do: { open: 'song' } }] };
   if (s.f068_promise) return { title, text: t('「輪到她的時候，你搖一下鈴。」提歐說。「我聽得見。這裡很高，但我聽得見。」\n\n他沒有再加油。', '“When it’s her turn, ring the bell,” says Teo. “I’ll hear it. It’s a long way up, but I’ll hear.”\n\nHe has stopped filling the lamp.') };

@@ -22,7 +22,10 @@ export const airs = {
 // The same quarters once there is a day outside. What the open air takes from the sky comes from `light`, see daybreak.js.
 function byDay(name, from, light, out = 0) {
   // Eyes that come up out of the dark need a moment.
-  if (name === 'rim') { const k = (a, b) => a + (b - a) * out; return { ...from, density: k(0.012, 0.0016), tint: [k(0.035, 0.2), k(0.028, 0.22), k(0.026, 0.27)], moon: k(0.07, 0.03), far: 0.0007, exposure: k(1.42, 0.86), sat: 1.12 }; }
+  if (name === 'rim') {
+    const k = (a, b) => a + (b - a) * out;
+    return { ...from, density: k(0.012, 0.0016), tint: [k(0.035, light.tint.x), k(0.028, light.tint.y), k(0.026, light.tint.z)], moon: k(0.07, 0.03), far: 0.0007, exposure: k(1.42, light.exposure), sat: light.sat };
+  }
   const { tint: sky } = light, some = k => [0, 1, 2].map(i => from.tint[i] * (1 - k) + sky.getComponent(i) * k);
   if (name === 'under' || name === 'dark') return from;
   if (name === 'hall') return { ...from, density: 0.0115, tint: [0.075, 0.06, 0.05], lamp: 0.035, moon: 0, exposure: 1.16, sat: 1.1 };

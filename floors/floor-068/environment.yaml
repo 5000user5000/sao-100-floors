@@ -34,10 +34,10 @@ lighting:
   sky_dome_ceiling_height_m: 340
   sunlight_kelvin_noon: 5600
   sunset_kelvin: 2800
-  # 天幕由中央聖堂的大鐘控制。交班之前鎖在滿月高掛的半夜，之後才跟隨全塔的時鐘。
+  # 值更期間，城內由吊燈維持長夜。日出只在結局過場演出，播完、跳過或通關後重入都跟隨全塔時間。
   locked_until: f068_mourner_defeated
-  night_ambient_source: "滿月吊在天鐘時針的尖端，彩窗透出冷藍色，餘燼聚落的爐火照亮幾扇矮窗。"
-  rim_shutters: "外緣的天閘在長夜裡關著，東邊裂了一道縫，透出外面的天光。交班後落到底盤以下。"
+  night_ambient_source: "天鐘時針尖端的吊燈看似滿月。天閘開啟後燈火微弱，只有提歐應聲的結局會熄燈。"
+  rim_shutters: "天閘東面的裂縫始終可見全塔當下的天空。值更者交班鬆索或鋼索斷裂，天閘才落下。"
   steel_castle_visibility: "第七幕鋼鐵可見度約 65%。血色暮光掠過斷壁上的鉚接桁架，白塔上可望見上層底盤。"
 
 sensory_details:

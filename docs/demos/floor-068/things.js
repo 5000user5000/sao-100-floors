@@ -27,11 +27,12 @@ export function createThings(game) {
   function note(id) {
     const { flag } = notes[id];
     if (flag && !state[flag]) { state[flag] = true; audio.note?.(1); save(); record(); }
-    if (id === 'watch') return game.scenes.spyglass(); if (id === 'edge') return game.scenes.crack(); if (id === 'terrace') return game.scenes.lookout().then(() => read(id));
+    if (id === 'watch') return game.scenes.spyglass(); if (id === 'terrace') return game.scenes.lookout().then(() => read(id));
     audio.rustle?.(1500, 0.05, 0.3); read(id);
   }
   const places = { barefoot: [crowd[0].x, crowd[0].y ?? 0, crowd[0].z], mason: site('stele') };
-  const special = new Set(['child', 'barefoot', 'mason', 'falseWall', 'lastRoster', 'crown', 'gapSouth']);
+  const special = new Set(['child', 'barefoot', 'mason', 'falseWall', 'lastRoster', 'crown', 'gapSouth', 'edge']);
+  add('note:edge', site('edge'), () => state.f068_mourner_defeated ? t('望向雲海', 'Look out over the clouds') : notes.edge.ask, () => game.scenes.crack());
   add('note:gapSouth', site('gapSouth'), () => both(state) ? '' : notes.gapSouth.ask, () => note('gapSouth'));
   for (const [id, n] of Object.entries(notes)) if (!special.has(id)) add('note:' + id, places[id] ?? site(id), () => n.ask, () => note(id));
   add('note:falseWall', site('falseWall'), () => state.f068_door_falseWall ? '' : notes.falseWall.ask, () => note('falseWall'));
@@ -86,7 +87,7 @@ export function createThings(game) {
   // ── Bells and the clock ────────────────────────────────────────────────────
   for (const [id, name] of [['birth', 'bellBirth'], ['rest', 'bellRest']]) add('bell:' + id, site(name), () => state['f068_bell_' + id] ? t('再敲一次', 'Ring it again') : id === 'birth' ? t('敲響初誕之鐘', 'Ring the bell of Birth') : t('敲響長眠之鐘', 'Ring the bell of Rest'), () => game.scenes.ring(id), { range: 2.6 });
   add('escapement', site('escapement'), () => state.f068_pin && !state.f068_pin_back ? t('把銷軸裝回去', 'Put the pin back') : state.f068_pin_back ? '' : t('看看停住的擒縱輪', 'Look at the escapement'), () => {
-    if (!state.f068_pin) { read('escapement', t('整座鐘都繃著，隔一陣子就抖一下，又停住。\n軸承上有個空孔，一根銷子的位置。邊緣沒有磨損，是被人好好地抽出來的。', 'The whole clock is straining. Every so often it shudders, and stops again.\nThere is an empty socket in the bearing, the size of one pin. The edges are clean. Somebody drew it out with care.'), t('大鐘', 'The great clock')); return; }
+    if (!state.f068_pin) { read('escapement', t('整座鐘都繃著，隔一陣子就抖一下，又停住。\n軸承上有個空孔，一根銷子的位置。邊緣沒有磨損，是被人好好地抽出來的。\n\n輪座下另有一條鋼索，銅牌上刻著「安息廳」。', 'The whole clock is straining. Every so often it shudders, and stops again.\nThere is an empty socket in the bearing, the size of one pin. The edges are clean. Somebody drew it out with care.\n\nA separate cable runs beneath the wheel. Its brass tag reads “Hall of Rest.”'), t('大鐘', 'The great clock')); return; }
     game.scenes.pin();
   });
   add('diary', site('diary'), () => t('讀桌上的日誌', 'Read the journal on the desk'), () => {

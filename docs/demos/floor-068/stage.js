@@ -50,9 +50,14 @@ export function createStage({ canvas, scene, camera, touch = false, still = fals
     get frame() { return frame; }, set frame(v) { frame = v; }, get flame() { return flame; },
     get time() { return time; }, get dawn() { return dawn; },
     enter(name) { if (quarter === name) return; quarter = name; heaven.shelter(name === 'under' || name === 'dark' || name === 'hall', name === 'rim'); looked = false; },
-    // Morning, in so many seconds. `now` for a floor that has already had one.
+    // The lamp can keep a little flame without lighting the whole city.
     prepare: () => daybreak.prepare(lens.full),
-    relieve(now = false, seconds = 24) { dawnGoal = 1; flameGoal = 0; pace = 2.6 / seconds; if (now) { dawn = 1; flame = 0; daybreak.arrive(); } else daybreak.begin(seconds); },
+    relieve(now = false, seconds = 24, lampOut = false) {
+      dawnGoal = 1; flameGoal = lampOut ? 0 : 0.14; pace = 2.6 / seconds;
+      if (now) { dawn = 1; flame = flameGoal; daybreak.arrive(); }
+      else daybreak.begin(seconds);
+    },
+    set fade(value) { lens.finish.uFade.value = value; },
     // Somebody puts the lamp out. Until the shutters open there is only what the city keeps for itself.
     snuff() { flameGoal = 0; },
     // Every lamp and window at once, from 0 to 1. Only somebody who has charge of them should do this.
@@ -63,20 +68,23 @@ export function createStage({ canvas, scene, camera, touch = false, still = fals
     update(dt, player, live = true) {
       time += dt; air.uTime.value = time; air.uLamps.value = damp(air.uLamps.value, lamps, 2.6, dt);
       dawn = dawnGoal > dawn ? min(1, dawn + dt * pace) : dawn; flame = damp(flame, flameGoal, 1.6, dt);
-      // Past the last gate the day is outside already, whatever they believe in the city.
+      // Let the last shot fade back into the hall at the tower's current hour.
+      if (dawn === 1 && !daybreak.running) lens.finish.uFade.value = max(0, lens.finish.uFade.value - dt / 0.7);
+      // The sky beyond the shutter keeps its own hours, even before the watch ends.
       const rim = quarter === 'rim'; outside = rim ? damp(outside, 1, 2.6, dt) : 0; if (rim && !dawnGoal && !looked && daybreak.ready) looked = daybreak.outlook(); const early = rim && !dawnGoal && looked; if (dawnGoal || early) { daybreak.update(dt); daybreak.read(); }
-      const open = early ? outside : smoothstep(dawn, 0, 0.55), day = open * sunny.day, sun = early || dawnGoal > 0 && flame < 0.06, own = 0.32 + 0.68 * flame, inside = quarter === 'under' || quarter === 'dark' || quarter === 'hall';
+      const open = early ? outside : smoothstep(dawn, 0, 0.55), day = open * sunny.day, sun = early || dawnGoal > 0 && flame - flameGoal < 0.06, own = 0.32 + 0.68 * flame, inside = quarter === 'under' || quarter === 'dark' || quarter === 'hall';
       // Nothing above ground is drawn from below, so nothing would stop the moon there.
       above = damp(above, quarter === 'under' || quarter === 'dark' || sun && quarter === 'hall' ? 0 : 1, 3, dt);
       if (sun) { key.color.copy(sunny.key); key.intensity = sunny.power * open * above; } else { key.color.copy(NIGHT.moon); key.intensity = NIGHT.key * flame * above; }
       air.uMoonColor.value.copy(NIGHT.moon).multiplyScalar(flame); lens.halo.value = sun ? 0 : 0.62; lens.moonColor.value.copy(key.color).multiplyScalar(sun ? open * min(1.6, sunny.power / 6) : flame);
       if (sun) lens.moonAt.value.copy(camera.position).addScaledVector(sunny.way, 4000); else lens.moonAt.value.copy(seat);
       for (const [u, from, to] of [[air.uSky, NIGHT.sky, sunny.sky], [air.uGround, NIGHT.ground, sunny.ground], [air.uHorizon, NIGHT.horizon, sunny.horizon]]) u.value.copy(from).multiplyScalar(own).lerp(to, open);
-      lens.haze.value.copy(sunny.key).multiplyScalar(sunny.haze * open); air.uCold.value = max(flame, dawn * (1 - sunny.day) * 0.58); air.uDay.value = day; air.uDayTint.value.copy(sunny.key).multiplyScalar(2.3).lerp(sunny.sky, 0.18); air.uSunWay.value.copy(sunny.way);
+      lens.haze.value.copy(sunny.key).multiplyScalar(sunny.haze * open); air.uCold.value = rim ? 0.4 * (1 - day) : max(flame, dawn * (1 - sunny.day) * 0.58); air.uDay.value = day; air.uDayTint.value.copy(sunny.key).multiplyScalar(2.3).lerp(sunny.sky, 0.18); air.uSunWay.value.copy(sunny.way);
       air.uRim.value = rim ? 1 : 0; lens.slit.value = rim && sun ? smoothstep(sunny.way.x, 0.2, 0.6) * open : 0;
       // The baked moonlight serves for the sun as long as the sun is not far from where the moon hung.
       air.uBaked.value = rim ? 0 : sun ? smoothstep(sunny.way.y * 0.4226 - sunny.way.z * 0.9063, 0.9, 0.985) : 1;
       air.uBlinds.value = sun && !early ? max(0, min(1, dawn * 2.2 - max(sunny.way.y, 0) * 1.1)) : 1; air.uSunPane.value.copy(sunny.key).multiplyScalar(sun && inside ? sunny.power * open * 1.9 : 0);
+      heaven.rimDay.value = dawnGoal || early ? sunny.day : daybreak.outsideDay;
       heaven.open.value = early ? 1 : dawn; heaven.glow.value = flame; heaven.day(sunny, open, camera.position); daybreak.show((dawn > 0 || early) && !inside);
       if (rim) flock.fly(abroad, near1, sun ? 0.45 : 0, sunny); else flock.fly(overhead, broad, inside ? 0 : smoothstep(dawn, 0.55, 1) * smoothstep(sunny.el, -4, 4), sunny);
       if (aim(player, sun) && key.intensity > 0.01) renderer.shadowMap.needsUpdate = true;

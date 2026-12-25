@@ -152,9 +152,11 @@ function gate(b) {
   // Outside: a ledge, and nothing.
   b.floor([x1, 19, 60, 27], y, 'metal', { c: 0x9a9086, t: 0.6 }); b.rail([60, y, 27], [60, y, 19], 'iron', { h: 1.1 }); b.rail([53.6, y, 26.8], [60, y, 26.8], 'iron', { h: 1.1 }); b.rail([60, y, 19.2], [53.6, y, 19.2], 'iron', { h: 1.1 });
   b.site('edge', 58.4, y, 23, PI / 2); form(b, 55.4, y, 25.8, 0, 1.6);
-  b.lamp('daylight', [x1 + 2, y + 5, 23], { bare: true, power: 60, reach: 27, color: 0xffcf98 }); b.lamp('daylight', [x1 - 9, y + 1.6, 23], { bare: true, power: 9, reach: 15, color: 0xffc287 }); b.lamp('lantern', [40, y + 3, 30], { bare: true, k: 0.6 });
-  // Some of the morning gets as far as the ramp.
-  b.lamp('daylight', [30.4, y + 3.4, 23], { bare: true, power: 13, reach: 14, color: 0xffc287 });
+  // Bake these as cold sky light so dayward() can tint them by the hour. The lantern stays warm.
+  b.lamp('daylight', [x1 + 2, y + 5, 23], { bare: true, power: 60, reach: 27, color: 0x7ea2ff });
+  b.lamp('daylight', [x1 - 9, y + 1.6, 23], { bare: true, power: 9, reach: 15, color: 0x7ea2ff });
+  b.lamp('lantern', [40, y + 3, 30], { bare: true, k: 0.6 });
+  b.lamp('daylight', [30.4, y + 3.4, 23], { bare: true, power: 13, reach: 14, color: 0x7ea2ff });
 }
 
 // What the city looks like from below, to somebody standing on the last ledge: a ceiling of stone and iron, and all the cloud there is.

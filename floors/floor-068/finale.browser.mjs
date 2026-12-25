@@ -97,6 +97,12 @@ export default async function finale({ page, reload, key, ev, wait, until, press
   assert.ok(result.f068_mourner_defeated && !result.f068_waiting);
   assert.equal(result.f068_relieved,kind!=='cut');
   assert.equal(result.f068_morning,kind==='morning');
+  assert.equal(await ev(() => __f068.stage.flame === 0), kind === 'morning');
+  assert.ok(await ev(() => {
+    const { clock, sky, running } = __f068.stage.daybreak;
+    return clock.following && !running && sky.northDeg === 0 && !sky.describe().hasProjection
+      && sky.state.real.time.ms === clock.ms;
+  }), 'the tower clock and compass must be restored after playing or skipping sunrise');
   assert.ok(await ev(() => !__f068.boss.waiting && !__f068.boss.body.visible && __f068.pick.current?.id!=='answer'), 'no prompt after departure');
   assert.equal(await ev(() => localStorage.getItem('dolvarren-068-v06')), null);
   await go(10.4,-182); await mark('door'); await useTarget('door:ascent');

@@ -8,6 +8,10 @@ export default async function ({ page, ev, wait, key, shot, log }) {
     g.warp(58, -46, 23, -Math.PI / 2, .05);
   });
   await wait(1);
+  assert.ok(await ev(() => {
+    const { clock, sky } = __f068.stage.daybreak;
+    return clock.following && sky.group.visible && !sky.describe().hasProjection && sky.state.real.time.ms === clock.ms;
+  }), 'the rim shows the real tower sky before the end of the watch');
   await key.tap('e');
   await page.waitForFunction(() => __f068.film?.age > 1);
   await shot('outside');

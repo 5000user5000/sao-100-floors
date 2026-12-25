@@ -48,7 +48,7 @@ export function createFolk(game) {
     // The head follows you first. The rest of them turns only when you speak.
     const want = talking ? to : p.home; p.facing += wrap(want - p.facing) * min(1, dt * 4); actor.root.rotation.y = p.facing;
     let look = p.pose ?? null, rate = 6;
-    if (!talking && p.work && !(near && far < 3)) {
+    if (!talking && p.work && !(near && far < 3) && !(p.id === 'lighter' && (state.f068_promise || state.f068_morning))) {
       const [a, b, span] = p.work, k = (time + p.home * 3) % span, struck = k < span * 0.56 ? 0 : 1; look = struck ? b : a; rate = p.id === 'holen' ? (struck ? 24 : 5) : 4.5;
       if (p.id === 'holen' && struck && !p.beat && far < 30) { audio.at(p.pos, 'hammer', 0.4); if (far < 22) fx.spark({ x: -10.7, y: 6.95, z: 58.4 }, 'ember', 7); }
       if (p.id === 'oren' && struck !== p.beat && far < 9) audio.at(p.pos, 'rustle', 1300, 0.035, 0.3);
@@ -197,7 +197,10 @@ export function createFolk(game) {
     },
     update(dt) {
       time += dt; for (const p of Object.values(people)) animate(p, dt);
-      if (figure.visible) { figure.age += dt; figure.position.set(moon.at[0] - 4 + figure.age * 0.62, moon.at[1] - 4.6 + abs(sin(figure.age * 5)) * 0.09, moon.at[2] + 5); figure.lookAt(game.camera.position); }
+      if (figure.visible) {
+        if (!state.f068_morning) figure.age += dt;
+        figure.position.set(moon.at[0] - 4 + figure.age * 0.62, moon.at[1] - 4.6 + abs(sin(figure.age * 5)) * 0.09, moon.at[2] + 5); figure.lookAt(game.camera.position);
+      }
     },
   };
   return api;
