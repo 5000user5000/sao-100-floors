@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { persistState } from '../world-data.js';
 import { FOLK, DISC_QUESTS, DISC_QUEST_MAP, currentStep, advanceStep } from './story.js';
 import { isEn, say, FOLK_EN, DISC_ROLE_EN, DISC_TIDE_LINES_EN, DISC_QUESTS_EN, OUTER_PLACE_NAMES_EN, OUTER_PLACE_NOTES_EN, TITLES_EN } from '../i18n-en.js';
+import { personaForDiscNpc } from '../npc-persona.js';
 
 const qEn = (q) => (isEn() ? DISC_QUESTS_EN[q?.id] : null);
 const stepEn = (q, stepIdx) => qEn(q)?.steps?.[stepIdx] || null;
@@ -69,9 +70,10 @@ export class DiscStory {
     this._folk = []; const want = new Map(); if (C?.ready) {
       const R = []; for (const q of C.active) { const d = Math.hypot((q.wx ?? q.x) - p.x, (q.wz ?? q.z) - p.z); if (q.named && d < 26 && this._folk.length < 3) this._folk.push(q); if (d < REACH) R.push([d - (q.named ? 9 : 0), q]); }
       R.sort((a, b) => a[0] - b[0]); if (R[0]?.[1].named) R.length = 1; // 有名字的人在旁邊時，不讓路人搶走對話
-      const busy = near.some(([d, t]) => !t.npc && d < 3.6); // 任務物件就在手邊時，路人讓位
+      const busy = near.some(([d, t]) => d < (t.npc ? 4.2 : 3.6)); // 任務對象或任務物件就在手邊時，路人讓位
       for (const [, q] of R.slice(0, 2)) if (q.named || !busy) {
-        const whoZh = q.named ? `${FOLK[q.named][1]}・${FOLK[q.named][0]}` : `${this.disc.places.get(q.site)?.name || ''}的${ROLE_ZH[q.role] || '居民'}`;
+        const per = q.named ? null : personaForDiscNpc(q);
+        const whoZh = q.named ? `${FOLK[q.named][1]}・${FOLK[q.named][0]}` : `${per.roleZh}・${per.nameZh}`;
         const whoEn = this._whoEn(q);
         want.set(`disc_npc_${q.idx}`, { type: 'npc', npcId: `disc:${q.idx}`, x: q.wx ?? q.x, y: q.wy ?? q.y, z: q.wz ?? q.z, radius: REACH, label: `[E] 與${whoZh}交談`, labelEn: `[E] Talk to ${whoEn}` });
       }
@@ -92,22 +94,29 @@ export class DiscStory {
   }
   _whoEn(q) {
     if (q.named) { const f = FOLK_EN[q.named]; return f ? `${f[0]} (${f[1]})` : `${FOLK[q.named][1]}・${FOLK[q.named][0]}`; }
-    const p = this.disc.places.get(q.site);
-    const r = DISC_ROLE_EN[q.role] || 'Local';
-    return p ? `${OUTER_PLACE_NAMES_EN[p.id] || p.name} ${r}` : r;
+    const per = personaForDiscNpc(q);
+    return `${per.nameEn} (${per.roleEn})`;
   }
-  _who(q) { return isEn() ? this._whoEn(q) : (q.named ? `${FOLK[q.named][1]}・${FOLK[q.named][0]}` : `${this.disc.places.get(q.site)?.name || ''}的${ROLE_ZH[q.role] || '居民'}`); }
+  _who(q) {
+    if (isEn()) return this._whoEn(q);
+    if (q.named) return `${FOLK[q.named][1]}・${FOLK[q.named][0]}`;
+    const per = personaForDiscNpc(q);
+    return `${per.roleZh}・${per.nameZh}`;
+  }
 
   /** 對話視窗用的人物定義 */
   def(id) {
     if (typeof id !== 'string' || !id.startsWith('disc:')) return null; const q = this.npcs?.[+id.slice(5)]; if (!q) return null; const p = this.disc.places.get(q.site), f = q.named && FOLK[q.named], fe = q.named && FOLK_EN[q.named];
+    const per = q.named ? null : personaForDiscNpc(q);
     const pEn = p ? (OUTER_PLACE_NAMES_EN[p.id] || p.name) : 'Fjord';
     return {
       id,
       name: this._who(q),
-      en: fe ? fe[0] : (isEn() ? this._whoEn(q) : (q.site || 'fjord').replace(/_/g, ' ')),
-      role: isEn() ? (fe ? `${pEn} · ${fe[1]}` : `${pEn} ${DISC_ROLE_EN[q.role] || 'Local'}`) : (f ? `${p?.name || ''}・${f[1]}` : `${p?.name || '鹽峽'}居民`),
-      roleEn: fe ? `${pEn} · ${fe[1]}` : `${pEn} ${DISC_ROLE_EN[q.role] || 'Local'}`,
+      en: fe ? fe[0] : (per ? per.nameEn : this._whoEn(q)),
+      role: isEn() ? (fe ? `${pEn} · ${fe[1]}` : `${pEn} · ${per.roleEn}`) : (f ? `${p?.name || ''}・${f[1]}` : `${p?.name || '鹽峽'}・${per.roleZh}`),
+      roleEn: fe ? `${pEn} · ${fe[1]}` : `${pEn} · ${per.roleEn}`,
+      roleKey: per ? per.roleKey : (q.role || 'crowd'),
+      persona: per,
       catchphrase: '', questIds: [], q
     };
   }
@@ -168,6 +177,9 @@ export class DiscStory {
       }
     }
     const p = this.disc.places.get(q.site);
+    if (!q.named) {
+      ctx.addAct(en ? 'Keep chatting' : '多聊兩句', en ? 'Hear what else is on their mind' : '聽聽對方還想說什麼', () => {});
+    }
     if (p) ctx.addAct(en ? `Ask about ${placeName(p)}` : `打聽${p.name}`, en ? 'Hear about this place' : '問問這裡的事', () => { this._ask = id; });
   }
 

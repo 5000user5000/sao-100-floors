@@ -27,6 +27,7 @@ import { createFrameGovernor } from './frame-governor.js';
 import { createCombatFeel, createWarnings, createBurst } from './combat-kit.js';
 import { createFloorTravel } from './world-travel.js';
 import { createBrineholdCrowd } from './world-crowd.js';
+import { personaForTownCrowd } from './npc-persona.js';
 import { createSmithy, enhanceLevel, enhanceMult, yieldOf, FISHING_SPOT } from './world-crafts.js';
 import { createFpsMeter } from '../../shared/fps-meter/fps-meter.js';
 import {
@@ -4026,7 +4027,12 @@ export class Floor015WorldEngine {
       return;
     }
     if (it.type === 'villager_talk') {
-      this.cb.onToast?.(`💬 ${trFrozen(it.name)}: ${trFrozen(it.text)}`, 'info');
+      const vid = it.id === 'npc_extra_marin' ? 'villager:marin' : (it.id === 'npc_extra_torren' ? 'villager:torren' : null);
+      if (vid && this.cb.onOpenNpc) {
+        this.cb.onOpenNpc(vid);
+      } else {
+        this.cb.onToast?.(`💬 ${trFrozen(it.name)}: ${trFrozen(it.text)}`, 'info');
+      }
       return;
     }
     if (it.type === 'quest_board') {
@@ -5421,7 +5427,10 @@ export class Floor015WorldEngine {
     this._updateMonstersAndWorld(simDt);
     this.vfxPool?.update(dt, getFloor15Height);
     this.combatFx?.update(dt, this.camera);
-    if (this.started) (this.townCrowd ??= createBrineholdCrowd(this)).update(simDt);
+    if (this.started) {
+      (this.townCrowd ??= createBrineholdCrowd(this)).update(simDt);
+      this._syncTownCrowdInteractables(simDt);
+    }
     this.warnings?.sweep((m) => m.alive && m.isWindingUp);
     this.warnings?.update(simDt);
     this.trainingDummies?.update(dt);
@@ -6036,6 +6045,60 @@ export class Floor015WorldEngine {
         };
       }
     };
+  }
+
+  /** 每 0.25 秒整理主城可見行人互動點（最多 2 個；任務對象與固定設施優先，不搶 E 鍵） */
+  _syncTownCrowdInteractables(dt) {
+    this._townCrowdSyncT = (this._townCrowdSyncT || 0) - dt;
+    if (this._townCrowdSyncT > 0) return;
+    this._townCrowdSyncT = 0.25;
+    this._townCrowdLive ??= new Map();
+
+    const p = this.playerPos;
+    const want = new Map();
+    if (this.townCrowd?.nearby) {
+      // Yield to any non-crowd interactable (core NPC, quest object, shop, inn, etc.) within 3.8m
+      const blocked = this.interactables.some((it) => {
+        if (it._crowd) return false;
+        const d = Math.hypot(it.x - p.x, it.z - p.z);
+        return d < Math.min(3.8, it.radius || 3.8) && Math.abs((it.y ?? p.y) - p.y) < 3.0;
+      });
+      if (!blocked) {
+        const near = this.townCrowd.nearby(p, 3.2, 2);
+        for (const m of near) {
+          const per = personaForTownCrowd(m);
+          const id = `crowd:${m.index}`;
+          want.set(id, {
+            id,
+            _crowd: true,
+            type: 'npc',
+            npcId: id,
+            x: m.x,
+            y: m.y,
+            z: m.z,
+            radius: 3.1,
+            label: `[E] 與${per.roleZh}・${per.nameZh}交談`,
+            labelEn: `[E] Talk to ${per.nameEn} (${per.roleEn})`
+          });
+        }
+      }
+    }
+
+    for (const [id, obj] of this._townCrowdLive) {
+      if (!want.has(id)) {
+        const idx = this.interactables.indexOf(obj);
+        if (idx >= 0) this.interactables.splice(idx, 1);
+        this._townCrowdLive.delete(id);
+      }
+    }
+    for (const [id, obj] of want) {
+      const cur = this._townCrowdLive.get(id);
+      if (cur) Object.assign(cur, obj);
+      else {
+        this._townCrowdLive.set(id, obj);
+        this.interactables.push(obj);
+      }
+    }
   }
 
   /** Clean GPU, audio & RAF resource teardown (v4.0 §0.4 #14 zero-leak compliance) */

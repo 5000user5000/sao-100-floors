@@ -22,6 +22,7 @@ import { createFloor15Puzzle } from './floor-systems.js';
 import { mountPuzzlePanel } from '../../shared/puzzles/puzzle-panel.js';
 import { discMapHtml, bindMap, loadPlaceNames, discGroups, drawDiscRadar, drawDiscOverview } from './disc/map.js';
 import { DISC_QUEST_MAP } from './disc/story.js';
+import { personaForTownCrowd, EAST_VILLAGERS } from './npc-persona.js';
 import { outside } from './disc/field.js';
 import {
   WEAPONS, ITEMS, MATERIALS, LANDMARKS, WEATHERS, NPC_DEFS,
@@ -1480,9 +1481,46 @@ function openPuzzleModal({ kind, title, onSolved } = {}) {
   engine.audio.playUiPing(820);
 }
 
-/** Core cast first, then the residents of the outer disc. */
+/** Core cast first, then East Saltledge villagers, Brinehold crowd, and outer-disc residents. */
 function npcDef(id) {
-  return NPC_DEFS.find((n) => n.id === id) || engine?.disc?.story?.def(id) || null;
+  const core = NPC_DEFS.find((n) => n.id === id);
+  if (core) return core;
+  if (typeof id === 'string' && id.startsWith('villager:')) {
+    const v = EAST_VILLAGERS[id.slice(9)];
+    if (!v) return null;
+    const en = lang === 'en';
+    return {
+      id: v.id,
+      villager: v,
+      name: en ? v.nameEn : v.nameZh,
+      en: v.nameEn,
+      role: en ? v.roleEn : v.roleZh,
+      roleEn: v.roleEn,
+      roleKey: v.roleKey,
+      shopId: v.shopId,
+      catchphrase: en ? v.quoteEn : v.quoteZh,
+      questIds: []
+    };
+  }
+  if (typeof id === 'string' && id.startsWith('crowd:')) {
+    const idx = parseInt(id.slice(6), 10);
+    const m = engine?.townCrowd?.byIndex?.(idx) || { index: idx, kid: false, elder: false, female: false };
+    const per = personaForTownCrowd(m);
+    const en = lang === 'en';
+    return {
+      id,
+      crowd: { ...m, persona: per },
+      name: en ? `${per.nameEn} (${per.roleEn})` : `${per.roleZh}・${per.nameZh}`,
+      en: per.nameEn,
+      role: en ? `Brinehold · ${per.roleEn}` : `布萊恩港・${per.roleZh}`,
+      roleEn: `Brinehold · ${per.roleEn}`,
+      roleKey: per.roleKey,
+      persona: per,
+      catchphrase: '',
+      questIds: []
+    };
+  }
+  return engine?.disc?.story?.def(id) || null;
 }
 
 function renderNpc() {
@@ -1501,6 +1539,44 @@ function renderNpc() {
 
   if (def.q) {
     engine.disc.story.actions(activeNpcId, { addAct, close: closeWindow });
+  } else if (def.villager) {
+    const v = def.villager;
+    addAct(
+      en ? 'Keep chatting' : '多聊兩句',
+      en ? 'Ask about Saltledge and the crossing' : '聊聊東岸與峽灣近況',
+      () => {}
+    );
+    if (v.shortId === 'torren') {
+      addAct(
+        en ? 'Check current wind & cableway status' : '詢問目前風速與吊籠班次',
+        en ? 'Live weather and tide window' : '查看即時風況與通行狀態',
+        () => {
+          const w = WEATHERS[engine.weatherIdx];
+          const lim = f.flag_f015_cableway_reinforced ? 16 : 14;
+          const halted = w.wind >= lim;
+          addToast(say(
+            `🚡 托倫：「目前側風 ${w.wind} m/s（上限 ${lim} m/s），${halted ? '瑪爾塔那頭掛紅旗停駛中！' : '吊籠正常發車，跨峽只需十幾秒。'}」`,
+            `🚡 Torren: "Crosswind is ${w.wind} m/s (limit ${lim} m/s)—${halted ? 'red flag is up, cages are halted!' : 'cages are running steady across the gorge.'}"`
+          ), halted ? 'warn' : 'info');
+        }
+      );
+    }
+  } else if (def.crowd) {
+    addAct(
+      en ? 'Keep chatting' : '多聊兩句',
+      en ? 'Hear what’s going on in Brinehold' : '聽聽布萊恩港的街頭近況',
+      () => {}
+    );
+    addAct(
+      en ? 'Ask about Brinehold' : '打聽布萊恩港',
+      en ? 'Hear local harbor tips' : '問問這座港城的事',
+      () => {
+        addToast(say(
+          '🏛️ 布萊恩港建在 +32m 玄武岩崖上，三響青銅鐘（45／20／5 分）決定全城作息。',
+          '🏛️ Brinehold perches on the +32m basalt cliff; the three bronze bells (45/20/5m) govern the whole town.'
+        ), 'info');
+      }
+    );
   } else if (activeNpcId === 'heinz') {
     const q = st.quests.bell_listener;
     const planted = q.pipes.filter(Boolean).length;
@@ -2173,6 +2249,20 @@ function buildNpcQuoteText(npcId) {
   const def = npcDef(npcId);
   if (!def) return '';
   if (def.q) return engine.disc.story.quote(npcId);
+  if (def.villager) {
+    return lang === 'en' ? def.villager.quoteEn : def.villager.quoteZh;
+  }
+  if (def.crowd) {
+    const en = lang === 'en';
+    const per = def.crowd.persona;
+    if (per.roleKey === 'kid') {
+      return en ? '“Counted the bells yet? When it rings twice, my mom drags me straight off the stairs.”' : '「你有數今天敲了幾聲鐘嗎？敲兩聲的時候，我媽就會把我從石階上拎回去。」';
+    }
+    if (per.roleKey === 'elder') {
+      return en ? '“Sea wind’s got teeth today. Keep oil on your blade if you’re heading down to the flats.”' : '「今天海風帶鹽碴。要下谷的話，刀上記得抹油。」';
+    }
+    return en ? '“Busy morning on the cliff. Watch your boots on the damp cobbles by the cable tower.”' : '「崖上今天人來人往的。經過懸索塔旁邊那段濕石板，腳下踩穩一點。」';
+  }
   const st = engine.state;
   const f = st.world_flags;
   const en = lang === 'en';
