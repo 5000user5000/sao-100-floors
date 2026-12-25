@@ -18,6 +18,8 @@ const url = await assets.blobUrl('textures/stone.webp');
 const texture = await textureLoader.loadAsync(url);
 assets.release(url);   // 解碼完就能先釋放
 
+const sound = await audioContext.decodeAudioData(await assets.bytes('audio/theme.ogg'));
+
 assets.dispose();      // 離場：取消下載中的檔案、釋放這個場景的 Blob URL
 ```
 
@@ -25,6 +27,7 @@ assets.dispose();      // 離場：取消下載中的檔案、釋放這個場景
 - 沒列在清單的路徑讀本地檔，不驗證也不另外快取。
 - `onProgress({ path, loaded, total })` 可做載入進度。被限流而要等待時會呼叫 `onWait({ path, seconds })`，請在載入畫面顯示，避免玩家以為當機。
 - 因限流而放棄時，錯誤帶有 `retryAfterSeconds`。請顯示「下載人數過多，約 N 分鐘後再試」並附「重試」按鈕，按下後重新呼叫同一個 `bytes()` 或 `blobUrl()`。其他失敗沒有這個欄位，請顯示一般的載入失敗訊息。
+- **音檔用 `bytes()`，不要用 `blobUrl()`**。樓層放進 The Seed（S42）時，場景頁框不允許 `<audio>` 播放 `blob:` 音檔。
 - 引用外部貼圖的 `.gltf` 不適用，請打包成 `.glb`。
 
 ## 讀取順序
