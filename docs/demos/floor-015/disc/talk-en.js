@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 // Floor 15 outer-disc and Brinehold town small-talk tables (English, pure data, no Three.js).
 // Exact 1:1 structural parity with disc/talk.js (14 roles x 10, 53 places x 4, 45 situational lines).
 // Zero CJK characters. Setting: Spring 2023 joint DKB/ALS raid, no magic/bows, 45/20/5 tide bells.

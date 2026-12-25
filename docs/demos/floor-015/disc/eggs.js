@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 // B5: 12 Floor-015 dialogue easter eggs (pure ES module, no Three.js).
 // Zero Col/EXP/item rewards. Discovering all 12 awards title 「閒聊也是攻略」 / "Chatter Is Strategy Too".
 

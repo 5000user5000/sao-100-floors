@@ -13,7 +13,7 @@ recommended_level: "26-30"
 biome: "Deep inland saltwater fjord, crystalline salt flats, cliffside timber-stone harbor town, high-altitude cable-cage network, and Sunken Sluice Labyrinth"
 claim_issue: "#26"
 ai_assisted: true
-human_reviewed: false
+human_reviewed: true
 ai_role: "Co-authored by Floor Keeper @Lun8211 and AI collaborator following STRATA_BIBLE Act II and progression-curve.yaml; human-curated and reviewed"
 human_curator: "@Lun8211"
 ---

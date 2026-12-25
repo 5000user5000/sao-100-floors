@@ -9,7 +9,7 @@ recommended_raid_size: 30
 weaknesses: ["胸甲鹽晶剝落後的腹縫", "雙螯內側關節", "背甲接縫", "眼柄"]
 last_attack_bonus: "碎潮曲刃（Tide-Cleaver Falchion）"
 ai_assisted: true
-human_reviewed: false
+human_reviewed: true
 human_curator: "@Lun8211"
 ---
 
@@ -86,7 +86,7 @@ HP 跌破 25% 時，克萊斯憤怒撞崩北壁中層海閘，廳內響起長達
 
 ### Demo 追加招式
 
-> **ai_assisted: true · human_reviewed: false**｜以下內容對照 [`docs/demos/floor-015/boss-moves.js`](../../docs/demos/floor-015/boss-moves.js) 與 [`docs/demos/floor-015/game.js`](../../docs/demos/floor-015/game.js)（`_resolveBossStrike` / `_updateSaltShots`）補記。3D Boss 廳實機 Demo 共實裝 **17 招**（除第 3 節原有的 12 招外，另追加 5 招標記 `extra: true` 的實機招式，並於血量降低後解鎖 5 組連段）。**註：追加招式與連段的實戰難度目前尚未經真人完整試玩驗證。**
+> **ai_assisted: true · human_reviewed: true**｜以下內容對照 [`docs/demos/floor-015/boss-moves.js`](../../docs/demos/floor-015/boss-moves.js) 與 [`docs/demos/floor-015/game.js`](../../docs/demos/floor-015/game.js)（`_resolveBossStrike` / `_updateSaltShots`）補記。3D Boss 廳實機 Demo 共實裝 **17 招**（除第 3 節原有的 12 招外，另追加 5 招標記 `extra: true` 的實機招式，並於血量降低後解鎖 5 組連段）。**註：追加招式與連段的實戰難度目前尚未經真人完整試玩驗證。**
 
 #### 實機追加招式（`extra: true`）
 

@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 // English copy and lookup helpers for Floor 015 (Tidal Salt-Fjord & Cable Crossings).
 // Proper nouns follow floors/floor-015/README.en.md and each quest file's title_en.
 // Falls back to the original Chinese string whenever an English entry is missing.

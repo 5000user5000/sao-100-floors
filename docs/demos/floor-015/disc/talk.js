@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 // 第十五層外圈與主城通用閒聊台詞（繁體中文，純資料與純選句函式，不依賴 three）。
 // 設定：2023 年春，DKB 與 ALS 聯合攻略中；無魔法、無弓箭；潮鐘 45／20／5 分；居民不知道自己在遊戲裡。
 

@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 // B4 Role-specific interactive dialogue helpers (pure ES module, no Three.js).
 // Covers: guard (live tide/bell/safe zone), walk/townsfolk (nearest unvisited direction),
 // elder/matron (place rumor), kid (8 original Floor-15 riddles, zero reward),

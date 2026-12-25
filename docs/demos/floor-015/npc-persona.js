@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 // Deterministic names, roles, and personalities for Brinehold town passers-by,
 // East Saltledge villagers (Marin & Torren), and unnamed outer-disc residents.
 // Pure data & hash math (no Three.js dependency). Guaranteed zero collisions with
