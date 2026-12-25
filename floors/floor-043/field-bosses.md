@@ -19,13 +19,13 @@ human_reviewed: false
 
 ## 目錄與五大首領橫向總覽
 
-| 五行境域與標記 | 野外首領 | 戰鬥定位 | 專屬武器／核心構造 | BGM 拍速與調式 | 對應本地資產 |
+| 五行境域與標記 | 野外首領 | 戰鬥定位 | 專屬武器／核心構造 | BGM 拍速與調式 | 已上架 3D 資產（`floor-043/`） |
 | --- | --- | --- | --- | --- | --- |
-| [1. 金世界・鳴鉚嶺](#1-金世界鳴鉚嶺鎏金重鎧龍庚鈞)<br>`f043_metal` (`#W01`) | **鎏金重鎧龍・庚鈞**<br>*Geng Jun* | 純粹力量型・重裝破陣 | 白瓷鎏金板甲、烏金骨架雙翼、胸口熔爐、肩背金屬棘刺 | 《萬鈞鑄罰》<br>76→108 BPM（5/4→4/4）｜商調 | `鎏金重铠龙 · 庚钧（Geng Jun）.glb/.webp` |
-| [2. 水世界・鏡堤](#2-水世界鏡堤潮汐裁決者塞壬提斯)<br>`f043_water` (`#W02`) | **潮汐裁決者・塞壬提斯**<br>*Tide-Arbiter Serentis* | 敏捷型・高速游弋穿刺 | **碎瓷新月戟**（*Kintsugi Crescent Harpoon*：新月刃＋倒刺魚叉） | 150 BPM（7/8 與 4/4 交替）<br>F♯ Phrygian Dominant × 都節音階 | `Boss 名字：潮汐裁决者 · 塞壬提斯 (Tide-Arbiter Serentis).glb/.webp` |
-| [3. 木世界・軸木林](#3-木世界軸木林朽林武尊蒼骨)<br>`f043_wood` (`#W03`) | **朽林武尊・蒼骨**<br>*Canggu, Warlord of the Withered Grove* | 絕對力量型・重裝巨劍壓制 | **寬刃鋸齒大劍**（古木劍身＋碎裂白瓷甲片＋雙側骨齒） | 《朽木殘瓷・蒼骨鎮魂曲》<br>75→90 BPM（5/4 拍）｜D Phrygian | `朽林武尊 · 蒼骨（Canggu, Warlord of the Withered Grove）.glb/.webp` |
-| [4. 火世界・鳴汽谷](#4-火世界鳴汽谷熾骸骨翼燼炎裁決者-凱爾薩斯)<br>`f043_fire` (`#W04`) | **熾骸骨翼・燼炎裁決者 凱爾薩斯**<br>*Kael'thas, the Cinder Adjudicator* | 極致敏捷型・高速火系劍士 | 白熾高溫長劍、寬大骸骨蝠翼、貼身骨瓷輕甲與蒼白假面 | 《灰燼聖詠與折翼之刃》<br>180→195 BPM（7/8→4/4）｜D Phrygian Dominant | `炽骸骨翼·烬炎裁决者 凯尔萨斯（Kael'thas, the Cinder Adjudicator）.glb/.webp` |
-| [5. 土世界・階硯臺](#5-土世界階硯臺縛岩重刑官塔爾貢)<br>`f043_earth` (`#W05`) | **縛岩重刑官・塔爾貢**<br>*Targon, the Bound Earth Executioner* | 極重型處刑巨像・全程霸體 | **碎骨斷岳斧**（白紋岩單刃反鉤巨斧＋柄端三叉破地釘） | 《縛岩重刑／地脈失控》<br>66→84 BPM（5/4→4/4）｜C Phrygian Dominant | `缚岩重刑官 · 塔尔贡（Targon, the Bound Earth Executioner）.glb/.webp` |
+| [1. 金世界・鳴鉚嶺](#1-金世界鳴鉚嶺鎏金重鎧龍庚鈞)<br>`f043_metal` (`#W01`) | **鎏金重鎧龍・庚鈞**<br>*Geng Jun* | 純粹力量型・重裝破陣 | 白瓷鎏金板甲、烏金骨架雙翼、胸口熔爐、肩背金屬棘刺 | 《萬鈞鑄罰》<br>76→108 BPM（5/4→4/4）｜商調 | `models/boss/realm-metal-geng-jun.glb`（1.60 MB）<br>`ui/boss/realm-metal-geng-jun.webp` |
+| [2. 水世界・鏡堤](#2-水世界鏡堤潮汐裁決者塞壬提斯)<br>`f043_water` (`#W02`) | **潮汐裁決者・塞壬提斯**<br>*Tide-Arbiter Serentis* | 敏捷型・高速游弋穿刺 | **碎瓷新月戟**（*Kintsugi Crescent Harpoon*：新月刃＋倒刺魚叉） | 150 BPM（7/8 與 4/4 交替）<br>F♯ Phrygian Dominant × 都節音階 | `models/boss/realm-water-serentis.glb`（1.50 MB）<br>`ui/boss/realm-water-serentis.webp` |
+| [3. 木世界・軸木林](#3-木世界軸木林朽林武尊蒼骨)<br>`f043_wood` (`#W03`) | **朽林武尊・蒼骨**<br>*Canggu, Warlord of the Withered Grove* | 絕對力量型・重裝巨劍壓制 | **寬刃鋸齒大劍**（古木劍身＋碎裂白瓷甲片＋雙側骨齒） | 《朽木殘瓷・蒼骨鎮魂曲》<br>75→90 BPM（5/4 拍）｜D Phrygian | `models/boss/realm-wood-canggu.glb`（1.69 MB）<br>`ui/boss/realm-wood-canggu.webp` |
+| [4. 火世界・鳴汽谷](#4-火世界鳴汽谷熾骸骨翼燼炎裁決者-凱爾薩斯)<br>`f043_fire` (`#W04`) | **熾骸骨翼・燼炎裁決者 凱爾薩斯**<br>*Kael'thas, the Cinder Adjudicator* | 極致敏捷型・高速火系劍士 | 白熾高溫長劍、寬大骸骨蝠翼、貼身骨瓷輕甲與蒼白假面 | 《灰燼聖詠與折翼之刃》<br>180→195 BPM（7/8→4/4）｜D Phrygian Dominant | `models/boss/realm-fire-kaelthas.glb`（1.56 MB）<br>`ui/boss/realm-fire-kaelthas.webp` |
+| [5. 土世界・階硯臺](#5-土世界階硯臺縛岩重刑官塔爾貢)<br>`f043_earth` (`#W05`) | **縛岩重刑官・塔爾貢**<br>*Targon, the Bound Earth Executioner* | 極重型處刑巨像・全程霸體 | **碎骨斷岳斧**（白紋岩單刃反鉤巨斧＋柄端三叉破地釘） | 《縛岩重刑／地脈失控》<br>66→84 BPM（5/4→4/4）｜C Phrygian Dominant | `models/boss/realm-earth-targon.glb`（1.99 MB）<br>`ui/boss/realm-earth-targon.webp` |
 
 ---
 

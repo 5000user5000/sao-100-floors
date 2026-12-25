@@ -55,7 +55,7 @@ human_reviewed: false
 
 - **英文全名**：*Gorgon, the Chained Juggernaut*
 - **戰鬥定位**：極重裝物理／深淵黑焰型（全程霸體、極長前後搖、毀滅級單次重創）
-- **對應模型資產**：`重枷恶魔 · 戈尔贡 (Gorgon, the Chained Juggernaut).glb` / `.webp`
+- **已上架外置 3D 資產**（見 [asset-manifest.json](../../docs/demos/floor-043/asset-manifest.json)）：`models/boss/tower-phase1-gorgon.glb`（45,000 面／2K WebP／1.83 MB）｜預覽圖 `ui/boss/tower-phase1-gorgon.webp`
 - **背景與視覺設定**：
   - 身披哥特尖塔式黑鐵重鎧，胸前緊緊纏繞勒入蒼白惡魔血肉的鏽蝕鐵鏈，背生無法用於輕盈飛行的鑄鐵鏤空惡魔雙翼。
   - **專屬武器**：無鋒利弧度、純粹依靠恐怖重量砸碎敵人的**黑鐵重型闊劍**。
@@ -152,7 +152,7 @@ human_reviewed: false
 
 - **英文全名**：*Seraphina, the Refracted Twin-Blades*
 - **戰鬥定位**：極致敏捷・高頻連斬型（發條齒輪鋼翼自律機關人偶、單擊傷害極低但連段窒息、重視連續招架節拍）
-- **對應模型資產**：`折光双刃·瑟拉菲娜（Seraphina, the Refracted Twin-Blades）.glb` / `.webp`
+- **已上架外置 3D 資產**（見 [asset-manifest.json](../../docs/demos/floor-043/asset-manifest.json)）：`models/boss/tower-phase2-seraphina.glb`（45,000 面／2K PBR WebP／2.22 MB）｜預覽圖 `ui/boss/tower-phase2-seraphina.webp`
 - **背景與視覺設定**：
   - 擁有發條齒輪鋼翼與白瓷球形關節的神聖自律機關人偶。雙目被雕花銀色面具永久封印，完全摒棄視覺，純粹依靠空氣氣流的細微震動感知獵物。
   - 體型纖巧且關節由超輕聖銀鍛造，單次斬擊力道極輕、基礎傷害較低；但能藉背後機械鋼翼的高頻推進突破音障，以超高頻雙劍連斬與無縫殘影徹底剝奪對手的喘息與反擊空隙。
@@ -252,7 +252,7 @@ human_reviewed: false
 
 - **英文全名**：*Azrael, Sovereign of the Fivefold Abyss*
 - **戰鬥定位**：終極全能型數值與機制怪（重甲厚血高韌性 ＋ 雙翼極速突進 ＋ 五行遠程法則 ＋ 吸血續航 ＋ 印記終結，無死角）
-- **對應模型資產**：`boss3.glb` / `五行堕神·阿兹拉尔（Azrael, Sovereign of the Fivefold Abyss）.webp`（參考 AI 程式碼：`snippet.ts`）
+- **已上架外置 3D 資產**（見 [asset-manifest.json](../../docs/demos/floor-043/asset-manifest.json)）：`models/boss/tower-phase3-azrael.glb`（45,000 面／2K PBR WebP／2.28 MB）｜預覽圖 `ui/boss/tower-phase3-azrael.webp`
 
 ### 6.1 起源傳說：以神軀飼深淵的裁決者
 

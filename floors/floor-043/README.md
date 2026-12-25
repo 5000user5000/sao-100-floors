@@ -22,6 +22,7 @@ human_reviewed: false
 > - [五色花海十大野怪與生態聯動圖鑑](./monsters.md)
 > - [全層與八大 Boss 聲景配樂規格](./audio.md)
 > - [環境感官與物理參數](./environment.yaml)
+> - [3D 角色與怪物資產清單（18 模型＋18 預覽圖）](../../docs/demos/floor-043/asset-manifest.json) · [全塔素材索引](https://waterdolphinkiller.github.io/sao-100-floors/shared/assets/)
 > - [3D 地圖瀏覽說明與機位](../../docs/demos/floor-043/README.md) · [瀏覽器入口原始碼](../../docs/demos/floor-043/index.html)
 
 環境瀏覽草稿收錄五梭城、五色花海、五行世界及孤塔。可切換日暮和自由鏡頭，未啟用戰鬥、角色或進度存取。
