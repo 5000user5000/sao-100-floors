@@ -4,7 +4,7 @@ import { STREETS, planCity, solidIn } from '../danac-city.js';
 import { planWays } from '../danac-ways.js';
 
 const city = planCity(), solid = solidIn([...city.houses, ...city.fixed, ...city.props, ...city.walls], [{ x: 0, z: 0, r: 5 }]);
-const plan = () => planWays({ area: { x0: -80, x1: 130, z0: -88, z1: 46 }, solid, open: (x, z) => Math.hypot(x, z) < 27 || city.onPaving(x, z), doors: city.houses.map((h) => [h.x + Math.sin(h.rot) * (h.d / 2 + 1.4), h.z + Math.cos(h.rot) * (h.d / 2 + 1.4)]), hubs: [[17, 6], [-15, 10], [-10, -15], [12, -17], [0, 40], [-72, 8]], count: 42 });
+const plan = () => planWays({ area: { x0: -72, x1: 130, z0: -88, z1: 46 }, solid, open: (x, z) => Math.hypot(x, z) < 27 || city.onPaving(x, z), doors: city.houses.map((h) => [h.x + Math.sin(h.rot) * (h.d / 2 + 1.4), h.z + Math.cos(h.rot) * (h.d / 2 + 1.4)]), hubs: [[17, 6], [-15, 10], [-10, -15], [12, -17], [0, 40], [-66, 6]], count: 42 });
 const ways = plan();
 
 test('the town gets all its ways, and the same ones each time', () => { assert.equal(ways.length, 42); assert.deepEqual(plan(), ways); });

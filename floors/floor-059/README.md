@@ -42,7 +42,8 @@ human_curator: "@andyy0216"
   - 風脊迷宮塔（`docs/demos/floor-059/spire.html`）：L1 進風石拱大廳、L2 雙向導風鐵閘、L3 高空側風窄橋、L4 配重升降井，四層可連續玩到 Boss 房門口。只有解謎探索，沒有戰鬥，由 AI 協助製作。入口是鐵骨狼巡邏道（見下項）；網址加 `?level=1`～`4` 可直接從該層開始（試玩捷徑，不代表已通過前面的關卡）。規則 `spire-rules.js`，L1、L2 與操作 `spire-room.js`，L3、L4 `spire-high.js`，移動與鏡頭 `danac-walker.js`。城鎮、塔與 Boss 房共用 `danac-horizon.js` 的遠方丘陵與支柱塔。難度未經真人驗證。規則測試：`node --test docs/demos/floor-059/tests/spire-rules.test.mjs`。
   - 風蝕幹道（`docs/demos/floor-059/road.html`，規則 `road-rules.js`）：從丹納克東北門走到風脊迷宮塔，約 270 公尺，是 `map.yaml` 中 1,210 公尺路線的縮小版。主城東北門、幹道、迷宮塔與 Boss 房已可連續走通。
   - 風蝕鐵骨狼（規則 `wolf-rules.js`，外觀 `wolf-pack.js`）：幹道三隻、迷宮塔巡邏道三隻。只能躲避，沒有戰鬥：狼靠順風的氣味、腳步聲與視線找人，被撲倒會退回上一處避風的地方。身體與動作引用全塔共用模型 `monster_reedshade_wolf`（CC BY-SA 4.0，原作者與跨樓層使用的逐件授權在 ACL 登記中仍待核對），本層另加背甲與配色。由 AI 協助製作，尚未經人工審校。
-  - 剪風峽谷（`docs/demos/floor-059/canyon.html`，規則 `canyon-rules.js`，畫面 `canyon-room.js`）：從蓄風哨站後方的谷口走到黑曜風巢裂隙，約 220 公尺，是 `map.yaml` 的縮小版；礦脊區尚未製作。去程逆風，要趁風停在岩石之間推進；回程帶著《來自第 58 層的鍛造銘文》的銅管，要避開剪風鷹。支線的銅管因此從哨站旁移到谷底。谷內六處黑曜晶石可採，滿三塊就能交給安迪修三號風車，接任務前採的也算（`quest-rules.js`）。由 AI 協助製作，尚未經人工審校。
+  - 剪風峽谷（`docs/demos/floor-059/canyon.html`，規則 `canyon-rules.js`，畫面 `canyon-room.js`）：谷口在城外大榆樹草坡的西緣、蓄風哨站旁，走到黑曜風巢裂隙，約 220 公尺，是 `map.yaml` 的縮小版；礦脊區尚未製作。去程逆風，要趁風停在岩石之間推進；回程帶著《來自第 58 層的鍛造銘文》的銅管，要避開剪風鷹。支線的銅管因此從哨站旁移到谷底。Demo 把 `map.yaml` 位於主城正西的峽谷與哨站移到草坡旁，與大榆樹同一區；主城西側補上城牆與西門（位置見 `danac-outside.js`）。谷內六處黑曜晶石可採，滿三塊就能交給安迪修三號風車，接任務前採的也算（`quest-rules.js`）。由 AI 協助製作，尚未經人工審校。
+  - 大榆樹與黃土路（`danac-outside.js`、`danac-nap.js`）：黃土主路出南門後從大榆樹旁經過。在樹下小憩時，會有兩名冒險者沿路走來吐槽兩句。冒險者引用共用模型 `npc_assault_light_knight` 與 `npc_intel_ranger`；台詞為本計畫原創，由 AI 協助撰寫、尚未經人工審校。
   - 灰羽剪風鷹與黑曜甲蟲（`canyon-beasts.js`）：本層以程式製作的造型，沒有外部模型檔。沒有戰鬥：甲蟲堵住窄口，敲岩壁引牠抬身後由陣風掀翻，取代設定中的打擊武器；鷹只在風停時俯衝，叼走銅管後會放回谷底。尚未登記 ACL。
 - **3D 空間座標規格（供 Three.js 引擎載入）**：見 [`map.yaml`](./map.yaml)
 - **俯視戰術地圖藍圖**：見 [`assets/preview-map.svg`](./assets/preview-map.svg)

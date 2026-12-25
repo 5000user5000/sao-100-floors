@@ -6,7 +6,7 @@ export const STREETS = [
   { id: '鐵軸磨坊街', a: [-63, -28], b: [130, -28], w: 15 },
   { id: '北大道', a: [0, 0], b: [0, -82], w: 10 },
   { id: '南門道', a: [0, 0], b: [0, 44], w: 7.2 },
-  { id: '西門道', a: [-12, 4], b: [-76, 4], w: 7.6 },
+  { id: '西門道', a: [-12, 4], b: [-75, 4], w: 7.6 },
   { id: '暖石東街', a: [27, 4], b: [130, 4], w: 8 },
   { id: '城牆下街', a: [30, 27.2], b: [130, 27.2], w: 5 },
   { id: '風軸後巷', a: [5, -55], b: [130, -55], w: 6 },
@@ -85,14 +85,17 @@ export const MILLS = [
 
 // Kept free: people, quest objects, the forge, Andy's workshop.
 const KEEP = [
-  [-19.5, -25.5, 5], [-15.5, 21, 4], [-13.2, 20.5, 4], [23, -21.5, 7], [-67.5, 4, 6], [-24.2, -33.2, 4], [-20, -37, 9], [-72, 4, 7], [-81, 15, 5], [-78, -2, 5]
+  [-19.5, -25.5, 5], [-15.5, 21, 4], [-13.2, 20.5, 4], [23, -21.5, 7], [-24.2, -33.2, 4], [-20, -37, 9]
 ];
 
 // Town wall beyond the gatehouse (which brings its own from x -40 to 40).
 export const WALLS = [
   { a: [40, 32], b: [134, 32] },
   { a: [134, 32], b: [134, -77.4] }, // the north-east gate stands between these two (danac-town.js)
-  { a: [134, -88.6], b: [134, -90] }
+  { a: [134, -88.6], b: [134, -90] },
+  { a: [-40, 32], b: [-75.8, 32] },
+  { a: [-74, 32], b: [-74, 9.6] }, // the west gate stands between these two
+  { a: [-74, -1.6], b: [-74, -90] }
 ];
 
 // Things that stand in the streets. rot: 0 looks to +z.

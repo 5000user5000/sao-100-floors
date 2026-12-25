@@ -8,28 +8,20 @@ import { PBR_BASE, loadPbrSet } from './danac-assets.js';
 import { Batch } from './danac-batch.js';
 import { createMusic } from './danac-music.js';
 import { createDanacSky } from './danac-sky.js';
-import { buildHorizon, landHeight } from './danac-horizon.js';
+import { buildHorizon } from './danac-horizon.js';
 import { box, createWalker } from './danac-walker.js';
 import { BEETLE, CANYON, createCanyon, gustAt, halfWidth, inLee, locate, placeAt, underEave, windAt } from './canyon-rules.js';
 import { ORE_NEEDED, oreCount } from './quest-rules.js';
+import { canyonLand, floorY, loose, waves } from './canyon-rock.js';
+import { MOUTH } from './danac-outside.js';
 import { createBeetle, createHawk } from './canyon-beasts.js';
 
 const $ = (id) => document.getElementById(id), V = (x, y, z) => new THREE.Vector3(x, y, z), clamp = THREE.MathUtils.clamp, ease = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
-const AREA = { x0: -345, x1: -84, z0: -62, z1: 104 }, FLAGS = 'sao_f059_world_flags_v2';
-const waves = (x, z) => 0.5 * Math.sin(x * 0.21 + z * 0.13) + 0.3 * Math.sin(x * 0.47 - z * 0.39 + 1) + 0.2 * Math.sin(x * 0.93 + z * 1.07 + 2);
+const AREA = { x0: -345, x1: -84, z0: 12, z1: 178 }, FLAGS = 'sao_f059_world_flags_v2';
 const NOTES = [
   { s: 9, side: -4.6, name: '看索倫的木牌', text: '索倫：「進去是逆風。風停才走，風來就躲到岩石東側。甲蟲堵路時，敲岩壁，牠會抬起身子聽；陣風灌進殼底，就把牠掀翻。」' },
   { s: 193, side: 3.4, name: '看索倫的木牌', text: '索倫：「出去反過來。鷹在風停時才敢俯衝。風停就躲在岩簷下，風起再順著風跑。」' }
 ];
-/** Ground: the floor sinks from the mouth to the cleft; on both sides walls that rise in steps, and the hills behind them. */
-const floorY = (s) => -8.5 * ease(6, 190, s);
-export function canyonHeight(x, z) {
-  const at = locate(x, z), out = at.d - halfWidth(at.s), bed = floorY(at.s) + 0.22 * waves(x, z) * ease(0.4, 3, Math.abs(at.side));
-  if (out <= 0) return bed;
-  const high = (24 + 6 * Math.sin(at.s * 0.05 + (at.side > 0 ? 2 : 0)) + 5 * waves(x * 0.6, z * 0.6)) * ease(-90, -112, x), u = clamp(out / (9 + 2 * waves(z, x)), 0, 1) * 4, n = Math.floor(u), f = u - n, wall = high * (n + (n < 4 ? Math.pow(f, 0.2) * ease(0, 0.12, f) : 0)) / 4;
-  const top = bed + wall, k = ease(14, 44, out); return top + (landHeight(x, z, () => 0) - top) * k;
-}
-
 export async function startCanyon(canvas) {
   const touch = matchMedia('(pointer: coarse)').matches, renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(devicePixelRatio, touch ? 1.5 : 2)); renderer.setSize(innerWidth, innerHeight);
@@ -44,28 +36,8 @@ export async function startCanyon(canvas) {
     .then((s) => { s.setLook('spring'); sky = s; scene.background = null; }).catch((error) => console.warn('共用天空未載入，沿用單色背景', error));
   buildHorizon(scene, { carve: (x, z) => 40 * ease(0, 30, Math.min(x - AREA.x0, AREA.x1 - x, z - AREA.z0, AREA.z1 - z)) });
 
-  // ── Rock: layers of sand-coloured stone, with bands of obsidian that grow towards the cleft ──
   const textures = new THREE.TextureLoader(), set = (n) => loadPbrSet(textures, n), iron = set('dark_iron'), stoneMaps = set('castle_stone');
-  const rock = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, flatShading: true });
-  const loose = rock.clone(), dress = (plain) => (s) => { s.uniforms.plain = { value: plain };
-    s.vertexShader = 'varying vec3 wp;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n wp = (modelMatrix * vec4(transformed, 1.)).xyz;');
-    s.fragmentShader = 'varying vec3 wp; float glass; uniform float plain;\n' + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-      float w = wp.y + .5 * sin(wp.x * .11 + wp.z * .07) + .18 * sin(wp.x * .5 - wp.z * .4), layer = .5 + .5 * sin(w * 2.6 + 1.3 * sin(w * .9)), steep = 1. - smoothstep(.55, .85, abs(normalize(cross(dFdx(wp), dFdy(wp))).y));
-      float deep = smoothstep(-150., -290., wp.x); glass = steep * smoothstep(.72 - .5 * deep, .8 - .5 * deep, .5 + .5 * sin(w * 1.15 + .8)) * smoothstep(-120., -170., wp.x) * step(diffuseColor.g, diffuseColor.r) * plain;
-      diffuseColor.rgb *= mix(1., .68 + .5 * layer, steep) * (.94 + .12 * fract(sin(floor(w * 5.)) * 43.7)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.022, .021, .034), glass);`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, .2, glass);');
-  };
-  rock.onBeforeCompile = dress(1); loose.onBeforeCompile = dress(0); loose.customProgramCacheKey = () => 'loose'; rock.shadowSide = loose.shadowSide = THREE.DoubleSide; // loose: boulders, without the bands of obsidian
-  {
-    const step = 1.2, nx = Math.round((AREA.x1 - AREA.x0) / step), nz = Math.round((AREA.z1 - AREA.z0) / step), p = [], c = [], index = [], sand = new THREE.Color(0x9c7f5c), red = new THREE.Color(0x8a5a40), dust = new THREE.Color(0xa08e70), grass = new THREE.Color(0x56703f), tint = new THREE.Color();
-    for (let k = 0; k <= nz; k++) for (let i = 0; i <= nx; i++) {
-      const x = AREA.x0 + i * step, z = AREA.z0 + k * step, at = locate(x, z), out = at.d - halfWidth(at.s), edge = Math.min(i, k, nx - i, nz - k);
-      p.push(x, canyonHeight(x, z) - (edge < 1 ? 14 : 0), z); tint.copy(sand).lerp(red, 0.5 + 0.5 * waves(x * 0.3, z * 0.3)); if (out < 0) tint.lerp(dust, 0.75); tint.lerp(grass, Math.max(ease(9, 14, out), ease(-104, -92, x) * ease(2, 6, at.d)) * 0.85); c.push(tint.r, tint.g, tint.b);
-      if (i < nx && k < nz) { const a = k * (nx + 1) + i; index.push(a, a + nx + 1, a + 1, a + 1, a + nx + 1, a + nx + 2); }
-    }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.setIndex(index); g.computeVertexNormals();
-    const land = new THREE.Mesh(g, rock); land.castShadow = land.receiveShadow = true; scene.add(land);
-  }
+  scene.add(canyonLand({ ...AREA, step: 1.2 }));
   const boxes = [], Y = (x, z) => floorY(locate(x, z).s) + 0.22 * waves(x, z) * ease(0.4, 3, Math.abs(locate(x, z).side));
   // The walls for the camera and as a second stop for the walker, as blocks behind the edge of the floor
   for (let x = AREA.x0; x < -94; x += 2.4) for (let z = AREA.z0; z < AREA.z1; z += 2.4) { const at = locate(x, z), out = at.d - halfWidth(at.s); if (out > 2.1 && out < 5.4) boxes.push(box(x, floorY(at.s) + 7, z, 2.4, 20, 2.4)); }
@@ -120,7 +92,7 @@ export async function startCanyon(canvas) {
   const near = (x, z) => Math.hypot(p.x - x, p.z - z), leave = () => { if (canyon.carrying) keep({ q3_accepted: true, q3_clue: true, q3_has_tube: true }); sfx.play('gate'); trip = { url: './index.html?spot=outpost', k: 0 }; };
   const knock = () => { sfx.play('knock'); if (!canyon.knock(p.x, p.z)) return say('甲蟲還趴得死緊，等一下再敲。', 2); say(seenBeetle ? '甲蟲抬起身子了！' : '甲蟲抬起身子在聽。要是這時有陣風灌進殼底……', 2.5); seenBeetle = true; };
   const here = () => locate(p.x, p.z), candidates = () => { const at = here(), low = canyon.beetles.find((q) => q.state === 'low' && Math.abs(at.s - q.s) < BEETLE.hear); return [
-    { id: 'town', distance: near(-93, 4), range: 3.4, prompt: canyon.carrying ? '帶著銅管出谷，回哨站' : '出谷，回蓄風哨站', use: leave },
+    { id: 'town', distance: near(MOUTH.x + 3, MOUTH.z), range: 3.4, prompt: canyon.carrying ? '帶著銅管出谷，回大榆樹草坡' : '出谷，回大榆樹草坡', use: leave },
     ...NOTES.map((n, i) => ({ id: `note${i}`, distance: near(...n.at), prompt: n.name, use: () => say(n.text, 10) })),
     ...shards.map((q) => ({ id: `shard${q.id}`, distance: near(q.x, q.z), range: 2.2, available: !got.has(q.id), prompt: '採集黑曜晶石', use: () => { got.add(q.id); q.group.visible = false; keep({ f059_obsidian_shards: [...got] }); sfx.play('right'); say(oreCount(saved) === ORE_NEEDED && !saved.flag_f059_windmill_three_repaired ? `黑曜晶石 ${got.size} 塊，夠重鑄三號風車的軸承了。磨坊街的安迪用得上。` : `黑曜晶石（${got.size}／${shards.length}）`, 4); } })),
     { id: 'tube', distance: near(nest.x, nest.z), range: 2.6, available: lies && !canyon.carrying, prompt: '拾起卡在裂隙裡的銅管', use: () => { canyon.take(); sfx.play('right'); cry(0.12); say(met ? '又拿回來了。風停時躲在岩簷下，風起再跑。' : '是塔莉亞的拓片銅管！頭頂的剪風鷹盯上它了。風停時躲在岩簷下（地上有白線），風起再順風跑。', 8); met = true; } },

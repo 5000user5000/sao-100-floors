@@ -6,6 +6,7 @@
  */
 
 import * as THREE from 'three';
+import { SOREN, VEIN } from './danac-outside.js';
 import { ORE_NEEDED, oreCount, oreReady, oreWanted } from './quest-rules.js';
 
 const STORAGE_KEY = 'sao_f059_world_flags_v2';
@@ -77,9 +78,9 @@ export function createDanacQuestSystem(scene, pbr, walkHeight, onStateChanged) {
   );
   propsGroup.add(sparkPoints);
 
-  // --- Q1 Prop B: Shear-Wind Canyon Obsidian Crystal Vein (-78, -2) ---
+  // --- Q1 Prop B: Shear-Wind Canyon Obsidian Crystal Vein by the outpost ---
   const oreGroup = new THREE.Group();
-  oreGroup.position.set(-78, walkHeight(-78, -2), -2);
+  oreGroup.position.set(VEIN.x, walkHeight(VEIN.x, VEIN.z), VEIN.z);
   const oreMat = new THREE.MeshStandardMaterial({
     color: 0x262d3d, roughness: 0.22, metalness: 0.72, emissive: 0x38bdf8, emissiveIntensity: 0.65
   });
@@ -186,8 +187,8 @@ export function createDanacQuestSystem(scene, pbr, walkHeight, onStateChanged) {
           speaker: '安迪・測風者 // FLOOR 059 KEEPER (@andyy0216)',
           text: oreCount(flags)
             ? `「煞車拉得真穩！咦，你身上已經有 ${oreCount(flags)} 塊黑曜晶石？重鑄軸承要 ${ORE_NEEDED} 塊，再採 ${ORE_NEEDED - oreCount(flags)} 塊就夠了。剪風峽谷裡或蓄風哨站西側岩邊都有。」`
-            : `「煞車拉得真穩！三號風車已經安全停機了。接下來麻煩你出西門，採 ${ORE_NEEDED} 塊黑曜晶石回來重鑄軸承。剪風峽谷裡或蓄風哨站西側岩邊都有。」`,
-          choices: [{ label: '沒問題，我這就去西郊剪風峽谷', action: () => {} }]
+            : `「煞車拉得真穩！三號風車已經安全停機了。接下來麻煩你出南門，往大榆樹西邊走，採 ${ORE_NEEDED} 塊黑曜晶石回來重鑄軸承。剪風峽谷裡或蓄風哨站旁的岩邊都有。」`,
+          choices: [{ label: '沒問題，我這就去剪風峽谷', action: () => {} }]
         };
       }
       if (flags.q1_accepted) {
@@ -252,16 +253,16 @@ export function createDanacQuestSystem(scene, pbr, walkHeight, onStateChanged) {
       if (flags.q2_branch_a) {
         return {
           speaker: '克勞斯・鐵衛 // 暖石餐館前',
-          text: '「你真的願意替我跟西郊蓄風哨站的『索倫』交班？……好，只要索倫點頭確認有人頂班，我立刻卸下塔盾去南坡大榆樹下睡半小時。」',
+          text: '「你真的願意替我跟城外蓄風哨站的『索倫』交班？……好，只要索倫點頭確認有人頂班，我立刻卸下塔盾去南坡大榆樹下睡半小時。」',
           choices: [{ label: '交給我，我馬上跑一趟蓄風哨站找索倫', action: () => {} }]
         };
       }
       return {
         speaker: '克勞斯・鐵衛 // 前線支援隊老盾衛',
-        text: '「（右手握著塔盾微微發抖）我還能撐！現在 57 層剛傳出圈內事件，後面補位的新手還沒熟練逆風站位，我這時候跑去樹下睡覺，西郊哨站出事誰負責？」',
+        text: '「（右手握著塔盾微微發抖）我還能撐！現在 57 層剛傳出圈內事件，後面補位的新手還沒熟練逆風站位，我這時候跑去樹下睡覺，城外哨站出事誰負責？」',
         choices: [
           {
-            label: '【分支 A・代班休整】我去西郊找索倫替你頂哨，你去大榆樹睡半小時！',
+            label: '【分支 A・代班休整】我去城外找索倫替你頂哨，你去大榆樹睡半小時！',
             accent: 'gold',
             action: () => setFlag('q2_branch_a', true)
           },
@@ -310,14 +311,14 @@ export function createDanacQuestSystem(scene, pbr, walkHeight, onStateChanged) {
         return {
           speaker: '塔莉亞・冷鋼 // 磨坊街風力鼓風爐',
           text: flags.q3_clue
-            ? '「索倫說銅管被強風捲進剪風峽谷谷底的裂隙了？拜託你幫我找回來，谷口就在蓄風哨站後面！」'
-            : '「裝著第 58 層『鏡水』鍛造拓片的銅管被剪風鷹撞飛進西郊峽谷了！先去西郊蓄風哨站問問『索倫』今天的強風迴流點吧！」',
+            ? '「索倫說銅管被強風捲進剪風峽谷谷底的裂隙了？拜託你幫我找回來，谷口就在大榆樹西邊，蓄風哨站旁！」'
+            : '「裝著第 58 層『鏡水』鍛造拓片的銅管被剪風鷹撞飛進剪風峽谷了！先去大榆樹西邊的蓄風哨站問問『索倫』今天的強風迴流點吧！」',
           choices: [{ label: '我這就去幫你找回來', action: () => {} }]
         };
       }
       return {
         speaker: '塔莉亞・冷鋼 // 磨坊街風力鼓風爐（F55 格朗札姆出身）',
-        text: '「別跟我報帳面攻擊力！好劍要看重心回彈和劍技共振——糟糕的是，我從第 58 層『鏡水』拍賣會換來的鍛造拓片銅管，剛才在西郊被剪風鷹撞飛了！你能幫我問問索倫、把銅管找回來嗎？」',
+        text: '「別跟我報帳面攻擊力！好劍要看重心回彈和劍技共振——糟糕的是，我從第 58 層『鏡水』拍賣會換來的鍛造拓片銅管，剛才在城外被剪風鷹撞飛了！你能幫我問問索倫、把銅管找回來嗎？」',
         choices: [
           { label: '【接取支線】《來自第 58 層的鍛造銘文》：交給我吧', accent: 'gold', action: () => setFlag('q3_accepted', true) },
           { label: '我待會再來幫忙', action: () => {} }
@@ -346,9 +347,9 @@ export function createDanacQuestSystem(scene, pbr, walkHeight, onStateChanged) {
 
       let text = '「風從西邊來，味兒不對——看到頭頂那支測風鳶了嗎？只要它劇烈甩尾，就代表剪風峽谷陣風超過每秒 12 公尺。要進谷挖礦或尋物，記得壓低重心。」';
       if (flags.q3_clue && !flags.q3_has_tube && !flags.flag_f059_mirrorwater_rubbing_recovered) {
-        text = '「照今天 WSW 的迴流角算，那支銅管一定卡在谷底的黑曜風巢裂隙。谷口就在哨站後面；進去是逆風，風停才走。」';
+        text = '「照今天 WSW 的迴流角算，那支銅管一定卡在谷底的黑曜風巢裂隙。谷口就在哨站旁邊；進去是逆風，風停才走。」';
       }
-      return { speaker: '索倫・風鳶 // 西郊蓄風哨站', text, choices };
+      return { speaker: '索倫・風鳶 // 蓄風哨站', text, choices };
     }
 
     // --- PHYSICAL WORLD PROPS ---
@@ -377,9 +378,9 @@ export function createDanacQuestSystem(scene, pbr, walkHeight, onStateChanged) {
         : '石椅還空著。暖石餐館前那位握盾的手一直在發抖的老盾衛，也許正需要這樣一個地方。';
       return {
         speaker: '回憶錨點 // 2024 年 4 月 11 日・風之高原',
-        text: `你靠著粗壯的榆樹幹坐下。高空橫風在坡頂被枝葉柔化成輕緩的四月微風，白三葉草與蒲公英隨風起伏沙響。${restedNote}頭頂鉛灰雲隙後仍是第 60 層龐大的冷鋼底盤，但至少在這半小時裡，你不必握緊劍柄。`,
+        text: `你在黃土路旁停下，靠著粗壯的榆樹幹坐下。高空橫風在坡頂被枝葉柔化成輕緩的四月微風，白三葉草與蒲公英隨風起伏沙響。${restedNote}頭頂鉛灰雲隙後仍是第 60 層龐大的冷鋼底盤，但至少在這半小時裡，你不必握緊劍柄。`,
         choices: [
-          { label: '閉上眼睛，聽一會兒風', accent: 'gold', next: 'elm_rest', action: () => {} },
+          { label: '閉上眼睛，聽一會兒風', accent: 'gold', nap: 'elm_rest', action: () => {} },
           { label: '起身繼續探索第 59 層', action: () => {} }
         ]
       };
@@ -412,7 +413,7 @@ export function createDanacQuestSystem(scene, pbr, walkHeight, onStateChanged) {
       { id: 'helga',    pos: new THREE.Vector3(-15.5, 0,  21.0), radius: 5.5, label: '與暖石餐館老闆娘「赫爾嘉」對話' },
       { id: 'klaus',    pos: klausPos.clone(),                   radius: flags.flag_f059_shieldman_rested ? 2.8 : 5, label: '與老盾衛「克勞斯」對話' },
       { id: 'talia',    pos: new THREE.Vector3( 21.5, 0, -21.5), radius: 5.2, label: '與鍛造學徒「塔莉亞」對話' },
-      { id: 'soren',    pos: new THREE.Vector3(-67.5, 0,   4.0), radius: 5.8, label: '與蓄風哨站斥候「索倫」對話' },
+      { id: 'soren',    pos: new THREE.Vector3(SOREN.x, walkHeight(SOREN.x, SOREN.z), SOREN.z), radius: 5.8, label: '與蓄風哨站斥候「索倫」對話' },
       { id: 'elm',      pos: new THREE.Vector3(  6.0, 0,  86.0), radius: 7.5, label: '在「靜憩大榆樹」下小憩片刻' },
       { id: 'overlook', pos: new THREE.Vector3(  0.0, 3.2,-112.0), radius: 6.5, label: '俯瞰雲海與仰望第 60 層鋼鐵底盤' }
     ];
@@ -455,7 +456,7 @@ export function createDanacQuestSystem(scene, pbr, walkHeight, onStateChanged) {
       : oreReady(flags)
       ? { title: '斷裂的主風軸', done: false, step: '帶黑曜晶石回磨坊街交給安迪' }
       : flags.q1_braked
-      ? { title: '斷裂的主風軸', done: false, step: `到西郊採集黑曜晶石（${oreCount(flags)}／${ORE_NEEDED}），剪風峽谷內或哨站旁都有` }
+      ? { title: '斷裂的主風軸', done: false, step: `到大榆樹西邊採集黑曜晶石（${oreCount(flags)}／${ORE_NEEDED}），剪風峽谷內或哨站旁都有` }
       : flags.q1_accepted
       ? { title: '斷裂的主風軸', done: false, step: '操作三號大風車基座的冷鋼制動桿' }
       : { title: '斷裂的主風軸', done: false, step: '未接取（找三號風車前的安迪）' };
@@ -465,7 +466,7 @@ export function createDanacQuestSystem(scene, pbr, walkHeight, onStateChanged) {
       : flags.flag_f059_shieldman_pushed_on
       ? { title: '四月風停的半小時', done: true, step: '分支B：硬扛輪班（克勞斯肩甲受損）' }
       : flags.q2_branch_a
-      ? { title: '四月風停的半小時', done: false, step: '前往西郊蓄風哨站向索倫交班頂哨' }
+      ? { title: '四月風停的半小時', done: false, step: '前往大榆樹西邊的蓄風哨站向索倫交班頂哨' }
       : { title: '四月風停的半小時', done: false, step: '未接取（找暖石餐館前的克勞斯）' };
 
     const q3 = flags.flag_f059_mirrorwater_rubbing_recovered
@@ -473,9 +474,9 @@ export function createDanacQuestSystem(scene, pbr, walkHeight, onStateChanged) {
       : flags.q3_has_tube
       ? { title: '第 58 層的鍛造銘文', done: false, step: '帶銅管回鼓風鍛爐交給塔莉亞抉擇' }
       : flags.q3_clue
-      ? { title: '第 58 層的鍛造銘文', done: false, step: '從蓄風哨站後方進剪風峽谷，到谷底找銅管' }
+      ? { title: '第 58 層的鍛造銘文', done: false, step: '從大榆樹西邊的谷口進剪風峽谷，到谷底找銅管' }
       : flags.q3_accepted
-      ? { title: '第 58 層的鍛造銘文', done: false, step: '前往蓄風哨站向索倫詢問風向迴流' }
+      ? { title: '第 58 層的鍛造銘文', done: false, step: '前往大榆樹西邊的蓄風哨站，向索倫詢問風向迴流' }
       : { title: '第 58 層的鍛造銘文', done: false, step: '未接取（找鼓風鍛爐的塔莉亞）' };
 
     const mended = Object.keys(flags).filter((key) => flags[key] && /^f059_mill_\w+_repaired$/.test(key)).length;

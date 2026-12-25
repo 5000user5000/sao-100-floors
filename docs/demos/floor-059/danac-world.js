@@ -23,6 +23,11 @@ import { createDanacQuestSystem } from './danac-quests.js';
 import { loadResident } from './danac-npcs.js';
 import { SKY_LOOKS, createDanacSky } from './danac-sky.js';
 import { buildHorizon } from './danac-horizon.js';
+import { loadModelFromUrl } from '../../shared/models/rig-loader.js';
+import { BED, EYE, createNap } from './danac-nap.js';
+import { ELM, MOUTH, OUTPOST, PATHS, SOREN, roadLift } from './danac-outside.js';
+import { canyonHeight, canyonLand, rock } from './canyon-rock.js';
+import { halfWidth, locate } from './canyon-rules.js';
 import { createMusic } from './danac-music.js';
 
 const SPOTS = {
@@ -32,7 +37,7 @@ const SPOTS = {
   tavern:    { pos: [-16, 0, 18],    yaw: -Math.PI * 0.12, zone: '暖石餐館區（背風窪地）' },
   elm:       { pos: [6, 0, 80],      yaw: Math.PI * 0.08,  zone: '南坡・靜憩大榆樹（原著錨點）' },
   northeast: { pos: [128, 0, -83],   yaw: Math.PI * 1.5,   zone: '東北攻略出征門' },
-  outpost:   { pos: [-64, 0, 4],     yaw: Math.PI * 0.5,   zone: '西郊・蓄風哨站與剪風峽谷' },
+  outpost:   { pos: [-64, 0, 70],    yaw: Math.PI * 1.5,   zone: '大榆樹草坡西緣・蓄風哨站與剪風峽谷' },
   overlook:  { pos: [0, 3.2, -108],  yaw: Math.PI,         zone: '北側石砌觀測廊道（鋼鐵可見度 50%）' }
 };
 
@@ -77,6 +82,9 @@ function terrainHeight(x, z) {
 }
 
 const CITY = planCity();
+// The mouth of the canyon, drawn with its own rock (canyon-rock.js) where the meadow ends in the west
+const CLIFF = { x0: -152, x1: -87, z0: 34, z1: 126 };
+const inCliff = (x, z, pad = 0) => x > CLIFF.x0 + pad && x < CLIFF.x1 - pad && z > CLIFF.z0 + pad && z < CLIFF.z1 - pad;
 
 function walkHeight(x, z) {
   // Northern Overlook stone deck (exact top surface y = 3.20 m)
@@ -90,9 +98,9 @@ function walkHeight(x, z) {
   // Cobblestone Plaza & Town Roads (uniform top surface at y = 0.12 m + 0.02 m boot clearance)
   const onPlaza = Math.hypot(x, z) <= 30.8;
   if (onPlaza || CITY.onPaving(x, z)) {
-    return Math.max(base, 0.14);
+    return Math.max(base, 0.14) + roadLift(x, z);
   }
-  return base;
+  return base + roadLift(x, z) + (inCliff(x, z) ? canyonHeight(x, z) + 0.04 : 0);
 }
 
 function makeSaoColorCursor(colorHex = 0x34e0a1) {
@@ -206,7 +214,8 @@ export async function startDanacWorld(canvas) {
   groundGeo.rotateX(-Math.PI / 2);
   const posAttr = groundGeo.attributes.position;
   for (let i = 0; i < posAttr.count; i++) {
-    posAttr.setY(i, terrainHeight(posAttr.getX(i), posAttr.getZ(i)));
+    const x = posAttr.getX(i), z = posAttr.getZ(i);
+    posAttr.setY(i, terrainHeight(x, z) - (inCliff(x, z, 4) ? 6 : 0));
   }
   groundGeo.computeVertexNormals();
   const ground = new THREE.Mesh(
@@ -214,7 +223,8 @@ export async function startDanacWorld(canvas) {
     new THREE.MeshStandardMaterial({ color: 0x3b6036, roughness: 0.94, metalness: 0.02 })
   );
   ground.receiveShadow = true;
-  scene.add(ground);
+  rock.shadowSide = THREE.BackSide; // the coarse shadows of the town would draw stripes on it
+  scene.add(ground, canyonLand({ ...CLIFF, step: 1.3, green: 0x3b6036, skirt: 0.2, lift: (x, z) => terrainHeight(x, z) + 0.04 }));
 
   // Build Modular Danac Town & Highland Nature
   const town = buildDanacTown(scene, sharedTownMats, pbr, CITY);
@@ -222,9 +232,9 @@ export async function startDanacWorld(canvas) {
   const colliders = [
     ...town.colliders,
     { x: 6, z: 86, r: 1.25 },    // Quiet Elm Tree trunk
-    { x: -72, z: 4, r: 4.1 }     // Kitewatch Outpost
+    { ...OUTPOST, r: 4.1 }       // Kitewatch Outpost
   ];
-  const nature = buildDanacNature(scene, sharedTownMats, pbr, terrainHeight, MOODS.spring, CITY);
+  const nature = buildDanacNature(scene, sharedTownMats, pbr, terrainHeight, MOODS.spring, CITY, walkHeight);
   const questListEl = document.getElementById('quest-list');
   const resetQuestsBtn = document.getElementById('btn-reset-quests');
 
@@ -306,7 +316,7 @@ export async function startDanacWorld(canvas) {
       { id: 'helga', x: -15.5, z:  21.0, yaw: Math.PI * 0.85, file: 'ally_rapier_fencer.glb',height: 1.66, role: 'ally' },
       { id: 'klaus', x: -13.2, z:  20.5, yaw: Math.PI * 0.92, file: 'player_swordsman.glb',  height: 1.80, role: 'player' },
       { id: 'talia', x:  21.5, z: -21.5, yaw: -0.45,          file: 'ally_rapier_fencer.glb',height: 1.60, role: 'ally' },
-      { id: 'soren', x: -67.5, z:   4.0, yaw: Math.PI * 0.5,  file: 'player_swordsman.glb',  height: 1.72, role: 'player' }
+      { id: 'soren', ...SOREN,         yaw: Math.PI * 0.4,  file: 'player_swordsman.glb',  height: 1.72, role: 'player' }
     ];
     const residents = npcConfigs.map(cfg => loadResident(cfg.id).catch(error => {
       console.warn(`居民模型載入失敗，改用共用模型：${cfg.id}`, error);
@@ -397,7 +407,7 @@ export async function startDanacWorld(canvas) {
 
   const blocked = solidIn(town.boxes, colliders);
   const folk = createDanacFolk({ scene, camera, height: walkHeight, flags: () => questSys.flags, solid: blocked });
-  for (const [x, z] of [[-19.5, -25.5], [-15.5, 21], [KLAUS_TOWN_POS.x, KLAUS_TOWN_POS.z], [21.5, -21.5], [-67.5, 4]]) folk.avoid(x, z);
+  for (const [x, z] of [[-19.5, -25.5], [-15.5, 21], [KLAUS_TOWN_POS.x, KLAUS_TOWN_POS.z], [21.5, -21.5]]) folk.avoid(x, z);
 
   const repairs = createRepairs({
     scene, mats: pbr, cursor: makeSaoColorCursor, quests: questSys, height: walkHeight,
@@ -408,7 +418,7 @@ export async function startDanacWorld(canvas) {
   let activeTarget = null;
   let dialogueOpen = false;
   const GATE = { id: 'gate-northeast', pos: new THREE.Vector3(130.5, 0, -83), radius: 4.5, label: '東北門・前往迷宮塔', dialogue: { speaker: '東北攻略出征門', text: '門外是風蝕幹道，通往風脊迷宮塔。路上沒有安全區，鐵骨狼會順著風聞到你的氣味。', choices: [{ label: '出征', action: () => { location.href = './road.html'; } }, { label: '再準備一下', action: () => {} }] } };
-  const CANYON = { id: 'gate-canyon', pos: new THREE.Vector3(-82, 0, 4), radius: 4.5, label: '谷口・進入剪風峽谷', dialogue: { speaker: '剪風峽谷谷口', text: '岩壁之間灌出一陣一陣的強風。谷裡有黑曜甲蟲和剪風鷹，沒有安全區。', choices: [{ label: '進入峽谷', action: () => { location.href = './canyon.html'; } }, { label: '先回哨站', action: () => {} }] } };
+  const CANYON = { id: 'gate-canyon', pos: new THREE.Vector3(MOUTH.x + 1, walkHeight(MOUTH.x + 1, MOUTH.z), MOUTH.z), radius: 5, label: '谷口・進入剪風峽谷', dialogue: { speaker: '剪風峽谷谷口', text: '岩壁之間灌出一陣一陣的強風。谷裡有黑曜甲蟲和剪風鷹，沒有安全區。', choices: [{ label: '進入峽谷', action: () => { location.href = './canyon.html'; } }, { label: '先留在草坡', action: () => {} }] } };
   function openDialogue(item) {
     const dlg = [GATE, CANYON].find((g) => g.id === item.id)?.dialogue ?? questSys.getDialogue(item.id) ?? folk.getDialogue(item.id) ?? repairs.getDialogue(item.id);
     if (!dlg) return;
@@ -425,6 +435,7 @@ export async function startDanacWorld(canvas) {
         if (ch.action) ch.action();
         closeDialogue();
         if (ch.next) openDialogue({ id: ch.next });
+        if (ch.nap) nap.start({ rested: !!questSys.flags.flag_f059_shieldman_rested, then: () => { p.x = BED.x; p.z = BED.z; p.vx = p.vz = 0; openDialogue({ id: ch.nap }); } });
         if (ch.repair) repairs.start(ch.repair.level, ch.repair);
       });
       dlgChoices.appendChild(btn);
@@ -436,6 +447,20 @@ export async function startDanacWorld(canvas) {
     dlgBox.classList.remove('show');
   }
 
+  // A nap under the elm (danac-nap.js). The two adventurers are shared models, fetched when one comes near the tree
+  const veil = document.createElement('div'); veil.style.cssText = 'position:fixed;inset:0;background:#05070b;opacity:0;pointer-events:none;z-index:5'; document.body.append(veil);
+  const passers = []; let passersAsked = false;
+  function wantPassers() {
+    if (passersAsked || Math.hypot(p.x - ELM.x, p.z - ELM.z) > 45) return; passersAsked = true;
+    for (const [i, [file, height]] of [['npc_assault_light_knight.glb', 1.76], ['npc_intel_ranger.glb', 1.72]].entries()) loadModelFromUrl(new URL(`../../shared/models/npcs/${file}`, import.meta.url).href, { targetHeight: height, role: 'npc_male', enableAutoRig: true })
+      .then((rig) => { const holder = new THREE.Group(), cursor = makeSaoColorCursor(0x34e0a1); cursor.position.y = height + 0.36; holder.add(rig.group, cursor); holder.visible = false; scene.add(holder); passers[i] = { rig, holder, phase: i * 2 }; }).catch((error) => console.warn('路過的冒險者未載入', file, error));
+  }
+  const nap = createNap({
+    road: PATHS[0], ready: () => !!passers[0] && !!passers[1], dark: (k) => { veil.style.opacity = THREE.MathUtils.clamp(k, 0, 1); },
+    say(speaker, text) { dialogueOpen = true; dlgSpeaker.textContent = speaker; dlgText.textContent = text; if (!dlgChoices.querySelector('.nap-skip')) { const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'dlg-choice-btn nap-skip'; btn.textContent = '睜開眼睛（跳過）'; btn.addEventListener('click', () => nap.skip()); dlgChoices.replaceChildren(btn); } dlgBox.classList.add('show'); },
+    walker(i, q) { const one = passers[i]; if (!one) return; one.holder.visible = !!q; if (!q) return; one.phase += q.moved / 2.05 * Math.PI * 2; one.holder.position.set(q.x, walkHeight(q.x, q.z), q.z); one.holder.rotation.y = q.yaw; one.rig.updatePose?.({ speed: q.speed ? 0.42 : 0, walkPhase: one.phase, time: performance.now() / 1000 + i * 1.7, combatReady: false, turnBank: 0 }); }
+  });
+
   window.addEventListener('keydown', (e) => {
     if (repairs.open) return; // the keys belong to the repair panel
     keys[e.code] = true;
@@ -444,7 +469,8 @@ export async function startDanacWorld(canvas) {
       p.grounded = false;
     }
     if (e.code === 'KeyE') {
-      if (dialogueOpen) closeDialogue();
+      if (nap.active) nap.skip();
+      else if (dialogueOpen) closeDialogue();
       else if (activeTarget) openDialogue(activeTarget);
     }
   });
@@ -456,6 +482,7 @@ export async function startDanacWorld(canvas) {
       if (!spot) return;
       document.querySelectorAll('#teleport-btns button').forEach((b) => b.classList.remove('active'));
       btn.classList.add('active');
+      nap.cancel();
       const [sx, , sz] = spot.pos;
       p.x = sx; p.z = sz; p.y = walkHeight(sx, sz);
       p.vx = 0; p.vy = 0; p.vz = 0; p.grounded = true;
@@ -570,9 +597,9 @@ export async function startDanacWorld(canvas) {
 
   function detectZoneInfo(x, z) {
     if (z < -92) return { key: 'overlook', label: '北側石砌觀測廊道（鋼鐵可見度 50%）', title: 'OVERLOOK · 北側石砌觀測廊道', sub: '高空冷風迎面而來 — 頭頂即為第 60 層鋼鐵底盤' };
-    if (z > 36)  return { key: 'plateau',  label: '南坡・風之高原（靜憩大榆樹）',     title: 'FIELD · 第 59 層 風之高原',     sub: '安全區解除 — 2024 年 4 月 11 日的微風草坡與白三葉草海' };
+    if (x < -52 && z > 44) return { key: 'canyon', label: '大榆樹草坡西緣・蓄風哨站與剪風峽谷', title: 'FIELD · 剪風峽谷與蓄風哨站', sub: 'WSW 強陣風警戒 — 索倫的測風鳶在岩脊上空翻飛' };
+    if (z > 36 || x < -76)  return { key: 'plateau',  label: '南坡・風之高原（靜憩大榆樹）',     title: 'FIELD · 第 59 層 風之高原',     sub: '安全區解除 — 2024 年 4 月 11 日的微風草坡與白三葉草海' };
     if (x > 118 && z < -70) return { key: 'gate', label: '東北攻略出征門（安全區邊界）', title: 'SAFE AREA · 東北攻略出征門', sub: '門外即為風蝕幹道 — 出門後不再有安全區保護' };
-    if (x < -52) return { key: 'canyon',   label: '西郊・蓄風哨站與剪風峽谷',         title: 'FIELD · 剪風峽谷與蓄風哨站',   sub: 'WSW 強陣風警戒 — 索倫的測風鳶在岩脊上空翻飛' };
     if (x > 14 && z < -14 && z > -36) return { key: 'forge', label: '磨坊街・塔莉亞鼓風鍛爐', title: 'SAFE AREA · 丹納克磨坊街鼓風爐', sub: '要塞冷鋼鍛造炭火與第 58 層「鏡水」拓片傳聞' };
     if (z < -16 && z >= -78) return { key: 'mill', label: '鐵軸磨坊街（冷鋼大風車陣）', title: 'SAFE AREA · 鐵軸磨坊街', sub: '十二座冷鋼傳動大風車隨 WSW 風速規律轉動' };
     return { key: 'town', label: '風車轉移門廣場（安全區）', title: 'SAFE AREA · 第 59 層 丹納克主城', sub: '進入安全圈 — 無法進行戰鬥' };
@@ -636,12 +663,16 @@ export async function startDanacWorld(canvas) {
     p.vz += (desiredVz - p.vz) * blend;
 
     const prevX = p.x, prevZ = p.z;
-    p.x = THREE.MathUtils.clamp(p.x + p.vx * dt, -85, 130);
+    p.x = THREE.MathUtils.clamp(p.x + p.vx * dt, -99, 130);
     const nextZ = THREE.MathUtils.clamp(p.z + p.vz * dt, -116.5, 130);
     if (nextZ < -94 && Math.abs(p.x) > 17.2) {
       p.x = Math.sign(p.x) * 17.2;
     }
     p.z = nextZ;
+    if (p.x < -91) { // among the rocks: only the floor of the canyon's mouth
+      const at = locate(Math.min(p.x, MOUTH.x), p.z), w = halfWidth(at.s) - 0.8, z = THREE.MathUtils.clamp(p.z, MOUTH.z - w, MOUTH.z + w);
+      if (prevX < -91) p.z = z; else if (z !== p.z) p.x = -91;
+    }
 
     // Smooth circle-collider pushback (prevents clipping through fountain, windmills, houses & trees!)
     for (const c of colliders) {
@@ -696,6 +727,9 @@ export async function startDanacWorld(canvas) {
 
     playerRoot.position.set(p.x, p.y, p.z);
     playerRoot.rotation.y = p.yaw;
+    wantPassers(); nap.update(dt);
+    playerRoot.rotation.order = 'YXZ'; playerRoot.rotation.x = nap.asleep ? -Math.PI / 2 : 0;
+    if (nap.asleep) { playerRoot.position.set(BED.x, walkHeight(BED.x, BED.z) + 0.12, BED.z); playerRoot.rotation.y = BED.yaw; }
 
     const targetAnimSpeed = THREE.MathUtils.clamp(horizSpeed / 8.2, 0, 1);
     p.animSpeed += (targetAnimSpeed - p.animSpeed) * Math.min(1, dt * 12);
@@ -796,6 +830,7 @@ export async function startDanacWorld(canvas) {
     camera.position.lerp(new THREE.Vector3(camX, camY, camZ), Math.min(1, dt * 10));
     keepCameraOut();
     camera.lookAt(p.x, p.y + 1.45, p.z);
+    if (nap.asleep) { const y = walkHeight(ELM.x, ELM.z); camera.position.set(EYE.from[0], y + EYE.from[1], EYE.from[2]); camera.lookAt(EYE.to[0], y + EYE.to[1], EYE.to[2]); }
 
     updateSharedSky(dt);
     nearWeather?.update(dt);

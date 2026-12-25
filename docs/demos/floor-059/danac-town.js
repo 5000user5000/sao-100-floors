@@ -5,6 +5,7 @@
  * Warmstone Tavern, and Medieval Stonework Corbel-Arch Overlook.
  */
 
+import { WEST_GATE } from './danac-outside.js';
 import * as THREE from 'three';
 import {
   buildStreetLamp,
@@ -406,6 +407,12 @@ export function buildDanacTown(scene, mats, pbr, plan) {
     for (const s of [-1, 1]) { part(5.6, 12.8, 2.4, -0.4, 6.4, s * 5.6, matStone); part(6.2, 0.5, 3, -0.4, 13, s * 5.6, matColdsteel); }
     part(3.6, 3.4, 8.8, 0, 8.4, 0, matStone); part(0.4, 6.7, 8.8, -0.9, 3.35, 0, matWood); for (const y of [1.2, 3.4, 5.6]) part(0.14, 0.3, 8.8, -1.15, y, 0, matColdsteel);
     boxes.push({ x, z, rot: 0, w: 5.6, d: 14, top: 10 });
+  }
+  // The west gate stands open: outside begin the meadow of the Quiet Elm, the outpost and the canyon
+  {
+    const { x, z } = WEST_GATE, part = (w, h, d, dx, y, dz, m) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x + dx, y, z + dz); o.castShadow = o.receiveShadow = true; townGroup.add(o); };
+    for (const s of [-1, 1]) { part(5.6, 12.8, 2.4, 0, 6.4, s * 5.6, matStone); part(6.2, 0.5, 3, 0, 13, s * 5.6, matColdsteel); part(4.2, 5.8, 0.3, -3.6, 2.95, s * 4.5, matWood); for (const y of [1.2, 4.6]) part(4.2, 0.26, 0.4, -3.6, y, s * 4.5, matColdsteel); boxes.push({ x, z: z + s * 5.6, rot: 0, w: 5.6, d: 2.4, top: 10 }, { x: x - 3.6, z: z + s * 4.5, rot: 0, w: 4.2, d: 0.4, top: 6 }); }
+    part(3.6, 3.4, 8.8, 0, 8.4, 0, matStone);
   }
 
   scene.add(townGroup);

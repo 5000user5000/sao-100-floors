@@ -1,8 +1,10 @@
-// The Shear-Wind Canyon west of Danac: its course, the wind that is squeezed through it, the obsidian beetles and the shear-wing
+// The Shear-Wind Canyon west of the Quiet Elm, outside Danac: its course, the wind that is squeezed through it, the obsidian beetles and the shear-wing
 // hawks. No drawing here, nothing random. Metres and seconds, x east, z south, the town's coordinates (not map.yaml's scale).
 // Inwards one has the wind against one; outwards it helps, but then the hawks are after what one carries. There is no fight.
+import { MOUTH } from './danac-outside.js';
+
 export const CANYON = {
-  path: [[-96, 4], [-128, -8], [-160, 12], [-196, 0], [-228, 22], [-262, 32], [-294, 46]],
+  path: [[0, 0], [-32, -12], [-64, 8], [-100, -4], [-132, 18], [-166, 28], [-198, 42]].map(([x, z]) => [x + MOUTH.x, z + MOUTH.z]),
   push: 9.5, drag: 0.62, // m/s of a full gust; what is left of one's own pace in it
   gust: { calm: 4.6, warn: 1.4, blow: 4.4 }, base: 0.12, // strength between the gusts
   // s: metres along the course, side: 1 = left hand going in (south), −1 = right hand. Behind a rock there is no wind.

@@ -49,7 +49,7 @@ function dress(kit, places) {
   return mesh;
 }
 
-const AREA = { x0: -80, x1: 130, z0: -88, z1: 46 }, PLAZA = [[17, 6], [-15, 10], [-10, -15], [12, -17], [0, 40], [-72, 8]]; // where people linger besides the doors
+const AREA = { x0: -72, x1: 130, z0: -88, z1: 46 }, PLAZA = [[17, 6], [-15, 10], [-10, -15], [12, -17], [0, 40], [-66, 6]]; // where people linger besides the doors
 /** solid(x, z, pad): something stands there. height(x, z): the ground. */
 export function createDanacFolk({ scene, camera, solid, height, flags }) {
   const phone = matchMedia('(pointer: coarse)').matches;
