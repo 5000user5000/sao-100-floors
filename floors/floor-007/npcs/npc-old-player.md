@@ -2,27 +2,9 @@
 floor: 7
 npc_id: "npc_f007_old_player"
 name_zh: "不下注的老玩家"
-name_en: "The Old Player Who Never Bets"
-role: "賭場情報點／跨層方向情報"
-home_location: "賭場下注窗口旁"
+role: "下注窗口旁的情報點"
 ai_assisted: true
 human_curator: "@kttcat"
-persona:
-  traits: ["從不下注", "收耐心不收錢", "只給方向不給答案"]
-  goal: "讓有耐心的人自己走過去看"
-  bottom_line: "不給座標、不給名字、不給數值"
-  speech_style: "慢條斯理，先看板再看人"
-  knowledge_scope:
-    knows: ["賠率板公開情報的讀法", "賭場窗口旁的人流與傳聞", "一條跨層方向情報：城鎮外圍不用武器的人"]
-    does_not_know: ["目標人物名字與座標", "他層事件與呈現", "Boss 機制細節"]
-  daily_routine:
-    morning: "賭場開門前到窗口旁站定，看賠率板更新"
-    afternoon: "窗口旁閒聊，聽新手聊出來的方向"
-    evening: "夜場人潮中看人下注，自己不下場"
-    night: "賭場收場後離開，行蹤不交代"
-boundaries:
-  will_not: ["下注", "賣情報後半段", "透露名字與座標"]
-aliases: ["老玩家"]
 ---
 
 # 不下注的老玩家
@@ -68,3 +50,17 @@ aliases: ["老玩家"]
 
 - demo 對白接線（觸發計數存本層鍵或無狀態三段）另支處理，本文件為純設定文件。
 - 目標樓層呈現方式由該層層主決定，本層不代寫。
+
+```yaml
+persona:
+  speech_style: "像在閒聊，話只說一半，不報數字"
+  knowledge_scope:
+    knows:
+      - "賠率板是公開情報，值錢的是誰先看懂"
+      - "往下走，城鎮外圍有一個不用武器的人"
+    does_not_know:
+      - "目標人物的名字與座標"
+      - "他層的事件與呈現方式"
+  daily_routine:
+    evening: "站在下注窗口旁，看別人輸贏"
+```

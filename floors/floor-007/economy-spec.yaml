@@ -1,4 +1,4 @@
-# Floor 007 賭場經濟數值閉環（M2 方案 a 修訂草案，本地未推送）
+# Floor 007 賭場經濟數值閉環（M2 方案 a 修訂）
 # 修訂點：籌碼不可兌回 Col（刪 chip_redeem_fee_rate）；數字拆件對齊；目錄補抗火裝與確定收入。
 # 標示：canon_anchor = 正史錨點；provisional = 推論可調；unverified = 未查證
 floor: 7
