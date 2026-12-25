@@ -95,7 +95,7 @@ function makeWorld(extra = {}) {
   const probes = {};
   const scenes = {};
   const fails = new Set(); // 這些場景的 mount 會丟錯
-  const add = (id, { beforeUnmount = null, mountGate = null } = {}) => {
+  const add = (id, { beforeUnmount = null, mountGate = null, unmountGate = null } = {}) => {
     const s = { mounts: 0, unmounts: 0 };
     stats[id] = s;
     probes[id] = { services: null };
@@ -111,7 +111,7 @@ function makeWorld(extra = {}) {
           return {
             ...(beforeUnmount ? { beforeUnmount: (options) => beforeUnmount(svc, options) } : {}),
             focus() {},
-            async unmount() { s.unmounts += 1; return context.scope.close(); },
+            async unmount() { s.unmounts += 1; if (unmountGate) await unmountGate.pass(); return context.scope.close(); },
           };
         },
       }),
@@ -316,10 +316,10 @@ test('記錄目前的行為：寫入中，寫失敗，後面沒有請求：回 f
   assert.equal(w.controller.lastTravel.status, 'commit-failed');
 });
 
-test('記錄目前的行為：寫入中按「重新載入」，寫成功：後面三個請求在寫入放行之前就都回 false，正在寫的那一個回 true，沒有再掛載別處', OPTS, async () => {
+test('記錄目前的行為：寫入中按「重新載入」，寫成功：後面三個請求在寫入放行之前就都回 false，正在寫的那一個寫完之後也回 false（不進場），沒有再掛載別處', OPTS, async () => {
   const { w, results, beforeRelease } = await writingWorld({ fail: false, reload: true });
   assert.deepEqual(beforeRelease, [undefined, false, false, false], '放行之前，後面三個已經結束');
-  assert.deepEqual(results, [true, false, false, false]);
+  assert.deepEqual(results, [false, false, false, false]);
   assert.equal(w.env.reloads, 1);
   assert.deepEqual([w.stats.dock.mounts, w.stats.harbor.mounts, w.stats.pier.mounts], [0, 0, 0]);
   assert.equal(sceneInDoc(w.backend.doc), 'arena', '寫成功，存檔裡是 arena');
@@ -333,6 +333,59 @@ test('記錄目前的行為：寫入中按「重新載入」，寫失敗：四�
   assert.equal(w.env.reloads, 1);
   assert.deepEqual([w.stats.dock.mounts, w.stats.harbor.mounts, w.stats.pier.mounts], [0, 0, 0]);
   assert.equal(sceneInDoc(w.backend.doc), 'town', '寫失敗，存檔裡還是 town');
+});
+
+test('寫入中按「重新載入」，寫成功：這一頁已經在離開，寫完的場景不進場，直接收掉，那一趟回 false', OPTS, async () => {
+  const { w, results } = await writingWorld({ fail: false, reload: true });
+  assert.equal(results[0], false, '正在寫的那一趟回 false');
+  assert.equal(w.controller.current, null, '沒有目前場景');
+  assert.equal(w.where(), null);
+  assert.deepEqual([w.stats.arena.mounts, w.stats.arena.unmounts], [1, 1], '掛載過的場景收掉一次');
+  assert.equal(sceneInDoc(w.backend.doc), 'arena', '已經開始的寫入照常寫完');
+  assert.equal(w.env.urls.at(-1), '80/arena', '網址照樣跟上寫好的安全點');
+  assert.equal(w.env.urls.includes('80/pier'), false);
+  assert.notEqual(w.input.owner, 'scene', '操作權不交給它');
+  assert.deepEqual(w.controller.lastTravel, { to: '80/pier', status: 'leaving' });
+});
+
+test('寫入中按「重新載入」，寫成功：收掉的場景手上的存檔請求回 revoked，一再要求換層也沒有新的掛載', OPTS, async () => {
+  const { w } = await writingWorld({ fail: false, reload: true });
+  const late = await w.probes.arena.services.save.request('flag.set', { name: 'late', value: true });
+  assert.deepEqual([late.ok, late.status], [false, 'revoked']);
+  assert.equal(flagIn(w.backend.doc, 'late'), undefined, '沒有寫進存檔');
+  assert.equal(await w.controller.travel(80, 'dock'), false);
+  assert.equal(w.stats.dock.mounts, 0);
+  assert.equal(w.controller.current, null);
+});
+
+test('寫入失敗、那一次掛載還在卸載時又來一個請求：新的請求等它收完才往下，過場畫面在卸載完成之後才蓋', OPTS, async () => {
+  const unmounting = gate();
+  const w = makeWorld();
+  w.add('town');
+  w.add('arena', { unmountGate: unmounting });
+  w.add('pier');
+  const events = [];
+  const splash = w.ui.splash.bind(w.ui);
+  w.ui.splash = (text) => { events.push('splash'); splash(text); };
+  await w.controller.travel(80, 'town');
+  const commit = gate();
+  w.backend.beforeWrite = async (next) => { if (sceneInDoc(next) === 'arena') { await commit.pass(); throw new Error('寫入失敗'); } };
+  const writing = w.controller.travel(80, 'arena');
+  await commit.entered;
+  commit.open();
+  await unmounting.entered; // 寫入失敗了，那一次掛載正在卸載，還沒收完
+  await flush();
+  events.length = 0;
+  const next = w.controller.travel(80, 'pier');
+  await flush();
+  await flush();
+  assert.deepEqual(events, [], '卸載還沒完成，新的請求還在等，沒有蓋過場畫面');
+  assert.equal(w.stats.pier.mounts, 0);
+  unmounting.open();
+  assert.equal(await writing, false);
+  assert.equal(await next, true);
+  assert.deepEqual(events, ['splash'], '卸載完成之後才蓋過場畫面');
+  assert.equal(w.where(), '80/pier');
 });
 
 test('寫入之前：連續來三個請求，前兩個以被取代結束回 false（它們的場景可能已經掛載過，會被卸載），只有最後一個繼續往下做', OPTS, async () => {
