@@ -355,6 +355,7 @@ export function buildDanacTown(scene, mats, pbr) {
     const fMat = new THREE.PointsMaterial({
       color: 0xdff6ff, size: 0.22, transparent: true, opacity: 0.85, depthWrite: false
     });
+    fMat.userData.daylit = true;
     const fountainSpray = new THREE.Points(fGeo, fMat);
     townGroup.add(fountainSpray);
     townGroup.userData.fountain = { fPos, fMeta, fGeo, water };
@@ -664,6 +665,7 @@ export function buildDanacTown(scene, mats, pbr) {
       new THREE.MeshBasicMaterial({ color: 0xcbdbe8, transparent: true, opacity: 0.48, depthWrite: false })
     );
     cloudSea.rotation.x = -Math.PI / 2;
+    cloudSea.material.userData.daylit = true; // unlit: danac-world.js dims it at night
     cloudSea.position.set(0, -18, -175);
     og.add(cloudSea);
 

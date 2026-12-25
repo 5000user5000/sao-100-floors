@@ -16,6 +16,7 @@ import { buildDanacTown } from './danac-town.js';
 import { buildDanacNature } from './danac-nature.js';
 import { createDanacQuestSystem } from './danac-quests.js';
 import { loadResident } from './danac-npcs.js';
+import { createDanacSky } from './danac-sky.js';
 
 const PBR_BASE = '../floor-001/textures/pbr/';
 const MODEL_BASE = '../floor-001/models/';
@@ -175,7 +176,7 @@ export async function startDanacWorld(canvas) {
   sunLight.shadow.bias = -0.0005;
   scene.add(sunLight);
 
-  // Sky Dome
+  // Simple gradient sky: shown until the shared sky is ready, and kept if that fails
   const skyMat = new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,
@@ -202,7 +203,8 @@ export async function startDanacWorld(canvas) {
       }
     `
   });
-  scene.add(new THREE.Mesh(new THREE.SphereGeometry(480, 32, 20), skyMat));
+  const plainSky = new THREE.Mesh(new THREE.SphereGeometry(480, 32, 20), skyMat);
+  scene.add(plainSky);
 
   // Shared PBR Materials
   const windTimeUniform = { value: 0 };
@@ -264,14 +266,16 @@ export async function startDanacWorld(canvas) {
   }
 
   // Overhead Floor 60 Colossal Steel Underside & Artificial Light Disc
+  const ceilGroup = new THREE.Group();
+  let slab, lightDisc;
   {
-    const ceilGroup = new THREE.Group();
     ceilGroup.position.y = 148;
     const underside = new THREE.Mesh(
       new THREE.CylinderGeometry(245, 225, 8, 32),
       new THREE.MeshStandardMaterial({ color: 0x334152, roughness: 0.68, metalness: 0.72 })
     );
     ceilGroup.add(underside);
+    slab = underside;
     for (let i = 0; i < 8; i++) {
       const rib = new THREE.Mesh(new THREE.BoxGeometry(450, 6, 5), pbr.matColdsteel);
       rib.position.y = -6;
@@ -285,6 +289,7 @@ export async function startDanacWorld(canvas) {
     lightRing.rotation.x = Math.PI / 2;
     lightRing.position.y = -8;
     ceilGroup.add(lightRing);
+    lightDisc = lightRing.material;
     scene.add(ceilGroup);
   }
 
@@ -511,9 +516,41 @@ export async function startDanacWorld(canvas) {
     });
   });
 
+  // The tower's shared sky takes over from the gradient once it has loaded
+  let sharedSky = null, mood = 'spring';
+  const discColor = lightDisc.color.clone(), dimmed = [];
+  scene.traverse((o) => { if (o.material?.userData?.daylit) dimmed.push([o.material, o.material.color.clone()]); });
+  createDanacSky({ renderer, scene, camera, sun: sunLight, hemi: hemiLight, look: mood, quality: new URLSearchParams(location.search).get('sky') || 'auto' })
+    .then((s) => {
+      s.setLook(mood);
+      sharedSky = s;
+      plainSky.visible = false;
+      scene.background = null;
+      // Floor 60 as environment.yaml has it: 310 m up, and its girders bare, so that the dome shows between them
+      slab.visible = false;
+      ceilGroup.position.y = 310;
+      ceilGroup.scale.setScalar(310 / 148);
+    })
+    .catch((error) => console.warn('共用天空未載入，沿用本層的簡易天空', error));
+
+  function updateSharedSky(dt) {
+    if (!sharedSky) return;
+    const day = sharedSky.update(dt), u = nature.grassUniforms;
+    u.uFogColor.value.copy(scene.fog.color);
+    u.uFogDensity.value = scene.fog.density;
+    u.uSunDir.value.copy(sharedSky.sky.lighting.keyDir);
+    u.uDay.value = day;
+    lightDisc.color.copy(discColor).multiplyScalar(0.25 + 0.75 * day);
+    for (const [material, color] of dimmed) material.color.copy(color).multiplyScalar(day);
+  }
+
   function applyMood(key) {
-    const m = MOODS[key];
-    if (!m) return;
+    mood = key;
+    if (sharedSky) sharedSky.setLook(key);
+    const m = MOODS[key] || MOODS.spring; // 'live' has no colours of its own
+    currentWindSpeed = m.windBase;
+    nature.grassUniforms.uSssColor.value.setHex(m.sssColor);
+    if (sharedSky) return;
     skyMat.uniforms.topColor.value.setHex(m.skyTop);
     skyMat.uniforms.bottomColor.value.setHex(m.skyHorizon);
     scene.fog.color.setHex(m.fog);
@@ -525,10 +562,8 @@ export async function startDanacWorld(canvas) {
     hemiLight.groundColor.setHex(m.hemiGround);
     hemiLight.intensity = m.hemiIntensity;
     renderer.toneMappingExposure = m.exposure;
-    currentWindSpeed = m.windBase;
     nature.grassUniforms.uFogColor.value.setHex(m.fog);
     nature.grassUniforms.uFogDensity.value = m.fogDensity;
-    nature.grassUniforms.uSssColor.value.setHex(m.sssColor);
     nature.grassUniforms.uSunDir.value.set(...m.sunPos).normalize();
   }
   document.querySelectorAll('#weather-btns button').forEach((btn) => {
@@ -538,6 +573,25 @@ export async function startDanacWorld(canvas) {
       applyMood(btn.dataset.mood);
     });
   });
+
+  // Less flicker: the shared sky follows <body class="still"> (and the system setting) by itself
+  const stillBtn = document.getElementById('btn-still');
+  if (stillBtn) {
+    const KEY = 'sao-f059-still';
+    const show = (on) => {
+      document.body.classList.toggle('still', on);
+      stillBtn.classList.toggle('active', on);
+      stillBtn.setAttribute('aria-pressed', on);
+    };
+    let still = false;
+    try { still = localStorage.getItem(KEY) === '1'; } catch {}
+    show(still);
+    stillBtn.addEventListener('click', () => {
+      still = !still;
+      show(still);
+      try { localStorage.setItem(KEY, still ? '1' : '0'); } catch {}
+    });
+  }
 
   window.addEventListener('resize', () => {
     camera.aspect = window.innerWidth / window.innerHeight;
@@ -733,6 +787,7 @@ export async function startDanacWorld(canvas) {
     camera.position.lerp(new THREE.Vector3(camX, camY, camZ), Math.min(1, dt * 10));
     camera.lookAt(p.x, p.y + 1.45, p.z);
 
+    updateSharedSky(dt);
     renderer.render(scene, camera);
   }
   animate();

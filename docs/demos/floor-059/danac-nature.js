@@ -83,7 +83,8 @@ export function buildDanacNature(scene, mats, pbr, terrainHeight, initialMood) {
     uSunDir: { value: new THREE.Vector3(...initialMood.sunPos).normalize() },
     uFogColor: { value: new THREE.Color(initialMood.fog) },
     uFogDensity: { value: initialMood.fogDensity },
-    uSssColor: { value: new THREE.Color(0x9be868) }
+    uSssColor: { value: new THREE.Color(0x9be868) },
+    uDay: { value: 1 } // the grass is not lit by the scene: 1 = daylight, near 0 = night
   };
 
   const grassMat = new THREE.ShaderMaterial({
@@ -143,6 +144,7 @@ export function buildDanacNature(scene, mats, pbr, terrainHeight, initialMood) {
       uniform vec3 uFogColor;
       uniform float uFogDensity;
       uniform vec3 uSssColor;
+      uniform float uDay;
       varying float vHeight;
       varying float vWave;
       varying float vTint;
@@ -163,6 +165,8 @@ export function buildDanacNature(scene, mats, pbr, terrainHeight, initialMood) {
         vec3 V = normalize(cameraPosition - vWorldPos);
         float backLight = pow(max(dot(-V, normalize(uSunDir)), 0.0), 3.0);
         col += uSssColor * backLight * vHeight * 0.44;
+
+        col *= uDay;
 
         float fogFactor = 1.0 - exp(-pow(vDist * uFogDensity, 2.0));
         col = mix(col, uFogColor, clamp(fogFactor * 0.82, 0.0, 0.82));
@@ -238,6 +242,7 @@ export function buildDanacNature(scene, mats, pbr, terrainHeight, initialMood) {
     const m = new THREE.PointsMaterial({
       map: tex, size, vertexColors: true, transparent: true, alphaTest: 0.42, opacity: 0.96
     });
+    m.userData.daylit = true; // unlit: danac-world.js dims it at night
     scene.add(new THREE.Points(g, m));
   }
 
@@ -433,6 +438,7 @@ export function buildDanacNature(scene, mats, pbr, terrainHeight, initialMood) {
   pGeo.setAttribute('position', new THREE.BufferAttribute(pArr, 3));
   // Drifting April Dandelion Fluff (蒲公英白色絨毛隨 WSW 春風飄散)
   const pMat = new THREE.PointsMaterial({ color: 0xfafbf5, size: 0.30, transparent: true, opacity: 0.78 });
+  pMat.userData.daylit = true;
   const windParticles = new THREE.Points(pGeo, pMat);
   scene.add(windParticles);
 
