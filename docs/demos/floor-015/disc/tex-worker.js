@@ -1,11 +1,10 @@
-// 紋理工作執行緒：下載 WebP、產生 mipmap，並即時壓成 BC3（顏色＋粗糙度）與 BC5（法線）。
+// 紋理工作執行緒：解碼 WebP、產生 mipmap，並即時壓成 BC3（顏色＋粗糙度）與 BC5（法線）。
 // 1024² 的一層從 10.7 MB 降到 2.7 MB 顯示記憶體；不支援 S3TC 的裝置改回傳未壓縮 RGBA。
 // ai_assisted: true
 const cache = new Map();
 function ctxFor(n) { let c = cache.get(n); if (!c) { const v = new OffscreenCanvas(n, n); c = v.getContext('2d', { willReadFrequently: true }); cache.set(n, c); } return c; }
-async function pixels(url, n) {
-  const res = await fetch(url); if (!res.ok) throw new Error(`${res.status} ${url}`);
-  const bmp = await createImageBitmap(await res.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+async function pixels(bytes, n) {
+  const bmp = await createImageBitmap(new Blob([bytes]), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
   const c = ctxFor(n); c.globalCompositeOperation = 'copy'; c.imageSmoothingQuality = 'high'; c.drawImage(bmp, 0, 0, n, n); bmp.close(); return c.getImageData(0, 0, n, n).data;
 }
 function half(src, n) {

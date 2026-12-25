@@ -7,6 +7,7 @@ import { FIELD_GLSL } from './terrain.js';
 import { KIT_INDEX as K } from './kit-layers.js';
 import { applyAir } from './air.js';
 import { sight } from '../sight.js';
+import { readBitmap } from './files.js';
 export const TREE_CELL = 8, NEAR = 118;
 const LEAF_GLSL = /* glsl */`uniform sampler2D uLf0, uLf1; vec4 leafTex(vec2 uv, float cell) { float c = mod(cell, 8.0); vec2 q = (vec2(mod(c, 4.0), floor(c / 4.0)) + clamp(uv, 0.004, 0.996)) / vec2(4.0, 2.0); vec4 a = cell < 7.5 ? texture(uLf0, q) : texture(uLf1, q); vec2 d = fwidth(uv) * 512.0; a.a *= 1.0 + 0.28 * max(0.0, log2(max(d.x, d.y))); return a; }
 `;
@@ -136,4 +137,4 @@ export class DiscFlora {
   }
   setQuality(k) { this.density = k; for (const m of this.rings) m.geometry.instanceCount = Math.floor(m.userData.full * Math.min(1, k)); }
 }
-export async function loadLeaves(base, renderer) { const L = new THREE.ImageBitmapLoader().setOptions({ premultiplyAlpha: 'none', colorSpaceConversion: 'none', imageOrientation: 'none' }); return Promise.all([0, 1].map(async (i) => { const t = new THREE.Texture(await L.loadAsync(new URL(`leaf${i}.webp`, base).href)); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); t.needsUpdate = true; return t; })); }
+export async function loadLeaves(base, renderer) { const O = { premultiplyAlpha: 'none', colorSpaceConversion: 'none', imageOrientation: 'none' }; return Promise.all([0, 1].map(async (i) => { const t = new THREE.Texture(await readBitmap(new URL(`leaf${i}.webp`, base), O)); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); t.needsUpdate = true; return t; })); }

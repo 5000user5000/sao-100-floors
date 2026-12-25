@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { sendLayer } from './disc/tex-array.js';
 
 /**
  * Ground and prop materials of the core disc: turf, earth, cobbles, flagstones, heath, bark, timber and rubble in one
@@ -54,8 +55,8 @@ function flatArray(pixel, colorSpace) {
 }
 
 /**
- * Decodes and block-compresses all layers in the outer disc's texture worker. Every job is queued at once, so the work
- * goes on while the main thread is busy building the world and compiling shaders.
+ * Decodes and block-compresses all layers in the outer disc's texture worker. Jobs are queued as their files arrive, so
+ * decoding goes on while the main thread is busy building the world and compiling shaders.
  */
 async function loadLayers(renderer, base) {
   const ext = renderer.extensions, n = LAYERS.length;
@@ -83,9 +84,7 @@ async function loadLayers(renderer, base) {
           if (--left === 0) resolve();
         };
       });
-      LAYERS.forEach((name, id) => workers[id % count].postMessage({
-        id, size, bc, a: new URL(`${name}_a.webp`, base).href, n: new URL(`${name}_n.webp`, base).href
-      }));
+      LAYERS.forEach((name, id) => sendLayer(workers[id % count], { id, size, bc }, base, name).catch(reject));
     });
   } finally {
     workers.forEach((w) => w.terminate());

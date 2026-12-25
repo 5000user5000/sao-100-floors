@@ -8,7 +8,7 @@ import { PLACE_TEXT, SCENE_PLACES } from './disc/places.js';
 import { createFloor15Puzzle, createFloor15QuestLog } from './floor-systems.js';
 import { createDefaultState, QUEST_CATALOG, ITEMS } from './world-data.js';
 const json = (f) => JSON.parse(readFileSync(new URL(f, import.meta.url), 'utf8'));
-const meta = json('./disc/data/meta.json'), place = json('./disc/data/place.json'), packs = json('./models/disc/packs.json');
+const meta = json('./disc/data/meta.json'), place = json('./disc/data/place.json'), packs = json('./models/disc/packs.json'), external = json('./asset-manifest.json').files;
 const ids = new Set([...Object.keys(meta.sites), ...Object.keys(SCENE_PLACES)]);
 
 test('all 53 named places have a description, a named resident and two lines of small talk', () => {
@@ -61,9 +61,11 @@ test('default state and journal carry the outer quests; the shared log pays each
 
 test('disc models and textures respect the per-file limits', () => {
   const walk = (d) => readdirSync(new URL(d, import.meta.url), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(`${d}${e.name}/`) : [`${d}${e.name}`]));
-  for (const f of walk('./models/disc/')) if (f.endsWith('.glb')) assert.ok(statSync(new URL(f, import.meta.url)).size <= 3e6, f);
-  for (const f of walk('./textures/')) assert.ok(statSync(new URL(f, import.meta.url)).size <= 500 * 1024, f);
-  for (const f of [...packs.props, ...Object.values(packs.scenes).flatMap((s) => s.files)]) assert.ok(statSync(new URL(`./models/disc/${f}`, import.meta.url)).size > 0, f);
+  // 外置的檔案不一定在磁碟上，大小以清單為準；磁碟上的檔案另外量
+  const sizes = Object.entries(external).map(([f, { bytes }]) => [`./${f}`, bytes]);
+  for (const d of ['./models/disc/', './textures/']) for (const f of walk(d)) sizes.push([f, statSync(new URL(f, import.meta.url)).size]);
+  for (const [f, size] of sizes) if (f.endsWith('.glb')) assert.ok(size <= 3e6, f); else if (f.startsWith('./textures/')) assert.ok(size <= 500 * 1024, f);
+  for (const f of [...packs.props, ...Object.values(packs.scenes).flatMap((s) => s.files)]) assert.ok(external[`models/disc/${f}`]?.bytes > 0, f);
 });
 
 test('fitted colliders are well formed and never close an arrival point', () => {
