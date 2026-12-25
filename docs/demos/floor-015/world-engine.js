@@ -257,6 +257,9 @@ class ZeroGcVfxParticlePool {
 /** Tower-clock hour of the clear-day mood: the sun stands in the south-east and lights the west cliff. */
 const CLEAR_DAY_HOUR = 10.2;
 
+/** Named places of the central gorge (the outer ring keeps its own list) */
+const CORE_PLACES = Object.values(LANDMARKS).filter((l) => !l.disc);
+
 export class Floor015WorldEngine {
   constructor({ canvas, callbacks }) {
     this.canvas = canvas;
@@ -4511,13 +4514,18 @@ export class Floor015WorldEngine {
     surf.effFriction = effFriction;
     this.currentSurface = surf;
 
+    // Several core places share one map zone, so each is noted when the hero really walks up to it
+    const seen = this.state.visitedSites || (this.state.visitedSites = {});
+    for (const l of CORE_PLACES) {
+      if (!seen[l.id] && Math.hypot(l.x - this.playerPos.x, l.z - this.playerPos.z) < 25) seen[l.id] = true;
+    }
+
     // Zone Banner on Zone Change + S13 Exploration Visit/Walk Recording
     if (surf.zone !== this.lastZoneId) {
       this.exploration?.walkRoute?.(this.lastZoneId, surf.zone);
       this.exploration?.visitLocal?.(surf.zone);
       if (typeof surf.zone === 'string' && surf.zone.startsWith('disc_')) {
-        this.state.visitedSites = this.state.visitedSites || {};
-        this.state.visitedSites[surf.zone.slice(5)] = true;
+        seen[surf.zone.slice(5)] = true;
       }
       this.lastZoneId = surf.zone;
       const zLabel = trFrozen(surf.zoneZh);

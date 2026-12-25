@@ -116,7 +116,7 @@ export function recordEasterEgg(state, flag) {
   if (newlyFound) state.world_flags[flag] = true;
   const count = EGG_FLAGS.filter((f) => !!state.world_flags[f]).length;
   let titleAwarded = false;
-  if (count >= EASTER_EGGS.length && state.title !== EGG_TITLE_ZH) {
+  if (newlyFound && count >= EASTER_EGGS.length) { // only on the twelfth find, so a title chosen later is kept
     state.title = EGG_TITLE_ZH;
     titleAwarded = true;
   }
@@ -258,6 +258,15 @@ export function eggFloor8AirAction(state, memory, lang = 'zh') {
         : '「成交！正宗第八層的空氣一瓶，承惠 1 Col！（你拔開軟木塞聞了一下——這明明就是布萊恩港的鹹海風。）」'
     };
   }
+  if (bought > 1) {
+    // Refunded once already: no more coins either way, or repeated clicks would mint Col
+    return {
+      triggered: false,
+      text: en
+        ? '“No more bottles, friend. Breathe in—that one’s on the house.”'
+        : '「不賣啦、不賣啦，深呼吸一口就有，算我請你的。」'
+    };
+  }
   // 2nd time: vendor feels guilty and refunds 1 Col!
   state.col = (state.col || 0) + 1;
   memory.airBought = bought + 1;
@@ -276,8 +285,8 @@ export function eggFullHpCookLine(lang = 'zh') {
     triggered: true,
     flag: 'flag_f015_egg_full_hp_cook',
     text: lang === 'en'
-      ? '“Full health already and still lining up at my soup pot? Go swing a sword or haul a crate first, then come back hungry!”'
-      : '「血條滿成這樣還跑來排我的湯鍋？先去砍兩隻螃蟹或扛趟貨，餓了再回來找我！」'
+      ? '“Not a scratch on you and still lining up at my soup pot? Go swing a sword or haul a crate first, then come back hungry!”'
+      : '「氣色紅潤成這樣還跑來排我的湯鍋？先去砍兩隻螃蟹或扛趟貨，餓了再回來找我！」'
   };
 }
 

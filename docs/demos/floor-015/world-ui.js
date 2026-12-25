@@ -26,7 +26,7 @@ import { personaForTownCrowd, EAST_VILLAGERS } from './npc-persona.js';
 import { pickTalkLine, pickShopChatter } from './disc/talk.js';
 import {
   guardTideReport, nearestUnvisitedDirection, elderLocalRumor,
-  pickKidRiddle, workStatusReply, buyerStallOpinion
+  pickKidRiddle, riddleOptions, workStatusReply, buyerStallOpinion
 } from './disc/interactions.js';
 import {
   EASTER_EGGS, EGG_TITLE_ZH, EGG_TITLE_EN, recordEasterEgg, countEasterEggs,
@@ -1048,19 +1048,17 @@ function renderJournal() {
   const lsForgeLv = engine.lifeSkills?.proficiency?.level?.('forge') ?? 1;
 
   const eggs = countEasterEggs(st);
-  const eggsHtml = eggs.list.map((e) => (
-    e.found
-      ? `<div class="f15-card"><div class="f15-card-head"><div><span class="f15-badge done">${en ? 'Heard' : '已聽過'}</span></div><small>${esc(e.flag)}</small></div><h3>${esc(en ? e.titleEn : e.titleZh)}</h3></div>`
-      : `<div class="f15-card"><div class="f15-card-head"><div><span class="f15-badge">${en ? 'Unheard' : '未聽過'}</span></div></div><p>${esc(en ? e.hintEn : e.hintZh)}</p></div>`
-  )).join('');
+  const eggsHtml = `<div class="f15-card"><ul class="f15-obj">${eggs.list.map((e) => (e.found
+    ? `<li><b>${esc(en ? e.titleEn : e.titleZh)}</b></li>`
+    : `<li>${esc(en ? `Unheard: ${e.hintEn}` : `未聽過：${e.hintZh}`)}</li>`)).join('')}</ul></div>`;
 
   return `${caption(en ? 'SHARED QUEST LOG (S15 · ONE-TIME REWARD PROTECTION)' : '共用任務日誌同步（S15 · 跨分頁安全防重複領獎）')}
     ${qlSummary}
     ${caption(en ? `LIFE SKILLS (S17) · Gathering Lv.${lsGatherLv} / Brewing Lv.${lsBrewLv} / Smithing Lv.${lsForgeLv}` : `生活技能熟練度（S17）· 採集 Lv.${lsGatherLv} / 調製 Lv.${lsBrewLv} / 鍛造 Lv.${lsForgeLv}`)}
-    ${caption(en ? `ODDITIES HEARD ${eggs.found}/${eggs.total}` : `聽過的怪事 ${eggs.found}／${eggs.total}`)}
-    ${eggsHtml}
     ${caption(en ? `FLOOR 15 QUESTS (${Object.keys(QUEST_CATALOG).length} CORE, COMMUNITY & OUTER SCRIPTS)` : `第 15 層 ${Object.keys(QUEST_CATALOG).length} 條核心、共創與外環探索劇本`)}
     ${questHtml}
+    ${caption(en ? `ODDITIES HEARD ${eggs.found}/${eggs.total}` : `聽過的怪事 ${eggs.found}／${eggs.total}`)}
+    ${eggsHtml}
     ${caption(devMode ? (en ? 'WORLD FLAGS (DEV MODE · TAB ONLY)' : 'WORLD FLAGS（開發模式 · 僅分頁暫存 / Tab only）') : (en ? 'WORLD FLAGS (SHARED AINCRAD SAVE)' : 'WORLD FLAGS（已存入艾恩葛朗特共用存檔）'))}
     <div class="f15-chip-grid">${flagsHtml}</div>
     ${caption(en ? 'MORE' : '延伸查閱')}
@@ -1313,6 +1311,16 @@ const SHOP_ITEM_LABELS = {
   osprey_tendon: '高韌腱索',
   sluice_gear_core: '青銅齒輪軸芯',
   fjord_fish: '峽灣鮮魚'
+};
+const SHOP_FAIL = {
+  not_enough_col: ['柯爾不夠', 'not enough Col'],
+  out_of_stock: ['今天賣完了', 'sold out today'],
+  not_enough_items: ['身上沒有這件貨', 'you carry none'],
+  budget_exhausted: ['攤商今天的收購金用完了', 'the vendor is out of coin today'],
+  subsidy_exhausted: ['攤商今天的收購金用完了', 'the vendor is out of coin today'],
+  bag_full: ['背包滿了', 'your bag is full'],
+  key_item: ['重要物品不能賣', 'key items cannot be sold'],
+  no_price: ['這裡不收這件貨', 'not bought here']
 };
 function _newTxId() {
   return (globalThis.crypto?.randomUUID?.() || `tx-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`);
@@ -1595,18 +1603,13 @@ function renderNpc() {
         en ? 'Ask directions (nearest unvisited place)' : '向他問路（最近還沒去過的地點）',
         en ? 'Compass bearing & distance using your exploration log' : '依實際探索進度報出方向與距離',
         () => {
-          const lmList = Object.values(LANDMARKS).filter((l) => !l.disc).map((l) => ({
+          const lmList = Object.values(LANDMARKS).filter((l) => !l.disc && !/^(隱藏|Hidden)/.test(l.name)).map((l) => ({
             id: l.id, name: en ? (LANDMARK_EN[l.id]?.name || l.name) : l.name, x: l.x, z: l.z
           }));
           const plList = [...(engine.disc?.places?.values() || [])].map((p) => ({
             id: p.id, name: en ? (OUTER_PLACE_NAMES_EN[p.id] || p.name) : p.name, x: p.x, z: p.z
           }));
-          const isVisited = (pid) => {
-            if (LANDMARKS[pid] && !LANDMARKS[pid].disc) {
-              return engine.exploration?.levelForLocal?.(pid) === 'visited';
-            }
-            return Boolean(engine.state?.visitedSites?.[pid]);
-          };
+          const isVisited = (pid) => Boolean(engine.state?.visitedSites?.[pid]);
           npcQuoteOverride = nearestUnvisitedDirection({
             playerPos: engine.playerPos,
             landmarks: lmList,
@@ -1629,7 +1632,7 @@ function renderNpc() {
     } else if (roleKey === 'kid') {
       if (activeRiddle && activeRiddle.npcId === activeNpcId) {
         const r = activeRiddle.riddle;
-        for (const opt of r.opts) {
+        for (const opt of riddleOptions(r, idx)) {
           addAct(
             en ? `Answer: ${opt.en}` : `回答：${opt.zh}`,
             en ? 'Guess the riddle (just for fun)' : '猜猜看（純粹好玩，不給獎勵）',
@@ -3035,9 +3038,12 @@ function useAction(action) {
     } else {
       const r = res?.reason || 'unknown';
       const kind = r === 'not_enough_col' ? 'broke' : (r === 'out_of_stock' ? 'sold_out' : 'no_buy');
-      const chatter = pickShopChatter(shopId, kind, shopChatterTurn++, lang === 'en' ? 'en' : 'zh');
+      // The three no_buy lines answer: nothing to hand over / not my trade / out of coin today
+      const turn = kind !== 'no_buy' ? shopChatterTurn++ : r === 'not_enough_items' ? 0 : r === 'budget_exhausted' || r === 'subsidy_exhausted' ? 2 : 1;
+      const chatter = pickShopChatter(shopId, kind, turn, lang === 'en' ? 'en' : 'zh');
       npcQuoteOverride = lang === 'en' ? `“${chatter}”` : `「${chatter}」`;
-      addToast(say(`⚠ 交易無法完成（${r}）`, `⚠ Transaction failed (${r})`), 'warn');
+      const why = SHOP_FAIL[r] || ['現在沒辦法成交', 'no deal right now'];
+      addToast(say(`⚠ 交易沒有成立：${why[0]}`, `⚠ No trade: ${why[1]}`), 'warn');
     }
     if (sheet.open) show(page, true);
   } else if (type === 'npcact') {

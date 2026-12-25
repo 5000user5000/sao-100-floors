@@ -14,7 +14,7 @@ import {
 } from './disc/talk-en.js';
 import { FOLK, DISC_FLAGS } from './disc/story.js';
 import {
-  KID_RIDDLES, guardTideReport, nearestUnvisitedDirection, workStatusReply, buyerStallOpinion
+  KID_RIDDLES, riddleOptions, guardTideReport, nearestUnvisitedDirection, workStatusReply, buyerStallOpinion
 } from './disc/interactions.js';
 import {
   EASTER_EGGS, EGG_FLAGS, EGG_TITLE_ZH, recordEasterEgg, countEasterEggs,
@@ -212,4 +212,39 @@ test('all 12 easter eggs trigger cleanly, flags record once, and 12/12 awards ti
   assert.equal(st.exp, 500, 'Easter eggs must grant zero EXP');
   assert.deepEqual(st.items, {}, 'Easter eggs must grant zero items');
   assert.deepEqual(st.materials, {}, 'Easter eggs must grant zero materials');
+});
+
+test('riddle answers are not always in the same place, and every option is still offered', () => {
+  const spots = KID_RIDDLES.map((r) => riddleOptions(r, 0).findIndex((o) => o.ok));
+  assert.deepEqual([...new Set(spots)].sort(), [0, 1, 2]);
+  for (const r of KID_RIDDLES) for (const idx of [0, 1, 7]) assert.deepEqual(new Set(riddleOptions(r, idx)), new Set(r.opts));
+});
+
+test('the bottled-air joke can never earn Col, however often it is pressed', () => {
+  const st = { col: 50 }, mem = {};
+  for (let i = 0; i < 12; i++) eggFloor8AirAction(st, mem, i % 2 ? 'en' : 'zh');
+  assert.equal(st.col, 50);
+});
+
+test('guards count high tide down to 11:00, when the engine starts the ebb', () => {
+  const say = guardTideReport({ waterY: 18, tideHours: 9.5, tidePhase: { id: 'high_tide', zh: '滿潮封谷' } });
+  assert.match(say, /90 分鐘才會開始退潮/);
+});
+
+test('the collector title is given once and does not replace a title chosen later', () => {
+  const st = { world_flags: {} };
+  const last = EGG_FLAGS.map((f) => recordEasterEgg(st, f)).at(-1);
+  assert.equal(last.titleAwarded, true);
+  st.title = '別的稱號';
+  assert.equal(recordEasterEgg(st, EGG_FLAGS[0]).titleAwarded, false);
+  assert.equal(st.title, '別的稱號');
+});
+
+test('vendors never name goods the hero did not trade, and townsfolk do not talk like game menus', () => {
+  const goods = { stall_fish: /魚排|餌筐|鮮魚|漁獲|fillet|bait|catch|fish/i, stall_rope: /縛鞋|釘子|肌腱|皮料|boots|cleat|sole|tendon|hide/i, stall_raid: /齒輪|gear core/i };
+  for (const [stall, re] of Object.entries(goods)) for (const kind of ['buy', 'sell']) for (const table of [SHOP_CHATTER, SHOP_CHATTER_EN]) {
+    for (const line of table[stall][kind]) assert.ok(!re.test(line), `${stall}.${kind}: ${line}`);
+  }
+  const all = JSON.stringify([ROLE_LINES, PLACE_LINES, SITUATIONAL_LINES, ROLE_LINES_EN, PLACE_LINES_EN, SITUATIONAL_LINES_EN]);
+  assert.ok(!/Boss|血條/.test(all));
 });

@@ -74,7 +74,7 @@ export function guardTideReport({
       ? 'All three bells have sounded—the surge is flooding the gorge right now.'
       : '三響鐘都已經敲完，怒潮正在往峽谷裡灌。';
   } else if (phaseId === 'high_tide') {
-    const minsToEbb = Math.max(1, Math.round((9.0 - tideHours) * 60));
+    const minsToEbb = Math.max(1, Math.round((11.0 - tideHours) * 60));
     bellLine = en
       ? `Tide is at peak; water begins ebbing in roughly ${minsToEbb} min.`
       : `目前滿潮封谷，大約還得等 ${minsToEbb} 分鐘才會開始退潮。`;
@@ -156,7 +156,7 @@ export function nearestUnvisitedDirection({
   const distTxt = formatDistance(best.dist, lang);
   return en
     ? `“Haven’t been to ${best.name} yet? Head ${dir} for about ${distTxt}—worth a look before the next bell.”`
-    : `「還沒去過${best.name}吧？往${dir}方走大概 ${distTxt} 就到，趁鐘響前去逛逛不錯。」`;
+    : `「還沒去過${best.name}吧？往${dir}方走大概${distTxt.replace(' ', '')}就到，趁鐘響前去逛逛不錯。」`;
 }
 
 const BRINEHOLD_RUMORS_ZH = [
@@ -291,6 +291,12 @@ export const KID_RIDDLES = Object.freeze([
 
 export function pickKidRiddle(idx = 0, turn = 0) {
   return KID_RIDDLES[(Math.abs(idx | 0) + Math.max(0, turn | 0)) % KID_RIDDLES.length];
+}
+
+/** 選項順序依題目與小孩輪替，正解不會每題都在第一個 */
+export function riddleOptions(riddle, idx = 0) {
+  const n = riddle.opts.length, k = (Math.max(0, KID_RIDDLES.indexOf(riddle)) + Math.abs(idx | 0) + 1) % n;
+  return [...riddle.opts.slice(k), ...riddle.opts.slice(0, k)];
 }
 
 /** 農人、採鹽人、搬運工：配合地點、時間與潮位回答目前在做什麼 */

@@ -1006,6 +1006,7 @@ export function loadPersistedState() {
       }
       backfillOuterQuestFlags(st);
       if (w.openedChests && typeof w.openedChests === 'object') st.openedChests = { ...w.openedChests };
+      if (w.visitedSites && typeof w.visitedSites === 'object') st.visitedSites = { ...w.visitedSites };
       if (w.shops && typeof w.shops === 'object') st.shops = { ...w.shops };
       if (w.equippedSkills && typeof w.equippedSkills === 'object') {
         for (const slot of ['dash', 'main', 'guard', 'burst']) {
@@ -1105,6 +1106,7 @@ export function persistState(st) {
       quests: st.quests,
       lifeSkills: st.lifeSkills || null,
       openedChests: st.openedChests || {},
+      visitedSites: st.visitedSites || {},
       shops: st.shops || {},
       forge: st.forge || null,
       equippedSkills: st.equippedSkills || { ...DEFAULT_EQUIPPED_SKILLS },

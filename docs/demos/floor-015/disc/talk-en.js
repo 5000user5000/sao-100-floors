@@ -121,7 +121,7 @@ export const ROLE_LINES_EN = Object.freeze({
     'We re-slated our roof last autumn; gale wind can howl all night and not a drop gets in.',
     'Alley lantern wick ran too short last night and painted a black streak up the stone.',
     'You can always tell a south wind by how sharp the outer-harbor salt smells.',
-    'Everyone argues about when the Boss will fall, yet nobody lets their day’s work slip.',
+    'Everyone argues about when the big brute in the sluice tower will fall, yet nobody lets their day’s work slip.',
     'Getting a coat fully dry on a single line counts as a fine day on this floor.',
     'Latch the shutters tight at dusk, or the sea wind whistles straight through the frame.'
   ],
@@ -532,7 +532,7 @@ export const SITUATIONAL_LINES_EN = Object.freeze({
   post_boss: [
     'Heard the monster in the gate tower finally went down! Even the morning bell sounded lighter.',
     'Word is the Floor 16 gate opens soon, though I am used to the salt wind right here.',
-    'With the Boss beaten, folk finally sit down to eat their fish fillets instead of cramming them in packs.'
+    'With the big brute beaten, folk finally sit down to eat their fish fillets instead of cramming them in packs.'
   ],
   flag_f015_chapel_truth: [
     'Heard Ebb Chapel finally snuffed one of its long-burning lamps, and Alois smiled for the first time all year.'
@@ -637,9 +637,9 @@ export const SHOP_CHATTER_EN = Object.freeze({
       'Half a step too late. Try early at low tide tomorrow.'
     ],
     no_buy: [
-      'Cannot take that—either you have none to hand over or my buyback purse is dry.',
-      'Nothing to trade there, or I do not deal in that line.',
-      'No deal on that one; try the main guild depot in town.'
+      'You have none of that on you—bring it in hand and we will talk.',
+      'I do not deal in that line; try the main guild depot in town.',
+      'My buyback purse is dry for today. Come back tomorrow.'
     ]
   },
   stall_fish: {
@@ -649,13 +649,13 @@ export const SHOP_CHATTER_EN = Object.freeze({
       'Buying rations or selling fresh fish off the line? Set it on the plank.'
     ],
     buy: [
-      'Fattest cut on the rack—pairs fine with hot water on the road.',
+      'Good pick—top of the rack, and it travels well.',
       'Lid is latched tight so the gulls keep off it.',
-      'Packed neat. Full belly handles sea wind better.'
+      'Packed neat. A stocked bag handles sea wind better.'
     ],
     sell: [
-      'Eyes still clear on that catch—I will take it!',
-      'Prime fish; goes straight into the smokehouse out back.',
+      'Set it on the plank... aye, I will take it!',
+      'Good timing; my rack was running low.',
       'Weighed and paid. Rinse the brine off your hands.'
     ],
     broke: [
@@ -664,14 +664,14 @@ export const SHOP_CHATTER_EN = Object.freeze({
       'Short on coin? Smelling the smokehouse is free until you have the Col.'
     ],
     sold_out: [
-      'Rack is picked clean today; next smoke batch comes off at dawn.',
+      'That one is picked clean today; more comes at dawn.',
       'A porter just walked off with the last one. Come early tomorrow.',
-      'All sold out—want fish tonight, cast off the jetty yourself.'
+      'All sold out—catch me at first light when the rack is full.'
     ],
     no_buy: [
-      'I only buy fresh fish and goods matching my board—or my purse ran dry today.',
-      'No stock in your pack, or that pushes past my daily buyback limit.',
-      'Cannot move that at a fish stall; try the general vendor.'
+      'None of that in your creel—land one first, then come see me.',
+      'Cannot move that at a fish stall; try the general vendor.',
+      'Paid out all my coin today. Bring it back in the morning.'
     ]
   },
   stall_ore: {
@@ -683,7 +683,7 @@ export const SHOP_CHATTER_EN = Object.freeze({
     buy: [
       'Dense chunk there—Klaus will love working that on his anvil.',
       'Tucked in heavy burlap; mind the sharp edges.',
-      'Sharp eye. Cleanest vein in today’s cart.'
+      'Sharp eye. Cleanest piece in today’s cart.'
     ],
     sell: [
       'Decent grade—taking it at four-tenths rate.',
@@ -701,9 +701,9 @@ export const SHOP_CHATTER_EN = Object.freeze({
       'Not a shard left; even the dust got swept.'
     ],
     no_buy: [
-      'Cannot buy that—either your pack is empty or my daily coin budget is spent.',
-      'I deal in ore and shell shards only; anything else sits unsold.',
-      'Paid out my full 1,500 Col limit for today—come back tomorrow.'
+      'Nothing like that in your sack—dig some up first.',
+      'I deal in ore and shell only; anything else sits unsold.',
+      'Out of buying coin for today—come back tomorrow.'
     ]
   },
   stall_rope: {
@@ -713,29 +713,29 @@ export const SHOP_CHATTER_EN = Object.freeze({
       'Need leather, sinew, or cleats? Everything is laid out.'
     ],
     buy: [
-      'Dense cleats on those soles—wet flagstones will not throw you now.',
-      'Hide is already oiled against sea mist; ready to stitch.',
+      'Checked it myself—stitching and grain are both sound.',
+      'Already oiled against sea mist; ready to use.',
       'All yours. Pull your knots tight before crossing the cliff walk.'
     ],
     sell: [
-      'Clean tanning on that hide—I will take it.',
-      'Good spring in that tendon; great for cablework. Here is your Col.',
-      'Count it out. Bring more hides whenever you hunt.'
+      'Kept in clean shape—I will take it.',
+      'Good give in that; I have a use for it. Here is your Col.',
+      'Count it out. Bring more whenever you hunt.'
     ],
     broke: [
-      'Short a bit of Col—those cleat boots take hours of hand stitching.',
+      'Short a bit of Col—every piece here takes hours of handwork.',
       'Not enough coin; even the cableway crew fights over this stock.',
       'Save up the rest and swing back—good gear is worth waiting for.'
     ],
     sold_out: [
-      'Sold every strap today; fresh stock comes in tomorrow.',
-      'Last pair walked off on somebody else’s feet. Try tomorrow dawn.',
-      'Empty pegs—Ropewalk is still twisting the next batch.'
+      'Sold the last of that today; fresh stock comes in tomorrow.',
+      'Somebody just carried off the last one. Try tomorrow dawn.',
+      'Empty pegs—Ropewalk is still working on the next batch.'
     ],
     no_buy: [
-      'No deal—either you do not carry it or my buyback budget ran out today.',
-      'Cannot take that off your hands, or my daily cap is hit.',
-      'Out of spare Col for buybacks today; check in tomorrow.'
+      'You are not carrying any—come back when you are.',
+      'I do not take that kind of thing; try the general vendor.',
+      'Out of spare Col for buying today; check in tomorrow.'
     ]
   },
   stall_raid: {
@@ -746,7 +746,7 @@ export const SHOP_CHATTER_EN = Object.freeze({
     ],
     buy: [
       'Stow it tight and oil your blade before stepping inside.',
-      'Keep that gear core safe—rare to get one out to the front.',
+      'Keep that safe—hauling it out to the front was no picnic.',
       'Come back in one piece so you can buy from me again.'
     ],
     sell: [
@@ -756,7 +756,7 @@ export const SHOP_CHATTER_EN = Object.freeze({
     ],
     broke: [
       'Short on Col—frontline depot does not cut corners.',
-      'Sell off some extra materials first, then grab your oil.',
+      'Sell off some extra materials first, then come back for it.',
       'No coin, no crate. Run a contract and come right back.'
     ],
     sold_out: [
@@ -765,9 +765,9 @@ export const SHOP_CHATTER_EN = Object.freeze({
       'Out for today. Catch me early before shift change tomorrow.'
     ],
     no_buy: [
-      'Frontline buyback purse is spent for today, or you have none to sell.',
-      'Cannot take that right now—fresh coin arrives with tomorrow’s cart.',
-      'No use for that at the front; try the main port merchants.'
+      'That is not in your pack—do not waste my time.',
+      'No use for that at the front; try the main port merchants.',
+      'Buying purse is spent—fresh coin arrives with tomorrow’s cart.'
     ]
   },
   default: {
@@ -797,9 +797,9 @@ export const SHOP_CHATTER_EN = Object.freeze({
       'Last one just went out the door.'
     ],
     no_buy: [
-      'Cannot take that right now—either none on hand or buyback limit hit.',
-      'No deal on that item, or my purse is empty for the day.',
-      'Cannot settle that trade today; check back tomorrow.'
+      'You are not carrying any of that.',
+      'I do not buy that here; try another stall.',
+      'Out of buying coin for today—look in again tomorrow.'
     ]
   }
 });
