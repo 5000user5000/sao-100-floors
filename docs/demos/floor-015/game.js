@@ -47,6 +47,7 @@ export const WEAPONS = {
     saltArmorMult: 1.45,
     exposedMult: 1.15,
     skillName: 'METEOR BREAK · 隕石碎殼擊',
+    skillNameEn: 'METEOR BREAK',
     trailHex: 0xf7c976,
     trailCss: '#f8d288',
     recovery: 0.52,
@@ -64,6 +65,7 @@ export const WEAPONS = {
     saltArmorMult: 0.72,
     exposedMult: 1.25,
     skillName: 'VERTICAL SQUARE · 垂直四方斬',
+    skillNameEn: 'VERTICAL SQUARE',
     trailHex: 0x6ce8ff,
     trailCss: '#7ceeff',
     recovery: 0.44,
@@ -81,6 +83,7 @@ export const WEAPONS = {
     saltArmorMult: 0.85,
     exposedMult: 1.38,
     skillName: 'LINEAR FLURRY · 線性連刺',
+    skillNameEn: 'LINEAR FLURRY',
     trailHex: 0xffb8cc,
     trailCss: '#ffc2d4',
     recovery: 0.34,
@@ -2117,7 +2120,10 @@ export class Floor015BossGame {
     this.audio.playBronzeBell(82.41);
     this.audio.startBgm(1);
     this.hud.onStart();
-    this.hud.showBanner('FLOOR 015 · 沉潮海蝕石閘廳', '斷潮重螯・克萊斯 甦醒 — 低潮鹽灘（水位 0.2m）');
+    this.hud.showBanner(
+      this._say('FLOOR 015 · 沉潮海蝕石閘廳', 'FLOOR 015 · SUNKEN SLUICE CHAMBER'),
+      this._say('斷潮重螯・克萊斯 甦醒 — 低潮鹽灘（水位 0.2m）', 'Crassus the Tide-Breaker awakens — Low-Tide Salt Crust (0.2m)')
+    );
   }
 
   _queueAction(type) {
@@ -2148,7 +2154,7 @@ export class Floor015BossGame {
       }
     } else if (act === 'skill') {
       this._startMove(HERO_MOVES.skill[this.weaponKey], 'skill');
-      this.hud.showCallout(spec.skillName, spec.trailCss);
+      this.hud.showCallout(this._say(spec.skillName, spec.skillNameEn || spec.skillName), spec.trailCss);
     } else if (act === 'second') {
       if (p.secondCd > 0) {
         this.hud.showCallout(this._say(`冷卻中 ${p.secondCd.toFixed(1)} 秒`, `Ready in ${p.secondCd.toFixed(1)} s`), '#94a3b8');
@@ -2236,7 +2242,7 @@ export class Floor015BossGame {
       p.onPlatform = true;
       p.invuln = 0.65;
       this.audio.playSwitchCall();
-      this.hud.showCallout('CLIMBED ROPE LADDER → +5.5m 鐵索懸台！', '#fde68a');
+      this.hud.showCallout(this._say('CLIMBED ROPE LADDER → +5.5m 鐵索懸台！', 'CLIMBED ROPE LADDER → +5.5m Cable Platform!'), '#fde68a');
       return true;
     }
     return false;
@@ -2251,7 +2257,7 @@ export class Floor015BossGame {
     this.ally.aggroTimer = 5.8;
     this.audio.playSwitchCall();
     this._spawnSparks(this.ally.x, this.ally.y + 1.3, this.ally.z, 0x7de8ff, 34, 7.2);
-    this.hud.showCallout('SWITCH! — 細劍隊友接手仇恨！', '#7de8ff');
+    this.hud.showCallout(this._say('SWITCH! — 細劍隊友接手仇恨！', 'SWITCH! — Rapier ally takes aggro!'), '#7de8ff');
   }
 
   _useCrystal() {
@@ -2419,7 +2425,7 @@ export class Floor015BossGame {
       this.feel.emit('heavy');
       this.boss.state = 'stagger';
       this.boss.timer = 2.0;
-      this.hud.showCallout('SALT ARMOR SHATTERED! — 腹縫弱點暴露 ×1.35', '#fde68a');
+      this.hud.showCallout(this._say('SALT ARMOR SHATTERED! — 腹縫弱點暴露 ×1.35', 'SALT ARMOR SHATTERED! — Underbelly exposed ×1.35'), '#fde68a');
     }
   }
 
@@ -2441,7 +2447,10 @@ export class Floor015BossGame {
     this.audio.setPhase(2);
     this.feel.emit('slam');
     this._spawnSparks(0, 4.5, -20.5, 0x7de8ff, 70, 11.0);
-    this.hud.showBanner('PHASE II · 海閘震裂・湧潮齊膝', '水位 6 秒內漲至 0.9m — 注意水面漣漪與拍水浪牆！');
+    this.hud.showBanner(
+      this._say('PHASE II · 海閘震裂・湧潮齊膝', 'PHASE II · SLUICE CRACKED · KNEE-DEEP SURGE'),
+      this._say('水位 6 秒內漲至 0.9m — 注意水面漣漪與拍水浪牆！', 'Water rises to 0.9m in 6s — watch for ripples and Wave Walls!')
+    );
   }
 
   _triggerPhase3() {
@@ -2471,7 +2480,10 @@ export class Floor015BossGame {
     this.audio.playSluiceFlood(true);
     this.audio.setPhase(3);
     this.feel.emit('quake');
-    this.hud.showBanner('PHASE III · 滿潮孤柱與斷橋決戰', '水位飆升 4.2m！沿南側石階或按 SPACE 爬繩梯撤上 +5.5m 懸台！');
+    this.hud.showBanner(
+      this._say('PHASE III · 滿潮孤柱與斷橋決戰', 'PHASE III · HIGH-TIDE PILLARS & BROKEN BRIDGES'),
+      this._say('水位飆升 4.2m！沿南側石階或按 SPACE 爬繩梯撤上 +5.5m 懸台！', 'Water surges to 4.2m! Take the south stairs or press SPACE on a ladder to reach the +5.5m platforms!')
+    );
   }
 
   /** S20: a weapon enhanced at Klaus's smithy hits as hard here as it does outside. */
@@ -2512,7 +2524,7 @@ export class Floor015BossGame {
       this.boss.state = 'stagger';
       this.boss.timer = 2.0;
       this.audio.playParryClang();
-      this.hud.showCallout('CABLE CUT INTERRUPTED! — 鐵索保全・硬直 ×1.75', '#fde68a');
+      this.hud.showCallout(this._say('CABLE CUT INTERRUPTED! — 鐵索保全・硬直 ×1.75', 'CABLE CUT INTERRUPTED! — Cable saved · Stagger ×1.75'), '#fde68a');
     }
 
     const dmg = Math.round(amount * mult);
@@ -2630,7 +2642,7 @@ export class Floor015BossGame {
       this.boss.timer = 2.2;
       this.audio.playParryClang();
       this._spawnSparks(this.player.x, this.player.y + 1.35, this.player.z, 0xfff5cc, 100, 12.0);
-      this.hud.showCallout('PERFECT PARRY — 彈反破防 ×1.75', '#fde68a');
+      this.hud.showCallout(this._say('PERFECT PARRY — 彈反破防 ×1.75', 'PERFECT PARRY — Guard broken ×1.75'), '#fde68a');
       return false;
     }
 
@@ -3169,7 +3181,7 @@ export class Floor015BossGame {
             this.audio.playSaltCrack(true);
             this.feel.emit('slam');
             this._spawnSparks(pil.x, 2.8, pil.z, 0xf2eee4, 65, 9.5);
-            this.hud.showCallout('PILLAR COLLISION! — 撞柱暈眩 2.5s (×1.75)', '#fde68a');
+            this.hud.showCallout(this._say('PILLAR COLLISION! — 撞柱暈眩 2.5s (×1.75)', 'PILLAR COLLISION! — Stunned 2.5s (×1.75)'), '#fde68a');
             return;
           }
         }
@@ -3374,7 +3386,7 @@ export class Floor015BossGame {
     } else if (type === 'saw_sweep') {
       if (inFan && this._damagePlayer(180, true)) {
         const hurt = this.ailments?.afflict('saw_sweep');
-        if (hurt?.length) this.hud.showCallout('出血 — 每秒失去少量 HP', '#fb7185');
+        if (hurt?.length) this.hud.showCallout(this._say('出血 — 每秒失去少量 HP', 'BLEEDING — losing HP over time'), '#fb7185');
       }
     } else if (type === 'slide_charge') {
       if (pDist <= 6.2) this._damagePlayer(210, false);
@@ -3405,7 +3417,7 @@ export class Floor015BossGame {
       this.audio.playClawStuck();
       this.feel.emit('quake');
       this._spawnSparks(pil.x, 4.5, pil.z, 0xf2efe8, 95, 11.5);
-      this.hud.showCallout('CLAW STUCK IN RUBBLE! — 3.2s 破防窗口 (×1.95) · SWITCH 總攻！', '#fde68a');
+      this.hud.showCallout(this._say('CLAW STUCK IN RUBBLE! — 3.2s 破防窗口 (×1.95) · SWITCH 總攻！', 'CLAW STUCK IN RUBBLE! — 3.2s Break window (×1.95) · SWITCH & strike!'), '#fde68a');
     } else if (type === 'platform_sweep') {
       this._spawnSparks(b.x + Math.sin(b.yaw) * 4.5, 5.6, b.z + Math.cos(b.yaw) * 4.5, 0xffd57a, 42, 8.0);
       // Players hugging outer wall (r > 21.6m) cleanly dodge High-Platform Sweep!
@@ -3420,7 +3432,7 @@ export class Floor015BossGame {
         intactBr[0].mesh.visible = false;
         this.audio.playSaltCrack(true);
         this.feel.emit('heavy');
-        this.hud.showCallout('一座鐵索連接橋已被剪斷！改由相鄰懸台繞行！', '#fb7185');
+        this.hud.showCallout(this._say('一座鐵索連接橋已被剪斷！改由相鄰懸台繞行！', 'A cable bridge snapped! Reroute via an adjacent platform!'), '#fb7185');
       }
     } else if (type === 'dying_tidal') {
       this._spawnShockwave(b.x, this.platformElevation, b.z, 0x7de8ff, 14.5, 225);
@@ -3659,7 +3671,7 @@ export class Floor015BossGame {
             if (this._lowFpsStreak >= 3) {
               this._lowFpsStreak = 0;
               this.setQuality('balanced', true);
-              this.hud.showCallout('⚡ 自動切換「平衡 60fps」提升戰鬥流暢度', '#7de8ff');
+              this.hud.showCallout(this._say('⚡ 自動切換「平衡 60fps」提升戰鬥流暢度', '⚡ Auto-switched to Balanced 60fps for smoother combat'), '#7de8ff');
             }
           } else {
             this._lowFpsStreak = 0;

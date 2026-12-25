@@ -16,6 +16,7 @@ import { DiscStory } from './quests.js';
 import { airUniforms } from './air.js';
 import { PLACE_TEXT, SCENE_PLACES, HERO, FRONT, DECKED } from './places.js';
 import { LANDMARKS } from '../world-data.js';
+import { isEn, say, OUTER_PLACE_NAMES_EN, trFrozen } from '../i18n-en.js';
 
 const DATA = new URL('./data/', import.meta.url), MODELS = new URL('../models/disc/', import.meta.url), TEX = new URL('../textures/disc/', import.meta.url);
 const NICHE_Y = 20.6, WADE = 1.5, LAMP = { afternoon: 0.35, dawn: 0.75, dusk: 1.5, warning: 1.7 };
@@ -147,7 +148,7 @@ export class DiscWorld {
   /** 漲潮淹過頭時送往最近的石龕或岸上地點 */
   refuge(x, z) {
     let best = null, bd = 1e12; const near = (p, n) => { const d = (p.x - x) ** 2 + (p.z - z) ** 2; if (d < bd) { bd = d; best = { x: p.x, y: p.y, z: p.z, name: n }; } };
-    for (const s of this.placer.place.spots) if (s[0] === 'niche') near({ x: s[1], y: NICHE_Y, z: s[3] }, '避潮石龕'); for (const p of this.places.values()) if (p.y > 19.5) near(p, p.name); return best;
+    for (const s of this.placer.place.spots) if (s[0] === 'niche') near({ x: s[1], y: NICHE_Y, z: s[3] }, say('避潮石龕', 'Shelter Niche')); for (const p of this.places.values()) if (p.y > 19.5) near(p, isEn() ? (OUTER_PLACE_NAMES_EN[p.id] || p.name) : p.name); return best;
   }
 
   siteAt(x, z) { for (const k of SCENE_KEYS) { const p = this.places.get(k); if (p && (x - p.cx) ** 2 + (z - p.cz) ** 2 < p.r * p.r) return p; } const k = siteAt(x, z); return k ? this.places.get(k) : null; }
@@ -159,8 +160,12 @@ export class DiscWorld {
     else if (waterY > y + 0.1) { k = 'salt_mud'; zh = '淺灘'; f = 0.42; }
     else if (g < 19) { const wet = fieldSlope(x, z, 2) < 0.12; k = wet ? 'salt_mud' : 'basalt'; zh = wet ? '退潮泥灘' : '潮痕岩坡'; f = wet ? 0.46 : 0.6; }
     else if (fieldControl(x, z, 0) > 0.35) { zh = '夯土路'; f = 0.76; } else if (fieldControl(x, z, 1) > 0.3) { zh = '田地'; f = 0.66; } else if (fieldControl(x, z, 2) > 0.4) { k = 'wood'; zh = '林地松針'; f = 0.7; } else if (fieldSlope(x, z, 2) > 0.6) { zh = '岩坡'; f = 0.62; }
-    const o = out || {}; o.zone = p ? p.zone : g < 19 ? 'disc_gorge' : x < 0 ? 'disc_west' : 'disc_east'; o.zoneZh = p ? `${p.name}（海拔 ${p.elev} m${p.safe ? '・安全圈' : ''}）` : g < 19 ? '白殼峽谷・退潮灘地' : x < 0 ? '西岸高地' : '東岸高地';
-    o.safe = !!p?.safe; o.surface = k; o.surfaceZh = zh; o.friction = o.effFriction = f; return o;
+    const o = out || {}; o.zone = p ? p.zone : g < 19 ? 'disc_gorge' : x < 0 ? 'disc_west' : 'disc_east';
+    const pName = p ? (isEn() ? (OUTER_PLACE_NAMES_EN[p.id] || p.name) : p.name) : '';
+    o.zoneZh = p
+      ? say(`${p.name}（海拔 ${p.elev} m${p.safe ? '・安全圈' : ''}）`, `${pName} (Elev. ${p.elev}m${p.safe ? ' · Safe Zone' : ''})`)
+      : g < 19 ? say('白殼峽谷・退潮灘地', 'Crustflat Gorge · Tidal Flats') : x < 0 ? say('西岸高地', 'West Highlands') : say('東岸高地', 'East Highlands');
+    o.safe = !!p?.safe; o.surface = k; o.surfaceZh = isEn() ? trFrozen(zh) : zh; o.friction = o.effFriction = f; return o;
   }
 
   // ---- 每幀 ----

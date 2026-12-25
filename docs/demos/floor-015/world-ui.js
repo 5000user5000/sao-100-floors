@@ -27,6 +27,10 @@ import {
   QUEST_CATALOG, TAVERN_RUMORS, SWORD_SKILLS, SWORD_SKILL_MAP, DEFAULT_EQUIPPED_SKILLS,
   getPrice, persistState
 } from './world-data.js';
+import {
+  isEn, say, TABS_EN, EXTRAS_EN, trTitle, WEAPON_EN, MATERIAL_EN, SHOP_ITEM_EN,
+  SHOP_NAME_EN, WEATHER_EN, PHASE_EN, LANDMARK_EN, GORGE_LABEL_EN, OUTER_PLACE_NAMES_EN, trFrozen
+} from './i18n-en.js';
 import { MAP_ROADS, MAP_POIS } from './world-fill.js';
 import { gorgeWestX, gorgeEastX, channelAt } from './world-gorge.js';
 
@@ -195,8 +199,10 @@ function applyWorldLang(l) {
   document.title = C.docTitle;
   const ht = titleOverlay.querySelector('.hero-title');
   const hd = titleOverlay.querySelector('.hero-desc');
+  const htag = titleOverlay.querySelector('.hero-tag');
   if (ht) ht.textContent = C.heroTitle;
   if (hd) hd.innerHTML = C.heroDesc;
+  if (htag) htag.textContent = lang === 'en' ? 'AINCRAD ACT II · FLOOR 15 · 8.6 KM WALKABLE DISC' : 'AINCRAD ACT II · FLOOR 15 · 直徑 8.6 公里全域可走';
   $('enter-world-label').textContent = C.enterWorld;
   $('enter-orbit-label').textContent = C.enterOrbit;
   $('hero-boss-label').textContent = C.enterBoss;
@@ -205,6 +211,15 @@ function applyWorldLang(l) {
   $('btn-lang-top').textContent = C.langPill;
   $('btn-hero-lang').textContent = C.langPill;
   $('controls-hint').innerHTML = C.controlsHtml;
+  const tideMetrics = document.querySelectorAll('.tide-bar .tide-metric');
+  const tidePrefixes = lang === 'en' ? ['Tide ', 'Pillar ', 'Surge ', 'Sluice '] : ['水位 ', '鋼柱共鳴 ', '距急漲 ', '海閘提前 '];
+  tideMetrics.forEach((m, i) => { if (m.firstChild?.nodeType === 3 && tidePrefixes[i]) m.firstChild.nodeValue = tidePrefixes[i]; });
+  const skGuardNm = document.querySelector('#sk-guard .sk-name');
+  const skDodgeNm = document.querySelector('#sk-dodge .sk-name');
+  const skAtkNm = document.querySelector('#sk-atk .sk-name');
+  if (skGuardNm) skGuardNm.textContent = lang === 'en' ? 'Guard' : '格擋';
+  if (skDodgeNm) skDodgeNm.textContent = lang === 'en' ? 'Dodge' : '閃避';
+  if (skAtkNm) skAtkNm.textContent = lang === 'en' ? 'Attack' : '攻擊';
   const hbSet = (id, pair) => {
     const el = $(id);
     if (el && el.children.length >= 2) {
@@ -226,6 +241,12 @@ function applyWorldLang(l) {
   const suffix = floorQuery(lang);
   $('link-hero-boss').href = `./boss.html${suffix}`;
   $('link-hero-home').href = lang === 'en' ? '../../en/' : '../../';
+  syncRadarMode?.();
+  if (engine) {
+    engine.cb.onCameraMode?.(engine.camMode);
+    engine._lastPromptLabel = '';
+    engine._emitHud?.();
+  }
 }
 
 /* ============================================================================
@@ -457,12 +478,13 @@ let bridge = null;
 let skillCalloutTimer = null;
 const SKILL_BURST_CIRC = 175.93;
 const SLOT_META = {
-  dash: ['突進', 'Z'],
-  main: ['主力', 'R'],
-  guard: ['格擋', 'X'],
-  burst: ['爆氣奧義', 'T']
+  dash: ['突進', 'Z', 'Dash'],
+  main: ['主力', 'R', 'Main'],
+  guard: ['格擋', 'X', 'Guard'],
+  burst: ['爆氣奧義', 'T', 'Burst']
 };
 const BURST_SHORT_LABELS = { horizontal_square: '四方斬', starburst_stream: '星爆斬' };
+const BURST_SHORT_LABELS_EN = { horizontal_square: 'Square', starburst_stream: 'Starburst' };
 function showSkillCallout(name, color = '#5ab8ff') {
   const el = $('skill-callout');
   if (!el) return;
@@ -479,7 +501,9 @@ function updateSkillClusterHud(sk) {
   const setSlot = (slot, lblId, cdId, btnId) => {
     const def = SWORD_SKILL_MAP[eq[slot]];
     const lbl = $(lblId);
-    if (lbl && def) lbl.textContent = slot === 'burst' ? `[T] ${BURST_SHORT_LABELS[def.id] || def.name.slice(-3)}` : def.name;
+    if (lbl && def) lbl.textContent = slot === 'burst'
+      ? `[T] ${(lang === 'en' ? BURST_SHORT_LABELS_EN[def.id] : BURST_SHORT_LABELS[def.id]) || (lang === 'en' ? def.en : def.name.slice(-3))}`
+      : (lang === 'en' ? def.en : def.name);
     const cdVal = cds[slot] || 0;
     const cdEl = $(cdId);
     const btn = $(btnId);
@@ -599,15 +623,19 @@ try {
       if (povBtn) {
         const isFirst = mode === 'first' || (mode === 'orbit' && engine?.playCamMode === 'first');
         povBtn.textContent = lang === 'en' ? (isFirst ? '→3P' : '→1P') : (isFirst ? '切3P' : '切1P');
-        povBtn.title = isFirst ? '目前 1P，點擊切換第三人稱 (C)' : '目前 3P，點擊切換第一人稱 (C)';
-        povBtn.setAttribute('aria-label', isFirst ? '目前第一人稱，點擊切換第三人稱' : '目前第三人稱，點擊切換第一人稱');
+        povBtn.title = lang === 'en'
+          ? (isFirst ? 'In 1P — click for Third-Person (C)' : 'In 3P — click for First-Person (C)')
+          : (isFirst ? '目前 1P，點擊切換第三人稱 (C)' : '目前 3P，點擊切換第一人稱 (C)');
+        povBtn.setAttribute('aria-label', lang === 'en'
+          ? (isFirst ? 'First-person active, switch to third-person' : 'Third-person active, switch to first-person')
+          : (isFirst ? '目前第一人稱，點擊切換第三人稱' : '目前第三人稱，點擊切換第一人稱'));
         povBtn.classList.toggle('active', mode === 'first');
       }
     },
     onHudUpdate(d) {
       latestHud = d;
       const st = d.state;
-      HUD.title.textContent = st.title;
+      HUD.title.textContent = trTitle(st.title);
       HUD.lvCol.textContent = `LV ${st.lv} · ${st.col.toLocaleString()} Col`;
       // Pure GPU-composited scaleX() dual-buffer skewed HP bar (0ms Layout reflow, crisp edge at 5% HP!)
       const ratio = Math.max(0, Math.min(1, st.hp / Math.max(1, st.hpMax)));
@@ -626,9 +654,9 @@ try {
       }
 
       const oilTag = st.oilTimerMin > 0
-        ? ` · 防鏽 ${Math.ceil(st.oilTimerMin / 60)}h`
-        : (WEAPONS[st.weaponId]?.antiRust ? ' · 抗鹽氧化膜' : ' · 易鏽');
-      HUD.durText.textContent = `耐久 ${Math.round(st.durability)}%${oilTag}`;
+        ? say(` · 防鏽 ${Math.ceil(st.oilTimerMin / 60)}h`, ` · Oiled ${Math.ceil(st.oilTimerMin / 60)}h`)
+        : (WEAPONS[st.weaponId]?.antiRust ? say(' · 抗鹽氧化膜', ' · Rust-Proof') : say(' · 易鏽', ' · Uncoated'));
+      HUD.durText.textContent = say(`耐久 ${Math.round(st.durability)}%${oilTag}`, `DUR ${Math.round(st.durability)}%${oilTag}`);
       if (d.stamina && HUD.spFill && HUD.spText) {
         const spRatio = Math.max(0, Math.min(1, d.stamina.sp / Math.max(1, d.stamina.max)));
         HUD.spFill.style.transform = `scaleX(${spRatio.toFixed(3)})`;
@@ -638,10 +666,14 @@ try {
       }
 
       HUD.zDot.className = `zone-dot ${d.surface.safe ? '' : (d.surface.zone === 'labyrinth' ? 'danger' : 'field')}`;
-      HUD.zText.textContent = d.surface.zoneZh;
-      HUD.surfText.textContent = `地表：${d.surface.surfaceZh} · μ=${(d.surface.effFriction || d.surface.friction).toFixed(2)} · ${d.weather.zh}`;
+      HUD.zText.textContent = trFrozen(d.surface.zoneZh);
+      const wName = isEn() ? (WEATHER_EN[d.weather.id]?.name || d.weather.zh) : d.weather.zh;
+      HUD.surfText.textContent = say(
+        `地表：${d.surface.surfaceZh} · μ=${(d.surface.effFriction || d.surface.friction).toFixed(2)} · ${d.weather.zh}`,
+        `Surface: ${trFrozen(d.surface.surfaceZh)} · μ=${(d.surface.effFriction || d.surface.friction).toFixed(2)} · ${wName}`
+      );
       const q = engine.disc?.story?.tracked();
-      const qTxt = q ? `${q.title}${q.more ? `（另有 ${q.more} 項）` : ''}|${q.text} · ${q.where}` : '';
+      const qTxt = q ? `${q.title}${q.more ? say(`（另有 ${q.more} 項）`, ` (+${q.more} more)`) : ''}|${q.text} · ${q.where}` : '';
       if (HUD.quest.dataset.txt !== qTxt) {
         HUD.quest.dataset.txt = qTxt;
         HUD.quest.hidden = !q;
@@ -657,11 +689,11 @@ try {
       HUD.waterY.textContent = `${d.waterY.toFixed(1)} m`;
       HUD.hz.textContent = `${Math.round(d.pillarHz)} Hz`;
       HUD.surgeMin.textContent = d.tidePhase.id === 'low_tide'
-        ? `${d.minToSurge} 分`
-        : (d.tidePhase.id === 'rising_surge' ? '湧潮中!' : '高潮期');
+        ? say(`${d.minToSurge} 分`, `${d.minToSurge}m`)
+        : (d.tidePhase.id === 'rising_surge' ? say('湧潮中!', 'SURGE!') : say('高潮期', 'High Tide'));
       const showDial = st.hasDial || st.world_flags.flag_f015_resonance_pipes_calibrated;
       HUD.labWrap.hidden = !showDial || d.tidePhase.id !== 'low_tide';
-      if (showDial) HUD.labMin.textContent = `${d.labMinToSurge} 分`;
+      if (showDial) HUD.labMin.textContent = say(`${d.labMinToSurge} 分`, `${d.labMinToSurge}m`);
 
       HUD.coords.textContent = `X ${Math.round(d.pos.x)} · Y ${d.pos.y.toFixed(1)}m · Z ${Math.round(d.pos.z)} · ${d.fps || 60} FPS`;
       HUD.filletCnt.textContent = `×${st.items['item-f015-smoked-fjord-fillet'] || 0}`;
@@ -680,11 +712,13 @@ try {
   if (heroBox) {
     const warn = document.createElement('div');
     warn.style.cssText = 'margin:0 auto 14px;max-width:640px;padding:10px 14px;border:1px solid #fb7185;background:rgba(153,27,45,0.42);color:#ffe4e6;font-size:12.5px;line-height:1.55;';
-    warn.innerHTML = '⚠ 3D WebGL 畫面暫時無法建立（常見於剛從 Boss 廳返回時 GPU 資源尚未釋放）。請點擊下方 <strong>重新載入</strong> 恢復完整 3D 世界。';
+    warn.innerHTML = lang === 'en'
+      ? '⚠ Failed to create 3D WebGL context (GPU memory may still be clearing after returning from the Boss chamber). Click <strong>Reload</strong> below to restore the 3D world.'
+      : '⚠ 3D WebGL 畫面暫時無法建立（常見於剛從 Boss 廳返回時 GPU 資源尚未釋放）。請點擊下方 <strong>重新載入</strong> 恢復完整 3D 世界。';
     heroBox.prepend(warn);
   }
   const enterLbl = $('enter-world-label');
-  if (enterLbl) enterLbl.textContent = '↻ 重新載入第 15 層 3D 世界';
+  if (enterLbl) enterLbl.textContent = lang === 'en' ? '↻ Reload Floor 15 3D World' : '↻ 重新載入第 15 層 3D 世界';
 }
 
 // Robust touch device detection so virtual joystick never vanishes on hybrid/landscape mobile browsers
@@ -753,41 +787,50 @@ function renderProfile() {
   const durPct = Math.max(0, Math.min(100, st.durability));
   const doneQuests = Object.values(st.quests).filter((q) => q.status === 'completed').length;
   const onFlags = Object.values(st.world_flags).filter(Boolean).length;
+  const en = lang === 'en';
   const oilText = st.oilTimerMin > 0
-    ? `鹽浴防鏽 ${Math.ceil(st.oilTimerMin / 60)}h`
-    : (wep.antiRust ? '天然抗鹽氧化膜' : '未塗防鏽油（鹽霧易鏽）');
+    ? (en ? `Anti-Rust Oil ${Math.ceil(st.oilTimerMin / 60)}h` : `鹽浴防鏽 ${Math.ceil(st.oilTimerMin / 60)}h`)
+    : (wep.antiRust ? (en ? 'Natural Rust-Proof Oxide' : '天然抗鹽氧化膜') : (en ? 'Uncoated (vulnerable to brine)' : '未塗防鏽油（鹽霧易鏽）'));
+  const wepName = en ? (WEAPON_EN[wep.id]?.name || wep.en) : wep.name;
+  const wepDmgLbl = en ? (WEAPON_EN[wep.id]?.dmgLabel || wep.dmgLabel) : wep.dmgLabel;
+  const wepSkName = en ? (WEAPON_EN[wep.id]?.skillName || wep.skillName) : wep.skillName;
+  const phaseName = en ? (PHASE_EN[engine.tidePhase.id] || engine.tidePhase.zh) : engine.tidePhase.zh;
+  const weatherName = en ? (WEATHER_EN[WEATHERS[engine.weatherIdx].id]?.name || WEATHERS[engine.weatherIdx].zh) : WEATHERS[engine.weatherIdx].zh;
 
   return `<div class="character">
-      <button type="button" data-action="storage" aria-label="檢視隨身裝備" class="figure-slot">${silhouette()}</button>
+      <button type="button" data-action="storage" aria-label="${en ? 'Inspect equipment' : '檢視隨身裝備'}" class="figure-slot">${silhouette()}</button>
       <div class="char-stats">
         ${caption(`LV. ${st.lv}　·　${st.col.toLocaleString()} Col`)}
         <strong id="f15-player-name"></strong>
-        <div class="char-title">${esc(st.title)}</div>
+        <div class="char-title">${esc(trTitle(st.title))}</div>
         <div class="meter"><b style="width:${hpPct.toFixed(1)}%"></b></div>
         <div class="meter-cap">HP　${Math.round(st.hp)} / ${st.hpMax}</div>
         <div class="meter xp"><b style="width:${expPct.toFixed(1)}%"></b></div>
         <div class="meter-cap">EXP　${Math.round(st.exp)} / ${st.expNext}</div>
         <div class="meter dur"><b style="width:${durPct.toFixed(1)}%"></b></div>
-        <div class="meter-cap">耐久　${Math.round(st.durability)}%　·　${oilText}</div>
-        <p class="char-zone">${surf.safe ? '圈內安全區' : '圈外危險區'}　·　${esc(surf.zoneZh)}（μ=${(surf.effFriction || surf.friction).toFixed(2)}）</p>
+        <div class="meter-cap">${en ? 'DUR' : '耐久'}　${Math.round(st.durability)}%　·　${oilText}</div>
+        <p class="char-zone">${surf.safe ? (en ? 'Safe Zone' : '圈內安全區') : (en ? 'Field / Danger Zone' : '圈外危險區')}　·　${esc(trFrozen(surf.zoneZh))}（μ=${(surf.effFriction || surf.friction).toFixed(2)}）</p>
       </div>
     </div>
-    ${row('storage', esc(wep.name), `目前武器 · ${wep.dmgLabel}`, 'storage')}
-    ${row('skills', esc(wep.skillName), `劍技傷害 ${wep.skillDmg} · 破殼 ×${wep.shellBonus.toFixed(2)}`, 'skills')}
-    ${row('journal', '任務與世界旗標', `已完成 ${doneQuests} / ${Object.keys(QUEST_CATALOG).length} 劇本 · ${onFlags} / ${Object.keys(st.world_flags).length} World Flags`, 'journal')}
-    ${row('tools', `潮汐觀測 · ${esc(engine.tidePhase.zh)}`, `水位 ${engine.waterY.toFixed(1)}m · 鋼柱 ${Math.round(engine.pillarHz)} Hz · ${esc(WEATHERS[engine.weatherIdx].zh)}`, 'wave')}`;
+    ${row('storage', esc(wepName), en ? `Equipped Weapon · ${wepDmgLbl}` : `目前武器 · ${wep.dmgLabel}`, 'storage')}
+    ${row('skills', esc(wepSkName), en ? `Skill DMG ${wep.skillDmg} · Shell Break ×${wep.shellBonus.toFixed(2)}` : `劍技傷害 ${wep.skillDmg} · 破殼 ×${wep.shellBonus.toFixed(2)}`, 'skills')}
+    ${row('journal', en ? 'Quests & World Flags' : '任務與世界旗標', en ? `${doneQuests} / ${Object.keys(QUEST_CATALOG).length} Quests Completed · ${onFlags} / ${Object.keys(st.world_flags).length} World Flags` : `已完成 ${doneQuests} / ${Object.keys(QUEST_CATALOG).length} 劇本 · ${onFlags} / ${Object.keys(st.world_flags).length} World Flags`, 'journal')}
+    ${row('tools', en ? `Tide Observatory · ${esc(phaseName)}` : `潮汐觀測 · ${esc(engine.tidePhase.zh)}`, en ? `Water ${engine.waterY.toFixed(1)}m · Pillar ${Math.round(engine.pillarHz)} Hz · ${esc(weatherName)}` : `水位 ${engine.waterY.toFixed(1)}m · 鋼柱 ${Math.round(engine.pillarHz)} Hz · ${esc(WEATHERS[engine.weatherIdx].zh)}`, 'wave')}`;
 }
 
 function renderStorage() {
   const st = engine.state;
+  const en = lang === 'en';
   const wepRows = Object.values(WEAPONS).map((w) => {
     const locked = w.id === 'falchion' && !st.hasFalchion;
     const current = st.weaponId === w.id;
     const plus = enhanceLevel(st.forge, w.id);
+    const wName = en ? (WEAPON_EN[w.id]?.name || w.en) : w.name;
+    const wDmg = en ? (WEAPON_EN[w.id]?.dmgLabel || w.dmgLabel) : w.dmgLabel;
     const sub = locked
-      ? '尚未持有 · 擊敗守層 Boss 克萊斯（LA 專屬獎勵）'
-      : `${current ? '已裝備　' : ''}${w.dmgLabel} · 基礎 ${Math.round(w.baseDmg * enhanceMult(plus))}`;
-    return row(`equip-${w.id}`, `${esc(w.name)}${plus ? ` +${plus}` : ''}`, sub, current ? 'check' : (locked ? 'seal' : 'next'), current, locked);
+      ? (en ? 'Locked · Defeat Floor Boss Crassus (Last Attack Bonus)' : '尚未持有 · 擊敗守層 Boss 克萊斯（LA 專屬獎勵）')
+      : (en ? `${current ? 'Equipped · ' : ''}${wDmg} · Base ${Math.round(w.baseDmg * enhanceMult(plus))}` : `${current ? '已裝備　' : ''}${w.dmgLabel} · 基礎 ${Math.round(w.baseDmg * enhanceMult(plus))}`);
+    return row(`equip-${w.id}`, `${esc(wName)}${plus ? ` +${plus}` : ''}`, sub, current ? 'check' : (locked ? 'seal' : 'next'), current, locked);
   }).join('');
 
   const itemRows = Object.values(ITEMS).map((it) => {
@@ -797,97 +840,101 @@ function renderStorage() {
     let current = false;
     if (it.id === 'item-f015-hemp-cleat-boots') {
       current = st.hasBoots;
-      status = st.hasBoots ? '已裝備 · 濕地防滑 ≥ 0.56' : '未持有 · 托比亞斯購買 / 洛緹支線';
+      status = st.hasBoots ? (en ? 'Equipped · Wet grip ≥ 0.56' : '已裝備 · 濕地防滑 ≥ 0.56') : (en ? 'Not owned · Tobias or Lotti’s quest' : '未持有 · 托比亞斯購買 / 洛緹支線');
       mark = st.hasBoots ? 'check' : 'next';
     } else if (it.id === 'item-f015-brine-mist-coat') {
       current = st.hasCoat;
-      status = st.hasCoat ? '已裝備 · 水中移速僅 -6%' : '未持有 · 索爾特崖訂製 / 購買';
+      status = st.hasCoat ? (en ? 'Equipped · Water drag only -6%' : '已裝備 · 水中移速僅 -6%') : (en ? 'Not owned · Tailor or buy in Saltledge' : '未持有 · 索爾特崖訂製 / 購買');
       mark = st.hasCoat ? 'check' : 'next';
     } else if (it.id === 'item-f015-tide-gauge-dial') {
       current = st.hasDial;
-      status = st.hasDial ? '已裝備 · HUD 顯示海閘倒數' : '未持有 · 完成海因茨支線贈送';
+      status = st.hasDial ? (en ? 'Equipped · Shows early sluice countdown' : '已裝備 · HUD 顯示海閘倒數') : (en ? 'Not owned · Reward from Heinz’s quest' : '未持有 · 完成海因茨支線贈送');
       mark = st.hasDial ? 'check' : 'next';
     } else if (it.id === 'item-f015-tide-cleaver-falchion') {
       current = st.hasFalchion;
-      status = st.hasFalchion ? '已持有 · 按 4 鍵或上方裝備' : '未持有 · Boss 克萊斯 LA 獎勵';
+      status = st.hasFalchion ? (en ? 'Owned · Press 4 or equip above' : '已持有 · 按 4 鍵或上方裝備') : (en ? 'Not owned · Crassus Last Attack Bonus' : '未持有 · Boss 克萊斯 LA 獎勵');
       mark = st.hasFalchion ? 'check' : 'seal';
     } else if (it.id === 'item-f015-smoked-fjord-fillet') {
       const cnt = st.items[it.id] || 0;
-      status = `持有 ×${cnt} · ${cnt > 0 ? '點擊立刻食用 (+380 HP)' : '可向托比亞斯補給'}`;
+      status = en ? `Owned ×${cnt} · ${cnt > 0 ? 'Click to eat (+380 HP)' : 'Restock from Tobias'}` : `持有 ×${cnt} · ${cnt > 0 ? '點擊立刻食用 (+380 HP)' : '可向托比亞斯補給'}`;
       action = cnt > 0 ? 'use-fillet' : `item-${it.id}`;
     } else if (it.id === 'item-f015-salt-bath-oil') {
       const cnt = st.items[it.id] || 0;
-      status = `持有 ×${cnt} · ${cnt > 0 ? '點擊立刻塗抹防鏽油' : '可向克勞斯或托比亞斯購買'}`;
+      status = en ? `Owned ×${cnt} · ${cnt > 0 ? 'Click to coat weapon' : 'Buy from Klaus or Tobias'}` : `持有 ×${cnt} · ${cnt > 0 ? '點擊立刻塗抹防鏽油' : '可向克勞斯或托比亞斯購買'}`;
       action = cnt > 0 ? 'use-oil' : `item-${it.id}`;
     }
-    return row(action, `${esc(it.name)} <em class="f15-tag">${esc(it.rarity)}</em>`, status, mark, current);
+    return row(action, `${esc(en ? it.en : it.name)} <em class="f15-tag">${esc(it.rarity)}</em>`, status, mark, current);
   }).join('');
 
   const matsHtml = Object.entries(MATERIALS).map(([k, m]) => {
     const qty = st.materials[k] || 0;
-    return `<span class="f15-chip${qty > 0 ? ' on' : ''}" title="${esc(m.desc)}">${esc(m.name)} ×${qty}</span>`;
+    const mName = en ? (MATERIAL_EN[k]?.name || m.name) : m.name;
+    const mDesc = en ? (MATERIAL_EN[k]?.desc || m.desc) : m.desc;
+    return `<span class="f15-chip${qty > 0 ? ' on' : ''}" title="${esc(mDesc)}">${esc(mName)} ×${qty}</span>`;
   }).join('');
 
-  return `${caption('武器切換　/　PURE PHYSICAL')}
+  return `${caption(en ? 'WEAPONS / PURE PHYSICAL' : '武器切換　/　PURE PHYSICAL')}
     ${wepRows}
-    ${caption('第 15 層 6 件專屬原創物產')}
+    ${caption(en ? 'FLOOR 15 SIGNATURE ITEMS (6)' : '第 15 層 6 件專屬原創物產')}
     ${itemRows}
-    ${caption('野外採集與怪物掉落素材')}
+    ${caption(en ? 'GATHERED & MONSTER MATERIALS' : '野外採集與怪物掉落素材')}
     <div class="f15-chip-grid">${matsHtml}</div>`;
 }
 
 function renderItemDetail() {
   const it = ITEMS[activeItemId];
-  if (!it) return '<p>查無物產資料。</p>';
+  const en = lang === 'en';
+  if (!it) return `<p>${en ? 'Item data not found.' : '查無物產資料。'}</p>`;
   const st = engine.state;
   let owned = '';
-  if (it.id === 'item-f015-hemp-cleat-boots') owned = st.hasBoots ? '已裝備' : '未持有（東岸托比亞斯 1,450 Col 或洛緹和平誘遷贈送）';
-  else if (it.id === 'item-f015-brine-mist-coat') owned = st.hasCoat ? '已裝備（HP 上限 +60）' : '未持有（東岸托比亞斯 4,800 Col 或 沼澤韌革×3 + 1,900 Col 訂製）';
-  else if (it.id === 'item-f015-tide-gauge-dial') owned = st.hasDial ? '已裝備（已啟用海閘提早 9m15s 倒數）' : '未持有（完成海因茨支線《聽鐘的測潮人》贈送）';
-  else if (it.id === 'item-f015-tide-cleaver-falchion') owned = st.hasFalchion ? '已持有（免疫鹽蝕 · 可於武器欄切換）' : '未持有（於 Boss 戰擊破斷潮重螯・克萊斯獲得 LA 獎勵）';
-  else owned = `持有數量：×${st.items[it.id] || 0}`;
+  if (it.id === 'item-f015-hemp-cleat-boots') owned = st.hasBoots ? (en ? 'Equipped' : '已裝備') : (en ? 'Not owned (Tobias 1,450 Col or Lotti’s peaceful relocation)' : '未持有（東岸托比亞斯 1,450 Col 或洛緹和平誘遷贈送）');
+  else if (it.id === 'item-f015-brine-mist-coat') owned = st.hasCoat ? (en ? 'Equipped (Max HP +60)' : '已裝備（HP 上限 +60）') : (en ? 'Not owned (Tobias 4,800 Col, or Fen Leather ×3 + 1,900 Col)' : '未持有（東岸托比亞斯 4,800 Col 或 沼澤韌革×3 + 1,900 Col 訂製）');
+  else if (it.id === 'item-f015-tide-gauge-dial') owned = st.hasDial ? (en ? 'Equipped (9m15s early sluice countdown active)' : '已裝備（已啟用海閘提早 9m15s 倒數）') : (en ? 'Not owned (Reward from Heinz’s quest)' : '未持有（完成海因茨支線《聽鐘的測潮人》贈送）');
+  else if (it.id === 'item-f015-tide-cleaver-falchion') owned = st.hasFalchion ? (en ? 'Owned (Rust-proof · equip in Weapons)' : '已持有（免疫鹽蝕 · 可於武器欄切換）') : (en ? 'Not owned (Crassus Last Attack Bonus)' : '未持有（於 Boss 戰擊破斷潮重螯・克萊斯獲得 LA 獎勵）');
+  else owned = en ? `Owned: ×${st.items[it.id] || 0}` : `持有數量：×${st.items[it.id] || 0}`;
 
   return `<div class="f15-card">
-      <div class="f15-card-head"><strong>${esc(it.name)}</strong><span class="f15-tag">${esc(it.rarity)}</span></div>
-      <div class="f15-en">${esc(it.en)}</div>
-      <p>${esc(it.desc)}</p>
-      <div class="f15-meta-line">基準價：${it.basePrice.toLocaleString()} Col　·　狀態：${owned}</div>
+      <div class="f15-card-head"><strong>${esc(en ? it.en : it.name)}</strong><span class="f15-tag">${esc(it.rarity)}</span></div>
+      <div class="f15-en">${esc(en ? it.name : it.en)}</div>
+      <p>${esc(en ? (it.descEn || it.desc) : it.desc)}</p>
+      <div class="f15-meta-line">${en ? `Base Price: ${it.basePrice.toLocaleString()} Col · Status: ${owned}` : `基準價：${it.basePrice.toLocaleString()} Col　·　狀態：${owned}`}</div>
     </div>
-    ${it.id === 'item-f015-smoked-fjord-fillet' && (st.items[it.id] || 0) > 0 ? row('use-fillet', '立刻食用煙燻峽鹽魚排', '回復 380 HP 並附加驅寒穩息', 'check') : ''}
-    ${it.id === 'item-f015-salt-bath-oil' && (st.items[it.id] || 0) > 0 ? row('use-oil', '立刻塗抹鹽浴回火防鏽油', '抵消第 15 層 1.20× 鹽霧腐蝕', 'check') : ''}
-    ${row('warp-saltledge', '傳送至東岸索爾特崖（托比亞斯商隊）', canWarpToLandmark('saltledge') ? '補給物產、訂製防潮大衣與防滑縛鞋' : '🔒 須先親自抵達探索後解鎖傳送（S13 規則）', canWarpToLandmark('saltledge') ? 'map' : 'seal', false, !canWarpToLandmark('saltledge'))}
-    ${row('warp-smithy', '傳送至鹽崖鍛造街（克勞斯工坊）', '修繕磨刃、購買防鏽油與 24h 鹽浴回火', 'map')}`;
+    ${it.id === 'item-f015-smoked-fjord-fillet' && (st.items[it.id] || 0) > 0 ? row('use-fillet', en ? 'Eat Smoked Fjord-Salt Fillet Now' : '立刻食用煙燻峽鹽魚排', en ? 'Restores 380 HP and grants Warmth' : '回復 380 HP 並附加驅寒穩息', 'check') : ''}
+    ${it.id === 'item-f015-salt-bath-oil' && (st.items[it.id] || 0) > 0 ? row('use-oil', en ? 'Apply Salt-Bath Anti-Rust Oil Now' : '立刻塗抹鹽浴回火防鏽油', en ? 'Negates Floor 15 1.20× salt-spray corrosion' : '抵消第 15 層 1.20× 鹽霧腐蝕', 'check') : ''}
+    ${row('warp-saltledge', en ? 'Warp to Saltledge (Tobias’s Caravan)' : '傳送至東岸索爾特崖（托比亞斯商隊）', canWarpToLandmark('saltledge') ? (en ? 'Restock supplies, tailor coat & buy cleat boots' : '補給物產、訂製防潮大衣與防滑縛鞋') : (en ? '🔒 Visit on foot once to unlock fast travel (S13)' : '🔒 須先親自抵達探索後解鎖傳送（S13 規則）'), canWarpToLandmark('saltledge') ? 'map' : 'seal', false, !canWarpToLandmark('saltledge'))}
+    ${row('warp-smithy', en ? 'Warp to Brine-Smithy Row (Klaus’s Forge)' : '傳送至鹽崖鍛造街（克勞斯工坊）', en ? 'Repair weapons, buy oil & 24h salt-bath temper' : '修繕磨刃、購買防鏽油與 24h 鹽浴回火', 'map')}`;
 }
 
 function renderSkills() {
   const st = engine.state;
+  const en = lang === 'en';
   const wep = WEAPONS[st.weaponId] || WEAPONS.hammer;
   const eq = st.equippedSkills || DEFAULT_EQUIPPED_SKILLS;
   const burstPct = Math.round(engine.burstEnergy || 0);
 
   const slotCards = ['dash', 'main', 'guard', 'burst'].map((slot) => {
     const def = SWORD_SKILL_MAP[eq[slot]];
-    const [slotZh, keyTxt] = SLOT_META[slot];
+    const [slotZh, keyTxt, slotEn] = SLOT_META[slot];
     return `<div class="f15-slot-card" style="--sk-col:${def?.color || '#5ab8ff'}">
-      <small>[${keyTxt}] ${slotZh}${slot === 'burst' ? ` · 爆氣 ${burstPct}%` : ''}</small>
-      <strong>${esc(def ? def.name : '未裝備')}</strong>
+      <small>[${keyTxt}] ${en ? slotEn : slotZh}${slot === 'burst' ? (en ? ` · Burst ${burstPct}%` : ` · 爆氣 ${burstPct}%`) : ''}</small>
+      <strong>${esc(def ? (en ? def.en : def.name) : (en ? 'Empty' : '未裝備'))}</strong>
     </div>`;
   }).join('');
 
   const swordSkillRows = SWORD_SKILLS.map((sk) => {
     const isEq = eq[sk.slot] === sk.id;
-    const [slotZh, keyTxt] = SLOT_META[sk.slot];
+    const [slotZh, keyTxt, slotEn] = SLOT_META[sk.slot];
     const hitInfo = sk.hits?.length
-      ? `${sk.hits.length} 段 · 合計 ×${sk.hits.reduce((a, h) => a + h.mult, 0).toFixed(2)}`
-      : `減傷 ${Math.round((1 - (sk.factor ?? 0.3)) * 100)}% · 彈反 ${sk.parryWindow}s`;
+      ? (en ? `${sk.hits.length} hits · Total ×${sk.hits.reduce((a, h) => a + h.mult, 0).toFixed(2)}` : `${sk.hits.length} 段 · 合計 ×${sk.hits.reduce((a, h) => a + h.mult, 0).toFixed(2)}`)
+      : (en ? `-${Math.round((1 - (sk.factor ?? 0.3)) * 100)}% DMG · Parry ${sk.parryWindow}s` : `減傷 ${Math.round((1 - (sk.factor ?? 0.3)) * 100)}% · 彈反 ${sk.parryWindow}s`);
     return `<div class="f15-skill-row${isEq ? ' equipped' : ''}" style="--sk-col:${sk.color}">
       <div class="f15-skill-info">
-        <strong>${esc(sk.name)} <em class="f15-tag">${slotZh} [${keyTxt}]</em></strong>
-        <small>${esc(sk.desc)}（${hitInfo} · CD ${sk.cd}s）</small>
+        <strong>${esc(en ? sk.en : sk.name)} <em class="f15-tag">${en ? slotEn : slotZh} [${keyTxt}]</em></strong>
+        <small>${esc(en ? (sk.descEn || sk.desc) : sk.desc)} (${hitInfo} · CD ${sk.cd}s)</small>
       </div>
       <div class="f15-skill-btns">
-        <button type="button" class="f15-shop-btn buy" data-action="equipskill-${esc(sk.id)}" ${isEq ? 'disabled' : ''}>${isEq ? '使用中' : '裝備'}</button>
-        ${exploring() ? `<button type="button" class="f15-shop-btn sell" data-action="demoskill-${esc(sk.id)}">示範</button>` : ''}
+        <button type="button" class="f15-shop-btn buy" data-action="equipskill-${esc(sk.id)}" ${isEq ? 'disabled' : ''}>${isEq ? (en ? 'Equipped' : '使用中') : (en ? 'Equip' : '裝備')}</button>
+        ${exploring() ? `<button type="button" class="f15-shop-btn sell" data-action="demoskill-${esc(sk.id)}">${en ? 'Demo' : '示範'}</button>` : ''}
       </div>
     </div>`;
   }).join('');
@@ -895,22 +942,24 @@ function renderSkills() {
   const skillRows = Object.values(WEAPONS).map((w) => {
     const locked = w.id === 'falchion' && !st.hasFalchion;
     const current = st.weaponId === w.id;
+    const wName = en ? (WEAPON_EN[w.id]?.name || w.en) : w.name;
+    const wSk = en ? (WEAPON_EN[w.id]?.skillName || w.skillName) : w.skillName;
     const sub = locked
-      ? `${w.name}（尚未解鎖） · 基礎 ${w.baseDmg}`
-      : `${w.name} · 基礎 ${w.baseDmg} · 破殼 ×${w.shellBonus.toFixed(2)} · 冷卻 ${w.cooldown.toFixed(2)}s`;
-    return row(`equip-${w.id}`, esc(w.skillName), sub, current ? 'check' : (locked ? 'seal' : 'skills'), current, locked);
+      ? (en ? `${wName} (Locked) · Base ${w.baseDmg}` : `${w.name}（尚未解鎖） · 基礎 ${w.baseDmg}`)
+      : (en ? `${wName} · Base ${w.baseDmg} · Shell ×${w.shellBonus.toFixed(2)} · CD ${w.cooldown.toFixed(2)}s` : `${w.name} · 基礎 ${w.baseDmg} · 破殼 ×${w.shellBonus.toFixed(2)} · 冷卻 ${w.cooldown.toFixed(2)}s`);
+    return row(`equip-${w.id}`, esc(wSk), sub, current ? 'check' : (locked ? 'seal' : 'skills'), current, locked);
   }).join('');
 
-  return `${caption('目前裝備的四槽劍技（右下圓鈕與快捷鍵同步）')}
+  return `${caption(en ? 'EQUIPPED SWORD SKILLS (SYNCED WITH CLUSTER & HOTKEYS)' : '目前裝備的四槽劍技（右下圓鈕與快捷鍵同步）')}
     <div class="f15-slot-grid">${slotCards}</div>
-    ${exploring() ? row('warp-training_grounds', '傳送至「布萊恩港・劍技訓練場」', '3 座黃金甲冑訓練木人 · 安全圈內自由試招與連擊計傷', 'sword') : ''}
-    ${caption('SAO 劍技庫（可自由裝備並點擊「示範」立即出招）')}
+    ${exploring() ? row('warp-training_grounds', en ? 'Warp to Brinehold Training Grounds' : '傳送至「布萊恩港・劍技訓練場」', en ? '3 armored dummies inside the safe zone for free skill & combo practice' : '3 座黃金甲冑訓練木人 · 安全圈內自由試招與連擊計傷', 'sword') : ''}
+    ${caption(en ? 'SAO SWORD SKILL LIBRARY (EQUIP OR CLICK DEMO)' : 'SAO 劍技庫（可自由裝備並點擊「示範」立即出招）')}
     ${swordSkillRows}
-    ${caption(`目前武器：${esc(wep.name)} · 切換對應武器`)}
+    ${caption(en ? `EQUIPPED WEAPON: ${esc(WEAPON_EN[wep.id]?.name || wep.en)} · SWITCH WEAPON` : `目前武器：${esc(wep.name)} · 切換對應武器`)}
     ${skillRows}
-    ${caption('即時補給與迴避快捷鍵')}
-    ${row('use-fillet', '[F] 索爾特崖煙燻魚排', `剩餘 ×${st.items['item-f015-smoked-fjord-fillet'] || 0} · 回復 380 HP`, 'next', false, (st.items['item-f015-smoked-fjord-fillet'] || 0) <= 0)}
-    ${row('use-oil', '[G] 鹽浴回火防鏽油', `剩餘 ×${st.items['item-f015-salt-bath-oil'] || 0} · 保護武器免受鹽蝕`, 'next', false, (st.items['item-f015-salt-bath-oil'] || 0) <= 0)}`;
+    ${caption(en ? 'QUICK CONSUMABLES' : '即時補給與迴避快捷鍵')}
+    ${row('use-fillet', en ? '[F] Smoked Fjord-Salt Fillet' : '[F] 索爾特崖煙燻魚排', en ? `Left ×${st.items['item-f015-smoked-fjord-fillet'] || 0} · Restores 380 HP` : `剩餘 ×${st.items['item-f015-smoked-fjord-fillet'] || 0} · 回復 380 HP`, 'next', false, (st.items['item-f015-smoked-fjord-fillet'] || 0) <= 0)}
+    ${row('use-oil', en ? '[G] Salt-Bath Anti-Rust Oil' : '[G] 鹽浴回火防鏽油', en ? `Left ×${st.items['item-f015-salt-bath-oil'] || 0} · Protects blade from salt wear` : `剩餘 ×${st.items['item-f015-salt-bath-oil'] || 0} · 保護武器免受鹽蝕`, 'next', false, (st.items['item-f015-salt-bath-oil'] || 0) <= 0)}`;
 }
 
 function renderJournal() {
@@ -1024,13 +1073,14 @@ function gorgeChartSvg() {
   const L = mapLayersSvg(mapX, mapY, 1.55, flooded);
   const pos = engine.playerPos;
   const inside = Math.abs(pos.x) < 125 && pos.z > -188 && pos.z < 128;
+  const en = lang === 'en';
   const names = [
     ['布萊恩港', -94, 2], ['鍛造街', -98, -30], ['潮鐘樓', -88, 24], ['西渡口', -66, 9], ['東渡口', 66, 14],
     ['索爾特崖採鹽村', 88, -6], ['高架木橋', 61, -72], ['錨石站', 58, -124], ['海門要塞', 0, -124],
     ['沉潮海閘塔', 0, -170], ['鋼柱潮穴', 0, 82], ['淬火窖', -50, 50], ['鹽沼', -100, 92],
     ['西崖棧道', -62, -58], ['東崖棧道', 62, 24], ['低潮堤道', -4, 26]
-  ].map(([t, x, z]) => mapLabel(mapX(x), mapY(z), t, 8.4)).join('');
-  return `<svg class="fjord-chart fjord-chart-gorge" viewBox="0 0 ${W} ${H + 40}" role="img" aria-label="峽灣核心區道路與據點詳圖">
+  ].map(([t, x, z]) => mapLabel(mapX(x), mapY(z), en ? (GORGE_LABEL_EN[t] || t) : t, en ? 7.6 : 8.4)).join('');
+  return `<svg class="fjord-chart fjord-chart-gorge" viewBox="0 0 ${W} ${H + 40}" role="img" aria-label="${en ? 'Core gorge roads and landmarks chart' : '峽灣核心區道路與據點詳圖'}">
     <defs><clipPath id="f15-gorge-clip"><rect x="0" y="0" width="${W}" height="${H}"/></clipPath></defs>
     <g clip-path="url(#f15-gorge-clip)">
       <rect width="${W}" height="${H}" fill="#3a4f45"/>
@@ -1048,11 +1098,17 @@ function gorgeChartSvg() {
       ${mapLabel(14 + 25 * k, H - 19, '50 m', 8)}
     </g>
     <rect x="0" y="${H}" width="${W}" height="40" fill="#0d1722"/>
-    ${[['street', '街道'], ['track', '黃土車道'], ['stairs', '石階'], ['causeway', '低潮堤道'], ['deck', '木棧道'], ['cable', '懸索']].map(([kind, t], i) => {
+    ${(en
+      ? [['street', 'Street'], ['track', 'Dirt'], ['stairs', 'Stairs'], ['causeway', 'Causeway'], ['deck', 'Deck'], ['cable', 'Cable']]
+      : [['street', '街道'], ['track', '黃土車道'], ['stairs', '石階'], ['causeway', '低潮堤道'], ['deck', '木棧道'], ['cable', '懸索']]
+    ).map(([kind, t], i) => {
       const [c, w, d] = ROAD_STYLE[kind];
       return `<path d="M${10 + i * 58} ${H + 12} h13" stroke="${c}" stroke-width="${w * 1.5}"${d ? ` stroke-dasharray="${d.join(' ')}"` : ''}/><text x="${26 + i * 58}" y="${H + 15}" style="font-size:7.6px;fill:#e2e8f0">${t}</text>`;
     }).join('')}
-    ${[['#fbbf24', '石龕'], ['#fde047', '寶箱'], ['#7dd3fc', '採集點'], ['#fb923c', '沉鐵（退潮）'], ['#c4b5fd', '遺跡故事'], ['#5eead4', '設施']].map(([c, t], i) =>
+    ${(en
+      ? [['#fbbf24', 'Niche'], ['#fde047', 'Chest'], ['#7dd3fc', 'Gather'], ['#fb923c', 'Sunken Iron'], ['#c4b5fd', 'Lore'], ['#5eead4', 'Facility']]
+      : [['#fbbf24', '石龕'], ['#fde047', '寶箱'], ['#7dd3fc', '採集點'], ['#fb923c', '沉鐵（退潮）'], ['#c4b5fd', '遺跡故事'], ['#5eead4', '設施']]
+    ).map(([c, t], i) =>
       `<circle cx="${16 + i * 58}" cy="${H + 28}" r="3" fill="${c}"/><text x="${22 + i * 58}" y="${H + 31}" style="font-size:7.6px;fill:#e2e8f0">${t}</text>`).join('')}
   </svg>`;
 }
@@ -1060,82 +1116,106 @@ function gorgeChartSvg() {
 const mapContext = () => ({ disc: engine.disc, landmarks: LANDMARKS, canWarp: canWarpToLandmark, pos: engine.playerPos, yaw: engine.playerYaw, waterY: engine.waterY });
 
 function renderMap() {
+  const en = lang === 'en';
   const curZone = engine.currentSurface.zone;
   const disc = engine.disc?.ready ? engine.disc : null;
-  const discRows = disc ? Object.entries(discGroups(disc)).map(([title, list]) => `${caption(title)}<div class="f15-route">${list.map((p) => row(`warp-disc_${p.id}`, esc(p.name), `海拔 ${p.elev} m · ${p.safe ? '安全圈' : '圈外'} · ${esc(p.note)}`, 'next', p.zone === curZone)).join('')}</div>`).join('') : '';
+  const discRows = disc ? Object.entries(discGroups(disc)).map(([title, list]) => `${caption(title)}<div class="f15-route">${list.map((p) => {
+    const pName = en ? (OUTER_PLACE_NAMES_EN[p.id] || p.name) : p.name;
+    const pNote = en ? (p.noteEn || p.note) : p.note;
+    const meta = en ? `Elev. ${p.elev} m · ${p.safe ? 'Safe Zone' : 'Wilds'} · ${pNote}` : `海拔 ${p.elev} m · ${p.safe ? '安全圈' : '圈外'} · ${p.note}`;
+    return row(`warp-disc_${p.id}`, esc(pName), esc(meta), 'next', p.zone === curZone);
+  }).join('')}</div>`).join('') : '';
   const rows = Object.values(LANDMARKS).filter((lm) => !lm.disc).map((lm) => {
     const level = engine.exploration?.levelForLocal?.(lm.zone) || (lm.safe ? 'visited' : 'hidden');
     const canTravel = lm.zone === 'brinehold' || (engine.exploration?.canTravelToLocal?.(lm.zone) ?? true);
-    const expBadge = level === 'visited' ? '已到訪' : (level === 'charted' ? '已購圖・未到訪' : '未探索');
-    const tag = `${lm.safe ? `+${lm.elev}m 安全` : `+${lm.elev}m 圈外`} · ${expBadge}`;
-    return row(`warp-${lm.id}`, esc(lm.name), `${tag} · ${esc(lm.note)}`, canTravel ? 'next' : 'seal', lm.zone === curZone, !canTravel);
+    const expBadge = en
+      ? (level === 'visited' ? 'Visited' : (level === 'charted' ? 'Charted · Unvisited' : 'Unexplored'))
+      : (level === 'visited' ? '已到訪' : (level === 'charted' ? '已購圖・未到訪' : '未探索'));
+    const tag = en
+      ? `${lm.safe ? `+${lm.elev}m Safe` : `+${lm.elev}m Field`} · ${expBadge}`
+      : `${lm.safe ? `+${lm.elev}m 安全` : `+${lm.elev}m 圈外`} · ${expBadge}`;
+    const lmName = en ? (LANDMARK_EN[lm.id]?.name || lm.name) : lm.name;
+    const lmNote = en ? (LANDMARK_EN[lm.id]?.note || lm.note) : lm.note;
+    return row(`warp-${lm.id}`, esc(lmName), `${tag} · ${esc(lmNote)}`, canTravel ? 'next' : 'seal', lm.zone === curZone, !canTravel);
   }).join('');
 
-  return `${caption('第 15 層全圖（直徑 8.6 公里）')}
+  return `${caption(en ? 'FLOOR 15 FULL MAP (8.6 KM DIAMETER)' : '第 15 層全圖（直徑 8.6 公里）')}
     ${discMapHtml(mapContext())}
-    ${caption('峽灣核心區詳圖（道路、棧道與全部據點）')}
+    ${caption(en ? 'CORE GORGE DETAIL (ROADS, CATWALKS & POIS)' : '峽灣核心區詳圖（道路、棧道與全部據點）')}
     ${gorgeChartSvg()}
-    ${row('boss', '沉潮海閘塔頂層 · 斷潮重螯・克萊斯', '直接進入守層 Boss 決戰廳（保留目前存檔與裝備）', 'sword')}
-    ${caption(`核心峽谷 ${Object.values(LANDMARKS).filter((lm) => !lm.disc).length} 大地標快速傳送（S13 探索資格：僅限親自到訪區域）`)}
+    ${row('boss', en ? 'Sunken Sluice Top · Crassus the Tide-Breaker' : '沉潮海閘塔頂層 · 斷潮重螯・克萊斯', en ? 'Enter the Floor Boss Arena directly (keeps current save & gear)' : '直接進入守層 Boss 決戰廳（保留目前存檔與裝備）', 'sword')}
+    ${caption(en ? `CORE GORGE FAST TRAVEL (${Object.values(LANDMARKS).filter((lm) => !lm.disc).length} LANDMARKS · VISIT ON FOOT TO UNLOCK)` : `核心峽谷 ${Object.values(LANDMARKS).filter((lm) => !lm.disc).length} 大地標快速傳送（S13 探索資格：僅限親自到訪區域）`)}
     <div class="f15-route">${rows}</div>
     ${discRows}
-    <p class="f15-footnote">目前座標 X ${Math.round(engine.playerPos.x)}　Y ${engine.playerPos.y.toFixed(1)}m　Z ${Math.round(engine.playerPos.z)}　·　水位 ${engine.waterY.toFixed(1)}m</p>`;
+    <p class="f15-footnote">${en ? `Position X ${Math.round(engine.playerPos.x)}  Y ${engine.playerPos.y.toFixed(1)}m  Z ${Math.round(engine.playerPos.z)} · Tide ${engine.waterY.toFixed(1)}m` : `目前座標 X ${Math.round(engine.playerPos.x)}　Y ${engine.playerPos.y.toFixed(1)}m　Z ${Math.round(engine.playerPos.z)}　·　水位 ${engine.waterY.toFixed(1)}m`}</p>`;
 }
 
 function renderTools() {
+  const en = lang === 'en';
   const perf = window.__floor015Stats || {};
   const w = WEATHERS[engine.weatherIdx];
   const curTide = engine.tidePhase.id;
-  const tidePresets = [
+  const tidePresets = en ? [
+    ['lowest', 'Lowest (0.2m)', 'Quench-Vault'],
+    ['warn20', '20m Warning', 'Double Bell'],
+    ['surge', 'Tidal Bore', 'Surge Alert'],
+    ['high', 'High Tide (18m)', 'Cableway Only']
+  ] : [
     ['lowest', '最低潮 (0.2m)', '開淬火室'],
     ['warn20', '急漲前 20m', '雙響促鐘'],
     ['surge', '怒潮白浪牆', '湧潮警戒'],
     ['high', '滿潮 (18m)', '吊籠限定']
   ];
-  const speeds = [
+  const speeds = en ? [
+    [0, 'Pause'], [1, '1× Real'], [30, '30× Default'], [60, '60× Explore'], [300, '300× Watch']
+  ] : [
     [0, '暫停'], [1, '1× 即時'], [30, '30× 預設'], [60, '60× 探索'], [300, '300× 觀潮']
   ];
-  const moods = [
+  const moods = en ? [
+    ['afternoon', 'Nordic Sun'], ['dawn', 'Dawn Mist'], ['dusk', 'Amber Dusk'], ['warning', 'Crimson Alert']
+  ] : [
     ['afternoon', '北歐晴日'], ['dawn', '晨曦薄霧'], ['dusk', '黃昏金雲'], ['warning', '紅蓮警戒']
   ];
-  const qualModes = [
+  const qualModes = en ? [
+    ['cinema', 'Cinema 4×AO'], ['balanced', 'Balanced 60fps'], ['fast', 'Fast / Battery']
+  ] : [
     ['cinema', '電影 4×AO'], ['balanced', '平衡 60fps'], ['fast', '極速省電']
   ];
 
   return `<div class="f15-telemetry">
-      <div><small>潮汐狀態</small><strong>${esc(engine.tidePhase.zh)}</strong></div>
-      <div><small>即時水位</small><strong>${engine.waterY.toFixed(1)} m</strong></div>
-      <div><small>鋼柱共鳴</small><strong>${Math.round(engine.pillarHz)} Hz</strong></div>
-      <div><small>效能監測</small><strong>${perf.fps || 60} FPS · ${perf.mainDrawCalls || 0} DC</strong></div>
+      <div><small>${en ? 'Tide Phase' : '潮汐狀態'}</small><strong>${esc(en ? (PHASE_EN[engine.tidePhase.id] || engine.tidePhase.zh) : engine.tidePhase.zh)}</strong></div>
+      <div><small>${en ? 'Water Level' : '即時水位'}</small><strong>${engine.waterY.toFixed(1)} m</strong></div>
+      <div><small>${en ? 'Pillar Tone' : '鋼柱共鳴'}</small><strong>${Math.round(engine.pillarHz)} Hz</strong></div>
+      <div><small>${en ? 'Performance' : '效能監測'}</small><strong>${perf.fps || 60} FPS · ${perf.mainDrawCalls || 0} DC</strong></div>
     </div>
-    ${caption('TIDE // 快速切換潮位（0m ↔ 18m 雙態地貌）')}
+    ${caption(en ? 'TIDE // QUICK WATER LEVEL (0m ↔ 18m DUAL TERRAIN)' : 'TIDE // 快速切換潮位（0m ↔ 18m 雙態地貌）')}
     <div class="seg-grid">${tidePresets.map(([id, label, sub]) =>
       `<button type="button" data-action="tide-${id}" aria-pressed="${(id === 'lowest' && curTide === 'low_tide' && engine.waterY < 1.0) || (id === 'surge' && curTide === 'rising_surge') || (id === 'high' && curTide === 'high_tide')}">${label}<small>${sub}</small></button>`
     ).join('')}</div>
-    ${caption('TIME SCALE // 潮汐流速')}
+    ${caption(en ? 'TIME SCALE // TIDE SPEED' : 'TIME SCALE // 潮汐流速')}
     <div class="seg-grid">${speeds.map(([spd, label]) =>
       `<button type="button" data-action="speed-${spd}" aria-pressed="${engine.timeScale === spd}">${label}</button>`
     ).join('')}</div>
-    ${caption(`WEATHER // 峽灣天氣（目前風速 ${w.wind.toFixed(1)} m/s）`)}
+    ${caption(en ? `WEATHER // FJORD WEATHER (WIND ${w.wind.toFixed(1)} m/s)` : `WEATHER // 峽灣天氣（目前風速 ${w.wind.toFixed(1)} m/s）`)}
     <div class="seg-grid">${WEATHERS.map((wt, idx) =>
-      `<button type="button" data-action="weather-${idx}" aria-pressed="${engine.weatherIdx === idx}">${esc(wt.zh)}</button>`
+      `<button type="button" data-action="weather-${idx}" aria-pressed="${engine.weatherIdx === idx}">${esc(en ? (WEATHER_EN[wt.id]?.name || wt.zh) : wt.zh)}</button>`
     ).join('')}</div>
-    ${caption('LIGHTING // 電影光影調色')}
+    ${caption(en ? 'LIGHTING // COLOR GRADING' : 'LIGHTING // 電影光影調色')}
     <div class="seg-grid">${moods.map(([id, label]) =>
       `<button type="button" data-action="mood-${id}" aria-pressed="${engine.lightingMood === id}">${label}</button>`
     ).join('')}</div>
-    ${caption('RENDERER // 進階畫質模式')}
+    ${caption(en ? 'RENDERER // QUALITY MODE' : 'RENDERER // 進階畫質模式')}
     <div class="seg-grid cols-3">${qualModes.map(([id, label]) =>
       `<button type="button" data-action="rawqual-${id}" aria-pressed="${engine.qualityMode === id}">${label}</button>`
     ).join('')}</div>
-    ${caption('快捷工具')}
-    ${exploring() ? row('toggle-pov', engine.camMode === 'first' ? '切換為第三人稱冒險視角 (3P)' : '切換為第一人稱沉浸視角 (1P)', '快捷鍵 C · 第一／第三人稱即時切換', 'npc') : ''}
-    ${exploring() ? row('toggle-cam', engine.camMode === 'orbit' ? '返回冒險視角' : '切換全圖俯瞰軌道視角', '快捷鍵 V · 俯瞰直徑 8.6 公里的圓盤', 'eye') : ''}
-    ${row('sky-realtime', '同步全塔即時塔鐘 (JST)', 'S04 共用天空 · 對齊真實日月星表與日月蝕', 'globe')}
-    ${row('sky-nv-toggle', '切換天空夜視（浦金野效應）', 'S04 顯示舒適度設定', 'eye')}
-    ${row('edit-hud', '調整觸控按鍵配置', '拖曳、縮放與透明度（跨層共用版面）', 'settings')}
-    ${row('toggle-lang', lang === 'en' ? '切換介面語言：繁體中文' : 'Switch HUD Language: English', '雙語即時切換', 'globe')}
-    ${row('boss', '守層挑戰 · 斷潮重螯・克萊斯', '直接前往沉潮海閘塔頂層 Boss 決戰廳', 'sword')}`;
+    ${caption(en ? 'QUICK TOOLS' : '快捷工具')}
+    ${exploring() ? row('toggle-pov', engine.camMode === 'first' ? (en ? 'Switch to Third-Person View (3P)' : '切換為第三人稱冒險視角 (3P)') : (en ? 'Switch to First-Person View (1P)' : '切換為第一人稱沉浸視角 (1P)'), en ? 'Hotkey C · Instant 1P / 3P toggle' : '快捷鍵 C · 第一／第三人稱即時切換', 'npc') : ''}
+    ${exploring() ? row('toggle-cam', engine.camMode === 'orbit' ? (en ? 'Return to Adventure Camera' : '返回冒險視角') : (en ? 'Full-Disc Orbit Overview' : '切換全圖俯瞰軌道視角'), en ? 'Hotkey V · Survey the 8.6 km circular disc' : '快捷鍵 V · 俯瞰直徑 8.6 公里的圓盤', 'eye') : ''}
+    ${row('sky-realtime', en ? 'Sync Live Tower Clock (JST)' : '同步全塔即時塔鐘 (JST)', en ? 'S04 Shared Sky · Live sun, moon, starfield & eclipses' : 'S04 共用天空 · 對齊真實日月星表與日月蝕', 'globe')}
+    ${row('sky-nv-toggle', en ? 'Toggle Sky Night Vision (Purkinje)' : '切換天空夜視（浦金野效應）', en ? 'S04 visual comfort setting' : 'S04 顯示舒適度設定', 'eye')}
+    ${row('edit-hud', en ? 'Edit Touch HUD Layout' : '調整觸控按鍵配置', en ? 'Drag, resize & adjust opacity (shared across floors)' : '拖曳、縮放與透明度（跨層共用版面）', 'settings')}
+    ${row('toggle-lang', lang === 'en' ? '切換介面語言：繁體中文' : 'Switch HUD Language: English', en ? 'Instant ZH / EN switch' : '雙語即時切換', 'globe')}
+    ${row('boss', en ? 'Floor Boss · Crassus the Tide-Breaker' : '守層挑戰 · 斷潮重螯・克萊斯', en ? 'Enter the Sunken Sluice Boss Arena directly' : '直接前往沉潮海閘塔頂層 Boss 決戰廳', 'sword')}`;
 }
 
 function renderRumors() {
@@ -1149,6 +1229,18 @@ function renderRumors() {
 }
 
 function renderHelp() {
+  if (lang === 'en') {
+    return `<h3>Movement & Camera</h3>
+      <p>WASD to move, Shift to sprint, Space to jump/dodge, and E to interact with NPCs or devices. Drag LMB to look around, scroll to zoom in 3P; press C to toggle First-Person (1P) / Third-Person (3P), and V for Full-Disc Orbit Overview.</p>
+      <h3>Combat & Sword Skills</h3>
+      <p>LMB or J to attack, RMB or R for your main Sword Skill; keys 1–4 switch between Warhammer, Straight Sword, Rapier, and Tide-Cleaver Falchion; F eats Smoked Fjord-Salt Fillet, G applies Anti-Rust Oil.</p>
+      <h3>Tides & Survival</h3>
+      <p>Low tide (0.2m) opens White Crustflat, Rivet-Pillar Hollow, and the hidden Submerged Quench-Vault. When pillar resonance climbs from 68 Hz toward 132 Hz, climb a +20m Shelter Niche or ride the cable-cage before the bore hits.</p>
+      <h3>Menu Shortcuts</h3>
+      <p>M toggles the main menu, I opens Equipment, K opens Skills, L opens Journal, and Esc goes back or closes. Enable Observatory Mode in Settings to simulate tides and weather freely.</p>
+      <h3>Touch Controls</h3>
+      <p>Touch devices show the virtual joystick on the bottom-left and action buttons on the bottom-right; tap the menu orb or the top tide bar anytime.</p>`;
+  }
   return `<h3>移動與視角</h3>
     <p>WASD 移動，Shift 奔跑，空白鍵跳躍與閃避，E 與 NPC／機關互動。左鍵拖曳轉動視角，第三人稱滾輪縮放；按 C 即時切換第一人稱（1P）與第三人稱（3P），按 V 切換全圖俯瞰軌道視角。</p>
     <h3>戰鬥與劍技</h3>
@@ -1190,24 +1282,28 @@ function renderShopSection(shopId) {
   const shop = engine.shops?.[shopId];
   if (!shop?.meta) return '';
   const st = engine.state;
+  const en = lang === 'en';
   const rows = shop.meta.shelfIds.map((itemId) => {
     const q = shop.quote(itemId);
-    const label = SHOP_ITEM_LABELS[itemId] || ITEMS[itemId]?.name || MATERIALS[itemId]?.name || itemId;
-    const stockStr = Number.isFinite(q.stock) ? `庫存 ${q.stock}` : '無限';
+    const label = en
+      ? (SHOP_ITEM_EN[itemId] || ITEMS[itemId]?.en || MATERIAL_EN[itemId]?.name || itemId)
+      : (SHOP_ITEM_LABELS[itemId] || ITEMS[itemId]?.name || MATERIALS[itemId]?.name || itemId);
+    const stockStr = Number.isFinite(q.stock) ? (en ? `Stock ${q.stock}` : `庫存 ${q.stock}`) : (en ? 'Unlimited' : '無限');
     const owned = _ownedCount(itemId);
     const canBuy = q.buy !== null && !q.buyReason && st.col >= q.buy;
     const canSell = q.sell !== null && !q.sellReason && owned > 0;
-    const buyLabel = q.buy !== null ? `買 ${q.buy} Col` : '售罄';
-    const sellLabel = q.sell !== null ? `賣 ${q.sell} Col` : '不收';
+    const buyLabel = q.buy !== null ? (en ? `Buy ${q.buy} Col` : `買 ${q.buy} Col`) : (en ? 'Sold Out' : '售罄');
+    const sellLabel = q.sell !== null ? (en ? `Sell ${q.sell} Col` : `賣 ${q.sell} Col`) : (en ? 'N/A' : '不收');
     return `<div class="f15-shop-row">
-      <div class="f15-shop-info"><strong>${esc(label)}</strong><small>${stockStr} · 持有 ×${owned}</small></div>
+      <div class="f15-shop-info"><strong>${esc(label)}</strong><small>${stockStr} · ${en ? 'Owned' : '持有'} ×${owned}</small></div>
       <div class="f15-shop-btns">
         <button type="button" class="f15-shop-btn buy" data-action="${esc(`shopbuy-${shopId}::${itemId}`)}" ${canBuy ? '' : 'disabled'}>${buyLabel}</button>
         <button type="button" class="f15-shop-btn sell" data-action="${esc(`shopsell-${shopId}::${itemId}`)}" ${canSell ? '' : 'disabled'}>${sellLabel}</button>
       </div>
     </div>`;
   }).join('');
-  return `${caption(`S19 共用商店 · ${esc(shop.meta.name)}（持有 ${st.col.toLocaleString()} Col）`)}
+  const shopName = en ? (SHOP_NAME_EN[shopId] || shop.meta.name) : shop.meta.name;
+  return `${caption(en ? `S19 SHOP · ${esc(shopName)} (${st.col.toLocaleString()} Col)` : `S19 共用商店 · ${esc(shop.meta.name)}（持有 ${st.col.toLocaleString()} Col）`)}
     <div class="f15-shop-grid">${rows}</div>`;
 }
 
@@ -1215,55 +1311,89 @@ let puzzleDialog = null;
 let activePuzzlePanel = null;
 /** Klaus's anvil (S20): hand the weapon over, or work it yourself for a better chance (S24). */
 function addEnhanceActs(addAct) {
+  const en = lang === 'en';
   const st = engine.state, wep = WEAPONS[st.weaponId], next = engine.smithy.next(wep.id), level = enhanceLevel(st.forge, wep.id);
+  const wName = en ? (WEAPON_EN[wep.id]?.name || wep.en) : wep.name;
   const pct = (v) => `${Math.round(Math.min(1, v) * 100)}%`;
-  if (!next) { addAct(`《${wep.name}》已達強化上限 +${MAX_ENHANCE}`, `傷害 +${Math.round((enhanceMult(level) - 1) * 100)}%`, () => {}); return; }
-  const cost = [...Object.entries(next.inputs).map(([k, n]) => `${MATERIALS[k].name}×${n}（持有 ${st.materials[k] || 0}）`), `${next.fee} Col`].join('、');
+  if (!next) {
+    addAct(
+      en ? `${wName} is at max enhancement (+${MAX_ENHANCE})` : `《${wep.name}》已達強化上限 +${MAX_ENHANCE}`,
+      en ? `Damage +${Math.round((enhanceMult(level) - 1) * 100)}%` : `傷害 +${Math.round((enhanceMult(level) - 1) * 100)}%`,
+      () => {}
+    );
+    return;
+  }
+  const cost = en
+    ? [...Object.entries(next.inputs).map(([k, n]) => `${MATERIAL_EN[k]?.name || MATERIALS[k].name} ×${n} (have ${st.materials[k] || 0})`), `${next.fee} Col`].join(', ')
+    : [...Object.entries(next.inputs).map(([k, n]) => `${MATERIALS[k].name}×${n}（持有 ${st.materials[k] || 0}）`), `${next.fee} Col`].join('、');
   const strike = (quality) => {
     const res = engine.smithy.enhance(wep.id, { quality, opId: _newTxId() });
-    if (!res.ok) return addToast('材料或柯爾不足，克勞斯把武器還給了你。', 'warn');
+    if (!res.ok) return addToast(say('材料或柯爾不足，克勞斯把武器還給了你。', 'Not enough materials or Col—Klaus hands your weapon back.'), 'warn');
     engine.audio.playHit(true);
-    if (res.success) { engine.celebrate(); addToast(`🔥 強化成功！《${wep.name}》升至 +${res.level}，傷害共提升 ${Math.round((enhanceMult(res.level) - 1) * 100)}%。`, 'good'); }
-    else addToast(`火候差了一點，《${wep.name}》維持 +${res.level}，沒有受損。`, 'warn');
+    if (res.success) {
+      engine.celebrate();
+      addToast(say(
+        `🔥 強化成功！《${wep.name}》升至 +${res.level}，傷害共提升 ${Math.round((enhanceMult(res.level) - 1) * 100)}%。`,
+        `🔥 Enhancement succeeded! ${wName} is now +${res.level} (+${Math.round((enhanceMult(res.level) - 1) * 100)}% total DMG).`
+      ), 'good');
+    } else {
+      addToast(say(
+        `火候差了一點，《${wep.name}》維持 +${res.level}，沒有受損。`,
+        `Just missed the heat—${wName} stays at +${res.level}, unharmed.`
+      ), 'warn');
+    }
   };
-  const short = () => addToast('材料或柯爾不足！', 'warn');
-  addAct(`強化《${wep.name}》+${level} → +${next.to}（成功率 ${pct(next.rate)}）`, `交給克勞斯 · ${cost} · 失敗不降級`, () => (next.ready ? strike() : short()), next.ready);
+  const short = () => addToast(say('材料或柯爾不足！', 'Not enough materials or Col!'), 'warn');
+  addAct(
+    en ? `Enhance ${wName} +${level} → +${next.to} (${pct(next.rate)} chance)` : `強化《${wep.name}》+${level} → +${next.to}（成功率 ${pct(next.rate)}）`,
+    en ? `Let Klaus forge · ${cost} · no downgrade on fail` : `交給克勞斯 · ${cost} · 失敗不降級`,
+    () => (next.ready ? strike() : short()), next.ready
+  );
   if (next.rate >= 1) return;
-  addAct(`親手鍛打《${wep.name}》（成功率最高 ${pct(next.rate + HAND_BONUS.perfect)}）`, `依鍛打品質加成 · ${cost}`, () => {
-    if (!next.ready) return short();
-    closeWindow();
-    crafts.play('anvil').then((r) => {
-      if (!r) return;
-      if (r.status === 'fail') { addToast('鐵坯冷裂了，這次沒有動到武器與材料。', 'warn'); return; }
-      strike(r.quality);
-      persistState(engine.state);
-      engine._emitHud();
-    });
-    return 'closed';
-  });
+  addAct(
+    en ? `Temper ${wName} by hand (up to ${pct(next.rate + HAND_BONUS.perfect)})` : `親手鍛打《${wep.name}》（成功率最高 ${pct(next.rate + HAND_BONUS.perfect)}）`,
+    en ? `Bonus rate from smithing quality · ${cost}` : `依鍛打品質加成 · ${cost}`,
+    () => {
+      if (!next.ready) return short();
+      closeWindow();
+      crafts.play('anvil').then((r) => {
+        if (!r) return;
+        if (r.status === 'fail') { addToast(say('鐵坯冷裂了，這次沒有動到武器與材料。', 'The blank cracked cold—your weapon and materials were untouched.'), 'warn'); return; }
+        strike(r.quality);
+        persistState(engine.state);
+        engine._emitHud();
+      });
+      return 'closed';
+    }
+  );
 }
 
 /** The smokehouse (S17 recipe, S24 cooking): one fresh fish becomes one to three fillets. */
 function addSmokeAct(addAct) {
+  const en = lang === 'en';
   const st = engine.state, fish = st.materials.fjord_fish || 0;
-  addAct('借用煙燻屋，燻製魚排（峽灣鮮魚 ×1）', `持有鮮魚 ×${fish} · 火候越好，魚排越多`, () => {
-    if (fish < 1) return addToast('需要「峽灣鮮魚」。到鯡魚灣的岸邊垂釣就能取得。', 'warn');
-    closeWindow();
-    crafts.play('smoke').then((r) => {
-      const n = yieldOf(r);
-      if (!n) { if (r) addToast('火候失控，還好及時把魚搶了下來，鮮魚沒有損失。', 'warn'); return; }
-      const inv = engine.lifeSkills.inventory;
-      inv.add('fjord_fish', 1);
-      if (!engine.lifeSkills.recipes.craft('smoke_fillet')?.ok) return;
-      st.materials.fjord_fish = Math.max(0, (st.materials.fjord_fish || 0) - 1);
-      st.items['item-f015-smoked-fjord-fillet'] = (st.items['item-f015-smoked-fjord-fillet'] || 0) + n;
-      st.lifeSkills = engine.lifeSkills.toJSON();
-      addToast(`🐟 燻製完成，獲得《煙燻峽鹽魚排 ×${n}》。`, 'good');
-      persistState(st);
-      engine._emitHud();
-    });
-    return 'closed';
-  });
+  addAct(
+    en ? 'Use Smokehouse: Smoke Fjord Fillet (Fresh Fjord Fish ×1)' : '借用煙燻屋，燻製魚排（峽灣鮮魚 ×1）',
+    en ? `Have ×${fish} · Better heat yields more fillets` : `持有鮮魚 ×${fish} · 火候越好，魚排越多`,
+    () => {
+      if (fish < 1) return addToast(say('需要「峽灣鮮魚」。到鯡魚灣的岸邊垂釣就能取得。', 'You need Fresh Fjord Fish—go fishing off the shore at Herring Bay.'), 'warn');
+      closeWindow();
+      crafts.play('smoke').then((r) => {
+        const n = yieldOf(r);
+        if (!n) { if (r) addToast(say('火候失控，還好及時把魚搶了下來，鮮魚沒有損失。', 'Heat got away from you, but you pulled the fish out in time—nothing lost.'), 'warn'); return; }
+        const inv = engine.lifeSkills.inventory;
+        inv.add('fjord_fish', 1);
+        if (!engine.lifeSkills.recipes.craft('smoke_fillet')?.ok) return;
+        st.materials.fjord_fish = Math.max(0, (st.materials.fjord_fish || 0) - 1);
+        st.items['item-f015-smoked-fjord-fillet'] = (st.items['item-f015-smoked-fjord-fillet'] || 0) + n;
+        st.lifeSkills = engine.lifeSkills.toJSON();
+        addToast(say(`🐟 燻製完成，獲得《煙燻峽鹽魚排 ×${n}》。`, `🐟 Done smoking! Received Smoked Fjord-Salt Fillet ×${n}.`), 'good');
+        persistState(st);
+        engine._emitHud();
+      });
+      return 'closed';
+    }
+  );
 }
 
 const crafts = createCraftDialog({
@@ -1299,15 +1429,20 @@ function ensurePuzzleDialog() {
 
 function openPuzzleModal({ kind, title, onSolved } = {}) {
   const d = ensurePuzzleDialog();
+  const en = lang === 'en';
   const titleEl = d.querySelector('#f15-puzzle-title');
   const mount = d.querySelector('#f15-puzzle-mount');
-  if (titleEl) titleEl.textContent = title || '機關解謎';
+  const tipEl = d.querySelector('.f15-puzzle-tip');
+  const closeEl = d.querySelector('#f15-puzzle-close');
+  if (titleEl) titleEl.textContent = title || (en ? 'Mechanism Puzzle' : '機關解謎');
+  if (tipEl) tipEl.textContent = en ? 'Click "?" for a hint · Click "»" to skip mechanism' : '點擊「?」取得提示 · 點擊「»」略過機關';
+  if (closeEl) closeEl.setAttribute('aria-label', en ? 'Close puzzle' : '關閉解謎');
   activePuzzlePanel?.destroy?.();
   mount.textContent = '';
   const game = createFloor15Puzzle(kind);
   let finished = false;
   activePuzzlePanel = mountPuzzlePanel(mount, game, {
-    labels: { ok: '確認', stop: '停止', hint: '提示 ?', skip: '略過 »' },
+    labels: en ? { ok: 'Confirm', stop: 'Stop', hint: 'Hint ?', skip: 'Skip »' } : { ok: '確認', stop: '停止', hint: '提示 ?', skip: '略過 »' },
     onDone: (res) => {
       if (finished) return;
       if (res?.status === 'solved' || res?.status === 'skipped') {
@@ -1315,7 +1450,7 @@ function openPuzzleModal({ kind, title, onSolved } = {}) {
         onSolved?.(res);
         setTimeout(() => { if (d.open) d.close(); }, res.status === 'solved' ? 520 : 120);
       } else if (res?.status === 'failed') {
-        addToast('⚠ 機關校準失敗，再試一次吧！', 'warn');
+        addToast(say('⚠ 機關校準失敗，再試一次吧！', '⚠ Calibration failed—give it another try!'), 'warn');
         setTimeout(() => { if (d.open) d.close(); }, 650);
       }
     }
@@ -1761,13 +1896,14 @@ function show(id, update = false) {
   page = id;
   if (tabs[id] && exploring()) lastTab = id;
   const rail = exploring() && !!tabs[id];
-  let heading = tabs[id] || extras[id];
+  const en = lang === 'en';
+  let heading = (en ? (TABS_EN[id] || EXTRAS_EN[id]) : null) || tabs[id] || extras[id];
   if (id === 'npc') {
     const def = npcDef(activeNpcId);
-    heading = [def ? def.name : '交談', def ? def.en.toUpperCase() : 'DIALOGUE'];
+    heading = [def ? (en ? (def.en || def.name) : def.name) : (en ? 'Dialogue' : '交談'), def ? (en ? (def.roleEn || def.role || 'DIALOGUE').toUpperCase() : def.en.toUpperCase()) : 'DIALOGUE'];
   } else if (id === 'item') {
     const it = ITEMS[activeItemId];
-    heading = [it ? it.name : '物產詳情', it ? it.en.toUpperCase() : 'ITEM DETAIL'];
+    heading = [it ? (en ? it.en : it.name) : (en ? 'Item Detail' : '物產詳情'), it ? (en ? 'ITEM DETAIL' : it.en.toUpperCase()) : 'ITEM DETAIL'];
   }
   menu.render({
     id,
@@ -1775,7 +1911,7 @@ function show(id, update = false) {
     html: content(id),
     nav: rail,
     hasBack: stack.length > 0,
-    info: prefs.show ? '觀測模式' : '探索模式',
+    info: prefs.show ? (en ? 'Observatory Mode' : '觀測模式') : (en ? 'Exploration Mode' : '探索模式'),
     animate: !update && motion()
   });
 
@@ -1897,8 +2033,8 @@ function question(title, desc, yes) {
   afterYes = yes;
   ask.innerHTML = `<div class="confirm-panel"><small>CONFIRMATION</small><h2 id="question"></h2><p></p>
     <div class="confirm-choice">
-      <button type="button" data-action="yes">${icon('check')}確認</button>
-      <button type="button" autofocus data-action="no">${icon('close')}取消</button>
+      <button type="button" data-action="yes">${icon('check')}${lang === 'en' ? 'Confirm' : '確認'}</button>
+      <button type="button" autofocus data-action="no">${icon('close')}${lang === 'en' ? 'Cancel' : '取消'}</button>
     </div></div>`;
   $('question').textContent = title;
   ask.querySelector('p').textContent = desc;
@@ -1918,8 +2054,10 @@ function answer(ok) {
 
 function confirmBossGate() {
   question(
-    '前往守層 Boss 決戰廳？',
-    '推開沉潮海閘塔頂層青銅巨門，迎戰第 15 層守層 Boss「斷潮重螯・克萊斯」（目前進度與裝備將自動存檔）。',
+    lang === 'en' ? 'Enter Floor Boss Chamber?' : '前往守層 Boss 決戰廳？',
+    lang === 'en'
+      ? 'Push open the bronze doors atop Sunken Sluice Labyrinth and face Crassus the Tide-Breaker. Your progress and gear will be saved automatically.'
+      : '推開沉潮海閘塔頂層青銅巨門，迎戰第 15 層守層 Boss「斷潮重螯・克萊斯」（目前進度與裝備將自動存檔）。',
     () => {
       if (engine) persistState(engine.state);
       closeWindow();
@@ -1957,12 +2095,16 @@ function useAction(action) {
   if (action === 'close') return closeWindow();
   if (action === 'boss') return confirmBossGate();
   if (action === 'home') {
-    return question('返回百層觀測塔？', '第 15 層本機探索進度與設定會自動保留。', async () => {
-      if (engine) persistState(engine.state);
-      await progressSettled();
-      try { engine?.dispose?.(); } catch {}
-      location.assign(lang === 'en' ? '../../en/' : '../../');
-    });
+    return question(
+      lang === 'en' ? 'Return to the 100-Floor Tower?' : '返回百層觀測塔？',
+      lang === 'en' ? 'Your Floor 15 progress and settings are saved automatically.' : '第 15 層本機探索進度與設定會自動保留。',
+      async () => {
+        if (engine) persistState(engine.state);
+        await progressSettled();
+        try { engine?.dispose?.(); } catch {}
+        location.assign(lang === 'en' ? '../../en/' : '../../');
+      }
+    );
   }
   if (action === 'save-export') {
     exportProgress().then((r) => saveResult(r, '已下載存檔備份', 'Backup downloaded'));
@@ -2016,7 +2158,7 @@ function useAction(action) {
   if (action === 'sky-nv-toggle') {
     const cur = engine.aincradSky?.comfort?.nightVision ?? true;
     engine.setSkyComfort?.({ nightVision: !cur });
-    addToast(!cur ? '🌙 已開啟天空夜視（浦金野效應）' : '☀️ 已關閉天空夜視', 'info');
+    addToast(!cur ? say('🌙 已開啟天空夜視（浦金野效應）', '🌙 Sky Night Vision (Purkinje) enabled') : say('☀️ 已關閉天空夜視', '☀️ Sky Night Vision disabled'), 'info');
     if (sheet.open) show('tools', true);
     return;
   }
@@ -2043,7 +2185,7 @@ function useAction(action) {
     savePrefs();
     syncPrefs({ applyQuality: false });
     syncSettings(sheet, prefs);
-    if (k === 'show') menu.mode(prefs.show ? '觀測模式' : '探索模式');
+    if (k === 'show') menu.mode(prefs.show ? (lang === 'en' ? 'Observatory Mode' : '觀測模式') : (lang === 'en' ? 'Exploration Mode' : '探索模式'));
     engine.audio.playUiPing(900);
   } else if (type === 'rawqual') {
     engine.setQuality(k, false);
@@ -2066,8 +2208,11 @@ function useAction(action) {
     $('f15-map')?.pick(k);
   } else if (type === 'warp') {
     if (!canWarpToLandmark(k)) {
-      const lmName = LANDMARKS[k]?.name || k;
-      addToast(`🔒 尚未親自到訪「${lmName}」，須先探索抵達一次後方可解鎖快速傳送（S13 規則）。`, 'warn');
+      const lmName = lang === 'en' ? (LANDMARK_EN[k]?.name || LANDMARKS[k]?.name || k) : (LANDMARKS[k]?.name || k);
+      addToast(say(
+        `🔒 尚未親自到訪「${LANDMARKS[k]?.name || k}」，須先探索抵達一次後方可解鎖快速傳送（S13 規則）。`,
+        `🔒 You haven’t visited ${lmName} on foot yet. Reach it once to unlock fast travel (S13).`
+      ), 'warn');
       return;
     }
     closeWindow();
@@ -2103,14 +2248,18 @@ function useAction(action) {
     const res = type === 'shopbuy'
       ? shop.buy(itemId, 1, { txId })
       : shop.sell(itemId, 1, { txId });
-    const label = SHOP_ITEM_LABELS[itemId] || ITEMS[itemId]?.name || MATERIALS[itemId]?.name || itemId;
+    const label = lang === 'en'
+      ? (SHOP_ITEM_EN[itemId] || ITEMS[itemId]?.en || MATERIAL_EN[itemId]?.name || itemId)
+      : (SHOP_ITEM_LABELS[itemId] || ITEMS[itemId]?.name || MATERIALS[itemId]?.name || itemId);
     if (res?.ok) {
       engine.audio.playUiPing(type === 'shopbuy' ? 980 : 860);
-      addToast(type === 'shopbuy' ? `🛒 已購入《${label} ×1》！` : `💰 已售出《${label} ×1》！`, 'good');
+      addToast(type === 'shopbuy'
+        ? say(`🛒 已購入《${SHOP_ITEM_LABELS[itemId] || label} ×1》！`, `🛒 Bought ${label} ×1!`)
+        : say(`💰 已售出《${SHOP_ITEM_LABELS[itemId] || label} ×1》！`, `💰 Sold ${label} ×1!`), 'good');
       persistState(engine.state);
       engine._emitHud();
     } else {
-      addToast(`⚠ 交易無法完成（${res?.reason || 'unknown'}）`, 'warn');
+      addToast(say(`⚠ 交易無法完成（${res?.reason || 'unknown'}）`, `⚠ Transaction failed (${res?.reason || 'unknown'})`), 'warn');
     }
     if (sheet.open) show(page, true);
   } else if (type === 'npcact') {
@@ -2202,7 +2351,7 @@ $('btn-enter-world').addEventListener('click', () => {
   titleOverlay.inert = true;
   launchLinkStartLogin({
     floorNumber: 15,
-    floorTitle: '潮汐鹽峽與懸索渡口',
+    floorTitle: lang === 'en' ? 'Tidal Salt-Fjord & Cable Crossings' : '潮汐鹽峽與懸索渡口',
     floorSubtitle: 'FLOOR 015 // TIDAL SALT-FJORD & CABLE CROSSINGS',
     allowCustomId: true,
     muted: prefs.muted,
@@ -2233,8 +2382,10 @@ $('link-hero-boss').addEventListener('click', () => {
 $('radar-canvas').addEventListener('click', () => show('map'));
 const radarMode = $('radar-mode');
 const syncRadarMode = () => {
-  radarMode.textContent = prefs.radarNear ? '周邊' : '全層';
-  radarMode.setAttribute('aria-label', prefs.radarNear ? '小地圖：目前顯示周邊，改為全層' : '小地圖：目前顯示全層，改為周邊');
+  radarMode.textContent = prefs.radarNear ? (lang === 'en' ? 'Near' : '周邊') : (lang === 'en' ? 'Disc' : '全層');
+  radarMode.setAttribute('aria-label', prefs.radarNear
+    ? (lang === 'en' ? 'Minimap: showing surroundings, switch to full disc' : '小地圖：目前顯示周邊，改為全層')
+    : (lang === 'en' ? 'Minimap: showing full disc, switch to surroundings' : '小地圖：目前顯示全層，改為周邊'));
 };
 radarMode.addEventListener('click', () => {
   prefs.radarNear = !prefs.radarNear;

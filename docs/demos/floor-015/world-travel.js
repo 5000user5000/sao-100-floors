@@ -1,8 +1,15 @@
-// ai_assisted: true · human_reviewed: true
+// ai_assisted: true · human_reviewed: false
 // S29 travel on this floor: the map's "傳送", shop shortcuts and the safe place to come back to.
 // Core places open after one visit (S13); the outer ring is open to everyone, as the player asked for.
 import { createTravel, allOpen } from '../../shared/travel/travel.js';
 import { LANDMARKS } from './world-data.js';
+import { isEn, say, LANDMARK_EN, OUTER_PLACE_NAMES_EN } from './i18n-en.js';
+
+const lmDisplayName = (lm) => {
+  if (!isEn() || !lm) return lm?.name || '';
+  if (lm.disc) return OUTER_PLACE_NAMES_EN[lm.id.replace(/^disc_/, '')] || lm.name;
+  return LANDMARK_EN[lm.id]?.name || lm.name;
+};
 
 const CALM_SECONDS = 8, NEAR = 14;
 
@@ -23,8 +30,11 @@ export function createFloorTravel(engine) {
     count = places.length;
     trip = createTravel({
       all,
-      texts: { remembered: (name) => `已記錄傳送點：${name}`, unknown: '還沒親自到過這裡，走到一次後才能傳送' },
-      stones: places.map((lm) => ({ id: lm.id, name: lm.name, stone: [lm.x, lm.z], arrive: [lm.x, lm.z], open: true, always: !!lm.disc, gate: lm.id === 'plaza' ? lm.name : undefined })),
+      texts: {
+        remembered: (name) => say(`已記錄傳送點：${name}`, `Waypoint recorded: ${name}`),
+        unknown: say('還沒親自到過這裡，走到一次後才能傳送', 'Visit this place on foot first to unlock fast travel.')
+      },
+      stones: places.map((lm) => ({ id: lm.id, name: lmDisplayName(lm), stone: [lm.x, lm.z], arrive: [lm.x, lm.z], open: true, always: !!lm.disc, gate: lm.id === 'plaza' ? lmDisplayName(lm) : undefined })),
       at,
       unlocked: (p) => explored(LANDMARKS[p.id]),
       busy: () => (engine.burst?.cutting ? 'busy' : engine.elapsed - engine.lastFoeAt < CALM_SECONDS ? 'combat' : ''),
@@ -47,7 +57,7 @@ export function createFloorTravel(engine) {
         const lm = LANDMARKS[resumeTo], moved = Math.hypot(at()[0] - from[0], at()[1] - from[1]) > 6;
         if (moved || resumeLeft <= 0) resumeTo = null;
         else if (lm && !t.moving) {
-          if (!t.request(resumeTo)) engine.cb.onToast?.(`已回到上次停留的安全據點「${lm.name}」。`, 'good');
+          if (!t.request(resumeTo)) engine.cb.onToast?.(say(`已回到上次停留的安全據點「${lm.name}」。`, `Returned to your last safe point: ${lmDisplayName(lm)}.`), 'good');
           resumeTo = null;
         }
       }

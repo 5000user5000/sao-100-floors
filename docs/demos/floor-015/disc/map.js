@@ -2,6 +2,7 @@
 // ai_assisted: true
 import { DISC_R, CORE_R } from './field.js';
 import { TYPE_COLOR, PLACE_TEXT, SCENE_PLACES } from './places.js';
+import { isEn, say, CORE_SHORT_EN, CORE_FAR_EN, LANDMARK_EN, OUTER_PLACE_NAMES_EN } from '../i18n-en.js';
 export const MAP_URL = new URL('./data/map.webp', import.meta.url).href;
 const W = 720, C = W / 2, K = (C - 14) / DISC_R, X = (v) => C + v * K;
 let img = null; const image = () => { if (!img) { img = new Image(); img.decoding = 'async'; img.src = MAP_URL; } return img.complete && img.naturalWidth ? img : null; };
@@ -27,13 +28,13 @@ let names = [];
 function place(list, mul) {
   const box = [], hit = (b) => box.some((q) => b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1]), out = []; for (const p of list) { const x = X(p.cx) * mul, y = X(p.cz) * mul; box.push([x - 5, y - 5, x + 5, y + 5]); }
   for (const p of [...list].sort((a, b) => (b.scene ? 1 : 0) - (a.scene ? 1 : 0))) {
-    const x = X(p.cx) * mul, y = X(p.cz) * mul, s = p.scene ? 13 : 11, w = (p.short || p.name).length * s + (p.core && !p.open ? 16 : 0); let best = null;
+    const x = X(p.cx) * mul, y = X(p.cz) * mul, s = p.scene ? 13 : 11, lbl = p.short || p.name, w = lbl.length * (isEn() ? s * 0.62 : s) + (p.core && !p.open ? 16 : 0); let best = null;
     for (const [dx, dy, an] of [[8, s * 0.36, 'start'], [-8, s * 0.36, 'end'], [0, -8, 'middle'], [0, s + 5, 'middle'], [7, -6, 'start'], [-7, -6, 'end'], [7, s + 2, 'start'], [-7, s + 2, 'end']]) { const l = an === 'start' ? x + dx : an === 'end' ? x + dx - w : x - w / 2, b = [l, y + dy - s, l + w, y + dy + 2]; if (mul <= 1 && (l < 4 || l + w > W * mul - 4)) continue; if (!hit(b)) { best = [dx, dy, an, b]; break; } best ??= [dx, dy, an, b]; }
     box.push(best[3]); out.push({ p, dx: best[0], dy: best[1], an: best[2], s });
   }
   return out;
 }
-const layouts = new Map(); const layout = (key, list, mul) => { const k = `${key}:${list.length}:${mul.toFixed(2)}`; if (!layouts.has(k)) layouts.set(k, place(list, mul)); return layouts.get(k); };
+const layouts = new Map(); const layout = (key, list, mul) => { const k = `${isEn() ? 'en' : 'zh'}:${key}:${list.length}:${mul.toFixed(2)}`; if (!layouts.has(k)) layouts.set(k, place(list, mul)); return layouts.get(k); };
 
 /** 縮放、平移與選取狀態跨越重繪保留；分頁每次更新都會整頁重建 */
 const view = { k: 1, x: C, y: C, pick: null, f: 1 };
@@ -44,37 +45,63 @@ const viewBox = () => { const s = W / view.k; return `${(view.x - s / 2).toFixed
 
 /** 地圖上所有可傳送的地點：外圈四十九處＋核心峽谷據點 */
 function targets({ disc, landmarks, canWarp }) {
-  const ready = !!disc?.ready, outer = ready ? [...disc.places.values()] : names;
+  const ready = !!disc?.ready, outer = ready ? [...disc.places.values()] : names, en = isEn();
   return [
-    ...outer.map((p) => ({ ...p, lm: `disc_${p.id}`, open: ready, why: disc?.failed ? '外圈載入失敗，請重新整理頁面' : '外圈載入中，完成後即可傳送' })),
-    ...Object.values(landmarks).filter((l) => !l.disc).map((l) => ({ id: l.id, lm: l.id, name: l.name, short: CORE_SHORT[l.id] || l.name.replace(/（.*?）|隱藏：/g, ''), type: 'core', core: true, cx: l.x, cz: l.z, elev: l.elev, safe: l.safe, note: l.note, open: canWarp(l.id), why: '須先親自抵達一次，才能傳送到這裡' }))
+    ...outer.map((p) => ({
+      ...p,
+      name: en ? (OUTER_PLACE_NAMES_EN[p.id] || p.name) : p.name,
+      lm: `disc_${p.id}`,
+      open: ready,
+      why: disc?.failed
+        ? say('外圈載入失敗，請重新整理頁面', 'Outer disc failed to load; please reload the page')
+        : say('外圈載入中，完成後即可傳送', 'Outer disc is still loading; fast travel unlocks once ready')
+    })),
+    ...Object.values(landmarks).filter((l) => !l.disc).map((l) => ({
+      id: l.id,
+      lm: l.id,
+      name: en ? (LANDMARK_EN[l.id]?.name || l.name) : l.name,
+      short: en ? (CORE_SHORT_EN[l.id] || LANDMARK_EN[l.id]?.name || l.name) : (CORE_SHORT[l.id] || l.name.replace(/（.*?）|隱藏：/g, '')),
+      type: 'core',
+      core: true,
+      cx: l.x,
+      cz: l.z,
+      elev: l.elev,
+      safe: l.safe,
+      note: en ? (LANDMARK_EN[l.id]?.note || l.note) : l.note,
+      open: canWarp(l.id),
+      why: say('須先親自抵達一次，才能傳送到這裡', 'Visit on foot once to unlock fast travel here')
+    }))
   ];
 }
 const pin = ({ p, dx, dy, an, s }, far, pick) => {
   const r = p.core ? 4.4 : p.scene ? 5 : 3.8, name = far || p.short || p.name, fill = p.core ? '#7ceeff' : TYPE_COLOR[p.type] || '#d6a85a', ink = p.core ? '#d4f8ff' : p.scene ? '#ffe3a6' : '#f4f6f2';
-  return `<g class="f15-pin${p.open ? '' : ' locked'}${pick ? ' picked' : ''}" data-x="${X(p.cx).toFixed(3)}" data-y="${X(p.cz).toFixed(3)}" data-action="mappin-${esc(p.lm)}" data-lm="${esc(p.lm)}" tabindex="0" role="button" aria-pressed="${pick}" aria-label="選擇${esc(name)}"><circle r="13" fill="transparent"/><circle class="dot" r="${r}" fill="${fill}"/><text x="${dx.toFixed(1)}" y="${dy.toFixed(1)}" text-anchor="${an}" style="font-size:${s}px;font-weight:${p.scene || p.core ? 700 : 600};fill:${ink}">${esc(name)}${p.open || !p.core ? '' : ' 🔒'}</text></g>`;
+  return `<g class="f15-pin${p.open ? '' : ' locked'}${pick ? ' picked' : ''}" data-x="${X(p.cx).toFixed(3)}" data-y="${X(p.cz).toFixed(3)}" data-action="mappin-${esc(p.lm)}" data-lm="${esc(p.lm)}" tabindex="0" role="button" aria-pressed="${pick}" aria-label="${esc(say(`選擇${name}`, `Select ${name}`))}"><circle r="13" fill="transparent"/><circle class="dot" r="${r}" fill="${fill}"/><text x="${dx.toFixed(1)}" y="${dy.toFixed(1)}" text-anchor="${an}" style="font-size:${s}px;font-weight:${p.scene || p.core ? 700 : 600};fill:${ink}">${esc(name)}${p.open || !p.core ? '' : ' 🔒'}</text></g>`;
 };
 function card(t, waterY) {
-  if (!t) return '<p>點選圖上的地點，再按「傳送」。滾輪或 ＋－ 可縮放，拖曳可移動。</p>';
-  return `<div><strong>${esc(t.name)}</strong><small>海拔 ${t.elev} m · ${t.safe ? '安全圈' : '圈外'}${!t.safe && t.elev < waterY ? ' · 目前在水面下，抵達時會切到最低潮' : ''}</small><p>${esc(t.note || '')}</p></div><button type="button" class="f15-map-go" data-action="warp-${esc(t.lm)}" ${t.open ? '' : 'disabled'}>${t.open ? '傳送' : '尚未開放'}${t.open ? '' : `<small>${esc(t.why)}</small>`}</button>`;
+  if (!t) return `<p>${say('點選圖上的地點，再按「傳送」。滾輪或 ＋－ 可縮放，拖曳可移動。', 'Select a pin on the map, then click Warp. Scroll or use +/- to zoom, drag to pan.')}</p>`;
+  const meta = isEn()
+    ? `Elev. ${t.elev} m · ${t.safe ? 'Safe Zone' : 'Wilds'}${!t.safe && t.elev < waterY ? ' · Submerged now; shifts to lowest tide on arrival' : ''}`
+    : `海拔 ${t.elev} m · ${t.safe ? '安全圈' : '圈外'}${!t.safe && t.elev < waterY ? ' · 目前在水面下，抵達時會切到最低潮' : ''}`;
+  return `<div><strong>${esc(t.name)}</strong><small>${meta}</small><p>${esc(t.note || '')}</p></div><button type="button" class="f15-map-go" data-action="warp-${esc(t.lm)}" ${t.open ? '' : 'disabled'}>${t.open ? say('傳送', 'Warp') : say('尚未開放', 'Locked')}${t.open ? '' : `<small>${esc(t.why)}</small>`}</button>`;
 }
 
 /** 全層地圖頁：整個圓盤一次看完，選地點後傳送 */
 export function discMapHtml(ctx) {
   const { disc, pos, yaw, waterY } = ctx, all = targets(ctx), outer = all.filter((p) => !p.core), core = all.filter((p) => p.core), pick = (id) => id === view.pick; clampView(); view.f = fit();
   const far = core.filter((p) => CORE_FAR[p.id]);
+  const farLabel = (id) => (isEn() ? (CORE_FAR_EN[id] || CORE_FAR[id]) : CORE_FAR[id]);
   return `<div class="f15-map" id="f15-map"><div class="f15-map-view">
-    <svg class="fjord-chart fjord-chart-disc f15-worldmap" viewBox="${viewBox()}" role="group" aria-label="第 15 層全圖，直徑 8.6 公里">
+    <svg class="fjord-chart fjord-chart-disc f15-worldmap" viewBox="${viewBox()}" role="group" aria-label="${esc(say('第 15 層全圖，直徑 8.6 公里', 'Floor 15 full map, 8.6 km diameter'))}">
       <image href="${MAP_URL}" x="14" y="14" width="${W - 28}" height="${W - 28}"/>
       <image class="core" href="${CORE_URL}" x="${X(-CORE_HALF).toFixed(3)}" y="${X(-CORE_HALF).toFixed(3)}" width="${(CORE_HALF * 2 * K).toFixed(3)}" height="${(CORE_HALF * 2 * K).toFixed(3)}"/>
       <circle cx="${C}" cy="${C}" r="${C - 13}" fill="none" stroke="#d6a85a" stroke-width="2"/>
-      <g class="far">${far.map((p) => pin({ p, dx: p.cx < -50 ? -8 : 8, dy: 4, an: p.cx < -50 ? 'end' : 'start', s: 12 }, CORE_FAR[p.id], pick(p.lm))).join('')}</g>
+      <g class="far">${far.map((p) => pin({ p, dx: p.cx < -50 ? -8 : 8, dy: 4, an: p.cx < -50 ? 'end' : 'start', s: 12 }, farLabel(p.id), pick(p.lm))).join('')}</g>
       <g class="near">${layout('core', core, 12 / view.f).map((q) => pin(q, '', pick(q.p.lm))).join('')}</g>
       ${(outer.length ? layout(disc?.ready ? 'disc' : 'early', outer, 1 / view.f) : []).map((q) => pin({ ...q, p: outer.find((o) => o.id === q.p.id) }, '', pick(q.p.lm))).join('')}
       <g class="me" data-x="${X(pos.x).toFixed(3)}" data-y="${X(pos.z).toFixed(3)}"><circle r="15" fill="none" stroke="#fff" stroke-width="1.6" opacity=".75"/><path transform="rotate(${(180 - yaw * 57.29578).toFixed(1)})" d="M0 -11 L7 8 L0 4 L-7 8 Z" fill="#fff" stroke="#10161d" stroke-width="1.4"/></g>
     </svg>
     <span class="f15-map-n" aria-hidden="true">N</span><span class="f15-map-scale" aria-hidden="true"><i></i><b></b></span>
- </div><div class="f15-map-side"><div class="f15-map-tools" role="group" aria-label="地圖縮放"><button type="button" data-map="all">全層</button><button type="button" data-map="core">核心峽谷</button><button type="button" data-map="me">我的位置</button><button type="button" data-map="in" aria-label="放大">＋</button><button type="button" data-map="out" aria-label="縮小">－</button></div>
+ </div><div class="f15-map-side"><div class="f15-map-tools" role="group" aria-label="${esc(say('地圖縮放', 'Map zoom'))}"><button type="button" data-map="all">${say('全層', 'Full Disc')}</button><button type="button" data-map="core">${say('核心峽谷', 'Core Gorge')}</button><button type="button" data-map="me">${say('我的位置', 'My Location')}</button><button type="button" data-map="in" aria-label="${esc(say('放大', 'Zoom in'))}">＋</button><button type="button" data-map="out" aria-label="${esc(say('縮小', 'Zoom out'))}">－</button></div>
     <div class="f15-map-card" aria-live="polite">${card(all.find((p) => pick(p.lm)), waterY)}</div></div></div>`;
 }
 
@@ -111,7 +138,11 @@ export function bindMap(root, ctx) {
 }
 /** 依東西岸與峽谷分組，供傳送清單使用 */
 export function discGroups(disc) {
-  const g = { '主要場景': [], '西岸高地': [], '峽谷沿岸': [], '東岸高地': [] }; for (const p of disc.places.values()) g[p.scene ? '主要場景' : Math.abs(p.cx) < 560 || p.elev < 24 ? '峽谷沿岸' : p.cx < 0 ? '西岸高地' : '東岸高地'].push(p); for (const k in g) g[k].sort((a, b) => a.cz - b.cz); return g;
+  const kMain = say('主要場景', 'Major Landmarks'), kWest = say('西岸高地', 'West Highlands'), kShore = say('峽谷沿岸', 'Gorge Shore'), kEast = say('東岸高地', 'East Highlands');
+  const g = { [kMain]: [], [kWest]: [], [kShore]: [], [kEast]: [] };
+  for (const p of disc.places.values()) g[p.scene ? kMain : Math.abs(p.cx) < 560 || p.elev < 24 ? kShore : p.cx < 0 ? kWest : kEast].push(p);
+  for (const k in g) g[k].sort((a, b) => a.cz - b.cz);
+  return g;
 }
 /** 外圈小地圖：以玩家為中心、北方朝上，半徑 520 m */
 export function drawDiscRadar(ctx, data, disc) {
@@ -119,7 +150,7 @@ export function drawDiscRadar(ctx, data, disc) {
   if (m) { const u = m.naturalWidth / (2 * DISC_R), w = 520 * 2 * u; ctx.imageSmoothingQuality = 'high'; ctx.drawImage(m, (p.x - 520 + DISC_R) * u, (p.z - 520 + DISC_R) * u, w, w, cx - R, cx - R, R * 2, R * 2); }
   if (disc.marks) for (const q of disc.marks()) { let x = (q.x - p.x) * s, y = (q.z - p.z) * s; const d = Math.hypot(x, y); if (d > R - 7) { x *= (R - 7) / d; y *= (R - 7) / d; } ctx.fillStyle = '#ffd24a'; ctx.beginPath(); ctx.moveTo(cx + x, cx + y - 5); ctx.lineTo(cx + x + 4, cx + y); ctx.lineTo(cx + x, cx + y + 5); ctx.lineTo(cx + x - 4, cx + y); ctx.fill(); }
   ctx.font = '600 9px "Noto Sans TC", sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 2.6; ctx.strokeStyle = '#0b1119';
-  for (const q of disc.places.values()) { const x = (q.cx - p.x) * s, y = (q.cz - p.z) * s, d = Math.hypot(x, y); if (d > R - 4) continue; ctx.fillStyle = TYPE_COLOR[q.type] || '#d6a85a'; ctx.beginPath(); ctx.arc(cx + x, cx + y, 3, 0, T); ctx.fill(); if (d < R - 16) { ctx.strokeText(q.name, cx + x, cx + y - 6); ctx.fillStyle = '#eef1f4'; ctx.fillText(q.name, cx + x, cx + y - 6); } }
+  for (const q of disc.places.values()) { const x = (q.cx - p.x) * s, y = (q.cz - p.z) * s, d = Math.hypot(x, y); if (d > R - 4) continue; ctx.fillStyle = TYPE_COLOR[q.type] || '#d6a85a'; ctx.beginPath(); ctx.arc(cx + x, cx + y, 3, 0, T); ctx.fill(); if (d < R - 16) { const nm = isEn() ? (OUTER_PLACE_NAMES_EN[q.id] || q.name) : q.name; ctx.strokeText(nm, cx + x, cx + y - 6); ctx.fillStyle = '#eef1f4'; ctx.fillText(nm, cx + x, cx + y - 6); } }
   ctx.save(); ctx.translate(cx, cx); ctx.rotate(-data.yaw + Math.PI); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.moveTo(0, -6); ctx.lineTo(4.2, 5); ctx.lineTo(0, 2.6); ctx.lineTo(-4.2, 5); ctx.fill(); ctx.restore(); ctx.restore();
   ctx.strokeStyle = 'rgba(214, 168, 90, 0.72)'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(cx, cx, R, 0, T); ctx.stroke(); ctx.fillStyle = '#d6a85a'; ctx.font = 'bold 10px Consolas, monospace'; ctx.fillText('N', cx, 13);
 }
