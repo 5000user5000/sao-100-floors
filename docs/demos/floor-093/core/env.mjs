@@ -2,6 +2,7 @@
 // 庭院沿用的正式 Demo 也經由 index.html 的 scopes 走這裡，所以這裡把 captain.mjs 的其他東西原樣轉出去。
 import { makeEnv as make, buildCaptain as captainOf } from '../models/captain.mjs';
 import { swiftRoots } from './captain-roots.mjs';
+import { fuse } from './fuse.mjs';
 import { enliven } from './motion.mjs';
 import { refineCaptain } from '../models/captain-armour.mjs';
 export * from '../models/captain.mjs';
@@ -22,6 +23,8 @@ export const captain = { now: null };
 export function buildCaptain(o = {}) {
   const fine = !o.echo && !o.plain,
     c = captainOf(fine ? { ...o, noSkirt: true } : o);
+  // 每把劍的正反兩面本來是兩個網格
+  for (const s of [c.sword, c.second]) if (s) fuse(s.group);
   if (o.plain) return c;
   if (c.roots) swiftRoots(c.roots);
   if (fine) refineCaptain(c, o.env, quality);

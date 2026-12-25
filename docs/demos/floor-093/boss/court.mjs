@@ -97,10 +97,12 @@ export function createZone(ctx) {
   const mate = find('fighter.ally'),
     me = current.player,
     pal = current.ally;
-  // cue：彈反圈；path、time：花瓣的軌跡與時間；air：空中的花瓣
+  // cue：彈反圈；path、band、time：花瓣的軌跡、底下的光帶與時間；each：一道軌跡幾片花瓣；air：空中的花瓣
   let cue = null,
     time = null,
     path = null,
+    band = null,
+    each = 0,
     air = null;
   root.traverse(o => {
     const u = o.material?.uniforms;
@@ -108,8 +110,11 @@ export function createZone(ctx) {
     if (u.uHit && u.uR) cue = o;
     if (o.name === 'petal-trail') {
       path = o;
+      each = o.geometry.instanceCount / CFG.path.max;
       time = u.uTime;
     }
+    // 光帶沒有名字，只有它的形狀帶著和軌跡一樣的 aS
+    if (o.geometry.attributes.aS && o.geometry.index && !o.geometry.isInstancedBufferGeometry) band = o;
     if (u.uYaw && u.uFade) air = o;
   });
   // 正式 Demo 的樹根繭（七根一樣粗的管子）不畫，換成 fx/nest.mjs
@@ -347,6 +352,16 @@ export function createZone(ctx) {
       S.lag += dt;
     }
     if (S.lag) time.value -= S.lag;
+    // 地上的軌跡一格一道，共 36 格，全部照畫要一萬八千個面：只畫到最後一道還看得到的。被掃掉的花瓣 0.8 秒就散完
+    const slots = path.geometry.attributes.aS.array;
+    let top = 0;
+    for (let k = 0; k < CFG.path.max; k++) {
+      const born = slots[k * each * 3],
+        gone = slots[k * each * 3 + 1];
+      if (born > 0 && (gone <= 0 || time.value - gone < 1)) top = k + 1;
+    }
+    path.geometry.instanceCount = top * each;
+    if (band) band.geometry.setDrawRange(0, (band.geometry.index.count / CFG.path.max) * top);
     even.update(dt, g, ctx.prefs.density);
     if (b.state === 'finale' && win.value >= 0) win.value = min(0.95, win.value + dt * 0.55);
     // 正式 Demo 每格都會重算數量，這裡接著乘

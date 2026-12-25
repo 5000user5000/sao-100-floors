@@ -3,8 +3,12 @@
 //   const primer = createPrimer({ renderer, scene, camera })；primer.add(root)；每格叫 primer.step()：已經在玩的時候，一格準備一兩件
 import { PerspectiveCamera } from 'three';
 
+// 正在暖機：這段時間什麼都要畫到，core/one-pass.mjs 先不要把畫面外的角色拿掉（2026-12-25 漏了這個，十三劍打到一半才準備隊友的形狀）
+export const warming = { on: 0 };
+
 export function fill(root) {
   const undo = [];
+  warming.on++;
   root.traverse(o => {
     const g = o.geometry;
     if (!g) return;
@@ -24,6 +28,7 @@ export function fill(root) {
     }
   });
   return () => {
+    warming.on--;
     for (const f of undo) f();
   };
 }

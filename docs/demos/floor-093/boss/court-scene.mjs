@@ -7,6 +7,7 @@ import { buildGate, FROST } from '../scene/court-gate.mjs';
 import { bloomMaterial, shadeBlooms } from '../core/build.mjs';
 import { dressCourt } from './court-dress.mjs';
 import { quality } from '../core/env.mjs';
+import { fuse } from '../core/fuse.mjs';
 import { smooth } from '../core/math.mjs';
 export * from '../scene/court-scene.mjs';
 
@@ -51,6 +52,11 @@ export function buildCourtyard(o) {
   if (links) {
     links.geometry.dispose();
     links.geometry = new THREE.TorusGeometry(0.2, 0.064, 3, 6).scale(1, 2, 1);
+  }
+  // 地上的主根分三塊、鋼樁十二根，各自只有一種材質，也都不會動
+  for (const color of ['a59cab', '39424f']) {
+    const some = o.scene.children.find(m => m.isMesh && !m.isInstancedMesh && m.material.color?.getHexString() === color);
+    if (some) fuse(o.scene, { only: some.material });
   }
   const uT = { value: 0 },
     gate = buildGate({

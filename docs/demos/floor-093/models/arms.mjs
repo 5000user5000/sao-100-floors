@@ -2,6 +2,7 @@
 // 直接引用、沒有複製；Corin 的彎刀是本層用程式做的，配他腰上那把彎的鞘。
 // 劍尖的位置和原本的劍一樣（f.sword.tip），所以劍光、弧線與判定的畫面都不用改。
 import * as THREE from 'three';
+import { fuse } from '../core/fuse.mjs';
 import { PI } from '../core/math.mjs';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -87,7 +88,7 @@ function sabre(env) {
     V(-0.008, -0.094, 0),
   ]);
   add(new THREE.TubeGeometry(bow, 18, 0.0042, 6), copper);
-  return { g, glow };
+  return { g: fuse(g), glow };
 }
 
 // f：動作骨架；hang(骨頭, 位置)：回傳掛在新模型身上、方向和站直時相同的空物件
@@ -135,6 +136,7 @@ export function armUp(f, role, { hang, env }) {
   }
   // 原本的劍藏起來，只留外面那層光
   for (const o of S.group.children) if (!o.material?.transparent) o.visible = false;
+  fuse(S.group);
   blade.name = 'hero.blade';
   S.group.add(blade);
   S.glow = k => {

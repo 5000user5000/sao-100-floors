@@ -3,8 +3,10 @@
 // 庭院原本一格被打斷九次：天空的小圖一次，角色的骨架（three.js 用貼圖傳）八次。電腦上幾乎沒感覺，手機會變慢、發燙。
 // 順便把「現在是空的」特效跳過，少畫幾次。
 // three.js 每格開畫之前會先叫 scene.onBeforeRender，這裡在那時把會打斷的事先做完。畫出來的結果不變；次數用 tools/lab/pass-breaks.mjs 數。
-import { DoubleSide, Skeleton } from 'three';
+import { DoubleSide, Frustum, Matrix4, Skeleton, Sphere } from 'three';
+import { warming } from './prime.mjs';
 
+const REACH = 3; // 角色從骨架的根往外最多伸到幾公尺：翼、劍、衝出去的那一步都算
 const AGAIN = 30; // 每隔幾格重新找一次有哪些蒙皮：換地圖、換裝之後才跟得上
 const plain = Skeleton.prototype.update;
 
@@ -13,6 +15,9 @@ export function createOnePass({ scene, sky }) {
     ribbons = [],
     pools = [],
     wait = 0;
+  const view = new Frustum(),
+    lens = new Matrix4(),
+    ball = new Sphere();
   // 看得到，而且真的還在場景裡：換地圖之後舊的已經釋放，再上傳會把它叫回來
   const shown = o => {
     for (; o !== scene; o = o.parent) if (!o?.visible) return false;
@@ -27,7 +32,7 @@ export function createOnePass({ scene, sky }) {
     };
   };
   const find = () => {
-    for (const o of pools) o.layers.mask = 1;
+    for (const o of [...pools, ...skins]) o.layers.mask = 1;
     skins = [];
     ribbons = [];
     pools = [];
@@ -51,17 +56,41 @@ export function createOnePass({ scene, sky }) {
     sky._drawLowSky(renderer, camera);
     sky._lowKey = `${renderer.info.render.frame + 1}:${camera.uuid}`;
   };
+  // 把骨架的矩陣送進顯示卡。three.js 每次上傳貼圖都會把取樣方式、對齊方式重設一遍，一副骨架十幾個指令，其實只有內容變了。
+  // 第一次照它的走（要開貼圖），之後只換內容，並記成最新版，three.js 就不會再傳一次
+  const send = (renderer, map, first) => {
+    const gl = renderer.getContext(),
+      had = renderer.properties.get(map);
+    if (!had.__webglTexture || had.__version === undefined) return renderer.initTexture(map);
+    if (first) {
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    }
+    renderer.state.activeTexture(gl.TEXTURE0);
+    renderer.state.bindTexture(gl.TEXTURE_2D, had.__webglTexture);
+    const { data, width, height } = map.image;
+    gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, width, height, gl.RGBA, gl.FLOAT, data);
+    had.__version = map.version;
+  };
   scene.onBeforeRender = (renderer, _, camera) => {
     if (!wait--) {
       wait = AGAIN;
       find();
     }
+    // 走出畫面的角色不畫，骨架也不必算。蒙皮的形狀會動，three.js 不敢自己判斷，原本一律照畫：團長戰有一成多的東西是這樣白畫的
+    view.setFromProjectionMatrix(lens.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    let first = true;
     for (const o of skins) {
-      const s = o.skeleton;
-      if (s.ahead || !shown(o)) continue;
+      const s = o.skeleton,
+        root = s.bones[0].matrixWorld;
+      ball.center.setFromMatrixPosition(root);
+      ball.radius = REACH * Math.max(1, root.getMaxScaleOnAxis());
+      o.layers.mask = warming.on || view.intersectsSphere(ball) ? 1 : 0;
+      if (s.ahead || !o.layers.mask || !shown(o)) continue;
       s.update();
       if (s.boneTexture === null) s.computeBoneTexture();
-      renderer.initTexture(s.boneTexture);
+      send(renderer, s.boneTexture, first);
+      first = false;
       s.ahead = true;
     }
     // 現在沒有東西的特效（劍光沒在揮、粒子都散了）：three.js 照樣會送一整套設定去畫零個面。用圖層關掉，不動別人管的 visible

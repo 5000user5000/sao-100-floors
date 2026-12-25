@@ -195,31 +195,44 @@ export function buildAvenue({ env }) {
   seeThrough(wood);
   seeThrough(bloomMat);
   let cards = 0;
-  const canopy = [];
-  for (const c of chunks) {
-    c.trees.forEach((list, n) => {
-      if (!list.length) return;
-      const o = new THREE.InstancedMesh(shapes[n].g, wood, list.length);
-      list.forEach((m, i) => o.setMatrixAt(i, m));
-      o.name = 'trees';
-      scene.add(o);
-    });
-    if (!c.blooms.length) continue;
-    const n = c.blooms.length;
-    // 排序：路正上方的花排後面，選「少」時先拿掉，頭頂就露出極光；「多」加的花接在最後
-    const list = c.blooms
-      .map((m, i) => [hz(i, n) + (abs(m.elements[12]) < 5 ? 0.7 : 0), m])
-      .sort((a, b) => a[0] - b[0])
-      .map(e => e[1]);
-    for (let i = 0; i < Math.floor(n * (BLOOM.high.tree - 1)); i++) {
-      const m = list[Math.floor(hz(i, 7) * n)].clone(),
-        e = m.elements;
-      e[12] += (hz(i, 11) - 0.5) * 1.5;
-      e[13] += hz(i, 13) * 0.8;
-      e[14] += (hz(i, 17) - 0.5) * 1.5;
-      list.push(m);
+  // 以前樹每 47 公尺、每種樹形各一批，剛出城門一格光樹和花就要畫 45 批（2026-12-25 改成 7 批）。
+  // 樹：整條路每種樹形一批，在不在鏡頭裡由 core/cull.mjs 逐棵挑。花不能逐片挑，每四段合成一批
+  const canopy = [],
+    GROUP = 4;
+  shapes.forEach(({ g }, n) => {
+    const list = chunks.flatMap(c => c.trees[n]);
+    if (!list.length) return;
+    const o = new THREE.InstancedMesh(g, wood, list.length);
+    list.forEach((m, i) => o.setMatrixAt(i, m));
+    o.name = 'trees';
+    scene.add(o);
+  });
+  for (let from = 0; from < chunks.length; from += GROUP) {
+    // [先後, 矩陣]：先後是在自己那一段排第幾成。照這個排，不管畫幾成，每一段少掉的花都和分開畫的時候一樣
+    const all = [];
+    let n = 0;
+    for (const c of chunks.slice(from, from + GROUP)) {
+      const own = c.blooms.length;
+      if (!own) continue;
+      n += own;
+      // 路正上方的花排後面，選「少」時先拿掉，頭頂就露出極光；「多」加的花接在最後
+      const list = c.blooms
+        .map((m, i) => [hz(i, own) + (abs(m.elements[12]) < 5 ? 0.7 : 0), m])
+        .sort((a, b) => a[0] - b[0])
+        .map(e => e[1]);
+      for (let i = 0; i < Math.floor(own * (BLOOM.high.tree - 1)); i++) {
+        const m = list[Math.floor(hz(i, 7) * own)].clone(),
+          e = m.elements;
+        e[12] += (hz(i, 11) - 0.5) * 1.5;
+        e[13] += hz(i, 13) * 0.8;
+        e[14] += (hz(i, 17) - 0.5) * 1.5;
+        list.push(m);
+      }
+      list.forEach((m, i) => all.push([i / own, m]));
     }
-    const o = new THREE.InstancedMesh(card, bloomMat, list.length);
+    if (!n) continue;
+    const list = all.sort((a, b) => a[0] - b[0]).map(e => e[1]),
+      o = new THREE.InstancedMesh(card, bloomMat, list.length);
     list.forEach((m, i) => o.setMatrixAt(i, m));
     shadeBlooms(o, list, m => (m.elements[13] - 3.1) / 4);
     chill(o, list);

@@ -46,9 +46,11 @@ export function petalWake(scene, n, tint = ['.95, .62, .72', '1., .86, .9']) {
   o.name = 'skill.petals';
   scene.add(o);
   let i = 0,
+    left = 0, // 最後一片還要飄幾秒
     dirty = false;
   return {
     throw(at, way, k) {
+      left = 1.4;
       for (let j = 0; j < k; j++, i = (i + 1) % n) {
         const r = () => Math.random() * 2 - 1;
         P.array.set([at.x + r() * 0.12, at.y + r() * 0.12, at.z + r() * 0.12, u.uT.value], i * 4);
@@ -58,6 +60,7 @@ export function petalWake(scene, n, tint = ['.95, .62, .72', '1., .86, .9']) {
     },
     update(dt) {
       u.uT.value += dt;
+      o.visible = (left -= dt) > 0;
       if (dirty) {
         P.needsUpdate = D.needsUpdate = true;
         dirty = false;
