@@ -6,6 +6,7 @@ import { field, fieldHeight, FIELD_N as N, CELL, DISC_R, CORE_R } from './field.
 import { FIELD_GLSL } from './terrain.js';
 import { KIT_INDEX as K } from './kit-layers.js';
 import { applyAir } from './air.js';
+import { sight } from '../sight.js';
 export const TREE_CELL = 8, NEAR = 118;
 const LEAF_GLSL = /* glsl */`uniform sampler2D uLf0, uLf1; vec4 leafTex(vec2 uv, float cell) { float c = mod(cell, 8.0); vec2 q = (vec2(mod(c, 4.0), floor(c / 4.0)) + clamp(uv, 0.004, 0.996)) / vec2(4.0, 2.0); vec4 a = cell < 7.5 ? texture(uLf0, q) : texture(uLf1, q); vec2 d = fwidth(uv) * 512.0; a.a *= 1.0 + 0.28 * max(0.0, log2(max(d.x, d.y))); return a; }
 `;
@@ -89,7 +90,7 @@ export class DiscFlora {
       if (rock) s.fragmentShader = s.fragmentShader.replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRk;');
       else s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;');
     };
-    m.customProgramCacheKey = () => `f015-disc-flora-${name}-6`; const me = new THREE.Mesh(g, m); me.name = `disc-${name}`; me.frustumCulled = false; me.receiveShadow = true; me.userData.full = n * n; this.group.add(me); this.rings.push(me); return me;
+    m.customProgramCacheKey = () => `f015-disc-flora-${name}-6`; if (mode === 2) sight.patch(m); /* 蘆葦與灌木會擋住主角；腳邊的草不接，否則身前一直禿一塊 */ const me = new THREE.Mesh(g, m); me.name = `disc-${name}`; me.frustumCulled = false; me.receiveShadow = true; me.userData.full = n * n; this.group.add(me); this.rings.push(me); return me;
   }
   _treeMat(depth = false) {
     const m = depth ? new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, alphaTest: 0.4, side: THREE.DoubleSide }) : new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, alphaTest: 0.4 }); m.name = depth ? 'disc-tree-depth' : 'disc-tree';
@@ -103,7 +104,7 @@ export class DiscFlora {
     m.customProgramCacheKey = () => `f015-disc-tree-${depth ? 1 : 0}-4`; return m;
   }
   _trees() {
-    this.tm = this._treeMat(); const dm = this._treeMat(true); this.near = []; for (let sp = 0; sp < 4; sp++) for (let l = 0; l < 2; l++) { const cap = l ? 260 : 60, g = buildTree(sp, l), im = new THREE.InstancedMesh(g, this.tm, cap); g.setAttribute('iT', new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4)); im.customDepthMaterial = dm; im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false; im.count = 0; im.name = `disc-tree-${sp}-${l}`; this.group.add(im); this.near[sp * 2 + l] = im; }
+    this.tm = sight.patch(this._treeMat()); const dm = this._treeMat(true); this.near = []; for (let sp = 0; sp < 4; sp++) for (let l = 0; l < 2; l++) { const cap = l ? 260 : 60, g = buildTree(sp, l), im = new THREE.InstancedMesh(g, this.tm, cap); g.setAttribute('iT', new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4)); im.customDepthMaterial = dm; im.castShadow = true; im.receiveShadow = true; im.frustumCulled = false; im.count = 0; im.name = `disc-tree-${sp}-${l}`; this.group.add(im); this.near[sp * 2 + l] = im; }
     this._bake(); this.imp = [this._impostor(TREE_CELL, 212, 1), this._impostor(TREE_CELL * 3, 262, 3)]; this.group.add(...this.imp);
   }
   /** 四種樹 × 8 個方向，顏色與物件空間法線各一張 */

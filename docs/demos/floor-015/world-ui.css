@@ -528,6 +528,7 @@ body:has(dialog[open]) :is(#interact-prompt, .top-orbs, #zone-banner, #toast-fee
   flex-direction: column;
   align-items: center;
   min-width: 60px;
+  white-space: nowrap;
   transition: border-color 0.15s, background 0.15s;
 }
 .hb-slot:hover, .hb-slot.active { border-color: var(--amber); background: rgba(245, 171, 50, 0.24); }
@@ -561,7 +562,7 @@ body:has(dialog[open]) :is(#interact-prompt, .top-orbs, #zone-banner, #toast-fee
 
 .controls-hint {
   position: absolute;
-  bottom: 74px;
+  bottom: calc(max(16px, env(safe-area-inset-bottom)) + 64px);
   left: 50%;
   right: auto;
   transform: translateX(-50%);
@@ -1301,6 +1302,9 @@ body:has(dialog[open]) :is(#skill-cluster, #skill-callout, #combo-hud) {
 }
 .f15-shop-btn.sell:hover:not(:disabled) { background: #f8e3ba; transform: translateY(-1px); }
 .f15-shop-btn:disabled { opacity: 0.38; cursor: not-allowed; }
+/* Sold out, short on Col or nothing to sell: still clickable, because the vendor has something to say about it */
+.f15-shop-btn.is-dim { opacity: 0.45; }
+@media (pointer: coarse) { .f15-shop-btn { min-height: 40px; } }
 
 /* Circular Ø 8.6 km World Map SVG */
 .fjord-chart.fjord-chart-disc {
@@ -1353,6 +1357,9 @@ body:has(dialog[open]) :is(#skill-cluster, #skill-callout, #combo-hud) {
 .f15-pin { cursor: pointer; }
 .f15-pin .dot { stroke: #10161d; stroke-width: 1.2; }
 .f15-pin text { paint-order: stroke; stroke: #0b1119; stroke-width: 3px; stroke-linejoin: round; }
+.f15-pin .lead { fill: none; stroke: #f4efe2; stroke-width: 1.3; opacity: 0.8; pointer-events: none; }
+.f15-pin.lbl-hide text { display: none; }
+.f15-pin:is(:hover, :focus-visible, .picked) text { display: inline; }
 .f15-pin.locked { opacity: 0.72; }
 .f15-pin:hover .dot, .f15-pin:focus-visible .dot { stroke: #fff; stroke-width: 2.4; }
 .f15-pin.picked { opacity: 1; }
@@ -1549,11 +1556,12 @@ body:has(dialog[open]) :is(#skill-cluster, #skill-callout, #combo-hud) {
 }
 
 /* Shared aincrad-hud compatibility scoping for Floor 015 */
-.th-root {
-  z-index: 28;
+/* Keep touch-capture layer (.th-zone) below #hud-layer (z-index: 10) so top-right orbs (incl. .boss-orb) stay clickable on touch devices */
+body .th-root {
+  z-index: 8;
   display: none;
 }
-.th-root.th-editing { display: block !important; z-index: 60 !important; }
+body .th-root.th-editing { display: block !important; z-index: 60 !important; }
 body:has(#title-overlay:not(.hidden)) .th-root:not(.th-editing),
 body:has(dialog[open]) .th-root:not(.th-editing),
 body:has(.sao-ls-overlay) .th-root:not(.th-editing),

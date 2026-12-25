@@ -1384,7 +1384,40 @@
         p1: 'PHASE I · 低潮鹽灘', p2: 'PHASE II · 湧潮齊膝', p3: 'PHASE III · 滿潮孤柱',
         climbWarn: (cd) => `⚠ 滿潮 4.2m${cd} — 按 C 鍵抓繩梯急攀（或走南側石階／按 SPACE）登上 +5.5m 懸台！`,
         controls: '<span class="key-pair"><span class="cap">WASD</span>移動</span><span class="key-pair"><span class="cap">LMB</span>連擊・按住蓄力</span><span class="key-pair"><span class="cap">E</span>劍技</span><span class="key-pair"><span class="cap">R</span>第二劍技</span><span class="key-pair"><span class="cap">RMB</span>彈反</span><span class="key-pair"><span class="cap">SPACE</span>翻滾／攀梯</span><span class="key-pair"><span class="cap">Q</span>SWITCH</span><span class="key-pair"><span class="cap">F</span>回復結晶</span><span class="key-pair"><span class="cap">TAB</span>鎖敵</span>',
-        langBtn: 'EN'
+        langBtn: 'EN',
+        bossNameBar: '斷潮重螯・克萊斯',
+        sec01L: '01 / 選擇 Act II 純冷兵器（無弓無魔法）',
+        sec01R: '層主 @Lun8211 · AI 細劍隊友待命',
+        sec02: '02 / 選擇防潮護具（影響 Phase 2 齊膝水阻）',
+        sec03: '03 / 攻略規則',
+        weapons: {
+          hammer: ['風蝕精鋼戰錘', 'STEEL WARHAMMER · 推薦破鹽甲', '劍技：隕石碎殼擊<br/>打擊 1.45× 速破胸前結晶鹽層'],
+          sword: ['防鏽單手直劍', 'STRAIGHT SWORD', '劍技：垂直四方斬<br/>蒼藍光軌 · 均衡彈反與收招'],
+          rapier: ['潮霧細劍', 'TIDE-MIST RAPIER', '劍技：線性連刺<br/>破甲後突刺腹縫 1.38× 暴擊']
+        },
+        armors: {
+          coat: ['礁霧韌革防潮大衣 · Brine-Mist Coat（推薦）', '1,200 HP · Phase 2 湧潮齊膝水阻僅 -6%，閃避拍水浪牆極流暢。'],
+          plate: ['重鋼板甲 · Heavy Steel Plate', '1,480 HP · 耐打度大增，但 Phase 2 浸水後移速與翻滾降 25%。']
+        },
+        modes: {
+          false: ['探索模式 · Explorer', '標準攻略練習，陣亡後可立即於海閘門前重戰。'],
+          true: ['鐵人一命模式 · Ironman', '原著死亡遊戲儀式：HP 歸零時觸發多邊形碎裂與黑鐵宮劃線。']
+        },
+        victoryDesc: '北壁半崩的海閘奇蹟般止住湧潮，4.2 公尺深水順著底閥迅速排退，乾燥的灰石螺旋階梯與通往第 16 層「鹽脈濕木與換殼隱者」的蒼藍轉移門已然升起。',
+        progressNote: '進度已寫入艾恩葛朗特共用存檔。',
+        rewardTitle: 'LAST ATTACK BONUS · 碎潮曲刃（Tide-Cleaver Falchion）',
+        rewardSub: '單手曲刀 · 抗鹽氧化膜免疫腐蝕 · 對甲殼／岩裝 +10% 物理破甲',
+        winBack: '🌊 帶著《碎潮曲刃》返回布萊恩港找克勞斯',
+        replayWin: '↺ 再戰克萊斯',
+        nextFloor: '踏入第 16 層轉移門 ↗',
+        loseBack: '← 返回布萊恩港整補裝備',
+        replayLose: '重新推開沉潮海閘門',
+        defeatIron: '【鐵人一命模式】你的名字已在黑鐵宮生命之碑劃上橫線，角色碎裂為多邊形消散。是否開啟新輪迴再次挑戰第 15 層守層 Boss？',
+        defeatNorm: '虛擬體已在沉潮海蝕石閘廳碎裂為多邊形。善用戰錘破除胸前結晶鹽甲、Phase 2 45° 橫切閃避拍水浪牆，並在 Phase 3 沿石階或按 SPACE 爬繩梯登上 +5.5m 懸台誘使克萊斯撞柱卡螯。',
+        qualNames: { cinema: '電影 4×AO', balanced: '平衡 60fps', fast: '極速省電' },
+        qualTitle: (n) => `畫質模式：${n}（點擊切換）`,
+        webglErr: '⚠ 3D WebGL 畫面初始化失敗，可能是裝置 GPU 資源暫時滿載。請點擊「重新載入」或返回第 15 層主世界。',
+        reloadBtn: '↻ 重新載入 Boss 決戰廳'
       },
       en: {
         title: 'Floor 015 3D Boss Demo: Crassus the Tide-Breaker | SAO 100 Floors',
@@ -1396,7 +1429,40 @@
         p1: 'PHASE I · LOW TIDE CRUST', p2: 'PHASE II · KNEE-DEEP SURGE', p3: 'PHASE III · HIGH TIDE PILLARS',
         climbWarn: (cd) => `⚠ HIGH TIDE 4.2m${cd} — Press C / SPACE or take South Ramp to climb +5.5m Platforms!`,
         controls: '<span class="key-pair"><span class="cap">WASD</span>Move</span><span class="key-pair"><span class="cap">LMB</span>Combo · hold to charge</span><span class="key-pair"><span class="cap">E</span>Skill</span><span class="key-pair"><span class="cap">R</span>Skill 2</span><span class="key-pair"><span class="cap">RMB</span>Parry</span><span class="key-pair"><span class="cap">SPACE</span>Dodge/Climb</span><span class="key-pair"><span class="cap">Q</span>Switch</span><span class="key-pair"><span class="cap">F</span>Crystal</span><span class="key-pair"><span class="cap">TAB</span>Lock</span>',
-        langBtn: '繁中'
+        langBtn: '繁中',
+        bossNameBar: 'Crassus the Tide-Breaker',
+        sec01L: '01 / Choose Act II Weapon (Magic-Free · No Bows)',
+        sec01R: 'Keeper @Lun8211 · AI Rapier Ally Ready',
+        sec02: '02 / Choose Brine Armor (Affects Phase 2 Water Drag)',
+        sec03: '03 / Raid Rules',
+        weapons: {
+          hammer: ['Weathered Steel Warhammer', 'STEEL WARHAMMER · Best vs. Salt Armor', 'Skill: Meteor Break<br/>Blunt 1.45× shatters chest salt armor fast'],
+          sword: ['Brine-Tempered Straight Sword', 'STRAIGHT SWORD', 'Skill: Vertical Square<br/>Balanced parry timing and recovery'],
+          rapier: ['Tide-Mist Rapier', 'TIDE-MIST RAPIER', 'Skill: Linear Flurry<br/>1.38× underbelly crit once armor breaks']
+        },
+        armors: {
+          coat: ['Brine-Mist Slicker Coat (Recommended)', '1,200 HP · Only -6% water drag in Phase 2; smooth wave-wall dodges.'],
+          plate: ['Heavy Steel Plate', '1,480 HP · High defense, but -25% move & roll speed in knee-deep surge.']
+        },
+        modes: {
+          false: ['Explorer Mode', 'Standard raid practice; retry right at the sluice doors on defeat.'],
+          true: ['Ironman Mode', 'Classic death-game rules: zero HP shatters your avatar into polygons.']
+        },
+        victoryDesc: 'The cracked north sluice miraculously halts the surge. Four meters of brine drain through the floor valves, revealing dry spiral stairs and the cobalt Teleport Gate to Floor 16: Salt Veins, Wetwood, and The Strike Hermit. ',
+        progressNote: 'Progress saved to the shared Aincrad save.',
+        rewardTitle: 'LAST ATTACK BONUS · Tide-Cleaver Falchion',
+        rewardSub: 'One-Handed Falchion · Rust-Proof Oxide Coating · +10% Physical Shell Break',
+        winBack: '🌊 Return to Brinehold with Tide-Cleaver Falchion',
+        replayWin: '↺ Fight Crassus Again',
+        nextFloor: 'Step Through Floor 16 Gate ↗',
+        loseBack: '← Return to Brinehold to Regroup',
+        replayLose: 'Push Open the Sluice Gate Again',
+        defeatIron: '[IRONMAN] Your name has been struck through on the Monument of Life as your avatar shatters into polygons. Begin a new run against the Floor 15 Boss?',
+        defeatNorm: 'Your avatar shattered inside the Sunken Sluice Chamber. Break the crystal salt armor with the warhammer, cut 45° sideways past Phase 2 wave walls, and climb to the +5.5m platforms in Phase 3 to trap Crassus’s claw in a pillar.',
+        qualNames: { cinema: 'Cinema 4×AO', balanced: 'Balanced 60fps', fast: 'Fast / Battery' },
+        qualTitle: (n) => `Quality: ${n} (click to switch)`,
+        webglErr: '⚠ Failed to initialize 3D WebGL (GPU memory may be busy). Click Reload or return to the Floor 15 world.',
+        reloadBtn: '↻ Reload Boss Chamber'
       }
     };
     function applyBossLang(l) {
@@ -1408,16 +1474,62 @@
       $('loadout-title').textContent = T.loadoutTitle;
       const desc = menuOverlay.querySelector('.modal-desc');
       if (desc) desc.textContent = T.loadoutDesc;
+      const bossBar = document.querySelector('.boss-name-zh');
+      if (bossBar) bossBar.textContent = T.bossNameBar;
+      const secHeads = menuOverlay.querySelectorAll('.sec-head');
+      if (secHeads[0]) {
+        const sp = secHeads[0].querySelectorAll('span');
+        if (sp[0]) sp[0].textContent = T.sec01L;
+        if (sp[1]) sp[1].textContent = T.sec01R;
+      }
+      if (secHeads[1]?.firstElementChild) secHeads[1].firstElementChild.textContent = T.sec02;
+      if (secHeads[2]?.firstElementChild) secHeads[2].firstElementChild.textContent = T.sec03;
+      menuOverlay.querySelectorAll('.weapon-btn').forEach((btn) => {
+        const w = T.weapons[btn.dataset.weapon];
+        if (!w) return;
+        const nm = btn.querySelector('.weapon-name'), enEl = btn.querySelector('.weapon-en'), mt = btn.querySelector('.weapon-meta');
+        if (nm) nm.textContent = w[0];
+        if (enEl) enEl.textContent = w[1];
+        if (mt) mt.innerHTML = w[2];
+      });
+      menuOverlay.querySelectorAll('[data-armor]').forEach((btn) => {
+        const a = T.armors[btn.dataset.armor];
+        if (!a) return;
+        const st = btn.querySelector('strong'), sp = btn.querySelector('span');
+        if (st) st.textContent = a[0];
+        if (sp) sp.textContent = a[1];
+      });
+      menuOverlay.querySelectorAll('[data-ironman]').forEach((btn) => {
+        const m = T.modes[btn.dataset.ironman];
+        if (!m) return;
+        const st = btn.querySelector('strong'), sp = btn.querySelector('span');
+        if (st) st.textContent = m[0];
+        if (sp) sp.textContent = m[1];
+      });
       $('link-world-menu').textContent = T.backWorld;
       $('btn-start').textContent = T.startBtn;
       $('victory-title').textContent = T.victoryTitle;
+      const vDesc = victoryOverlay.querySelector('.modal-desc');
+      if (vDesc) vDesc.innerHTML = `${T.victoryDesc}<span id="progress-note">${devMode ? (lang === 'en' ? 'Dev mode saves progress only in this tab.' : '開發模式僅在此分頁暫存進度。') : T.progressNote}</span>`;
+      const rew = victoryOverlay.querySelector('.reward-strip');
+      if (rew) {
+        const st = rew.querySelector('strong'), sp = rew.querySelector('span');
+        if (st) st.textContent = T.rewardTitle;
+        if (sp) sp.textContent = T.rewardSub;
+      }
+      const winBack = victoryOverlay.querySelector('[data-world-return]');
+      if (winBack) winBack.textContent = T.winBack;
+      $('btn-replay-win').textContent = T.replayWin;
+      const nextFloor = victoryOverlay.querySelector('a.btn-ivory');
+      if (nextFloor) nextFloor.textContent = T.nextFloor;
+      const loseBack = defeatOverlay.querySelector('[data-world-return]');
+      if (loseBack) loseBack.textContent = T.loseBack;
+      $('btn-replay-lose').textContent = T.replayLose;
       $('controls-strip').innerHTML = T.controls;
       $('btn-lang').textContent = T.langBtn;
       for (const link of document.querySelectorAll('#link-world-top, #link-world-menu, [data-world-return]')) {
         link.href = `./index.html${floorQuery(lang)}`;
       }
-      if (devMode) $('progress-note').textContent = lang === 'en'
-        ? 'Dev mode saves progress only in this tab.' : '開發模式僅在此分頁暫存進度。';
       $('link-home-top').href = lang === 'en' ? '../../en/' : '../../';
       _prev.pTag = null;
     }
@@ -1450,9 +1562,9 @@
     const hud = {
       onQualityChange(mode) {
         const icons = { cinema: '🎬', balanced: '⚡', fast: '🪶' };
-        const names = { cinema: '電影 4×AO', balanced: '平衡 60fps', fast: '極速省電' };
+        const T = BOSS_I18N[lang];
         $('btn-quality').textContent = icons[mode] || '🎬';
-        $('btn-quality').title = `畫質模式：${names[mode] || mode}（點擊切換）`;
+        $('btn-quality').title = T.qualTitle(T.qualNames[mode] || mode);
       },
       onStart() {
         setDialogVisible(menuOverlay, false);
@@ -1645,9 +1757,8 @@
         dangerVig.classList.remove('active');
         reticleEl.classList.remove('visible');
         climbAlertEl.classList.remove('show');
-        $('defeat-desc').textContent = isIronman
-          ? '【鐵人一命模式】你的名字已在黑鐵宮生命之碑劃上橫線，角色碎裂為多邊形消散。是否開啟新輪迴再次挑戰第 15 層守層 Boss？'
-          : '虛擬體已在沉潮海蝕石閘廳碎裂為多邊形。善用戰錘破除胸前結晶鹽甲、Phase 2 45° 橫切閃避拍水浪牆，並在 Phase 3 沿石階或按 SPACE 爬繩梯登上 +5.5m 懸台誘使克萊斯撞柱卡螯。';
+        const T = BOSS_I18N[lang];
+        $('defeat-desc').textContent = isIronman ? T.defeatIron : T.defeatNorm;
         setDialogVisible(defeatOverlay, true, 'btn-replay-lose');
       }
     };
@@ -1672,9 +1783,10 @@
     } catch (err) {
       initError = err;
       console.error('[Floor015Boss] Init failed:', err);
-      cardNotice('⚠ 3D WebGL 畫面初始化失敗，可能是裝置 GPU 資源暫時滿載。請點擊「重新載入」或返回第 15 層主世界。');
+      const T = BOSS_I18N[lang];
+      cardNotice(T.webglErr);
       const startBtn = $('btn-start');
-      if (startBtn) startBtn.textContent = '↻ 重新載入 Boss 決戰廳';
+      if (startBtn) startBtn.textContent = T.reloadBtn;
     }
 
     document.querySelectorAll('.weapon-btn').forEach((btn) => {

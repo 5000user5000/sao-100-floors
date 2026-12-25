@@ -31,6 +31,8 @@ import { Floor015AudioEngine } from './audio-engine.js';
 import { loadSharedGlb, getSharedGltfLoader } from './shared-rig-loader.js';
 import { loadFloor15Kirito } from './hero-kirito-loader.js';
 import { createFollowCamera } from '../../shared/camera/follow-camera.js';
+import { createBossCameraState } from './boss-camera.js';
+import { sight } from './sight.js';
 import { createFloor15Stats } from './floor-systems.js';
 import { loadFloor15Model } from './world-assets.js';
 
@@ -47,6 +49,7 @@ export const WEAPONS = {
     saltArmorMult: 1.45,
     exposedMult: 1.15,
     skillName: 'METEOR BREAK · 隕石碎殼擊',
+    skillNameEn: 'METEOR BREAK',
     trailHex: 0xf7c976,
     trailCss: '#f8d288',
     recovery: 0.52,
@@ -64,6 +67,7 @@ export const WEAPONS = {
     saltArmorMult: 0.72,
     exposedMult: 1.25,
     skillName: 'VERTICAL SQUARE · 垂直四方斬',
+    skillNameEn: 'VERTICAL SQUARE',
     trailHex: 0x6ce8ff,
     trailCss: '#7ceeff',
     recovery: 0.44,
@@ -81,6 +85,7 @@ export const WEAPONS = {
     saltArmorMult: 0.85,
     exposedMult: 1.38,
     skillName: 'LINEAR FLURRY · 線性連刺',
+    skillNameEn: 'LINEAR FLURRY',
     trailHex: 0xffb8cc,
     trailCss: '#ffc2d4',
     recovery: 0.34,
@@ -831,6 +836,7 @@ export class Floor015BossGame {
     this.staminaState = null;
     this.playerAvatar = null;
     this._bossCamBody = null;
+    this.bossCam = createBossCameraState({ arenaRadius: this.arenaRadius });
     this.followCam = createFollowCamera({
       distance: 7.4,
       height: 2.3,
@@ -1270,6 +1276,11 @@ export class Floor015BossGame {
       roughness: 0.66,
       metalness: 0.08
     });
+    // S21: whatever stands between the camera and the hero opens up. The walls and the big trusses share the iron
+    // and the deck timber, so the thin parts get their own copies.
+    sight.patch(saltPillarMat);
+    const thinIron = sight.patch(ironMat.clone());
+    const thinBronze = sight.patch(bronzeMat.clone());
     const rubbleMat = new THREE.MeshStandardMaterial({
       color: 0xbcb8ae,
       roughness: 0.65,
@@ -1290,7 +1301,7 @@ export class Floor015BossGame {
 
       const intactMesh = new THREE.Group();
       // Main faceted crystal salt column (Ø 3.2m, H 6.2m)
-      const core = new THREE.Mesh(new THREE.CylinderGeometry(1.38, 1.68, 6.2, 7), saltPillarMat.clone());
+      const core = new THREE.Mesh(new THREE.CylinderGeometry(1.38, 1.68, 6.2, 7), sight.patch(saltPillarMat.clone()));
       core.position.y = 3.1;
       core.castShadow = true;
       core.receiveShadow = true;
@@ -1306,7 +1317,7 @@ export class Floor015BossGame {
       }
 
       // Timber/iron bridgehead cap at +5.8m linking toward the outer ring
-      const cap = new THREE.Mesh(new THREE.CylinderGeometry(1.9, 1.6, 0.45, 8), ironMat);
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(1.9, 1.6, 0.45, 8), thinIron);
       cap.position.y = 5.95;
       intactMesh.add(cap);
       group.add(intactMesh);
@@ -1369,7 +1380,8 @@ export class Floor015BossGame {
     const segCount = 32;
     const innerR = 18.0;
     const outerR = 23.8;
-    const cableMat = new THREE.MeshStandardMaterial({ color: 0x627080, roughness: 0.35, metalness: 0.88 });
+    const cableMat = sight.patch(new THREE.MeshStandardMaterial({ color: 0x627080, roughness: 0.35, metalness: 0.88 }));
+    const rungMat = sight.patch(deckMat.clone());
 
     for (let i = 0; i < segCount; i++) {
       // Angle 0 = South (+Z), +/-PI = North (-Z)
@@ -1409,7 +1421,7 @@ export class Floor015BossGame {
 
       // Outer iron handrail posts & suspension cables anchoring to the 24m chamber wall
       if (!isRamp && i % 2 === 0) {
-        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.15, 6), ironMat);
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.15, 6), thinIron);
         post.position.set(Math.sin(aMid) * (innerR + 0.18), elev + 0.55, Math.cos(aMid) * (innerR + 0.18));
         this.scene.add(post);
 
@@ -1439,12 +1451,12 @@ export class Floor015BossGame {
       ladGroup.position.set(lx, 0, lz);
       ladGroup.rotation.y = la;
       for (const sx of [-0.42, 0.42]) {
-        const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 5.8, 5), bronzeMat);
+        const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 5.8, 5), thinBronze);
         rope.position.set(sx, 2.9, 0);
         ladGroup.add(rope);
       }
       for (let rungY = 0.5; rungY <= 5.3; rungY += 0.55) {
-        const rung = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.07, 0.1), deckMat);
+        const rung = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.07, 0.1), rungMat);
         rung.position.set(0, rungY, 0);
         ladGroup.add(rung);
       }
@@ -2117,7 +2129,10 @@ export class Floor015BossGame {
     this.audio.playBronzeBell(82.41);
     this.audio.startBgm(1);
     this.hud.onStart();
-    this.hud.showBanner('FLOOR 015 · 沉潮海蝕石閘廳', '斷潮重螯・克萊斯 甦醒 — 低潮鹽灘（水位 0.2m）');
+    this.hud.showBanner(
+      this._say('FLOOR 015 · 沉潮海蝕石閘廳', 'FLOOR 015 · SUNKEN SLUICE CHAMBER'),
+      this._say('斷潮重螯・克萊斯 甦醒 — 低潮鹽灘（水位 0.2m）', 'Crassus the Tide-Breaker awakens — Low-Tide Salt Crust (0.2m)')
+    );
   }
 
   _queueAction(type) {
@@ -2148,7 +2163,7 @@ export class Floor015BossGame {
       }
     } else if (act === 'skill') {
       this._startMove(HERO_MOVES.skill[this.weaponKey], 'skill');
-      this.hud.showCallout(spec.skillName, spec.trailCss);
+      this.hud.showCallout(this._say(spec.skillName, spec.skillNameEn || spec.skillName), spec.trailCss);
     } else if (act === 'second') {
       if (p.secondCd > 0) {
         this.hud.showCallout(this._say(`冷卻中 ${p.secondCd.toFixed(1)} 秒`, `Ready in ${p.secondCd.toFixed(1)} s`), '#94a3b8');
@@ -2236,7 +2251,7 @@ export class Floor015BossGame {
       p.onPlatform = true;
       p.invuln = 0.65;
       this.audio.playSwitchCall();
-      this.hud.showCallout('CLIMBED ROPE LADDER → +5.5m 鐵索懸台！', '#fde68a');
+      this.hud.showCallout(this._say('CLIMBED ROPE LADDER → +5.5m 鐵索懸台！', 'CLIMBED ROPE LADDER → +5.5m Cable Platform!'), '#fde68a');
       return true;
     }
     return false;
@@ -2251,7 +2266,7 @@ export class Floor015BossGame {
     this.ally.aggroTimer = 5.8;
     this.audio.playSwitchCall();
     this._spawnSparks(this.ally.x, this.ally.y + 1.3, this.ally.z, 0x7de8ff, 34, 7.2);
-    this.hud.showCallout('SWITCH! — 細劍隊友接手仇恨！', '#7de8ff');
+    this.hud.showCallout(this._say('SWITCH! — 細劍隊友接手仇恨！', 'SWITCH! — Rapier ally takes aggro!'), '#7de8ff');
   }
 
   _useCrystal() {
@@ -2419,7 +2434,7 @@ export class Floor015BossGame {
       this.feel.emit('heavy');
       this.boss.state = 'stagger';
       this.boss.timer = 2.0;
-      this.hud.showCallout('SALT ARMOR SHATTERED! — 腹縫弱點暴露 ×1.35', '#fde68a');
+      this.hud.showCallout(this._say('SALT ARMOR SHATTERED! — 腹縫弱點暴露 ×1.35', 'SALT ARMOR SHATTERED! — Underbelly exposed ×1.35'), '#fde68a');
     }
   }
 
@@ -2441,7 +2456,10 @@ export class Floor015BossGame {
     this.audio.setPhase(2);
     this.feel.emit('slam');
     this._spawnSparks(0, 4.5, -20.5, 0x7de8ff, 70, 11.0);
-    this.hud.showBanner('PHASE II · 海閘震裂・湧潮齊膝', '水位 6 秒內漲至 0.9m — 注意水面漣漪與拍水浪牆！');
+    this.hud.showBanner(
+      this._say('PHASE II · 海閘震裂・湧潮齊膝', 'PHASE II · SLUICE CRACKED · KNEE-DEEP SURGE'),
+      this._say('水位 6 秒內漲至 0.9m — 注意水面漣漪與拍水浪牆！', 'Water rises to 0.9m in 6s — watch for ripples and Wave Walls!')
+    );
   }
 
   _triggerPhase3() {
@@ -2471,7 +2489,10 @@ export class Floor015BossGame {
     this.audio.playSluiceFlood(true);
     this.audio.setPhase(3);
     this.feel.emit('quake');
-    this.hud.showBanner('PHASE III · 滿潮孤柱與斷橋決戰', '水位飆升 4.2m！沿南側石階或按 SPACE 爬繩梯撤上 +5.5m 懸台！');
+    this.hud.showBanner(
+      this._say('PHASE III · 滿潮孤柱與斷橋決戰', 'PHASE III · HIGH-TIDE PILLARS & BROKEN BRIDGES'),
+      this._say('水位飆升 4.2m！沿南側石階或按 SPACE 爬繩梯撤上 +5.5m 懸台！', 'Water surges to 4.2m! Take the south stairs or press SPACE on a ladder to reach the +5.5m platforms!')
+    );
   }
 
   /** S20: a weapon enhanced at Klaus's smithy hits as hard here as it does outside. */
@@ -2512,7 +2533,7 @@ export class Floor015BossGame {
       this.boss.state = 'stagger';
       this.boss.timer = 2.0;
       this.audio.playParryClang();
-      this.hud.showCallout('CABLE CUT INTERRUPTED! — 鐵索保全・硬直 ×1.75', '#fde68a');
+      this.hud.showCallout(this._say('CABLE CUT INTERRUPTED! — 鐵索保全・硬直 ×1.75', 'CABLE CUT INTERRUPTED! — Cable saved · Stagger ×1.75'), '#fde68a');
     }
 
     const dmg = Math.round(amount * mult);
@@ -2630,7 +2651,7 @@ export class Floor015BossGame {
       this.boss.timer = 2.2;
       this.audio.playParryClang();
       this._spawnSparks(this.player.x, this.player.y + 1.35, this.player.z, 0xfff5cc, 100, 12.0);
-      this.hud.showCallout('PERFECT PARRY — 彈反破防 ×1.75', '#fde68a');
+      this.hud.showCallout(this._say('PERFECT PARRY — 彈反破防 ×1.75', 'PERFECT PARRY — Guard broken ×1.75'), '#fde68a');
       return false;
     }
 
@@ -3169,7 +3190,7 @@ export class Floor015BossGame {
             this.audio.playSaltCrack(true);
             this.feel.emit('slam');
             this._spawnSparks(pil.x, 2.8, pil.z, 0xf2eee4, 65, 9.5);
-            this.hud.showCallout('PILLAR COLLISION! — 撞柱暈眩 2.5s (×1.75)', '#fde68a');
+            this.hud.showCallout(this._say('PILLAR COLLISION! — 撞柱暈眩 2.5s (×1.75)', 'PILLAR COLLISION! — Stunned 2.5s (×1.75)'), '#fde68a');
             return;
           }
         }
@@ -3374,7 +3395,7 @@ export class Floor015BossGame {
     } else if (type === 'saw_sweep') {
       if (inFan && this._damagePlayer(180, true)) {
         const hurt = this.ailments?.afflict('saw_sweep');
-        if (hurt?.length) this.hud.showCallout('出血 — 每秒失去少量 HP', '#fb7185');
+        if (hurt?.length) this.hud.showCallout(this._say('出血 — 每秒失去少量 HP', 'BLEEDING — losing HP over time'), '#fb7185');
       }
     } else if (type === 'slide_charge') {
       if (pDist <= 6.2) this._damagePlayer(210, false);
@@ -3405,7 +3426,7 @@ export class Floor015BossGame {
       this.audio.playClawStuck();
       this.feel.emit('quake');
       this._spawnSparks(pil.x, 4.5, pil.z, 0xf2efe8, 95, 11.5);
-      this.hud.showCallout('CLAW STUCK IN RUBBLE! — 3.2s 破防窗口 (×1.95) · SWITCH 總攻！', '#fde68a');
+      this.hud.showCallout(this._say('CLAW STUCK IN RUBBLE! — 3.2s 破防窗口 (×1.95) · SWITCH 總攻！', 'CLAW STUCK IN RUBBLE! — 3.2s Break window (×1.95) · SWITCH & strike!'), '#fde68a');
     } else if (type === 'platform_sweep') {
       this._spawnSparks(b.x + Math.sin(b.yaw) * 4.5, 5.6, b.z + Math.cos(b.yaw) * 4.5, 0xffd57a, 42, 8.0);
       // Players hugging outer wall (r > 21.6m) cleanly dodge High-Platform Sweep!
@@ -3420,7 +3441,7 @@ export class Floor015BossGame {
         intactBr[0].mesh.visible = false;
         this.audio.playSaltCrack(true);
         this.feel.emit('heavy');
-        this.hud.showCallout('一座鐵索連接橋已被剪斷！改由相鄰懸台繞行！', '#fb7185');
+        this.hud.showCallout(this._say('一座鐵索連接橋已被剪斷！改由相鄰懸台繞行！', 'A cable bridge snapped! Reroute via an adjacent platform!'), '#fb7185');
       }
     } else if (type === 'dying_tidal') {
       this._spawnShockwave(b.x, this.platformElevation, b.z, 0x7de8ff, 14.5, 225);
@@ -3595,40 +3616,65 @@ export class Floor015BossGame {
       return;
     }
 
-    const desiredPos = this._tmpDesiredPos;
-    const desiredLook = this._tmpDesiredLook;
     const py = this.playerRig.root.position.y;
+    const bossAlive = this.boss.state !== 'dead';
     if (this._bossCamBody?.capsules?.[0]) {
       this._bossCamBody.capsules[0].a = [this.boss.x, this.boss.y + 1.0, this.boss.z];
       this._bossCamBody.capsules[0].b = [this.boss.x, this.boss.y + 5.2, this.boss.z];
     }
 
-    const yaw = (this.lockOn && this.boss.state !== 'dead')
-      ? Math.atan2(this.player.x - this.boss.x, this.player.z - this.boss.z)
-      : 0;
-    const pitch = this.lockOn ? 0.24 : 0.34;
-    this.followCam.setOptions({
-      distance: this.lockOn ? 7.6 : 8.4,
-      height: py + 2.0 - this.player.y
-    });
-    const fState = this.followCam.update({ x: this.player.x, y: this.player.y, z: this.player.z }, yaw, pitch, dt);
-    desiredPos.set(fState.position.x, fState.position.y, fState.position.z);
-    if (this.lockOn && this.boss.state !== 'dead') {
-      desiredLook.set(
-        this.player.x * 0.24 + this.boss.x * 0.76,
-        this.boss.y + 2.8,
-        this.player.z * 0.24 + this.boss.z * 0.76
-      );
-    } else {
-      desiredLook.set(this.player.x, py + 2.2, this.player.z - 5);
+    let followPos = null;
+    if (this.lockOn && bossAlive) {
+      const yaw = Math.atan2(this.player.x - this.boss.x, this.player.z - this.boss.z);
+      this.followCam.setOptions({
+        distance: 7.6,
+        height: py + 2.0 - this.player.y
+      });
+      followPos = this.followCam.update({ x: this.player.x, y: this.player.y, z: this.player.z }, yaw, 0.24, dt).position;
     }
 
-    this.camera.position.copy(this._camAt ??= this.camera.position.clone()).lerp(desiredPos, 1 - Math.exp(-6.5 * dt));
-    this._camAt.copy(this.camera.position); // the shake below is never carried into the next frame
-    this.camLook.lerp(desiredLook, 1 - Math.exp(-8.0 * dt));
+    const camState = this.bossCam.step({
+      player: this.player,
+      boss: this.boss,
+      lockOn: this.lockOn,
+      bossAlive,
+      followPos,
+      playerVisualY: py
+    }, dt);
+
+    this.camera.position.set(camState.position.x, camState.position.y, camState.position.z);
+    this.camLook.set(camState.lookAt.x, camState.lookAt.y, camState.lookAt.z);
+    const bossNear = Math.hypot(this.player.x - this.boss.x, this.player.z - this.boss.z) < 12;
+    this._showHeroThrough(!this.lockOn && bossAlive && bossNear);
 
     this.camera.lookAt(this.camLook);
     this.feel.apply(this.camera, dt);
+    sight.update(this.playerRig.root.position, dt, this.state === 'playing');
+  }
+
+  /** Under the shell no camera angle can see the hero, so the covered part is drawn as a flat blue shape. */
+  _showHeroThrough(on) {
+    if (on && this.playerAvatar && !this._heroGhost) {
+      const body = [];
+      this.playerRig.root.traverse((m) => { if (m.isSkinnedMesh) body.push(m); });
+      if (!body.length) return;
+      this._heroGhostMat = new THREE.MeshBasicMaterial({ color: 0x3cc4ee, depthFunc: THREE.GreaterDepth, depthWrite: false, fog: false, toneMapped: false });
+      this._heroGhost = body.map((m) => {
+        const g = new THREE.SkinnedMesh(m.geometry, this._heroGhostMat);
+        g.bind(m.skeleton, m.bindMatrix);
+        g.frustumCulled = false;
+        g.renderOrder = 1; // after the arena and the Boss, before the hero, so he never tints himself
+        m.renderOrder = 2;
+        m.add(g);
+        return g;
+      });
+    }
+    for (const g of this._heroGhost || []) g.visible = on;
+    // The held weapon also comes after the shape, or the hero would shine blue through his own blade
+    if (this._heroGhost && this._ghostWeapon !== this._heldWeapon) {
+      this._ghostWeapon = this._heldWeapon;
+      this._heldWeapon?.traverse((m) => { if (m.isMesh) m.renderOrder = 2; });
+    }
   }
 
   _loop() {
@@ -3659,7 +3705,7 @@ export class Floor015BossGame {
             if (this._lowFpsStreak >= 3) {
               this._lowFpsStreak = 0;
               this.setQuality('balanced', true);
-              this.hud.showCallout('⚡ 自動切換「平衡 60fps」提升戰鬥流暢度', '#7de8ff');
+              this.hud.showCallout(this._say('⚡ 自動切換「平衡 60fps」提升戰鬥流暢度', '⚡ Auto-switched to Balanced 60fps for smoother combat'), '#7de8ff');
             }
           } else {
             this._lowFpsStreak = 0;
@@ -3731,6 +3777,9 @@ export class Floor015BossGame {
     this.fpsMeter?.dispose();
     this.warnings?.dispose();
     this.bossMotion?.dispose();
+    for (const g of this._heroGhost || []) g.removeFromParent();
+    this._heroGhost = null;
+    this._heroGhostMat?.dispose();
     this.playerAvatar?.dispose?.();
     this.cinemaPipeline?.dispose?.();
     this.followCam?.clearBlockers?.();

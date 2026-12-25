@@ -1,13 +1,32 @@
 // 外圈支線的執行端：指派有名字的居民、任務標記、互動點與對話選項。劇本文字在 story.js。
 // ai_assisted: true
 import * as THREE from 'three';
-import { persistState } from '../world-data.js';
+import { persistState, WEATHERS } from '../world-data.js';
 import { FOLK, DISC_QUESTS, DISC_QUEST_MAP, currentStep, advanceStep } from './story.js';
+import { isEn, say, FOLK_EN, DISC_ROLE_EN, DISC_TIDE_LINES_EN, DISC_QUESTS_EN, OUTER_PLACE_NAMES_EN, OUTER_PLACE_NOTES_EN, TITLES_EN } from '../i18n-en.js';
+import { personaForDiscNpc } from '../npc-persona.js';
+import { stallForNpc } from '../floor-systems.js';
+import { pickTalkLine, pickPlaceLine } from './talk.js';
+
+const qEn = (q) => (isEn() ? DISC_QUESTS_EN[q?.id] : null);
+const stepEn = (q, stepIdx) => qEn(q)?.steps?.[stepIdx] || null;
+const placeName = (p) => (p ? (isEn() ? (OUTER_PLACE_NAMES_EN[p.id] || p.name) : p.name) : '');
+const placeNote = (p) => (p ? (isEn() ? (OUTER_PLACE_NOTES_EN[p.id] || p.note) : p.note) : '');
 const ROLE_ZH = { guard: '衛兵', merchant: '攤商', farmer: '農人', porter: '搬運工', elder: '老人', matron: '婦人', fisher: '漁夫', walk: '路人', buyer: '客人', crowd: '居民', kid: '孩子', cook: '廚娘', salter: '採鹽人' };
 const LOW = 1.7, REACH = 3.1, ICON = { new: ['!', '#ffd24a'], turn: ['?', '#ffd24a'], goal: ['◆', '#7ceeff'] };
 const TIDE_LINES = [(w) => w > 12, '鐘剛敲過，水正高。現在下去的，不是勇敢，是不會看表。', (w) => w < 1.7, '底谷露出來了。要去就趁現在，聽到第一響就回頭。'];
 export class DiscStory {
-  constructor(disc) { this.disc = disc; this.engine = disc.engine; this.named = new Map(); this.live = new Map(); this.targets = []; this.dirty = true; this._t = 0; this.group = new THREE.Group(); this.group.name = 'disc-quest-marks'; this.pool = []; this.tex = new Map(); this.spots = new Map(); }
+  constructor(disc) { this.disc = disc; this.engine = disc.engine; this.named = new Map(); this.live = new Map(); this.targets = []; this.dirty = true; this._t = 0; this.group = new THREE.Group(); this.group.name = 'disc-quest-marks'; this.pool = []; this.tex = new Map(); this.spots = new Map(); this._turns = new Map(); this._askTurns = new Map(); }
+  _talkContext() {
+    const e = this.engine;
+    const wObj = WEATHERS[e.weatherIdx] || {};
+    return {
+      waterY: e.waterY,
+      weather: `${wObj.id || ''} ${wObj.name || ''} ${wObj.en || ''}`,
+      hour: e.aincradClock?.time?.hours ?? 10,
+      flags: e.state?.world_flags || {}
+    };
+  }
   get state() { return this.engine.state.quests; }
 
   /** 每個地點挑一個站位給有名字的居民；其餘路人補上所屬地點 */
@@ -44,7 +63,7 @@ export class DiscStory {
   marks() { if (this.dirty) this._rebuild(); return this.targets.filter((t) => t.kind !== 'new' || Math.hypot(t.x - this.engine.playerPos.x, t.z - this.engine.playerPos.z) < 520); }
 
   _icon(kind) { const k = `i:${kind}`; if (this.tex.has(k)) return this.tex.get(k); const [t, c] = ICON[kind], v = document.createElement('canvas'); v.width = v.height = 96; const g = v.getContext('2d'); g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = kind === 'goal' ? '700 64px sans-serif' : '900 84px Georgia, serif'; g.lineJoin = 'round'; g.lineWidth = 12; g.strokeStyle = 'rgba(18,14,8,.82)'; g.strokeText(t, 48, 52); g.fillStyle = c; g.fillText(t, 48, 52); const x = new THREE.CanvasTexture(v); x.colorSpace = THREE.SRGBColorSpace; this.tex.set(k, x); return x; }
-  _name(id) { const k = `n:${id}`; if (this.tex.has(k)) return this.tex.get(k); const [n, r] = FOLK[id], v = document.createElement('canvas'); v.width = 384; v.height = 96; const g = v.getContext('2d'); g.textAlign = 'center'; g.lineJoin = 'round'; g.strokeStyle = 'rgba(10,14,20,.86)'; g.lineWidth = 7; g.font = '700 38px "Noto Sans TC", sans-serif'; g.strokeText(n, 192, 40); g.fillStyle = '#f7efdc'; g.fillText(n, 192, 40); g.font = '500 25px "Noto Sans TC", sans-serif'; g.lineWidth = 5; g.strokeText(r, 192, 78); g.fillStyle = '#d6bd86'; g.fillText(r, 192, 78); const x = new THREE.CanvasTexture(v); x.colorSpace = THREE.SRGBColorSpace; this.tex.set(k, x); return x; }
+  _name(id) { const en = isEn(), k = `n:${en ? 'en' : 'zh'}:${id}`; if (this.tex.has(k)) return this.tex.get(k); const [n, r] = (en && FOLK_EN[id]) ? FOLK_EN[id] : FOLK[id], v = document.createElement('canvas'); v.width = 384; v.height = 96; const g = v.getContext('2d'); g.textAlign = 'center'; g.lineJoin = 'round'; g.strokeStyle = 'rgba(10,14,20,.86)'; g.lineWidth = 7; g.font = '700 38px "Noto Sans TC", sans-serif'; g.strokeText(n, 192, 40, 368); g.fillStyle = '#f7efdc'; g.fillText(n, 192, 40, 368); g.font = '500 25px "Noto Sans TC", sans-serif'; g.lineWidth = 5; g.strokeText(r, 192, 78, 368); g.fillStyle = '#d6bd86'; g.fillText(r, 192, 78, 368); const x = new THREE.CanvasTexture(v); x.colorSpace = THREE.SRGBColorSpace; this.tex.set(k, x); return x; }
   _sprite(i) { if (!this.pool[i]) { const m = new THREE.SpriteMaterial({ transparent: true, depthWrite: false, fog: false, toneMapped: false }), s = new THREE.Sprite(m); s.renderOrder = 12; this.pool[i] = s; this.group.add(s); } return this.pool[i]; }
 
   update(dt, cam) {
@@ -63,66 +82,229 @@ export class DiscStory {
     this._folk = []; const want = new Map(); if (C?.ready) {
       const R = []; for (const q of C.active) { const d = Math.hypot((q.wx ?? q.x) - p.x, (q.wz ?? q.z) - p.z); if (q.named && d < 26 && this._folk.length < 3) this._folk.push(q); if (d < REACH) R.push([d - (q.named ? 9 : 0), q]); }
       R.sort((a, b) => a[0] - b[0]); if (R[0]?.[1].named) R.length = 1; // 有名字的人在旁邊時，不讓路人搶走對話
-      const busy = near.some(([d, t]) => !t.npc && d < 3.6); // 任務物件就在手邊時，路人讓位
-      for (const [, q] of R.slice(0, 2)) if (q.named || !busy) want.set(`disc_npc_${q.idx}`, { type: 'npc', npcId: `disc:${q.idx}`, x: q.wx ?? q.x, y: q.wy ?? q.y, z: q.wz ?? q.z, radius: REACH, label: `[E] 與${this._who(q)}交談` });
+      const busy = near.some(([d, t]) => d < (t.npc ? 4.2 : 3.6)); // 任務對象或任務物件就在手邊時，路人讓位
+      for (const [, q] of R.slice(0, 2)) if (q.named || !busy) {
+        const per = q.named ? null : personaForDiscNpc(q);
+        const whoZh = q.named ? `${FOLK[q.named][1]}・${FOLK[q.named][0]}` : `${per.roleZh}・${per.nameZh}`;
+        const whoEn = this._whoEn(q);
+        want.set(`disc_npc_${q.idx}`, { type: 'npc', npcId: `disc:${q.idx}`, x: q.wx ?? q.x, y: q.wy ?? q.y, z: q.wz ?? q.z, radius: REACH, label: `[E] 與${whoZh}交談`, labelEn: `[E] Talk to ${whoEn}` });
+      }
     }
-    for (const [d, t] of near) if (!t.npc && d < 9) { const wait = t.d.tide === 'low' && e.waterY > LOW; want.set(`disc_q_${t.id}`, { type: 'disc', x: t.x, y: t.y, z: t.z, radius: 3.4, run: () => this._use(t), label: wait ? `[待退潮] ${t.d.label}（目前水位 ${e.waterY.toFixed(1)} m，需低於 ${LOW} m）` : `[E] ${t.d.label}${t.d.n > 1 ? `（${(this.state[t.q.id].got || 0) + 1}／${t.d.n}）` : ''}` }); }
+    for (const [d, t] of near) if (!t.npc && d < 9) {
+      const wait = t.d.tide === 'low' && e.waterY > LOW;
+      const sIdx = this.state[t.q.id]?.step || 0;
+      const dEn = DISC_QUESTS_EN[t.q.id]?.steps?.[sIdx];
+      const lblEn = dEn?.label || t.d.label;
+      want.set(`disc_q_${t.id}`, {
+        type: 'disc', x: t.x, y: t.y, z: t.z, radius: 3.4, run: () => this._use(t),
+        label: wait ? `[待退潮] ${t.d.label}（目前水位 ${e.waterY.toFixed(1)} m，需低於 ${LOW} m）` : `[E] ${t.d.label}${t.d.n > 1 ? `（${(this.state[t.q.id].got || 0) + 1}／${t.d.n}）` : ''}`,
+        labelEn: wait ? `[Low Tide Only] ${lblEn} (Water ${e.waterY.toFixed(1)}m; needs < ${LOW}m)` : `[E] ${lblEn}${t.d.n > 1 ? ` (${(this.state[t.q.id].got || 0) + 1}/${t.d.n})` : ''}`
+      });
+    }
     const L = e.interactables; for (const [id, o] of this.live) if (!want.has(id)) { const i = L.indexOf(o); if (i >= 0) L.splice(i, 1); this.live.delete(id); }
     for (const [id, o] of want) { const c = this.live.get(id); if (c) Object.assign(c, o); else { o.id = id; this.live.set(id, o); L.push(o); } }
   }
-  _who(q) { return q.named ? `${FOLK[q.named][1]}・${FOLK[q.named][0]}` : `${this.disc.places.get(q.site)?.name || ''}的${ROLE_ZH[q.role] || '居民'}`; }
+  _whoEn(q) {
+    if (q.named) { const f = FOLK_EN[q.named]; return f ? `${f[0]} (${f[1]})` : `${FOLK[q.named][1]}・${FOLK[q.named][0]}`; }
+    const per = personaForDiscNpc(q);
+    return `${per.nameEn} (${per.roleEn})`;
+  }
+  _who(q) {
+    if (isEn()) return this._whoEn(q);
+    if (q.named) return `${FOLK[q.named][1]}・${FOLK[q.named][0]}`;
+    const per = personaForDiscNpc(q);
+    return `${per.roleZh}・${per.nameZh}`;
+  }
 
   /** 對話視窗用的人物定義 */
   def(id) {
-    if (typeof id !== 'string' || !id.startsWith('disc:')) return null; const q = this.npcs?.[+id.slice(5)]; if (!q) return null; const p = this.disc.places.get(q.site), f = q.named && FOLK[q.named];
-    return { id, name: this._who(q), en: (q.site || 'fjord').replace(/_/g, ' '), role: f ? `${p?.name || ''}・${f[1]}` : `${p?.name || '鹽峽'}居民`, catchphrase: '', questIds: [], q };
+    if (typeof id !== 'string' || !id.startsWith('disc:')) return null; const q = this.npcs?.[+id.slice(5)]; if (!q) return null; const p = this.disc.places.get(q.site), f = q.named && FOLK[q.named], fe = q.named && FOLK_EN[q.named];
+    const per = q.named ? null : personaForDiscNpc(q);
+    const pEn = p ? (OUTER_PLACE_NAMES_EN[p.id] || p.name) : 'Fjord';
+    const namedRoleMap = { merchant: 'merchant', fisher: 'fisher', ferry: 'fisher', baker: 'cook', elder: 'elder', matron: 'matron', child: 'kid', gateguard: 'guard', spearman: 'guard', knight: 'guard', porter: 'porter' };
+    const roleKey = per ? per.roleKey : (namedRoleMap[f?.[2]] || q.role || 'crowd');
+    return {
+      id,
+      name: this._who(q),
+      en: fe ? fe[0] : (per ? per.nameEn : this._whoEn(q)),
+      role: isEn() ? (fe ? `${pEn} · ${fe[1]}` : `${pEn} · ${per.roleEn}`) : (f ? `${p?.name || ''}・${f[1]}` : `${p?.name || '鹽峽'}・${per.roleZh}`),
+      roleEn: fe ? `${pEn} · ${fe[1]}` : `${pEn} · ${per.roleEn}`,
+      roleKey,
+      shopId: stallForNpc(roleKey, q.site),
+      persona: per,
+      catchphrase: '', questIds: [], q
+    };
   }
   quote(id) {
-    const d = this.def(id); if (!d) return ''; const { q } = d, st = this.state, f = FOLK[q.site];
-    if (this._ask === id) { this._ask = null; const p = this.disc.places.get(q.site); return `「${p.note}。」`; }
-    if (q.named) { for (const x of DISC_QUESTS) { const c = currentStep(st, x); if (c && c.at === q.named && (c.k === 'talk' || c.k === 'choice')) return this._timed(x, c, c.say); } const n = DISC_QUESTS.find((x) => x.giver === q.named && st[x.id]?.status === 'available'); return n ? `${f[3]}\n\n${n.ask}` : f[3]; }
-    const w = this.engine.waterY, pool = [...(f?.[4] || ['風大，站穩一點。'])]; if (Math.abs(q.x) < 760) for (let i = 0; i < TIDE_LINES.length; i += 2) if (TIDE_LINES[i](w)) pool.push(TIDE_LINES[i + 1]); this._talk = (this._talk || 0) + 1; const s = pool[(q.idx + this._talk) % pool.length]; return s.startsWith('「') ? s : `「${s}」`;
+    const d = this.def(id); if (!d) return ''; const { q } = d, st = this.state, f = FOLK[q.site], fe = FOLK_EN[q.site], en = isEn();
+    if (this._ask === id) {
+      this._ask = null;
+      const p = this.disc.places.get(q.site);
+      const aTurn = this._askTurns.get(id) || 0;
+      this._askTurns.set(id, aTurn + 1);
+      const localLine = pickPlaceLine(q.site, q.idx, aTurn, en ? 'en' : 'zh');
+      const note = en ? placeNote(p) : `${p.note}。`;
+      if (localLine) {
+        return en ? `“${localLine}”\n\n(${note})` : `「${localLine}」\n\n（${note}）`;
+      }
+      return en ? `“${note}”` : `「${note}」`;
+    }
+    if (q.named) {
+      for (const x of DISC_QUESTS) {
+        const c = currentStep(st, x);
+        if (c && c.at === q.named && (c.k === 'talk' || c.k === 'choice')) {
+          const se = stepEn(x, st[x.id].step);
+          return this._timed(x, c, en && se?.say ? se.say : c.say);
+        }
+      }
+      const n = DISC_QUESTS.find((x) => x.giver === q.named && st[x.id]?.status === 'available');
+      const intro = en && fe ? fe[2] : f[3];
+      if (!n) return intro;
+      const ask = en && DISC_QUESTS_EN[n.id]?.ask ? DISC_QUESTS_EN[n.id].ask : n.ask;
+      return `${intro}\n\n${ask}`;
+    }
+    const turn = this._turns.get(id) || 0;
+    this._turns.set(id, turn + 1);
+    const s = pickTalkLine({
+      role: d.roleKey || q.role || 'crowd',
+      site: q.site || '',
+      idx: q.idx || 0,
+      turn,
+      context: this._talkContext(),
+      lang: en ? 'en' : 'zh'
+    });
+    return en ? (s.startsWith('“') ? s : `“${s}”`) : (s.startsWith('「') ? s : `「${s}」`);
   }
-  _timed(x, c, say) { if (!c.timed) return say; const s = this.engine.elapsed - (this.state[x.id].t0 || -1e9); return s > 0 && s <= c.timed ? `${say}\n\n「${Math.round(s)} 秒！比手冊還快。」索菲把沙漏塞進你手裡。` : `${say}\n\n「超過三分鐘了。……不過，三盆火都亮了。這已經比去年好。」`; }
+  _timed(x, c, sayTxt) {
+    if (!c.timed) return sayTxt;
+    const s = this.engine.elapsed - (this.state[x.id].t0 || -1e9);
+    if (isEn()) {
+      return s > 0 && s <= c.timed
+        ? `${sayTxt}\n\n“${Math.round(s)} seconds! Faster than the manual.” Sophie presses the hourglass into your hand.`
+        : `${sayTxt}\n\n“Over three minutes. ...Still, all three baskets lit. That already beats last year.”`;
+    }
+    return s > 0 && s <= c.timed ? `${sayTxt}\n\n「${Math.round(s)} 秒！比手冊還快。」索菲把沙漏塞進你手裡。` : `${sayTxt}\n\n「超過三分鐘了。……不過，三盆火都亮了。這已經比去年好。」`;
+  }
 
   /** 對話選項。ctx：{ addAct(標題, 說明, 動作, 主要), close() } */
   actions(id, ctx) {
-    const d = this.def(id); if (!d) return; const { q } = d, st = this.state, e = this.engine; const done = (fn) => () => { ctx.close(); fn(); return 'closed'; };
+    const d = this.def(id); if (!d) return; const { q } = d, st = this.state, en = isEn(); const done = (fn) => () => { ctx.close(); fn(); return 'closed'; };
     if (q.named) {
-      for (const x of DISC_QUESTS) { const c = currentStep(st, x); if (!c || c.at !== q.named) continue; if (c.k === 'talk') ctx.addAct(c.act, `《${x.title}》`, done(() => this._step(x)), true); else if (c.k === 'choice') for (const o of c.opts) ctx.addAct(o.t, o.sub, done(() => this._step(x, o)), true); }
-      for (const x of DISC_QUESTS) if (x.giver === q.named && st[x.id]?.status === 'available') ctx.addAct(`接取支線《${x.title}》`, `${x.type}・${x.reward.col.toLocaleString()} Col${x.reward.title ? `・稱號「${x.reward.title}」` : ''}`, done(() => this.accept(x)), true);
+      for (const x of DISC_QUESTS) {
+        const c = currentStep(st, x); if (!c || c.at !== q.named) continue;
+        const qe = qEn(x), se = stepEn(x, st[x.id].step), title = qe?.title || x.title;
+        if (c.k === 'talk') ctx.addAct(en && se?.act ? se.act : c.act, en ? title : `《${x.title}》`, done(() => this._step(x)), true);
+        else if (c.k === 'choice') c.opts.forEach((o, oi) => {
+          const oe = se?.opts?.[oi];
+          ctx.addAct(en && oe?.t ? oe.t : o.t, en && oe?.sub ? oe.sub : o.sub, done(() => this._step(x, o, '', oi)), true);
+        });
+      }
+      for (const x of DISC_QUESTS) if (x.giver === q.named && st[x.id]?.status === 'available') {
+        const qe = qEn(x);
+        const rTitle = x.reward.title ? (en ? (qe?.rewardTitle || TITLES_EN[x.reward.title] || x.reward.title) : x.reward.title) : '';
+        ctx.addAct(
+          en ? `Accept Quest: ${qe?.title || x.en}` : `接取支線《${x.title}》`,
+          en ? `${qe?.type || x.type} · ${x.reward.col.toLocaleString()} Col${rTitle ? ` · Title "${rTitle}"` : ''}` : `${x.type}・${x.reward.col.toLocaleString()} Col${x.reward.title ? `・稱號「${x.reward.title}」` : ''}`,
+          done(() => this.accept(x)), true
+        );
+      }
     }
-    const p = this.disc.places.get(q.site); if (p) ctx.addAct(`打聽${p.name}`, '問問這裡的事', () => { this._ask = id; });
+    const p = this.disc.places.get(q.site);
+    if (!q.named) {
+      ctx.addAct(en ? 'Keep chatting' : '多聊兩句', en ? 'Hear what else is on their mind' : '聽聽對方還想說什麼', () => {});
+    }
+    if (p) ctx.addAct(en ? `Ask about ${placeName(p)}` : `打聽${p.name}`, en ? 'Hear about this place' : '問問這裡的事', () => { this._ask = id; });
   }
 
-  accept(x) { const s = this.state[x.id]; if (!s || s.status !== 'available') return; s.status = 'active'; s.step = 0; s.got = 0; this.engine.questLog?.accept?.(15, x.id); this.engine.audio.playUiPing?.(880); this.engine.cb.onToast?.(`📜 已接取《${x.title}》。${x.steps[0].obj}。`, 'good'); this._save(); }
+  accept(x) {
+    const s = this.state[x.id]; if (!s || s.status !== 'available') return; s.status = 'active'; s.step = 0; s.got = 0;
+    this.engine.questLog?.accept?.(15, x.id); this.engine.audio.playUiPing?.(880);
+    const qe = qEn(x);
+    this.engine.cb.onToast?.(say(
+      `📜 已接取《${x.title}》。${x.steps[0].obj}。`,
+      `📜 Accepted "${qe?.title || x.en}". ${qe?.steps?.[0]?.obj || x.steps[0].obj}.`
+    ), 'good');
+    this._save();
+  }
   _use(t) {
-    const e = this.engine, s = this.state[t.q.id]; if (s?.status !== 'active' || currentStep(this.state, t.q) !== t.d) return; if (t.d.tide === 'low' && e.waterY > LOW) { e.cb.onToast?.(`🌊 水位 ${e.waterY.toFixed(1)} m，還太深。等退潮到 ${LOW} m 以下再來。`, 'warn'); return; }
-    if (t.d.k === 'puzzle') { e.cb.onOpenPuzzle?.({ questId: t.q.id, kind: t.d.kind, title: t.d.title, onSolved: () => { if (currentStep(this.state, t.q) === t.d) this._step(t.q); } }); return; } if (t.d.timer) s.t0 = e.elapsed; const line = t.d.say?.[s.got || 0]; e.audio.playUiPing?.(720); this._step(t.q, null, line);
+    const e = this.engine, s = this.state[t.q.id]; if (s?.status !== 'active' || currentStep(this.state, t.q) !== t.d) return;
+    if (t.d.tide === 'low' && e.waterY > LOW) {
+      e.cb.onToast?.(say(
+        `🌊 水位 ${e.waterY.toFixed(1)} m，還太深。等退潮到 ${LOW} m 以下再來。`,
+        `🌊 Water is ${e.waterY.toFixed(1)}m—too deep. Wait until the tide drops below ${LOW}m.`
+      ), 'warn');
+      return;
+    }
+    const se = stepEn(t.q, s.step);
+    if (t.d.k === 'puzzle') {
+      e.cb.onOpenPuzzle?.({ questId: t.q.id, kind: t.d.kind, title: isEn() && se?.title ? se.title : t.d.title, onSolved: () => { if (currentStep(this.state, t.q) === t.d) this._step(t.q); } });
+      return;
+    }
+    if (t.d.timer) s.t0 = e.elapsed;
+    const gotIdx = s.got || 0;
+    const line = (isEn() && Array.isArray(se?.say) && se.say[gotIdx]) ? se.say[gotIdx] : t.d.say?.[gotIdx];
+    e.audio.playUiPing?.(720); this._step(t.q, null, line);
   }
-  _step(x, opt = null, line = '') {
-    const st = this.state, e = this.engine, c = currentStep(st, x); if (!c) return; const r = advanceStep(st, x); if (r === 'end') { this._finish(x, opt, c); return; }
-    const n = currentStep(st, x); if (line) e.cb.onToast?.(line, 'info'); if (r === 'next') e.cb.onToast?.(`📜《${x.title}》${n.obj}`, 'good'); this._save();
+  _step(x, opt = null, line = '', optIdx = -1) {
+    const st = this.state, e = this.engine, c = currentStep(st, x); if (!c) return;
+    const prevStep = st[x.id].step;
+    const r = advanceStep(st, x); if (r === 'end') { this._finish(x, opt, c, prevStep, optIdx); return; }
+    const n = currentStep(st, x); if (line) e.cb.onToast?.(line, 'info');
+    if (r === 'next') {
+      const qe = qEn(x), ne = stepEn(x, st[x.id].step);
+      e.cb.onToast?.(say(`📜《${x.title}》${n.obj}`, `📜 "${qe?.title || x.en}": ${ne?.obj || n.obj}`), 'good');
+    }
+    this._save();
   }
-  async _finish(x, opt, c) {
+  async _finish(x, opt, c, stepIdx = -1, optIdx = -1) {
     const e = this.engine, S = e.state, s = S.quests[x.id], L = e.questLog, add = (o, k) => { for (const i in k || {}) o[i] = (o[i] || 0) + k[i]; }; if (s.status === 'completed') return; s.status = 'completed'; s.choice = opt?.flag || null; this.dirty = true;
     try { await L?.accept?.(15, x.id); for (const k of ['accept', 'work', 'report']) await L?.advance?.(15, x.id, k); await L?.claim?.(15, x.id); } catch (err) { console.warn('[Floor015] quest log unavailable:', err); }
     let col = x.reward.col, title = x.reward.title; if (c.timed) { const t = e.elapsed - (s.t0 || -1e9); if (t > 0 && t <= c.timed) { col += 400; title = '三分鐘的火'; } }
-    S.col += col; e.gainExp(x.reward.exp || 0); add(S.items, x.reward.items); add(S.materials, x.reward.mats); add(S.items, opt?.items); add(S.materials, opt?.mats); if (title) S.title = title; if (opt?.flag) S.world_flags[opt.flag] = true;
-    e.audio.playQuestComplete?.(); if (opt?.toast) e.cb.onToast?.(opt.toast, 'info'); e.cb.onToast?.(`🎉《${x.title}》完成！獲得 ${col.toLocaleString()} Col${title ? `、稱號「${title}」` : ''}。`, 'good'); this._save();
+    S.col += col; e.gainExp(x.reward.exp || 0); add(S.items, x.reward.items); add(S.materials, x.reward.mats); add(S.items, opt?.items); add(S.materials, opt?.mats); if (title) S.title = title; if (x.flag) S.world_flags[x.flag] = true; if (opt?.flag) S.world_flags[opt.flag] = true;
+    e.audio.playQuestComplete?.();
+    const qe = qEn(x), oe = optIdx >= 0 ? stepEn(x, stepIdx)?.opts?.[optIdx] : null;
+    if (opt?.toast) e.cb.onToast?.(isEn() && oe?.toast ? oe.toast : opt.toast, 'info');
+    const titleEn = title ? (TITLES_EN[title] || qe?.rewardTitle || title) : '';
+    e.cb.onToast?.(say(
+      `🎉《${x.title}》完成！獲得 ${col.toLocaleString()} Col${title ? `、稱號「${title}」` : ''}。`,
+      `🎉 "${qe?.title || x.en}" Complete! Gained ${col.toLocaleString()} Col${title ? ` and Title "${titleEn}"` : ''}.`
+    ), 'good');
+    this._save();
   }
   _save() { this.dirty = true; persistState(this.engine.state); this.engine._emitHud?.(); }
 
   /** 左上角的任務追蹤：離玩家最近的進行中目標 */
   tracked() {
     if (this.dirty) this._rebuild(); const p = this.engine.playerPos; let best = null, bd = 1e9, n = 0; for (const t of this.targets) if (t.kind !== 'new') { n++; const d = Math.hypot(t.x - p.x, t.z - p.z); if (d < bd) { bd = d; best = t; } } if (!best) return null;
-    const a = Math.atan2(best.x - p.x, -(best.z - p.z)), dir = ['北', '東北', '東', '東南', '南', '西南', '西', '西北'][(Math.round(a / (Math.PI / 4)) + 8) % 8], s = this.state[best.q.id]; return { title: best.q.title, more: n - 1, text: `${best.d.obj}${best.d.k === 'use' && best.d.n > 1 ? `（${s.got || 0}／${best.d.n}）` : ''}`, where: bd < 6 ? '就在附近' : `${dir}方 ${bd < 1000 ? `${Math.round(bd / 5) * 5} 公尺` : `${(bd / 1000).toFixed(1)} 公里`}` };
+    const en = isEn(), a = Math.atan2(best.x - p.x, -(best.z - p.z));
+    const dir = (en ? ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'] : ['北', '東北', '東', '東南', '南', '西南', '西', '西北'])[(Math.round(a / (Math.PI / 4)) + 8) % 8];
+    const s = this.state[best.q.id], qe = qEn(best.q), se = stepEn(best.q, s.step);
+    const objTxt = en && se?.obj ? se.obj : best.d.obj;
+    const countTxt = best.d.k === 'use' && best.d.n > 1 ? (en ? ` (${s.got || 0}/${best.d.n})` : `（${s.got || 0}／${best.d.n}）`) : '';
+    return {
+      title: en ? (qe?.title || best.q.en) : best.q.title,
+      more: n - 1,
+      text: `${objTxt}${countTxt}`,
+      where: bd < 6
+        ? say('就在附近', 'Nearby')
+        : (en ? `${dir} ${bd < 1000 ? `${Math.round(bd / 5) * 5}m` : `${(bd / 1000).toFixed(1)} km`}` : `${dir}方 ${bd < 1000 ? `${Math.round(bd / 5) * 5} 公尺` : `${(bd / 1000).toFixed(1)} 公里`}`)
+    };
   }
 
   /** 任務頁顯示的目前進度；warp 供「前往」按鈕使用 */
   note(id) {
-    const x = DISC_QUEST_MAP.get(id), s = x && this.state[id]; if (!s) return null; if (s.status === 'available') { const p = this.disc.places.get(x.giver); return p ? { text: `委託人在${p.name}`, warp: p.id, name: p.name } : null; }
-    const d = currentStep(this.state, x); if (!d) return null; const p = this.disc.places.get(d.at); return { text: `目前：${d.obj}${d.k === 'use' && d.n > 1 ? `（${s.got || 0}／${d.n}）` : ''}${d.tide === 'low' ? '・限低潮' : ''}`, warp: p?.id, name: p?.name };
+    const x = DISC_QUEST_MAP.get(id), s = x && this.state[id]; if (!s) return null; const en = isEn();
+    if (s.status === 'available') {
+      const p = this.disc.places.get(x.giver);
+      return p ? { text: en ? `Giver at ${placeName(p)}` : `委託人在${p.name}`, warp: p.id, name: placeName(p) } : null;
+    }
+    const d = currentStep(this.state, x); if (!d) return null; const p = this.disc.places.get(d.at), se = stepEn(x, s.step);
+    const objTxt = en && se?.obj ? se.obj : d.obj;
+    const countTxt = d.k === 'use' && d.n > 1 ? (en ? ` (${s.got || 0}/${d.n})` : `（${s.got || 0}／${d.n}）`) : '';
+    return {
+      text: en ? `Current: ${objTxt}${countTxt}${d.tide === 'low' ? ' · Low Tide Only' : ''}` : `目前：${d.obj}${d.k === 'use' && d.n > 1 ? `（${s.got || 0}／${d.n}）` : ''}${d.tide === 'low' ? '・限低潮' : ''}`,
+      warp: p?.id, name: placeName(p)
+    };
   }
   dispose() { for (const o of this.live.values()) { const i = this.engine.interactables.indexOf(o); if (i >= 0) this.engine.interactables.splice(i, 1); } this.live.clear(); for (const s of this.pool) s.material.dispose(); for (const t of this.tex.values()) t.dispose(); this.group.removeFromParent(); }
 }
