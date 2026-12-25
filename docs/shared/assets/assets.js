@@ -9,6 +9,7 @@ export const ASSET_BASE_URL = Object.freeze([
 
 export const CACHE_NAME = 'aincrad-assets-v1';
 const MiB = 1024 * 1024;
+const LATE_MS = 200; // 計時器晚這麼多才觸發，代表頁面剛才暫停過
 
 export const DEFAULTS = Object.freeze({
   maxCacheBytes: 300 * MiB, // 快取總量上限
@@ -117,6 +118,7 @@ function createStore({ caches, storage, locks, maxCacheBytes, reserveBytes, log 
   let checked = false;
   const session = new Set(); // 這次用過的不淘汰，避免單層超過上限時反覆重抓
   const touched = new Set(); // 讀過、還沒更新使用時間的
+  const queued = new Map();  // 還在排隊寫入的檔案 sha -> blob，寫完、略過或失敗就放掉
 
   const disable = error => {
     if (!off) log.warn?.('[assets] 快取停用，改為直接下載', error);
@@ -155,6 +157,8 @@ function createStore({ caches, storage, locks, maxCacheBytes, reserveBytes, log 
     async get(sha) {
       if (off) return null;
       try {
+        const blob = queued.get(sha);
+        if (blob) return await blob.arrayBuffer();
         const hit = await (await caches.open(CACHE_NAME)).match(BODY + sha);
         if (!hit) return null;
         const buffer = await hit.arrayBuffer();
@@ -168,7 +172,7 @@ function createStore({ caches, storage, locks, maxCacheBytes, reserveBytes, log 
       await saveLedger(cache, files);
     }),
     // 排隊寫入，不讓呼叫端等。blob 要先建好：呼叫端可能把 ArrayBuffer 轉移給 Worker。
-    put: (sha, blob) => update(async (cache, files) => {
+    put: (sha, blob) => { queued.set(sha, blob); return update(async (cache, files) => {
       if (files.has(sha) && await cache.match(BODY + sha)) return touch(sha);
       files.delete(sha); // 有帳但檔案不見了，重新存
       const { quota = Infinity, usage = 0 } = await storage?.estimate?.() ?? {};
@@ -188,7 +192,7 @@ function createStore({ caches, storage, locks, maxCacheBytes, reserveBytes, log 
         await saveLedger(cache, files).catch(() => {});
         throw error;
       }
-    }),
+    }).then(() => { if (queued.get(sha) === blob) queued.delete(sha); }); },
     idle: () => queue,
   };
 }
@@ -258,11 +262,16 @@ export function createAssets({
     const stop = new AbortController();
     const cancel = () => stop.abort(abortError());
     life.signal.addEventListener('abort', cancel, { once: true });
-    let timer;
-    const alive = () => {
-      clearTimeout(timer);
-      timer = setTimeout(() => stop.abort(new Error(`${cfg.stallMs} 毫秒沒有收到資料`)), cfg.stallMs);
+    let timer, paused;
+    const watch = () => {
+      const due = Date.now() + cfg.stallMs;
+      timer = setTimeout(() => {
+        // 手機切換 App 或主執行緒卡住時，恢復後計時器會比已收到的資料先處理。重新計時一次，真的斷線仍會放棄。
+        if (!paused && Date.now() - due > LATE_MS) { paused = true; watch(); }
+        else stop.abort(new Error(`${cfg.stallMs} 毫秒沒有收到資料`));
+      }, cfg.stallMs);
     };
+    const alive = () => { clearTimeout(timer); paused = false; watch(); };
     try {
       alive();
       const response = await fetch(url, { ...init, signal: stop.signal });
