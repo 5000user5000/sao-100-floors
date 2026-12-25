@@ -2166,6 +2166,10 @@ export async function startWorld() {
   const NPC_INTERACT_RADIUS = 2.2;
   const NPC_GLB_TIMEOUT_MS = 15000;
   const NPC_NAMEPLATE_GAP_M = 0.34;
+  // Nameplates fade out between these distances and hide beyond the far one,
+  // so distant plates never float over fog/walls (2026-12-25 playtest fix).
+  const NPC_NAMEPLATE_FADE_START_M = 24;
+  const NPC_NAMEPLATE_HIDE_M = 28;
   const NPC_SPECS = [
     {
       id: 'nell',
@@ -2193,7 +2197,10 @@ export async function startWorld() {
       name: '維奧拉・菲爾',
       shortName: '維奧拉',
       role: '藥劑師公會會長／滴定廳主持',
-      modelUrl: '../../shared/models/npcs/npc_potion_crystal_merchant.glb',
+      // Reselected 2026-12-25: potion_crystal_merchant's face is male — wrong
+      // for Viola. classic is the most natural mature female face in the
+      // shared set; apron + satchel bottles read as apothecary guild master.
+      modelUrl: '../../shared/models/npcs/npc_female_blacksmith_classic.glb',
       modelRole: 'npc_female',
       targetHeight: 1.68,
       // Stood 0.6 m off the Titration Hall collider edge — body/nameplate
@@ -2217,7 +2224,11 @@ export async function startWorld() {
       name: '哈根・石鎬',
       shortName: '哈根',
       role: '挖掘者公會工頭',
-      modelUrl: '../../shared/models/npcs/npc_assault_light_knight.glb',
+      // Reselected 2026-12-25: assault_light_knight reads ~25 with half-lidded
+      // eyes. kob_shield_guard's white hair + stern, well-defined face is the
+      // closest age read to a 52-year-old foreman (armor is KoB-styled — a
+      // face-first tradeoff, see npc-model-catalog).
+      modelUrl: '../../shared/models/npcs/npc_kob_shield_guard.glb',
       modelRole: 'npc_blacksmith',
       targetHeight: 1.78,
       x: 5.5,
@@ -2238,8 +2249,12 @@ export async function startWorld() {
       name: '歐拉夫',
       shortName: '歐拉夫',
       role: '碑守／茶攤',
-      modelUrl: '../../shared/models/npcs/npc_intel_ranger.glb',
-      modelRole: 'npc_argo',
+      // Reselected 2026-12-25: intel_ranger is a female model — wrong for
+      // Olaf. town_gate_guard has the most natural friendly male face in the
+      // shared set; its satchel reads as the ledger bag. (No elderly/bearded
+      // male model exists in the shared set — age read ~30 is an asset cap.)
+      modelUrl: '../../shared/models/npcs/npc_town_gate_guard.glb',
+      modelRole: 'npc_male',
       targetHeight: 1.70,
       x: -19.0,
       z: -2.6,
@@ -2619,16 +2634,20 @@ export async function startWorld() {
     }
 
     // Overhead nameplate Sprite (Canvas texture, Traditional Chinese, y ≈ 2.3)
-    // depthTest off + top renderOrder: nameplates always read on top of scene
-    // geometry (playtest fix — Viola's plate was half-buried in the hall wall).
+    // depthTest ON (2026-12-25 correction): the earlier depthTest:false +
+    // renderOrder 999 fix made plates visible through buildings from outside
+    // the sterile ring — X-ray nameplates. Plates are now occluded normally;
+    // the original "Viola's plate clipped by the window frame" issue is
+    // solved by her stand position (moved to (12.3, 9.8) in c5eaaf4f) plus
+    // the measured-bbox plate height with NPC_NAMEPLATE_GAP_M clearance.
+    // Distance fade/hide lives in updateNpcs (NPC_NAMEPLATE_* below).
     const nameMat = new THREE.SpriteMaterial({
       map: npcNameplateTexture(cfg.name),
       transparent: true,
       depthWrite: false,
-      depthTest: false,
+      depthTest: true,
     });
     const nameSprite = new THREE.Sprite(nameMat);
-    nameSprite.renderOrder = 999;
     nameSprite.position.set(0, 2.30, 0);
     nameSprite.scale.set(1.52, 0.38, 1);
     rootGroup.add(nameSprite);
@@ -2736,7 +2755,7 @@ export async function startWorld() {
       }
       attached.push('spatula');
     } else if (npc.id === 'viola') {
-      // Forehead apothecary goggles (額頭護目鏡) perched on front rim of hood
+      // Forehead apothecary goggles (額頭護目鏡) perched above the brow line
       const goggles = new THREE.Group();
       goggles.name = 'prop_viola_goggles';
       for (const gx of [-0.046, 0.046]) {
@@ -2898,7 +2917,7 @@ export async function startWorld() {
         npc.bodyGroup.position.y = 0;
         npc.bodyGroup.add(res.group);
 
-        // Recalibrate overhead nameplate height from measured GLB top (preserve depthTest:false + renderOrder=999)
+        // Recalibrate overhead nameplate height from measured GLB top (depthTest stays ON — plates occlude normally)
         npc.nameSprite.position.y = Number((topY + NPC_NAMEPLATE_GAP_M).toFixed(3));
 
         npc.glbGroup = res.group;
@@ -6997,6 +7016,17 @@ export async function startWorld() {
       const diff = Math.atan2(Math.sin(targetYaw - npc.currentYaw), Math.cos(targetYaw - npc.currentYaw));
       npc.currentYaw += diff * yawRate;
       npc.bodyGroup.rotation.y = npc.currentYaw;
+
+      // Nameplate distance fade: full opacity up close, fade 24→28 m, hidden beyond.
+      const plate = npc.nameSprite;
+      if (dist > NPC_NAMEPLATE_HIDE_M) {
+        plate.visible = false;
+      } else {
+        plate.visible = true;
+        plate.material.opacity = dist > NPC_NAMEPLATE_FADE_START_M
+          ? 1 - (dist - NPC_NAMEPLATE_FADE_START_M) / (NPC_NAMEPLATE_HIDE_M - NPC_NAMEPLATE_FADE_START_M)
+          : 1;
+      }
 
       if (npc.glbActive) {
         npc.bodyGroup.position.y = 0;
