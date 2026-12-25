@@ -61,6 +61,12 @@ persona:
     does_not_know:
       - "目標人物的名字與座標"
       - "他層的事件與呈現方式"
+  boundaries:
+    will_not: ["下注", "給座標或人物名字", "報遊戲數值", "代寫他層設定"]
+    will_if_pressured: "被追問後半段時只重述方向一句，不新增情報"
   daily_routine:
+    morning: "在賭場外圍散步，看早場人潮進出"
+    afternoon: "坐在下注窗口附近，看賠率板變動"
     evening: "站在下注窗口旁，看別人輸贏"
+    night: "賭場打烊前離開，回住處休息"
 ```
