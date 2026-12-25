@@ -854,7 +854,8 @@ function newAskGuard() {
   return tryAsk;
 }
 
-// town 是第一站；b 每次掛載（或進場）都要求去 d；d 照 fail 的方式失敗。dFails.on 可以中途關掉，讓 d 成功
+// town 是第一站；b 每次正式進場之後（activate）都要求去 d；d 照 fail 的方式失敗。dFails.on 可以中途關掉，讓 d 成功
+// 要求寫在 activate() 裡，不寫在 mount() 裡：mount() 途中提出的要求算轉交，另外有格子測；這裡測的是進場之後自己要求
 function chainWorld({ fail = 'load', ask = 'request' } = {}) {
   const w = makeWorld();
   const tries = { d: 0 };
@@ -862,8 +863,7 @@ function chainWorld({ fail = 'load', ask = 'request' } = {}) {
   const tryAsk = newAskGuard();
   w.add('town');
   w.add('b', {
-    onMount: ask === 'request' ? (svc) => { tryAsk(() => svc.travel.request(80, 'd')); } : undefined,
-    instance: ask === 'activate' ? { activate() { tryAsk(() => w.controller.travel(80, 'd')); } } : {},
+    instance: { activate() { tryAsk(() => (ask === 'request' ? w.probes.b.services.travel.request(80, 'd') : w.controller.travel(80, 'd'))); } },
   });
   w.add('d', {
     onLoad: async () => { tries.d += 1; if (fail === 'load' && dFails.on) throw new Error('d 載入壞了'); },
@@ -878,7 +878,7 @@ const pressLabel = (w, label) => lastError(w).actions.find(([l]) => l === label)
 
 for (const fail of ['load', 'mount', 'commit']) {
   for (const ask of ['request', 'activate']) {
-    test(`場景進場之後自己要求去一直失敗的目的地（${fail} 失敗、在 ${ask === 'request' ? 'mount() 裡 services.travel.request' : 'activate() 裡叫 travel()'}）：回退一次之後停在三顆按鈕的錯誤畫面`, OPTS, async () => {
+    test(`場景進場之後自己要求去一直失敗的目的地（${fail} 失敗、在 activate() 裡 ${ask === 'request' ? 'services.travel.request' : '叫 travel()'}）：回退一次之後停在三顆按鈕的錯誤畫面`, OPTS, async () => {
       const { w, tries } = chainWorld({ fail, ask });
       await w.controller.travel(80, 'town');
       await w.controller.travel(80, 'b');
@@ -905,7 +905,10 @@ function askingWorld(how) {
   const sceneB = {
     focus: { instance: { focus() { tryAsk(() => w.controller.travel(80, 'd')); } } },
     frame: { onMount: (svc) => { let once = false; svc.frame.onFrame(() => { if (once) return; once = true; tryAsk(() => w.controller.travel(80, 'd')); }); } },
-    abort: { onMount: (svc, context) => { tryAsk(() => svc.travel.request(80, 'd')); context.signal.addEventListener('abort', () => { tryAsk(() => w.controller.travel(80, 'd')); }); } },
+    abort: {
+      onMount: (_svc, context) => { context.signal.addEventListener('abort', () => { tryAsk(() => w.controller.travel(80, 'd')); }); },
+      instance: { activate() { tryAsk(() => w.probes.b.services.travel.request(80, 'd')); } },
+    },
   }[how];
   w.add('b', sceneB);
   w.add('d', {
@@ -914,7 +917,7 @@ function askingWorld(how) {
   return { w, tries };
 }
 
-// 兩個場景互相要求對方：b 每次掛載都要求去 d，d 進場就要求回 b；b 只有第一次載得進來，之後一直失敗
+// 兩個場景互相要求對方：b 每次進場之後都要求去 d，d 進場之後就要求回 b；b 只有第一次載得進來，之後一直失敗
 test('兩個場景互相要求對方、其中一個之後一直失敗：嘗試的次數有上限，最後停在三顆按鈕的錯誤畫面', OPTS, async () => {
   const w = makeWorld();
   const tries = { b: 0, d: 0 };
@@ -922,11 +925,11 @@ test('兩個場景互相要求對方、其中一個之後一直失敗：嘗試�
   w.add('town');
   w.add('b', {
     onLoad: async () => { tries.b += 1; if (tries.b > 1) throw new Error('b 載入壞了'); },
-    onMount: (svc) => { tryAsk(() => svc.travel.request(80, 'd')); },
+    instance: { activate() { tryAsk(() => w.probes.b.services.travel.request(80, 'd')); } },
   });
   w.add('d', {
     onLoad: async () => { tries.d += 1; },
-    onMount: (svc) => { tryAsk(() => svc.travel.request(80, 'b')); },
+    instance: { activate() { tryAsk(() => w.probes.d.services.travel.request(80, 'b')); } },
   });
   await w.controller.travel(80, 'town');
   await w.controller.travel(80, 'b');
@@ -1110,48 +1113,121 @@ test('回退那一趟自己也失敗：照原本，顯示兩件事都失敗的�
   assert.equal(w.ui.errors.length, 1);
   assert.ok(lastError(w).text.includes('也失敗'), lastError(w).text);
   assert.deepEqual(lastError(w).actions.map(([l]) => l), THREE_BUTTONS);
-  // 「重試」再去原本要去的目的地；「回到上一個場景」再試一次回退
-  const screen = lastError(w);
+  // 「重試」再去原本要去的目的地；「回到上一個場景」再試一次回退。每一顆都在當時新建的畫面上按
   const badBefore = badLoads;
-  await screen.actions[0][1]();
+  await lastError(w).actions[0][1]();
   assert.equal(badLoads, badBefore + 1, '「重試」去的是原本要去的 bad');
+  assert.deepEqual(labelsOf(lastError(w)), THREE_BUTTONS, '重試之後新建的畫面');
   const townBefore = townMounts;
-  await screen.actions[2][1]();
+  await pressLabel(w, '回到上一個場景');
   assert.equal(townMounts, townBefore + 1, '「回到上一個場景」再試一次回退到 town');
 });
 
-test('介面文件：自動回退過一次之後，直到一趟不是回退的換層成功提交安全點並進場，失敗都不再自動回退；按鈕不是固定三顆', () => {
+test('自動回退過一次之後，下一趟要去的就是最後成功的場景而且這次失敗：畫面只有「重試」和「開原本的單層網址」兩顆，沒有「回到上一個場景」', OPTS, async () => {
+  const w = makeWorld();
+  let townFails = false;
+  w.add('town', { onMount: async () => { if (townFails) throw new Error('town 掛載壞了'); } });
+  w.add('bad', { onLoad: async () => { throw new Error('bad 載入壞了'); } });
+  await w.controller.travel(80, 'town');
+  assert.equal(await w.controller.travel(80, 'bad'), false); // 自動回退到 town，旗標設起來
+  assert.equal(w.where(), '80/town');
+  townFails = true;
+  assert.equal(await w.controller.travel(80, 'town'), false); // 要去的就是最後成功的 town，這次失敗
+  assert.equal(w.where(), null);
+  assert.deepEqual(labelsOf(lastError(w)), ['重試', '開原本的單層網址']);
+  townFails = false;
+  assert.equal(await pressLabel(w, '重試'), true, '兩顆時按「重試」就是回去');
+  assert.equal(w.where(), '80/town');
+});
+
+test('介面文件：自動回退過一次之後，失敗的那一趟沒有被更新的要求接手才顯示復原按鈕；已有新要求接手、描述檔檢查沒過、進場回呼改道的情況照實寫；按鈕不是固定三顆', () => {
   const line = lineStarting('- 主程式自動回退過一次之後');
   assert.ok(line, '第 5 節找不到這一條');
-  assert.ok(line.includes('直到一趟不是回退的換層成功提交安全點並進場，之後的載入、掛載或提交失敗都不再自動回退'));
-  assert.ok(line.includes('按鈕是「重試」和「開原本的單層網址」'));
+  assert.ok(line.includes('直到從主程式這邊（選單、錯誤畫面上的按鈕、開頁、測試入口）要求的一趟換層成功提交安全點並進場為止，這一頁還沒進入重新載入時，載入、掛載或提交失敗的那一趟只要沒有被更新的要求接手，就顯示復原按鈕，不再自動回退'));
+  assert.ok(line.includes('若已有新要求接手，原寫入失敗時仍由新要求接手。描述檔檢查未通過也不會中止原本正在進行的換層。進場回呼自動改道時，這些情況仍可能重複'));
+  assert.ok(!line.includes('之後的載入、掛載或提交失敗都不再自動回退'), '舊的說法寫得太滿，沒有限定是哪一趟失敗');
+  assert.ok(line.includes('場景自己用 `services.travel.request` 要求的換層成功，不算。從主程式這邊要求去的場景如果在掛載時又轉交出去，看它自己有沒有先進場：它先提交進場，算；它還沒提交就被轉交的那一趟取代、最後進場的是轉交的目的地，不算（那一趟是場景要求的）'));
+  assert.ok(line.includes('玩家只用樓層裡的傳送門換層的話，這一頁還沒進入重新載入時，之後失敗的那一趟只要沒有被更新的要求接手，就不會自動回退，會停在有「重試」和「開原本的單層網址」的錯誤畫面（最後成功的場景和這次失敗的目的地不同時，另外有「回到上一個場景」）；從選單換層、按「重試」或按「回到上一個場景」成功之後才恢復'));
+  assert.ok(line.includes('復原按鈕是「重試」和「開原本的單層網址」'));
   assert.ok(line.includes('最後成功的場景和這次失敗的目的地不同時，另外有「回到上一個場景」；兩者相同時按「重試」就是回去'));
   assert.ok(line.includes('「回到上一個場景」是一趟一般的換層'));
   assert.ok(line.includes('回退那一趟自己失敗時的畫面除外：畫面說明兩件事都失敗，按鈕是「重試」（再去原本要去的目的地）、「開原本的單層網址」和「回到上一個場景」（再試一次回退）'));
   assert.ok(line.includes('只供檢視的場景進場不提交，不算'));
-  assert.ok(line.includes('這一頁正在重新載入時照上表處理'));
+  assert.ok(line.includes('這一頁已經進入重新載入時，失敗的那一趟不回退、不顯示這些按鈕，見「寫安全點太久」那一條'));
+  assert.ok(!line.includes('照上表處理'), '上面的表沒有重新載入那一列，不能指向它');
   for (const promised of ['一定', '永遠', '只記一筆']) assert.ok(!line.includes(promised), `不能寫「${promised}」`);
 });
 
 test('介面文件：失敗表的「掛載失敗」那一列指向自動回退的條件，不讓人讀成每次都回退', () => {
   const row = lineStarting('| 掛載失敗 |');
   assert.ok(row, '失敗表找不到「掛載失敗」那一列');
-  assert.ok(row.includes('自動回退過一次之後，在一趟不是回退的換層成功之前不再回退，見這張表下面「主程式自動回退過一次之後」那一條'));
+  assert.ok(row.includes('自動回退過一次之後，在從主程式這邊要求的換層成功之前不再回退，條件和例外見這張表下面「主程式自動回退過一次之後」那一條'));
   assert.ok(row.includes('不再回退'), '要說清楚是不再回退，不是會回退');
 });
 
-test('介面文件：4.5 節提醒還沒進場的場景互相要求換層，可能互相取代、主程式不會擋', () => {
-  const line = lineStarting('- 還沒正式進場的場景在 `mount()` 裡要求換層');
+test('介面文件：4.5 節說明還沒進場提出的要求算轉交；進場的分界是主程式把這一次掛載設為目前場景', () => {
+  const line = lineStarting('- 場景還沒正式進場時');
   assert.ok(line, '4.5 節找不到這一條');
-  assert.ok(line.includes('兩個場景互相要求，或一個場景要求去自己'));
-  assert.ok(line.includes('可能一直互相取代、都進不了場'));
-  assert.ok(line.includes('主程式目前不會擋'));
+  assert.ok(line.includes('（`mount()` 途中、寫安全點期間）提出的要求算轉交'));
+  assert.ok(line.includes('`travel.request` 回 `false`，主程式記警告'));
+  assert.ok(line.includes('沒有受理的話，場景照常掛載完成'));
+  assert.ok(line.includes('從主程式把這一次掛載設為目前場景起（這時可能還沒呼叫 `activate()`）提出的要求不受這一條限制'));
+  assert.ok(!line.includes('從 `activate()` 起'), '分界不是 activate()：操作權換人的通知可能比 activate() 早');
+  assert.ok(!line.includes('請在這時丟錯'), '純轉交那一句換成新的寫法');
   for (const promised of ['一定', '永遠', '只記一筆']) assert.ok(!line.includes(promised), `不能寫「${promised}」`);
 });
 
-test('介面文件：場景不要在自己的回呼裡呼叫 window.__shell.travel', () => {
-  const line = lineStarting('- 場景不要在自己的回呼裡呼叫它');
+test('介面文件：4.5 節純轉交的場景：mount() 還沒回傳時被拒可以讓這次掛載失敗，受理不保證會到，寫安全點期間丟錯不會讓掛載失敗', () => {
+  const line = lineStarting('- 純轉交的場景在 `mount()` 還沒回傳時');
+  assert.ok(line, '4.5 節找不到這一條');
+  assert.ok(line.includes('要求如果被拒，可以讓這次掛載失敗'));
+  assert.ok(line.includes('受理也不保證會到：來源如果還是會進場，請保留可以用的內容或返回的操作'));
+  assert.ok(line.includes('寫安全點期間 `mount()` 已經回傳，在別的非同步回呼裡丟錯，不會讓這次掛載失敗'));
+  for (const promised of ['一定', '永遠', '只記一筆']) assert.ok(!line.includes(promised), `不能寫「${promised}」`);
+});
+
+test('介面文件：4.5 節被限制的是同一串裡由還沒進場的場景提出的轉交；自動回退帶著名單，但回退本身不受名單限制', () => {
+  const line = lineStarting('- 被限制的是');
+  assert.ok(line, '4.5 節找不到這一條');
+  assert.ok(line.includes('同一串裡由還沒進場的場景提出的轉交'));
+  assert.ok(line.includes('帶玩家來到這個場景的那一次換層、它之前的轉交、和中間的自動回退，要求過的目的地都不再受理'));
+  assert.ok(line.includes('自動回退帶著同一份名單，但主程式自己的回退不受名單限制，仍然可以回到名單上的場景'));
+  assert.ok(line.includes('場景 B 已經提交成為最後的安全點、目的地 D 又失敗時，回退重新掛載的 B 在掛載時再轉交 D 會被拒'));
+  for (const promised of ['一定', '永遠', '只記一筆']) assert.ok(!line.includes(promised), `不能寫「${promised}」`);
+});
+
+test('介面文件：4.5 節轉交算不算看的是提出的時候，但最後安全點在哪裡、來源有沒有被重新掛載會隨送達的時機不同', () => {
+  const line = lineStarting('- 轉交算不算');
+  assert.ok(line, '4.5 節找不到這一條');
+  assert.ok(line.includes('看的是要求提出的時候'));
+  assert.ok(line.includes('最後安全點在哪裡、來源有沒有被重新掛載，仍然會隨排好的要求什麼時候送到而不同'));
+  assert.ok(!line.includes('不受掛載快慢影響'));
+  for (const promised of ['一定', '永遠', '只記一筆']) assert.ok(!line.includes(promised), `不能寫「${promised}」`);
+});
+
+test('介面文件：4.5 節還留著的限制：一圈裡只要有一個場景是進場之後才要求、沒有一趟以失敗結束，主程式不會擋', () => {
+  const line = lineStarting('- 一圈裡只要有一個場景是正式進場之後才要求的');
+  assert.ok(line, '4.5 節找不到這一條');
+  assert.ok(line.includes('而且沒有一趟以失敗結束（被取代之後才丟錯的不算），主程式不會擋'));
+  assert.ok(!line.includes('而且都不失敗'), '被取代之後才丟錯的，主程式不算失敗');
+  assert.ok(line.includes('A 掛載時轉去 B、B 進場之後又要求回 A：B 每一圈都真的拿到操作，分不出是玩家走過去還是場景自己要求的'));
+  assert.ok(!line.includes('每一趟都有場景真的拿到操作'), '一圈裡的 A 從來沒有拿到操作');
+  for (const promised of ['一定', '永遠', '只記一筆']) assert.ok(!line.includes(promised), `不能寫「${promised}」`);
+});
+
+test('介面文件：4.5 節純轉交場景「回到上一個場景」回到哪裡：成功提交且仍是最後成功的場景就回到它，提交前被取代或提交失敗就回到較早的安全點', () => {
+  const line = lineStarting('- 純轉交場景若也成功提交安全點');
+  assert.ok(line, '4.5 節找不到這一條');
+  assert.ok(line.includes('純轉交場景若也成功提交安全點，且仍是最後成功的場景，按「回到上一個場景」會回到它'));
+  assert.ok(line.includes('若它在提交前被取代或提交失敗，會回到較早的安全點'));
+  assert.ok(!line.includes('主程式照樣會寫它的安全點'), '舊的說法沒有講提交前被取代的情況');
+  for (const promised of ['一定', '永遠', '只記一筆']) assert.ok(!line.includes(promised), `不能寫「${promised}」`);
+});
+
+test('介面文件：場景不要在自己的回呼裡呼叫測試入口 window.__shell.travel()', () => {
+  const line = lineStarting('- 場景不要在自己的回呼裡呼叫');
   assert.ok(line, '第 5 節找不到這一條');
+  assert.ok(line.includes('呼叫 `window.__shell.travel()`'), '要直接寫出測試入口的名稱，不用「它」');
   assert.ok(line.includes('用它互相要求換層可能停不下來，主程式不會擋'));
   for (const promised of ['一定', '永遠', '只記一筆']) assert.ok(!line.includes(promised), `不能寫「${promised}」`);
 });
@@ -1241,7 +1317,7 @@ test('更新函式出錯之後再被描述檔檢查擋下：一趟有效的換�
   assert.equal(w.input.owner, 'scene');
 });
 
-test('這一頁正在重新載入的時候，進場的場景更新函式出錯：「正在重新載入」的畫面不被蓋掉', OPTS, async () => {
+test('這一頁正在重新載入的時候寫完的場景不進場，它的更新函式不會再被叫到：「正在重新載入」的畫面不被蓋掉', OPTS, async () => {
   const w = frameRejectWorld({ rejectFirst: false });
   w.add('dock', { onMount: (svc) => { svc.frame.onFrame(() => { throw new Error('更新壞了'); }); } });
   await w.controller.travel(80, 'town');
@@ -1255,7 +1331,7 @@ test('這一頁正在重新載入的時候，進場的場景更新函式出錯�
   const errorsBefore = w.ui.errors.length;
   commit.open();
   await toDock;
-  step(); // dock 進場之後第一幀就出錯
+  step(); // dock 沒有進場，這一幀不會叫到它
   assert.equal(w.ui.errors.length, errorsBefore, '沒有新的錯誤畫面');
   assert.equal(lastError(w).text, shown, '正在重新載入的畫面還在');
   assert.notEqual(w.input.owner, 'scene', '不交出操作');

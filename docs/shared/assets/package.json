@@ -1,0 +1,5 @@
+{
+  "private": true,
+  "type": "module",
+  "description": "Shared asset loader (pure ES module, no three.js). Tests (from the repository root): node --test \"docs/shared/assets/tests/*.test.mjs\""
+}

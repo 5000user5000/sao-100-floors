@@ -1,0 +1,97 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { NAME, addFiles, checkFolder, checkMirror, fetchFiles, isOnMain } from './asset_manifest.mjs';
+
+const info = { revision: 'b'.repeat(40), license: 'CC0-1.0', author: 'test' };
+const MIRROR = ['https://x.test/{revision}/{path}'];
+
+function floor(t) {
+  const root = mkdtempSync(join(tmpdir(), 'asset-manifest-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const folder = join(root, 'floor-000');
+  mkdirSync(join(folder, 'models'), { recursive: true });
+  writeFileSync(join(folder, 'models/b.glb'), 'bbb');
+  writeFileSync(join(folder, 'models/a.glb'), 'aa');
+  return folder;
+}
+
+test('--add writes sorted entries that pass --check and keeps earlier files', t => {
+  const folder = floor(t);
+  addFiles(folder, ['models/b.glb'], info);
+  addFiles(folder, ['models/a.glb'], info);
+  const saved = JSON.parse(readFileSync(join(folder, NAME), 'utf8'));
+  assert.equal(saved.prefix, 'floor-000/');
+  assert.deepEqual(Object.keys(saved.files), ['models/a.glb', 'models/b.glb']);
+  assert.equal(saved.files['models/a.glb'].bytes, 2);
+  assert.deepEqual(checkFolder(folder, []), []);
+});
+
+test('--check reports edited files, and moved files only when no mirror is set', t => {
+  const folder = floor(t);
+  addFiles(folder, ['models/a.glb', 'models/b.glb'], info);
+  writeFileSync(join(folder, 'models/a.glb'), 'changed');
+  rmSync(join(folder, 'models/b.glb'));
+  assert.equal(checkFolder(folder, []).length, 2);
+  assert.match(checkFolder(folder, MIRROR).join(), /^models\/a\.glb：與主倉/);
+});
+
+test('the mirror must hold the same bytes at the pinned commit', async t => {
+  const manifest = addFiles(floor(t), ['models/a.glb'], info);
+  const { sha256 } = manifest.files['models/a.glb'];
+  const linked = value => async () => new Response(null, { status: 302, headers: { 'x-linked-etag': `"${value}"` } });
+  const plain = (status, body) => async (_, options) => new Response(options?.method === 'HEAD' ? null : body, { status });
+  const run = fetch => checkMirror(manifest, MIRROR, fetch).then(({ problems, warnings }) => [problems.length, warnings.length]);
+  assert.deepEqual(await run(linked(sha256)), [0, 0]);
+  assert.deepEqual(await run(linked('0'.repeat(64))), [1, 0]);
+  assert.deepEqual(await run(plain(200, 'aa')), [0, 0]);
+  assert.deepEqual(await run(plain(200, 'other')), [1, 0]);
+  assert.deepEqual(await run(plain(404)), [1, 0]);
+  assert.deepEqual(await run(plain(503)), [0, 1]);
+  assert.deepEqual(await run(async () => { throw new TypeError('offline'); }), [0, 1]);
+});
+
+const HF = 'https://huggingface.co/datasets/org/repo/resolve/{revision}/{path}';
+
+test('the revision must be in the history of main, across pages', async t => {
+  const other = Array.from({ length: 1000 }, (_, i) => ({ id: i.toString(16).padStart(40, '0') }));
+  const pages = last => async url => {
+    assert.match(url, /^https:\/\/huggingface\.co\/api\/datasets\/org\/repo\/commits\/main\?/);
+    return Response.json(new URL(url).searchParams.get('p') === '0' ? other : last);
+  };
+  assert.equal(await isOnMain(info.revision, HF, pages([{ id: info.revision }])), true);
+  assert.equal(await isOnMain(info.revision, HF, pages([])), false);
+  assert.equal(await isOnMain(info.revision, MIRROR[0], () => assert.fail('不該連線')), true);
+
+  const manifest = addFiles(floor(t), ['models/a.glb'], info);
+  const linked = new Response(null, { status: 302, headers: { 'x-linked-etag': `"${manifest.files['models/a.glb'].sha256}"` } });
+  const run = commits => checkMirror(manifest, [HF], async url => (url.includes('/api/') ? commits() : linked));
+  assert.match((await run(() => Response.json([]))).problems.join(), /不在資產倉的 main 上/);
+  const down = await run(() => new Response(null, { status: 503 }));
+  assert.deepEqual([down.problems.length, down.warnings.length], [0, 1]);
+});
+
+test('--fetch restores missing files, never overwrites, waits when limited, and leaves nothing half written', async t => {
+  const folder = floor(t);
+  addFiles(folder, ['models/a.glb', 'models/b.glb'], info);
+  writeFileSync(join(folder, 'models/a.glb'), 'edited');
+  rmSync(join(folder, 'models/b.glb'));
+  const bad = await fetchFiles(folder, MIRROR, async () => new Response('xxx'));
+  assert.deepEqual([bad.fetched.length, bad.failed.length], [0, 1]);
+  assert.deepEqual(readdirSync(join(folder, 'models')), ['a.glb']);
+
+  const waits = [], replies = [new Response(null, { status: 429, headers: { ratelimit: '"resolvers";r=0;t=9' } }), new Response('bbb')];
+  const good = await fetchFiles(folder, MIRROR, async () => replies.shift(), async seconds => { waits.push(seconds); });
+  assert.deepEqual([good.fetched, good.edited, waits], [['models/b.glb'], ['models/a.glb'], [10]]);
+  assert.equal(readFileSync(join(folder, 'models/a.glb'), 'utf8'), 'edited');
+  assert.equal(readFileSync(join(folder, 'models/b.glb'), 'utf8'), 'bbb');
+});
+
+test('missing licence or a branch name is refused and nothing is written', t => {
+  const folder = floor(t);
+  assert.throws(() => addFiles(folder, ['models/a.glb'], { ...info, license: undefined }), /license/);
+  assert.throws(() => addFiles(folder, ['models/a.glb'], { ...info, revision: 'main' }), /revision/);
+  assert.throws(() => readFileSync(join(folder, NAME)));
+});
