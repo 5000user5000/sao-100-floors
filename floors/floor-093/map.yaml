@@ -9,7 +9,7 @@ name_zh: "第 93 層：未曉櫻庭與守誓騎士城"
 name_en: "Floor 93: The Undawned Sakura Court & Oathkeep"
 status: "draft"
 ai_assisted: true
-ai_role: "依層主 2026-12-24 同意的方向，把試玩版量到的位置整理成座標，並替沒有座標的地點提案；已由層主逐字審校"
+ai_role: "依層主 2026-12-24 同意的方向，把試玩版量到的位置整理成座標，並替沒有座標的地點提案；路石的位置與庭門的尺寸照試玩版補上；已由層主逐字審校"
 human_curator: "@NatsusakaCalice"
 human_reviewed: true
 
@@ -112,7 +112,8 @@ zones:
       - { id: "gorge", name_zh: "裂谷與黑鋼橋", at: { x: 0, y: 152, z: -9 }, size_m: { x: 120, y: 28 }, note: "谷底有發光的根線，只有橋過得去。" }
       - { id: "fallen-line", name_zh: "落線處", at: { x: 12.6, y: 238 }, note: "一整束發光的根線扎進路旁的地裡。" }
       - { id: "knight-statues", name_zh: "騎士像", count: 12, x: [-7, 7], west_y: [32, 50, 68, 86, 133, 426], east_y: [28, 46, 64, 82, 133, 426], note: "立在路的兩旁。最後兩對分別在裂谷橋頭與庭門前。" }
-    clearings_y: [[-121, -88], [128, 176], [212, 250], [312, 330]]  # 沒有樹的地方，看得到整片極光
+    clearings_y: [[-121, -88], [128, 176], [212, 250], [312, 330], [392, 446]]  # 沒有樹的地方，看得到整片極光；最後一段是庭門前，空出來才看得到整座門
+    bloom_note: "250 以北越走越冷，花上結著霜，遠看由淡紫粉慢慢變成藍白。"
 
   - id: "sleeping-court"
     sub_zone_id: "floor-093-sleeping-court"
@@ -125,10 +126,10 @@ zones:
     combat_radius_m: 26
     connections: ["sakura-avenue"]
     landmarks:
-      - { id: "court-gate", name_zh: "庭門", at: { x: 0, y: 444 } }
+      - { id: "court-gate", name_zh: "庭門", at: { x: 0, y: 444 }, door_height_m: 14, sword_height_m: 19, note: "兩扇門是一對收攏的羽翼，上方用細根吊著一圈花，線很細，遠看像浮著。門的兩側各插著一把劍，被樹根纏住：西邊那把是透明的晶體，裡面亮著，像「未央」；東邊那把是黑鋼，沒有光，像「負曉」。上方的兩個旗扣是空的。有人走近，門就往裡打開；進去之後關上。" }
       - { id: "blacksteel-stakes", name_zh: "十二根黑鋼樁", at: { x: 0, y: 480 }, ring_radius_m: 30 }
       - { id: "root-wall", name_zh: "根壁", at: { x: 0, y: 480 }, ring_radius_m: 39 }
-      - { id: "sleeping-tree", name_zh: "巨櫻的樹幹", at: { x: 0, y: 522 }, radius_m: 4.6 }
+      - { id: "sleeping-tree", name_zh: "巨櫻的樹幹", at: { x: 0, y: 522 }, radius_m: 4.6, note: "和根壁重疊 1.6 m 是刻意的，樹幹嵌在根壁裡。" }
 
   - id: "sakura-mountain"
     sub_zone_id: "floor-093-sakura-mountain"
@@ -173,12 +174,24 @@ routes:
     points: [[0, -540, 0], [0, -518, 0], [0, -320, 0], [0, -120, 0], [0, 444, 0], [0, 480, 0], [0, 505, 0]]
   - id: "mine-road"
     name_zh: "上櫻花山"
-    length_m: 714  # 從西側門到礦室
+    length_m: 714  # 從西側門到礦室，沿彎道實走的長度。下面只列轉折點，直線相連是 697 m
     points: [[-203, -320, 0], [-272, -276, 1], [-316, -208, 3], [-340, -132, 11], [-402, -90, 21], [-417, -62, 25], [-380, -13, 32], [-334, 30, 43], [-366, 84, 50], [-382, 100, 50], [-403, 142, 48], [-392, 180, 46], [-362, 222, 45]]
   - id: "summit-path"
     name_zh: "上山頂的小路"
     provisional: true
     points: [[-366, 84, 50], [-330, 130, 69], [-345, 165, 76], [-380, 180, 85]]
+
+waystones:  # 路石的由來見 README.md 第 1 節。at 是玩家轉移過去站的位置，石頭立在旁邊。lit：一開始就亮；visit：走到旁邊才亮
+  - { id: "way-warm-hall", name_zh: "暖廳", at: { x: -29, y: -273 }, lit: true, note: "在暖廳南牆外 21 公尺。" }
+  - { id: "way-forge", name_zh: "鍛造區", at: { x: -111, y: -320 }, lit: true }
+  - { id: "way-graveyard", name_zh: "墓園", at: { x: 95, y: -214 }, lit: true }
+  - { id: "way-lookout", name_zh: "南城牆望台", at: { x: 48, y: -501, z: 7 }, lit: true }
+  - { id: "way-south-terrace", name_zh: "南門外", at: { x: 0, y: -534 }, lit: false, visit: true }
+  - { id: "way-west-postern", name_zh: "西側門", at: { x: -184, y: -320 }, lit: true, note: "在門的內側。" }
+  - { id: "way-north-gate", name_zh: "北城門", at: { x: 0, y: -132 }, lit: true, note: "在門的內側。" }
+  - { id: "way-gorge-bridge", name_zh: "裂谷橋頭", at: { x: 0, y: 131 }, lit: false, visit: true, note: "離眠櫻庭最近的一塊。" }
+  - { id: "way-pithead", name_zh: "礦口", at: { x: -355.5, y: 73.5, z: 50 }, lit: false, visit: true }
+  - { id: "way-court-gate", name_zh: "眠櫻庭門前", at: { x: 7, y: 430 }, lit: false, provisional: true, note: "沒有亮，不能轉移到這裡。" }
 
 encounters:  # 招式與數值見 README.md 第 5 節、monsters.md 與 boss.md
   - { name_zh: "空甲", zone: "sakura-avenue", kinds: ["劍", "劍", "槍", "盾", "槍", "盾"], at_y: [-85, 10, 105, 200, 295, 390], note: "由南到北各守一段路。居民最遠走到第一具。" }

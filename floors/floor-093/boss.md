@@ -10,7 +10,7 @@ weaknesses: ["光環轉暗後的停頓", "階段末露出的主根", "斬擊（�
 last_attack_bonus: "負曉（Dawnbearer）"
 anti_teleport_zone: true
 ai_assisted: true
-ai_role: "依層主指定的稱號、被動、終招與反英雄設定，協助設計外觀、四階段招式與判定；已由層主逐字審校"
+ai_role: "依層主指定的稱號、被動、終招與反英雄設定，協助設計外觀、四階段招式與判定；十三劍的名字、換人規則與鎧甲依層主 2026-12-24 的決定整理；已由層主逐字審校"
 human_curator: "@NatsusakaCalice"
 ---
 
@@ -38,7 +38,7 @@ human_curator: "@NatsusakaCalice"
 
 | 部位 | 形象 | 構成與作用 |
 | --- | --- | --- |
-| 身形 | 女性，身高約 1.70 m，與玩家相近。發黑的銀甲，始終是騎士的裝束 | 三條主根從背甲縫隙接入，連往樹幹 |
+| 身形 | 女性，身高約 1.70 m，與玩家相近。藍黑色的鋼甲，肩、肘、膝與下襬嵌著櫻花色的卷草紋，始終是騎士的裝束 | 三條主根從背甲縫隙接入，連往樹幹 |
 | 面容 | 不戴頭盔，也不戴面甲。淡櫻色頭髮，髮梢結霜，眼下有長年沒睡的青影 | 前三個階段垂著眼，只看玩家的劍。第四階段第一次正眼看人 |
 | 雙翼 | 一對由夜色花瓣疊成的羽翼，邊緣透著青色微光，翼尖帶一點淡紫 | 花瓣吸飽了光而發黑，離開翼面後把光放掉，才變回淡粉色。可格擋、掀風與短距離滑翔，不能持續飛行 |
 | 光環 | 立在頭後的一整圈極光。內緣白得刺眼，外緣的光幕像火舌一樣往外飄 | 看不見實體。光來自細如蛛絲的根線，和天上的極光是同一種線。亮度代表樹輸給她的光能。她的身形不大，遠處靠光環與雙翼辨認位置 |
@@ -53,7 +53,7 @@ human_curator: "@NatsusakaCalice"
 ## 3. 場地
 
 - 圓形石庭，直徑約 72 m。中央半徑 26 m 是交戰區，外圈是約 10 m 寬的走道，供隊伍重整。
-- 全員入場後庭門關閉，戰鬥結束前無法離開。
+- 全員入場後庭門關閉，戰鬥結束前無法離開。庭門的樣子見 [`map.yaml`](./map.yaml)。
 - **結晶與藥水**：本庭院的標籤是 `anti_teleport_zone`。禁用轉移結晶；回復藥水、回復結晶與解毒結晶可以使用。使用時走得慢，也不能出劍，中途被打斷就沒有用掉。
 - 十二根黑鋼樁沿外圈排列，每根都明顯比人高，鎖鏈由樁連向主幹。鎖鏈繃緊時會離地，可當掩體，也會擋住去路。樁頂嵌有晶體，用來顯示「反天使」的層數。每根樁都有一條很暗的細根線連到她身上。樁亮起時，光沿著線走過去，她就強了一截。
 - 沉睡者位於場地外側的根壁內，玩家與 Boss 的攻擊都不會波及。
@@ -261,79 +261,82 @@ HP 沒有歸零，所以不是復活。在前三個階段戰敗，也沒有人�
 
 ![第四階段「花落之日」：十三劍的動作分鏡，最後一劍她舉劍過頭，花瓣在面前筆直分開](./assets/boss-phase-4.webp)
 
-*「花落之日」的十三劍。前十二劍的招式名與順序是提案，於 v0.3 定案。*
+*「花落之日」的十三劍。前六劍是花眠的六人，後六劍是醒著的六人，最後一劍是她自己。分鏡畫的還是舊的銀甲，鎧甲以第 2 節的文字為準。*
 
 <details>
 <summary>展開十三張大圖</summary>
 
-![第 1 劍「低劍探步」](./assets/boss-phase-4-01.webp)
+![第 1 劍「初雪」](./assets/boss-phase-4-01.webp)
 
-*第 1 劍：低劍探步（花眠騎士・劍）*
+*第 1 劍：初雪，低劍探步（花眠騎士・劍）*
 
-![第 2 劍「轉腰橫斬」](./assets/boss-phase-4-02.webp)
+![第 2 劍「回眸」](./assets/boss-phase-4-02.webp)
 
-*第 2 劍：轉腰橫斬（花眠騎士・劍）*
+*第 2 劍：回眸，轉腰橫斬（花眠騎士・劍）*
 
-![第 3 劍「長步送劍」](./assets/boss-phase-4-03.webp)
+![第 3 劍「流螢」](./assets/boss-phase-4-03.webp)
 
-*第 3 劍：長步送劍（花眠騎士・槍）*
+*第 3 劍：流螢，長步送劍（花眠騎士・槍）*
 
-![第 4 劍「沉肩封線」](./assets/boss-phase-4-04.webp)
+![第 4 劍「疊雪」](./assets/boss-phase-4-04.webp)
 
-*第 4 劍：沉肩封線（花眠騎士・盾）*
+*第 4 劍：疊雪，沉肩封線（花眠騎士・盾）*
 
-![第 5 劍「踏步上挑」](./assets/boss-phase-4-05.webp)
+![第 5 劍「曉星」](./assets/boss-phase-4-05.webp)
 
-*第 5 劍：踏步上挑（花眠騎士・槍）*
+*第 5 劍：曉星，踏步上挑（花眠騎士・槍）*
 
-![第 6 劍「回身斜切」](./assets/boss-phase-4-06.webp)
+![第 6 劍「空蟬」](./assets/boss-phase-4-06.webp)
 
-*第 6 劍：回身斜切（花眠騎士・盾）*
+*第 6 劍：空蟬，回身斜切（花眠騎士・盾）*
 
-![第 7 劍「提燈垂劍」](./assets/boss-phase-4-07.webp)
+![第 7 劍「燈花」](./assets/boss-phase-4-07.webp)
 
-*第 7 劍：提燈垂劍（露米娜）*
+*第 7 劍：燈花，提燈垂劍（露米娜）*
 
-![第 8 劍「伏膝剪枝」](./assets/boss-phase-4-08.webp)
+![第 8 劍「剪春」](./assets/boss-phase-4-08.webp)
 
-*第 8 劍：伏膝剪枝（薇絲娜）*
+*第 8 劍：剪春，伏膝剪枝（薇絲娜）*
 
-![第 9 劍「退步回割」](./assets/boss-phase-4-09.webp)
+![第 9 劍「長念」](./assets/boss-phase-4-09.webp)
 
-*第 9 劍：退步回割（葛雷姆）*
+*第 9 劍：長念，退步回割（葛雷姆）*
 
-![第 10 劍「定腕刻線」](./assets/boss-phase-4-10.webp)
+![第 10 劍「浮名」](./assets/boss-phase-4-10.webp)
 
-*第 10 劍：定腕刻線（史坦）*
+*第 10 劍：浮名，定腕刻線（史坦）*
 
-![第 11 劍「舉肘落鎚」](./assets/boss-phase-4-11.webp)
+![第 11 劍「搖籃曲」](./assets/boss-phase-4-11.webp)
 
-*第 11 劍：舉肘落鎚（布蘭特）*
+*第 11 劍：搖籃曲，舉肘落鎚（布蘭特）*
 
-![第 12 劍「橫劍守門」](./assets/boss-phase-4-12.webp)
+![第 12 劍「聽風」](./assets/boss-phase-4-12.webp)
 
-*第 12 劍：橫劍守門（席格）*
+*第 12 劍：聽風，橫劍守門（席格）*
 
-![第 13 劍「舉劍待接」](./assets/boss-phase-4-13.webp)
+![第 13 劍「雫」](./assets/boss-phase-4-13.webp)
 
-*第 13 劍：舉劍待接（團長自己的劍）*
+*第 13 劍：雫，舉劍待接（團長自己的劍）*
 
 </details>
 
 | 劍序 | 內容 | 節奏 | 應對 |
 | --- | --- | --- | --- |
-| 第 1–4 劍 | 花眠騎士的起手式 | 四劍一組：穩、快、快、重。間隔 0.8–1.4 秒 | 盾衛第一組格擋。之後她繞著目標換位 1.3 秒，可 Switch |
-| 第 5–8 劍 | 前兩劍屬於花眠騎士，後兩劍屬於醒著的騎士 | 同上 | 盾衛第二組格擋。之後她繞著目標換位 1.3 秒，可 Switch |
-| 第 9–12 劍 | 醒著的騎士的起手式 | 同上 | 盾衛第三組格擋，結束後她停頓 2 秒 |
-| 第 13 劍 | 她自己的劍，沒有人見過 | 舉劍 1.5 秒，庭院的花瓣往劍上收 | 由一人正面接下，換得 5 秒破綻 |
+| 第 1–4 劍 | 花眠騎士的起手式 | 四劍一組，第四劍是重劍。先越來越快，再拖長 | 盾衛第一組格擋。之後她繞著目標換位 1.3 秒，可 Switch |
+| 第 5–8 劍 | 前兩劍屬於花眠騎士，後兩劍屬於醒著的騎士 | 兩快一停，重劍突然落下 | 盾衛第二組格擋。之後她繞著目標換位 1.3 秒，可 Switch |
+| 第 9–12 劍 | 醒著的騎士的起手式 | 三劍連著來，重劍讓人等最久 | 盾衛第三組格擋，結束後她停頓 2 秒 |
+| 第 13 劍 | 她自己的劍，沒有人見過 | 舉劍 1.5 秒，花與極光都收到劍尖，看起來像一滴水 | 由一人正面接下，換得 5 秒破綻 |
 
-- **櫻之路**：地上的軌跡越少，節奏越慢；越多就越快，最短間隔 0.8 秒。
+- **間隔**：每一劍隔 0.5–1.45 秒，三組的拍子都不同。
+- **前兆**：每一劍都至少提前 0.8 秒看得到。間隔更短的快劍，接下來幾劍會一起先畫出來。
+- **櫻之路**：地上的軌跡越多，整套越快，最多快一成半。
 - **重劍**：每組的第四劍。格擋只擋掉約一半，人還會被推開；彈開才站得穩。
 - **跟著目標**：她邊走邊出劍，落劍前約 0.2 秒才定住方向。退得再遠，下一劍照樣會到。
 - **彈反**：不會讓她停下來，也不改變節奏。好處是不扣血、站得穩。
+- **換人**：只在兩組之間的空檔交接。她跑過去找新的對手，接手的人站定了擋下一組，打完再換回來。
 - **起手式的來源**：花眠騎士的六招來自櫻並木道的六具空甲，醒著的騎士的六招會在主線中見到。十二招對照表於 v0.3 寫入 `design-spec.yaml`。
-- **第 13 劍**：第 12 劍之後，風停了，花瓣直直落下。她舉起劍，庭院的花瓣由遠到近捲上劍身，天上的極光也一束束垂下來，收進花裡。極光一向垂向快要倒下的人；這一次，垂向她。劍落下時，花瓣筆直分開，從接劍的人兩側過去。
-- 第 13 劍若沒有人接，她會收劍，重新舉劍一次。她在等。第二次仍然沒有人接，她就不再等，直接進入之後的對劍：沒有 5 秒破綻，也沒有人能得到「負曉」。
+- **第 13 劍**：第 12 劍之後，風停了，花瓣直直落下。她舉起劍，庭院的花瓣由遠到近捲上劍身，天上的極光也一束束垂下來，收進花裡，最後全收在劍尖，映著極光，看起來像一滴水，四周暗了下來。極光一向垂向快要倒下的人；這一次，垂向她。劍落下時，那一滴碰到石板，光像水面一樣盪開，走到哪，地上的花就在哪裡掀起來；花瓣筆直分開，從接劍的人兩側過去。她背後的花瓣被風捲成一朵櫻花的形狀，映著極光亮了一下，風一停就散落。
+- 第 13 劍若沒有人接，那朵花只開一半就謝，她會收劍，重新舉劍一次。她在等。第二次仍然沒有人接，她就不再等，直接進入之後的對劍：沒有 5 秒破綻，也沒有人能得到「負曉」。
 - 有人接下第 13 劍時，她右腰那把從未拔出的劍會在鞘裡輕響一聲。這是「負曉」認人的第一步，見第 8 節。
 
 #### 之後的對劍
@@ -446,7 +449,7 @@ HP 沒有歸零，所以不是復活。在前三個階段戰敗，也沒有人�
 ## 9. 設計界線
 
 - 「天使」是居民給她的稱呼。她是人類騎士。翼由細根與花瓣構成；光環是極細的根線導出的極光，光來自樹裡儲存的光能。劍身的光來自星海共振晶體：未央的光由樹供給，樹斷了就熄；負曉的光來自花落之後的晨光。不使用魔法，也不發射光束。
-- 她沒有化成花瓣：散落的花瓣遮住了她走過去的那段路，前後兩個輪廓都是花影。第 13 劍的花瓣由揮劍的風捲起，光來自花瓣吸進的極光，不是劍氣。
+- 她沒有化成花瓣：散落的花瓣遮住了她走過去的那段路，前後兩個輪廓都是花影。第 13 劍的花瓣由揮劍的風捲起，光來自花瓣吸進的極光，不是劍氣；她背後那朵花是風捲起的花瓣，映著極光才亮，風停了就散。
 - 花瓣只用於外觀、翼、軌跡與前兆。劍本身不會化為花瓣，也不使用神聖劍等原著角色的專屬技能。
 - 第 98 層 Boss 為白金色的多翼天使，翼數隨戰鬥增加；本 Boss 始終只有一對翼，最後連翼也沒有，只剩一個人與一把劍。
 - 遊戲版第 93 層的 Boss 外觀與招式均不沿用。
@@ -469,8 +472,8 @@ HP 沒有歸零，所以不是復活。在前三個階段戰敗，也沒有人�
 - **大面積壓暗**：盔甲、衣物與雙翼都接近黑色，合計超過八成。
 - **只有一種主光色**：極光青。光環內緣是冷白，往外轉青；紫色只出現在翼尖與光環最外圈。唯一的暖光是「負曉」的破曉色，被認可之後才亮。
 - **頭髮是唯一偏暖的亮色**：淡櫻與極光青互為對比色，臉因此最先被看見。
-- **粉色要省著用**：第四階段以前，她身上只有頭髮與衣物內裡是粉色，翼上掉落的花瓣也只有零星幾片。雙翼散落後，滿場花瓣才變成和她的頭髮相近的顏色。
-- **比例**：發黑的銀約 50%，墨紫與夜色約 32%，極光青與冷白約 12%，淡櫻約 6%。
+- **粉色要省著用**：第四階段以前，她身上只有頭髮、衣物內裡與甲上的紋飾是粉色，翼上掉落的花瓣也只有零星幾片。紋飾比頭髮暗一階，四周留著黑鋼，才不會搶走臉。雙翼散落後，滿場花瓣才變成和她的頭髮相近的顏色。
+- **比例**：藍黑鋼約 46%，午夜靛與夜色約 30%，霜灰約 4%，極光青與冷白約 12%，淡櫻與櫻花色約 8%。
 
 | 用途 | 色碼 |
 | --- | --- |
@@ -478,9 +481,10 @@ HP 沒有歸零，所以不是復活。在前三個階段戰敗，也沒有人�
 | 頭髮暗部 | `#A1747F` |
 | 膚色，偏冷的白 | `#E8DFDC` |
 | 眼睛，灰色帶一點紫 | `#9A94A8` |
-| 盔甲主色，發黑的銀 | `#3A3D45` |
-| 盔甲磨亮的邊緣 | `#9AA0A8` |
-| 衣物，墨紫 | `#2A2630` |
+| 盔甲主色，藍黑鋼 | `#14161F` |
+| 盔甲紋飾，櫻花色的金屬 | `#CB8798` |
+| 披裙，午夜靛 | `#181C3A` |
+| 正面前襬，霜灰 | `#767189` |
 | 衣物內裡，褪色的粉 | `#B8979D` |
 | 羽翼，夜色花瓣 | `#1C1B26` |
 | 光環內緣，冷白（發光） | `#DCEBEA` |
@@ -507,12 +511,13 @@ HP 沒有歸零，所以不是復活。在前三個階段戰敗，也沒有人�
 ### 盔甲與衣物
 
 - **原則**：能實際作戰的全身板甲。不露出軀幹與大腿，胸甲是一整片弧面，不依胸型分開塑形，鞋跟是平的。
-- **材質**：銀甲長年吸附樹煙與霜氣而發黑，半霧面。關節、胸甲中線與右手護手因為反覆使用，磨回銀色。
+- **材質**：藍黑色的鋼，半霧面，長年吸附樹煙與霜氣。關節、胸甲中線與右手護手因為反覆使用，磨得發亮。
+- **紋飾**：卷草與櫻花，櫻花色的金屬嵌進甲片，在肩、肘、膝與裙甲，甲片邊緣滾兩道細線。不發光，只在被光掃到時看得見。
 - **頸甲**：五片向外翻開的萼片，高度到下顎以下，不遮臉。這個形狀暗合她的本名，遊戲中不點破。
-- **肩甲**：左右對稱，由寬而尖的花瓣形甲片疊成三層，從肩頭垂到上臂。每片中央有一道淺淺的葉脈，邊緣有細小缺口。
-- **胸甲**：中央有一道直稜，沒有紋章。原本刻著徽記的地方只剩磨平的痕跡。腰部由三道橫向甲片相接，可以彎身。
-- **手臂**：全覆式臂甲。左手護手較完整，右手護手的掌心露出磨薄的皮革。
-- **衣物**：腰下是四片開衩的墨紫長布，垂到小腿中段，抬腿時露出褪色的粉色內裡。下襬磨損，邊緣結霜。
+- **肩甲**：左右對稱，由寬而尖的花瓣形甲片疊成三層，從肩頭垂到上臂。每片中央是一道硬稜，兩側斜切，尖端往外翹，三層互相錯開。
+- **胸甲**：中央有一道直稜，沒有紋章，也沒有紋飾。原本刻著徽記的地方只剩磨平的痕跡。腰部由三道橫向甲片相接，可以彎身。
+- **手臂**：上臂是細密的黑色鱗甲，前臂是全覆式臂甲。左手護手較完整，右手護手的掌心露出磨薄的皮革。
+- **衣物**：腰下是四片開衩的長布，三片午夜靛、正面一片窄的霜灰，垂到小腿中段，抬腿時露出褪色的粉色內裡。下襬繡著櫻花色的卷草，已經磨損，邊緣結霜。
 - **腿與腳**：全覆式腿甲，尖頭鐵靴，鞋底沾著霜瓣。
 - **背甲**：脊椎兩側有翼的接口，中線由上到下有三道裂縫，主根由此接入。裂縫邊緣的金屬向外翹起。最下面那道裂縫露出一小截舊布邊，是墊在裡面的旗子。
 - **不穿披風**。第一階段的披風輪廓由收攏的雙翼形成。
@@ -688,7 +693,7 @@ STYLE
 High-end anime key visual, painterly digital illustration. Soft blended shading built from layered translucent color, refined visible brush texture, smooth value transitions on skin and metal. Linework is very thin, tinted, and mostly absorbed into the paint. The face, hair and sword are finished in fine detail; wing tips, cloth hems and background dissolve into loose brushwork and haze. Semi-realistic anatomy with a delicate anime face, small nose and mouth, finely painted eyes. Metal, leather and cloth read as real materials.
 
 LIGHT AND COLOR
-Low-key image, about 80 percent of the frame is near-black blue-grey. The main light source is the halo of aurora light behind her head: blinding cold white on its inner ring, aurora teal further out, fading to faint violet at the outermost tips. The flowing, aurora-lit blade of her sword is a secondary light, clearly dimmer than the halo. The halo blooms softly through the edges of the hair and traces a thin rim on the shoulders and wings. The face rests in gentle shadow with a faint cool fill and stays clearly readable. Palette limited to blue-black, desaturated violet-black, cold white and aurora teal. Her pale hair is the only warm tone and the lightest area after the halo. A few fine floating particles and thin streaks of light add depth.
+Low-key image, about 80 percent of the frame is near-black blue-grey. The main light source is the halo of aurora light behind her head: blinding cold white on its inner ring, aurora teal further out, fading to faint violet at the outermost tips. The flowing, aurora-lit blade of her sword is a secondary light, clearly dimmer than the halo. The halo blooms softly through the edges of the hair and traces a thin rim on the shoulders and wings. The face rests in gentle shadow with a faint cool fill and stays clearly readable. Palette limited to blue-black, midnight indigo, frost grey, cold white and aurora teal, with quiet cherry-rose metal filigree. Her pale hair is the only warm tone and the lightest area after the halo. A few fine floating particles and thin streaks of light add depth.
 ```
 
 #### 概念圖：角色
@@ -699,8 +704,8 @@ A knight commander. Slender athletic woman who looks about thirty, 170 cm, 7.3 h
 FACE: narrow oval face with a clean jawline, bare, calm and exhausted, eyelids only slightly lowered, outer eye corners level. Pale ash-grey irises with only a hint of violet and almost no highlight; they stay grey even in the teal light, never green, teal or yellow. Faint bluish shadow under the eyes. Cool pale skin.
 HAIR: very pale, low-saturation pink close to #E3BCC0, like a petal that has almost faded to white, with dusty mauve shadows. Straight hair, side-parted bangs just below the brows, one long lock on each side reaching the collarbones, the back cropped short with uneven ends. Slight frost on the tips.
 MARK: fine raised root lines in nearly the same color as her skin climb from the back of the neck and end at her left jawline, like leaf veins pressed under the skin. Subtle, matte, not on the cheek.
-ARMOR: practical full plate in blackened silver, semi-matte with soft grey highlights, edges worn to bare metal. One smooth breastplate with a center ridge and no emblem. Gorget shaped like five opened flower sepals, ending below the jaw. Each pauldron is built from three overlapping layers of broad, pointed, petal-shaped steel plates that fall from the top of the shoulder over the upper arm, each plate with one shallow center vein and slightly nicked edges; the plates are wide and clearly separate, never narrow fish-like scales, never feathers, no saw-toothed edges. Three horizontal plates articulate the waist. Full gauntlets. Pointed sabatons with completely flat soles, heel and toe at the same height, no raised or block heel. Torso and thighs fully covered.
-CLOTH: four split panels of ink-violet cloth, almost black, from waist to mid-calf, frayed and frosted hems. The faded dusty pink lining shows only as thin slivers.
+ARMOR: practical full plate in blue-black steel, semi-matte with soft cool highlights. Quiet cherry-rose metal filigree of scrolls and cherry blossoms is inlaid on the pauldrons, elbows, knees and skirt plates, and thin double cherry-rose lines edge the plates; the filigree does not glow, stays darker than her hair and only catches the light where the plates do. One smooth breastplate with a center ridge, no emblem and no filigree. Gorget shaped like five opened flower sepals, ending below the jaw. Each pauldron is built from three overlapping layers of broad, pointed, petal-shaped steel plates that fall from the top of the shoulder over the upper arm, each plate with one hard center ridge, beveled sides and an out-turned tip; the plates are wide and clearly separate, never narrow fish-like scales, never feathers, no saw-toothed edges. Three horizontal plates articulate the waist. The upper arms are fine black scale mail, the forearms full plate. Full gauntlets. Pointed sabatons with completely flat soles, heel and toe at the same height, no raised or block heel. Torso and thighs fully covered.
+CLOTH: four split panels from waist to mid-calf, three of midnight indigo and one narrow ash-grey panel in front, hems embroidered with cherry-rose scrolls, frayed and frosted. The faded dusty pink lining shows only as thin slivers.
 WINGS: exactly one pair, shaped like the wings of a large bird, growing from the back plate. Fully spread, they measure a little more than two and a half times her height from tip to tip. The wing bones are slim twisted dark roots with smooth rounded joints. Long narrow blade-shaped feathers in three clear layers, each feather built from overlapping near-black flower petals. Feather surfaces stay almost black like the night sky; a hair-thin teal line runs along the edges, with a trace of pale violet on the three outermost tips only.
 HALO: one complete upright ring of pure aurora light behind the head; the inner ring measures just under two head-heights across. It has no solid parts. The inner ring is a clean, unbroken, solid-looking band of blinding cold white light, about one fifteenth as thick as the ring is wide, clearly the strongest light in the image, with a crisp inner edge and darkness inside it. From this ring, translucent aurora curtains stream outward in all directions, uneven in length, tapering to points like slow tongues of light, with fine radial streaks like thin silk in wind. Color shifts from cold white to aurora teal to faint violet, then dissolves into the dark. It flows like northern lights; it does not burn.
 ROOTS: bark-covered roots about as thick as her armored forearm, with a faint teal glow deep in the cracks, leave the center of her back plate, hang down behind her and sink into the stone floor. Their exact number is given under COMPOSITION. No other roots are visible.
@@ -796,7 +801,7 @@ Portrait format 4:5. Head and upper chest, camera at eye level, head turned slig
 
 ```text
 CONSTRAINTS
-One character only, with exactly two legs, two boots and five fingers on each hand; nothing extra shows under the skirt. The hair must read as faded, almost white pink, clearly still pink next to the grey armor: never vivid or bubblegum pink, and never grey, silver or lavender. The eyes must read as grey, never purple, green or teal. The wings must read as black, not purple or pink: pale violet only on the three outermost feather tips of each wing, every other tip stays black, no large purple areas, no claws or horns on the wing joints. The root lines on the neck do not glow and do not look like cracks. No pink cherry trees, no pink petals in the air, no Japanese-style walls or tiled roofs.
+One character only, with exactly two legs, two boots and five fingers on each hand; nothing extra shows under the skirt. The hair must read as faded, almost white pink, clearly still pink next to the blue-black steel armor, and brighter than the filigree on it: never vivid or bubblegum pink, and never grey, silver or lavender. The eyes must read as grey, never purple, green or teal. The wings must read as black, not purple or pink: pale violet only on the three outermost feather tips of each wing, every other tip stays black, no large purple areas, no claws or horns on the wing joints. The root lines on the neck do not glow and do not look like cracks. No pink cherry trees, no pink petals in the air, no Japanese-style walls or tiled roofs.
 No black outlines, no flat cel shading, no photorealistic face, no plastic 3D render look.
 No helmet, mask, visor, cape, shield, cloth ribbons, medallion or emblem. The halo is pure light: no metal ring, no wooden ring, no crystals, no gap, no fire, sparks or smoke. The swords look molten and frozen, and guard and blade are one shape: no separate crossbar guard, no step between guard and blade, no chiseled, faceted or cobblestone-like surfaces, no evenly repeated kris or flamberge waves, no blade of constant width, no lava-like streams or busy patterns inside the blade, no mint green or fluorescent color, no star-shaped guard, no long spikes, no hard triangular facets, no curved saber shape, no tube-like or U-shaped guard, no ball or disc pommel, no flowers, petals, leaves or vines on the swords, no neon tube or plastic look. They are not medieval knight swords. No light beams or magic circles. No exposed skin on torso or thighs, no high, raised or block heels. Steel piles, if visible, are tall, plain and upright, well above her height, with chains running inward to the tree: never a low fence, bollards or rubble. No text, logo or watermark. Do not resemble any existing game or anime character.
 ```
@@ -890,7 +895,7 @@ Exactly two swords. No crossbar guard, no chiseled or faceted surfaces, no evenl
 ```text
 Character reference for image-to-3D, front view, near-orthographic with no perspective distortion, full body, A-pose, empty hands, plain light grey background, even diffuse lighting without cast shadows or rim light.
 Slender athletic woman who looks about thirty, 170 cm, 7.3 heads tall, semi-realistic anime face, bare face, calm tired expression, pale ash-grey eyes. Straight, very pale low-saturation pink hair close to #E3BCC0, side-parted bangs, one lock on each side reaching the collarbones, back cropped short. Fine raised root lines in nearly the same color as the skin from the back of the neck to her left jawline.
-Practical full plate armor in blackened silver, semi-matte, edges worn to bare metal, fully covered torso and thighs, one smooth breastplate with a center ridge and no emblem, five-sepal gorget below the jaw, each pauldron built from three overlapping layers of broad, pointed, petal-shaped plates falling over the upper arm, each with one shallow center vein, no saw-toothed edges, three horizontal waist plates, full gauntlets, pointed sabatons with completely flat soles and no raised heel. Four split panels of near-black ink-violet cloth from waist to mid-calf, frayed hem, thin slivers of faded dusty pink lining. The back plate has two wing sockets beside the spine and three cracks stacked along the center line with the metal bent outward; a short, frayed edge of old folded cloth shows in the lowest crack.
+Practical full plate armor in blue-black steel, semi-matte, with quiet inlaid cherry-rose metal filigree of scrolls and cherry blossoms on the pauldrons, elbows, knees and skirt plates and thin double cherry-rose edging, fully covered torso and thighs, one smooth breastplate with a center ridge, no emblem and no filigree, five-sepal gorget below the jaw, each pauldron built from three overlapping layers of broad, pointed, petal-shaped plates falling over the upper arm, each with one hard center ridge, beveled sides and an out-turned tip, no saw-toothed edges, three horizontal waist plates, upper arms in fine black scale mail, full gauntlets, pointed sabatons with completely flat soles and no raised heel. Four split cloth panels from waist to mid-calf, three midnight indigo and one narrow ash-grey panel in front, frayed hems embroidered with cherry-rose scrolls, thin slivers of faded dusty pink lining. The back plate has two wing sockets beside the spine and three cracks stacked along the center line with the metal bent outward; a short, frayed edge of old folded cloth shows in the lowest crack.
 No wings, no halo, no roots, no weapon, no scabbard, no cape, no glow.
 ```
 
