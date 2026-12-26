@@ -2,6 +2,7 @@ import { T, random } from './kit.js';
 import { species } from './field-plan.js';
 import { clock, weather, showers, revision } from './field-events.js';
 import { soil } from './wild.js';
+import { underMoon } from './sky.js';
 
 import { breeze, flow, currentGLSL } from './field-wind.js';
 export { breeze, flow, currentGLSL };
@@ -52,7 +53,7 @@ function drifting(impact, capacity) {
     g.setAttribute('launch', launch);
   }
   g.instanceCount = 0;
-  const mat = new T.ShaderMaterial({
+  const mat = underMoon({
     side: T.DoubleSide,
     uniforms: {
       origin: { value: origin },

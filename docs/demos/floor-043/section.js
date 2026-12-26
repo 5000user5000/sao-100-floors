@@ -17,6 +17,7 @@ import {
   random,
 } from './kit.js';
 import { brass, bronze, paint, disk } from './artisan.js';
+import { underMoon, moonPane } from './sky.js';
 import {
   floor,
   landing,
@@ -37,7 +38,7 @@ const gold = 0xdd9f52,
   rim = 0xf0cc96;
 const band = new T.CylinderGeometry(1, 1, 1, 64);
 
-const light = new T.MeshBasicMaterial({ color: new T.Color(2.9, 2.25, 1.55) });
+const light = moonPane(new T.MeshBasicMaterial({ color: new T.Color(2.9, 2.25, 1.55) }));
 function arch(b, mat, x, y, z, r, h, trim, front = matte, c = 0x160f0c) {
   b.b(front, c, x, y + h * 0.5, z, r * 2, h, 0.33);
   b.add(round, front, c, x, y + h, z, r, 0.32, r, 0, pi / 2);
@@ -280,7 +281,7 @@ function entry(root, stone) {
 // 窗口斜射的浮塵光束採用深度測試，前景踏步和橋面可遮擋。
 function shaft(root, y) {
   const g = new T.PlaneGeometry(1, 1),
-    m = new T.ShaderMaterial({
+    m = underMoon({
       transparent: true,
       depthWrite: false,
       blending: T.AdditiveBlending,

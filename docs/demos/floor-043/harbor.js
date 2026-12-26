@@ -84,6 +84,8 @@ function wetSteps() {
   const stone = paint('wetsetts', 1.54, 0.48, 0.06, { depth: 0.09 });
   const setup = stone.onBeforeCompile;
   stone.customProgramCacheKey = () => 'harbor-steps';
+  // 水痕跟著石階自身的座標走，不併入全場的池子。
+  stone.userData.local = true;
   stone.onBeforeCompile = (shader) => {
     setup(shader);
     shader.vertexShader =

@@ -2,6 +2,7 @@ import { shared } from './chance.js';
 import {
   T,
   canvas,
+  thrift,
   sin,
   cos,
   pi,
@@ -124,12 +125,16 @@ export function valance(parent, b, s, z) {
     b.add(ball, metal, brass, x + (u ? 1 : -1) * s * 0.156, y - 0.026, d - 0.09, 0.032, 0.055, 0.055);
   }
 }
-const slate = new T.BoxGeometry(1, 1, 1, 2, 1, 3);
-for (let j = 0; j < slate.attributes.position.count; j++) {
-  const pos = slate.attributes.position;
-  pos.setY(j, pos.getY(j) + 0.17 * cos(pos.getX(j) * tau) - pos.getZ(j) * 0.16);
-}
-slate.computeVertexNormals();
+// 瓦片沿長邊是直的，畫面上不必分段。分段的那份留給間接光取樣，存檔才對得上。
+const [slate, lean] = [3, 1].map((parts) => {
+  const geo = new T.BoxGeometry(1, 1, 1, 2, 1, parts),
+    pos = geo.attributes.position;
+  for (let j = 0; j < pos.count; j++) pos.setY(j, pos.getY(j) + 0.17 * cos(pos.getX(j) * tau) - pos.getZ(j) * 0.16);
+  geo.computeVertexNormals();
+  geo.computeBoundingSphere();
+  return geo;
+});
+thrift.set(slate.attributes.position, { geo: lean, px: Infinity });
 const terra = [0xb8582e, 0xc57848, 0x9f4925, 0xd0804a, 0xc76e3d, 0xab542e, 0xa25939];
 export function ridges(b, x, h, z, w, id) {
   const columns = Math.ceil(w / 0.38),

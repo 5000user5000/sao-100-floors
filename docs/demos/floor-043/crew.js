@@ -13,7 +13,8 @@ let serial = 0,
 const local = async (type, input) => {
   if (type === 'bounce') return (await import('./bounce.js')).march(input);
   if (type === 'sheet') return (await import('./sheets.js')).slab(input);
-  if (type === 'forge') return (await import('./forge.js')).forge(input.name);
+  if (type === 'letter') return (await import('./lettering.js')).letter(input);
+  if (type === 'forge') return (await import('./fuse.js')).craft(input.name);
   const { relief } = await import('./relief.js');
   return relief(input.i, input.field);
 };
@@ -29,11 +30,19 @@ function giveUp() {
   for (const { type, input, done } of rest) done(local(type, input));
 }
 // 做過擺設的執行緒留著大量用不到的記憶體。整隊閒下來就解散，下次有工作再開。
+// 移交的點陣圖仍掛在製作它的執行緒名下，還沒送進顯示卡就解散，貼圖會整張變黑。
+// aboard 記著哪些擺設的貼圖還在路上，全部上岸才放人。
+const aboard = new Set();
+export const dock = { send: null };
+export function landed(name) {
+  aboard.delete(name);
+  if (!waiting.size) rest();
+}
 let resting = 0;
 function rest() {
   clearTimeout(resting);
   resting = setTimeout(() => {
-    if (broken || !made.size || waiting.size || queue.length) return;
+    if (broken || !made.size || aboard.size || waiting.size || queue.length) return;
     for (const m of members) {
       m.worker?.terminate();
       m.worker = null;
@@ -130,7 +139,10 @@ export function relieve() {
 // 廣場擺設和動物只有走進城區才需要。
 // 擺設會擋光，間接光要等它，所以排在動物前面。各組較慢的先做。
 export const forged = (name) => {
-  if (!made.has(name)) made.set(name, ask('forge', { name }));
+  if (!made.has(name)) {
+    aboard.add(name);
+    made.set(name, ask('forge', { name }));
+  }
   return made.get(name);
 };
 export const animals = () => ['shibaDog', 'redSquirrel', 'tabbyCat', 'cityPigeon'].forEach(forged);
