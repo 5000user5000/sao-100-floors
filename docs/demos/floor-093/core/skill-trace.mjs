@@ -67,10 +67,18 @@ export function createSkillTrace({ scene, CFG, colors, calm = () => false }) {
     path = Array.from({ length: STROKES }, () => new Float32Array(RAW * 4)),
     dir = new THREE.Vector3();
   const vertex = (s, i, x, y, z, v, born) => {
-    const k = (s * POINTS + i) * 2;
-    for (const j of [0, 1]) {
-      at.set([x, y, z], (k + j) * 3);
-      data.set([j ? 1 : -1, v, s, born], (k + j) * 4);
+    // 左右兩點疊在一起，由著色器往兩邊推開。一劍有幾十個點，直接寫數字，不配置陣列
+    for (let j = 0; j < 2; j++) {
+      const k = (s * POINTS + i) * 2 + j,
+        a = k * 3,
+        d = k * 4;
+      at[a] = x;
+      at[a + 1] = y;
+      at[a + 2] = z;
+      data[d] = j ? 1 : -1;
+      data[d + 1] = v;
+      data[d + 2] = s;
+      data[d + 3] = born;
     }
   };
   // 每一點往前的方向
@@ -79,7 +87,10 @@ export function createSkillTrace({ scene, CFG, colors, calm = () => false }) {
       const p = (s * POINTS + max(0, i - 1)) * 6,
         q = (s * POINTS + min(POINTS - 1, i + 1)) * 6;
       dir.set(at[q] - at[p], at[q + 1] - at[p + 1], at[q + 2] - at[p + 2]).normalize();
-      to.set([dir.x, dir.y, dir.z, dir.x, dir.y, dir.z], (s * POINTS + i) * 6);
+      const k = (s * POINTS + i) * 6;
+      to[k] = to[k + 3] = dir.x;
+      to[k + 1] = to[k + 4] = dir.y;
+      to[k + 2] = to[k + 5] = dir.z;
     }
     aAt.needsUpdate = aTo.needsUpdate = aData.needsUpdate = true;
   };

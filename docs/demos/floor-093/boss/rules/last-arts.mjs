@@ -21,7 +21,7 @@ const H = CFG.hero,
   REST = ['cough', 'oath', 'pull', 'crack', 'shield'];
 export const heroes = g => (g.boss.bar === 3 ? (g.hero?.n ?? 0) : 0);
 export const heroGap = g => 1 - H.gap * heroes(g); // 招式之間的空檔
-export const heroRate = g => 1 + H.rate * heroes(g); // 連擊與十三劍的快慢
+const heroRate = g => 1 + H.rate * heroes(g); // 連擊與十三劍的快慢
 export function stepHero(g, dt) {
   const b = g.boss,
     q = g.hero;
@@ -142,12 +142,14 @@ function finish(g, A, parried) {
 }
 
 // 範圍招式也掃到站在裡面的隊友（層主 2026-12-25）：他們多半擋得住，被推開、掉一點血，不會因此倒下。最後一擊會讓他們站不穩
-function sweep(g, A, h, L, from) {
-  const b = g.boss;
+// q：這一招。人可能就倒在這一劍，那時 b.art 已經收掉了，所以由外面交進來
+function sweep(g, A, h, L, q) {
+  const b = g.boss,
+    from = q.mark ?? b;
   for (const a of crew(g)) {
     if (!awake(a) || a.dead) continue;
     if (dist(a, from) > L.reach || (from === b && abs(wrap(toward(b, a) - b.f)) > rad(L.half))) continue;
-    a.hp = max(min(a.hp, 15), a.hp - L.dmg * CFG.boss.power[b.bar] * b.art.dmg * 0.22);
+    a.hp = max(min(a.hp, 15), a.hp - L.dmg * CFG.boss.power[b.bar] * q.dmg * 0.22);
     A.push(a, from, h.last ? min(3.2, L.knock * 0.9) : 0.22);
     if (h.last && a.state === 'free') Object.assign(a, { state: 'stun', t: 0 });
     say2(g, 'swept', { who: a.who, x: a.x, z: a.z, last: h.last });
@@ -212,7 +214,7 @@ function blow(g, A, h) {
       }
     }
   }
-  if (!m.solo || h.last) sweep(g, A, h, L, q.mark ?? b);
+  if (!m.solo || h.last) sweep(g, A, h, L, q);
   // 終末：落地之後，震波從圈的邊緣往外滾
   if (h.last && m.shock) g.wave = { ...q.mark, k: q.k, r: 0.6, from: L.reach, done: in_ ? ['player'] : [] };
   if (h.last) {
@@ -286,9 +288,11 @@ export function stepArt(g, dt, A) {
     if (was < m.stomp && t >= m.stomp) say2(g, 'stomp', { x: b.x, z: b.z, f: b.f, air: up });
     if (t < jump) q.from = { x: b.x, z: b.z };
     else {
-      // 蹬地：斜著衝上去，刀光落下時正好在他面前
+      // 蹬地：斜著衝上去，刀光落下時正好在他面前。從哪一側衝過來在起跳時就決定：
+      // 每格重算的話，人剛好閃過她起跳的位置，她會從這一側一格跳到另一側（2026-12-26 亂打 4,000 場碰到 3 次）
+      q.side ??= dist(p, q.from) > 0.3 ? toward(p, q.from) : wrap(b.f + PI);
       const k = smooth((t - jump) / (hit - jump)),
-        f = toward(p, q.from),
+        f = q.side,
         x = p.x + sin(f) * 1.7,
         z = p.z + cos(f) * 1.7;
       if (t < hit) {

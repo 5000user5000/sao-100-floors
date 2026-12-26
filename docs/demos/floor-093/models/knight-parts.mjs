@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import {
   cells, C, VOID, METAL, SOFT, SIDES, geo, rnd, rr, grid, tube, plate, sheen, prim, T, RX, RY, RZ, SC, put, rivet, petal, root,
-  bundle, shell, bend, neckW, tassetW, blade, lathe, V, clamp, mix, smooth, step, lin, blend, dim,
+  bundle, shell, bend, neckW, tassetW, lathe, V, clamp, mix, smooth, step, lin, blend, dim,
 } from './armour-kit.mjs';
 import { art } from './art-atlas.mjs';
 const { sin, cos, PI, min, max, abs, pow, sqrt, atan2, round } = Math;
@@ -282,14 +282,8 @@ export const kneeStar = (big, pane = 'sakura') => ({
     A.add(rivet([q, 0.495, 0.083], 0.011, SILVER), b);
   },
 });
-export const skull =
-    (cy, rx, ry, rz, up = 0) =>
-    (a, th) => {
-      const s = sin(th);
-      return [sin(a) * s * rx, cy + cos(th) * ry + up * pow(max(0, 1 - th / 1.2), 2), -0.004 + cos(a) * s * rz];
-    },
-  gap = (A, y, x, ry, z = 0.1) =>
-    A.add(put(prim(new THREE.SphereGeometry(1, 14, 10), VOID, SOFT), T(0, y, -0.004), SC(x, ry, z)), 'Head');
+export const gap = (A, y, x, ry, z = 0.1) =>
+  A.add(put(prim(new THREE.SphereGeometry(1, 14, 10), VOID, SOFT), T(0, y, -0.004), SC(x, ry, z)), 'Head');
 
 /* ---------- 兵器的共用件 ---------- */
 export const hilt = (S, L = 0.06, r = 0.0155) =>
@@ -319,39 +313,6 @@ export const engrave = (S, y0, L, w, z, cell = 'border') => {
           return (u, v) => m(v, u);
         })(),
       }),
-    );
-};
-export const shaft = (S, y0, y1, r = 0.0145) => {
-  S.add(
-    lathe(
-      [
-        [y0 - 0.1, 0.002],
-        [y0 - 0.02, 0.018],
-        [y0, 0.012],
-        [y0 + 0.3, r],
-        [0.4, r],
-        [y1 - 0.05, r * 0.95],
-        [y1, 0.023],
-      ],
-      (u, v) => (v > 0.42 && v < 0.68 ? dim(C.leather, 0.62 + 0.3 * abs(sin(v * 60))) : dim(C.steel, 0.95)),
-      [0.5, 0, 0],
-      9,
-    ),
-  );
-  for (const y of [-0.32, 0.22, 0.52, 0.84])
-    S.add(
-      lathe(
-        [
-          [y - 0.02, r],
-          [y - 0.014, 0.021],
-          [y, 0.017],
-          [y + 0.014, 0.021],
-          [y + 0.02, r],
-        ],
-        SILVER,
-        METAL,
-        9,
-      ),
     );
 };
 

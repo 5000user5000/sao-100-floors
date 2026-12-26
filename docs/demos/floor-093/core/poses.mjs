@@ -51,7 +51,7 @@ const READY = {
   hy: -0.29, hz: -0.13, hyaw: -0.62, lean: 0.27, side: 0.07, twist: -1.06, nod: -0.05, look: 0.24, lx: 0.13, ly: 1.22, lz: 0.5,
   le: -0.1, lfx: 0.14, lfz: 0.37, rfx: -0.16, rfz: -0.42, rfa: -1,
 };
-export const TRACK = {
+const TRACK = {
   // 斜斬：劍尖朝下斜持在右後，由右下往左上一撇
   slant: [
     [0, { ...READY, hy: -0.2, lean: 0.2, rx: -0.48, ry: 0.78, rz: -0.06, dx: -0.56, dy: -0.56, dz: -0.5 }],
@@ -337,7 +337,7 @@ const line = (list, key) =>
     ),
   LINE = {};
 for (const k in TRACK) LINE[k] = line(TRACK[k], k);
-export function skillPose(id, t) {
+function skillPose(id, t) {
   const o = LINE[id](t);
   return { pose: o, spin: o.spin };
 }

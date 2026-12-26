@@ -37,7 +37,7 @@ function check(g, was, seen) {
   const b = g.boss,
     p = g.player,
     bad = (what, more = '') =>
-      (seen[what] ??= `${g.time.toFixed(1)} 秒，第 ${b.bar + 1} 條血，她在 ${b.state}／${b.move} ${more}`);
+      (seen[what] ??= `種子 ${g.seed}，${g.time.toFixed(1)} 秒，第 ${b.bar + 1} 條血，她在 ${b.state}／${b.move} ${more}`);
   // 她的血只會往下掉。換血條與第三階段末鎖在 1 不算
   if (b.bar === was.bar && b.hp > was.hp + 1e-6 && b.hp !== 1 && !['oath', 'finale'].includes(b.state))
     bad('她的血變多了', `${was.hp.toFixed(0)} → ${b.hp.toFixed(0)}`);
@@ -46,7 +46,7 @@ function check(g, was, seen) {
     if (far(a, { x: 0, z: 0 }) > CFG.arena.r + 0.6 && a.state !== 'gone') bad(`${a.who} 跑出場地`);
     if (a.hp > a.max + 1e-6) bad(`${a.who} 的血超過上限`);
     if (a.hp <= 0 && !['sleep', 'gone'].includes(a.state) && !g.over) bad(`${a.who} 血歸零卻還站著`);
-    if (was.held[i] && a.sleeps > was.sleeps[i]) bad(`${a.who} 倒下時又被打倒一次`);
+    if (was.held[i] && !was.late[i] && a.sleeps > was.sleeps[i]) bad(`${a.who} 倒下時又被打倒一次`);
     if (was.held[i] && a.state === 'stun') bad(`${a.who} 倒下時被打醒`);
   }
   if (g.over) return;
@@ -58,13 +58,16 @@ function check(g, was, seen) {
     bad('她瞬移', `${far(b, was.b).toFixed(1)} 公尺`);
 }
 
-const GAMES = 16;
+// 平常打 16 場；要大量找錯時：GAMES=500 FROM=1001 node --test tests/invariants.test.mjs
+const GAMES = Number(process.env.GAMES) || 16,
+  FROM = Number(process.env.FROM) || 1;
 test(`亂打 ${GAMES} 場：血、位置、倒下、連擊與換人都合理`, () => {
   const seen = {},
     bars = [0, 0, 0, 0];
-  for (let s = 1; s <= GAMES; s++) {
+  for (let s = FROM; s < FROM + GAMES; s++) {
     const g = newGame(seeded(s)),
       rnd = seeded(s * 7919 + 13);
+    g.seed = s;
     // 從每一條血各打一輪，第四條血才不會每次都打不到
     const from = s % 4;
     for (let i = 0; i < Math.min(from, 2); i++) {
@@ -82,6 +85,8 @@ test(`亂打 ${GAMES} 場：血、位置、倒下、連擊與換人都合理`, (
         bar: b.bar, hp: b.hp, b: { x: b.x, z: b.z },
         sleeps: party(g).map(a => a.sleeps),
         held: party(g).map(a => a.state === 'sleep' || a.state === 'bound'),
+        // 被細根纏住六秒沒有人救，照規則睡著（boss.md「花眠之擁」），不是又被打倒
+        late: party(g).map(a => a.state === 'bound' && a.bindT <= dt * 1.01),
       };
       step(g, dt);
       check(g, was, seen);

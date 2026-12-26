@@ -118,7 +118,14 @@ export function withStones(stage, zone, awake) {
       .map(d => s.yaw - (d * PI) / 180)
       .map(a => ({ x: s.x - sin(a) * AWAY, z: s.z - cos(a) * AWAY }))
       .find(q => free(q.x, q.z));
-    if (spot) list.push({ id: s.id, ...spot, face: Math.atan2(s.x - spot.x, s.z - spot.z), lit: !s.visit || awake.has(s.id), visit: !!s.visit });
+    if (spot)
+      list.push({
+        id: s.id,
+        ...spot,
+        face: Math.atan2(s.x - spot.x, s.z - spot.z),
+        lit: !s.visit || awake.has(s.id),
+        visit: !!s.visit,
+      });
     else console.warn('[floor-093] 路石找不到地方立：' + s.id);
   }
   if (zone === DARK.zone) list.push({ id: 'court', x: DARK.x, z: DARK.z, face: -PI / 2 + 0.5, lit: false });

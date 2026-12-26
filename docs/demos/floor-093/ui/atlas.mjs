@@ -16,6 +16,7 @@ export function createAtlas({ t, world, zone, id, journey, free, go, onOpen, onC
     tile = document.createElement('canvas'),
     dpr = () => min(2, devicePixelRatio || 1);
   let wait = 0,
+    wide = 0, // 小地圖在畫面上多寬。介面藏起來時是 0，不能拿來除，直接不畫
     size = 0,
     tx = 1e9,
     tz = 1e9,
@@ -47,14 +48,13 @@ export function createAtlas({ t, world, zone, id, journey, free, go, onOpen, onC
     drawFloor(c, k, true);
     [tx, tz] = [x, z];
   }
-  // shown：畫面上實際多寬。介面藏起來時是 0，不能拿來除，直接不畫
-  function draw(shown) {
+  function draw() {
     const z = zone(),
       p = z.game.player,
       c = disc.getContext('2d'),
       R = size / 2,
       k = R / RANGE,
-      s = size / shown,
+      s = size / wide,
       put = (x, y) => [R + (x - p.x) * k, R + (y - p.z) * k];
     if (abs(p.x - tx) > RANGE * 0.9 || abs(p.z - tz) > RANGE * 0.9) under(p.x, p.z, k);
     c.setTransform(1, 0, 0, 1, 0, 0);
@@ -65,7 +65,8 @@ export function createAtlas({ t, world, zone, id, journey, free, go, onOpen, onC
     c.drawImage(tile, R - tile.width / 2 + (tx - p.x) * k, R - tile.height / 2 + (tz - p.z) * k);
     for (const o of STOPS) {
       const [x, y] = put(o.x, o.z);
-      if (o.zone === id() && hypot(x - R, y - R) < R && hypot(o.x - p.x, o.z - p.z) > 5) flower(c, x, y, 5.4 * s, unlit(o) ? INK.dark : INK.petal);
+      if (o.zone === id() && hypot(x - R, y - R) < R && hypot(o.x - p.x, o.z - p.z) > 5)
+        flower(c, x, y, 5.4 * s, unlit(o) ? INK.dark : INK.petal);
     }
     for (const m of z.marks?.() ?? []) {
       const [x, y] = put(m.x, m.z);
@@ -81,7 +82,7 @@ export function createAtlas({ t, world, zone, id, journey, free, go, onOpen, onC
     c.restore();
   }
   const measure = () => {
-    const want = round((disc.clientWidth || 0) * dpr());
+    const want = round(wide * dpr());
     if (!want || want === size) return;
     size = disc.width = disc.height = want;
     tx = 1e9;
@@ -114,7 +115,14 @@ export function createAtlas({ t, world, zone, id, journey, free, go, onOpen, onC
     for (const e of pane.querySelectorAll('[data-x]')) place(e, Number(e.dataset.x), Number(e.dataset.z));
   }
   const why = o => journey.why(o.id),
-    far = (o, p) => (o.sealed ? t('map.shut') : unlit(o) ? t('map.dark') : journey.here(o.id) ? t('map.here') : `${round(hypot(o.x - p.x, o.z - p.z))} m`);
+    far = (o, p) =>
+      o.sealed
+        ? t('map.shut')
+        : unlit(o)
+          ? t('map.dark')
+          : journey.here(o.id)
+            ? t('map.here')
+            : `${round(hypot(o.x - p.x, o.z - p.z))} m`;
   function choose(k, quiet) {
     if (k && k === pick && !quiet) return leave();
     pick = k;
@@ -218,6 +226,8 @@ export function createAtlas({ t, world, zone, id, journey, free, go, onOpen, onC
     all[max(0, min(all.length - 1, i + step))].focus();
   });
   addEventListener('resize', measure);
+  // 寬度變了瀏覽器會來說，不必每次畫都去問（問了它就得當場重新排版）
+  new ResizeObserver(() => (wide = disc.clientWidth)).observe(disc);
   // 圖的大小變了就重畫：轉手機、字變多把圖擠小
   const sizes = new ResizeObserver(() => box.open && plan());
   mini.onclick = () => show();
@@ -250,7 +260,7 @@ export function createAtlas({ t, world, zone, id, journey, free, go, onOpen, onC
       if (!on || (wait += dt) < RATE) return;
       wait = 0;
       measure();
-      if (size && disc.clientWidth) draw(disc.clientWidth);
+      if (size && wide) draw();
     },
   };
 }

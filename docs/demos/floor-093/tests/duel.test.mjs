@@ -376,7 +376,7 @@ test('從正面一直砍會被架開；破綻中不會', () => {
   assert.equal(n, 0);
 });
 /* ---------- 花影 ---------- */
-const { SHADE, SPOTS, MIMIC } = await import('../road/shade.mjs');
+const { SHADE, SPOTS } = await import('../road/shade.mjs');
 // 走到第 i 具花影面前，等它開始模仿
 function meet(i, skill, seed = 5) {
   const g = newWalk(seeded(seed)),
@@ -583,7 +583,7 @@ test('標了彈反的招都彈得到，沒標的都彈不到', () => {
 test('位移招真的會移動；位移結束到出手至少還有 0.4 秒（落點招例外，起跳就鎖定）', () => {
   MOVES.forEach((m, k) => {
     if (!m.shift && !m.dash) return;
-    const { g, e, p } = cast(k),
+    const { g, e } = cast(k),
       at = { x: e.x, z: e.z };
     let far = 0;
     for (let j = 0; j < 200 && ['tele', 'strike'].includes(e.state); j++) {

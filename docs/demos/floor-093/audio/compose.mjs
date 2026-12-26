@@ -453,7 +453,7 @@ const carol = track({
     ['peak', 'timp', only({ 43: 'A2:1 A2:1 A2:1', 44: 'D2:3' }), 0.6],
   ],
 });
-export const SEASON = { carol };
+const SEASON = { carol };
 
 export const SCORES = {
   city,

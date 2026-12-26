@@ -6,7 +6,7 @@ import { at, merge, kit, halos, masonry, tiled } from '../core/build.mjs';
 import { sin, cos, PI, hypot, atan2 } from '../core/math.mjs';
 import { stones } from '../core/stone.mjs';
 
-export const HALL = { x: -30, z: 243, r: 9.5, len: 30, wide: 8 };
+const HALL = { x: -30, z: 243, r: 9.5, len: 30, wide: 8 };
 // 蓋房子時要讓開的範圍：[x, z, 半徑]
 export const HALL_KEEP = [
   [-30, 243, 13],

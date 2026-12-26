@@ -6,12 +6,13 @@ import * as ART from './arts.mjs';
 import { CFG } from './config.mjs';
 import { stepPlayer } from './player.mjs';
 import { watchTurn } from '../../core/oath.mjs';
-import { stepBoss, stand, stepRings } from './captain.mjs';
+import { stepBoss, stand } from './captain.mjs';
+import { stepRings } from './rings.mjs';
 import { stepWild } from './finale.mjs';
 import { TOOLS } from './tools.mjs';
 import { crew, stepDuel, stepGhosts, party } from './crew.mjs';
 import { stepAlly } from './mates.mjs';
-import { end, fall } from './harm.mjs';
+import { end, fall } from './fallen.mjs';
 import { stepAir, stepHero, stepSpent, stepWave } from './last-arts.mjs';
 export { chainOf } from './config.mjs';
 export { nameOf, aloft, airOf } from './arts.mjs';
@@ -23,7 +24,7 @@ export { dist, PILLARS, asleep, pivot, alone, rootAt, along, onPath, tempo } fro
 export { canSwitch, skillDone, press, release, steer, aidOf, rescueOf, saving } from './player.mjs';
 export { parryWindow, raised, inside } from './strikes.mjs';
 export { strength, nextBar } from './harm.mjs';
-export { ringLive } from './captain.mjs';
+export { ringLive } from './rings.mjs';
 export { floating } from './airborne.mjs';
 export { aheadArt, dueArt, heroes, hitsOf, lengthOf } from './last-arts.mjs';
 
@@ -126,7 +127,12 @@ export function step(g, dt) {
         if (g.over) break;
       }
   }
-  if (g.over) g.boss.t += dt;
+  if (g.over) {
+    g.boss.t += dt;
+    // 倒在半空中的人要落回地上
+    g.boss.air = max(0, (g.boss.air ?? 0) - 9 * dt);
+    stepAir(g, dt);
+  }
 }
 
 /* ---------- 一場的統計 ---------- */

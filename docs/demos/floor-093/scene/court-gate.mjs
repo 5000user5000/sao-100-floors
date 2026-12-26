@@ -6,7 +6,7 @@
 // 沒有魔法：門與劍的光是細根線與晶體裡存的極光；花圈由細根線吊著，線太細看不見。
 // 櫻並木道的路底（avenue/avenue.mjs）與眠櫻庭的南緣（boss/court-scene.mjs，inside）用同一道門。座標以庭門為原點：+z 是玩家看它的那一邊。
 import * as THREE from 'three';
-import { sin, cos, PI, min, max, hypot, mix, smooth, clamp } from '../core/math.mjs';
+import { sin, cos, PI, min, max, hypot, mix, smooth } from '../core/math.mjs';
 import { V, at, merge, limb, flower, bloomMaterial, shadeBlooms } from '../core/build.mjs';
 import { N2, uN2 } from '../core/noise.mjs';
 
@@ -327,7 +327,7 @@ export function buildGate({ z0, env, rnd, uT, uDim, bark, black, card, low = fal
     const q = g.attributes.uv;
     for (let i = 0; i < q.count; i++) q.setXY(i, q.getX(i) * 7, q.getY(i) * 1.5);
   }
-  if (!inside) put(merge(roots), wood, 'root-wall');
+  if (!inside) put(merge(roots), wood, 'root-wall').userData.far = [0.3, 50];
 
   /* ---------- 花：樹冠、樹根上的、浮著的一圈。都是結了霜的藍白 ---------- */
   let crown = null;

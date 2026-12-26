@@ -3,7 +3,7 @@ import { statsOf, awake, held, lunge, lunged } from './crew.mjs';
 import { note, toward, bounds, say, push, dist, go, rootAt, wrap } from './base.mjs';
 import { CFG, FINALE } from './config.mjs';
 import { keeps } from '../../core/oath.mjs';
-import { ringLive } from './captain.mjs';
+import { ringLive } from './rings.mjs';
 import { say2 } from './finale.mjs';
 import { swing } from './harm.mjs';
 import { TOOLS } from './tools.mjs';

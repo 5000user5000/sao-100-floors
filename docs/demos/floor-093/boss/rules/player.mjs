@@ -5,7 +5,8 @@ import { awake, tanker, partner, held, canUse, crew, startUse, stepBrew, stepUse
 import { CFG } from './config.mjs';
 import { say, set, dist, toward, bounds, go, push, pivot, wrap } from './base.mjs';
 import { keeps } from '../../core/oath.mjs';
-import { opened, ringLive } from './captain.mjs';
+import { opened } from './choose.mjs';
+import { ringLive } from './rings.mjs';
 import { swing, sweep, NORMAL } from './harm.mjs';
 import { aidOf, needs, rescueOf, runFor, saving, stepSeek } from './seek.mjs';
 import { mark, moved } from '../../core/seek.mjs';

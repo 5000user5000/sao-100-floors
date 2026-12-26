@@ -3,9 +3,10 @@ import * as ART from './arts.mjs';
 import { CFG, SAFE, SHADE } from './config.mjs';
 import { say, dist, toward, target, wrap, rad, tempo, alone, boost, shove, note, bounds, set } from './base.mjs';
 import { party, awake, statsOf, haunted, haunt } from './crew.mjs';
-import { read, burst } from './captain.mjs';
+import { read } from './choose.mjs';
+import { burst } from './rings.mjs';
 import { burden } from '../../core/oath.mjs';
-import { fall, bind } from './harm.mjs';
+import { fall, bind } from './fallen.mjs';
 import { FIXED } from './player.mjs';
 
 const { sin, cos, PI, abs, min, max } = Math;

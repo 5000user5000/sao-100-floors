@@ -26,7 +26,7 @@ const {
   } = await import('../scene/mountain-map.mjs'),
   { CFG } = await import('../rules/config.mjs'),
   D = await import('../road/duel.mjs'),
-  { createWild, KINDS, LEAD, MOVES, awake } = await import('../field/wild.mjs'),
+  { createWild, KINDS, LEAD, MOVES } = await import('../field/wild.mjs'),
   { createGolem, GOLEM, G_MOVES } = await import('../field/golem.mjs');
 D.setup(CFG);
 const seeded = s => () => (s = (s * 16807) % 2147483647) / 2147483647,

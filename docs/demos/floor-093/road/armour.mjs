@@ -8,6 +8,7 @@ import { beatOf, strikeLines, turnOf } from './armour-strike.mjs';
 import { enliven } from '../core/motion.mjs';
 import { rebound } from '../core/rebound.mjs';
 import { twin } from '../core/twin.mjs';
+import { coarse } from '../core/coarse.mjs';
 import { clamp, smooth } from '../core/math.mjs';
 const { sin, cos, min, max, PI } = Math;
 
@@ -36,6 +37,13 @@ export function buildArmour({ kind, v = 0, i = -1, env, first = false, low = fal
     part?.traverse(o => {
       if (o.material === look.body.material) o.material = solid;
     });
+  // 遠看用的：三、四萬面變六到八千。和近看的共用頂點，一起釋放
+  const distant = new THREE.SkinnedMesh(coarse(look.body.geometry, 0.06), look.body.material);
+  distant.name = look.body.name + '.far';
+  distant.bind(look.body.skeleton, look.body.bindMatrix);
+  distant.boundingSphere = look.body.boundingSphere;
+  distant.visible = false;
+  f.root.add(distant);
   f.root.scale.setScalar(look.scale);
   // 兵器尖端在握把往上多遠：弧光照它實際走的路畫
   const long = new THREE.Box3();
@@ -56,6 +64,12 @@ export function buildArmour({ kind, v = 0, i = -1, env, first = false, low = fal
     shield,
     look,
     meshes: [look.body],
+    // 離玩家幾公尺。來回走在交界上不會一直換
+    lod(d) {
+      const away = d > (distant.visible ? 25 : 28);
+      distant.visible = away;
+      look.body.visible = !away;
+    },
     update(dt, o) {
       f.update(dt, o);
       t += dt;

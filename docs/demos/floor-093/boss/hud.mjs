@@ -178,7 +178,7 @@ export function createHud(o) {
       }
     }
     rescue.update(g, on);
-    if (!['root', 'crack'].includes(g.boss.state)) $('#mark').hidden = true; // 原本那一塊只留給她的主根與裂口
+    if (!mark.hidden && !['root', 'crack'].includes(g.boss.state)) mark.hidden = true; // 原本那一塊只留給她的主根與裂口
   }
   $('#lead')?.remove();
   $('#hud').insertAdjacentHTML(

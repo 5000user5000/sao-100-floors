@@ -214,7 +214,10 @@ export function createCutRoot({ root, cap, game, strikes, flash }) {
       old[i].copy(q);
     });
     for (let n = 0; n < 6; n++) {
-      for (const [a, b, d] of links) {
+      for (let k = 0; k < links.length; k++) {
+        const a = links[k][0],
+          b = links[k][1],
+          d = links[k][2];
         p.subVectors(cloth[b], cloth[a]);
         const l = p.length() || 1e-6,
           e = ((l - d) / l) * 0.5;
@@ -224,7 +227,7 @@ export function createCutRoot({ root, cap, game, strikes, flash }) {
       // 上緣還卡在裂縫裡
       if (held)
         for (let x = 0; x < X; x++) cloth[x].lerp(p.copy(slot).addScaledVector(q.set(1, 0, 0), (x / (X - 1) - 0.5) * 0.07), 0.8);
-      for (const [i, c] of cloth.entries()) c.y = max(c.y, S.ground + 0.012 + 0.006 * ((i * 7) % 5) * 0.4);
+      for (let i = 0; i < cloth.length; i++) cloth[i].y = max(cloth[i].y, S.ground + 0.012 + 0.006 * ((i * 7) % 5) * 0.4);
     }
     const a = sheet.attributes.position;
     cloth.forEach((c, i) => a.setXYZ(i, c.x, c.y, c.z));
