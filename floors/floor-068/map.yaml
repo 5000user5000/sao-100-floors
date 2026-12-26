@@ -1,143 +1,117 @@
 floor: 68
-map_version: "0.4"
+map_version: "0.6"
 name_zh: "鐸瓦倫・鐘聲相應之地"
 name_en: "Dolvarren · Where Bells Answer"
 ai_assisted: true
 ai_role: "協助整理立體動線、交互條件與試玩版座標"
 human_curator: "@5000user5000"
+human_reviewed: true
 
-# 地圖節點保留樓層設計高差。試玩場景縮短路程，座標取自 routes.js。
+# 座標與旗標取自 docs/demos/floor-068/level/ 和 progress.js，由 map.test.mjs 核對。
 coordinates:
   unit: m
-  origin: 彩窗廣場，藍窗中心以北兩公尺
+  origin: 彩窗廣場的藍色玻璃窗附近
   axes: [東, 上, 南]
   prototype: "../../docs/demos/floor-068/"
   initial_flags: "./environment.yaml#world_flags"
 
+# 每一區有一個可步行到達的代表點。site 是程式裡的地點代號。
 locations:
-  hearth:
-    name: 餘燼聚落
-    height_m: 4
-    prototype_xyz: [0, 1, 18]
-    landmark: 穿過石拱，西邊是烤餅爐，東邊是拓碑桌。
-  square:
-    name: 彩窗廣場
-    height_m: 0
-    prototype_xyz: [0, 0, 2]
-    landmark: 拂去窗灰能俯視長椅。橋頭東西兩組絞盤分別連向上行和下行的階梯。
-  court:
-    name: 育幼庭
-    height_m: 8
-    prototype_xyz: [24, 4, 4]
-    landmark: 過斜橋後在斷拱下轉向北方。
-  tower:
-    name: 白塔
-    height_m: 22
-    prototype_xyz: [15, 8, -14]
-    landmark: 迎風的高鐘懸在石拱前，垂梯絞盤在西側。
-  well:
-    name: 舊井街
-    height_m: -26
-    prototype_xyz: [-24, -4, 4]
-    landmark: 井旁的石碑記著洛恩的生平。北邊通往名冊庫，南邊岔路向東可到井下聖堂，繼續往南則到糧院。
-  yard:
-    name: 井南糧院
-    prototype_xyz: [-24, -4, 16]
-    landmark: 撒落的穀屑與爪印越過門檻上的銅線。北側開口可隨時撤回井邊。
-  nave:
-    name: 井下聖堂
-    prototype_xyz: [0, -10, 3.5]
-    landmark: 長椅間可仰望廣場的藍窗，鉛條旁的裂痕在上下兩面都看得見。
-  archive:
-    name: 名冊庫
-    height_m: -39
-    prototype_xyz: [-17, -8, -14]
-    landmark: 銅軸橫插在舊門上。向東是運石井，向北循成排石碑下行。
-  vault:
-    name: 千名墓廊
-    height_m: -52
-    prototype_xyz: [-23.5, -12, -33]
-    landmark: 長眠之鐘的鐘架缺了一支銷軸。
-  bridge:
-    name: 年祭橋
-    height_m: 0
-    prototype_xyz: [0, 0, -12]
-    landmark: 第一聲鐘只退一側鎖銷，第二聲鐘帶動配重，橋面落座才能走上去。
-  hall:
-    name: 中央聖堂前廳
-    height_m: 0
-    prototype_xyz: [0, 0, -24]
-    landmark: 正對玫瑰窗的白線是試玩終點。
+  hearth: {name: 餘燼聚落, site: fireHearth, xyz: [0, 6.3, 46.5], landmark: 迴廊廢墟圍著爐火。北緣可俯瞰全城，東側迴廊的第二道拱門下藏著鐘繩井。}
+  square: {name: 彩窗廣場, site: winchEast, xyz: [7.4, 0, -22], landmark: 藍色玻璃地窗與跪著的人群。橋頭東西各有一座絞盤。}
+  foundling: {name: 育幼庭, site: notches, xyz: [52.2, 5, -9.4], landmark: 枯樹下有一架自己會晃的鞦韆，門框上刻著孩子的身高。}
+  ridge: {name: 屋脊街, site: watch, xyz: [65, 15, -23.6], landmark: 灰埋到屋簷，路就在屋頂上。摔進下方巷子可爬鐵梯回來。}
+  tower: {name: 白塔, site: bellBirth, xyz: [46, 42, -32.5], landmark: 螺旋梯通往塔頂的初誕之鐘。擊敗鐘樓石像後，配重平台會從東側拱門外的地面升起。}
+  lanes: {name: 舊井街, site: well, xyz: [-50.8, -6, 4.5], landmark: 窄巷往下收到一口老井。井旁的石碑記著洛恩。}
+  yard: {name: 井南糧院, site: yard, xyz: [-60, -8, 44], landmark: 灰面會隆起一道線。糧倉二樓有一扇通回聚落的鐵門。}
+  conduit: {name: 老井暗渠, landmark: 沿井梯爬下的積水暗道，向東通往聖堂。}
+  chapel: {name: 井下聖堂, site: altar, xyz: [0, -17.4, -19.8], landmark: 就在廣場正下方。積水照得見天花板。}
+  registry: {name: 名冊庫, site: roster, xyz: [-53.6, -25.6, -9], landmark: 名冊攤在台上，升降籠從這一側閂著。}
+  names: {name: 千名墓廊, site: bellRest, xyz: [8.6, -40, 42.6], landmark: 沿著漆黑的墓廊走到盡頭，長眠之鐘懸在西側。擊敗掘墓人後，鐘繩吊台會在東側拱門下現身。}
+  edge: {name: 外緣天閘, site: edge, xyz: [58.4, -46, 23], landmark: 骨牆後的隱藏區。外牆裂了一道縫。}
+  bridge: {name: 年祭橋, site: gapSouth, xyz: [0, 0, -46.6], landmark: 兩側各六尊守衛像。中段的橋面由雙鐘放下。}
+  court: {name: 聖堂前庭, site: fireCourt, xyz: [0, 0, -97.4], landmark: 正門從裡面閂著，東邊的宿館亮著燈。}
+  wardens: {name: 守鐘人宿館, site: feast, xyz: [57, 0, -107.8], landmark: 明亮的長桌擺滿菜，沒有人坐。樓上有守鐘長的書房。}
+  leads: {name: 飛扶壁, site: terrace, xyz: [35.2, 13.2, -118.9], landmark: 從宿館露臺走上聖堂外牆，經兩道鐵梯進機室。}
+  works: {name: 大鐘機室, site: escapement, xyz: [0.4, 31.2, -116.5], landmark: 擒縱輪每隔一陣子抖一下。軸承上有一個空孔。}
+  crown: {name: 鐘樓頂, site: crown, xyz: [0, 50.4, -129.4], landmark: 油桶吊籃由此升上時針。}
+  hand: {name: 時針, site: cableTop, xyz: [3.6, 90.1, -53.2], landmark: 走在指針上俯瞰全城。南端有油桶纜車。}
+  moon: {name: 月背, site: lamplighter, xyz: [0, 70, -160.4], landmark: 點燈人在這裡加油。}
+  watch: {name: 中央聖堂前廳, site: line, xyz: [0, 0, -135.5], landmark: 前廳盡頭的拱門垂著灰幕，左側刻著值更規。}
+  rest: {name: 安息廳, site: boss, xyz: [0, 0, -170], landmark: 墓架沿銅軌排在兩側。往上的門在名冊右側。}
 
-# 相鄰節點均可原路折返。兩條捷徑的啟動條件獨立於鐘聲。
 routes:
   arrival: [hearth, square]
-  upper: [square, court, tower]
-  lower: [square, well, archive, vault]
-  optional_detour: [well, nave]
-  optional_encounter: [well, yard]
-  crossing:
-    path: [square, bridge, hall]
-    requires_all: [f068_birth_rung, f068_rest_rung]
-    passable_when: 橋面落座
+  upper: [square, foundling, ridge, tower]
+  lower: [square, lanes, conduit, chapel, registry, names]
+  optional_yard: [lanes, yard]
+  crossing: {path: [square, bridge, court, wardens, leads, works, watch, rest], requires_all: [f068_bell_birth, f068_bell_rest]}
+  optional_moon: [works, crown, hand, moon]
+  hidden: {path: [names, edge], requires_all: [f068_door_falseWall]}
+
+# 都從遠端打開，之後兩邊都能走。
 shortcuts:
-  - path: [tower, square]
-    unlock_at: tower
-    flag: f068_ladder_down
-    action: 放下垂梯
-  - path: [archive, square]
-    unlock_at: archive
-    flag: f068_lift_ready
-    action: 接合配重
+  - {name: 配重平台, path: [tower, square], reveal: f068_golem, flag: f068_bell_birth, then: [f068_door_towerFoot, f068_door_whiteGate]}
+  - {name: 升降籠, path: [registry, square], flag: f068_lift_ready}
+  - {name: 鐘繩吊台, path: [names, hearth], reveal: f068_digger, flag: f068_bell_rest}
+  - {name: 糧倉鐵門, path: [yard, hearth], flag: f068_door_granaryGate}
+  - {name: 育幼庭的門, path: [foundling, ridge], flag: f068_door_foundling}
+  - {name: 聖堂正門, path: [watch, court], flag: f068_door_front}
+  - {name: 油桶纜車, path: [hand, hearth], flag: f068_cable}
+
+# 休息與重生點。沒有旗標的一開始就燃著。
+fires:
+  - {at: hearth, site: fireHearth, xyz: [0, 6.3, 46.5]}
+  - {at: tower, site: fireTower, xyz: [40.8, 0, -34.8], flag: f068_fire_tower}
+  - {at: chapel, site: fireChapel, xyz: [6.4, -18, 17.6], flag: f068_fire_chapel}
+  - {at: court, site: fireCourt, xyz: [0, 0, -97.4], flag: f068_fire_court}
+  - {at: works, site: fireWorks, xyz: [4.6, 31.2, -126.6], flag: f068_fire_works}
+  - {at: moon, site: fireMoon, xyz: [-3.4, 70, -160.6], flag: f068_fire_moon}
+  - {at: watch, site: fireWatch, xyz: [0, 0, -119.4], flag: f068_fire_watch}
 
 interactions:
-  - at: tower
-    action: 扳開結冰的舊扣
-    set: {f068_birth_free: true}
-  - at: tower
-    action: 敲響初誕之鐘，退出東銷
-    requires: {f068_birth_free: true}
-    set: {f068_birth_rung: true}
-  - at: archive
-    action: 抽出舊門上的缺角銷軸
-    requires: {f068_pin: 門栓}
-    set: {f068_pin: 已取出}
-  - at: vault
-    action: 將銷軸裝回鐘架
-    requires: {f068_pin: 已取出}
-    set: {f068_pin: 已裝回}
-  - at: vault
-    action: 敲響長眠之鐘，退出西銷
-    requires: {f068_pin: 已裝回}
-    set: {f068_rest_rung: true}
-repeat_bell: 僅播放鐘聲與鐘體擺動。兩側鎖銷與橋面位置依已敲響的鐘決定。
+  - {at: square, action: 向達根收下喚名鈴, set: [f068_met_dagan, f068_handbell]}
+  - {at: lanes, action: 取下井邊的提燈, set: [f068_lamp]}
+  - {at: tower, site: bellBirth, xyz: [46, 42, -32.5], action: 敲響初誕之鐘, set: [f068_bell_birth]}
+  - {at: registry, site: liftLever, xyz: [-23.2, -26, -18.5], action: 推開升降籠的閂, set: [f068_lift_ready]}
+  - {at: names, site: bellRest, xyz: [8.6, -40, 42.6], action: 敲響長眠之鐘, set: [f068_bell_rest]}
+  - {at: wardens, site: diary, xyz: [59.6, 6.6, -124.6], action: 讀守鐘長日誌並收下銷軸, set: [f068_diary, f068_pin]}
+  - {at: works, site: escapement, xyz: [0.4, 31.2, -116.5], action: 把銷軸裝回大鐘, requires: [f068_pin], set: [f068_pin_back]}
+  - {at: watch, site: line, xyz: [0, 0, -135.5], action: 穿過灰幕, requires: [f068_bell_birth, f068_bell_rest]}
 
-side_quest:
-  title: 爐邊的倒字
-  paper_sources:
-    - {at: hearth, npc: mira, prototype_xyz: [-2.65, 1, 21.8]}
-    - {at: hearth, npc: oren, prototype_xyz: [2.65, 1, 21.8]}
-  accept: {set: {f068_paper: true}}
-  copy:
-    at: well
-    material: 有拓紙用拓紙，沒有則用包餅紙。
-    set: {f068_rubbing: true}
-  deliver:
-    at: hearth
-    npc: mira
-    requires: {f068_rubbing: true}
-    set: {f068_lorn: true}
+side_quests:
+  - title: 爐邊的倒字
+    steps:
+      - {at: hearth, npc: mira, action: 收下拓紙, set: [f068_paper]}
+      - {at: lanes, site: stele, xyz: [-50.1, -6, 6.3], action: 拓下洛恩的碑文, set: [f068_rubbing]}
+      - {at: hearth, npc: mira, action: 交出拓片，熱餅上限加一, requires: [f068_rubbing], set: [f068_lorn]}
+  - title: 不能寫「約」
+    steps:
+      - {at: registry, site: roster, xyz: [-53.6, -25.6, -9], action: 讀四一七那一行, set: [f068_registry]}
+      - {at: foundling, site: notches, xyz: [52.2, 5, -9.4], action: 讀門框刻痕, set: [f068_heights]}
+      - {at: foundling, site: bed417, xyz: [61.1, 5, -13.7], action: 看枕頭底下的畫, set: [f068_told]}
+      - {at: moon, npc: lighter, action: 還他四個音，再告訴他四一七的事, requires: [f068_registry, f068_heights, f068_told], set: [f068_met_lighter, f068_promise]}
+  - title: 赤腳的石匠
+    steps:
+      - {at: yard, site: sack, xyz: [-39.6, 1.4, 44.4], action: 在空糧袋底下找到小木鞋, set: [f068_food]}
+      - {at: square, action: 把鞋放到跪在最前排的人面前, requires: [f068_food], set: [f068_shoes]}
 
-encounter:
-  at: yard
-  enemy: 灰燼獵犬
-  sill_xyz: [-24, -4, 11]
-  first_clear: {set: {f068_hound_cleared: true}}
-  replay: 首次擊退後，在石檻旁互動才重新出現。
-  on_defeat: 退回井旁，保留雙鐘、捷徑、拓片與首次擊退紀錄。
+endings:
+  - {name: 無人應聲, action: 揮劍, set: [f068_mourner_defeated]}
+  - {name: 交班, action: 替四一七應聲, requires: [f068_heights, f068_registry], set: [f068_mourner_defeated, f068_relieved]}
+  - {name: 天亮之前, action: 搖鈴讓提歐應聲, requires: [f068_handbell, f068_promise], set: [f068_mourner_defeated, f068_relieved, f068_morning]}
 
-# 沿途可選讀，與通行條件獨立。升降井由下往上以相反順序呈現。
+# 其他可讀的字與景物，與通行條件無關。
 inscriptions:
-  - {at: well, prototype_xyz: [-25.8, -4, 5.65], subject: 石匠洛恩的生平}
-  - {at: vault, prototype_xyz: [-21.15, -9.45, -21], subject: 伊芙}
-  - {at: vault, prototype_xyz: [-25.92, -11.27, -26], subject: "417"}
+  - {at: hearth, site: gate, subject: 轉移門的告示}
+  - {at: square, site: winchWest, subject: 朝著對岸的鎖銷}
+  - {at: square, site: winchEast, subject: 天明敕}
+  - {at: foundling, site: swing, subject: 自己會晃的鞦韆}
+  - {at: ridge, site: watch, subject: 望遠筒}
+  - {at: chapel, site: altar, subject: 鐸瓦倫的祈禱文}
+  - {at: names, site: falseWall, subject: 骨縫裡的風}
+  - {at: edge, site: edge, subject: 天閘的裂縫, set: [f068_edge]}
+  - {at: wardens, site: bigWindow, subject: 畫著開倉那天的彩窗}
+  - {at: leads, site: terrace, subject: 看得見廣場的露臺}
+  - {at: watch, site: rules, subject: 值更規}
+  - {at: rest, site: lastRoster, subject: 名冊末頁}

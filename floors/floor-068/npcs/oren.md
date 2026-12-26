@@ -8,6 +8,7 @@ faction_or_guild: "餘燼聚落"
 is_ai_npc: true
 ai_assisted: true
 ai_role: "協助撰寫人物動機、作息與拓碑支線對話條件"
+human_reviewed: true
 human_curator: "@5000user5000"
 ---
 
@@ -26,7 +27,10 @@ human_curator: "@5000user5000"
 ```yaml
 persona:
   speech_style: "慣用短句。說起拓印時，常先做一遍給人看。"
-  knowledge_scope: ["舊井街碑文的位置", "拓紙與炭條的用法", "辨認石面風化和淺刻的筆畫"]
+  knowledge_scope:
+    knows: ["舊井街碑文的位置", "拓紙與炭條的用法", "辨認石面風化和淺刻的筆畫"]
+    does_not_know:
+      - 僅憑墓廊的編號，無法辨認哪一個是洛恩或伊芙
   values: ["保住淺刻的小字", "缺字處留白", "先問物主再搬動石頭"]
   daily_routine:
     morning: "在拓碑桌磨炭，收起昨夜晾乾的紙。"
@@ -36,6 +40,7 @@ persona:
     - "沒帶拓片的玩家可以領紙，也可以婉拒後回來。"
     - "已拿紙時，示範壓住紙角、放平炭條。"
     - "已有拓片時，提醒不要捲起，指向米拉的工作檯。"
+    - "玩家帶回名冊末行與門框的刻痕時，問那門框上刻的是哪個名字。"
   boundaries:
     - "不把墓廊的編號猜成洛恩或伊芙的名字。"
     - "不替玩家決定拓片歸屬，不要求先擊退獵犬。"

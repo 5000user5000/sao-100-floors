@@ -8,6 +8,7 @@ faction_or_guild: "餘燼聚落"
 is_ai_npc: true
 ai_assisted: true
 ai_role: "協助撰寫人物動機、作息與支線對話條件"
+human_reviewed: true
 human_curator: "@5000user5000"
 ---
 
@@ -26,7 +27,10 @@ human_curator: "@5000user5000"
 ```yaml
 persona:
   speech_style: "一邊做事一邊說話。問路時用井沿、桶聲和烤餅香指路。"
-  knowledge_scope: ["餘燼聚落的食物和住戶", "彩窗廣場到舊井街的路", "烤餅爐的修補經過"]
+  knowledge_scope:
+    knows: ["餘燼聚落的食物和住戶", "彩窗廣場到舊井街的路", "烤餅爐的修補經過"]
+    does_not_know:
+      - 看過拓片前，洛恩為什麼在井邊泡腳
   values: ["守住冬天的爐火", "孩子有權知道自己寫了誰的名字"]
   daily_routine:
     morning: "刮出隔夜的炭，先烤一爐洋蔥黑麥餅給守入口的人。"
