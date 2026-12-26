@@ -4089,9 +4089,11 @@ export class Floor015WorldEngine {
         const q = this.state.quests.quench_seal;
         if (q.status === 'available') q.status = 'active';
         q.sunkenIron = Math.min(3, (q.sunkenIron || 0) + 1);
+        const nextHintZh = q.sunkenIron >= 3 ? (q.rubbed ? ' — 可回報西岸鐵匠克勞斯！' : ' — 下一步：最低潮前往沉鐵淬火室拓印石碑！') : '';
+        const nextHintEn = q.sunkenIron >= 3 ? (q.rubbed ? ' — report to Klaus in Brinehold!' : ' — next: rub the stele in the Submerged Quench-Vault at lowest tide!') : '';
         this.cb.onToast?.(say(
-          `⚒️ 退潮採得「潮蝕沉鐵」×1！（沉鐵淬火進度 ${q.sunkenIron}/3${q.sunkenIron >= 3 ? ' — 可回報西岸鐵匠克勞斯！' : ''}）`,
-          `⚒️ Recovered Tide-Worn Sunken Iron ×1! (Progress ${q.sunkenIron}/3${q.sunkenIron >= 3 ? ' — report to Klaus in Brinehold!' : ''})`
+          `⚒️ 退潮採得「潮蝕沉鐵」×1！（沉鐵淬火進度 ${q.sunkenIron}/3${nextHintZh}）`,
+          `⚒️ Recovered Tide-Worn Sunken Iron ×1! (Progress ${q.sunkenIron}/3${nextHintEn})`
         ), 'good');
       } else if (nd.kind === 'iron_ore') {
         this.state.materials.weathered_steel_ore = (this.state.materials.weathered_steel_ore || 0) + 1;
