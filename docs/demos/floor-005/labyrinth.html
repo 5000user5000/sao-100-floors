@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>第 5 層 菌母巢道迷宮與深巢競技場｜瀏覽器漫遊原型 v0.8｜SAO 100 Floors</title>
-<meta name="description" content="SAO 100 Floors 第 5 層獨立迷宮頁：迷宮入口層回程傳送陣、7×16 孢子霧五色地標迷宮、菌膜門、菌母・米塞莉亞 Boss 房與後方龕室。">
+<meta name="description" content="SAO 100 Floors 第 5 層獨立迷宮頁：迷宮入口層回程傳送陣、7×26 孢子霧五色地標迷宮、菌膜門、菌母・米塞莉亞 Boss 房與後方龕室。">
 <link rel="stylesheet" href="./teleport-fx.css?v=1">
 <script>
   (function () {
@@ -405,6 +405,27 @@
   #boss-hud .player-hp-text {
     flex: 0 0 auto; font-weight: 600; color: #5eead4; font-variant-numeric: tabular-nums;
   }
+  #maze-hp {
+    position: fixed; left: 14px; top: 296px; z-index: 24;
+    display: flex; align-items: center; gap: 7px;
+    width: min(230px, 52vw);
+    padding: 6px 9px; border-radius: 8px;
+    background: rgba(8, 24, 26, 0.72); border: 1px solid rgba(94, 234, 212, 0.30);
+    font-size: 11px; color: #bfeee2; letter-spacing: 0.04em;
+  }
+  #maze-hp[hidden] { display: none; }
+  #maze-hp .player-bar {
+    position: relative; flex: 1 1 auto; height: 8px; border-radius: 4px; overflow: hidden;
+    background: rgba(210, 226, 222, 0.16);
+    border: 1px solid rgba(94, 234, 212, 0.38);
+  }
+  #maze-hp .player-bar i {
+    display: block; height: 100%; width: 100%;
+    background: linear-gradient(90deg, #1fbfa8, #5eead4);
+    transition: width 0.2s ease, background 0.2s ease;
+  }
+  #maze-hp .player-bar i.low { background: linear-gradient(90deg, #e04422, #ff8c38); }
+  #maze-hp .maze-hp-text { flex: 0 0 auto; font-weight: 600; color: #5eead4; font-variant-numeric: tabular-nums; }
   #damage-flash, #spore-haze, #death-fade {
     position: fixed; inset: 0; pointer-events: none; opacity: 0;
   }
@@ -1215,6 +1236,7 @@
 <div id="damage-flash" aria-hidden="true"></div>
 <div id="death-fade" aria-hidden="true"></div>
 
+<div id="maze-hp" hidden role="status" aria-label="玩家 HP"><span>HP</span><span class="player-bar"><i id="maze-hp-bar"></i></span><span class="maze-hp-text" id="maze-hp-text">100</span></div>
 <div id="boss-hud" class="panel" hidden role="region" aria-label="Boss 遭遇狀態" aria-live="polite">
   <div class="boss-head">
     <span class="boss-name">菌母・米塞莉亞</span>

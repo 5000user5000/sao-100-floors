@@ -40,25 +40,25 @@ export const MAZE_SPEC = {
 
 export const MAZE_GRID_SPEC = {
   cols: 7,
-  rows: 16,
+  rows: 26,
   pitch: 7.5,
   wallT: 1.5,
   corrW: 6.0,
   originX: 477.5, // col 0 center (col 3 = 500.0)
-  originZ: -72.5, // row 0 center (row 15 = -185.0)
+  originZ: -72.5, // row 0 center (row 25 = -260.0)
   wallH: 6.2,
 };
 
 export const BOSS_ROOM_SPEC = {
   minX: 483,
   maxX: 517,
-  minZ: -227,
-  maxZ: -197,
-  doorZ: -195.0,
+  minZ: -302,
+  maxZ: -272,
+  doorZ: -270.0,
   alcoveMinX: 494,
   alcoveMaxX: 506,
-  alcoveMinZ: -235,
-  alcoveMaxZ: -227,
+  alcoveMinZ: -310,
+  alcoveMaxZ: -302,
 };
 
 // ─── Procedural Canvas Textures (zero external large image assets) ────────────

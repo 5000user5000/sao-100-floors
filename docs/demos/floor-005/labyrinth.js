@@ -1,5 +1,5 @@
 // SAO 100 Floors — Floor 005 Independent Labyrinth & Boss Room Prototype v0.6 (MIT)
-// 迷宮入口層（回程傳送陣）→ 7×16 五色地標菌母巢道 → 菌膜門 → 菌母・米塞莉亞 Boss 房 → 後方龕室與傳送光碑
+// 迷宮入口層（回程傳送陣）→ 7×26 五色地標菌母巢道 → 菌膜門 → 菌母・米塞莉亞 Boss 房 → 後方龕室與傳送光碑
 // Shared Clock (docs/shared/sky/sky-core.js) + Shared BGM (docs/shared/audio/bgm-player.js) via relative imports.
 
 import * as THREE from 'three';
@@ -86,20 +86,20 @@ const SPEC = {
       cls: 'maze',
       temp: 14.5,
       hum: 95,
-      vis: 15,
+      vis: 10,
       scent: '濃烈孢子霧與潮濕古石寒氣',
-      fogColor: 0x0f2529,
-      fogDensity: 0.066,
+      fogColor: 0x0a1e22,
+      fogDensity: 0.105,
     },
     mazeDeep: {
       name: '迷宮區・菌母巢道',
       cls: 'maze',
       temp: 14.2,
       hum: 96,
-      vis: 15,
+      vis: 10,
       scent: '濃烈孢子霧與微溫菌絲氣息',
-      fogColor: 0x0f2529,
-      fogDensity: 0.066,
+      fogColor: 0x0a1e22,
+      fogDensity: 0.105,
     },
     bossRoom: {
       name: '菌母之室・深巢競技場',
@@ -729,20 +729,20 @@ export async function startLabyrinth() {
 
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.28;
+  renderer.toneMappingExposure = 1.06;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(SPEC.zones.maze.fogColor);
   scene.fog = new THREE.FogExp2(SPEC.zones.maze.fogColor, SPEC.zones.maze.fogDensity);
-  setupRoomEnvironment(renderer, scene, 0.28);
+  setupRoomEnvironment(renderer, scene, 0.14);
   const pbr = createPbrTextureBank(renderer, 'floor-005:labyrinth');
   const matPatchAlphaTex = myceliumPatchAlphaTexture();
   const MOSS_OFFSETS = [[0.0, 0.0], [0.37, 0.19], [0.63, 0.41], [0.18, 0.73]];
 
   const computeFov = (aspect) => (aspect >= 1 ? 68 : clamp(68 + (1 - aspect) * 22, 68, 80));
-  const camera = new THREE.PerspectiveCamera(68, 1, 0.25, 6500);
+  const camera = new THREE.PerspectiveCamera(68, 1, 0.25, 420);
   camera.rotation.order = 'YXZ';
 
   let postFx = null;
@@ -773,11 +773,11 @@ export async function startLabyrinth() {
   syncViewport(true);
 
   // Underground cavern baseline lighting (matches overworld cavern baseline so maze & Boss look identical)
-  const hemiLight = new THREE.HemisphereLight(0x2a6a72, 0x16333a, 1.0);
+  const hemiLight = new THREE.HemisphereLight(0x2a6a72, 0x16333a, 0.38);
   scene.add(hemiLight);
 
   const DIR_LIGHT_OFFSET = { x: 45, y: 95, z: 45 };
-  const dirLight = new THREE.DirectionalLight(0x458b94, 0.40);
+  const dirLight = new THREE.DirectionalLight(0x458b94, 0.16);
   dirLight.position.set(500 + DIR_LIGHT_OFFSET.x, DIR_LIGHT_OFFSET.y, -60 + DIR_LIGHT_OFFSET.z);
   dirLight.target.position.set(500, 0, -60);
   dirLight.castShadow = true;
@@ -940,7 +940,7 @@ export async function startLabyrinth() {
     color: 0x6f8486,
     emissive: 0x355c5a,
     emissiveMap: ruinGroundTex,
-    emissiveIntensity: 0.42,
+    emissiveIntensity: 0.20,
     roughness: 0.78,
     metalness: 0.06,
   });
@@ -951,7 +951,7 @@ export async function startLabyrinth() {
     roughness: 0.94,
     color: 0x526b6e,
     emissive: 0x204042,
-    emissiveIntensity: 0.30,
+    emissiveIntensity: 0.14,
     syncEmissiveMap: true,
   });
   const mazeFloor = new THREE.Mesh(
@@ -1180,8 +1180,8 @@ export async function startLabyrinth() {
   scene.add(returnTeleportCircle.group);
 
   // Dense floating spore motes across the Maze entry chamber, labyrinth corridors & Boss Room
-  const mazeSporeCount = 540;
-  const mazeSporeBossStart = 430;
+  const mazeSporeCount = 700;
+  const mazeSporeBossStart = 580;
   const mazeSporeGeo = new THREE.BufferGeometry();
   const mazeSporePos = new Float32Array(mazeSporeCount * 3);
   const mazeSporePhase = new Float32Array(mazeSporeCount);
@@ -1193,7 +1193,7 @@ export async function startLabyrinth() {
     } else if (i < mazeSporeBossStart) {
       mazeSporePos[i * 3] = 474.5 + rand() * 51.0;
       mazeSporePos[i * 3 + 1] = 0.35 + rand() * 5.2;
-      mazeSporePos[i * 3 + 2] = -70.0 - rand() * 124.0;
+      mazeSporePos[i * 3 + 2] = -70.0 - rand() * 198.0;
     } else {
       mazeSporePos[i * 3] = SPEC.bossRoom.minX + 1.0 + rand() * (SPEC.bossRoom.maxX - SPEC.bossRoom.minX - 2.0);
       mazeSporePos[i * 3 + 1] = 0.45 + rand() * 9.5;
@@ -1211,7 +1211,7 @@ export async function startLabyrinth() {
   myceliaWallTex.needsUpdate = true;
   const frontierTex = bossFrontierRibbonTexture();
 
-  // ─── 3d. Handcrafted Maze Body (x 470..530, z -70..-190), Landmarks & Exploration ──
+  // ─── 3d. Maze Body (x 470..530, z -70..-265), Landmarks & Exploration ──
   const mazeBodyGroup = new THREE.Group();
   scene.add(mazeBodyGroup);
 
@@ -1223,7 +1223,7 @@ export async function startLabyrinth() {
     map: ruinWallMat.map,
     emissive: 0x16282b,
     emissiveMap: ruinWallMat.map,
-    emissiveIntensity: 0.30,
+    emissiveIntensity: 0.10,
     roughness: 0.90,
     metalness: 0.05,
   });
@@ -1234,7 +1234,7 @@ export async function startLabyrinth() {
     roughness: 0.95,
     color: 0x8e9fa3,
     emissive: 0x162c30,
-    emissiveIntensity: 0.28,
+    emissiveIntensity: 0.10,
     syncEmissiveMap: true,
   });
   const mazeMyceliaWallMat = new THREE.MeshStandardMaterial({
@@ -1257,36 +1257,191 @@ export async function startLabyrinth() {
     syncEmissiveMap: false, // Preserves glowing Canvas mycelium veins over PBR moss
   });
 
-  // Handcrafted 7×16 spanning-tree labyrinth: 1 unique main path (32 cells) + 11 junctions + 11 dead ends
+  // Seeded spanning-tree labyrinth 7×26 (gen seed 22037, see hidden gen-maze-v11): 1 unique main path (74 cells / 547.5m) + 27 junctions + 29 dead ends
   const MAZE_EDGES = [
-    // Main path (32 cells, 31 edges):
-    // Cyan:   (3,0) -> (3,1) -> (1,1) -> (1,3)
-    [3, 0, 3, 1], [3, 1, 2, 1], [2, 1, 1, 1], [1, 1, 1, 2], [1, 2, 1, 3],
-    // Blue:   (1,3) -> (4,3) -> (4,6)
-    [1, 3, 2, 3], [2, 3, 3, 3], [3, 3, 4, 3], [4, 3, 4, 4], [4, 4, 4, 5], [4, 5, 4, 6],
-    // Violet: (4,6) -> (1,6) -> (1,9)
-    [4, 6, 3, 6], [3, 6, 2, 6], [2, 6, 1, 6], [1, 6, 1, 7], [1, 7, 1, 8], [1, 8, 1, 9],
-    // Rose:   (1,9) -> (5,9) -> (5,12)
-    [1, 9, 2, 9], [2, 9, 3, 9], [3, 9, 4, 9], [4, 9, 5, 9], [5, 9, 5, 10], [5, 10, 5, 11], [5, 11, 5, 12],
-    // Amber:  (5,12) -> (2,12) -> (2,14) -> (3,14) -> (3,15)
-    [5, 12, 4, 12], [4, 12, 3, 12], [3, 12, 2, 12], [2, 12, 2, 13], [2, 13, 2, 14], [2, 14, 3, 14], [3, 14, 3, 15],
-
-    // Branch 1 (East from (3,1) -> Dead End D1 (5,0) & D2 (6,2))
-    [3, 1, 4, 1], [4, 1, 5, 1], [5, 1, 5, 0], [5, 1, 5, 2], [5, 2, 6, 2],
-    // Branch 2 (West from (1,3) -> Dead End D3 (0,1))
-    [1, 3, 0, 3], [0, 3, 0, 2], [0, 2, 0, 1],
-    // Branch 3 (East from (4,5) -> Dead End D4 (6,4) & D5 (6,7))
-    [4, 5, 5, 5], [5, 5, 6, 5], [6, 5, 6, 4], [6, 5, 6, 6], [6, 6, 6, 7],
-    // Branch 4 (West from (1,6) -> Dead End D6 (0,8))
-    [1, 6, 0, 6], [0, 6, 0, 7], [0, 7, 0, 8],
-    // Branch 5 (North from (4,6) -> Dead End D7 (3,7))
-    [4, 6, 4, 7], [4, 7, 3, 7],
-    // Branch 6 (North from (1,9) -> Dead End D8 (0,11))
-    [1, 9, 1, 10], [1, 10, 0, 10], [0, 10, 0, 11],
-    // Branch 7 (East from (5,11) -> Dead End D9 (6,9) & D10 (6,13))
-    [5, 11, 6, 11], [6, 11, 6, 10], [6, 10, 6, 9], [6, 11, 6, 12], [6, 12, 6, 13],
-    // Branch 8 (West from (2,14) -> Dead End D11 (0,14))
-    [2, 14, 1, 14], [1, 14, 0, 14],
+    // Main path (74 cells, 73 edges = 547.5m): entry (3,0) -> Boss threshold (3,25)
+    [3, 0, 4, 0],
+    [4, 0, 4, 1],
+    [4, 1, 5, 1],
+    [5, 1, 6, 1],
+    [6, 1, 6, 2],
+    [6, 2, 5, 2],
+    [5, 2, 5, 3],
+    [5, 3, 5, 4],
+    [5, 4, 6, 4],
+    [6, 4, 6, 5],
+    [6, 5, 6, 6],
+    [6, 6, 6, 7],
+    [6, 7, 5, 7],
+    [5, 7, 4, 7],
+    [4, 7, 3, 7],
+    [3, 7, 3, 8],
+    [3, 8, 4, 8],
+    [4, 8, 5, 8],
+    [5, 8, 6, 8],
+    [6, 8, 6, 9],
+    [6, 9, 5, 9],
+    [5, 9, 4, 9],
+    [4, 9, 4, 10],
+    [4, 10, 4, 11],
+    [4, 11, 3, 11],
+    [3, 11, 3, 12],
+    [3, 12, 2, 12],
+    [2, 12, 1, 12],
+    [1, 12, 1, 11],
+    [1, 11, 0, 11],
+    [0, 11, 0, 12],
+    [0, 12, 0, 13],
+    [0, 13, 1, 13],
+    [1, 13, 1, 14],
+    [1, 14, 2, 14],
+    [2, 14, 3, 14],
+    [3, 14, 3, 13],
+    [3, 13, 4, 13],
+    [4, 13, 4, 14],
+    [4, 14, 4, 15],
+    [4, 15, 3, 15],
+    [3, 15, 2, 15],
+    [2, 15, 1, 15],
+    [1, 15, 0, 15],
+    [0, 15, 0, 16],
+    [0, 16, 1, 16],
+    [1, 16, 1, 17],
+    [1, 17, 2, 17],
+    [2, 17, 2, 18],
+    [2, 18, 1, 18],
+    [1, 18, 0, 18],
+    [0, 18, 0, 19],
+    [0, 19, 0, 20],
+    [0, 20, 0, 21],
+    [0, 21, 1, 21],
+    [1, 21, 1, 20],
+    [1, 20, 2, 20],
+    [2, 20, 3, 20],
+    [3, 20, 4, 20],
+    [4, 20, 4, 21],
+    [4, 21, 5, 21],
+    [5, 21, 5, 20],
+    [5, 20, 6, 20],
+    [6, 20, 6, 21],
+    [6, 21, 6, 22],
+    [6, 22, 6, 23],
+    [6, 23, 6, 24],
+    [6, 24, 5, 24],
+    [5, 24, 4, 24],
+    [4, 24, 3, 24],
+    [3, 24, 2, 24],
+    [2, 24, 2, 25],
+    [2, 25, 3, 25],
+    // Branches (108 edges): 27 junctions, 29 dead ends
+    [6, 1, 6, 0],
+    [6, 0, 5, 0],
+    [0, 11, 0, 10],
+    [0, 10, 0, 9],
+    [0, 9, 1, 9],
+    [1, 9, 2, 9],
+    [2, 9, 2, 10],
+    [2, 10, 3, 10],
+    [3, 10, 3, 9],
+    [2, 10, 2, 11],
+    [2, 10, 1, 10],
+    [2, 9, 2, 8],
+    [2, 8, 1, 8],
+    [1, 8, 1, 7],
+    [1, 7, 0, 7],
+    [0, 7, 0, 6],
+    [0, 6, 1, 6],
+    [1, 6, 2, 6],
+    [2, 6, 2, 5],
+    [2, 5, 3, 5],
+    [3, 5, 4, 5],
+    [4, 5, 4, 4],
+    [4, 4, 4, 3],
+    [4, 3, 3, 3],
+    [3, 3, 2, 3],
+    [2, 3, 1, 3],
+    [1, 3, 1, 4],
+    [1, 4, 0, 4],
+    [0, 4, 0, 5],
+    [0, 5, 1, 5],
+    [0, 4, 0, 3],
+    [0, 3, 0, 2],
+    [0, 2, 0, 1],
+    [0, 1, 0, 0],
+    [0, 0, 1, 0],
+    [1, 0, 1, 1],
+    [1, 1, 2, 1],
+    [2, 1, 2, 2],
+    [2, 2, 1, 2],
+    [2, 2, 3, 2],
+    [3, 2, 4, 2],
+    [3, 2, 3, 1],
+    [2, 1, 2, 0],
+    [1, 4, 2, 4],
+    [2, 4, 3, 4],
+    [4, 5, 4, 6],
+    [4, 6, 5, 6],
+    [5, 6, 5, 5],
+    [4, 6, 3, 6],
+    [2, 6, 2, 7],
+    [0, 7, 0, 8],
+    [0, 15, 0, 14],
+    [0, 18, 0, 17],
+    [6, 20, 6, 19],
+    [6, 19, 5, 19],
+    [5, 19, 4, 19],
+    [4, 19, 3, 19],
+    [3, 19, 2, 19],
+    [2, 19, 1, 19],
+    [3, 19, 3, 18],
+    [3, 18, 3, 17],
+    [3, 17, 4, 17],
+    [4, 17, 5, 17],
+    [5, 17, 5, 18],
+    [5, 18, 4, 18],
+    [5, 18, 6, 18],
+    [6, 18, 6, 17],
+    [6, 17, 6, 16],
+    [6, 16, 5, 16],
+    [5, 16, 5, 15],
+    [5, 15, 5, 14],
+    [5, 14, 6, 14],
+    [6, 14, 6, 15],
+    [6, 14, 6, 13],
+    [6, 13, 5, 13],
+    [5, 13, 5, 12],
+    [5, 12, 5, 11],
+    [5, 11, 6, 11],
+    [6, 11, 6, 12],
+    [6, 11, 6, 10],
+    [6, 10, 5, 10],
+    [5, 12, 4, 12],
+    [5, 16, 4, 16],
+    [4, 16, 3, 16],
+    [3, 16, 2, 16],
+    [2, 25, 1, 25],
+    [1, 25, 1, 24],
+    [1, 24, 0, 24],
+    [0, 24, 0, 23],
+    [0, 23, 1, 23],
+    [1, 23, 2, 23],
+    [2, 23, 3, 23],
+    [3, 23, 4, 23],
+    [4, 23, 5, 23],
+    [5, 23, 5, 22],
+    [5, 22, 4, 22],
+    [4, 22, 3, 22],
+    [3, 22, 2, 22],
+    [2, 22, 1, 22],
+    [1, 22, 0, 22],
+    [2, 22, 2, 21],
+    [2, 21, 3, 21],
+    [0, 24, 0, 25],
+    [3, 25, 4, 25],
+    [4, 25, 5, 25],
+    [5, 25, 6, 25],
+    [3, 13, 2, 13],
+    [6, 4, 6, 3],
   ];
 
   const carvedCellMap = new Map();
@@ -1302,7 +1457,7 @@ export async function startLabyrinth() {
     openEdgeSet.add(edgeKey(c1, r1, c2, r2));
   }
 
-  // Continuous damp floor & rough cavern rock ceiling covering entire extended 7×16 maze footprint
+  // Continuous damp floor & rough cavern rock ceiling covering entire extended 7×26 maze footprint
   const mazeSpanZ = MG.rows * MG.pitch + 10.0; // 130m (z -68.0..-198.0)
   const mazeCenterZ = -68.0 - mazeSpanZ * 0.5; // -133.0
   const mazeFloorGeo = scalePlaneUVsToMeters(new THREE.PlaneGeometry(62, mazeSpanZ, 12, 24), 3.6, 3.6, [1, 1]);
@@ -1492,16 +1647,16 @@ export async function startLabyrinth() {
   );
   addCircleCollider(495.2, -64.8, 0.88);
 
-  // Stele #2: Mid-Main-Path (cell (3,6) flush against north wall, facing south)
+  // Stele #2: Mid-Main-Path (cell (3,12) flush against north wall, facing south)
   buildMazeStele(
     500.0,
-    -119.7,
+    -166.1,
     0.0,
     '巢道石碑',
     [],
     '#c49cff'
   );
-  addBoxCollider(500.0, -119.85, 2.2, 0.72);
+  addBoxCollider(500.0, -166.25, 2.2, 0.72);
 
   // ── Directional Color Landmarks (青→藍→紫→緋→琥珀) & Cold-White Dead-End Clusters ──
   const landmarkCapMats = [];
@@ -1641,36 +1796,56 @@ export async function startLabyrinth() {
     addCircleCollider(x, z, isDeadEnd ? 0.52 : 0.65);
   }
 
-  // Main Path Landmarks: Cyan -> Blue -> Violet -> Rose -> Amber (monotonic cool-to-warm progression)
-  buildMazeCluster(498.1, -81.8, 'cyan', 1.12, true);     // Turn 1: Junction (3,1) -> West
-  buildMazeCluster(483.2, -78.2, 'cyan', 0.85, false);    // Echo elbow (1,1) -> North
-  buildMazeCluster(486.8, -96.8, 'blue', 1.12, true);     // Turn 2: Junction (1,3) -> East
-  buildMazeCluster(509.3, -93.2, 'blue', 0.85, false);    // Echo elbow (4,3) -> North
-  buildMazeCluster(505.7, -111.8, 'blue', 0.86, false);   // Guide junction (4,5) -> North past Branch 3
-  buildMazeCluster(505.7, -119.3, 'violet', 1.14, true);  // Turn 3: Junction (4,6) -> West toward Stele #2
-  buildMazeCluster(486.8, -119.3, 'violet', 0.90, false); // Guide junction (1,6) -> North past Branch 4
-  buildMazeCluster(486.8, -141.8, 'rose', 1.14, true);    // Turn 4: Junction (1,9) -> East past Branch 6
-  buildMazeCluster(516.8, -138.2, 'rose', 0.86, false);   // Echo elbow (5,9) -> North
-  buildMazeCluster(513.2, -156.8, 'rose', 0.88, false);   // Guide junction (5,11) -> North past Branch 7
-  buildMazeCluster(516.8, -164.3, 'amber', 1.16, true);   // Turn 5: Corner (5,12) -> West
-  buildMazeCluster(490.7, -160.7, 'amber', 0.86, false);  // Echo elbow (2,12) -> North
-  buildMazeCluster(494.3, -179.3, 'amber', 0.92, false);  // Guide junction (2,14) -> East past Branch 8
-  buildMazeCluster(501.8, -175.7, 'amber', 0.88, false);  // Echo elbow (3,14) -> North
-  buildMazeCluster(497.9, -186.9, 'amber', 0.92, false);  // Boss Threshold Left Beacon (3,15)
-  buildMazeCluster(502.1, -186.9, 'amber', 0.92, false);  // Boss Threshold Right Beacon (3,15)
+  // Main Path Landmarks: Cyan -> Blue -> Violet -> Rose -> Amber (by main-path progress)
+  buildMazeCluster(522.5, -80.0, 'cyan', 1.12, true);     // Turn (6,1)
+  buildMazeCluster(515.0, -102.5, 'cyan', 0.85, false);   // Echo (5,4)
+  buildMazeCluster(522.5, -125.0, 'cyan', 1.10, true);    // Turn (6,7)
+  buildMazeCluster(500.0, -125.0, 'blue', 1.12, true);    // Turn (3,7)
+  buildMazeCluster(522.5, -140.0, 'blue', 0.90, false);   // Turn (6,9)
+  buildMazeCluster(507.5, -140.0, 'blue', 0.85, false);   // Echo (4,9)
+  buildMazeCluster(500.0, -162.5, 'violet', 1.14, true);  // Turn (3,12), beside Stele #2
+  buildMazeCluster(485.0, -170.0, 'violet', 0.88, false); // Echo (1,13)
+  buildMazeCluster(485.0, -177.5, 'violet', 1.10, true);  // Turn (1,14)
+  buildMazeCluster(507.5, -185.0, 'rose', 1.14, true);    // Turn (4,15)
+  buildMazeCluster(485.0, -200.0, 'rose', 0.88, false);   // Echo (1,17)
+  buildMazeCluster(492.5, -200.0, 'rose', 1.10, true);    // Turn (2,17)
+  buildMazeCluster(485.0, -230.0, 'amber', 1.14, true);   // Turn (1,21)
+  buildMazeCluster(507.5, -230.0, 'amber', 0.88, false);  // Echo (4,21)
+  buildMazeCluster(522.5, -222.5, 'amber', 1.10, true);   // Turn (6,20)
+  buildMazeCluster(522.5, -252.5, 'amber', 1.12, true);   // Turn (6,24)
+  buildMazeCluster(497.9, -258.1, 'amber', 0.92, false);  // Boss Threshold Left Beacon (3,25)
+  buildMazeCluster(502.1, -258.1, 'amber', 0.92, false);  // Boss Threshold Right Beacon (3,25)
 
-  // Dead-End Cool-White Small Mushroom Clusters (all 11 dead ends)
-  buildMazeCluster(516.7, -70.7, 'coldWhite', 0.72, false);  // Dead End D1 (5,0)
-  buildMazeCluster(524.2, -89.2, 'coldWhite', 0.72, false);  // Dead End D2 (6,2)
-  buildMazeCluster(475.8, -78.2, 'coldWhite', 0.72, false);  // Dead End D3 (0,1)
-  buildMazeCluster(524.2, -100.7, 'coldWhite', 0.72, false); // Dead End D4 (6,4)
-  buildMazeCluster(520.8, -126.8, 'coldWhite', 0.72, false); // Dead End D5 (6,7)
-  buildMazeCluster(475.8, -134.3, 'coldWhite', 0.72, false); // Dead End D6 (0,8)
-  buildMazeCluster(498.3, -125.0, 'coldWhite', 0.72, false); // Dead End D7 (3,7)
-  buildMazeCluster(475.8, -156.8, 'coldWhite', 0.72, false); // Dead End D8 (0,11)
-  buildMazeCluster(522.5, -138.3, 'coldWhite', 0.72, false); // Dead End D9 (6,9)
-  buildMazeCluster(520.8, -171.8, 'coldWhite', 0.72, false); // Dead End D10 (6,13)
-  buildMazeCluster(475.8, -177.5, 'coldWhite', 0.72, false); // Dead End D11 (0,14)
+  // Dead-End Cool-White Small Mushroom Clusters (all 29 dead ends)
+  buildMazeCluster(515.0, -72.5, 'coldWhite', 0.72, false);   // D (5,0)
+  buildMazeCluster(492.5, -72.5, 'coldWhite', 0.72, false);   // D (2,0)
+  buildMazeCluster(500.0, -80.0, 'coldWhite', 0.72, false);   // D (3,1)
+  buildMazeCluster(485.0, -87.5, 'coldWhite', 0.72, false);   // D (1,2)
+  buildMazeCluster(507.5, -87.5, 'coldWhite', 0.72, false);   // D (4,2)
+  buildMazeCluster(522.5, -95.0, 'coldWhite', 0.72, false);   // D (6,3)
+  buildMazeCluster(500.0, -102.5, 'coldWhite', 0.72, false);  // D (3,4)
+  buildMazeCluster(485.0, -110.0, 'coldWhite', 0.72, false);  // D (1,5)
+  buildMazeCluster(515.0, -110.0, 'coldWhite', 0.72, false);  // D (5,5)
+  buildMazeCluster(500.0, -117.5, 'coldWhite', 0.72, false);  // D (3,6)
+  buildMazeCluster(492.5, -125.0, 'coldWhite', 0.72, false);  // D (2,7)
+  buildMazeCluster(477.5, -132.5, 'coldWhite', 0.72, false);  // D (0,8)
+  buildMazeCluster(498.2, -140.0, 'coldWhite', 0.72, false);  // D (3,9) offset for chest
+  buildMazeCluster(483.2, -147.5, 'coldWhite', 0.72, false);  // D (1,10) offset for chest
+  buildMazeCluster(515.0, -147.5, 'coldWhite', 0.72, false);  // D (5,10)
+  buildMazeCluster(492.5, -155.0, 'coldWhite', 0.72, false);  // D (2,11)
+  buildMazeCluster(509.3, -162.5, 'coldWhite', 0.72, false);  // D (4,12) offset for chest
+  buildMazeCluster(520.7, -162.5, 'coldWhite', 0.72, false);  // D (6,12) offset for mimic chest
+  buildMazeCluster(492.5, -170.0, 'coldWhite', 0.72, false);  // D (2,13)
+  buildMazeCluster(477.5, -177.5, 'coldWhite', 0.72, false);  // D (0,14)
+  buildMazeCluster(522.5, -185.0, 'coldWhite', 0.72, false);  // D (6,15)
+  buildMazeCluster(492.5, -192.5, 'coldWhite', 0.72, false);  // D (2,16)
+  buildMazeCluster(475.7, -200.0, 'coldWhite', 0.72, false);  // D (0,17) offset for chest
+  buildMazeCluster(507.5, -207.5, 'coldWhite', 0.72, false);  // D (4,18)
+  buildMazeCluster(485.0, -215.0, 'coldWhite', 0.72, false);  // D (1,19)
+  buildMazeCluster(497.4, -232.6, 'coldWhite', 0.72, false);  // D (3,21) trap-room corner
+  buildMazeCluster(477.5, -237.5, 'coldWhite', 0.72, false);  // D (0,22)
+  buildMazeCluster(477.5, -260.0, 'coldWhite', 0.72, false);  // D (0,25)
+  buildMazeCluster(522.5, -260.0, 'coldWhite', 0.72, false);  // D (6,25)
 
   // ── Exploration Elements: 5 Maze Wild Strain Gathering Points + 3 Dead-End Relics ──
   const collectedStrains = loadCollectedStrains();
@@ -1678,11 +1853,11 @@ export async function startLabyrinth() {
   const wildStrainRockGeo = new THREE.DodecahedronGeometry(0.46, 0);
 
   for (const [id, x, z, subtitle] of [
-    ['strain_1', 513.3, -70.9, '潮石野生菌株'],      // D1 (5,0)
-    ['strain_2', 479.1, -78.4, '幽霧野生菌株'],      // D3 (0,1)
-    ['strain_3', 524.1, -126.6, '深層野生菌株'],     // D5 (6,7)
-    ['strain_4', 479.1, -156.6, '緋影野生菌株'],     // D8 (0,11)
-    ['strain_5', 524.1, -171.6, '琥珀脈野生菌株'],   // D10 (6,13)
+    ['strain_1', 486.4, -110.4, '幽霧野生菌株'],      // D (1,5)
+    ['strain_2', 478.9, -132.9, '潮石野生菌株'],      // D (0,8)
+    ['strain_3', 516.4, -147.9, '深層野生菌株'],      // D (5,10)
+    ['strain_4', 493.9, -192.9, '緋影野生菌株'],      // D (2,16)
+    ['strain_5', 478.9, -237.9, '琥珀脈野生菌株'],    // D (0,22)
   ]) {
     mazeInteractables.push(createWildStrainSpot({
       id,
@@ -1763,25 +1938,434 @@ export async function startLabyrinth() {
 
   addDeadEndRelic(
     'relic_1',
-    524.1,
-    -85.8,
+    478.9,
+    -178.9,
     '菌燈匠石板',
     '【遺跡銘文・菌燈匠石板】\n「外環生冷光，深巢藏餘溫。封巢者鑄此石板，誌菌燈匠一脈守巢之責——此道曾有人守，後人慎行。」'
   );
   addDeadEndRelic(
     'relic_2',
-    520.9,
-    -100.9,
+    521.1,
+    -186.4,
     '舊世代採掘紀事石匣',
     '【遺跡銘文・舊世代採掘紀事】\n「第五層之主非獸非魔，乃整面呼吸之菌壁。若無無菌圈靜苔所煉抑制劑，刀劍難傷其脈；破壁之後，北龕石階直通上層。」'
   );
   addDeadEndRelic(
     'relic_3',
-    479.1,
-    -134.1,
+    516.4,
+    -73.9,
     '封巢巡燈錄殘頁',
-    '【遺跡銘文・封巢巡燈錄】\n「深道綿延逾兩百步，歧路處處生冷白菌簇。巡燈者每逢轉折換色為記，過紫見緋便近暖巢，及琥珀雙燈則菌膜門在即。」'
+    '【遺跡銘文・封巢巡燈錄】\n「深道綿延五百餘步，歧路處處生冷白菌簇。巡燈者每逢轉折換色為記，過紫見緋便近暖巢，及琥珀雙燈則菌膜門在即。」'
   );
+
+  // ── Maze Events: Treasure Chests, Mimic Chests & Traps (v1.1) ─────────────
+  // Player HP (playerCombat) is live in the maze too: mimic bites, spore
+  // traps and snare webs can hurt, and death respawns at the entry chamber
+  // with no item loss (the inhibitor tithe only applies to the Boss reset).
+  // Mimic tells are observational only: rose-tinted seam glow, a faster
+  // breathing pulse and an occasional lid micro-twitch. Nothing in any UI
+  // text reveals which chests are mimics.
+  const mazeChests = [];
+  const mazeTraps = [];
+  let mazeDeaths = 0;
+
+  const chestBaseGeo = new THREE.BoxGeometry(1.12, 0.60, 0.74);
+  const chestLidGeo = new THREE.BoxGeometry(1.16, 0.30, 0.78);
+  const chestBandGeo = new THREE.BoxGeometry(0.34, 0.50, 0.06);
+  const chestSeamGeo = new THREE.BoxGeometry(1.17, 0.045, 0.79);
+  const chestTeethGeo = new THREE.ConeGeometry(0.045, 0.16, 5);
+
+  function grantMazeLoot(loot) {
+    const parts = [];
+    for (const [name, count] of loot) {
+      inventory.set(name, (inventory.get(name) || 0) + count);
+      parts.push(`「${name}」×${count}`);
+    }
+    saveInventory(inventory);
+    renderInventoryHud();
+    return parts.join('、');
+  }
+
+  function buildMazeChest(id, x, z, ry, kind, loot) {
+    const g = new THREE.Group();
+    g.position.set(x, 0, z);
+    g.rotation.y = ry;
+    const base = new THREE.Mesh(chestBaseGeo, mazeStoneWallMat);
+    base.position.y = 0.30;
+    base.castShadow = true;
+    base.receiveShadow = true;
+    g.add(base);
+    const band = new THREE.Mesh(chestBandGeo, brassMat);
+    band.position.set(0, 0.33, 0.375);
+    g.add(band);
+    const lidPivot = new THREE.Group();
+    lidPivot.position.set(0, 0.60, -0.37);
+    const lid = new THREE.Mesh(chestLidGeo, mazeStoneWallMat);
+    lid.position.set(0, 0.15, 0.39);
+    lid.castShadow = true;
+    lidPivot.add(lid);
+    const lidBand = new THREE.Mesh(chestBandGeo, brassMat);
+    lidBand.position.set(0, 0.15, 0.79);
+    lidBand.scale.set(1, 0.55, 1);
+    lidPivot.add(lidBand);
+    g.add(lidPivot);
+    // Seam glow strip: warm amber on a true chest, rose on a mimic.
+    const seamMat = new THREE.MeshBasicMaterial({
+      color: kind === 'mimic' ? 0xd84f74 : 0xe8a83c,
+      transparent: true,
+      opacity: 0.75,
+    });
+    const seam = new THREE.Mesh(chestSeamGeo, seamMat);
+    seam.position.y = 0.615;
+    g.add(seam);
+    // Mimic anatomy, hidden until it wakes.
+    let teeth = null;
+    if (kind === 'mimic') {
+      teeth = new THREE.Group();
+      const toothMat = new THREE.MeshStandardMaterial({ color: 0xe8f2e4, roughness: 0.4 });
+      for (let i = 0; i < 7; i++) {
+        const t = new THREE.Mesh(chestTeethGeo, toothMat);
+        t.position.set(-0.42 + i * 0.14, 0.60, 0.30);
+        t.rotation.x = Math.PI;
+        teeth.add(t);
+        const t2 = new THREE.Mesh(chestTeethGeo, toothMat);
+        t2.position.set(-0.42 + i * 0.14, 0.62, 0.30);
+        teeth.add(t2);
+      }
+      teeth.visible = false;
+      g.add(teeth);
+    }
+    mazeBodyGroup.add(g);
+    addCircleCollider(x, z, 0.66);
+    const chest = {
+      id, type: 'chest', x, z, radius: 2.6, kind, loot,
+      state: 'closed', group: g, lidPivot, seamMat, teeth,
+      lidAngle: 0, lidTarget: 0, hp: 2, biteT: 0, twitchT: 3 + (x * 0.37) % 4,
+      phase: (x + z) * 0.23,
+    };
+    mazeChests.push(chest);
+    mazeInteractables.push(chest);
+    return chest;
+  }
+
+  buildMazeChest('chest_1', 500.0, -140.0, 0, 'loot', [[WILD_STRAIN_ITEM_NAME, 4]]);
+  buildMazeChest('chest_2', 485.0, -147.5, Math.PI / 2, 'loot', [['菌燈油', 1], [WILD_STRAIN_ITEM_NAME, 2]]);
+  buildMazeChest('chest_3', 507.5, -162.5, Math.PI / 2, 'loot', [[INHIBITOR_ITEM_NAME, 1]]);
+  buildMazeChest('chest_4', 477.5, -200.0, Math.PI, 'loot', [['礦脈探測液', 1], [WILD_STRAIN_ITEM_NAME, 2]]);
+  buildMazeChest('mimic_1', 522.5, -162.5, 0, 'mimic', [[INHIBITOR_ITEM_NAME, 1], ['菌燈油', 1]]);
+  buildMazeChest('mimic_2', 501.8, -231.8, -Math.PI / 2, 'mimic', [[INHIBITOR_ITEM_NAME, 2]]);
+
+  function wakeMimic(chest) {
+    chest.state = 'awake';
+    chest.biteT = 0;
+    if (chest.teeth) chest.teeth.visible = true;
+    chest.lidTarget = -0.55;
+    try { sfx.play('bossBreath'); } catch { /* sfx optional */ }
+    showHint('箱子突然張口撲咬——是擬態菌箱！跳起踩踏它的蓋子，或拉開距離。', 4200);
+    if (Math.hypot(player.x - chest.x, player.z - chest.z) <= 2.6) {
+      damagePlayerMaze(12, { from: { x: chest.x, z: chest.z }, knockback: 1.8 });
+    }
+    syncMazeInteractUi(true);
+  }
+
+  function killMimic(chest) {
+    chest.state = 'dead';
+    if (chest.teeth) chest.teeth.visible = false;
+    chest.lidTarget = -1.85;
+    try { sfx.play('gather'); } catch { /* sfx optional */ }
+    showHint('擬態菌箱被踩扁了！箱底留著真正的寶物——按 E 拿取。', 4200);
+    syncMazeInteractUi(true);
+  }
+
+  function checkMimicStomp() {
+    for (const chest of mazeChests) {
+      if (chest.kind !== 'mimic' || chest.state !== 'awake') continue;
+      if (Math.hypot(player.x - chest.x, player.z - chest.z) <= 1.5) {
+        chest.hp -= 1;
+        chest.biteT = -1.2; // recoil: bite cycle restarts
+        try { sfx.play('gather'); } catch { /* sfx optional */ }
+        if (chest.hp <= 0) killMimic(chest);
+        else showHint('踩中了！擬態菌箱縮了一下——再踩一次！', 1800);
+        jump.tryJump(); // bounce off the lid
+      }
+    }
+  }
+
+  function openMazeChest(chest) {
+    if (chest.kind === 'mimic' && chest.state === 'closed') { wakeMimic(chest); return; }
+    chest.state = 'open';
+    chest.lidTarget = -1.85;
+    const gained = grantMazeLoot(chest.loot);
+    playMazeChime('relic');
+    try { sfx.play('gather'); } catch { /* sfx optional */ }
+    showHint(`開啟古菌箱，獲得 ${gained}。`, 4200);
+    syncMazeInteractUi(true);
+  }
+
+  // — Traps: spore bursts (0.5s audible/visible warning, lingering cloud,
+  //   long cooldown) and mycelium snare webs (visible thread shimmer, slow) —
+  const trapPatchGeo = new THREE.PlaneGeometry(3.4, 3.4);
+  function buildSporeTrap(id, x, z) {
+    const mat = new THREE.MeshStandardMaterial({
+      map: matPatchTex, color: 0x6fd88a, emissive: 0x2e7d46, emissiveMap: matPatchTex,
+      emissiveIntensity: 0.35, roughness: 0.95, transparent: true, opacity: 0.5,
+      depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+    });
+    const patch = new THREE.Mesh(trapPatchGeo, mat);
+    patch.rotation.x = -Math.PI / 2;
+    patch.position.set(x, 0.028, z);
+    mazeBodyGroup.add(patch);
+    const trap = {
+      id, kind: 'spore', x, z, r: 1.7, state: 'armed', t: 0,
+      cooldownUntil: 0, cloudUntil: 0, patchMat: mat, burst: null, burstVel: null, burstUntil: 0,
+    };
+    mazeTraps.push(trap);
+    return trap;
+  }
+  function buildSnareTrap(id, x, z) {
+    const grp = new THREE.Group();
+    grp.position.set(x, 0, z);
+    const threadMat = new THREE.MeshBasicMaterial({
+      color: 0xbfe8d8, transparent: true, opacity: 0.28, depthWrite: false,
+    });
+    const threadGeo = new THREE.BoxGeometry(3.0, 0.012, 0.03);
+    for (let i = 0; i < 7; i++) {
+      const th = new THREE.Mesh(threadGeo, threadMat);
+      th.position.set((rand() - 0.5) * 0.7, 0.03 + i * 0.004, -1.3 + i * 0.43);
+      th.rotation.y = (rand() - 0.5) * 0.9;
+      grp.add(th);
+    }
+    mazeBodyGroup.add(grp);
+    const trap = {
+      id, kind: 'snare', x, z, r: 1.6, state: 'armed', t: 0,
+      cooldownUntil: 0, threadMat,
+    };
+    mazeTraps.push(trap);
+    return trap;
+  }
+  buildSporeTrap('trap_spore_1', 500.0, -177.5);   // main path cell (3,14)
+  buildSporeTrap('trap_spore_2', 499.0, -230.0);   // trap room (3,21), between door and chest
+  buildSporeTrap('trap_spore_3', 522.5, -195.0);   // branch cell (6,16)
+  buildSnareTrap('trap_snare_1', 477.5, -192.5);   // main path cell (0,16)
+  buildSnareTrap('trap_snare_2', 515.0, -195.0);   // branch cell (5,16)
+  buildSnareTrap('trap_snare_3', 485.0, -245.0);   // branch cell (1,23)
+
+  // Trap-room membrane: a membrane door skin across the (2,21)->(3,21)
+  // corridor mouth. It reads as a shortcut seal; behind it waits mimic_2.
+  const trapRoomMembraneMat = new THREE.MeshBasicMaterial({
+    map: membraneDoorTexture(), color: 0x8ef2dc, transparent: true, opacity: 0.5,
+    side: THREE.DoubleSide, depthWrite: false,
+  });
+  const trapRoomMembrane = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 5.2), trapRoomMembraneMat);
+  trapRoomMembrane.position.set(496.25, 2.6, -230.0);
+  trapRoomMembrane.rotation.y = Math.PI / 2;
+  mazeBodyGroup.add(trapRoomMembrane);
+
+  // — Maze-mode player damage / death (mirrors the Boss kit, gentler stakes) —
+  function damagePlayerMaze(amount, opts = {}) {
+    if (boss.state === 'active' || playerCombat.dead || playerCombat.hp <= 0) return false;
+    playerCombat.hp = Math.max(0, playerCombat.hp - amount);
+    playerCombat.hurtFlash = 1.0;
+    playerCombat.lastHurtAt = elapsed;
+    try { sfx.play('bossHurt'); } catch { /* sfx optional */ }
+    if (opts.from) {
+      const dx = player.x - opts.from.x;
+      const dz = player.z - opts.from.z;
+      const len = Math.hypot(dx, dz) || 1;
+      const kb = opts.knockback || 1.6;
+      [player.x, player.z] = resolveCollisions(
+        player.x + (dx / len) * kb,
+        player.z + (dz / len) * kb,
+        player.x,
+        player.z
+      );
+    }
+    syncPlayerHpUi(true);
+    syncMazeHpUi(true);
+    if (playerCombat.hp <= 0) handleMazeDeath();
+    return true;
+  }
+
+  function handleMazeDeath() {
+    if (playerCombat.dead) return;
+    playerCombat.dead = true;
+    mazeDeaths += 1;
+    if (deathFadeEl) {
+      deathFadeEl.style.transition = 'opacity 0.7s ease';
+      deathFadeEl.style.opacity = '1';
+    }
+    showHint('視野被孢子吞沒……', 2600);
+    playerCombat.hp = PLAYER_MAX_HP;
+    playerCombat.contaminated = 0;
+    playerCombat.inCloud = false;
+    playerCombat.slowUntil = 0;
+    for (const chest of mazeChests) if (chest.state === 'awake') chest.biteT = 0;
+    jump.reset();
+    Object.assign(player, SPAWN);
+    lastZoneKey = zoneAt(player.x, player.z);
+    syncPlayerHpUi(true);
+    syncMazeHpUi(true);
+    setTimeout(() => {
+      if (deathFadeEl) deathFadeEl.style.opacity = '0';
+      playerCombat.dead = false;
+      showHint('在迷宮入口層醒來。背包原封不動，整備後可再次深入。', 5200);
+    }, 1150);
+  }
+
+  const mazeHpEl = $('maze-hp');
+  const mazeHpBarEl = $('maze-hp-bar');
+  const mazeHpTextEl = $('maze-hp-text');
+  let lastMazeHpSig = '';
+  function syncMazeHpUi(force = false) {
+    if (!mazeHpEl) return;
+    const inMaze = player.z <= -68.0 && boss.state !== 'active';
+    const shown = Math.max(0, Math.ceil(playerCombat.hp));
+    const visible = inMaze && (shown < PLAYER_MAX_HP || elapsed - (playerCombat.lastHurtAt ?? -99) < 6);
+    const sig = `${shown}|${visible}`;
+    if (!force && sig === lastMazeHpSig) return;
+    lastMazeHpSig = sig;
+    mazeHpEl.hidden = !visible;
+    if (mazeHpBarEl) {
+      mazeHpBarEl.style.width = `${(shown / PLAYER_MAX_HP) * 100}%`;
+      mazeHpBarEl.classList.toggle('low', shown <= 30);
+    }
+    if (mazeHpTextEl) mazeHpTextEl.textContent = String(shown);
+  }
+
+  function updateMazeEvents(dt) {
+    // Chest lids ease toward their targets; seam glow breathes (mimics
+    // breathe faster and twitch — the only tells, purely observational).
+    for (const chest of mazeChests) {
+      chest.lidAngle += (chest.lidTarget - chest.lidAngle) * Math.min(1, dt * 7);
+      chest.lidPivot.rotation.x = chest.lidAngle;
+      if (chest.state === 'closed') {
+        const rate = chest.kind === 'mimic' ? 2.6 : 1.3;
+        let pulse = 0.62 + 0.25 * Math.sin(elapsed * rate + chest.phase);
+        if (chest.kind === 'mimic') {
+          chest.twitchT -= dt;
+          if (chest.twitchT <= 0) { chest.twitchT = 5 + (chest.phase % 3); chest.lidTarget = -0.07; }
+          else if (chest.twitchT < 4.7) chest.lidTarget = 0;
+        }
+        chest.seamMat.opacity = pulse;
+      } else if (chest.state === 'awake') {
+        chest.seamMat.opacity = 0.95;
+        chest.biteT += dt;
+        if (chest.biteT > 1.35 && chest.biteT <= 1.7) {
+          chest.lidTarget = -0.95; // telegraph: lid rears up
+        } else if (chest.biteT > 1.7) {
+          chest.lidTarget = -0.25;
+          if (Math.hypot(player.x - chest.x, player.z - chest.z) <= 2.6) {
+            damagePlayerMaze(10, { from: { x: chest.x, z: chest.z }, knockback: 1.4 });
+          }
+          chest.biteT = 0;
+        } else {
+          chest.lidTarget = -0.55 + Math.sin(elapsed * 7 + chest.phase) * 0.06;
+        }
+      } else {
+        chest.seamMat.opacity = chest.state === 'open' ? 0.25 : 0.5;
+      }
+    }
+
+    // Traps
+    for (const trap of mazeTraps) {
+      const d = Math.hypot(player.x - trap.x, player.z - trap.z);
+      if (trap.kind === 'spore') {
+        if (trap.state === 'armed' && d <= trap.r && elapsed >= trap.cooldownUntil && boss.state !== 'active') {
+          trap.state = 'warning';
+          trap.t = 0.5;
+          trap.patchMat.emissiveIntensity = 1.15;
+          try { sfx.play('bossBreath'); } catch { /* sfx optional */ }
+        } else if (trap.state === 'warning') {
+          trap.t -= dt;
+          if (trap.t <= 0) {
+            trap.state = 'cooldown';
+            trap.cooldownUntil = elapsed + 25;
+            trap.cloudUntil = elapsed + 4;
+            trap.patchMat.emissiveIntensity = 0.12;
+            // particle burst
+            const n = 70;
+            const pos = new Float32Array(n * 3);
+            const vel = new Float32Array(n * 3);
+            for (let i = 0; i < n; i++) {
+              pos[i * 3] = trap.x + (rand() - 0.5) * 2.4;
+              pos[i * 3 + 1] = 0.3;
+              pos[i * 3 + 2] = trap.z + (rand() - 0.5) * 2.4;
+              vel[i * 3] = (rand() - 0.5) * 1.6;
+              vel[i * 3 + 1] = 2.2 + rand() * 2.4;
+              vel[i * 3 + 2] = (rand() - 0.5) * 1.6;
+            }
+            const geo = new THREE.BufferGeometry();
+            geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+            const pts = new THREE.Points(geo, new THREE.PointsMaterial({
+              size: 0.4, map: softRadialTexture('rgba(190, 255, 215, 0.95)', 'rgba(70, 190, 120, 0)'),
+              color: 0xa9e8bb, transparent: true, opacity: 0.7, depthWrite: false,
+            }));
+            pts.frustumCulled = false;
+            scene.add(pts);
+            trap.burst = pts; trap.burstVel = vel; trap.burstUntil = elapsed + 1.3;
+            if (d <= 3.0) playerCombat.contaminated = Math.max(playerCombat.contaminated, 2.6);
+            showHint('孢子陷阱噴發！快離開綠霧範圍。', 2600);
+          }
+        } else if (trap.state === 'cooldown' && elapsed >= trap.cooldownUntil) {
+          trap.state = 'armed';
+          trap.patchMat.emissiveIntensity = 0.35;
+        }
+        if (trap.burst) {
+          if (elapsed < trap.burstUntil) {
+            const posAttr = trap.burst.geometry.attributes.position;
+            for (let i = 0; i < posAttr.count; i++) {
+              posAttr.array[i * 3] += trap.burstVel[i * 3] * dt;
+              posAttr.array[i * 3 + 1] += trap.burstVel[i * 3 + 1] * dt;
+              posAttr.array[i * 3 + 2] += trap.burstVel[i * 3 + 2] * dt;
+            }
+            posAttr.needsUpdate = true;
+          } else {
+            scene.remove(trap.burst);
+            trap.burst.geometry.dispose();
+            trap.burst.material.dispose();
+            trap.burst = null;
+          }
+        }
+        // lingering cloud keeps contaminating while it hangs
+        if (elapsed < trap.cloudUntil && d <= 3.0 && boss.state !== 'active') {
+          playerCombat.contaminated = Math.max(playerCombat.contaminated, 0.6);
+        }
+      } else if (trap.kind === 'snare') {
+        const cooling = elapsed < trap.cooldownUntil;
+        trap.threadMat.opacity = cooling ? 0.10 : 0.22 + 0.10 * Math.sin(elapsed * 2.2 + trap.x);
+        if (!cooling && d <= trap.r && boss.state !== 'active' && !playerCombat.dead) {
+          trap.cooldownUntil = elapsed + 20;
+          playerCombat.slowUntil = elapsed + 3.0;
+          playerCombat.lastHurtAt = elapsed;
+          try { sfx.play('uiClick'); } catch { /* sfx optional */ }
+          showHint('踩中菌絲絆網！腳步被黏住了——地面那些微光絲線就是它們。', 3000);
+          syncMazeHpUi(true);
+        }
+      }
+    }
+    trapRoomMembraneMat.opacity = 0.42 + 0.12 * Math.sin(elapsed * 1.8);
+
+    // Maze-mode contamination: haze + DoT outside the Boss encounter
+    // (updateBossCombat owns this while the Boss is active).
+    if (boss.state !== 'active' && !playerCombat.dead) {
+      if (playerCombat.contaminated > 0) {
+        playerCombat.contaminated = Math.max(0, playerCombat.contaminated - dt * 0.55);
+        if (sporeHazeEl) { sporeHazeEl.style.transition = 'opacity 0.35s ease'; sporeHazeEl.style.opacity = '0.9'; }
+        if (canvas) canvas.style.filter = 'blur(1.3px)';
+        playerCombat.hp = Math.max(0, playerCombat.hp - SPORE_DOT_PER_SEC * dt);
+        syncPlayerHpUi();
+        syncMazeHpUi();
+        if (playerCombat.hp <= 0) handleMazeDeath();
+      }
+      // Slow out-of-combat regen so chip damage never soft-locks a run.
+      if (playerCombat.hp > 0 && playerCombat.hp < PLAYER_MAX_HP
+        && elapsed - (playerCombat.lastHurtAt ?? -99) > 6 && playerCombat.contaminated <= 0) {
+        playerCombat.hp = Math.min(PLAYER_MAX_HP, playerCombat.hp + 2.5 * dt);
+        syncMazeHpUi();
+      }
+    }
+    syncMazeHpUi();
+  }
 
   // ─── 3e. Boss Room Space (x 483..517, z -197..-227), Membrane Door & Rear Alcove ──
   setLoadStage(68, '開啟菌膜門');
@@ -3660,6 +4244,7 @@ export async function startLabyrinth() {
     let bestDist = Infinity;
     for (const item of mazeInteractables) {
       if (item.type === 'strain' && item.collected) continue;
+      if (item.type === 'chest' && (item.state === 'open' || item.state === 'awake')) continue;
       const d = Math.hypot(player.x - item.x, player.z - item.z);
       if (d <= item.radius && d < bestDist) {
         best = item;
@@ -3682,7 +4267,7 @@ export async function startLabyrinth() {
     mazeInteractBtn.disabled = obCooling;
     mazeInteractBtn.classList.toggle(
       'ready',
-      !obCooling && (near.type === 'membrane' || near.type === 'strain' || near.type === 'alcove_shield' || near.type === 'return_obelisk')
+      !obCooling && (near.type === 'membrane' || near.type === 'strain' || near.type === 'chest' || near.type === 'alcove_shield' || near.type === 'return_obelisk')
     );
     if (near.type === 'alcove_shield') {
       mazeInteractFullEl.textContent = `按 E 領取・${BUCKLER_ITEM_NAME}（寶箱台座）`;
@@ -3705,6 +4290,10 @@ export async function startLabyrinth() {
       mazeInteractFullEl.textContent = `按 E 採集・${WILD_STRAIN_ITEM_NAME}（${near.subtitle}）`;
       mazeInteractShortEl.textContent = `採集・${WILD_STRAIN_ITEM_NAME}`;
       mazeInteractBtn.setAttribute('aria-label', `採集${near.subtitle}`);
+    } else if (near.type === 'chest') {
+      mazeInteractFullEl.textContent = near.state === 'dead' ? '按 E 拿取・菌箱殘骸' : '按 E 開啟・古菌箱';
+      mazeInteractShortEl.textContent = near.state === 'dead' ? '拿取寶物' : '開啟菌箱';
+      mazeInteractBtn.setAttribute('aria-label', '開啟古菌箱');
     } else if (near.type === 'relic') {
       mazeInteractFullEl.textContent = `按 E 檢視・${near.title}`;
       mazeInteractShortEl.textContent = '檢視遺物';
@@ -3793,6 +4382,10 @@ export async function startLabyrinth() {
         4600
       );
       syncMazeInteractUi(true);
+      return true;
+    }
+    if (near.type === 'chest') {
+      openMazeChest(near);
       return true;
     }
     if (near.type === 'relic') {
@@ -4736,7 +5329,7 @@ export async function startLabyrinth() {
 
   function zoneAt(x, z) {
     if (z <= SPEC.bossRoom.doorZ - 0.5) return 'bossRoom';
-    if (z <= SPEC.maze.centerZ - SPEC.maze.halfD - 1.5) return 'mazeDeep';
+    if (z <= MAZE_MID_Z) return 'mazeDeep';
     return 'maze';
   }
 
@@ -4939,6 +5532,7 @@ export async function startLabyrinth() {
     updateBoss(dt);
     updateBossCombat(dt);
     updateMazeInteractables(dt);
+    updateMazeEvents(dt);
     const distToReturnTp = Math.hypot(player.x - mzTpX, player.z - mzTpZ);
     returnTeleportCircle.update(dt, elapsed, distToReturnTp, isTeleportTransitionActive());
     syncTeleportUi(false);
@@ -4957,7 +5551,7 @@ export async function startLabyrinth() {
     }
 
     const landedNow = jump.step(dt);
-    if (landedNow) checkMinionStomp();
+    if (landedNow) { checkMinionStomp(); checkMimicStomp(); }
     const bob = mag > 0.05 && jump.grounded ? Math.sin(elapsed * 9.2) * 0.028 : 0;
     const floorY = floorHeightAt(player.x, player.z);
     camera.position.set(player.x, floorY + SPEC.eyeHeight + bob + jump.y, player.z);
@@ -5061,6 +5655,16 @@ export async function startLabyrinth() {
     get playerHp() { return Math.max(0, Math.ceil(playerCombat.hp)); },
     get playerMaxHp() { return PLAYER_MAX_HP; },
     get bossDeaths() { return playerCombat.deaths; },
+    hurtMaze: (n) => damagePlayerMaze(Math.max(0, Number(n) || 0), {}), // QC hook (labeled test convenience)
+    get mazeEvents() {
+      return {
+        chests: mazeChests.map((c) => ({ id: c.id, kind: c.kind, state: c.state, hp: c.hp })),
+        traps: mazeTraps.map((t) => ({ id: t.id, kind: t.kind, state: t.state || 'armed', cooling: elapsed < t.cooldownUntil })),
+        mazeDeaths,
+        slowed: elapsed < playerCombat.slowUntil,
+        contaminated: playerCombat.contaminated > 0,
+      };
+    },
     get bossCombat() {
       return {
         seg: bossSegRemaining(boss.hp),

@@ -121,11 +121,11 @@ demo_implementation:
       name_zh: "隱藏傳送陣"
       note: "於大世界挖掘場 (48.0, -417.0) 觸發傳送過場切入獨立迷宮頁"
     - stage: "labyrinth"
-      name_zh: "7×16 五色地標迷宮"
-      note: "循青→藍→紫→緋→琥珀地標推進主路（32 格／240 m），沿途可採迷宮野生菌株（5 處）"
+      name_zh: "7×26 五色地標迷宮（v1.1 擴建）"
+      note: "循青→藍→紫→緋→琥珀地標推進主路（74 格／547.5 m，生成樹種子 22037），岔路 27 處、死路 29 處；沿途可採迷宮野生菌株（5 處，皆位於死路）、開古菌箱（真箱 4＋擬態菌箱 2）、避孢子/絆網陷阱（各 3 處）；迷宮能見度 10 m、霧濃度 0.105，菌光為主要光源"
     - stage: "boss_and_alcove"
       name_zh: "菌膜門→Boss 房→後方龕室"
-      note: "穿過菌膜門 (z=-195.0) 進入 34×30 m Boss 房，以培養抑制劑分段清除菌母後，至後方龕室領取活織圓盾並經傳送光碑回城"
+      note: "穿過菌膜門 (z=-270.0) 進入 34×30 m Boss 房（z -272..-302），以培養抑制劑分段清除菌母後，至後方龕室（z -302..-310）領取活織圓盾並經傳送光碑回城"
 
   culture_vat:
     position_xz: [13.4, -10.5]
@@ -151,6 +151,18 @@ demo_implementation:
       duration_sec: 1.25
       sequence: "維持全畫面不透明遮罩至 window load 與 3D 場景就緒 → 反向落粒淡入"
 
+  labyrinth_events:                  # v1.1 對齊 labyrinth.js Maze Events 段（Demo 原型值）
+    player_hp_in_maze: 100           # 迷宮內同步啟用；脫戰 6 秒後緩回 2.5/s；死亡回入口層重生、不扣道具
+    chests:
+      real: 4                        # 死路真箱：野生菌株/菌燈油/培養抑制劑/礦脈探測液等既有品項
+      mimic: 2                       # 擬態菌箱：辨認點僅外觀（蓋縫菌光偏緋紅、呼吸較快、偶有蓋緣微顫），文案不提示
+      mimic_hp: 2                      # 踩踏 2 次清除（落地踩踏，附彈跳）；撲咬 12、週期咬擊 10（1.7s 週期、0.35s 抬蓋預警）
+      mimic_loot: "培養抑制劑 x1~x2＋菌燈油 x1"
+    traps:
+      spore_burst: { count: 3, warning_sec: 0.5, dot_per_sec: 5, cloud_sec: 4, cooldown_sec: 25 }   # 前兆：嘶聲＋地面微光轉強
+      mycelium_snare: { count: 3, slow_factor: 0.55, slow_sec: 3, cooldown_sec: 20 }                  # 前兆：地面微光絲線可辨、可繞
+    trap_room: "菌膜門封口的假捷徑小室（(3,21)）:內含擬態菌箱＋孢子陷阱"
+
   cross_page_state:                  # 對齊 floor005-state.js
     storage_backend: "localStorage (same-origin)"
     storage_keys:
@@ -171,7 +183,7 @@ demo_implementation:
     breath_period_sec: 6.0
     push_amp_by_hp_m: [0, 2.2, 2.9, 3.5]
     inhibitor_hit_effect: "每瓶培養抑制劑扣除 800 HP，全程 15 瓶（培養每批產出 1 瓶、耗野生菌株 x2 作基質、約 12 秒/批，備滿 15 批；素材靠採集點重生補給）；血條 4 段＋數字顯示，分段熄滅（外翼→中段→中央核心）"
-    membrane_door_z: -195.0
-    arena_bounds: { x_range: [483, 517], z_range: [-227, -197] }
+    membrane_door_z: -270.0
+    arena_bounds: { x_range: [483, 517], z_range: [-302, -272] }
     rear_alcove_bounds: { x_range: [494, 506], z_range: [-235, -227] }
     rear_alcove_reward: "活織圓盾"
