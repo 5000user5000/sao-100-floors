@@ -1786,10 +1786,15 @@ export async function startLabyrinth() {
     g.add(halo);
 
     if (withLight) {
-      const pt = new THREE.PointLight(colHex, 4.8, 25.0, 1.35);
+      // Wall-bleed guard: maze pitch is 7.5m with 1.5m walls, so the nearest
+      // surface across a wall sits 4.5m horizontally (~5.1m in 3D) from a lamp
+      // at cell centre. distance 5.0 cuts the light to exactly zero before it
+      // can cross, and decay 2.0 keeps the falloff tight; intensity 9.3 keeps
+      // the in-cell pool (floor directly under the lamp) at its previous level.
+      const pt = new THREE.PointLight(colHex, 9.3, 5.0, 2.0);
       pt.position.set(0, 2.4, 0);
       g.add(pt);
-      bioLights.push({ light: pt, base: 4.8, phase: (x + z) * 0.07 });
+      bioLights.push({ light: pt, base: 9.3, phase: (x + z) * 0.07 });
     }
 
     mazeBodyGroup.add(g);
