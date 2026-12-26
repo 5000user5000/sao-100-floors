@@ -14,6 +14,9 @@ const FRAME_FAILED_TEXT = '這個場景的畫面更新出錯了，畫面可能�
 // 寫安全點超過這麼久還沒回來，就告訴玩家（不中止：寫入已經開始，不能回頭）。建立控制器時可以用 commitSlowMs 換掉
 export const COMMIT_SLOW_MS = 10000;
 const COMMIT_SLOW_TEXT = '進度保存得比平常久。可以再等一下，或重新載入頁面（最後一筆進度可能沒存到）';
+// 場景載入（load() 加 mount()）超過這麼久還沒回來，就蓋上一句話和按鈕（只是提示，不放棄，不中止）。建立控制器時可以用 mountSlowMs 換掉
+export const MOUNT_SLOW_MS = 15000;
+export const MOUNT_SLOW_TEXT = '這個場景載入得比平常久。可以再等一下，也可以改按下面的按鈕。';
 // 收掉一次掛載的期限：只累計「頁面看得見、主執行緒有在轉」的時間，不是牆鐘秒數。用固定節拍的計時器累計，
 // 每一拍加 min(實際過了多久, 一拍)：同步卡住幾秒、背景分頁被凍住，都只算一拍。建立控制器時可以用 retireLimitMs、retireTickMs 換掉
 export const RETIRE_LIMIT_MS = 3000;
@@ -79,6 +82,7 @@ export function createTravelController(deps) {
   const { host, ui, input, save, frame, settings, session, log, registry, legacyUrlFor, createScope, env } = deps;
   const { checkFloorEntry, availableServices } = deps; // 沒給檢查函式就不檢查
   const commitSlowMs = deps.commitSlowMs ?? COMMIT_SLOW_MS;
+  const mountSlowMs = deps.mountSlowMs ?? MOUNT_SLOW_MS;
   const retireLimitMs = deps.retireLimitMs ?? RETIRE_LIMIT_MS;
   const retireTickMs = deps.retireTickMs ?? RETIRE_TICK_MS;
   // 計時器可以換掉（測試用假的）；預設的不拖住 Node 的程序結束
@@ -114,10 +118,12 @@ export function createTravelController(deps) {
   let runningSeq = 0;      // 還沒結束的最新一次換層，0 代表沒有
   let stopWaiting = null;  // 正在等舊場景收尾時，用來提早結束等待
   const warned = new Set(); // 記過的描述檔提醒，整個頁面同一層同一句只記一次
-  const slowWatches = new Set(); // 還在等寫安全點的監看，主程式關閉時一起清掉
+  const slowWatches = new Set(); // 還在等寫安全點、等載入的監看，主程式關閉時一起清掉
   const mounts = new Set(); // 還沒收完的掛載（含被收拾卡住的），這一頁停下來的時候每一個都當場失效
   const clocks = new Set(); // 現在有節拍在走的掛載
   let latestTo = null; // 最新一趟換層的目的地，這一頁停下來時記進 lastTravel
+  let hintOnScreen = null; // 載入太久的提示現在在畫面上的那一個監看（沒有就是 null）
+  let disposed = false; // 主程式關閉（dispose）之後不再排載入太久的計時器、不再畫提示
   // 頁面看不看得見（env 沒提供就當成一直看得見）；回到看得見時，節拍的「上一拍」設成現在，看不見的那一段不算
   const isVisible = () => env.isVisible?.() !== false;
   const offVisible = env.onVisibleChange?.((visible) => { if (visible) for (const target of clocks) { target.limit.last = env.now(); target.limit.justVisible = true; } });
@@ -267,6 +273,7 @@ export function createTravelController(deps) {
       track(wait);
       return wait;
     }
+    closeSlowMount(target, false);
     target.retiredFrom = target.stage;
     target.stage = 'retiring';
     target.unmountedOf = target.instance; // 這一刻手上的實例，由下面卸載；之後才回來的另外補
@@ -292,6 +299,12 @@ export function createTravelController(deps) {
       // 逾時放行：還沒收完，只是不再等它
       lastUnmount = { from: `${c.floor}/${c.scene}`, timedOut: true };
       log.info(`[shell] ${c.floor}F/${c.scene} 卸載超過期限，不再等它（${(env.now() - t0).toFixed(0)} ms）`);
+      return;
+    }
+    if (phase === 'halted' && c.stage !== 'gone') {
+      // 別的掛載先逾時、這一頁停下來，這一次還沒收完的也一起放行：不是它自己逾時，也沒有收完
+      lastUnmount = { from: `${c.floor}/${c.scene}`, released: true };
+      log.info(`[shell] ${c.floor}F/${c.scene} 卸載還沒收完：別處的收拾逾時、這一頁停下來，不再等它（${(env.now() - t0).toFixed(0)} ms）`);
       return;
     }
     try { lastUnmount = { from: `${c.floor}/${c.scene}`, ...(c.instance?.debug?.() ?? {}) }; } catch { lastUnmount = { from: `${c.floor}/${c.scene}` }; }
@@ -321,6 +334,7 @@ export function createTravelController(deps) {
         if (typeof started?.then === 'function') started.then(undefined, (err) => log.warn('[shell] 場景的 activate 出錯', err));
       } catch (err) { log.warn('[shell] 場景的 activate 出錯', err); }
     } else {
+      hintReplaced(); // 這裡把畫面清掉，載入太久的提示也跟著不在了
       ui.clearError();
       ui.hideSplash();
       input.setOwner('scene', 'travel-rejected');
@@ -339,18 +353,30 @@ export function createTravelController(deps) {
   const leaveTo = (floor) => () => { if (phase !== 'halted') env.openUrl(legacyUrlFor(floor)); };
 
   // 把有按鈕的畫面畫上去。先收選單，再把操作收回來（放開滑鼠鎖定、收起觸控介面、擋住場景和嵌入舊頁的按鍵），
-  // 不然錯誤畫面蓋著的時候，鍵盤和滑鼠還在操作後面的場景。畫有按鈕的畫面只有這一個地方
-  function paint(text, actions) {
-    ui.closeMenu?.();
-    input.setOwner('travel', 'error');
-    ui.error(text, actions);
+  // 不然錯誤畫面蓋著的時候，鍵盤和滑鼠還在操作後面的場景。畫有按鈕的畫面只有這一個地方。
+  // hint 是這一張如果是載入太久的提示，就是它的監看：先通知上一張被換掉，再在 ui.error() 之前登記「這一張在畫面上」。
+  // ui.error() 還沒回來的時候，畫面可能已經叫回控制器（按鈕放進去之後焦點移動，場景輸入框的失焦處理函式同步更新過場文字），
+  // 那時控制器就要知道提示在畫面上；回來之後不再碰登記，因為中間畫面可能已經被別人接手。
+  // 畫的過程丟錯：只撤銷自己還持有的登記（目前在畫面上的還是自己才撤），還在等就和被換掉一樣重新計時，錯誤照樣丟出去
+  function paint(text, actions, hint = null) {
+    try {
+      ui.closeMenu?.();
+      input.setOwner('travel', 'error');
+      hintReplaced(); // 載入太久的提示還在畫面上的話，這一張蓋上去它就不在了
+      if (hint) { hint.shown = true; hintOnScreen = hint; }
+      ui.error(text, actions);
+    } catch (err) {
+      if (hint) { if (hintOnScreen === hint) hintReplaced(); else armSlowMount(hint); }
+      throw err;
+    }
   }
 
   // 顯示錯誤畫面。這一頁不在 running（正在離開）時不畫：正在重新載入的畫面不能被別的錯誤畫面蓋掉；
   // 那一張由 endPage() 自己畫（goReload），不經過這裡
-  function showError(text, actions) {
-    if (phase !== 'running') return;
-    paint(text, actions);
+  function showError(text, actions, hint = null) {
+    if (phase !== 'running') return false;
+    paint(text, actions, hint);
+    return true;
   }
 
   // 場景登記在畫面更新迴圈裡的函式丟了錯（畫面更新服務自己會移除那個訂閱、記一筆錯誤）：
@@ -445,6 +471,67 @@ export function createTravelController(deps) {
       if (phase !== 'running') return; // 正在重新載入：畫面留著
       try { ui.clearError(); ui.splash(splashText); } catch (err) { log.warn('[shell] 收掉寫入太久的提示出錯', err); }
     };
+  }
+
+  // 載入太久：從這一趟開始 load() 算起（load() 和 mount() 合在一起），超過 mountSlowMs 還沒回來，蓋上一句話和按鈕。
+  // 只是提示：不中止、不放棄。mount() 回來（或這一趟被取代、失敗、這一頁離開或停下來）就收掉。
+  // watch.shown 的意思是「提示現在在畫面上」：畫成功了才設；別的畫面蓋上來（paint）或畫面被清掉時，標成被換掉，
+  // 舊按鈕失效；這一趟還在等就重新排一支計時器，到時提示再出現（按鈕是新的一組）。
+  // 提示在的時候，場景自己呼叫 ui.splash() 只記下那一句，不動畫面；提示自己收掉時放回去
+  function watchSlowMount(attempt, dest, seq) {
+    if (disposed) return; // 主程式已經關閉：不再排計時器
+    const watch = { attempt, dest, seq, timer: null, shown: false, gen: 0 };
+    attempt.slowMount = watch;
+    slowWatches.add(watch);
+    armSlowMount(watch);
+  }
+
+  // 這一趟還在等（準備中、還是最新、這一頁還在跑、主程式還沒關閉）才排計時器
+  function armSlowMount(watch) {
+    const { attempt } = watch;
+    if (disposed || phase !== 'running' || watch.seq !== travelSeq || attempt.stage !== 'preparing' || attempt.slowMount !== watch || watch.timer !== null) return;
+    watch.timer = setTimer(() => showSlowMount(watch), mountSlowMs);
+  }
+
+  function showSlowMount(watch) {
+    const { attempt, dest } = watch;
+    watch.timer = null;
+    if (disposed || phase !== 'running' || watch.seq !== travelSeq || attempt.stage !== 'preparing' || attempt.slowMount !== watch) return;
+    const gen = ++watch.gen; // 每一次畫出來的按鈕各是一組：換掉之後，前一組不能再有作用
+    // 提示不在畫面上、這一組不是最新的、或主程式關閉之後，按鈕不做事
+    const press = (fn) => (...args) => (watch.shown && watch.gen === gen && attempt.slowMount === watch && !disposed ? fn(...args) : undefined);
+    const back = lastGood;
+    // 順序：重試、回到上一個場景（有上一個成功進場的、而且不是同一個才有）、開原本的單層網址
+    const actions = [['重試', press(() => travel(dest.floor, dest.scene))]];
+    if (back && (back.floor !== dest.floor || back.scene !== dest.scene)) actions.push(['回到上一個場景', press(() => travel(back.floor, back.scene))]);
+    actions.push(['開原本的單層網址', press(leaveTo(dest.floor))]);
+    try {
+      showError(MOUNT_SLOW_TEXT, actions, watch); // 這一頁不在跑就沒有畫；畫的時候 paint 負責登記（shown、hintOnScreen）
+    } catch (err) { log.warn('[shell] 顯示載入太久的提示出錯', err); }
+  }
+
+  // 提示不在畫面上了，但監看還在（別的畫面蓋上來、或畫面被清掉）：舊按鈕失效；這一趟還在等就重新計時
+  function hintReplaced() {
+    const watch = hintOnScreen;
+    if (!watch) return;
+    hintOnScreen = null;
+    watch.shown = false;
+    armSlowMount(watch);
+  }
+
+  // 收掉載入太久的監看：計時器清掉；提示還在畫面上的話，restore 為真且這一趟還是最新、這一頁還在跑時，把畫面放回過場文字。
+  // 提示已經被別的畫面換掉的，畫面是別人的：不清、不放回
+  function closeSlowMount(target, restore) {
+    const watch = target.slowMount;
+    if (!watch) return;
+    target.slowMount = null;
+    if (watch.timer !== null) { clearTimer(watch.timer); watch.timer = null; }
+    slowWatches.delete(watch);
+    if (!watch.shown) return;
+    watch.shown = false;
+    if (hintOnScreen === watch) hintOnScreen = null;
+    if (!restore || disposed || phase !== 'running' || watch.seq !== travelSeq) return;
+    try { ui.clearError(); ui.splash(target.splashText); } catch (err) { log.warn('[shell] 收掉載入太久的提示出錯', err); }
   }
 
   // 描述檔檢查沒過：場景和網址都不動，只蓋上錯誤畫面
@@ -613,7 +700,7 @@ export function createTravelController(deps) {
       input.setOwner('travel');
       ui.closeMenu?.(); // 選單開著時換層，不能蓋在新場景上
       // 前一個請求正在寫安全點、而且「寫太久」的提示在畫面上：留著它，等那邊寫完自己收
-      if (!(pending && startedCommit(pending) && pending.slow?.shown)) ui.clearError();
+      if (!(pending && startedCommit(pending) && pending.slow?.shown)) { hintReplaced(); ui.clearError(); }
       if (pending) {
         const target = pending;
         if (startedCommit(target)) {
@@ -635,7 +722,8 @@ export function createTravelController(deps) {
         if (seq !== travelSeq) return done('superseded');
         if (phase === 'halted') return done('halted');
       }
-      ui.splash(`前往 ${dest.floor}F ${sceneDef.title}…`);
+      const splashText = `前往 ${dest.floor}F ${sceneDef.title}…`; // 組一次：畫給玩家看的和載入太久的提示收掉時放回去的是同一份
+      ui.splash(splashText);
       await unmountCurrent('travel');
       await cleanup;
       if (seq !== travelSeq) return done('superseded'); // 已經有更新的請求
@@ -652,6 +740,8 @@ export function createTravelController(deps) {
       attempt.limit = { work: 0, timer: null, last: 0, spent: 0, reached: false, graced: false, justVisible: false }; // 收拾的期限：工作數、節拍、累計
       attempt.waiters = new Set(); // 在等這次掛載收拾結果的人，期限到了一起放行
       attempt.release = []; // 交給場景的解除函式清單，期限到了直接收回
+      attempt.slowMount = null; // 載入太久的監看（見 watchSlowMount）
+      attempt.splashText = splashText; // 現在的過場文字：場景在掛載期間自己設的最後一句，提示收掉時放回去
       mounts.add(attempt);
       const slot = env.createSlot();
       host.append(slot);
@@ -674,7 +764,13 @@ export function createTravelController(deps) {
         // 直接收回用的那一份拿得到解除函式回傳的結果（才接得住被拒絕的 Promise）；交給 scope 和樓層的那一份不回傳，
         // scope 不會多等一個 Promise。兩份共用同一個 done，解除只做一次
         const run = () => { if (done) return undefined; done = true; return off(); };
-        const once = () => { run(); };
+        const once = () => {
+          const out = run();
+          // 解除函式回傳被拒絕的 Promise：在呼叫的當下接住、記一筆警告，不留下沒人接的拒絕；這一份仍然不回傳東西，scope 不會多等
+          try {
+            if (typeof out?.then === 'function') out.then(undefined, (err) => { try { log.warn('[shell] 解除函式回傳的 Promise 被拒絕', err); } catch { /* 記錄壞了也不能再丟錯 */ } });
+          } catch (err) { log.warn('[shell] 解除函式的回傳值讀取出錯', err); }
+        };
         scope.defer(once);
         attempt.release.push(run);
         return once;
@@ -772,6 +868,8 @@ export function createTravelController(deps) {
         splash: (t) => {
           if (seq !== travelSeq || !live()) return;
           if (!mounting) { warnOnce('splash', '掛載完成之後才呼叫 ui.splash，已忽略'); return; }
+          attempt.splashText = t;
+          if (attempt.slowMount?.shown) return; // 載入太久的提示在畫面上：不蓋掉它，等它收掉再放回去
           ui.splash(t);
         },
         get menuOpen() { return !!ui.menuOpen; },
@@ -802,11 +900,12 @@ export function createTravelController(deps) {
       let failure = 'mount-failed';
       let error;
       try {
+        watchSlowMount(attempt, dest, seq);
         const mod = await sceneDef.load();
         abort.signal.throwIfAborted();
         if (typeof mod?.mount !== 'function') throw new Error('這個場景的模組沒有 mount 函式');
         let instance;
-        try { instance = await mod.mount(slot, services, context); } finally { mounting = false; }
+        try { instance = await mod.mount(slot, services, context); } finally { mounting = false; closeSlowMount(attempt, true); }
         // 接手：只在這一刻讀樓層回傳的物件，每個屬性只讀一次，讀成主程式自己的一份普通物件。
         // 往後主程式只用這一份，不再碰樓層手上的原物件（它的屬性可以是 getter，每次讀到的可以不同或丟錯）
         const mine = {};
@@ -911,6 +1010,7 @@ export function createTravelController(deps) {
         return result;
       } catch (err) {
         error = err;
+        closeSlowMount(attempt, true); // load() 就丟錯、或不是 mount() 丟的錯：提示和計時器也收掉
       }
       return failTravel({ dest, to, seq, attempt, failure, error, done, via });
     }
@@ -927,6 +1027,7 @@ export function createTravelController(deps) {
     get lastUnmount() { return lastUnmount; },
     // 主程式關閉時呼叫：還沒觸發的計時器清掉
     dispose() {
+      disposed = true; // 之後不再排載入太久的計時器、不再畫提示；已經在畫面上的提示，按鈕不做事
       for (const watch of slowWatches) { if (watch.timer !== null) { clearTimer(watch.timer); watch.timer = null; } }
       slowWatches.clear();
       for (const target of [...clocks]) stopClock(target);
