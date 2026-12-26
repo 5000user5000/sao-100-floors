@@ -25,14 +25,14 @@
 #atlas .pin.right span { left: 28px; } #atlas .pin.left span { right: 28px; } #atlas .pin.below span { top: 26px; left: 50%; transform: translateX(-50%); }
 #atlas .pin:hover i { transform: scale(1.3); } #atlas .pin:hover span { color: #fff; }
 #atlas .pin.on i { transform: scale(1.55); background: #ffe3ec; } #atlas .pin.on::before { content: ''; position: absolute; inset: 1px; border-radius: 50%; border: 2px solid #9af3e6; } #atlas .pin.on span { color: #9af3e6; font-weight: 600; } #atlas .pin.right.on span { left: 33px; } #atlas .pin.left.on span { right: 33px; } #atlas .pin.below.on span { top: 31px; }
-#atlas .pin.sealed i { background: #a49bc4; } #atlas .pin.sealed span { color: #b4adcf; }
+#atlas .pin.sealed i, #atlas .pin.dark i { background: #a49bc4; } #atlas .pin.sealed span, #atlas .pin.dark span { color: #b4adcf; }
 /* 自己：箭頭朝面對的方向 */
 #atlas .me { position: absolute; width: 0; height: 0; pointer-events: none; } #atlas .me::before { content: ''; position: absolute; width: 16px; height: 18px; margin: -10px 0 0 -8px; background: #e9fbff; clip-path: polygon(50% 0, 100% 100%, 50% 74%, 0 100%); transform: rotate(var(--turn)); filter: drop-shadow(0 0 2px #070921); }
 #atlas .me::after { content: ''; position: absolute; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; border: 2px solid #9af3e6; animation: atlas-here 1.8s ease-out infinite; } @keyframes atlas-here { from { transform: scale(.3); opacity: 1; } to { transform: scale(1.5); opacity: 0; } }
 /* 四周留 3 px，焦點框才不會被裁掉。視窗高就每列高一點，矮就擠一點，盡量不用捲 */
 #atlas .stops { min-height: 0; overflow: auto; display: grid; grid-auto-rows: minmax(34px, 46px); gap: 5px; align-content: start; margin: -3px; padding: 3px; touch-action: pan-y; }
 #atlas .stops button { display: flex; justify-content: space-between; gap: 8px; min-height: 0; padding: 4px 14px; line-height: 1.4; align-items: center; text-align: left; } #atlas .stops strong { font-weight: 500; font-size: 15px; } #atlas .stops em { font-style: normal; font-size: 12.5px; color: var(--dim); white-space: nowrap; font-variant-numeric: tabular-nums; }
-#atlas .stops .on { border-color: var(--petal); background: rgba(233, 185, 198, .16); } #atlas .stops .sealed { opacity: .72; border-style: dashed; }
+#atlas .stops .on { border-color: var(--petal); background: rgba(233, 185, 198, .16); } #atlas .stops .sealed, #atlas .stops .dark { opacity: .72; } #atlas .stops .sealed { border-style: dashed; }
 #atlas > .row { grid-column: 1 / 3; position: static; margin: 0; padding: 0; background: none; display: flex; flex-wrap: nowrap; align-items: center; gap: 12px; } #atlas .why { flex: 1; margin: 0; font-size: 14px; line-height: 1.5; min-height: 3em; display: flex; align-items: center; color: var(--ink); } #atlas .why.bad { color: #ffb3a6; }
 #atlas .row button { white-space: nowrap; min-height: 46px; } #atlas .primary:disabled { opacity: .45; cursor: default; }
 .touch #atlas { padding: 10px 12px; width: calc(100vw - var(--l) - var(--r) - 12px); height: calc(100% - var(--t) - var(--b) - 12px); }

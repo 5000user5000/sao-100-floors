@@ -28,6 +28,8 @@ export function createAtlas({ t, world, zone, id, journey, free, go, onOpen, onC
     return e;
   };
   const walking = () => !!zone()?.on && id() !== 'court',
+    // 城外的路石，還沒走到過
+    unlit = o => !o.sealed && !journey.lit.has(o.id),
     // 鏡頭與身體的方向換成 0 朝北、順時針
     look = () => -(zone().S?.yaw ?? 0),
     face = () => PI - (zone().S?.face ?? PI);
@@ -63,7 +65,7 @@ export function createAtlas({ t, world, zone, id, journey, free, go, onOpen, onC
     c.drawImage(tile, R - tile.width / 2 + (tx - p.x) * k, R - tile.height / 2 + (tz - p.z) * k);
     for (const o of STOPS) {
       const [x, y] = put(o.x, o.z);
-      if (o.zone === id() && hypot(x - R, y - R) < R && hypot(o.x - p.x, o.z - p.z) > 5) flower(c, x, y, 5.4 * s, INK.petal);
+      if (o.zone === id() && hypot(x - R, y - R) < R && hypot(o.x - p.x, o.z - p.z) > 5) flower(c, x, y, 5.4 * s, unlit(o) ? INK.dark : INK.petal);
     }
     for (const m of z.marks?.() ?? []) {
       const [x, y] = put(m.x, m.z);
@@ -112,7 +114,7 @@ export function createAtlas({ t, world, zone, id, journey, free, go, onOpen, onC
     for (const e of pane.querySelectorAll('[data-x]')) place(e, Number(e.dataset.x), Number(e.dataset.z));
   }
   const why = o => journey.why(o.id),
-    far = (o, p) => (o.sealed ? t('map.shut') : journey.here(o.id) ? t('map.here') : `${round(hypot(o.x - p.x, o.z - p.z))} m`);
+    far = (o, p) => (o.sealed ? t('map.shut') : unlit(o) ? t('map.dark') : journey.here(o.id) ? t('map.here') : `${round(hypot(o.x - p.x, o.z - p.z))} m`);
   function choose(k, quiet) {
     if (k && k === pick && !quiet) return leave();
     pick = k;
@@ -175,8 +177,9 @@ export function createAtlas({ t, world, zone, id, journey, free, go, onOpen, onC
     list.setAttribute('aria-label', t('map.pick'));
     for (const o of STOPS) {
       // 地圖上的花和下面的按鈕是同一件事；鍵盤與報讀軟體用按鈕就好
-      const pin = el('button', 'pin ' + o.side + (o.sealed ? ' sealed' : '')),
-        b = el('button', o.sealed ? 'sealed' : '');
+      const state = o.sealed ? 'sealed' : unlit(o) ? 'dark' : '',
+        pin = el('button', `pin ${o.side} ${state}`),
+        b = el('button', state);
       pin.type = b.type = 'button';
       pin.tabIndex = -1;
       pin.append(el('i'), el('span', '', t(o.name)));

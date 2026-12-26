@@ -1,10 +1,10 @@
-// 地圖與轉移的規則：每個轉移點都站得住、離對手夠遠、不會一落地就走出這張地圖；眠櫻庭一定去不了。
+// 地圖與轉移的規則：每個轉移點都站得住、離對手夠遠、不會一落地就走出這張地圖；城外的路石走過才亮；眠櫻庭一定去不了。
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 const { STOPS, PLAN, TREES, contours, landings, skips, stopOf } = await import('../scene/floor-plan.mjs');
 const { createJourney } = await import('../core/journey.mjs');
-const { SHAPES, BLOCKS } = await import('../scene/castle-map.mjs');
+const { SHAPES, BLOCKS, CITY } = await import('../scene/castle-map.mjs');
 const { trail, BEASTS, PAD, LINE, world } = await import('../scene/mountain-map.mjs');
 const { KINDS } = await import('../field/wild.mjs');
 const { GOLEM } = await import('../field/golem.mjs');
@@ -77,6 +77,15 @@ test('每個地點的名稱、說明與所有提示，兩種語言都有', () =>
   // 眠櫻庭的提示要說清楚怎麼進去
   assert.match(z['map.sealed'], /走進庭門/);
 });
+// systems/CORE_MECHANICS_SPEC.md §5：一開始只亮主城，野外與迷宮區要親自走過
+test('城牆裡的路石一開始就亮；城外三塊走到旁邊才亮', () => {
+  const outside = s => s.zone !== 'castle' || Math.hypot(s.x - CITY.x, s.z - CITY.z) > CITY.r;
+  for (const s of open) assert.equal(!!s.visit, outside(s), s.id);
+  assert.deepEqual(
+    open.filter(s => s.visit).map(s => s.id),
+    ['stairs', 'bridge', 'pithead'],
+  );
+});
 // 規格 floors/floor-093/map.yaml：地點的位置要對得上。這份檔在別的分支，工作資料夾裡沒有時用 MAP_YAML 指定
 const spec = process.env.MAP_YAML || new URL('../../../../floors/floor-093/map.yaml', import.meta.url),
   yaml = existsSync(spec) ? readFileSync(spec, 'utf8') : '';
@@ -100,26 +109,27 @@ test('和地圖規格對得上', { skip: !yaml && '這個分支還沒有 map.yam
     assert.ok(far(stopOf(id), at(mark)) <= m, `${id} 離規格的位置 ${far(stopOf(id), at(mark)).toFixed(1)} m`);
   assert.match(text, /zone_tag: "anti_teleport_zone"/);
 });
-// 路石：規格的十塊，九塊就是遊戲的轉移點（廣場用轉移門），沒亮的那一塊在庭門前
+// 路石：規格的十塊，九塊就是遊戲的轉移點（廣場用轉移門），不會亮的那一塊在庭門前。lit 一開始就亮，visit 走到旁邊才亮
 const stones = [
-  ...yaml.matchAll(/id: "(way-[a-z-]+)", name_zh: "[^"]+", at: \{ x: (-?[\d.]+), y: (-?[\d.]+)[^}]*\}, lit: (true|false)/g),
-].map(m => ({ id: m[1], x: Number(m[2]), z: -Number(m[3]), lit: m[4] === 'true' }));
+  ...yaml.matchAll(/id: "(way-[a-z-]+)", name_zh: "[^"]+", at: \{ x: (-?[\d.]+), y: (-?[\d.]+)[^}]*\}, lit: (true|false)(, visit: true)?/g),
+].map(m => ({ id: m[1], x: Number(m[2]), z: -Number(m[3]), lit: m[4] === 'true', visit: !!m[5] }));
 test('路石的位置和地圖規格對得上', { skip: !stones.length && 'map.yaml 還沒有路石那一段' }, () => {
-  const lit = stones.filter(q => q.lit),
+  const works = stones.filter(q => q.lit || q.visit),
     stops = STOPS.filter(q => !q.sealed && q.id !== 'plaza');
   assert.equal(stones.length, 10);
-  assert.equal(lit.length, stops.length);
-  for (const q of stops)
-    assert.ok(
-      lit.some(w => far(q, w) < 1.5),
-      q.id + ' 旁邊沒有路石',
-    );
+  assert.equal(works.length, stops.length);
+  for (const q of stops) {
+    const w = works.find(w => far(q, w) < 1.5);
+    assert.ok(w, q.id + ' 旁邊沒有路石');
+    assert.equal(!!q.visit, w.visit, `${q.id} 是不是要走過才亮，規格和遊戲不同`);
+    assert.equal(w.lit, !w.visit, q.id);
+  }
   assert.ok(
     far(
-      stones.find(q => !q.lit),
+      stones.find(q => !q.lit && !q.visit),
       { x: 0, z: -444 },
     ) < 20,
-    '沒亮的那一塊在庭門前',
+    '不會亮的那一塊在庭門前',
   );
 });
 
@@ -141,6 +151,8 @@ const trip = (o = {}) => {
         Object.assign(p, { x: s.x, z: s.z });
       },
       tell: k => log.push('tell ' + k),
+      light: s => log.push('light ' + s.id),
+      all: !!o.all,
     });
   const run = async sec => {
     const seen = [];
@@ -167,7 +179,7 @@ test('轉移：先變黑，全黑時才換一次，再變亮', async () => {
 });
 test('換地圖要一段時間：換好之前一直是黑的', async () => {
   let done;
-  const { j, log, run } = trip({ hold: new Promise(r => (done = r)) });
+  const { j, log, run } = trip({ all: true, hold: new Promise(r => (done = r)) });
   j.request('pithead');
   const dark = await run(1.5);
   assert.equal(dark.at(-1), 1);
@@ -177,11 +189,53 @@ test('換地圖要一段時間：換好之前一直是黑的', async () => {
   assert.equal(log.filter(l => l.startsWith('move')).length, 1);
 });
 test('檔案抓不到：留在原地，告訴玩家', async () => {
-  const { j, p, log, run } = trip({ fail: true });
+  const { j, p, log, run } = trip({ all: true, fail: true });
   assert.equal(j.request('bridge'), '');
   assert.equal((await run(1)).at(-1), 0);
   assert.deepEqual(log, ['prepare bridge', 'tell map.lost']);
   assert.equal(p.z, 311.8);
+});
+test('城外的路石：沒走到過就去不了，也說得出原因；走到旁邊亮一次，之後從哪裡都去得了', async () => {
+  const { j, p, log, run } = trip();
+  assert.equal(j.lit.size, 7, '廣場與城牆裡的六塊');
+  for (const id of ['stairs', 'bridge', 'pithead']) {
+    assert.equal(j.request(id), 'map.unlit', id);
+    assert.equal(j.why(id), 'map.unlit', id);
+  }
+  await run(0.3);
+  assert.deepEqual(log, []);
+  // 貼著並木道的路邊走過橋頭，也算走到過
+  for (let z = -110; z > -140; z--) {
+    Object.assign(p, { x: ROAD.side, z });
+    j.step(0.05);
+  }
+  assert.deepEqual(log, ['light bridge'], '只亮一次');
+  Object.assign(p, { x: 0, z: 311.8 });
+  assert.equal(j.why('bridge'), '');
+  assert.equal(j.request('bridge'), '');
+  await run(1);
+  assert.equal(p.z, stopOf('bridge').z);
+  assert.equal(j.why('pithead'), 'map.unlit', '其他的照舊');
+});
+test('礦口：上山、下山都會先經過整條路離路石不到十公尺的地方，不會漏掉', () => {
+  const s = stopOf('pithead'),
+    s0 = trail.near(s.x, s.z).s,
+    widest = d => {
+      let r = 0;
+      for (let x = -14; x <= 14; x += 0.5)
+        for (let z = -14; z <= 14; z += 0.5) {
+          const n = trail.near(s.x + x, s.z + z);
+          if (n.out < 0 && Math.abs(n.s - s0 - d) < 0.5) r = Math.max(r, Math.hypot(x, z));
+        }
+      return r;
+    };
+  for (const d of [-6, 6]) assert.ok(widest(d) > 3 && widest(d) < 9, `${d} m 處，路邊離路石 ${widest(d).toFixed(1)} m`);
+});
+test('測試用的 ?travel=all：全部一開始就亮，眠櫻庭還是去不了', () => {
+  const { j } = trip({ all: true });
+  assert.equal(j.lit.size, 10);
+  assert.equal(j.why('pithead'), '');
+  assert.equal(j.request('court'), 'map.sealed');
 });
 test('不能走的時候說原因：眠櫻庭、戰鬥中、倒下、就在這裡', async () => {
   const { j, log, run } = trip();

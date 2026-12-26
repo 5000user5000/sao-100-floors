@@ -1,12 +1,13 @@
 // 路石：和轉移門同一種石料，及腰高，立在每個轉移點旁邊（floors/floor-093/README.md「路石」、map.yaml 的 waystones）。
-// 九塊亮著；眠櫻庭門前那塊沒有亮，被樹根纏住。只是立在那裡，轉移的規則在 core/journey.mjs。
+// 城裡六塊一開始就亮；城外三塊走到旁邊才慢慢亮起來；眠櫻庭門前那塊不會亮，被樹根纏住。只是立在那裡，轉移的規則在 core/journey.mjs。
 import * as THREE from 'three';
 import { STOPS } from './floor-plan.mjs';
 import { limb, merge, V } from '../core/build.mjs';
-import { sin, cos, PI, hypot, abs, hash, mix } from '../core/math.mjs';
+import { sin, cos, PI, hypot, abs, hash, mix, min } from '../core/math.mjs';
 
 const AWAY = 2.2, // 離玩家出現的地方幾公尺
-  WIDE = 0.5; // 擋路的半徑
+  WIDE = 0.5, // 擋路的半徑
+  WAKE = 1.6; // 走到旁邊之後，幾秒完全亮起來
 // 沒有亮的那一塊：庭門前，路的東側。它不是轉移點，所以不在 STOPS 裡
 const DARK = { zone: 'avenue', x: 7, z: -430 };
 
@@ -42,10 +43,11 @@ function rock(seed) {
 }
 
 // 刻痕：一個圓（門）和底下一道直線（路），兩面都有，磨得深淺不一。亮著的從刻痕裡滲出冰青的光，斷斷續續的，不是一圈霓虹燈
-const stone = (uT, lit) => {
+// uOn：0 是暗的，1 是全亮
+const stone = (uT, uOn) => {
   const m = new THREE.MeshStandardMaterial({ color: '#737c9c', roughness: 0.92, metalness: 0.05 });
   m.onBeforeCompile = q => {
-    q.uniforms.uT = uT;
+    Object.assign(q.uniforms, { uT, uOn });
     q.vertexShader = q.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vO, vWn;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvO = position; vWn = normalize(mat3(modelMatrix) * normal);');
@@ -53,7 +55,7 @@ const stone = (uT, lit) => {
       .replace(
         '#include <common>',
         `#include <common>
-      uniform float uT; varying vec3 vO, vWn; float hs(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5); } float ns(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hs(i), hs(i + vec2(1., 0.)), f.x), mix(hs(i + vec2(0., 1.)), hs(i + vec2(1., 1.)), f.x), f.y); }
+      uniform float uT, uOn; varying vec3 vO, vWn; float hs(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5); } float ns(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hs(i), hs(i + vec2(1., 0.)), f.x), mix(hs(i + vec2(0., 1.)), hs(i + vec2(1., 1.)), f.x), f.y); }
       float carved(vec2 p){ p += (vec2(ns(p * 11.), ns(p * 11. + 7.)) - .5) * .022; float d = abs(length(p - vec2(0., .66)) - .12), l = max(abs(p.x), max(.17 - p.y, p.y - .48)), w = .006 + .011 * ns(p * 6. + 3.); return smoothstep(w + .008, w * .4, min(d, l)); }
       float shine(vec2 p){ return exp(-abs(length(p - vec2(0., .66)) - .12) * 13.) + exp(-max(abs(p.x), max(.17 - p.y, p.y - .48)) * 14.) * .8; }`,
       )
@@ -62,15 +64,36 @@ const stone = (uT, lit) => {
         `#include <emissivemap_fragment>
       { float grain = ns(vO.xy * 9. + vO.z * 7.) * .6 + ns(vO.xy * 27.) * .4, cut = carved(vO.xy), snow = smoothstep(.45, .95, vWn.y) * smoothstep(.35, .65, grain);
         diffuseColor.rgb *= .72 + .5 * grain; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.70, .80, 1.), snow * .75) * (1. - .7 * cut);
-        totalEmissiveRadiance += ${lit ? '(vec3(.34, .66, .95) * cut * (.12 + 1.25 * smoothstep(.30, .72, ns(vO.xy * 7. + 2.) * .7 + ns(vO.xy * 19.) * .3)) + vec3(.07, .20, .44) * shine(vO.xy) * (.25 + .5 * grain)) * (.84 + .16 * sin(uT * 1.1))' : 'vec3(.012, .016, .035)'}; }`,
+        totalEmissiveRadiance += mix(vec3(.012, .016, .035), (vec3(.34, .66, .95) * cut * (.12 + 1.25 * smoothstep(.30, .72, ns(vO.xy * 7. + 2.) * .7 + ns(vO.xy * 19.) * .3)) + vec3(.07, .20, .44) * shine(vO.xy) * (.25 + .5 * grain)) * (.84 + .16 * sin(uT * 1.1)), uOn); }`,
       );
   };
-  m.customProgramCacheKey = () => 'waystone' + (lit ? 1 : 0);
+  m.customProgramCacheKey = () => 'waystone';
   return m;
 };
 
-// 給一張地圖插上它的路石。stage 是那張地圖的 build() 回傳的東西；擋路與每格更新接在原本的後面
-export function withStones(stage, zone) {
+// 石頭腳邊的一圈光。用加亮的方式疊上去，所以黑色就是看不見
+const GLOW = '#143663';
+const halo = () => {
+  const pool = new THREE.MeshBasicMaterial({
+    color: GLOW, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  });
+  pool.onBeforeCompile = q => {
+    q.vertexShader = q.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 vP;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = position.xz;');
+    q.fragmentShader = q.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec2 vP;')
+      .replace(
+        '#include <opaque_fragment>',
+        'float r = length(vP); outgoingLight *= exp(-r * r * 2.2) * smoothstep(1.6, .9, r);\n#include <opaque_fragment>',
+      );
+  };
+  pool.customProgramCacheKey = () => 'waystone-pool';
+  return pool;
+};
+
+// 給一張地圖插上它的路石。stage 是那張地圖的 build() 回傳的東西；擋路與每格更新接在原本的後面。awake：亮著的路石（代號的 Set，core/journey.mjs 填）
+export function withStones(stage, zone, awake) {
   const uT = { value: 0 },
     group = new THREE.Group(),
     list = [],
@@ -95,37 +118,32 @@ export function withStones(stage, zone) {
       .map(d => s.yaw - (d * PI) / 180)
       .map(a => ({ x: s.x - sin(a) * AWAY, z: s.z - cos(a) * AWAY }))
       .find(q => free(q.x, q.z));
-    if (spot) list.push({ id: s.id, ...spot, face: Math.atan2(s.x - spot.x, s.z - spot.z), lit: true });
+    if (spot) list.push({ id: s.id, ...spot, face: Math.atan2(s.x - spot.x, s.z - spot.z), lit: !s.visit || awake.has(s.id), visit: !!s.visit });
     else console.warn('[floor-093] 路石找不到地方立：' + s.id);
   }
   if (zone === DARK.zone) list.push({ id: 'court', x: DARK.x, z: DARK.z, face: -PI / 2 + 0.5, lit: false });
-  const on = stone(uT, true),
-    off = stone(uT, false),
-    pool = new THREE.MeshBasicMaterial({
-      color: '#143663', transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    });
-  pool.onBeforeCompile = q => {
-    q.vertexShader = q.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec2 vP;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvP = position.xz;');
-    q.fragmentShader = q.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec2 vP;')
-      .replace(
-        '#include <opaque_fragment>',
-        'float r = length(vP); outgoingLight *= exp(-r * r * 2.2) * smoothstep(1.6, .9, r);\n#include <opaque_fragment>',
-      );
-  };
-  pool.customProgramCacheKey = () => 'waystone-pool';
-  const disc = new THREE.CircleGeometry(1.6, 24).rotateX(-PI / 2);
+  const on = stone(uT, { value: 1 }),
+    off = stone(uT, { value: 0 }),
+    pool = halo(),
+    waking = [], // 走到旁邊才亮的，還沒全亮
+    disc = new THREE.CircleGeometry(1.6, 24).rotateX(-PI / 2);
   list.forEach((s, i) => {
-    const m = new THREE.Mesh(rock(i + zone.length), s.lit ? on : off),
+    const later = s.visit && !s.lit,
+      uOn = { value: s.lit ? 1 : 0 },
+      m = new THREE.Mesh(rock(i + zone.length), later ? stone(uT, uOn) : s.lit ? on : off),
       y = at0(s.x, s.z);
     m.name = 'waystone-' + s.id;
+    m.userData.uOn = uOn;
     m.position.set(s.x, y - 0.05, s.z);
     m.rotation.set((hash(i, 3) - 0.5) * 0.08, s.face, (hash(i, 5) - 0.5) * 0.1);
     group.add(m);
-    if (s.lit) {
-      const g = new THREE.Mesh(disc, pool);
+    if (s.lit || later) {
+      const g = new THREE.Mesh(disc, later ? halo() : pool);
+      if (later) {
+        g.visible = false;
+        g.material.color.setScalar(0);
+        waking.push({ s, uOn, g });
+      }
       g.position.set(s.x, y + 0.045, s.z);
       g.renderOrder = 1;
       group.add(g);
@@ -172,6 +190,12 @@ export function withStones(stage, zone) {
     },
     update(o) {
       uT.value = o.clock;
+      for (const w of waking) {
+        if (!awake.has(w.s.id) || w.uOn.value === 1) continue;
+        w.s.lit = w.g.visible = true;
+        w.uOn.value = min(1, w.uOn.value + o.dt / WAKE);
+        w.g.material.color.set(GLOW).multiplyScalar(w.uOn.value);
+      }
       return update(o);
     },
   });

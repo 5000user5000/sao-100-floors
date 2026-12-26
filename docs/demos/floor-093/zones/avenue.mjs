@@ -90,7 +90,7 @@ export const createZone = ctx =>
           E.z = min(ROAD.from + 0.6, E.z);
         },
       };
-      return withStones(stage, 'avenue');
+      return withStones(stage, 'avenue', ctx.world.lit);
     },
     spawns: { south: { x: 0, z: 114, yaw: 0 }, north: { x: 0, z: -432, yaw: PI }, ...landings('avenue') },
     enter: (name, w) => D.enterAt(name, w.yielded),

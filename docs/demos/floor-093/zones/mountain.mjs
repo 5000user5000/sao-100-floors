@@ -56,7 +56,7 @@ export const createZone = ctx => {
         ? { id: 'golem', mix: { cello: g.time - (X.foe.hurtAt ?? -9) > 5 ? 1 : 0 } }
         : { id: 'hill', mix: { violin: deep ? 0 : fight ? 0.3 : 1, strings: deep ? 0 : 1, drip: deep ? 1 : 0 } };
     },
-    build: ({ env, ctx }) => withStones(buildMountain({ env, dawn: ctx.world.cleared }), 'mountain'),
+    build: ({ env, ctx }) => withStones(buildMountain({ env, dawn: ctx.world.cleared }), 'mountain', ctx.world.lit),
     spawns: SPAWNS, exits: [{ id: 'castle', test: p => p.x > -205.4 && p.z > 310, to: 'castle', spawn: 'west' }],
     fresh(g) {
       const s = SPAWNS[ctx.spawn] ?? SPAWNS.south;

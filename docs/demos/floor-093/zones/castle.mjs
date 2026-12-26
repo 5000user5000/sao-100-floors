@@ -82,7 +82,7 @@ export const createZone = ctx =>
     music: (p, g, zone) =>
       zone.xmas?.song ? { id: 'carol', fade: 1 } : { id: song(p, ctx.world), mix: { answer: ctx.world.cleared ? 1 : 0 } },
     views: VIEWS,
-    build: ({ env, ctx }) => withStones(buildCastle({ env, dawn: ctx.world.cleared }), 'castle'),
+    build: ({ env, ctx }) => withStones(buildCastle({ env, dawn: ctx.world.cleared }), 'castle', ctx.world.lit),
     spawns: {
       gate: { x: 0, z: 311.8, yaw: 0 }, south: { x: 0, z: 534, yaw: 0 }, north: { x: 0, z: 128, yaw: PI },
       plaza: { x: 0, z: 334, yaw: 0 }, west: { x: -196, z: 320, yaw: -PI / 2 },

@@ -6,7 +6,8 @@ import { ROAD, GORGE, open, gap } from '../road/road-map.mjs';
 import { FOES } from '../road/duel.mjs';
 import { PI, cos, sin, hypot, min } from '../core/math.mjs';
 
-// 可以轉移的地點（層主 2026-12-24）：一開始就全部開放；離團長最近的是裂谷橋頭；眠櫻庭看得到、但不能選，只有標題畫面的「直接挑戰團長」能直接進去。
+// 可以轉移的地點：城裡的一開始就開放；城外三塊（visit）走到旁邊才亮，之後才能去（systems/CORE_MECHANICS_SPEC.md §5「野外必須親自踏足」）。
+// 離團長最近的是裂谷橋頭；眠櫻庭看得到、但不能選，只有標題畫面的「直接挑戰團長」能直接進去。
 // yaw 是抵達時鏡頭的方向，0 朝北；name、note 是文字的代號（ui/text.mjs）；side 是地圖上的字放哪一邊
 export const STOPS = [
   { id: 'plaza', zone: 'castle', x: 0, z: 311.8, yaw: 0, side: 'right' },
@@ -14,11 +15,11 @@ export const STOPS = [
   { id: 'forge', zone: 'castle', x: -111, z: 320, yaw: PI / 2, side: 'below' },
   { id: 'grave', zone: 'castle', x: 95, z: 214, yaw: 0, side: 'right' },
   { id: 'lookout', zone: 'castle', x: 48, z: 501, yaw: PI, side: 'right' },
-  { id: 'stairs', zone: 'castle', x: 0, z: 534, yaw: 0, side: 'left' },
+  { id: 'stairs', zone: 'castle', x: 0, z: 534, yaw: 0, side: 'left', visit: true },
   { id: 'west', zone: 'castle', x: -184, z: 320, yaw: PI / 2, side: 'left' },
   { id: 'north', zone: 'castle', x: 0, z: 132, yaw: 0, side: 'right' },
-  { id: 'bridge', zone: 'avenue', x: 0, z: GORGE.from + 7, yaw: 0, side: 'right' },
-  { id: 'pithead', zone: 'mountain', x: -355.5, z: -73.5, yaw: PI / 4, side: 'left' },
+  { id: 'bridge', zone: 'avenue', x: 0, z: GORGE.from + 7, yaw: 0, side: 'right', visit: true },
+  { id: 'pithead', zone: 'mountain', x: -355.5, z: -73.5, yaw: PI / 4, side: 'left', visit: true },
   { id: 'court', zone: 'court', x: 0, z: -480, side: 'right', sealed: true },
 ].map(s => ({ ...s, name: 'map.' + s.id, note: 'map.' + s.id + 'Note' }));
 export const stopOf = id => STOPS.find(s => s.id === id);

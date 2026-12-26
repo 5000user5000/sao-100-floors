@@ -36,6 +36,7 @@ import { keepScroll, easySlide } from './ui/menu.mjs';
 import { createTitle } from './ui/title.mjs';
 import { createAtlas } from './ui/atlas.mjs';
 import { createJourney } from './core/journey.mjs';
+import { allOpen } from '../../shared/travel/travel.js';
 import { STOPS, skips } from './scene/floor-plan.mjs';
 import { xmasOn } from './season/day.mjs';
 
@@ -163,9 +164,9 @@ export async function main({ touch = null, login = { on: false, done: Promise.re
     bossHud = createHud({ t, camera, tr }),
     walkHud = createWalkHud({ t, camera, skills: CFG.skills });
   walkHud.fps = bossHud.fps;
-  // 這次遊玩的進度，只存在記憶體。skipped：用地圖轉移到它北邊而跳過的空甲
+  // 這次遊玩的進度，只存在記憶體。skipped：用地圖轉移到它北邊而跳過的空甲；lit：亮著的路石
   const world = {
-    yielded: new Set(), skipped: new Set(), shades: new Set(), cleared: false, gate: false, oath: createOath(), told: new Set(),
+    yielded: new Set(), skipped: new Set(), shades: new Set(), lit: new Set(), cleared: false, gate: false, oath: createOath(), told: new Set(),
   };
   const ctx = {
     tr,
@@ -437,6 +438,13 @@ export async function main({ touch = null, login = { on: false, done: Promise.re
       }
     },
     tell: k => ctx.hud.say(t(k), '', 3, true),
+    lit: world.lit,
+    // 走到城外的路石旁邊，它就亮起來（scene/waystone.mjs 自己會慢慢亮）
+    light: s => {
+      sound.sfx('wake', { gain: 0.45 });
+      ctx.hud.say(t('map.lit', { place: t(s.name) }), t('map.litSub'), 3.2);
+    },
+    all: allOpen(location.search),
   });
   const atlas = createAtlas({
     t,
