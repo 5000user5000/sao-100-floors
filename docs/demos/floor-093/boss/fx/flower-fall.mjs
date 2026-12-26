@@ -59,9 +59,13 @@ const FALL_F = `uniform vec3 uFogC; uniform float uFogD, uLit; varying vec3 vN, 
 
 // 地上的落花。遠處看不出一片一片，就淡成一層平均的顏色，才不會閃。uPull：舉起第十三劍時從外往裡收
 const CARPET_F = `uniform float uCover, uPull, uFogD, uLit; uniform vec3 uHer, uFogC; varying vec3 vW; float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); } float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1., 0.)), f.x), mix(h(i + vec2(0., 1.)), h(i + vec2(1., 1.)), f.x), f.y); }
-  float soft = 0.; vec4 leaf(vec2 q, float s, float cov){ vec2 i = floor(q), f = fract(q) - .5; float t = h(i + s + 5.) * 6.2832, z = 2.6 + 2.2 * h(i + s + 13.); f += (vec2(h(i + s + 3.), h(i + s + 7.)) - .5) * .6; f = vec2(f.x * cos(t) - f.y * sin(t), f.x * sin(t) + f.y * cos(t)); float d = length(vec2(f.x * (1.55 - f.y * z * .5), f.y)) * z + smoothstep(.16, .0, abs(f.x) * z) * smoothstep(.45, .95, f.y * z) * .6; return vec4(mix(vec3(.66, .24, .40), vec3(1., .66, .78), h(i + s + 11.)) * (.86 + .3 * f.y * z), smoothstep(1., .84 - soft, d) * step(h(i + s), cov)); }
-  void main(){ vec2 w = vW.xz - uHer.xz; float R = length(w), edge = 36. * (1. - uPull), big = n(vW.xz * .16 + 3.) * .65 + n(vW.xz * .55) * .35, cov = uCover * (.16 + 1.25 * smoothstep(.22, .72, big)) * smoothstep(edge, edge * .72 - .4, R) * smoothstep(33.5, 27., length(vW.xz)); if (cov < .01) discard; vec2 q = uHer.xz + w * (1. + .9 * uPull * uPull); float fw = fwidth(q.x) + fwidth(q.y), dust = n(vW.xz * 3.1) * .5 + n(vW.xz * 8.3) * .5, lod = smoothstep(.05, .2, fw);
-    soft = min(.7, fw * 6.); vec4 a = leaf(q * 5.3, 0., cov), b = leaf(q * 7.9 + 4.7, 31., cov * .9), c = b.a > .5 ? b : a; c.a = max(a.a, b.a); LAYER c = mix(c, vec4(vec3(.86, .48, .60) * (.7 + .6 * dust), min(.85, cov * (.3 + .75 * dust))), lod); float f = 1. - exp(-pow(distance(vW, cameraPosition) * uFogD, 2.)); gl_FragColor = vec4(mix(c.rgb * uLit * (1. + .5 * exp(-R * .4)), uFogC, clamp(f, 0., .72)), c.a);
+  float soft = 0.; vec4 leaf(vec2 q, float s, float cov, bool all){ vec2 i = floor(q) + s; float on = h(i); if (!all && cov < on) return vec4(0.); vec2 f = fract(q) - .5; float t = h(i + 5.) * 6.2832, z = 2.6 + 2.2 * h(i + 13.); f += (vec2(h(i + 3.), h(i + 7.)) - .5) * .6; f = vec2(f.x * cos(t) - f.y * sin(t), f.x * sin(t) + f.y * cos(t)); float d = length(vec2(f.x * (1.55 - f.y * z * .5), f.y)) * z + smoothstep(.16, .0, abs(f.x) * z) * smoothstep(.45, .95, f.y * z) * .6; return vec4(mix(vec3(.66, .24, .40), vec3(1., .66, .78), h(i + 11.)) * (.86 + .3 * f.y * z), smoothstep(1., .84 - soft, d) * step(on, cov)); }
+  void main(){ vec2 w = vW.xz - uHer.xz, q = uHer.xz + w * (1. + .9 * uPull * uPull); float fw = fwidth(q.x) + fwidth(q.y), R = length(w), edge = 36. * (1. - uPull), ra = smoothstep(edge, edge * .72 - .4, R), rb = smoothstep(33.5, 27., length(vW.xz)); if (ra * rb <= 0.) discard;
+    float big = n(vW.xz * .16 + 3.) * .65 + n(vW.xz * .55) * .35, cov = uCover * (.16 + 1.25 * smoothstep(.22, .72, big)) * ra * rb, lod = smoothstep(.05, .2, fw); if (cov < .01) discard; vec4 c = vec4(0.);
+    // 近處看得到一片片，遠處只剩平均的顏色：各算各的，中間那一段才兩種都算。上面那層蓋滿的地方，下面那層不必算
+    if (lod < 1.) { soft = min(.7, fw * 6.); bool all = lod > 0.; vec4 b = leaf(q * 7.9 + 4.7, 31., cov * .9, false); c = b; if (b.a < 1.) { vec4 a = leaf(q * 5.3, 0., cov, all || b.a > 0.); if (b.a <= .5) c = a; c.a = max(a.a, b.a); } LAYER }
+    if (lod > 0.) { float dust = n(vW.xz * 3.1) * .5 + n(vW.xz * 8.3) * .5; c = mix(c, vec4(vec3(.86, .48, .60) * (.7 + .6 * dust), min(.85, cov * (.3 + .75 * dust))), lod); } if (c.a <= 0.) discard;
+    float f = 1. - exp(-pow(distance(vW, cameraPosition) * uFogD, 2.)); gl_FragColor = vec4(mix(c.rgb * uLit * (1. + .5 * exp(-R * .4)), uFogC, clamp(f, 0., .72)), c.a);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }`;
@@ -89,8 +93,8 @@ const VEIL_V =
     vW = p; vec4 c = viewMatrix * vec4(p, 1.); vA *= smoothstep(1., 4.5, -c.z); gl_Position = projectionMatrix * c; }`;
 const VEIL_F =
   phone => `uniform float uLit, uT, uLeft; varying vec2 vQ; varying vec3 vW; varying float vY, vS, vA, vHue, vPink; ${VEIL(phone)}
-  void main(){ vec4 c = veil(vQ, vY, uT * 1.7); vec3 n = normalize(cross(dFdx(vW), dFdy(vW))), k = mix(c.rgb, vec3(.50, .22, 1.), vHue * .7); k = mix(k, vec3(1., .46, .74), vPink * .62);
-    float edge_ = smoothstep(.04, .6, abs(dot(n, normalize(cameraPosition - vW)))); gl_FragColor = vec4(k * c.a * vA * edge_ * smoothstep(1., .25, abs(vS)) * uLit * uLeft, 1.); }`; // edge_：側著看的地方淡掉，不然疊起來會變成一條硬邊
+  void main(){ vec3 n = normalize(cross(dFdx(vW), dFdy(vW))); if (vY < -.03 || vY > 1.25) discard; float edge_ = smoothstep(.04, .6, abs(dot(n, normalize(cameraPosition - vW)))), show = vA * edge_ * smoothstep(1., .25, abs(vS)) * uLit * uLeft; if (show < .002) discard; // 還沒垂到、暗到看不見的地方不必算
+    vec4 c = veil(vQ, vY, uT * 1.7); vec3 k = mix(c.rgb, vec3(.50, .22, 1.), vHue * .7); k = mix(k, vec3(1., .46, .74), vPink * .62); gl_FragColor = vec4(k * c.a * show, 1.); }`; // edge_：側著看的地方淡掉，不然疊起來會變成一條硬邊
 
 // 劍上的光：花瓣聚成的長刃裡面那一條。永遠面向鏡頭，中間白、邊緣是極光的青與紫
 const EDGE_V = `uniform vec3 uHilt, uAx; uniform float uLen; varying vec2 vU; void main(){ float u = uv.y, w = .46 * (1. - .82 * u * u); vec3 p = uHilt + uAx * u * uLen * 1.06; p += normalize(cameraPosition - p) * .3; vec3 s = normalize(cross(uAx, cameraPosition - p)); vU = vec2(uv.x * 2. - 1., u); gl_Position = projectionMatrix * viewMatrix * vec4(p + s * vU.x * w, 1.); }`;
@@ -182,10 +186,7 @@ export function createFlowerFall({
         transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
         vertexShader:
           'varying vec3 vW; void main(){ vW = (modelMatrix * vec4(position, 1.)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.); }',
-        fragmentShader: CARPET_F.replace(
-          'LAYER',
-          phone ? '' : 'vec4 e = leaf(q * 11.3 + 1.9, 57., cov * .9); if (c.a < .5) c = e;',
-        ),
+        fragmentShader: CARPET_F.replace('LAYER', phone ? '' : 'if (c.a < .5) c = leaf(q * 11.3 + 1.9, 57., cov * .9, all);'),
         uniforms: { uCover: u(0), uPull: u(0), uHer: u(mid.clone()), uFogC: FC, uFogD: FD, uLit: u(0.62) },
       }),
     ),

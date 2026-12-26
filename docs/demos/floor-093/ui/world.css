@@ -43,8 +43,6 @@ details { margin: 0 0 12px; } summary { cursor: pointer; color: var(--petal); pa
 
 /* 直式手機：說明表改成一列一項，誓約一欄 */
 @media (max-width: 560px) and (orientation: portrait) { .vows { grid-template-columns: 1fr; } #help table:not(details table) tr { display: grid; grid-template-columns: 4.6em 1fr; } #help table:not(details table) :is(table, tbody) { display: block; } }
-/* 第十三劍舉起時四周暗下來，只留中間（boss/fx/thirteen-fx.mjs 控制深淺） */
-#dusk { position: fixed; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(ellipse 78% 62% at 50% 44%, rgba(5, 7, 13, 0) 30%, rgba(5, 7, 13, .84) 100%); } #dusk[hidden] { display: none; }
 /* 三人小隊：道具、單挑的倒數與破綻 */
 .walk #items, .walk #duel, .touch #items { display: none; } #items { right: 20px; bottom: 24px; display: flex; gap: 16px; font-size: 15px; text-shadow: 0 1px 3px #000; } #items b { font-weight: 500; margin: 0 2px 0 6px; } #items i { font-style: normal; color: #8ff2b0; font-weight: 600; } #items .none { opacity: .4; }
 #duel { top: 128px; left: 50%; transform: translateX(-50%); display: flex; gap: 12px; align-items: center; font-size: 18px; text-shadow: 0 1px 4px #000; } #duel[hidden] { display: none; } #duel b { font-weight: 600; color: #cdbbff; letter-spacing: .06em; } #duel span { display: flex; gap: 7px; } #duel i { width: 11px; height: 11px; transform: rotate(45deg); border: 1px solid #b9a4ff; } #duel i.on { background: #d9ceff; box-shadow: 0 0 9px #9b7cff; }

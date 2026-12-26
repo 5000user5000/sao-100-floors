@@ -15,6 +15,7 @@ import { createStageMusic, loadScores } from './audio/stage-music.mjs';
 import { context, playWhenSilent, unlockOnTap } from './audio/context.mjs';
 import { createFlash } from './fx/flash.mjs';
 import { createPace } from './core/pace.mjs';
+import { createWhy } from './core/why.mjs';
 import { skyVariant } from './sky/variants.mjs';
 import { CFG, rescueOf, saving, summary } from './boss/rules/combat.mjs';
 import { createWalkHud } from './ui/walk-hud.mjs';
@@ -167,8 +168,27 @@ export async function main({ touch = null, login = { on: false, done: Promise.re
     yielded: new Set(), skipped: new Set(), shades: new Set(), cleared: false, gate: false, oath: createOath(), told: new Set(),
   };
   const ctx = {
-    tr, THREE, renderer, scene, camera, sky, sound, music, hud: walkHud, t, prefs, flash, SKY, skyFog, dev, input: null, res: 1,
-    world, touch, sharp, spawn: undefined,
+    tr,
+    THREE,
+    renderer,
+    scene,
+    camera,
+    sky,
+    sound,
+    music,
+    hud: walkHud,
+    t,
+    prefs,
+    flash,
+    SKY,
+    skyFog,
+    dev,
+    input: null, res: 1,
+    world,
+    touch,
+    sharp,
+    spawn: undefined,
+    why: params.has('why') ? createWhy(renderer.getContext()) : null,
   };
   let zone = null,
     id = null,
@@ -664,6 +684,7 @@ export async function main({ touch = null, login = { on: false, done: Promise.re
     trim.update();
     renderer.render(scene, camera);
     zone?.painted?.(renderer);
+    if (ctx.live) ctx.why?.sent(zone.stage, tardy);
     ctx.lap('render');
   }
   const playing = () => !!zone?.on && !zone.game.over && !menuOpen() && !document.hidden && !busy,
@@ -674,6 +695,7 @@ export async function main({ touch = null, login = { on: false, done: Promise.re
     lastT = 0,
     manual = false,
     cost = 0,
+    tardy = 0,
     live = false;
   renderer.setAnimationLoop(now => {
     timer.update(now);
@@ -692,6 +714,8 @@ export async function main({ touch = null, login = { on: false, done: Promise.re
     }
     if (manual) return;
     ctx.live = live && playing();
+    // 該畫這一格的時候，晚了幾毫秒才輪到（core/why.mjs）
+    tardy = performance.now() - now;
     if (ctx.live && raw < 0.5) {
       dynres.sample(now, raw * 1000);
       if (raw > 0.025) zone.slow?.(raw * 1000, cost, parts);

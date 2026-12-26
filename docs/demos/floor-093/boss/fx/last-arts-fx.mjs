@@ -28,7 +28,9 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z),
 
 // clash：兩劍相碰的火花（core/clash.mjs）；title：大字與數劍；jolt(who, x, y, z)：誰的身體被震一下
 // roll：震波與地裂（shockwave.mjs）；bloom：炸開的花；aura：劍氣。都和她其他的招式共用，由 court.mjs 更新與收掉
-export function createLastArtsFx({ root, cap, phone, flash, strikes, roll, bloom, aura, gust, sfx, S, clash, title, jolt }) {
+export function createLastArtsFx({
+  root, vignette, cap, phone, flash, strikes, roll, bloom, aura, gust, sfx, S, clash, title, jolt,
+}) {
   const scars = createScars({ root, flash }),
     pane = createPane({ root, flash });
   const all = [],
@@ -132,7 +134,6 @@ export function createLastArtsFx({ root, cap, phone, flash, strikes, roll, bloom
     'art-night',
     2,
   );
-  const dusk = globalThis.document?.querySelector('#dusk');
 
   /* ---------- 每一劍 ---------- */
   // 晚一點才發生的事：拔刀之後靜半拍，花才炸開。照真實時間走
@@ -593,12 +594,11 @@ export function createLastArtsFx({ root, cap, phone, flash, strikes, roll, bloom
       }
       // 壓迫感：她在天上的時候四周暗下來，地面開始震
       const dark = sky ? smooth((q.t - M.demise.rise) / 0.7) * (1 - smooth((q.t - last + 0.08) / 0.1)) : 0;
-      // 只在有變化的時候碰 DOM；十三劍也用同一層，收掉之後要還給它
+      // 十三劍也用同一層：只在有變化的時候碰，收掉之後要還給它
       const shade = Math.round(dark * 30) / 30;
-      if (dusk && shade !== shown) {
+      if (shade !== shown) {
         shown = shade;
-        dusk.hidden = !shade;
-        dusk.style.opacity = (0.72 * shade).toFixed(2);
+        vignette.set(0.72 * shade);
       }
       if (sky && q.t > M.demise.rise + 0.5 && q.t < last && !flash.calm)
         S.quake = max(S.quake, 0.22 + 0.62 * ((q.t - M.demise.rise) / (last - M.demise.rise)) ** 2);
@@ -610,7 +610,7 @@ export function createLastArtsFx({ root, cap, phone, flash, strikes, roll, bloom
       scars.clear();
       pane.clear();
       title.clear();
-      if (dusk && shown) dusk.hidden = true;
+      if (shown) vignette.set(0);
       shown = 0;
       for (const o of all) o.visible = false;
     },

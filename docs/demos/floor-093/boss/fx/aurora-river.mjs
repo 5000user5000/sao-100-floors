@@ -8,7 +8,7 @@ import { MIST, sheet } from '../../core/aurora.mjs';
 export function createRiver({ root, flows, phone = false }) {
   const layers = phone ? 2 : 3,
     total = flows * layers,
-    flat = sheet(1, phone ? 22 : 34, phone ? 4 : 6),
+    flat = sheet(1, phone ? 32 : 44, phone ? 4 : 6),
     geo = new THREE.InstancedBufferGeometry();
   geo.index = flat.index;
   geo.setAttribute('position', flat.attributes.position);
@@ -28,7 +28,7 @@ export function createRiver({ root, flows, phone = false }) {
       transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
       uniforms: { uT: { value: 0 } },
       vertexShader: `
-        attribute vec3 aA, aB; attribute vec4 aS; attribute vec3 aL; uniform float uT; varying float vU, vY, vM, vF; varying vec4 vS; varying float vI;
+        attribute vec3 aA, aB; attribute vec4 aS; attribute vec3 aL; uniform float uT; varying float vU, vY, vM, vF; varying vec4 vS, vN; varying float vI; ${MIST}
         vec3 at(float u, float y){
           vec2 d = aB.xz - aA.xz; float len = max(length(d), .01), k = aL.x, s = aL.y, mid = sin(3.14159 * clamp(u, 0., 1.)), g = smoothstep(0., 1., u), turn = sin(s * 12.9) > 0. ? 1. : -1.; vec2 n = vec2(-d.y, d.x) / len;
           float low = aL.z < .5 ? mix(aA.y - 3.6, aB.y - 1.2, g) : mix(aA.y - .7, aB.y - 3.4, g), tall = aL.z < .5 ? mix(5.4, 2.6, g) : mix(1.7, 5., g);
@@ -38,16 +38,20 @@ export function createRiver({ root, flows, phone = false }) {
         void main(){
           vU = position.y; vY = position.z * .5 + .5; vS = aS; vI = aL.y + aL.x * 3.7; vM = vU * distance(aA.xz, aB.xz);
           if (aS.x < .01) { gl_Position = vec4(2., 2., 2., 1.); return; }
+          // 只跟「走了幾公尺」有關的四個雜訊在這裡算，一格一格變化很慢，內插看不出差別：一團團的亮暗、下緣、上緣、散掉的先後（和 core/aurora.mjs 的 mist 同一套算式）
+          vN = vec4(mn(vec2(vM * .34 + vI * 9.7 - uT * .1, vI * 3.1 + uT * .07)), .12 + .26 * mn(vec2(vM * .42 - uT * .12, vI * 2.3 + 11.)), .34 + .3 * mn(vec2(vM * .3 + uT * .08, vI * 4.7 + 31.)), mn(vec2(vM * .6 + vI, uT * .3)));
           vec3 p = at(vU, vY), along = at(vU + .015, vY) - at(vU - .015, vY), up = at(vU, vY + .05) - at(vU, vY - .05), to = cameraPosition - p; float far = length(to);
           vF = smoothstep(.05, .5, abs(dot(normalize(cross(along, up)), to / far))) * smoothstep(2.5, 8., far) * smoothstep(0., .9, p.y);
           gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.);
         }`,
       fragmentShader: `
-        uniform float uT; varying float vU, vY, vM, vF; varying vec4 vS; varying float vI; ${MIST}
+        uniform float uT; varying float vU, vY, vM, vF; varying vec4 vS, vN; varying float vI; ${MIST}
         void main(){
-          vec4 c = mist(vM, vY, vI, uT); float n = mn(vec2(vM * .6 + vI, uT * .3)), front = vS.y > .995 ? 1. : smoothstep(vS.y * 1.3, vS.y * 1.3 - .3, vU);
-          float a = c.a * vF * vS.x * front * smoothstep(0., .12, vU) * smoothstep(1., .82, vU) * (1. - smoothstep(n * .5, n * .5 + .5, vS.z * 1.02));
-          gl_FragColor = vec4(mix(c.rgb, vec3(.46, .25, .95), vS.w * .55) * a * ${phone ? '.9' : '.72'}, 1.);
+          // 還沒流到、已經散掉、上下緣之外的地方先丟掉，剩下的才算細的那一層雜訊
+          float h = vY - vN.y, up = max(0., h), front = vS.y > .995 ? 1. : smoothstep(vS.y * 1.3, vS.y * 1.3 - .3, vU), left = vS.z > 0. ? 1. - smoothstep(vN.w * .5, vN.w * .5 + .5, vS.z * 1.02) : 1.;
+          float a = vF * vS.x * front * left * smoothstep(0., .12, vU) * smoothstep(1., .82, vU) * smoothstep(-.2, .12, h) * exp(-up * up / (vN.z * vN.z)) * smoothstep(1., .72, vY) * smoothstep(0., .1, vY); if (a < .004) discard;
+          float big = vN.x * .68 + mn(vec2(vM * .8 + vI * 4.3 + uT * .13, vI * 7.7 + vY * .9)) * .32; a *= smoothstep(.26, .78, big);
+          gl_FragColor = vec4(mix(mistColor(h + (big - .5) * .5), vec3(.46, .25, .95), vS.w * .55) * a * ${phone ? '.9' : '.72'}, 1.);
         }`,
     }),
   );

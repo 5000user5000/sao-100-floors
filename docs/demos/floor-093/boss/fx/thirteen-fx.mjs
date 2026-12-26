@@ -68,10 +68,11 @@ const SCAR_V = `attribute vec4 aO, aS; uniform float uT, uFlow, uFade; varying v
   gl_Position = projectionMatrix * modelViewMatrix * vec4(aO.x + q.x, .034 + aS.w * .0011, aO.y + q.y, 1.); }`;
 const SCAR_F = `uniform float uFade, uT, uCalm; varying vec2 vP; varying float vT, vL, vS, vR;
   float h(float x){ return fract(sin(x * 91.7) * 4375.5); } float n(float x){ float i = floor(x), f = fract(x); return mix(h(i), h(i + 1.), f); }      // 直線內插：轉折是尖的，像石頭裂開
-  void main(){ if (vT < 0.) discard; float d = 9., k = 0., grow = min(1., vT / .09), r = length(vP), a = atan(vP.x, vP.y), side = 9.;
-    if (vS < .5) { float y = (vP.y + .4) / 4.6, w = .05 * pow(max(0., sin(3.1416 * clamp(y, 0., 1.))), .5); float x = vP.x + (n(vP.y * 2.1 + vR) - .5) * .13 + (n(vP.y * 7. + vR) - .5) * .05; d = abs(x) - w; k = step(0., y) * step(y, grow); float q = fract(vP.y * .9 + vR), g = (h(floor(vP.y * .9 + vR)) - .5) * 2.; side = abs(x - g * q * .55) - .018 * (1. - q); }
-    else if (vS < 1.5) { float t = a / 1.5, w = .055 * pow(max(0., cos(1.5708 * clamp(t, -1., 1.))), .55), y = r - 3.05 + (n(a * 5. + vR) - .5) * .16 + (n(a * 19. + vR) - .5) * .06; d = abs(y) - w; k = step(abs(t), 1.) * step(t * .5 + .5, grow); float q = fract(a * 2.7 + vR), g = (h(floor(a * 2.7 + vR)) - .5) * 2.; side = abs(y - g * q * .6) - .018 * (1. - q); }
-    else { float m = a * 1.4324 + (n(r * 2.4 + vR) - .5) * .5, c = abs(fract(m) - .5) * r * .698, w = .055 * smoothstep(3.1, .2, r); d = min(c - w, abs(r - 1.3 + (n(a * 5.) - .5) * .2) - .02); k = step(r, 3.1 * grow); }
+  // 痕只有細細一道，方塊卻有好幾公尺寬：離痕太遠的先丟掉，不必算石頭的紋路。數字是痕寬、光暈與雜訊最多會偏的量加起來
+  void main(){ if (vT < 0.) discard; float d = 9., k = 0., grow = min(1., vT / .09), r = length(vP), side = 9.;
+    if (vS < .5) { float y = (vP.y + .4) / 4.6; if (y < 0. || y > grow) discard; float q = fract(vP.y * .9 + vR), g = (h(floor(vP.y * .9 + vR)) - .5) * 2.; if (abs(vP.x) > .23 && abs(vP.x - g * q * .55) > .13) discard; float w = .05 * pow(max(0., sin(3.1416 * clamp(y, 0., 1.))), .5); float x = vP.x + (n(vP.y * 2.1 + vR) - .5) * .13 + (n(vP.y * 7. + vR) - .5) * .05; d = abs(x) - w; k = 1.; side = abs(x - g * q * .55) - .018 * (1. - q); }
+    else if (vS < 1.5) { float a = atan(vP.x, vP.y), t = a / 1.5; if (abs(t) > 1. || t * .5 + .5 > grow) discard; float q = fract(a * 2.7 + vR), g = (h(floor(a * 2.7 + vR)) - .5) * 2.; if (abs(r - 3.05) > .26 && abs(r - 3.05 - g * q * .6) > .15) discard; float w = .055 * pow(max(0., cos(1.5708 * clamp(t, -1., 1.))), .55), y = r - 3.05 + (n(a * 5. + vR) - .5) * .16 + (n(a * 19. + vR) - .5) * .06; d = abs(y) - w; k = 1.; side = abs(y - g * q * .6) - .018 * (1. - q); }
+    else { if (r > 3.1 * grow) discard; float a = atan(vP.x, vP.y), m = a * 1.4324 + (n(r * 2.4 + vR) - .5) * .5, c = abs(fract(m) - .5) * r * .698, w = .055 * smoothstep(3.1, .2, r); d = min(c - w, abs(r - 1.3 + (n(a * 5.) - .5) * .2) - .02); k = step(r, 3.1 * grow); }
     float hot = exp(-vT * 3.6) * mix(1., .45, uCalm), dark = smoothstep(.02, -.012, min(d, side)) * k, thread = smoothstep(.022, .0, abs(d + .03)) * k, rim = smoothstep(.09, 0., abs(d)) * k, g = hot * 1.2 + .22 + vL * (.42 + .12 * sin(uT * 7. + r * 3.)), al = max(dark * .8, hot * rim * .3) * uFade; if (al + rim * g < .01) discard;
     vec3 c = mix(vec3(.9, .62, .72), vec3(1., .93, .95), clamp(hot + vL * .3, 0., 1.)); gl_FragColor = vec4(c * (thread * g * .9 + rim * (hot * .5 + vL * .16)) * uFade, al); }`;
 
@@ -84,6 +85,7 @@ const LANE_F = `uniform float uP, uA, uT, uHit; varying vec2 vP; float h(vec2 p)
 
 export function createThirteenFx({
   root,
+  vignette,
   cap,
   phone = false,
   flash,
@@ -181,20 +183,17 @@ export function createThirteenFx({
     way = new THREE.Vector3(),
     PALE = new THREE.Color('#ffd3dd'),
     WAS = halo?.color.clone(),
-    AURA = cap.sword.aura?.uniforms.uC.value.clone(),
-    dusk = document.querySelector('#dusk');
+    AURA = cap.sword.aura?.uniforms.uC.value.clone();
   let clock = 0,
     step = 0,
     dark = 0,
     shown = -1,
     glow = 0;
   const light = v => {
-    if (!dusk) return;
     const q = Math.round(v * 40) / 40;
     if (q === shown) return;
     shown = q;
-    dusk.style.opacity = q;
-    dusk.hidden = q <= 0;
+    vignette.set(q);
   };
 
   function arc(n, x, z, f, change = null, strong = 1) {

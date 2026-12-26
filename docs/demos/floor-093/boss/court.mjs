@@ -43,6 +43,7 @@ import { createReform } from './fx/reform.mjs';
 import { createScatter } from './fx/scatter.mjs';
 import { createSlit } from './fx/slit.mjs';
 import { createThirteenFx } from './fx/thirteen-fx.mjs';
+import { createVignette } from './fx/vignette.mjs';
 import { createTrio } from './fx/trio.mjs';
 import { createWeight } from './fx/weight.mjs';
 import { createBloom } from './fx/bloom.mjs';
@@ -155,8 +156,10 @@ export function createZone(ctx) {
     });
   // 庭院的極光與收光：細線換成光幕
   softAurora({ dome, stream, phone });
+  const vignette = createVignette(root);
   const xiii = createThirteenFx({
     root,
+    vignette,
     cap,
     phone,
     flash,
@@ -296,6 +299,7 @@ export function createZone(ctx) {
     shot = createArtShot({ game, S, camera, calm: () => flash.calm }),
     barrage = createLastArtsFx({
       root,
+      vignette,
       cap,
       phone,
       flash,
@@ -533,6 +537,7 @@ export function createZone(ctx) {
     ctx.world.metCaptain = true;
     queue.quiet = first;
     zone.begin();
+    ctx.why?.reset();
     queue.quiet = false;
     // 正式 Demo 拿電腦的上限當分母，手機沒降過也寫 81%。照這台裝置自己的上限算
     ctx.res = ctx.renderer.getPixelRatio() / ctx.sharp();
@@ -554,6 +559,13 @@ export function createZone(ctx) {
       },
       get on() {
         return zone.on;
+      },
+      // 現在打到哪一段（core/why.mjs 分段記）
+      get stage() {
+        const b = zone.game.boss;
+        if (b.state === 'intro') return '登場';
+        if (b.state === 'cough' || b.state === 'oath') return '斬主根';
+        return b.state === 'finale' ? '十三劍' : b.bar < 3 ? `第${'一二三'[b.bar]}條血` : '對劍與四招';
       },
       get report() {
         const o = ctx.world.oath;
@@ -581,6 +593,7 @@ export function createZone(ctx) {
             ? `解析度變化：${S.scale.map(([at, k]) => `${at.toFixed(0)} 秒 ${Math.round(k * 100)}%`).join('、')}\n`
             : '') +
           (S.hitch ? `最久那一格：${Math.round(S.hitch.ms)} ms，開打 ${S.hitch.at.toFixed(0)} 秒，她在${S.hitch.what}\n` : '') +
+          (ctx.why?.text() ?? '') +
           `裝置：${phone ? '手機' : '電腦'} ${innerWidth}×${innerHeight}；減少閃爍：${flash.calm ? '開' : '關'}\n` +
           (o.id ? `誓約：${ctx.t('oath.' + o.id)}（${o.broken ? '違誓' : '守住'}）` : '誓約：沒有立誓')
         );
@@ -589,6 +602,7 @@ export function createZone(ctx) {
       slow(ms, cost, parts) {
         const g = zone.game,
           minute = Math.floor((g?.time ?? 0) / 60);
+        ctx.why?.slow(g?.time ?? 0);
         if (g) (S.drops ??= [])[minute] = (S.drops[minute] ?? 0) + 1;
         if (g && !minute) {
           const ten = Math.floor(g.time / 10);
@@ -705,6 +719,7 @@ export function createZone(ctx) {
         trio.dispose();
         for (const q of [duel, ghosts, double, items, weight, strikes, roll, bloom, aura, clash, slit, barrage]) q.dispose();
         xiii.dispose();
+        vignette.dispose();
         trail.dispose();
         zone.dispose();
       },
