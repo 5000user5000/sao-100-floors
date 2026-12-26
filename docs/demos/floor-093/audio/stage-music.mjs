@@ -93,6 +93,18 @@ export function createStageMusic({
   const end = (id, fade) => {
     for (const p of parts[id]) p.player.stop(fade);
   };
+  function uncue(fade = 0.8) {
+    if (!cue) return;
+    const c = cue;
+    cue = null;
+    end(c.id, fade);
+    if (!c.back || c.back !== now) return;
+    if (c.resume) for (const p of parts[now]) turn(p, p.want, 2);
+    else {
+      end(now, 0.1);
+      now = null;
+    }
+  }
   return {
     // 第一次操作時呼叫
     unlock() {
@@ -155,7 +167,8 @@ export function createStageMusic({
     // 插播一次短曲：目前的曲子先讓開，播完回來
     cue(id, { low = 0.15, resume = true } = {}) {
       if (!ac || !parts[id]) return;
-      cue = { id, left: secondsOf(scores[id]), back: now, resume };
+      // 用聲音裝置的時鐘算：切走分頁時它會停住，回來才接得上
+      cue = { id, until: ac.currentTime + secondsOf(scores[id]), back: now, resume };
       if (now) for (const p of parts[now]) turn(p, p.want * low, 0.5);
       start(id, 0.02);
     },
@@ -177,23 +190,14 @@ export function createStageMusic({
         cue = null;
       }
     },
-    update(dt) {
+    // 插播的短曲收掉，原本的曲子回來。換地圖或重打時叫：不收的話，要等它播完，新的地方才有音樂
+    uncue,
+    update() {
       if (!ac) return;
       if (now) for (const p of parts[now]) p.player.update();
       if (!cue) return;
       for (const p of parts[cue.id]) p.player.update();
-      if ((cue.left -= dt) <= 0) {
-        const c = cue;
-        cue = null;
-        end(c.id, 1.5);
-        if (c.back && c.back === now) {
-          if (c.resume) for (const p of parts[now]) turn(p, p.want, 2);
-          else {
-            end(now, 0.1);
-            now = null;
-          }
-        }
-      }
+      if (ac.currentTime >= cue.until) uncue(1.5);
     },
     // 大招的前兆把配樂壓低，提示音才聽得清楚
     power(v, sec = 0.3) {

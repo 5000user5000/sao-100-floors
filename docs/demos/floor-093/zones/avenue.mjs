@@ -15,7 +15,7 @@ import { createAhead } from '../road/armour-strike.mjs';
 import { arcOf } from '../core/strike-fx.mjs';
 import { landings } from '../scene/floor-plan.mjs';
 import { withStones } from '../scene/waystone.mjs';
-import { sin, cos, min, max, PI, atan2, round, clamp, mix, smooth, ease, clockText } from '../core/math.mjs';
+import { sin, cos, min, max, PI, atan2, hypot, round, clamp, mix, smooth, ease, clockText } from '../core/math.mjs';
 const { FOES, MOVES } = D,
   SLIT = { low: 6000, mid: 8000, high: 10500 };
 const PLACES = [
@@ -161,7 +161,6 @@ function actors({ zone, env, scene, ctx, stage }) {
     clear = 0,
     dense = 0,
     G = null;
-  const passed = e => ['yield', 'kneel'].includes(e.state);
   hud.marks?.(FOES.map(d => along(d.z)));
   const ON = {
     greet: e => {
@@ -231,8 +230,7 @@ function actors({ zone, env, scene, ctx, stage }) {
       } else if (e.m !== 3 && !m.thrown) swept.add(armours[e.i]);
     },
     again: e => {
-      const b = G.foes[e.i],
-        m = MOVES[e.m];
+      const m = MOVES[e.m];
       sfx(m.thrown ? 'dodge' : 'strike');
       if (!m.thrown) swept.add(armours[e.i]);
     },
@@ -363,7 +361,7 @@ function actors({ zone, env, scene, ctx, stage }) {
     copied: g => (g.shade && (g.shade.state === 'tele' || g.shade.state === 'strike') ? g.shade.copy : null),
     // 快走到還沒讓路的空甲面前，或附近有花影：先把劍拔出來（core/walk-zone.mjs）
     wary: (p, g) => !!g.shade || g.foes.some(e => !['yield', 'kneel'].includes(e.state) && D.dist(p, e) < 15),
-    update(dt, g, clock, foe, lock) {
+    update(dt, g, clock, foe) {
       G = g;
       const p = g.player;
       if (stage.gate.open > 0.04 !== ajar) {
@@ -380,6 +378,7 @@ function actors({ zone, env, scene, ctx, stage }) {
           was = a.root.visible;
         a.root.visible = a.world.visible = near;
         if (!near) return;
+        a.lod(hypot(e.x - p.x, e.z - p.z));
         if (!was) a.reset();
         const [to, rate, spin] = armourPose(e),
           go = (ahead[i] ??= createAhead())(e, D.moveOf(e), p, dt),

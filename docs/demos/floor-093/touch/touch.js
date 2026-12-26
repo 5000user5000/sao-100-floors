@@ -853,7 +853,8 @@ export function mountTouch({
   document.addEventListener(
     'touchmove',
     e => {
-      if (!e.target.closest?.('.sheet, dialog')) e.preventDefault();
+      // 選單正在捲動時，瀏覽器不讓攔，攔了只會多一則警告
+      if (e.cancelable && !e.target.closest?.('.sheet, dialog')) e.preventDefault();
     },
     { passive: false },
   );

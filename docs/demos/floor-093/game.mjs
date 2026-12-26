@@ -26,6 +26,7 @@ import { ZONES, pickZone, load, warmUp } from './zones/index.mjs';
 import { loadCast } from './core/hero.mjs';
 import { quality } from './core/env.mjs';
 import { software } from './core/gpu.mjs';
+import { steadySize } from './core/screen.mjs';
 import { loading } from './ui/loading.mjs';
 import { createOath } from './core/oath.mjs';
 import { dressSky } from './core/look.mjs';
@@ -166,7 +167,8 @@ export async function main({ touch = null, login = { on: false, done: Promise.re
   walkHud.fps = bossHud.fps;
   // 這次遊玩的進度，只存在記憶體。skipped：用地圖轉移到它北邊而跳過的空甲；lit：亮著的路石
   const world = {
-    yielded: new Set(), skipped: new Set(), shades: new Set(), lit: new Set(), cleared: false, gate: false, oath: createOath(), told: new Set(),
+    yielded: new Set(), skipped: new Set(), shades: new Set(), lit: new Set(), cleared: false, gate: false, oath: createOath(),
+    told: new Set(),
   };
   const ctx = {
     tr,
@@ -223,6 +225,7 @@ export async function main({ touch = null, login = { on: false, done: Promise.re
     zone?.root.traverse(o => {
       if (o.skeleton) bones.add(o.skeleton);
     });
+    music.uncue();
     zone?.dispose();
     for (const s of bones) s.dispose(); // 骨架的貼圖要另外釋放
     arc?.dispose();
@@ -279,14 +282,28 @@ export async function main({ touch = null, login = { on: false, done: Promise.re
     // 換地圖：變黑 → 換 → 開始 → 變亮
     if (busy) return;
     busy = true;
+    const cards = [$('#start'), $('#end')].filter(o => !o.hidden);
     try {
       ctx.input?.reset();
-      $('#start').hidden = $('#end').hidden = true;
+      for (const o of cards) o.hidden = true;
       await dim(1);
       $('#loading').hidden = false;
       await sleep(30);
-      if (id !== next) await goto(next, spawn);
-      else ctx.spawn = spawn;
+      if (id !== next) {
+        // 檔案抓不到（多半是網路斷了一下）：留在原來的地方，再試一次就好。進度只在記憶體裡，不能逼人重新整理
+        const got = await supplies(next).then(
+          () => true,
+          e => console.warn('[floor-093] 換地圖的檔案沒有抓到', e),
+        );
+        if (!got) {
+          $('#loading').hidden = true;
+          for (const o of cards) o.hidden = false;
+          zone.stay?.();
+          dim(0);
+          return ctx.hud.say(t('map.lost'), '', 4, true);
+        }
+        await goto(next, spawn);
+      } else ctx.spawn = spawn;
       $('#loading').hidden = true;
       zone.begin();
       later();
@@ -345,7 +362,9 @@ export async function main({ touch = null, login = { on: false, done: Promise.re
     if (key === 'lang') {
       i18n.lang = prefs.lang;
       relabel();
-      ctx.hud.paint();
+      // 說明裡的招式與劍技由庭院的介面填，在別的地圖也要重填。它也會寫下面那排按鍵，所以先叫它，再叫現在這張地圖的
+      bossHud.paint();
+      if (ctx.hud !== bossHud) ctx.hud.paint();
     }
     if (!live) savePrefs(prefs, dev);
   };
@@ -656,10 +675,11 @@ export async function main({ touch = null, login = { on: false, done: Promise.re
     parts[k] = (parts[k] || 0) + n - mark;
     mark = n;
   };
-  function frame(dt, raw = dt) {
+  const frame = (dt, raw = dt) => steadySize(() => paint(dt, raw));
+  function paint(dt, raw) {
     parts = {};
     mark = performance.now();
-    music.update(raw);
+    music.update();
     // 登入的白畫面蓋住時不用畫，先畫幾格把著色器準備好就停，讓過場順一點
     if (login.covered && drawn++ > 3) return;
     title.update(raw < 0.5 ? raw : dt);
@@ -822,7 +842,6 @@ export async function main({ touch = null, login = { on: false, done: Promise.re
         resume() {
           manual = false;
         },
-        sky,
       },
       Object.getOwnPropertyDescriptors(api),
     );

@@ -2,7 +2,7 @@
 export const C = await import('../boss/rules/combat.mjs'),
   B = await import('./bots.mjs');
 const { artBot } = await import('./arts-bots.mjs'); // 批次 3 的新劍技
-const { CFG, FINALE, press, release, step, newGame, dist, canSwitch } = C,
+const { CFG, press, release, step, newGame, dist, canSwitch } = C,
   wrap = a => Math.atan2(Math.sin(a), Math.cos(a)),
   ang = (a, b) => Math.atan2(b.x - a.x, b.z - a.z);
 // 已知的漏洞（2026-12-25 查到）：遮成醒著的話，模擬玩家會對睡著的隊友喊 Switch，她就去打睡著的人，真人做不到，所以勝率偏高。

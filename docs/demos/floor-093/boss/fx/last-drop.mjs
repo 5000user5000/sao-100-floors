@@ -6,7 +6,7 @@
 //   謝：從瓣尖往裡散，散掉的地方落下真的花瓣
 // 光是細根線裡儲存的極光，不是魔法。一團團的光，沒有直線、沒有亮邊、沒有霓虹圈（層主說過兩次：極光不要線條感）。規則在 finale.mjs，這裡只讀。
 import * as THREE from 'three';
-import { sin, cos, min, max, smooth, ease, clamp } from '../../core/math.mjs';
+import { sin, cos, max, smooth, ease, clamp } from '../../core/math.mjs';
 
 export const RUN = { far: 36, rate: 1.7 }; // 漣漪：最遠幾公尺、多快。t 秒時走到 far × (1 − e^(−rate·t))，flower-fall.mjs 掀花的時間照同一條
 const u = v => ({ value: v }),

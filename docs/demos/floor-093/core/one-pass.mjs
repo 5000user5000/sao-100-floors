@@ -14,6 +14,7 @@ export function createOnePass({ scene, sky }) {
   let skins = [],
     ribbons = [],
     pools = [],
+    slices = [],
     wait = 0;
   const view = new Frustum(),
     lens = new Matrix4(),
@@ -36,7 +37,9 @@ export function createOnePass({ scene, sky }) {
     skins = [];
     ribbons = [];
     pools = [];
+    slices = [];
     scene.traverse(o => {
+      if (o.userData.slices) slices.push(o.userData.slices);
       const g = o.geometry,
         a = g?.attributes;
       if (g && (o.isInstancedMesh || g.isInstancedBufferGeometry || g.drawRange.count !== Infinity)) pools.push(o);
@@ -76,6 +79,11 @@ export function createOnePass({ scene, sky }) {
     if (!wait--) {
       wait = AGAIN;
       find();
+    }
+    // 大網格只留鏡頭裡的那幾段（core/slice.mjs）。走路的地圖要連霧一起算，在自己的更新裡挑好了
+    for (const f of slices) {
+      f.whole = !!warming.on || !!f.all;
+      f(camera);
     }
     // 走出畫面的角色不畫，骨架也不必算。蒙皮的形狀會動，three.js 不敢自己判斷，原本一律照畫：團長戰有一成多的東西是這樣白畫的
     view.setFromProjectionMatrix(lens.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));

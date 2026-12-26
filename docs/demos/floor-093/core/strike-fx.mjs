@@ -94,7 +94,7 @@ const DUST = {
 };
 
 /* ---------- 碎片：0 石屑、1 霜晶、2 黑羽、3 花瓣 ---------- */
-export const CHIP = { stone: 0, frost: 1, feather: 2, petal: 3 };
+const CHIP = { stone: 0, frost: 1, feather: 2, petal: 3 };
 const CHIPS = {
   life: 1.7,
   count: phone => (phone ? 16 : 34),

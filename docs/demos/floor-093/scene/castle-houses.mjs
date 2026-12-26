@@ -1,7 +1,7 @@
 // 守誓騎士城的房屋：四種黑鋼尖拱屋排滿街道兩旁，窗裡的光與屋頂的霜都畫在同一張圖上；每一戶的窗台掛著花燈。
 import * as THREE from 'three';
 import { V, at, merge, kit, canvas, instances } from '../core/build.mjs';
-import { sin, cos, PI, max, abs, hypot, atan2, floor, clamp, mix, hash } from '../core/math.mjs';
+import { sin, cos, PI, max, hypot, atan2, floor, clamp, hash } from '../core/math.mjs';
 import { GL } from '../core/look.mjs';
 import { stones } from '../core/stone.mjs';
 import { quality } from '../core/env.mjs';

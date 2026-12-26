@@ -4,7 +4,7 @@ import {
   V, at, merge, limb, kit, canvas, instances, materials, paving, halos, masonry, metric, tiled, shrubs, cherries, auroraRiver,
   starDust, walkable, NOISE, uN2,
 } from '../core/build.mjs';
-import { sin, cos, PI, max, abs, hypot, atan2, mix, smooth, lehmer, hash } from '../core/math.mjs';
+import { sin, cos, PI, max, abs, hypot, atan2, mix, smooth, lehmer, hash, slots, closest } from '../core/math.mjs';
 import { createFarHill } from './far-hill.mjs';
 import { LAMP } from '../core/look.mjs';
 import { stones } from '../core/stone.mjs';
@@ -285,10 +285,11 @@ export function buildCastle({ env, dawn = false }) {
     );
   }
   const pool = [0, 1, 2].map(() => {
-    const l = new THREE.PointLight(LAMP.light, 0, 15, 1.7);
-    put(l);
-    return l;
-  });
+      const l = new THREE.PointLight(LAMP.light, 0, 15, 1.7);
+      put(l);
+      return l;
+    }),
+    near = slots(pool.length); // 離人最近的幾盞燈
 
   /* ---------- 轉移門：十二根柱齒的石環，門框積著厚霜；第一次有人靠近才亮 ---------- */
   {
@@ -720,12 +721,12 @@ export function buildCastle({ env, dawn = false }) {
       uFocus.value.copy(focus);
       gateLight.intensity = uGate.value * 40;
       ember.intensity = 118 + sin(clock * 9.1) * 9 + sin(clock * 14.7) * 7;
-      const near = LAMPS.map(l => [hypot(l[0] - p.x, l[1] - p.z), l]).sort((a, b) => a[0] - b[0]);
-      pool.forEach((l, i) => {
-        const [d, [x, z]] = near[i];
-        l.position.set(x + (p.x - x) * 0.12, 3.7, z + (p.z - z) * 0.12);
-        l.intensity = dawn ? 0 : 17 * smooth((28 - d) / 12);
-      });
+      closest(near, LAMPS, l => hypot(l[0] - p.x, l[1] - p.z));
+      for (let i = 0; i < pool.length; i++) {
+        const { d, q } = near[i];
+        pool[i].position.set(q[0] + (p.x - q[0]) * 0.12, 3.7, q[1] + (p.z - q[1]) * 0.12);
+        pool[i].intensity = dawn ? 0 : 17 * smooth((28 - d) / 12);
+      }
     },
   };
 }

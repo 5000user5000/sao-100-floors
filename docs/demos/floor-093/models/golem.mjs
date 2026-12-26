@@ -3,8 +3,8 @@
 import * as THREE from 'three';
 import { buildCaptain, pose } from './captain.mjs';
 import {
-  C, SIDES, grid, tube, plate, prim, T, RX, RY, RZ, SC, put, shell, Soup, trunkW, neckW, bend, tassetW, material, V, mix, smooth,
-  step, blend, dim, lin, hang,
+  SIDES, grid, tube, plate, prim, T, RZ, SC, put, shell, Soup, trunkW, neckW, bend, tassetW, material, V, mix, smooth, step,
+  blend, dim, lin, hang,
 } from './armour-kit.mjs';
 import { art } from './art-atlas.mjs';
 import { clamp, ease } from '../core/math.mjs';
@@ -427,7 +427,4 @@ export function createGolem({ env }) {
       f.dispose();
     },
   };
-  void RX;
-  void RY;
-  void C;
 }

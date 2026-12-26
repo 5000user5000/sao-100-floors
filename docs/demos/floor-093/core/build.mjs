@@ -1,7 +1,7 @@
 // 建場景的共用工具（層內共用）：合併形狀、樹枝、畫布貼圖、黑鋼與薄冰的材質、櫻樹、光幕、花燈與晶燈。
 // 做法由櫻並木道的場景抽出來，外觀與它一致。所有亂數都由傳入的 rnd 產生，每次載入的場景相同。
 import * as THREE from 'three';
-import { sin, cos, PI, max, pow, hypot, clamp, mix, round, smooth, hash } from './math.mjs';
+import { sin, cos, PI, max, pow, hypot, clamp, mix, round, floor, smooth, hash } from './math.mjs';
 import { GL, BLOOM, DUST } from './look.mjs';
 import { stones } from './stone.mjs';
 import { tile, tiled } from './tile.mjs';
@@ -172,7 +172,7 @@ export { NOISE, uN2, tiled };
 
 // 擋在鏡頭和主角中間的東西用細點透掉。在視角座標裡算，實例化的樹也適用。uFocus 是主角的位置，離地 1.05 公尺。
 // 離地不到 60 公分的東西擋不到人，不透：轉移門台階上的小石齒原本會變成一塊網點
-export const seeThroughAt = uFocus => m => {
+const seeThroughAt = uFocus => m => {
   const old = m.onBeforeCompile,
     key = m.customProgramCacheKey?.() ?? '';
   m.onBeforeCompile = (q, r) => {
@@ -285,7 +285,7 @@ export function paving(rnd) {
   return t;
 }
 // 黑鋼石板路：接縫、鉚釘、刮痕、縫裡積的花瓣
-export const slabMap = rnd =>
+const slabMap = rnd =>
   canvas(512, 1024, (g, w, h) => {
     const rr = (a, b) => a + rnd() * (b - a);
     g.fillStyle = '#05070b';
@@ -409,11 +409,16 @@ export function shadeBlooms(mesh, list, of, tone = BLOOM) {
 }
 // 櫻樹的樹形（層主的參考圖）：主幹扭著往上長，枝條平平伸出去，花一層一層像雲。reach：往 +x 那一側多伸多遠，並木道用來遮住路
 export function treeShapes({ rnd, kinds, reach = 0, low = false }) {
-  // 手機：樹枝一圈少幾邊、少分幾段；位置與粗細都不變
+  // 手機：樹枝一圈少幾邊、少分幾段；位置與粗細都不變。far：遠看用的，只留主幹和大枝（core/cull.mjs 照距離換）
+  let far = null;
   const rr = (a, b) => a + rnd() * (b - a),
-    bough = (pts, r0, r1, seg, sides, seed) =>
-      limb(pts, r0, r1, low ? max(2, round(seg * 0.65)) : seg, low ? max(3, round(sides * 0.62)) : sides, seed);
+    bough = (pts, r0, r1, seg, sides, seed) => {
+      if (r0 > 0.1 && pts[0].y > -0.4 && !(r0 === 0.2 && r1 === 0.05))
+        far.push({ g: limb(pts, r0, r1, r0 > 0.3 ? 5 : 3, r0 > 0.3 ? 4 : 3, seed) });
+      return limb(pts, r0, r1, low ? max(2, round(seg * 0.65)) : seg, low ? max(3, round(sides * 0.62)) : sides, seed);
+    };
   return Array.from({ length: kinds }, (_, n) => {
+    far = [];
     const list = [],
       tips = [],
       // 並木道的枝條會伸到路中央，要抬高才看得到前面
@@ -480,7 +485,7 @@ export function treeShapes({ rnd, kinds, reach = 0, low = false }) {
           tips.push(q);
         }
       }
-    return { g: merge(list), tips, low: h + 0.1, high: h + 3.4 };
+    return { g: merge(list), far: merge(far), tips, low: h + 0.1, high: h + 3.4 };
   });
 }
 // 兩片交叉的紙，法線朝上，整叢花受光才會一致
@@ -501,7 +506,7 @@ export function cherries({ mats, rnd, kinds = 3, low = false }) {
   const card = bloomCard();
   const blooms = [], // [矩陣, 在樹冠裡多高]
     q = V(0, 0, 0);
-  let canopy = null;
+  let canopy = [];
   return {
     grow(x, z, size = 1, thick = 4.5, y = 0) {
       const s = shapes[Math.floor(rnd() * kinds)],
@@ -522,16 +527,35 @@ export function cherries({ mats, rnd, kinds = 3, low = false }) {
       blooms.push([at(x, y, z, rr(-0.3, 0.3), rr(0, 3), rr(0, 6.3), s), rnd()]);
     },
     build(parent) {
-      for (const s of shapes) if (s.trees.length) parent.add(instances(s.g, wood, s.trees, 'trees'));
+      for (const s of shapes) {
+        if (!s.trees.length) continue;
+        const o = instances(s.g, wood, s.trees, 'trees');
+        o.userData.far = s.far;
+        parent.add(o);
+      }
       blooms.sort(([a], [b]) => hash(a.elements[12], a.elements[14]) - hash(b.elements[12], b.elements[14]));
       const high = new Map(blooms),
-        list = blooms.map(b => b[0]);
-      canopy = instances(card, bloom, list, 'blooms');
-      shadeBlooms(canopy, list, m => high.get(m));
-      parent.add(canopy);
+        rank = new Map(blooms.map(([m], i) => [m, i])),
+        parts = new Map(),
+        wide = blooms.length > 8000 ? 130 : Infinity;
+      for (const [m] of blooms) {
+        const k = wide < Infinity ? floor(m.elements[12] / wide) + ',' + floor(m.elements[14] / wide) : '';
+        (parts.get(k) ?? parts.set(k, []).get(k)).push(m);
+      }
+      for (const list of parts.values()) {
+        const o = instances(card, bloom, list, 'blooms');
+        shadeBlooms(o, list, m => high.get(m));
+        parent.add(o);
+        // 記下每一片花在整張地圖裡排第幾：密度調低時，少掉的和不分片時是同一批
+        canopy.push([o, list.map(m => rank.get(m))]);
+      }
     },
     setBloom(k) {
-      if (canopy) canopy.count = Math.floor(canopy.instanceMatrix.count * { bare: 0, low: 0.5, mid: 0.85, high: 1 }[k]);
+      const most = floor(blooms.length * { bare: 0, low: 0.5, mid: 0.85, high: 1 }[k]);
+      for (const [o, ranks] of canopy) {
+        const i = ranks.findIndex(r => r >= most);
+        o.count = i < 0 ? ranks.length : i;
+      }
     },
   };
 }

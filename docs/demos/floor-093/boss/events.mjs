@@ -64,6 +64,8 @@ export function createEvents({
       play.artEnd(e);
       sound.intensity(1, 1400);
     },
+    // 分出勝負：前兆、熄燈與連擊壓低的配樂都放回來，不然回到別的地圖還是小聲的
+    over: () => sound.intensity(1, 900),
     scratch: e => {
       hud.num(
         (e.r === 'hit' ? '-' : '') + Math.max(1, Math.round(e.dmg)),

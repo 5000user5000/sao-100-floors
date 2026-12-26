@@ -44,9 +44,7 @@ export function createLastArtsFx({
       all.push(o);
       return o;
     };
-  const hilt = V(),
-    tip = V(),
-    tail = V(),
+  const tail = V(),
     heart = V(),
     was = V();
   let clock = 0,

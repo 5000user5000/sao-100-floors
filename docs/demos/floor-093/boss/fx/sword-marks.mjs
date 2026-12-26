@@ -8,7 +8,7 @@ const FROM = { arc: 0, line: 1, wall: 2, body: 3, point: 4, floor: 5 },
   SHAPE = { petal: 0, snow: 1, glow: 2, star: 3, stroke: 4, powder: 5 };
 // size：最小、最大幾公尺。life：幾秒。go 往劍的方向、out 往旁邊、up 往上各飄幾公尺；fall 往下掉多快；sway 左右晃多少；hold 停幾秒才散
 // big：一個大的記號 [右, 上, 前, 幾公尺]。some：放幾成；dim：幾成亮。a、b：亮的與暗的顏色
-export const MARKS = [
+const MARKS = [
   /* 1 初雪 */ {
     from: 'line', shape: 'snow', size: [0.035, 0.095], life: 1.7, go: 0.7, out: 1.5, up: 0.75, fall: 0.45, sway: 0.22,
     a: '#ffffff', b: '#9cc4ff',

@@ -19,8 +19,6 @@ const PYLONS = Array.from({ length: N }, (_, i) => {
   const a = ((i + 0.5) / N) * PI * 2;
   return new THREE.Vector3(sin(a) * R, TOP, cos(a) * R);
 });
-export const lost = g =>
-  [g.player, g.ally, g.ally2].filter(Boolean).filter(a => a.state === 'sleep' || (a.state === 'gone' && !a.dead)).length;
 
 // gain(n)、lose(n, who)：第 n 根樁的光走到她身上、who 醒來所以樁熄了一根（畫面以外的反應由外面接：訊息、慢動作、震動）
 export function createAntiAngel({

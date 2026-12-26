@@ -51,7 +51,8 @@ export function createJourney({ stops, at, busy, prepare, move, tell, lit = new 
     // 空字串代表出發了，否則是不能走的原因（文字的代號）
     request: id => trip.request(id),
     // 現在為什麼不能走。sealed 的地點固定回同一個原因
-    why: id => (of(id)?.sealed ? TEXTS.closed : trip.view().blocked || (!lit.has(id) ? TEXTS.unknown : here(id) ? TEXTS.here : '')),
+    why: id =>
+      of(id)?.sealed ? TEXTS.closed : trip.view().blocked || (!lit.has(id) ? TEXTS.unknown : here(id) ? TEXTS.here : ''),
     // 每格呼叫。回傳畫面要多黑（0–1）與是不是正在等檔案
     step(dt) {
       if (!swap) trip.step(dt);

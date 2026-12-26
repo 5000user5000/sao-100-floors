@@ -2,7 +2,7 @@
 // 雪橇側板與包裝紙是 season/tex/atlas.webp（Codex 畫的）。路線在 show.mjs，鹿各自走在同一條線上，轉彎時一隻跟著一隻。
 import * as THREE from 'three';
 import { at, limb, merge, V } from '../core/build.mjs';
-import { clamp, cos, exp, hash, hypot, max, min, mix, PI, sin, smooth } from '../core/math.mjs';
+import { clamp, cos, hash, hypot, max, min, mix, PI, sin, smooth } from '../core/math.mjs';
 import { FALL, FLIGHT, flightAt, giftAt, GIFTS } from './show.mjs';
 import { giftShape, paperOf } from './tree.mjs';
 

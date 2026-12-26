@@ -5,7 +5,7 @@ import {
 } from '../core/build.mjs';
 import { tile } from '../core/tile.mjs';
 import { clearOf } from '../core/clear-view.mjs';
-import { sin, cos, PI, min, max, abs, hypot, atan2, mix, smooth, lehmer, hash } from '../core/math.mjs';
+import { sin, cos, PI, min, max, abs, hypot, atan2, mix, smooth, lehmer, hash, slots, closest } from '../core/math.mjs';
 import {
   PEAK,
   trail,
@@ -170,6 +170,7 @@ export function buildMountain({ env, dawn = false }) {
       a[i * 4 + 3] = 1 - smooth((e - 0.62 + (rough(p.getX(i) * 9, p.getZ(i) * 9) - 0.5) * 0.5) / 0.32);
     }
     o.geometry.setAttribute('color', new THREE.BufferAttribute(a, 4));
+    o.userData.flat = true;
   }
   {
     const g = new THREE.CircleGeometry(PAD.r + 0.8, 48).rotateX(-PI / 2).translate(PAD.x, PAD.y + 0.07, PAD.z),
@@ -194,13 +195,12 @@ export function buildMountain({ env, dawn = false }) {
   }
 
   /* ---------- 渣堆：西城牆外，餘燼還亮著 ---------- */
-  const uEmber = { value: 1 },
-    slag = mats.emit(
-      std('#24211f', { roughness: 1 }),
-      `{ float c = abs(n2(vW.xz * 1.3 + vW.y) - .5) + abs(n2(vW.xz * 3.1 - vW.y * 2.) - .5) * .5, low = smoothstep(3.2, .2, vW.y), k = smoothstep(.13, .0, c) * smoothstep(.42, .7, n2(vW.xz * .28 + 5.)) * low; totalEmissiveRadiance += mix(vec3(.6, .06, .01), vec3(2., .62, .12), k) * k * (.75 + .35 * sin(uT * 1.6 + vW.x * 2. + vW.z)); ${strata ? 'vec3 wn = inverseTransformDirection(normal, viewMatrix), sk = skin(vW / 2.6, wn); diffuseColor.rgb = sk * vec3(.62, .5, .46); normal = dent(normal, dot(sk, vec3(.5)), .3);' : 'diffuseColor.rgb *= .6 + n2(vW.xz * 4. + vW.y * 3.) * .9;'} }`,
-      'w-slag' + (strata ? 't' : ''),
-      strata,
-    );
+  const slag = mats.emit(
+    std('#24211f', { roughness: 1 }),
+    `{ float c = abs(n2(vW.xz * 1.3 + vW.y) - .5) + abs(n2(vW.xz * 3.1 - vW.y * 2.) - .5) * .5, low = smoothstep(3.2, .2, vW.y), k = smoothstep(.13, .0, c) * smoothstep(.42, .7, n2(vW.xz * .28 + 5.)) * low; totalEmissiveRadiance += mix(vec3(.6, .06, .01), vec3(2., .62, .12), k) * k * (.75 + .35 * sin(uT * 1.6 + vW.x * 2. + vW.z)); ${strata ? 'vec3 wn = inverseTransformDirection(normal, viewMatrix), sk = skin(vW / 2.6, wn); diffuseColor.rgb = sk * vec3(.62, .5, .46); normal = dent(normal, dot(sk, vec3(.5)), .3);' : 'diffuseColor.rgb *= .6 + n2(vW.xz * 4. + vW.y * 3.) * .9;'} }`,
+    'w-slag' + (strata ? 't' : ''),
+    strata,
+  );
   {
     const L = [],
       hot = [];
@@ -373,7 +373,7 @@ export function buildMountain({ env, dawn = false }) {
           i + e * 20,
         );
     for (let i = 0; i < 6; i++) add(-8 + i * 3.2, w0 + 1.2, my + 13.4 + (i % 2) * 1.4, 3.3, i + 60);
-    put(new THREE.Mesh(merge(g), stone), 'crag');
+    put(new THREE.Mesh(merge(g), stone), 'crag').userData.far = [0.55, 60];
   }
   // 坑道裡的支架
   for (let s = 5; s < mine.length - 5; s += 7.5) {
@@ -614,6 +614,8 @@ export function buildMountain({ env, dawn = false }) {
       put(l);
       return l;
     }),
+    near = slots(pool.length), // 離人最近的幾盞燈、最近的一堆渣
+    heat = slots(1),
     ember = new THREE.PointLight('#ff8238', 0, 24, 1.6);
   put(ember);
   const warm = new THREE.Color('#ff8238'),
@@ -688,6 +690,7 @@ export function buildMountain({ env, dawn = false }) {
     );
 
   let air = 0;
+  const under = ['gallery', 'mine-floor', 'crystals'].map(n => scene.getObjectByName(n)).filter(Boolean);
   const eyeV = V(0, 0, 0);
   void eyeV;
   void limb;
@@ -739,17 +742,19 @@ export function buildMountain({ env, dawn = false }) {
       uT.value = clock;
       uDim.value = dawn ? dim * 0.05 : dim;
       uFocus.value.copy(focus);
-      const near = lamps.map(l => [hypot(l[0] - p.x, l[2] - p.z), l]).sort((a, b) => a[0] - b[0]);
-      pool.forEach((l, i) => {
-        const [d, [x, y, z]] = near[i];
-        l.position.set(x + (p.x - x) * 0.15, y - 0.1, z + (p.z - z) * 0.15);
-        l.intensity = dawn ? 0 : (trail.near(p.x, p.z).s > mouthS ? 42 : 19) * smooth((26 - d) / 12);
-      });
-      const h = scene.userData.hot.map(q => [hypot(q[0] - p.x, q[1] - p.z), q]).sort((a, b) => a[0] - b[0])[0],
+      closest(near, lamps, l => hypot(l[0] - p.x, l[2] - p.z));
+      for (let i = 0; i < pool.length; i++) {
+        const { d, q } = near[i];
+        pool[i].position.set(q[0] + (p.x - q[0]) * 0.15, q[1] - 0.1, q[2] + (p.z - q[2]) * 0.15);
+        pool[i].intensity = dawn ? 0 : (trail.near(p.x, p.z).s > mouthS ? 42 : 19) * smooth((26 - d) / 12);
+      }
+      const h = closest(heat, scene.userData.hot, q => hypot(q[0] - p.x, q[1] - p.z))[0],
         poured = golem && !golem.cart.full && golem.cart.t < 9 ? golem.cart.t : 99;
       uPour.value = poured < 9 ? smooth(poured / 0.7) * (1 - smooth((poured - 5) / 4)) : 0;
       spill.visible = uPour.value > 0.001;
       const deepAt = trail.near(p.x, p.z).s - mouthS;
+      // 坑道裡的東西，離坑口還遠的時候看不到
+      for (const o of under) o.visible = deepAt > -60;
       if (deepAt > 12) {
         const end = smooth((hypot(p.x + 390, p.z + 186) - 15) / 8);
         ember.color.copy(cold);
@@ -761,13 +766,12 @@ export function buildMountain({ env, dawn = false }) {
         ember.distance = 24;
         ember.position.set(POUR.x, my + 1.4, POUR.z);
         ember.intensity = 90 * uPour.value;
-      } else if (h && h[0] < 40) {
+      } else if (h.d < 40) {
         ember.color.copy(warm);
         ember.distance = 24;
-        ember.position.set(h[1][0] + (p.x - h[1][0]) * 0.3, trail.stand(p.x, p.z) + 1.6, h[1][1] + (p.z - h[1][1]) * 0.3);
-        ember.intensity = (52 + sin(clock * 7) * 6) * smooth((40 - h[0]) / 20);
+        ember.position.set(h.q[0] + (p.x - h.q[0]) * 0.3, trail.stand(p.x, p.z) + 1.6, h.q[1] + (p.z - h.q[1]) * 0.3);
+        ember.intensity = (52 + sin(clock * 7) * 6) * smooth((40 - h.d) / 20);
       } else ember.intensity = 0;
-      void uEmber;
       if (golem) {
         const c = golem.cart,
           tip = c.full ? 0 : smooth(c.t / 0.5) * (1 - smooth((c.t - 6) / 1.5));

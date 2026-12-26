@@ -509,7 +509,12 @@ export function createZone(ctx) {
       spun = turn.player;
       me.root.rotation.y += spun;
     };
+  // 選單開著：正式 Demo 的庭院自己會停，外面這一層的特效、鏡頭與排好的下一段也要停
+  let held = false;
   const begin = () => {
+    held = false;
+    music?.uncue();
+    cut(); // 開場播到一半就按再來一場
     curtain(false);
     unspin();
     turn.player = 0;
@@ -629,7 +634,16 @@ export function createZone(ctx) {
       get reading() {
         return !!zone.reading;
       },
+      pause() {
+        held = true;
+        zone.pause();
+      },
+      resume() {
+        held = false;
+        zone.resume();
+      },
       update(dt, raw = dt) {
+        if (held) dt = raw = 0;
         tick(raw);
         primer.step();
         if (raw <= 0.025) S.streak = 0;
@@ -656,7 +670,7 @@ export function createZone(ctx) {
           camera.position.y += weight.dip;
           camera.updateMatrixWorld();
         }
-        if (S.quake > 0 && !flash.calm && !ctx.prefs?.calm) {
+        if (S.quake > 0 && !held && !flash.calm && !ctx.prefs?.calm) {
           const q = S.quake * S.quake * 0.07,
             c = performance.now() / 1000;
           camera.position.x += sin(c * 67) * q;
@@ -711,6 +725,7 @@ export function createZone(ctx) {
       },
       dispose() {
         curtain(false);
+        sound.intensity(1, 600); // 打到一半離開：壓低的配樂要還回去
         ctx.scaled = null;
         cues.dispose();
         opening.dispose();

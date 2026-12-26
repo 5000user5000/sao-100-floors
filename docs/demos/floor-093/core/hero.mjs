@@ -6,12 +6,13 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { min, max, sqrt, clamp, smooth } from './math.mjs';
+import { coarse } from './coarse.mjs';
 import { retire } from './retire.mjs';
 import { fitCorin } from '../models/corin.mjs';
 import { FILE as ARMS, armUp, keepArms } from '../models/arms.mjs';
 
 // 每個人的模型在共用模型庫的哪裡。low：有沒有手機用的低面數版；fit：載入後要先調整的（models/corin.mjs）
-export const CAST = {
+const CAST = {
   player: { file: 'players/hero_kirito', low: true }, ally: { file: 'players/hero_asuna', low: true },
   ally2: { file: 'npcs/npc_swordsman_corin', fit: fitCorin },
 };
@@ -87,7 +88,8 @@ function rimLight(m, [color, power]) {
 }
 
 // 被人或東西擋住時，隔著它透出自己的輪廓（層主 2026-12-24：她連續出招時看不到操作的角色）。
-// 只畫「前面 BACK 公尺外有東西擋著」的部分，自己擋住自己不算（弓步時兩腳前後差到 1.2 公尺）；取較亮的顏色，重疊的地方不會越疊越亮
+// 只畫「前面 BACK 公尺外有東西擋著」的部分，自己擋住自己不算（弓步時兩腳前後差到 1.2 公尺）；取較亮的顏色，重疊的地方不會越疊越亮。
+// 沒被擋住時也得整個送進顯示卡比深度，所以用簡化的形狀：只看得到輪廓，差兩公分看不出來
 const BACK = 1.3;
 function shade(skins) {
   const m = new THREE.ShaderMaterial({
@@ -114,7 +116,7 @@ function shade(skins) {
       'uniform vec3 uC; uniform float uA; varying float vE; void main(){ gl_FragColor = vec4(uC * (.2 + .8 * vE * vE) * uA, 1.); }',
   });
   for (const s of skins) {
-    const o = new THREE.SkinnedMesh(s.geometry, m);
+    const o = new THREE.SkinnedMesh(coarse(s.geometry, 0.05), m);
     o.name = 'hero.behind';
     o.bind(s.skeleton, s.bindMatrix);
     o.frustumCulled = false;
@@ -455,6 +457,11 @@ export function wear(f, role) {
   // 布一定在腿的外面：後片在腿後面、前片在腿前面、側片在腿外側。
   // 每一片只有兩三個控制點，只把點推離腿的話，往後抬的小腿、往外開的大腿會從點與點之間鑽出來
   const PER_LEG = 8,
+    // 取樣的位置：大腿四點、小腿四點
+    ALONG = [
+      [0.12, 0.4, 0.7, 1],
+      [0.25, 0.5, 0.75, 1],
+    ],
     legs = { L: Array.from({ length: PER_LEG }, () => V()), R: Array.from({ length: PER_LEG }, () => V()) },
     ahead = V(),
     aside = V(),
@@ -468,8 +475,10 @@ export function wear(f, role) {
       const a = dp['Thigh' + s],
         b = dp['Calf' + s],
         c = dp['Foot' + s];
-      [0.12, 0.4, 0.7, 1].forEach((k, i) => legs[s][i].lerpVectors(a, b, k));
-      [0.25, 0.5, 0.75, 1].forEach((k, i) => legs[s][i + 4].lerpVectors(b, c, k));
+      for (let i = 0; i < 4; i++) {
+        legs[s][i].lerpVectors(a, b, ALONG[0][i]);
+        legs[s][i + 4].lerpVectors(b, c, ALONG[1][i]);
+      }
       for (const q of legs[s]) q.applyQuaternion(W).add(O);
     }
   }
@@ -511,11 +520,14 @@ export function wear(f, role) {
         }
         p.y += rise;
         o.y += rise;
-        t3.subVectors(p, o).multiplyScalar(Math.pow(0.9, h * 60));
-        o.copy(p);
-        p.add(t3);
-        p.y -= (c.hair ? 5 : 7) * h * h;
-        p.lerp(aim, stiff);
+        // 時間停住（選單開著）就不往前走。少了這一行，阻力是零、原本的速度卻還在，頭髮和衣襬會一直亂飄
+        if (h > 0) {
+          t3.subVectors(p, o).multiplyScalar(Math.pow(0.9, h * 60));
+          o.copy(p);
+          p.add(t3);
+          p.y -= (c.hair ? 5 : 7) * h * h;
+          p.lerp(aim, stiff);
+        }
         if (leg_) {
           const s = c.side;
           away(

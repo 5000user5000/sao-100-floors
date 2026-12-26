@@ -1,8 +1,8 @@
 // 櫻並木道的場景（本機試做）。座標沿用樓層座標：東 +x、北 -z。北城門在 z = 120，庭門在 z = -444。
 import * as THREE from 'three';
-import { sin, cos, PI, min, max, abs, pow, hypot, clamp, mix, smooth, hash as hz } from '../core/math.mjs';
+import { sin, cos, PI, min, max, abs, hypot, clamp, mix, smooth, hash as hz, slots, closest } from '../core/math.mjs';
 import {
-  V, at, merge, limb, canvas, materials, barkMap, bloomMaterial, bloomCard, treeShapes, shadeBlooms, paving, starDust,
+  V, at, merge, canvas, materials, barkMap, bloomMaterial, bloomCard, treeShapes, shadeBlooms, paving, starDust,
 } from '../core/build.mjs';
 import { NOISE, uN2 } from '../core/noise.mjs';
 import { GL, LAMP, DRIFT } from '../core/look.mjs';
@@ -196,14 +196,15 @@ export function buildAvenue({ env }) {
   seeThrough(bloomMat);
   let cards = 0;
   // 以前樹每 47 公尺、每種樹形各一批，剛出城門一格光樹和花就要畫 45 批（2026-12-25 改成 7 批）。
-  // 樹：整條路每種樹形一批，在不在鏡頭裡由 core/cull.mjs 逐棵挑。花不能逐片挑，每四段合成一批
+  // 樹：整條路每種樹形一批，在不在鏡頭裡由 core/cull.mjs 逐棵挑。花不能逐片挑，每兩段合成一批（四段的話，背後和霧裡的也跟著畫）
   const canopy = [],
-    GROUP = 4;
-  shapes.forEach(({ g }, n) => {
+    GROUP = 2;
+  shapes.forEach(({ g, far }, n) => {
     const list = chunks.flatMap(c => c.trees[n]);
     if (!list.length) return;
     const o = new THREE.InstancedMesh(g, wood, list.length);
     list.forEach((m, i) => o.setMatrixAt(i, m));
+    o.userData.far = far;
     o.name = 'trees';
     scene.add(o);
   });
@@ -288,10 +289,11 @@ export function buildAvenue({ env }) {
   crystal.name = 'road-lamps';
   scene.add(crystal);
   const pool = [0, 1].map(() => {
-    const l = new THREE.PointLight(LAMP.light, 16, 13, 1.7);
-    scene.add(l);
-    return l;
-  });
+      const l = new THREE.PointLight(LAMP.light, 16, 13, 1.7);
+      scene.add(l);
+      return l;
+    }),
+    near = slots(pool.length); // 離人最近的幾盞燈
   // 騎士像：照黑鋼騎士人偶的樣子，高 4.6 m，拄著塔盾
   const statue = (x, z, ry, broken) => {
     const l = [],
@@ -746,12 +748,12 @@ export function buildAvenue({ env }) {
       uT.value = clock;
       uDim.value = dim;
       gate.update(clock, z - ROAD.to);
-      const near = lamps.map(l => [abs(l[1] - z + 4), l]).sort((a, b) => a[0] - b[0]);
-      pool.forEach((l, i) => {
-        const [x, Z] = near[i][1];
-        l.position.set(x - (x > 0 ? 1.1 : -1.1), 2.7, Z);
-        l.intensity = 16 * smooth((26 - near[i][0]) / 10);
-      });
+      closest(near, lamps, l => abs(l[1] - z + 4));
+      for (let i = 0; i < pool.length; i++) {
+        const { d, q } = near[i];
+        pool[i].position.set(q[0] - (q[0] > 0 ? 1.1 : -1.1), 2.7, q[1]);
+        pool[i].intensity = 16 * smooth((26 - d) / 10);
+      }
     },
     setBloom(k) {
       for (const [o, n] of canopy) o.count = min(o.instanceMatrix.count, Math.floor(n * (BLOOM[k]?.tree ?? 0)));
@@ -762,8 +764,11 @@ export function buildAvenue({ env }) {
       p.z = clamp(p.z, ROAD.to + 1.4, ROAD.from - 1.6);
       if (p.x < px + 0.75 && p.x > px - 0.75) p.x = p.x > px ? px + 0.75 : px - 0.75; // 暖管跨不過去，繞著走
       // 騎士像與盾碑
-      for (const [x, z, r] of blocks) {
-        const dx = p.x - x,
+      for (let i = 0; i < blocks.length; i++) {
+        const x = blocks[i][0],
+          z = blocks[i][1],
+          r = blocks[i][2],
+          dx = p.x - x,
           dz = p.z - z,
           d = hypot(dx, dz);
         if (d < r + 0.3) {

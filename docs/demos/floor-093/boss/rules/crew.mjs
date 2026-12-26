@@ -3,7 +3,7 @@
 //   g.player 玩家、g.ally 亞絲娜（Switch 優先找她）、g.ally2 Corin（自己找空檔出手，也比較容易倒）。
 import { CFG } from './config.mjs';
 import { say2 } from './finale.mjs';
-const { sin, cos, atan2, hypot, min, max, abs, PI } = Math,
+const { sin, cos, atan2, hypot, min, max, abs } = Math,
   wrap = a => atan2(sin(a), cos(a)),
   dist = (a, b) => hypot(a.x - b.x, a.z - b.z),
   toward = (a, b) => atan2(b.x - a.x, b.z - a.z);
@@ -27,7 +27,7 @@ export function cover(g) {
 }
 
 /* ---------- 第二名隊友：自己找空檔衝進去砍一劍再退開 ---------- */
-export const canLunge = (g, a) =>
+const canLunge = (g, a) =>
   a.who === 'ally2' &&
   g.boss.target === 'player' &&
   g.boss.bar < 3 &&
@@ -56,7 +56,7 @@ export function lunged(g, a, A) {
 
 /* ---------- 單挑：第二、三條血各一次 ---------- */
 // 她把亞絲娜拖進花眠（亮起一根樁）、把 Corin 纏住，樹根封著砍不斷。打出三次破綻或撐過時間，封就解開。玩家先倒下，Corin 會掙脫來救
-export const duelReady = g => {
+const duelReady = g => {
   const b = g.boss,
     D = CFG.duel;
   return (
@@ -71,7 +71,7 @@ export const duelReady = g => {
     g.player.state !== 'stun'
   );
 };
-export function startDuel(g, A) {
+function startDuel(g, A) {
   const b = g.boss,
     D = CFG.duel;
   g.duelled.push(b.bar);

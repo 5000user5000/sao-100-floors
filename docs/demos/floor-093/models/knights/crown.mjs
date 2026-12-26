@@ -8,7 +8,7 @@ import { art } from '../art-atlas.mjs';
 import {
   SILVER, PALE, CHERRY, DECO, dark, cuirass, gorget, nape, lames, faulds, cape, capeW, ball, strap, kneeStar, gap, hilt, engrave,
 } from '../knight-parts.mjs';
-const { sin, cos, PI, min, max, abs, pow, floor } = Math;
+const { sin, cos, PI, max, abs, pow, floor } = Math;
 
 export const name = '根冠霸主',
   scale = 1.22;

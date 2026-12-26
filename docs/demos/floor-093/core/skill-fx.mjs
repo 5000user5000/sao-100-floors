@@ -16,7 +16,6 @@ const COLORS = {
 const GROUND = {
   plain: [0, 0, 0.7], slant: [0.9], sonic_leap: [2], vertical_arc: [1.2, 1.7], horizontal_square: [0.4, 0.4, 0.6, 2.2],
 };
-export const LIGHT = Object.fromEntries(Object.entries(COLORS).map(([k, v]) => [k, v.color]));
 
 // 被劍帶起來的花瓣：沿著劍尖走的方向飛出去再飄落。一次繪製。tint：花瓣根部與尖端的顏色
 export function petalWake(scene, n, tint = ['.95, .62, .72', '1., .86, .9']) {

@@ -111,7 +111,9 @@ test('和地圖規格對得上', { skip: !yaml && '這個分支還沒有 map.yam
 });
 // 路石：規格的十塊，九塊就是遊戲的轉移點（廣場用轉移門），不會亮的那一塊在庭門前。lit 一開始就亮，visit 走到旁邊才亮
 const stones = [
-  ...yaml.matchAll(/id: "(way-[a-z-]+)", name_zh: "[^"]+", at: \{ x: (-?[\d.]+), y: (-?[\d.]+)[^}]*\}, lit: (true|false)(, visit: true)?/g),
+  ...yaml.matchAll(
+    /id: "(way-[a-z-]+)", name_zh: "[^"]+", at: \{ x: (-?[\d.]+), y: (-?[\d.]+)[^}]*\}, lit: (true|false)(, visit: true)?/g,
+  ),
 ].map(m => ({ id: m[1], x: Number(m[2]), z: -Number(m[3]), lit: m[4] === 'true', visit: !!m[5] }));
 test('路石的位置和地圖規格對得上', { skip: !stones.length && 'map.yaml 還沒有路石那一段' }, () => {
   const works = stones.filter(q => q.lit || q.visit),

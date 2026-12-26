@@ -58,7 +58,7 @@ export const MIMIC = {
     guard: 0.35, start: 2.8, tele: 1.2, hits: [[0.1, 16]],
   },
 };
-export const ORDER = ['copy', 'behind', 'copy', 'ring']; // 第一次一定模仿
+const ORDER = ['copy', 'behind', 'copy', 'ring']; // 第一次一定模仿
 export const newShades = () =>
   SPOTS.map((s, i) => ({
     i, spot: s, d: { kind: '影' }, x: s.x, z: s.z, f: 0, state: 'hide', t: 0, dur: 0, gap: 0, side: 1, mv: MIMIC.none,

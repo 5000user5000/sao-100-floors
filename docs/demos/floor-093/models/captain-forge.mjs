@@ -2,10 +2,10 @@
 // 一片甲是一張有厚度的曲面。邊緣的亮線、旁邊的溝、中央的稜線、磨痕都由著色器照「離邊緣幾公尺」畫，
 // 所以再細的線都是銳利的，不必靠一圈圓管。鋼面的裂紋與刮痕來自 textures/captain/steel.webp，每片錯開，看不出是同一張。
 import * as THREE from 'three';
-import { mix, smooth, clamp } from '../core/math.mjs';
+import { smooth, clamp } from '../core/math.mjs';
 import { PAINT, picture, drop } from './captain-paint.mjs';
 
-const { sin, cos, PI, pow, abs, max, min, hypot, floor, round } = Math,
+const { sin, cos, PI, pow, abs, max, min, hypot, round } = Math,
   FAR = 1, // 這一邊不描亮線：距離當成一公尺
   NONE = [0, 0, 0, 0];
 export const STEEL = 1,

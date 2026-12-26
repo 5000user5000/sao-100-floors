@@ -173,6 +173,34 @@ test('插播短曲時不換曲，播完回到原本那一首', () => {
   m.scene('city');
   assert.equal(m.state().now, 'city');
 });
+test('短曲放到一半切走分頁：回來接著放，不會被切掉', () => {
+  const { m, run } = kit();
+  m.scene('grave');
+  run(1);
+  m.cue('oath-full');
+  run(2);
+  m.hold(true);
+  m.hold(false);
+  // 回來的第一格，畫面算出來隔了 20 秒，但聲音裝置這段時間是停住的
+  m.update(20);
+  assert.equal(m.state().cue, 'oath-full');
+  run(15);
+  assert.equal(m.state().cue, null);
+});
+test('換地圖或重打時，插播的短曲要讓開', () => {
+  const { m, run } = kit();
+  m.scene('grave');
+  run(1);
+  m.cue('oath-full');
+  run(1);
+  m.uncue();
+  assert.equal(m.state().cue, null);
+  m.scene('avenue');
+  assert.equal(m.state().now, 'avenue');
+  // 沒有短曲在放時叫了也沒事
+  m.uncue();
+  assert.equal(m.state().now, 'avenue');
+});
 // #836 的回饋：擋掉 audio/scores/city.json 再進城，每一幀都出現 parts[id] is not iterable，畫面停住
 test('有曲子沒載到：那一首安靜跳過，不會出錯；換到別首照常放', () => {
   const ac = fake(),

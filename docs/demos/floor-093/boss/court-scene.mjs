@@ -8,6 +8,7 @@ import { bloomMaterial, shadeBlooms } from '../core/build.mjs';
 import { dressCourt } from './court-dress.mjs';
 import { quality } from '../core/env.mjs';
 import { fuse } from '../core/fuse.mjs';
+import { createSlices } from '../core/slice.mjs';
 import { smooth } from '../core/math.mjs';
 export * from '../scene/court-scene.mjs';
 
@@ -70,6 +71,8 @@ export function buildCourtyard(o) {
       }),
     });
   o.scene.add(gate.root);
+  // 庭院合成幾塊大的，露出一角就全畫：切成小格，開畫之前由 core/one-pass.mjs 挑看得到的
+  o.scene.userData.slices = createSlices(o.scene, 11);
   c.update = (dt, s) => {
     up.call(c, dt, { ...s, gather: s.gather && !s.boss?.released });
     // 進來之後門關著（boss.md 第 3 節），打贏、天亮了才開

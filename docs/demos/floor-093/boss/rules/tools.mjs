@@ -1,8 +1,8 @@
-// 給劇本（finale.mjs、crew.mjs、arts.mjs）用的一組工具：它們不直接 import 規則，由 step() 傳進去，才不會繞成一圈。
+// 給劇本（finale.mjs、crew.mjs、arts.mjs、last-arts.mjs）用的一組工具：它們不直接 import 規則，由外面傳進去，才不會繞成一圈。
 import * as ART from './arts.mjs';
 import { set, turn, bounds, shove, note, toward, alone, tempo, say, boost } from './base.mjs';
-import { rest, read, opened } from './captain.mjs';
-import { end, fall } from './harm.mjs';
+import { rest, read, opened } from './choose.mjs';
+import { end, fall } from './fallen.mjs';
 import { CFG } from './config.mjs';
 import { burden } from '../../core/oath.mjs';
 
@@ -19,10 +19,9 @@ export const TOOLS = {
   note,
   fall,
   // 她的步調跟著這一劍的結果走
-  read: (g, r, k) => read(g, r, k),
+  read,
   say,
-  // captain.mjs 也用這一份，載入時還沒有值，所以包一層
-  opened: (g, sec) => opened(g, sec),
+  opened,
   // 直接扣血：連擊裡同一串後面的劍。回傳真的扣了多少
   hurt(g, a, dmg) {
     const real = burden(g, dmg) * tempo(g, 'dmg') * boost(g);

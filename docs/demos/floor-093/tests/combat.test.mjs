@@ -7,7 +7,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 const { CFG, SAFE, newGame, step, press, release, steer, canSwitch, strength, alone, rootAt, dist, raised } =
   await import('../boss/rules/combat.mjs');
-const { seeded, person, PEOPLE, LAZY, play } = await import('./bots.mjs');
+const { seeded, person, PEOPLE } = await import('./bots.mjs');
 
 const noArts = g => {
   for (const d of CFG.due) g.arts[d.bar + d.k] = 2;

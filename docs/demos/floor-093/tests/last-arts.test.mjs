@@ -491,14 +491,24 @@ test('第二、三階段有人花眠時，連擊的每一劍都重 3%，頭尾�
     }
     return out;
   };
-  for (const [k, bar] of [['reverie', 1], ['reverie', 2], ['endgame', 2]])
+  for (const [k, bar] of [
+    ['reverie', 1],
+    ['reverie', 2],
+    ['endgame', 2],
+  ])
     for (const guard of [false, true]) {
       const plain = losses(k, bar, 0, guard);
       assert.equal(plain.length, hitsOf(k).length);
-      assert.ok(plain.every(v => v > 0), `${k} ${plain}`);
+      assert.ok(
+        plain.every(v => v > 0),
+        `${k} ${plain}`,
+      );
       for (const n of [1, 2])
         losses(k, bar, n, guard).forEach((v, i) =>
-          assert.ok(abs(v / plain[i] - (1 + CFG.sleep.power * n)) < 1e-9, `${k} 第 ${i + 1} 劍，${n} 人花眠：${(v / plain[i]).toFixed(3)} 倍`),
+          assert.ok(
+            abs(v / plain[i] - (1 + CFG.sleep.power * n)) < 1e-9,
+            `${k} 第 ${i + 1} 劍，${n} 人花眠：${(v / plain[i]).toFixed(3)} 倍`,
+          ),
         );
     }
 });
@@ -533,4 +543,19 @@ test('反英雄讓十三劍快一點，但每一劍的間隔仍不低於下限',
 });
 test('每一招的長度：最後一劍之後還留一點收勢', () => {
   for (const k of ARTS) assert.ok(lengthOf(k) > hitsOf(k).at(-1).t);
+});
+test('倒在連擊裡：招式收掉、兩個人都落回地上', () => {
+  for (const k of ['endgame', 'sakura', 'demise'])
+    for (let die = 0; die < hitsOf(k).length; die++) {
+      const g = use(k, g => {
+        g.ally.hp = g.ally2.hp = 1;
+        g.player.hp = g.boss.art && g.boss.art.n >= die ? 1 : 100;
+        g.player.safe = 0;
+      });
+      assert.equal(g.over, 'lose', `${k} 第 ${die + 1} 擊`);
+      assert.equal(g.boss.art, null, `${k} 第 ${die + 1} 擊：招式沒有收掉`);
+      assert.equal(g.log.filter(e => e.type === 'artEnd').length, 1, `${k} 第 ${die + 1} 擊`);
+      for (let i = 0; i < 60; i++) tick(g);
+      assert.ok(!g.player.air && !g.boss.air, `${k} 第 ${die + 1} 擊：還浮著 ${g.player.air}、${g.boss.air}`);
+    }
 });

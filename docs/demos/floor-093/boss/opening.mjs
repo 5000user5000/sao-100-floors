@@ -7,6 +7,7 @@ import { smooth, sin, cos, PI, max, min, hypot, mix } from '../core/math.mjs';
 export const AT = { tree: 1.3, tend: 4.1, rise: 6, end: 7.8 }; // 每一段在第幾秒結束
 // burst：court.mjs 做飛散花瓣的函式
 export function createOpening({ env, root, cap, camera, hud, sfx, sound, flash, t, burst, wings, fade }) {
+  let breath = 0; // 沉睡者呼吸到第幾秒：跟著遊戲的時間走，選單開著就停
   const S = { on: false, brushed: -1, spoke: false, rose: false },
     eye = new THREE.Vector3(),
     aim = new THREE.Vector3();
@@ -58,7 +59,8 @@ export function createOpening({ env, root, cap, camera, hud, sfx, sound, flash, 
     },
     // 在庭院更新完之後呼叫：把她搬到根壁前，換鏡頭
     update(dt, b) {
-      sleeper.breathe(performance.now() / 1000);
+      breath += dt;
+      sleeper.breathe(breath);
       if (!S.on) return;
       const k = b.t;
       if (b.state !== 'intro' || k >= AT.end - 0.05) return this.stop(b);

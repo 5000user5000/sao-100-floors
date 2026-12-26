@@ -14,7 +14,7 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z),
   Q = () => new THREE.Quaternion();
 
 // 手想伸到 d 公尺遠，實際伸多遠：一路順順地趨近全長，永遠不會真的打直
-export const softReach = (d, all = UP + LOW, soft = SOFT) => (d <= all - soft ? d : all - soft * exp(-(d - (all - soft)) / soft));
+const softReach = (d, all = UP + LOW, soft = SOFT) => (d <= all - soft ? d : all - soft * exp(-(d - (all - soft)) / soft));
 
 export function createJoints(f) {
   const { bones: B, now: P, S } = f,

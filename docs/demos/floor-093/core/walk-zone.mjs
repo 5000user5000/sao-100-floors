@@ -24,6 +24,7 @@ import { createProps } from './props.mjs';
 import { fill } from './prime.mjs';
 import { oathEvents } from '../ui/oath.mjs';
 import { createCull } from './cull.mjs';
+import { createSlices } from './slice.mjs';
 import { disposeTree } from './dispose.mjs';
 import { createSteady, dodgeBy, steerBy } from './steady.mjs';
 import { sin, cos, min, max, PI, atan2, hypot, round, abs, clamp, mix, smooth, ease, wrap } from './math.mjs';
@@ -50,7 +51,8 @@ export function createWalkZone(ctx, def) {
   const env = makeEnv(renderer),
     stage = def.build({ env, ctx });
   root.add(stage.scene);
-  const cull = createCull(stage.scene); // 只畫鏡頭裡的房子、樹、花燈
+  const cull = createCull(stage.scene), // 只畫鏡頭裡的房子、樹、花燈
+    slices = createSlices(stage.scene); // 大網格只畫鏡頭裡的那幾段
   const me = createFighter({ role: 'player', env });
   root.add(me.root, me.world);
   // 劍尖下面的地面多高（core/motion.mjs：劍尖碰到地就停住）
@@ -90,7 +92,8 @@ export function createWalkZone(ctx, def) {
       stage.setBloom?.(prefs.density);
     };
   const zone = {
-    cull, // 測試工具換鏡頭時要自己再叫一次
+    cull, // 測試工具換鏡頭時，這兩個要自己再叫一次
+    slices,
     fx,
     arc,
     S,
@@ -121,7 +124,6 @@ export function createWalkZone(ctx, def) {
     },
     skillHit: e => {
       const p = G.player,
-        b = D.foeOf(G),
         y = height(p.x, p.z);
       sfx('skill-hit', { rate: 1 + e.n * 0.23 });
       if (e.last) sfx('finisher', { gain: 0.75 });
@@ -391,7 +393,10 @@ export function createWalkZone(ctx, def) {
     key.position.set(p.x + 6, py + 14, p.z + 9);
     key.target.position.set(p.x, py, p.z);
     stage.update({ clock: S.clock, dt, p, dim: 1 - 0.72 * T, focus: focus.set(p.x, S.cy + 1.05, p.z), camera });
-    cull(camera);
+    // 霧只留下不到 0.4% 的顏色，一階都不到，畫了也看不出來
+    const reach = 2.35 / fog.density;
+    cull(camera, reach);
+    slices(camera, reach);
     if (S.on || S.shot) {
       const q = def.music?.(p, G, zone);
       ctx.music?.scene(q?.id ?? null, q?.mix, q?.fade);
@@ -485,6 +490,14 @@ export function createWalkZone(ctx, def) {
     },
     begin,
     restart: begin,
+    // 走出去了，但隔壁地圖的檔案抓不到：退回兩公尺，留在這裡繼續玩
+    stay() {
+      const p = G.player;
+      p.x -= sin(p.f) * 2;
+      p.z -= cos(p.f) * 2;
+      stage.limit(p);
+      S.gone = false;
+    },
     // 同一張地圖裡轉移：只換位置，血量、對手與紀錄都留著
     hop(name) {
       ctx.spawn = name;
@@ -593,8 +606,11 @@ export function createWalkZone(ctx, def) {
         }
       });
       const empty = fill(root);
+      slices.whole = true;
+      slices(camera);
       renderer.compile(scene, camera);
       renderer.render(scene, camera);
+      slices.whole = false;
       empty();
       for (const o of off) o.visible = false;
       for (const o of cull) o.frustumCulled = true;

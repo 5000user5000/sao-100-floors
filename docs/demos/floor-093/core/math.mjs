@@ -14,3 +14,21 @@ export const hash = (a, b = 0) => {
   return v - floor(v);
 };
 export const lehmer = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+// 找最近的幾個，由近到遠寫進 out（事先配好的 { d, q }：多遠、哪一個）。每格都要找最近的燈，所以不把整串複製再重排。一樣遠時照原本的先後
+export const slots = n => Array.from({ length: n }, () => ({ d: Infinity, q: null }));
+export const closest = (out, list, far) => {
+  const n = out.length;
+  for (let i = 0; i < n; i++) out[i].d = Infinity;
+  for (let i = 0; i < list.length; i++) {
+    const d = far(list[i]);
+    let k = n;
+    while (k && d < out[k - 1].d) k--;
+    if (k === n) continue;
+    const o = out[n - 1];
+    for (let j = n - 1; j > k; j--) out[j] = out[j - 1];
+    out[k] = o;
+    o.d = d;
+    o.q = list[i];
+  }
+  return out;
+};

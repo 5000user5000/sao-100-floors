@@ -3,8 +3,8 @@ import * as THREE from 'three';
 import { createWalkZone } from '../core/walk-zone.mjs';
 import { CFG } from '../rules/config.mjs';
 import { buildMountain } from '../scene/mountain-scene.mjs';
-import { trail, mouthS, PLACES, BEASTS, SPOTS, CART, ORE, PAD, local, world as place } from '../scene/mountain-map.mjs';
-import { createWild, MOVES, KINDS, awake } from '../field/wild.mjs';
+import { trail, mouthS, PLACES, BEASTS, SPOTS, CART, ORE, PAD, world as place } from '../scene/mountain-map.mjs';
+import { createWild, MOVES, awake } from '../field/wild.mjs';
 import { createGolem, G_MOVES, GOLEM } from '../field/golem.mjs';
 import { keeps } from '../core/oath.mjs';
 import { createBeasts } from '../models/beasts.mjs';
@@ -83,7 +83,7 @@ export const createZone = ctx => {
 };
 
 function actors({ zone, env, scene, ctx, stage }) {
-  const { t, flash, prefs, tr } = ctx,
+  const { t, flash, tr } = ctx,
     { fx, arc, S, sfx, num, say } = zone,
     H = (x, z) => zone.height(x, z),
     m = ctx.world.mountain;
@@ -436,8 +436,4 @@ function actors({ zone, env, scene, ctx, stage }) {
       golemV.drop();
     },
   };
-  void prefs;
-  void KINDS;
-  void local;
-  void mouthS;
 }
