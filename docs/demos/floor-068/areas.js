@@ -1,6 +1,6 @@
 // What each quarter is like: its air, what is drawn from there, what is wet, what is underfoot · MIT · AI-assisted · @5000user5000
 import { city } from './level/index.js';
-import { skylight } from './level/south.js';
+import { ropeWell, skylight } from './level/south.js';
 
 const place = (air, show, o = {}) => ({ air, show, mirror: null, echo: 0.13, step: 'snow', ...o });
 export const quarters = {
@@ -33,7 +33,7 @@ export const zones = Object.fromEntries(city.zones.map(z => [z.id, z]));
 const order = 'edge names registry conduit chapel yard lanes tower foundling ridge hearth crown works leads moon hand wardens watch rest court bridge square'.split(' ');
 // Shafts and thresholds that belong to the quarter below, or beside.
 const seams = [
-  { r: [11, 40, 15, 44], y: [-41, 3.6], id: 'names' }, { r: [-21.6, -22.6, -17.2, -18.2], y: [-27, -1.4], id: 'registry' },
+  { r: [ropeWell.x - 2, ropeWell.z - 2, ropeWell.x + 2, ropeWell.z + 2], y: [-41, 3.6], id: 'names' }, { r: [-21.6, -22.6, -17.2, -18.2], y: [-27, -1.4], id: 'registry' },
   { r: [-56.4, 2, -51.6, 7], y: [-19, -7.4], id: 'conduit' }, { r: [-7.4, -121, -3.2, -116.4], y: [-1, 29.6], id: 'watch' },
   { r: [34, -134, 72, -112], y: [12.9, 20], id: 'leads' }, { r: [-1.6, -133.8, 1.6, -130.6], y: [51, 88], id: 'crown' },
   { r: [-1.5, -159.5, 1.5, -149.6], y: [71, 92], id: 'hand' }, { r: [-6, 22, 6, 28.4], y: [-1, 4], id: 'square' }, { r: [-2, -57, 8.6, -50], y: [84, 100], id: 'hand' },
@@ -49,10 +49,10 @@ export function quarterAt({ x, y, z }, last = 'hearth') {
 // The nursery and the top of the tower are not like the rest of their quarters.
 const rooms = [
   { r: [50.6, -18, 68, -4.4], y: [4.6, 14], look: { air: 'house', echo: 0.3, step: 'wood', dark: false } },
-  { r: [35, -46, 58, -24], y: [41, 60], look: { air: 'high', show: 'high', echo: 0.13 } },
+  { r: zones.tower.r, y: [41, 60], look: { air: 'high', show: 'high', echo: 0.13 } },
   { r: [-42, 34.6, -34.8, 60], y: [-9, 12], look: { air: 'house', echo: 0.24, step: 'wood' } },
   { r: [-66, -4, -44, 13.4], y: [-6.6, 6], look: { mirror: -6 } },
-  { r: [2, 35, 21, 50], y: [-41, -28], look: { air: 'under', mirror: -40, dark: false } },
+  { r: [2, 35, 22.5, 50], y: [-41, -28], look: { air: 'under', mirror: -40, dark: false } },
   { r: [33, -60, 190, 120], y: [-90, -16.5], look: { air: 'rim', show: 'rim', mirror: null } },
   { r: [-1.6, -133.8, 1.6, -130.6], y: [52, 91], look: { show: 'high' } },
 ];

@@ -17,17 +17,17 @@ coordinates:
 
 # 每一區有一個可步行到達的代表點。site 是程式裡的地點代號。
 locations:
-  hearth: {name: 餘燼聚落, site: fireHearth, xyz: [0, 6.3, 46.5], landmark: 迴廊廢墟圍著爐火。北緣可俯瞰全城，東南有一口鐘繩井。}
+  hearth: {name: 餘燼聚落, site: fireHearth, xyz: [0, 6.3, 46.5], landmark: 迴廊廢墟圍著爐火。北緣可俯瞰全城，東側迴廊的第二道拱門下藏著鐘繩井。}
   square: {name: 彩窗廣場, site: winchEast, xyz: [7.4, 0, -22], landmark: 藍色玻璃地窗與跪著的人群。橋頭東西各有一座絞盤。}
   foundling: {name: 育幼庭, site: notches, xyz: [52.2, 5, -9.4], landmark: 枯樹下有一架自己會晃的鞦韆，門框上刻著孩子的身高。}
   ridge: {name: 屋脊街, site: watch, xyz: [65, 15, -23.6], landmark: 灰埋到屋簷，路就在屋頂上。摔進下方巷子可爬鐵梯回來。}
-  tower: {name: 白塔, site: bellBirth, xyz: [46, 42, -32.5], landmark: 中空的螺旋梯通往塔頂的初誕之鐘。}
+  tower: {name: 白塔, site: bellBirth, xyz: [46, 42, -32.5], landmark: 螺旋梯通往塔頂的初誕之鐘。擊敗鐘樓石像後，配重平台會從東側拱門外的地面升起。}
   lanes: {name: 舊井街, site: well, xyz: [-50.8, -6, 4.5], landmark: 窄巷往下收到一口老井。井旁的石碑記著洛恩。}
   yard: {name: 井南糧院, site: yard, xyz: [-60, -8, 44], landmark: 灰面會隆起一道線。糧倉二樓有一扇通回聚落的鐵門。}
   conduit: {name: 老井暗渠, landmark: 沿井梯爬下的積水暗道，向東通往聖堂。}
   chapel: {name: 井下聖堂, site: altar, xyz: [0, -17.4, -19.8], landmark: 就在廣場正下方。積水照得見天花板。}
   registry: {name: 名冊庫, site: roster, xyz: [-53.6, -25.6, -9], landmark: 名冊攤在台上，升降籠從這一側閂著。}
-  names: {name: 千名墓廊, site: bellRest, xyz: [8.6, -40, 42.6], landmark: 整段沒有燈。盡頭是長眠之鐘與通往聚落的鐘繩。}
+  names: {name: 千名墓廊, site: bellRest, xyz: [8.6, -40, 42.6], landmark: 沿著漆黑的墓廊走到盡頭，長眠之鐘懸在西側。擊敗掘墓人後，鐘繩吊台會在東側拱門下現身。}
   edge: {name: 外緣天閘, site: edge, xyz: [58.4, -46, 23], landmark: 骨牆後的隱藏區。外牆裂了一道縫。}
   bridge: {name: 年祭橋, site: gapSouth, xyz: [0, 0, -46.6], landmark: 兩側各六尊守衛像。中段的橋面由雙鐘放下。}
   court: {name: 聖堂前庭, site: fireCourt, xyz: [0, 0, -97.4], landmark: 正門從裡面閂著，東邊的宿館亮著燈。}
@@ -51,9 +51,9 @@ routes:
 
 # 都從遠端打開，之後兩邊都能走。
 shortcuts:
-  - {name: 配重平台, path: [tower, square], flag: f068_bell_birth, then: [f068_door_towerFoot, f068_door_whiteGate]}
+  - {name: 配重平台, path: [tower, square], reveal: f068_golem, flag: f068_bell_birth, then: [f068_door_towerFoot, f068_door_whiteGate]}
   - {name: 升降籠, path: [registry, square], flag: f068_lift_ready}
-  - {name: 鐘繩吊台, path: [names, hearth], flag: f068_bell_rest}
+  - {name: 鐘繩吊台, path: [names, hearth], reveal: f068_digger, flag: f068_bell_rest}
   - {name: 糧倉鐵門, path: [yard, hearth], flag: f068_door_granaryGate}
   - {name: 育幼庭的門, path: [foundling, ridge], flag: f068_door_foundling}
   - {name: 聖堂正門, path: [watch, court], flag: f068_door_front}

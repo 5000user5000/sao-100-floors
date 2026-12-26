@@ -69,8 +69,18 @@ export const diaryPages = [
 ];
 
 // The next thing worth doing, said as shortly as it can be.
-export function objective(quarter, s) {
+export function objective(quarter, s, pos) {
   if (s.f068_mourner_defeated) return quarter === 'rest' ? t('名冊右側　·　往上的門', 'The way up · Right of the roster') : s.f068_rubbing && !s.f068_lorn ? t('把洛恩的拓片帶給米拉', 'Bring Lorn’s rubbing to Mira') : t('天閘已開　·　往安息廳尋找出口', 'Shutters open · Find the exit in the Hall of Rest');
+  if (quarter === 'tower' && pos?.y > 41) {
+    if (!s.f068_golem) return t('擊敗鐘樓石像', 'Defeat the Belfry Colossus');
+    return s.f068_bell_birth ? t('穿過東側拱門，搭配重平台下塔', 'Take the lift down through the east arch')
+      : t('敲響初誕之鐘，啟動配重平台', 'Ring the Birth bell to power the lift');
+  }
+  if (quarter === 'names' && pos?.y < -39 && pos.z > 35 && pos.x > 2) {
+    if (!s.f068_digger) return t('擊敗掘墓人', 'Defeat the Gravedigger');
+    return s.f068_bell_rest ? t('到東側拱門下，搭鐘繩吊台回聚落', 'Ride the hoist under the east arch back to the settlement')
+      : t('敲響長眠之鐘，啟動鐘繩吊台', 'Ring the Rest bell to power the hoist');
+  }
   if (quarter === 'hearth' && s.f068_rubbing && !s.f068_lorn) return t('把洛恩的拓片帶給米拉', 'Bring Lorn’s rubbing to Mira');
   if (both(s) && ['crown', 'hand', 'moon'].includes(quarter)) {
     if (quarter === 'moon') return s.f068_promise

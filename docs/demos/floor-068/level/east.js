@@ -1,5 +1,5 @@
 // The east side: the foundling court, a street filled to its eaves with ash, and the White Tower · MIT · AI-assisted · @5000user5000
-import { house, chimney, lampPost, rungs, lanternAt, wallLamp, candles, brazier, arcade, banner, pinnacle, drumWall, helixRail, gable, tone, seeded, TAU, sin, cos, PI, mix, hypot, atan2, clamp } from './shapes.js';
+import { bellLiftRadius, liftLanding, house, chimney, lampPost, rungs, lanternAt, wallLamp, candles, brazier, arcade, banner, pinnacle, drumWall, helixRail, gable, tone, seeded, TAU, sin, cos, PI, mix, hypot, atan2, clamp } from './shapes.js';
 import { ripple } from './plan.js';
 const ALLEY = 0.54; // One step above the footing of the tower. Any higher, and there is no way back up from there.
 
@@ -168,18 +168,59 @@ function buried(b, { r: [x0, z0, x1, z1], along, eave, rise, seed }) {
   b.block(along === 'x' ? mix(x0, x1, 0.8) : mix(x0, x1, 0.3), eave, along === 'x' ? mix(z0, z1, 0.3) : mix(z0, z1, 0.75), 0.95, eave + rise * 1.2 + 1, 0.8);
 }
 
+// The lift has its own bay outside the spiral. The eastern arch opens onto
+// both landings, with a view down the cliff between the stone uprights.
+function counterweight(b) {
+  const { z, top } = white, x = white.x + 12, r = bellLiftRadius, c = tone.lime;
+  const post = r + 0.55, edge = post + 0.2, roof = (post + 0.38) * Math.SQRT2;
+  const shaft = { x, z, r }, deck = [x - 3.6, z - edge, x + edge, z + edge];
+  b.box([x - 0.9, -5.6, z], [4.05, 5, 2.75], 'ashlar', { c, taper: 1.34 });
+  b.box([x - 2.1, -9, z], [2.8, 3.4, 1.8], 'ashlar', { c, taper: 1.5 });
+  for (const y of [0, top]) {
+    liftLanding(b, deck, y - 0.015, shaft, { c, t: 0.65 });
+    b.lamp('lantern', [x - 0.7, y + 2.8, z], { bare: true, power: 8, reach: 5 });
+    b.rail([x + post, y, z - post], [x + post, y, z + post], 'gothic', { c });
+    for (const s of [-1, 1]) {
+      const u = z + s * post;
+      b.rail([x - 3.5, y, u], [x + post, y, u], 'gothic', { c });
+      if (y === top) b.rail([x - 3.5, y, u], [x - 3.5, y, z + s * 3.52], 'gothic', { c });
+      b.box([x - post - 0.26, y + 1.1, u], [0.74, 0.12, 0.45], 'ashlar', { c });
+      lanternAt(b, x - post - 0.42, y + 1.22, u, { k: 0.8 });
+    }
+  }
+  for (const s of [-1, 1]) {
+    const u = z + s * post;
+    for (const v of [x - post, x + post]) {
+      b.box([v, 0, u], [0.36, top + 4.6, 0.36], 'ashlar', { c, bevel: 0.06, solid: true });
+      for (const y of [0, 14, 27, top, top + 4]) b.box([v, y, u], [0.46, 0.26, 0.46], 'metal', { c: tone.iron, bevel: 0.04 });
+    }
+    for (const y of [14, 27, top + 4]) b.box([x, y, u], [post * 2, 0.3, 0.28], 'timber', { c: tone.dark });
+  }
+  b.turn([x, top + 4.35, z], [[0, 0], [roof, 0], [roof, 0.22], [0.72, 2.3], [0, 3.1]], 'slate', { sides: 4, yaw: PI / 4, flat: true, c: 0xb5bbcf });
+  b.turn([x, top + 7.05, z], [[0.22, 0], [0.13, 0.52], [0.17, 0.58], [0, 1.3]], 'metal', { c: tone.iron, sides: 8 });
+  b.lift('tower', { at: [x, z], r, reveal: 'f068_golem', stops: [top, 0], start: 0, name: ['配重平台', 'Counterweight'], needs: 'f068_bell_birth' });
+}
+
 function whiteTower(b) {
   const { x, z, r, gate, top } = white, m = 'ashlar', c = 0xefeae2, n = 16, wall = 1.1, mid = r - wall / 2, inner = { m: 'ashlar', c: tone.lime }, door = 2, low = 14;
-  b.zone('tower', { name: ['白塔', 'The White Tower'], r: [35, -46, 58, -24], y: [-1, 60] });
+  b.zone('tower', { name: ['白塔', 'The White Tower'], r: [35, -46, 61, -24], y: [-1, 60] });
   b.turn([x, 0, z], [[7.2, -62], [8.6, -40], [9.2, -18], [10.4, -6], [11, -2.2], [10.4, -1.4], [10, 0]], 'cliff', { sides: 14, flat: true, c: 0xc2c4cc });
   b.ring(x, z, 0, r + 0.6, 0, 'flag', { c: tone.lime, t: 1 });
   const stage = [[0, gate], [gate, 13], [gate + 13, top - gate - 13]];
   stage.forEach(([y0, h], i) => {
-    drumWall(b, x, z, mid, n, y0, h, m, { t: wall, c, back: inner }, k => ({ holes: i === 0 && k === low ? [{ w: 2, h: 3.4, sill: 0, rise: 1.5, frame: 'front', frameM: m, frameC: tone.bone }] : i === 1 && k === door ? [{ w: 2, h: 3.4, sill: 0, rise: 1.5, frame: 'front', frameM: m, frameC: tone.bone }] : k % 2 === 1 || i === 0 && k % 4 ? [] : [{ w: 1.15, h: 5.2, sill: i === 0 ? 6 : 4, rise: 1.4, glass: { c: 0x7ea2dd, glow: 0.5, style: 2, plain: true }, frame: 'front' }] }));
+    drumWall(b, x, z, mid, n, y0, h, m, { t: wall, c, back: inner }, k => {
+      const bay = i === 0 && k === n / 4;
+      if (bay || (i === 0 && k === low) || (i === 1 && k === door)) {
+        return { holes: [{ w: bay ? 2.5 : 2, h: 3.4, sill: 0, rise: 1.5, frame: 'front', frameM: m, frameC: tone.bone }] };
+      }
+      if (k % 2 === 1 || i === 0 && k % 4) return {};
+      return { holes: [{ w: 1.15, h: 5.2, sill: i === 0 ? 6 : 4, rise: 1.4, glass: { c: 0x7ea2dd, glow: 0.5, style: 2, plain: true }, frame: 'front' }] };
+    });
     b.turn([x, y0 + h, z], [[r - 0.05, -0.8], [r + 0.2, -0.6], [r + 0.42, -0.2], [r + 0.42, 0.12], [r - 0.05, 0.3]], m, { sides: n, flat: true, yaw: PI / n, c });
   });
   for (let k = 0; k < n; k++) { const a = (k + 0.5) * TAU / n; b.box([x + sin(a) * (r + 0.08), 0, z + cos(a) * (r + 0.08)], [0.7, top, 0.5], m, { yaw: a, c, bevel: 0.08 }); }
-  for (let k = 0; k < 4; k++) { const a = k * TAU / 4 + PI / 8 + PI / 4 + 0.39; const g = [x + sin(a) * r, z + cos(a) * r]; for (let i = 0; i < 3; i++) b.box([g[0] + sin(a) * (0.7 - i * 0.18), i * 4.6, g[1] + cos(a) * (0.7 - i * 0.18)], [1.8 - i * 0.3, 4.8, 2.2 - i * 0.4], m, { yaw: a, c, bevel: 0.1, solid: i === 0 }); }
+  // The eastern buttress is replaced by the lift bay and its doorway.
+  for (let k = 1; k < 4; k++) { const a = k * TAU / 4 + PI / 8 + PI / 4 + 0.39; const g = [x + sin(a) * r, z + cos(a) * r]; for (let i = 0; i < 3; i++) b.box([g[0] + sin(a) * (0.7 - i * 0.18), i * 4.6, g[1] + cos(a) * (0.7 - i * 0.18)], [1.8 - i * 0.3, 4.8, 2.2 - i * 0.4], m, { yaw: a, c, bevel: 0.1, solid: i === 0 }); }
 
   // Inside: one long spiral. The lower half fell in, so the only way down is the counterweight.
   const a0 = TAU * door / n, turns = 2, a1 = a0 + 0.42 + turns * TAU - 0.9, inn = 5.1, out = r - wall + 0.05;
@@ -191,20 +232,27 @@ function whiteTower(b) {
   b.ring(x, z, inn + 0.4, out, 0, m, { c: tone.lime, a0: a0 + 2.6, a1: a0 + 4.3, y1: 5.4, t: 0.6 });
   b.rocks(x + 4.6, 0, z + 4, 2.2, 18, m, { c: tone.lime, size: 0.8 }); b.rocks(x + 2.4, 0, z + 5.6, 1.6, 10, m, { c: tone.lime, size: 0.5 });
   for (let i = 0; i < 9; i++) { const t = (i + 0.5) / 9, a = mix(a0 + 0.42, a1, t); wallLamp(b, x + sin(a) * (r - wall - 0.02), mix(gate, top, t) + 2.7, z + cos(a) * (r - wall - 0.02), a + PI, { out: 0.45, k: 0.85 }); }
-  // The shaft in the middle, with its chains.
-  for (const k of [0, 1, 2]) { const a = k * TAU / 3 + 0.3; b.chain([x + sin(a) * 2.75, top + 4.6, z + cos(a) * 2.75], [x + sin(a) * 2.75, 0.6, z + cos(a) * 2.75], 0, 0.42); }
-  b.lift('tower', { at: [x, z], r: 2.55, stops: [top, 0], start: 0, name: ['配重平台', 'Counterweight'], needs: 'f068_bell_birth' });
+  counterweight(b);
   brazier(b, x - 4.6, 0, z - 4.4, { k: 0.8 }); candles(b, x - 3.4, 0.01, z + 5.8, 12, 0.7, 201); b.site('fireTower', x - 5.2, 0, z + 1.2);
   b.door('towerFoot', [x + sin(TAU * low / n) * mid, 0, z + cos(TAU * low / n) * mid], [1.96, 3.3, 0.16], TAU * low / n + PI, { from: 'n', style: 'iron', name: ['白塔下門', 'Lower tower door'] });
 
   // The belfry: eight piers and nothing between them but air.
+  // A flush, twelve-point dial under the bell leaves the whole centre walkable.
+  b.turn([x, top + 0.008, z], [[2.7, 0], [0, 0]], 'flag', { sides: 48, c: 0x717789 });
+  for (const radius of [0.55, 2.18, 2.64]) {
+    b.turn([x, top + 0.017, z], [[radius, 0], [radius - 0.065, 0]], 'metal', { sides: 48, c: tone.brass, glow: 0.12 });
+  }
+  for (let i = 0; i < 12; i++) {
+    const a = i * PI / 6, length = i % 3 ? 0.55 : 1.5;
+    b.box([x + sin(a) * (2.36 - length / 2), top + 0.021, z + cos(a) * (2.36 - length / 2)], [0.095, 0.01, length], 'metal', { yaw: a, c: tone.brass, glow: 0.12, bevel: 0 });
+  }
   const hole = 1.25;
-  b.ring(x, z, 2.7, r + 0.9, top, 'flag', { c: tone.lime, a0: a1 + 0.02, a1: a1 + TAU - hole, t: 0.6 }); b.ring(x, z, 2.7, inn, top, 'flag', { c: tone.lime, a0: a1 - hole - 0.02, a1: a1 + 0.02, t: 0.6 }); b.ring(x, z, r - 1.1, r + 0.9, top, 'flag', { c: tone.lime, a0: a1 - hole - 0.02, a1: a1 + 0.02, t: 0.6 });
+  b.ring(x, z, 0, r + 0.9, top, 'flag', { c: tone.lime, a0: a1 + 0.02, a1: a1 + TAU - hole, t: 0.6 }); b.ring(x, z, 0, inn, top, 'flag', { c: tone.lime, a0: a1 - hole - 0.02, a1: a1 + 0.02, t: 0.6 }); b.ring(x, z, r - 1.1, r + 0.9, top, 'flag', { c: tone.lime, a0: a1 - hole - 0.02, a1: a1 + 0.02, t: 0.6 });
   helixRail(b, x, z, inn + 0.1, a1 - hole, a1 - 0.03, top, top, 'iron', { n: 4 }); b.rail([x + sin(a1 - hole) * inn, top, z + cos(a1 - hole) * inn], [x + sin(a1 - hole) * out, top, z + cos(a1 - hole) * out], 'iron');
   for (let k = 0; k < 8; k++) {
     const a = (k + 0.5) * TAU / 8, e = (k + 1.5) * TAU / 8, q = r - 0.1; b.pier([x + sin(a) * q, top, z + cos(a) * q], 6.2, 0.44, m, { c, shafts: 8 });
     b.arch([x + sin(a) * q, z + cos(a) * q], [x + sin(e) * q, z + cos(e) * q], top + 6.2, 3.1, m, { c, w: 0.6, d: 0.6 });
-    b.rail([x + sin(a) * (q + 0.3), top, z + cos(a) * (q + 0.3)], [x + sin(e) * (q + 0.3), top, z + cos(e) * (q + 0.3)], 'gothic', { c, h: 1.05 });
+    if (k !== 1) b.rail([x + sin(a) * (q + 0.3), top, z + cos(a) * (q + 0.3)], [x + sin(e) * (q + 0.3), top, z + cos(e) * (q + 0.3)], 'gothic', { c, h: 1.05 });
   }
   drumWall(b, x, z, r - 0.3, 8, top + 8.4, 3, m, { t: 0.7, c, solid: false }, () => ({}));
   b.turn([x, top + 11.4, z], [[r + 0.5, -0.4], [r + 0.8, 0], [r + 0.8, 0.3], [r * 0.52, 8], [r * 0.12, 16.4], [0.5, 16.8], [0, 20]], 'slate', { sides: 16, flat: true, c: 0xd8dce6, ash: 0.9 }); b.turn([x, top + 11.2, z], [[r - 0.6, 0.2], [4.4, 5], [0.4, 9.6]].reverse(), 'timber', { sides: 16, c: tone.dark });

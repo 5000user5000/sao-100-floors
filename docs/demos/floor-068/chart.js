@@ -4,6 +4,7 @@ import { span } from './level/north.js';
 import { zones, fires } from './areas.js';
 import { areas } from './lore.js';
 import { t } from './words.js';
+import { liftRevealed } from './progress.js';
 
 const { min, max, floor } = Math;
 export const layers = {
@@ -82,7 +83,7 @@ export function drawChart(canvas, { layer = 'city', state, level, pos, yaw = 0, 
   const known = p => seen.some(id => level(id) === 'visited' && inside(zones[id], p[0], p[1], p[2], 1.6));
   // Ways up and down, in blue: rides as a ring, ladders as rungs.
   g.strokeStyle = BLUE; g.fillStyle = BLUE; g.lineWidth = 2;
-  for (const l of city.lifts) if (l.stops.some(y => known([l.at[0], y + 0.4, l.at[1]]))) { const works = !l.needs || state[l.needs], r = max(1.6, l.r ?? l.size[0] / 2) * k; g.globalAlpha = works ? 1 : 0.4; g.beginPath(); g.arc(X(l.at[0]), Y(l.at[1]), r, 0, 7); g.stroke(); g.beginPath(); for (const s of [-1, 1]) { g.moveTo(X(l.at[0]) - r * 0.45, Y(l.at[1]) + s * r * 0.14); g.lineTo(X(l.at[0]), Y(l.at[1]) + s * r * 0.62); g.lineTo(X(l.at[0]) + r * 0.45, Y(l.at[1]) + s * r * 0.14); } g.fill(); g.globalAlpha = 1; }
+  for (const l of city.lifts) if (liftRevealed(l, state) && l.stops.some(y => known([l.at[0], y + 0.4, l.at[1]]))) { const works = !l.needs || state[l.needs], r = max(1.6, l.r ?? l.size[0] / 2) * k; g.globalAlpha = works ? 1 : 0.4; g.beginPath(); g.arc(X(l.at[0]), Y(l.at[1]), r, 0, 7); g.stroke(); g.beginPath(); for (const s of [-1, 1]) { g.moveTo(X(l.at[0]) - r * 0.45, Y(l.at[1]) + s * r * 0.14); g.lineTo(X(l.at[0]), Y(l.at[1]) + s * r * 0.62); g.lineTo(X(l.at[0]) + r * 0.45, Y(l.at[1]) + s * r * 0.14); } g.fill(); g.globalAlpha = 1; }
   for (const l of city.ladders) if (known([l.x, l.y0 + 0.5, l.z]) || known([l.x, l.y1 + 0.5, l.z])) { g.beginPath(); for (let i = -2; i <= 2; i++) { g.moveTo(X(l.x) - 4, Y(l.z) + i * 3); g.lineTo(X(l.x) + 4, Y(l.z) + i * 3); } g.stroke(); }
   const flame = (x, y, s) => { g.beginPath(); g.moveTo(x, y - 9 * s); g.bezierCurveTo(x + 8 * s, y - 1 * s, x + 6 * s, y + 7 * s, x, y + 7 * s); g.bezierCurveTo(x - 6 * s, y + 7 * s, x - 8 * s, y - 1 * s, x, y - 9 * s); g.fill(); };
   for (const f of Object.values(fires)) if (known([f.at[0], f.at[1] + 0.4, f.at[2]])) { const on = !f.flag || state[f.flag]; g.fillStyle = on ? '#b3431c' : '#5b4a38'; flame(X(f.at[0]), Y(f.at[2]), (on ? 1.05 : 0.8)); }

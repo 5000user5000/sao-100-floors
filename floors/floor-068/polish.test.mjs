@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Group, Vector3 } from '../../docs/demos/floor-041/three.module.min.js';
 import { city } from '../../docs/demos/floor-068/level/index.js';
+import { treadTravel } from '../../docs/demos/floor-068/level/gear.js';
 import { span } from '../../docs/demos/floor-068/level/north.js';
 import { fires } from '../../docs/demos/floor-068/areas.js';
 import { createWalk } from '../../docs/demos/floor-068/walk.js';
@@ -138,7 +139,7 @@ test('at rest, each open-sided lift still blocks passage through its fixed bars'
 });
 
 for (const spec of city.lifts) test(spec.id + ' shows travel direction, holds a rolling rider and waits for a new press', () => {
-  const { mech, state, pos, walk } = room();
+  const { mech, state, pos, walk } = room(spec.reveal ? { [spec.reveal]: true } : {});
   const l = mech.lifts.find(q => q.id === spec.id), start = l.stop;
   pos.set(l.x, l.plate.y, l.z);
   const rider = { pos, radius: .32, tall: 1.75, air: false };
@@ -148,11 +149,14 @@ for (const spec of city.lifts) test(spec.id + ' shows travel direction, holds a 
   assert.ok(mech.liftCue(rider).startsWith(l.stops[start] > l.stops[1 - start] ? '↓' : '↑'));
   for (let i = 0; i < 5; i++) tick();
   assert.equal(l.stop, start); assert.ok(l.cap.position.y < l.plate.y);
-  const direction = l.cap.rotation.y;
+  assert.ok(l.plate.treadHeight > 0 && l.plate.treadHeight < treadTravel, 'wood sinks underfoot');
+  assert.equal(pos.y, l.plate.y + l.plate.treadHeight);
   for (let i = 0; i < 5; i++) tick();
   assert.notEqual(l.stop, start);
   assert.match(mech.liftCue(rider), /上升中|下降中/);
-  assert.equal(l.cap.rotation.y, direction);
+  assert.equal(l.plate.treadHeight, 0);
+  assert.equal(l.cap.position.y, l.plate.y - treadTravel);
+  assert.ok(mech.liftCue(rider).startsWith(l.stops[start] > l.stops[1 - start] ? '↓' : '↑'));
   for (let i = 0; i < 700 && l.k < 1; i++) {
     if (l.k < .85) walk.slide(rider, .55, .46);
     else { pos.x = l.x; pos.z = l.z; }
@@ -163,9 +167,13 @@ for (const spec of city.lifts) test(spec.id + ' shows travel direction, holds a 
   for (let i = 0; i < 30; i++) tick();
   assert.equal(l.k, 1);
   assert.equal(l.armed, false);
-  assert.notEqual(l.cap.rotation.y, direction);
+  assert.equal(l.cap.position.y, l.plate.y - treadTravel, 'stays depressed on arrival');
   assert.match(mech.liftCue(rider), /走出/);
   pos.z += l.radius + .1; tick();
   assert.equal(l.armed, true);
+  assert.ok(l.cap.position.y < pos.y && l.plate.treadHeight > 0, 'rebounds gradually');
+  for (let i = 0; i < 4; i++) tick();
   assert.equal(l.cap.position.y, pos.y);
+  assert.equal(l.plate.treadHeight, treadTravel);
+  assert.ok(mech.liftCue(rider).startsWith(l.stops[start] > l.stops[1 - start] ? '↑' : '↓'));
 });

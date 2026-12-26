@@ -7,13 +7,13 @@ import { city, dial } from './level/index.js';
 
 // What can be seen from where. Quarters that share a view share a set.
 export const views = {
-  deep: ['under', 'registry', 'names', 'gate', 'restBell'],
+  deep: ['under', 'registry', 'names', 'gate', 'restBell', 'ropeShaft'],
   rim: ['gate', 'rim', 'names'],
   inner: ['nave', 'north'],
   hall: ['hall', 'north', 'south', 'far', 'sky', 'pendulum', 'tower'],
   works: ['works', 'north', 'far', 'sky', 'hand', 'cog_main', 'cog_second', 'cog_drive', 'cog_crown', 'cog_low', 'cog_west', 'hourBell'],
   high: ['south', 'old', 'east', 'roofs', 'tower', 'north', 'far', 'sky', 'hand', 'minute', 'pendulum', 'birthBell', 'high'],
-  open: ['south', 'old', 'east', 'roofs', 'tower', 'north', 'far', 'sky', 'hand', 'minute', 'pendulum', 'swing', 'birthBell'],
+  open: ['south', 'ropeShaft', 'old', 'east', 'roofs', 'tower', 'north', 'far', 'sky', 'hand', 'minute', 'pendulum', 'swing', 'birthBell'],
 };
 
 // How far off a thing still says something: a crate for a street, a statue for the whole square.
@@ -50,6 +50,10 @@ export async function raiseCity(scene, { size = 1024, report = () => {} } = {}) 
   const material = cityStone(atlas);
   // Whatever is made of stone is one body, and the furniture has one shadow between them.
   const walls = layStone(stone.chunks, material, { swings, pivot }), { pieces } = walls.userData, focus = new T.Vector3(1e9, 0, 0), shade = layShade(props.children, focus);
+  // Lift meshes are baked at their first stop. Measure detail at the moving
+  // deck, or the dial loses its markings halfway through a long ride.
+  const moved = new T.Vector3();
+  for (const p of pieces) if (p.tag.startsWith('lift_') || p.tag.startsWith('tread_')) p.homeY = pivot[p.tag][1];
   root.add(walls); if (shade) root.add(shade); stamp('laid')();
   // Somebody has drawn the pendulum aside and tied it to the tower.
   swings.pendulum.rotation.z = dial.pendulum.tilt;
@@ -61,7 +65,13 @@ export async function raiseCity(scene, { size = 1024, report = () => {} } = {}) 
     // `at` is where the shadows are wanted.
     cull(eye, at = eye, reach = 62) {
       focus.copy(at);
-      for (const p of pieces) { const far = p.sphere.center.distanceTo(eye) - p.sphere.radius; p.close = far < reach; p.rough = far > (p.rough ? 22 : 25); }
+      for (const p of pieces) {
+        const { center, radius } = p.sphere;
+        const here = p.homeY == null ? center : moved.copy(center);
+        if (p.homeY != null) here.y += p.group.position.y - p.homeY;
+        const far = here.distanceTo(eye) - radius;
+        p.close = far < reach; p.rough = far > (p.rough ? 22 : 25);
+      }
       for (const m of props.children) { const d = m.userData, s = m.boundingSphere; m.visible = d.on !== false && (!s || s.center.distanceTo(eye) - s.radius < 130); if (m.visible && d.places.length) m.visible = (d.away = nearest(d.places, eye)) < sight(m); }
     },
   };

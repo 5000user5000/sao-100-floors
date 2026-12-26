@@ -368,7 +368,7 @@ function tick(elapsed) {
 function write(dt, engaged, great, hideWounds) {
   const shown = pick.update(reachable()), { target } = fight, f = great ?? target ?? fight.foes.find(q => q.engaged && q.hp > 0); hud.prompt(shown?.prompt); things.update();
   hud.boss(great && great.phase !== 'final' ? great : null, dt); hud.cue(!free() ? '' : f?.cue?.() || mech.liftCue(mass));
-  hud.render(dt, { player, hideWounds, area: game.quarter, state, hero: pos, project: eye.project, quest: engaged ? null : objective(game.quarter, state), effects: trade.view(), item: quick && state.bag[quick] ? quick : null,
+  hud.render(dt, { player, hideWounds, area: game.quarter, state, hero: pos, project: eye.project, quest: engaged ? null : objective(game.quarter, state, pos), effects: trade.view(), item: quick && state.bag[quick] ? quick : null,
     foes: fight.foes.filter(q => q !== great && fight.live(q) && q.body.visible && fight.gap(q) < 18 && (q === target || q.hp < q.max)).map(q => ({ id: q.id, name: q.name, level: q.level, hp: q.hp, max: q.max, pos: q.pos, tall: q.tall, broken: q.broken, named: q === target })) });
   hud.lock(target && !eye.film ? eye.project(target.pos, target.boss ? 2.35 : (target.tall ?? 1.7) * 0.6) : null); control.fingers?.render(player, eye.project(pos, 1));
   if (!eye.film && !game.busy && game.quarter !== entered) { entered = game.quarter; seen.visit(68, entered); hud.enter(entered, state); if (['watch', 'rest', 'names', 'edge', 'chapel'].includes(entered)) stage.prepare(); }

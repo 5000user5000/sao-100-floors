@@ -9,6 +9,17 @@ export default async function ({ page, key, ev, wait, log, shot, args, ending, r
       prompt: pick.current?.id, birth: state.f068_bell_birth, lift: mech.lifts.find(l => l.id === 'tower')?.k,
       foes: fight.foes.filter(f => f.engaged && f.hp > 0 && !f.boss).map(f => [f.id, Math.round(fight.gap(f)*10)/10, f.hp]) };
   });
+  const landing = id => ev(id => {
+    const { x, z } = __f068.mech.lifts.find(l => l.id === id);
+    return { x, z };
+  }, id);
+  async function checkGuardianLift(id, visible) {
+    const status = await ev(id => {
+      const l = __f068.mech.lifts.find(l => l.id === id);
+      return [!!__f068.state[l.reveal], l.body.visible, l.cap.visible, l.seal.visible];
+    }, id);
+    assert.deepEqual(status, [visible, visible, visible, !visible], id + ' guardian lift');
+  }
   const held = new Set();
   async function press(keys = []) {
     for (const k of held) if (!keys.includes(k)) { await key.up(k); held.delete(k); }
@@ -216,19 +227,22 @@ export default async function ({ page, key, ev, wait, log, shot, args, ending, r
       await go(-52.2,-4.5); await go(-50.4,-1.8); await go(-45.9,2.7); await go(-45.9,20.7); await mark('crypt'); if ((await read()).hp<85) { await key.tap('c'); await wait(1.6); }
       await go(-39.6,24.3); await go(-14.4,25.2); await go(0,27); await go(5.4,24.3);
       await go(14.4,24.3); await go(15.3,25.2); await go(15.3,35);
-      await mark('digger'); await go(13,38); await press();
+      await checkGuardianLift('rope', false); await mark('digger'); await go(13,38); await press();
       await duel('digger'); await go(8.6,42.6); await mark('rest-bell');
+      await checkGuardianLift('rope', true);
       await key.tap('e'); await wait(.8); assert.ok(await ev(()=>__f068.state.f068_bell_rest));
       await page.waitForFunction(()=>!!__f068.film); await key.tap('Escape'); await wait(.4);
-      await go(13,42); await mark('rope'); await until(()=>__f068.pos.y>=5.99,null,{timeout:15000});
+      const well = await landing('rope');
+      await go(15.5,well.z); await go(well.x,well.z,.26); await mark('rope'); await until(()=>__f068.pos.y>=5.99,null,{timeout:15000});
       await mark('home'); assert.equal((await read()).quarter,'hearth');
       if (args[0]==='west') return;
-      await go(13,45); await go(9,46.5); await go(1.4,46.5);
+      await go(15.5,well.z); await go(13,45); await go(9,46.5); await go(1.4,46.5);
       await useTarget('fire:hearth'); await wait(1.2);
       assert.ok(await ev(() => __f068.seat?.id === 'hearth'));
       await go(0,16); await mark('second-plaza');
     }
-    await go(15.3,8.1); await go(26,6); await go(51,6); await go(56,10); await mark('foundling');
+    // Line up with the ramp arch even when the return from the hoist leaves the camera oblique.
+    await go(15.3,8.1); await go(26,6); await go(35,6,.3); await go(51,6); await go(56,10); await mark('foundling');
     await go(58.5,20.7); await go(64.8,23.4); await go(69.5,23); await mark('ridge');
     await go(71.9,17); await go(72,6); await go(74.8,4); await go(74.8,-3.3); await go(78.4,-3.3,.29); await go(78.3,-5.4); await go(78,-14.6); await go(76,-16.3); await go(71.4,-16.3); await go(69.6,-18.6);
     await go(66.8,-23); await mark('watch');
@@ -241,16 +255,19 @@ export default async function ({ page, key, ev, wait, log, shot, args, ending, r
       const a=1.2054+(Math.PI*4-.9)*i/44;
       await go(46+6.35*Math.sin(a),-36+6.35*Math.cos(a),.52);
     }
-    await press(); await mark('stairs'); if ((await read()).foes.some(([id])=>id.startsWith('belfry'))) await duel('belfry');
-    if ((await read()).y<41.95) { await go(49.7,-31.1); await go(49.2,-33.4); }
-    await go(46,-32.5); await mark('bell');
+    await press(); await checkGuardianLift('tower', false); await mark('stairs'); if ((await read()).foes.some(([id])=>id.startsWith('belfry'))) await duel('belfry');
+    // A dive can leave us on the outer lip at y=42, still across the stair railing.
+    const stair = await read();
+    if (stair.y<41.95 || stair.z>-31.1) { await go(49.7,-31.1); await go(49.2,-33.4); }
+    await go(46,-32.5); await mark('bell'); await checkGuardianLift('tower', true);
     await key.tap('e'); await wait(.8);
     assert.ok((await read()).birth, 'birth bell');
     await page.waitForFunction(() => !!__f068.film);
     await key.tap('Escape'); await wait(.4);
-    await go(46,-36,.45); await mark('lift');
+    const bay = await landing('tower');
+    await go(46,-36,.45); await go(bay.x,bay.z,.26); await mark('lift');
     await until(() => __f068.pos.y < .1, null, {timeout:18000});
-    await mark('base');
+    await mark('base'); assert.equal((await read()).quarter,'tower'); await go(46,bay.z);
     await go(42,-35.2); await mark('fire');
     await key.tap('e'); await wait(3); await mark('rest');
     assert.ok(await ev(() => __f068.state.f068_fire_tower));

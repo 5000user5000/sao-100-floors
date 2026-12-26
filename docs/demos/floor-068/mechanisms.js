@@ -1,7 +1,8 @@
 // Doors, lifts, ladders, bells, the bridge and the oil line: everything here that moves · MIT · AI-assisted · @5000user5000
 import * as T from '../floor-041/three.module.min.js';
 import { city } from './level/index.js';
-import { leaf, railed, fenceId, treadRadius } from './level/gear.js';
+import { liftRevealed } from './progress.js';
+import { leaf, railed, fenceId, treadRadius, treadTravel } from './level/gear.js';
 import { cable, cogs } from './level/works.js';
 import { span } from './level/north.js';
 import { t } from './words.js';
@@ -61,29 +62,72 @@ export function createMechanisms({ swings, walk, state, save, audio, fx, feel, s
   const lifts = city.lifts.map(l => {
     const [x, z] = l.at, y = l.stops[l.start], round = !!l.r, half = round ? l.r : min(...l.size) / 2;
     const plate = walk.mover(round ? { x, z, r: l.r, y, t: 0.3 } : { x, z, hx: l.size[0] / 2, hz: l.size[1] / 2, y, t: 0.3 });
-    plate.material = 'metal';
-    return { id: l.id, name: l.name, needs: l.needs, stops: l.stops, speed: l.speed ?? 5, round, size: l.size, x, z, half, plate, radius: treadRadius(half), cap: swings['tread_' + l.id], body: swings['lift_' + l.id], fences: l.stops.map((_, i) => swings[fenceId({ id: l.id }, i)]),
-      stop: l.start, from: l.start, k: 1, span: 1, stood: 0, armed: true, told: -Infinity, notch: 0, sunk: l.stops.map((_, i) => i === l.start ? 1 : 0), home: l.start };
+    plate.material = l.reveal ? 'plank' : 'metal';
+    // The edge can be pressed by a boot even when the rider's centre is just outside it.
+    plate.treadRadius = treadRadius + 0.29;
+    return { id: l.id, name: l.name, needs: l.needs, reveal: l.reveal, stops: l.stops, speed: l.speed ?? 5, round, size: l.size, x, z, half, plate, radius: plate.treadRadius, cap: swings['tread_' + l.id], body: swings['lift_' + l.id], fences: l.stops.map((_, i) => swings[fenceId({ id: l.id }, i)]),
+      seal: swings['seal_' + l.id], rig: swings['rig_' + l.id],
+      home: l.start, span: 1, told: -Infinity, notch: 0, sunk: [] };
   });
-  for (const l of lifts) l.stops.forEach((_, i) => walk.gate(fenceId(l, i), i === l.stop));
   const freeLift = l => !l.needs || state[l.needs];
+  function placeLift(l, at) {
+    const shown = liftRevealed(l, state);
+    l.stop = l.from = at; l.k = 1; l.stood = 0; l.armed = true;
+    l.rise = shown ? 1 : 0;
+    l.body.visible = l.cap.visible = shown;
+    if (l.seal) {
+      l.seal.visible = !shown;
+      l.rig.visible = shown;
+      walk.gate('seal_' + l.id, shown);
+    }
+    l.body.position.y = l.cap.position.y = l.plate.y = l.stops[at] - (shown ? 0 : 0.4);
+    l.plate.treadHeight = shown ? treadTravel : 0;
+    l.stops.forEach((y, i) => {
+      l.sunk[i] = i === at ? 1 : 0;
+      l.fences[i].visible = shown;
+      l.fences[i].position.y = y - 1.16 * l.sunk[i];
+      walk.gate(fenceId(l, i), !shown || i === at);
+    });
+  }
+  for (const l of lifts) placeLift(l, l.home);
+
+  // Lift the deck through the paving. Keep solid footing under anyone already
+  // standing here until the deck is flush, and guard the other end first.
+  function uncover(l, dt) {
+    if (!liftRevealed(l, state)) return;
+    const loud = heard(l.x, l.stops[l.home], l.z);
+    if (l.rise === 0 && dt > 0) {
+      l.seal.visible = false;
+      l.body.visible = l.cap.visible = l.rig.visible = true;
+      l.fences.forEach((f, i) => { f.visible = true; walk.gate(fenceId(l, i), i === l.home); });
+      if (loud) audio.ratchet?.(3, loud);
+    }
+    l.rise = min(1, l.rise + dt / 0.9);
+    l.body.position.y = l.cap.position.y = l.plate.y = l.stops[l.home] - 0.4 * (1 - smoothstep(l.rise, 0, 1));
+    if (l.rise === 1) {
+      walk.gate('seal_' + l.id, true);
+      l.plate.treadHeight = treadTravel;
+      if (loud) audio.thud?.(0.7 * loud);
+    }
+  }
   function send(l, to) {
-    if (l.k < 1 || l.stop === to) return false;
+    if (l.rise < 1 || l.k < 1 || l.stop === to) return false;
     if (!freeLift(l)) { if (time - l.told > 6) { l.told = time; audio.thud?.(0.5); say(t(...held[l.id]), 5); } return false; }
     l.from = l.stop; l.stop = to; l.k = 0; l.armed = false; l.stood = 0; l.span = abs(l.stops[to] - l.stops[l.from]) / l.speed + 1.1; l.notch = 0;
     walk.gate(fenceId(l, l.from), false); audio.ratchet?.(2); audio.thud?.(0.35); return true;
   }
   function liftCue(rider) {
     const l = lifts.find(q => rider.mover === q.plate);
-    if (!l || rider.air) return '';
-    if (!freeLift(l)) return t('踏板鎖住了', 'Treadle locked');
+    if (!l || l.rise < 1 || rider.air) return '';
+    if (!freeLift(l)) return l.reveal ? t('踏板鎖住了，先敲響大鐘', 'Treadle locked · Ring the bell first') : t('踏板鎖住了', 'Treadle locked');
     const up = l.stops[1] > l.stops[0] ? 1 : 0;
     if (l.k < 1) return l.stop === up ? t('↑ 上升中', '↑ Rising') : t('↓ 下降中', '↓ Descending');
-    if (!l.armed) return t('走出銅圈，再踩一次', 'Step off the brass plate to reset it');
-    return l.stop === up ? t('↓ 踩住銅圈下降', '↓ Stand on the brass plate to descend') : t('↑ 踩住銅圈上升', '↑ Stand on the brass plate to rise');
+    if (!l.armed) return t('走出木踏板，再踩一次', 'Step off the wooden button to reset it');
+    return l.stop === up ? t('↓ 踩住木踏板下降', '↓ Stand on the wooden button to descend') : t('↑ 踩住木踏板上升', '↑ Stand on the wooden button to rise');
   }
   function moveLifts(dt, rider) {
     for (const l of lifts) {
+      if (l.rise < 1) { uncover(l, dt); continue; }
       const aboard = rider?.mover === l.plate && !rider.air, off = rider ? hypot(rider.pos.x - l.x, rider.pos.z - l.z) : 9;
       if (l.k < 1) {
         l.k = min(1, l.k + dt / l.span);
@@ -93,13 +137,15 @@ export function createMechanisms({ swings, walk, state, save, audio, fx, feel, s
         if (notch !== l.notch) { l.notch = notch; if (loud > 0) audio.ratchet?.(1, loud * 0.7); }
         if (l.k === 1) { if (loud > 0) { audio.thud?.(0.8 * loud); if (aboard) feel?.emit('guard'); } walk.gate(fenceId(l, l.stop), true); }
       } else if (aboard && off < l.radius) {
-        if (l.armed && (l.stood += dt) > 0.35) { if (!send(l, 1 - l.stop)) l.armed = false; }
+        if (l.armed && (l.stood += dt) >= 0.35) { if (!send(l, 1 - l.stop)) l.armed = false; }
       } else { l.stood = 0; if (!aboard || off > l.radius + 0.07) l.armed = true; }
       l.body.position.y = l.plate.y;
-      const pressed = l.k < 1 || !l.armed ? 1 : min(1, l.stood / 0.35);
-      l.cap.position.y = l.plate.y - 0.04 * pressed;
-      const departure = l.k < 1 ? l.from : l.stop;
-      l.cap.rotation.y = l.stops[departure] > l.stops[1 - departure] ? Math.PI : 0;
+      // Keep the wood down in transit and ease it back up as the rider steps off.
+      const heldDown = l.k < 1 || !l.armed;
+      const pressed = !freeLift(l) ? 0 : heldDown ? 1 : smoothstep(l.stood, 0, 0.35);
+      const height = min(treadTravel * (1 - pressed), l.plate.treadHeight + dt * treadTravel / 0.18);
+      l.plate.treadHeight = height;
+      l.cap.position.y = l.plate.y - (treadTravel - height);
       l.sunk.forEach((was, i) => { const goal = l.k === 1 && l.stop === i ? 1 : 0; if (was === goal) return; l.sunk[i] = goal ? min(1, was + dt * 1.7) : max(0, was - dt * 2.4); });
       l.fences.forEach((g, i) => { g.position.y = l.stops[i] - 1.16 * smoothstep(l.sunk[i], 0, 1); });
     }
@@ -220,9 +266,12 @@ export function createMechanisms({ swings, walk, state, save, audio, fx, feel, s
     // The step where you leave the ladder, if you have to.
     letGo(body) { if (!climb || climb.phase !== 'climb') return false; const l = climb.l; body.pos.x = l.foot[0]; body.pos.z = l.foot[1]; body.air = true; body.vy = 0; body.peak = body.pos.y; climb = null; return true; },
     // Put the lifts back where the floor keeps them.
-    reset() { climb = null; car.ride = null; for (const l of lifts) { const at = l.id === 'registry' && state.f068_lift_ready ? l.stop : l.home; if (l.k < 1 || l.stop !== at) { l.stop = l.from = at; l.k = 1; l.plate.y = l.stops[at]; l.sunk = l.stops.map((_, i) => i === at ? 1 : 0); l.stops.forEach((_, i) => walk.gate(fenceId(l, i), i === at)); } l.armed = false; l.stood = 0; } },
+    reset() {
+      climb = null; car.ride = null;
+      for (const l of lifts) placeLift(l, l.id === 'registry' && state.f068_lift_ready ? l.stop : l.home);
+    },
     // Which lift could be called from here, and to which stop.
-    call(p) { for (const l of lifts) { const i = l.stops.findIndex(y => abs(y - p.y) < 1); if (i >= 0 && (l.stop !== i || l.k < 1) && hypot(p.x - l.x, p.z - l.z) < l.half + 1.9) return { l, stop: i }; } return null; },
+    call(p) { for (const l of lifts) { if (l.rise < 1) continue; const i = l.stops.findIndex(y => abs(y - p.y) < 1); if (i >= 0 && (l.stop !== i || l.k < 1) && hypot(p.x - l.x, p.z - l.z) < l.half + 1.9) return { l, stop: i }; } return null; },
     update(dt, body, eye) {
       time += dt; far.copy(eye);
       for (const d of doors.values()) if (d.k < d.goal) { d.k = min(1, d.k + dt / d.pace); if (d.k > 0.4) walk.gate(d.id, true); pose(d); if (d.k === 1 && d.style !== 'bones') audio.thud?.(d.style === 'great' ? 0.9 : 0.3); }

@@ -188,6 +188,27 @@ export function form(b, x, y, z, yaw, w = 1.7) {
 // A gable: the triangle of wall that closes the end of a roof.
 export function gable(b, p, q, y, h, m, o = {}) { const len = hypot(q[0] - p[0], q[1] - p[1]); b.wall(p, q, y, h, m, { t: 0.4, ...o, top: [[0, 0.02], [len / 2, h], [len, 0.02]] }); }
 export { TAU, sin, cos, PI, mix, clamp, seeded, tone, hypot, atan2, max, min, round, floor };
+export const bellLiftRadius = 1.1;
+
+// A square cut goes right through the slab. Fill its corners up to the circular
+// walk surface supplied by b.lift, without leaving a ceiling across the shaft.
+export function liftLanding(b, rect, y, { x, z, r }, options) {
+  const a = r + 0.18, cut = [x - a, z - a, x + a, z + a];
+  b.floor(rect, y, 'flag', { ...options, cuts: [cut] });
+  b.lid(cut, y, 'flag', { ...options, side: false, round: [x, z, r + 0.06] });
+}
+
+// The two guides run beside the deck so riders can see through the frame.
+export function windingBeam(b, { x, z, r }, y, span) {
+  b.box([x, y, z], [0.38, 0.36, span], 'timber', { c: tone.dark, bevel: 0.04 });
+  for (const s of [-1, 1]) {
+    const u = z + s * (r - 0.08);
+    b.box([x, y - 0.25, u], [0.42, 0.67, 0.24], 'metal', { c: tone.iron });
+    b.turn([x + 0.13, y - 0.21, u], [[0, 0], [0.26, 0], [0.26, 0.09], [0.2, 0.12], [0.2, 0.24], [0.26, 0.27], [0.26, 0.36], [0, 0.36]], 'metal', { roll: PI / 2, sides: 16, c: tone.iron });
+    b.turn([x - 0.24, y - 0.21, u], [[0.13, 0], [0.09, 0.06], [0, 0.06]], 'metal', { roll: PI / 2, sides: 8, c: 0x827b73 });
+  }
+}
+
 // A square shaft seen from its mouth. What is at the bottom belongs to another quarter, so from up here it is only dark.
 export function throat(b, [x0, z0, x1, z1], y, deep) {
   const back = { m: 'brick', c: 0x6d6a70 };

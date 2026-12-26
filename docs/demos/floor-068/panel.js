@@ -96,8 +96,8 @@ export function systemMenu({ sheet, prefs, look, changed, act, beforeReload }) {
       ]);
     },
     journal() {
-      const { state, area, log } = look();
-      return `<p class="now">${objective(area, state)}</p>` + quests.map(q => {
+      const { state, area, log, pos } = look();
+      return `<p class="now">${objective(area, state, pos)}</p>` + quests.map(q => {
         const done = steps(q.id, state); if (!done) return ''; const next = done.indexOf(false);
         return `<section class="quest"><h3>${q.title}<small>${next < 0 ? t('完成', 'Complete') : `${done.filter(Boolean).length} / ${done.length}`}</small></h3><ul>${q.steps.map((s, i) => done[i] || i === next ? `<li class="${done[i] ? 'done' : ''}">${s.text}</li>` : '').join('')}</ul></section>`;
       }).join('') + (log.warning ? `<p>${log.warning}</p>` : '');

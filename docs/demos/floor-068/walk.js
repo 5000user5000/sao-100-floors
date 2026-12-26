@@ -54,7 +54,11 @@ export function createWalk({ floors, solids, doors = [], parts = [] }, { cell = 
     for (const f of r.f) { const h = under(f, x, z, limit); if (h > footing.y) { footing.y = h; footing.floor = f; } }
     for (const s of r.s) if (!s.low && !s.foes && s.y1 <= limit && s.y1 > footing.y && !passes(s) && covers(s, x, z)) { footing.y = s.y1; footing.floor = s; }
     // A lift parked flush with the landing must still register its passenger.
-    for (const m of movers) if (m.y <= limit && m.y >= footing.y && covers(m, x, z)) { footing.y = m.y; footing.floor = m; footing.mover = m; }
+    for (const m of movers) if (m.y <= limit && m.y >= footing.y && covers(m, x, z)) {
+      const raised = m.treadHeight && hypot(x - m.x, z - m.z) < m.treadRadius;
+      footing.y = m.y + (raised ? m.treadHeight : 0);
+      footing.floor = m; footing.mover = m;
+    }
     return footing;
   }
   // The lowest thing overhead.

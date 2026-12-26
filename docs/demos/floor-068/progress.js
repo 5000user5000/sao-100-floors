@@ -87,6 +87,8 @@ export function openRun(store) {
 }
 export function readProgress(store) { return openRun(store).state; }
 
+// A rung bell powers a lift. Only its guardian's defeat exposes the landing.
+export const liftRevealed = (lift, state) => !lift.reveal || !!state[lift.reveal];
 export const both = s => s.f068_bell_birth && s.f068_bell_rest;
 // Two halves of one record: a height cut into a door frame, and a line in the registry.
 export const knowsIve = s => s.f068_heights && s.f068_registry;

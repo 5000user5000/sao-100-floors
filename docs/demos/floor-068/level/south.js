@@ -1,8 +1,10 @@
 // The south bank: the hamlet of embers and the plaza that is still waiting · MIT · AI-assisted · @5000user5000
 import { gantry } from './works.js';
-import { throat, house, buttress, pinnacle, tower, spire, lampPost, lanternAt, wallLamp, candles, brazier, pedestal, arcade, banner, run, tone, seeded, TAU, sin, cos, PI, mix, hypot, atan2 } from './shapes.js';
+import { bellLiftRadius, liftLanding, throat, house, buttress, pinnacle, tower, lampPost, lanternAt, wallLamp, candles, brazier, pedestal, arcade, banner, run, tone, seeded, TAU, sin, cos, PI, mix, hypot, atan2 } from './shapes.js';
 
 export const HUB = 6;
+// The bell rope runs through the second bay of the eastern cloister.
+export const ropeWell = { x: 19.7, z: 35 + 1.5 * 29 / 7, r: bellLiftRadius };
 export const skylight = { x: 0, z: -2, rim: 7.1 };
 
 // Everyone who knelt down to wait. Two of them are not going to stay.
@@ -138,7 +140,7 @@ function passage(b, x, z0, z1, s) {
 function hub(b) {
   const y = HUB;
   b.zone('hearth', { name: ['餘燼聚落', 'Hamlet of Embers'], r: [-24, 26, 24, 68], y: [4, 16] });
-  b.floor([-24, 34, 24, 66], y, 'flag', { c: tone.lime, t: 1.2, wet: 0.35, cuts: [[11.1, 40.1, 14.9, 43.9]] });
+  liftLanding(b, [-24, 34, 24, 66], y, ropeWell, { c: tone.lime, t: 1.2, wet: 0.35 });
   b.floor([-24, 22.9, -5.8, 34], y, 'flag', { c: tone.lime, t: 1, walk: false }); b.floor([5.8, 22.9, 24, 34], y, 'flag', { c: tone.lime, t: 1, walk: false });
   for (const s of [-1, 1]) {
     b.rail([s * 5.6, y, 22.6], [s * 24, y, 22.6], 'gothic', { c: tone.lime });
@@ -190,12 +192,12 @@ function hub(b) {
   b.wall([-22.6, 65.6], [22.6, 65.6], y, 8.4, 'brick', { t: 1, c: tone.lime, plinth: 1, cornice: 1.2, holes: [{ at: 22.6, w: 7.4, h: 7, sill: 0, rise: 4.6, shut: true, glass: { c: 0x4b7fd0, glow: 0.5, style: 2 }, lamp: 'out', light: 0x5b93ea, power: 10, frameM: 'ashlar', frameC: tone.bone }, ...[7, 38.2].map(at => ({ at, w: 2.2, h: 4.4, sill: 1.6, glass: { c: 0x3a5a90, glow: 0.25, style: 2 }, frameM: 'ashlar', frameC: tone.bone }))] });
   for (const s of [-1, 1]) { tower(b, s * 7.2, 65.4, y, 1.4, 11, { stages: 2, c: tone.lime, spire: 6 }); banner(b, s * 11.4, y + 7, 65.05, PI, 1.6, 4.2, tone.indigo, { crest: 1 }); }
 
-  throat(b, [11.1, 40.1, 14.9, 43.9], y - 1, 9);
-  // The well-house in the corner has a locked grille. Cold air comes up from a long way down.
-  b.site('ropeTop', 13, y, 44.6);
-  for (const a of [PI / 4, 3 * PI / 4, 5 * PI / 4, 7 * PI / 4]) b.pier([13 + sin(a) * 2.75, y, 42 + cos(a) * 2.75], 3.9, 0.24, 'ashlar', { c: tone.lime, shafts: 4, cap: 0.55 });
-  for (const side of 'nsew') { const [p, q] = run([13 - 2.2, 42 - 2.2, 13 + 2.2, 42 + 2.2], side, 0.25); b.wall(p, q, y + 3.7, 1, 'ashlar', { t: 0.42, c: tone.lime, solid: false }); }
-  b.turn([13, y + 4.7, 42], [[3.3, 0], [3.2, 0.12], [1.2, 1.5], [0.26, 3.4], [0, 3.7]], 'slate', { sides: 4, flat: true, yaw: PI / 4 });
+  b.site('ropeTop', ropeWell.x - 3.8, y, ropeWell.z, -PI / 2);
+  for (const s of [-1, 1]) {
+    const z = ropeWell.z + s * 29 / 14;
+    b.box([18.4, y + 3.3, z], [3, 0.27, 0.2], 'timber', { c: tone.dark });
+    wallLamp(b, 17.4, y + 2.3, z, PI / 2, { k: 0.7 });
+  }
 
   // The oil line comes down here. Nobody in the hamlet has ever seen who empties the barrels.
   b.floor([7.6, 33.4, 11.2, 37], y + 1, 'plank', { c: tone.oak, t: 0.3, side: 'timber' }); for (const [x, z] of [[7.8, 33.6], [11, 33.6], [7.8, 36.8], [11, 36.8]]) b.box([x, y, z], [0.24, 1, 0.24], 'timber', { c: tone.wood }); b.block(9.4, y, 35.2, 3.5, y + 0.7, 3.5);

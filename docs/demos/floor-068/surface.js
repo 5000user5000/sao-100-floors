@@ -273,7 +273,7 @@ export function cityStone(atlas, { mirror = true } = {}) {
           cityGlow = lit * (1.0 - cames) * 1.15 * uLamps;
           cityRelief = vec4(0.5, 0.5, 1.0, 0.5);
         } else {
-          // Small brass inlays on the lift treadles catch light even at the bottom of a shaft.
+          // Metal inlays can catch light even in the dark.
           if (layer == ${L.metal}) cityGlow = vTint.rgb * vTint.rgb * (vTint.a * 255.0 / 32.0);
           stone *= mix(0.68, 1.16, broad) * mix(1.0, mix(0.66, 1.0, smoothstep(0.25, 0.62, streak)), 0.8);
           stone *= mix(0.62, 1.0, cityRelief.b);

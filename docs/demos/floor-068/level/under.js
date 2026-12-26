@@ -3,6 +3,7 @@ import { extend, tools } from './mason.js';
 import { run, form, lanternAt, wallLamp, candles, brazier, pedestal, banner, buttress, drumWall, tone, seeded, TAU, sin, cos, PI, mix, hypot, atan2, clamp } from './shapes.js';
 import { archHeight } from './plan.js';
 import { bell } from './east.js';
+import { HUB, ropeWell } from './south.js';
 
 export const NAVE = -18, BOOKS = -26, NAMES = -34, DEEP = -40, EDGE = -46;
 export const ossuary = { x: -4, z: 24, r: 10.5, y: -36 };
@@ -96,7 +97,7 @@ function book(b, x, y, z, yaw, open) { const c = [0x6a3a32, 0x3c4a62, 0x5f5a3a, 
 // No lamps are kept down here. What you carry is what you see by.
 function names(b) {
   const y = NAMES, wall = { m: 'bone', c: 0xcfc3ae }, stone = 0x85828a;
-  b.zone('names', { name: ['千名墓廊', 'Gallery of a Thousand Names'], r: [-56, 8.5, 22, 50], y: [-41.5, -24] });
+  b.zone('names', { name: ['千名墓廊', 'Gallery of a Thousand Names'], r: [-56, 8.5, 22.5, 50], y: [-41.5, -24] });
   // First chamber.
   b.floor([-55, 20, -39.6, 31], y, 'flag', { c: stone, t: 0.8 }); for (const [p, q, holes] of [[[-55, 20.2], [-39.6, 20.2], [{ at: 8, w: 3.4, h: 3.6, sill: 0, rise: 1.8, frameM: 'ashlar' }]], [[-39.6, 30.8], [-55, 30.8], []], [[-54.8, 20], [-54.8, 31], []], [[-39.8, 31], [-39.8, 20], [{ at: 6.3, w: 2.8, h: 3, sill: 0, rise: 1.5, frameM: 'ashlar' }]]]) b.wall(p, q, y, 5.6, 'bone', { t: 0.4, c: wall.c, caps: false, holes });
   for (const [a, e] of [[-54.6, -47.2], [-47.2, -39.8]]) for (const [f, g] of [[20.2, 25.5], [25.5, 30.8]]) b.vault([a, f, e, g], y + 2.6, 2.7, 'brick', { c: stone, rib: 'ashlar', ribC: tone.grey, w: 0.28 }); b.pier([-47.2, y, 25.5], 2.6, 0.5, 'ashlar', { c: tone.grey, shafts: 4, cap: 0.8 });
@@ -124,17 +125,42 @@ function names(b) {
 }
 function bones(b, x, y, z, s) { const c = 0xd6cab2; b.trim(() => { b.turn([x - 0.7, y + 0.1, z], [[0, -0.09], [0.08, -0.06], [0.1, 0.02], [0.07, 0.1], [0, 0.12]], 'plaster', { c, sides: 8 }); b.box([x - 0.35, y + 0.02, z], [0.42, 0.12, 0.26], 'plaster', { c, bevel: 0.05 }); for (const u of [-0.07, 0.07]) b.rope([x - 0.14, y + 0.06, z + u], [x + 0.7, y + 0.05, z + u * 1.6], 0, 0.024, 'plaster', { n: 2, c }); b.cloth([x - 0.6, y + 0.13, z + (s ? -0.2 : 0.2)], [x + 0.5, y + 0.13, z + (s ? -0.2 : 0.2)], 0.32, 0x5b5750, { tail: 'torn' }); }); }
 function restBell(b) {
-  const y = DEEP, m = 'ashlar', c = tone.grey, [x0, z0, x1, z1] = [2, 35.6, 21, 50], cx = 13, cz = 42;
-  b.floor([x0, z0, x1, z1], y, 'flag', { c: 0x8f8d94, t: 0.8, wet: 0.8, round: [cx, cz, 1.9] }); b.ring(cx, cz, 0, 1.95, y - 0.02, 'flag', { c: 0x8f8d94, t: 0.8 });
+  const y = DEEP, m = 'ashlar', c = tone.grey, [x0, z0, x1, z1] = [2, 35.6, 22.5, 50];
+  const { x: cx, z: cz, r } = ropeWell;
+  const shaft = r + 0.48, opening = shaft + 0.05;
+  b.floor([x0, z0, x1, z1], y, 'flag', { c: 0x8f8d94, t: 0.8, wet: 0.8 });
   for (const [p, q, holes] of [[[x0, z0 + 0.3], [x1, z0 + 0.3], [{ at: 14.4, w: 3, h: 3.4, sill: 0, rise: 1.7 }]], [[x1, z1 - 0.3], [x0, z1 - 0.3], []], [[x0 + 0.3, z0], [x0 + 0.3, z1], []], [[x1 - 0.3, z1], [x1 - 0.3, z0], []]]) b.wall(p, q, y, 10, 'bone', { t: 0.6, c: 0xc2b7a3, caps: false, holes });
-  b.lid([x0, z0, x1, z1], y + 11, 'brick', { c: 0x77747c, t: 1, cuts: [[cx - 2.1, cz - 2.1, cx + 2.1, cz + 2.1]] });
+  b.lid([x0, z0, x1, z1], y + 11, 'brick', { c: 0x77747c, t: 1, cuts: [[cx - opening, cz - opening, cx + opening, cz + opening]] });
   for (const x of [5.6, 9.6, 17.4]) for (const z of [38.6, 46.6]) { b.pier([x, y, z], 7, 0.5, m, { c, shafts: 6 }); } for (const [x, z, a] of [[5.6, 38.6, 0], [5.6, 46.6, 0], [9.6, 38.6, 0], [9.6, 46.6, 0]]) b.arch([x, z], [x === 5.6 ? 9.6 : 17.4, z], y + 7, 3.2, m, { c, w: 0.6, d: 0.6 }); for (const x of [5.6, 9.6, 17.4]) b.arch([x, 38.6], [x, 46.6], y + 7, 3.4, m, { c, w: 0.6, d: 0.6 });
   for (const s of [-1, 1]) b.box([6.2, y, 42.6 + s * 2.4], [0.5, 5.2, 0.5], 'timber', { c: tone.dark, solid: true }); b.box([6.2, y + 5.1, 42.6], [0.5, 0.5, 5.8], 'timber', { c: tone.dark });
   b.swing('restBell', [6.2, y + 5.1, 42.6], () => bell(b, 6.2, y + 2.35, 42.6, 1.7, { c: 0x7f8a86 })); b.site('bellRest', 8.6, y, 42.6, -PI / 2);
-  brazier(b, 4, y, 47.8, { k: 0.8 }); candles(b, 18.6, y + 0.01, 47.6, 16, 0.9, 521); candles(b, 4, y + 0.01, 38, 12, 0.7, 522); b.lamp('blue', [cx, y + 9, cz], { bare: true, power: 30, reach: 16, aim: [0, -1, 0] });
-  // The rope well goes all the way up to the hamlet.
-  drumWall(b, cx, cz, 2.05, 12, y + 10.6, 4.9 - y - 10.6, 'brick', { t: 0.3, c: 0x8d898e, solid: false, back: { m: 'brick', c: 0x8d898e } }, () => ({})); for (const a of [0.5, 2.6, 4.7]) b.rope([cx + sin(a) * 1.5, 9.6, cz + cos(a) * 1.5], [cx + sin(a) * 1.5, y + 0.4, cz + cos(a) * 1.5], 0, 0.045, 'timber', { n: 1, c: 0xa89a84 });
-  b.lift('rope', { at: [cx, cz], r: 1.72, stops: [6, y], start: 1, speed: 6, also: ['south'], name: ['鐘繩吊台', 'Bell-rope hoist'], needs: 'f068_bell_rest' }); b.site('ropeFoot', cx, y, cz - 3, 0);
+  brazier(b, 4, y, 47.8, { k: 0.8 }); candles(b, 18.6, y + 0.01, 47.6, 16, 0.9, 521); candles(b, 4, y + 0.01, 38, 12, 0.7, 522); b.lamp('blue', [13, y + 9, 42], { bare: true, power: 30, reach: 16, aim: [0, -1, 0] });
+  // Keep the approach from the tombs clear. The hoist occupies a lit recess
+  // behind the last pair of pillars, directly beneath the cloister.
+  const front = cx - r - 0.2;
+  b.lamp('lantern', [front, y + 2.9, cz], { bare: true, power: 9, reach: 5 });
+  b.arch([front, cz - opening], [front, cz + opening], y + 3.45, 1.7, m, { c, w: 0.35, d: 0.4 });
+  for (const s of [-1, 1]) {
+    const u = cz + s * opening;
+    b.pier([front, y, u], 3.45, 0.24, m, { c, shafts: 4 });
+    wallLamp(b, front - 0.25, y + 2.3, u, -PI / 2, { k: 1.1 });
+  }
+  // Keep this narrow section visible from both sides of the change of quarter.
+  b.in('ropeShaft', () => {
+    // Solid masonry keeps the follow camera inside the well. Small bands of
+    // lamplight passing the rider make the long ascent legible in the dark.
+    const foot = y + 10.6;
+    drumWall(b, cx, cz, shaft, 12, foot, HUB - 1.1 - foot, 'brick', { t: 0.3, c: 0x8d898e, back: { m: 'brick', c: 0x8d898e } });
+    for (let h = foot + 1; h < HUB - 1; h += 7.5) {
+      const at = [cx, h, cz], rim = { sides: 12, flat: true, yaw: PI / 12 };
+      b.turn(at, [[shaft - 0.07, 0.32], [shaft - 0.16, 0.26], [shaft - 0.16, 0], [shaft - 0.07, -0.06]], 'metal', { ...rim, c: tone.iron });
+      b.turn(at, [[shaft - 0.17, 0.17], [shaft - 0.17, 0.1]], 'glass', { ...rim, c: 0xffb858, glow: 1.8 });
+      b.lamp('lantern', [cx - 1, h + 0.14, cz], { bare: true, power: 7, reach: 7 });
+    }
+    b.turn([cx, y - 0.1, cz], [[shaft + 0.15, 0], [0, 0]], 'slate', { c: 0x14131b });
+  });
+  b.lift('rope', { at: [cx, cz], r, reveal: 'f068_digger', stops: [HUB, y], start: 1, speed: 6, also: ['south'], name: ['鐘繩吊台', 'Bell-rope hoist'], needs: 'f068_bell_rest' });
+  b.site('ropeFoot', cx - 3, y, cz, PI / 2);
 }
 
 // The outer wall of the floor. The shutters have been jammed for a hundred years, and light comes through where they do not meet.

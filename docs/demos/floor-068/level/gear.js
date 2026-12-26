@@ -1,5 +1,6 @@
 // Everything that opens, rises or falls: doors, lifts, the leaf of the bridge · MIT · AI-assisted · @5000user5000
-import { tone, seeded, sin, cos, PI, TAU } from './shapes.js';
+import { windingBeam, tone, seeded, sin, cos, PI, TAU } from './shapes.js';
+import { extend, tools } from './mason.js';
 import { archHeight } from './plan.js';
 import { span } from './north.js';
 import { cable } from './works.js';
@@ -55,37 +56,94 @@ function fence(b, l, i, y) {
   if (l.basket) for (const s of [-1, 1]) b.block(x + s * (l.size[0] / 2 - 0.1), y, z, 0.06, y + 0.96, l.size[1] - 0.1, 0, { low: true });
   b.swing(fenceId(l, i), [x, y, z], () => line.forEach((p, k) => {
     const q = line[(k + 1) % n], dx = q[0] - p[0], dz = q[1] - p[1], len = Math.hypot(dx, dz), yaw = Math.atan2(-dz, dx), mid = [(p[0] + q[0]) / 2, y, (p[1] + q[1]) / 2], m = Math.max(1, Math.round(len / 0.34));
-    b.box([p[0], y, p[1]], [0.09, 1.08, 0.09], 'metal', { yaw, c: tone.bronze }); for (const up of [0.16, 0.92]) b.box([mid[0], y + up, mid[2]], [len, 0.05, 0.05], 'metal', { yaw, c: tone.iron });
-    for (let j = 1; j < m; j++) b.box([mid[0] - dx / 2 + dx * j / m, y + 0.18, mid[2] - dz / 2 + dz * j / m], [0.03, 0.78, 0.03], 'metal', { yaw, c: 0x4b4d54, bevel: 0.006 });
+    b.box([p[0], y, p[1]], [0.09, 1.08, 0.09], 'metal', { yaw, c: l.reveal ? tone.iron : tone.bronze }); for (const up of [0.16, 0.92]) b.box([mid[0], y + up, mid[2]], [len, 0.06, 0.06], 'metal', { yaw, c: !l.reveal && up > 0.5 ? tone.brass : tone.iron, bevel: 0 });
+    for (let j = 1; j < m; j++) b.box([mid[0] - dx / 2 + dx * j / m, y + 0.18, mid[2] - dz / 2 + dz * j / m], [0.03, 0.78, 0.03], 'metal', { yaw, c: 0x4b4d54, bevel: 0 });
     b.block(mid[0], y - 0.1, mid[2], len, y + 1.08, 0.12, yaw, { low: true, gate: fenceId(l, i) });
   }), l.also);
 }
 
-// Same brass treadle on all five platforms. Keep the moving cap separate from the deck.
-export const treadRadius = half => Math.min(0.9, half * 0.6);
+// Only the two bell chambers have a sealed shaft. Before the guardian falls,
+// both mouths are walkable paving, including the one up in the settlement.
+function sealedShaft(b, l) {
+  const [x, z] = l.at, [top, foot] = l.stops, r = l.r, tower = l.id === 'tower';
+  const seal = 'seal_' + l.id, pivot = [x, top, z];
+  b.swing(seal, pivot, () => {
+    for (const y of l.stops) {
+      b.drum(x, y - 0.4, z, r + 0.06, y, { gate: seal });
+      // The crypt already has a continuous floor under the hoist.
+      if (tower || y === top) b.turn([x, y, z], [[r + 0.15, -0.35], [r + 0.15, 0.005], [0, 0.005]], 'flag', { flat: true, sides: 36, c: tone.lime });
+    }
+  }, l.also);
+  b.swing('rig_' + l.id, pivot, () => {
+    for (const y of l.stops) if (tower || y === top) {
+      b.turn([x, y, z], [[r + 0.10, 0.002], [r + 0.07, 0.022], [r, 0.022], [r, tower ? -0.67 : -1.2]], 'metal', { sides: 36, c: tone.iron });
+    }
+    windingBeam(b, { x, z, r }, top + (tower ? 4 : 3.35), tower ? 2 * r + 1.3 : 4.2);
+    for (const s of [-1, 1]) {
+      const u = z + s * (r - 0.08);
+      if (tower) b.box([x, foot - 0.3, u], [0.1, top - foot + 4.4, 0.1], 'metal', { c: tone.iron });
+      else b.rope([x, top + 3.15, u], [x, foot, u], 0, 0.055, 'timber', { n: 1, c: 0xb09874 });
+    }
+  }, l.also);
+}
+
+// The timber plunger slides inside a fixed iron socket. Flat faces on the top
+// keep the grain continuous across the cut, even when the plunger is down.
+export const treadRadius = 0.16;
+export const treadTravel = 0.06;
+extend({
+  treadTop({ at: [x, y, z], r }) {
+    // Cut the cap from a single plank, clear of seams in the floor texture.
+    const up = [0, 1, 0], u = 0.25, v = 0.81;
+    tools.use('plank', 0xf2dfbd, { ash: 0 });
+    const centre = tools.vertex([x, y, z], up, u, v);
+    for (let i = 0; i <= 24; i++) {
+      const a = i * TAU / 24, dx = sin(a), dz = cos(a);
+      const edge = tools.vertex([x + dx * r, y, z + dz * r], up, u + dx * 0.044, v - dz * 0.044);
+      if (i) tools.tri(centre, edge - 1, edge);
+    }
+  },
+});
+
 function lift(b, l) {
   const [x, z] = l.at, y = l.stops[l.start], name = 'lift_' + l.id;
-  const r = treadRadius(l.r ?? Math.min(...l.size) / 2);
+  const r = treadRadius, surface = l.reveal ? 0.015 : 0;
+  if (l.reveal) sealedShaft(b, l);
   b.swing('tread_' + l.id, [x, y, z], () => {
-    b.turn([x, y, z], [[r, 0], [r, 0.05], [r - 0.04, 0.07], [0, 0.07]], 'metal', { c: tone.brass, sides: 24, glow: 0.45 });
-    b.turn([x, y + 0.07, z], [[r * 0.72, 0], [r * 0.7, 0.008], [0, 0.008]], 'metal', { c: tone.bronze, sides: 24 });
-    for (const s of [-1, 1]) b.box([x + s * r * 0.19, y + 0.079, z], [r * 0.48, 0.006, 0.08], 'metal', { yaw: s * -0.64, c: tone.brass, glow: 0.8 });
+    const h = surface + treadTravel + 0.001;
+    b.turn([x, y, z], [[r, 0], [r, h - 0.014], [r - 0.005, h - 0.005], [r - 0.016, h]], 'timber', { c: 0xffddab, flat: true, sides: 24 });
+    b.custom('treadTop', { at: [x, y + h, z], r: r - 0.016 });
   }, l.also);
   b.swing(name, [x, y, z], () => {
+    b.turn([x, y + surface, z], [[r + 0.04, 0], [r + 0.033, 0.008], [r + 0.005, 0.008], [r + 0.005, 0]], 'metal', { c: tone.iron, sides: 24 });
     if (l.weight) { // The weight that drives the great clock. You stand on its lid.
       b.turn([x, y - 4.2, z], [[0, 0], [0.5, 0.06], [1.45, 0.7], [1.55, 0.9], [1.55, 3.5], [1.7, 3.6], [1.7, 4.12], [1.6, 4.2], [0, 4.2]], 'metal', { c: tone.bronze, sides: 32 });
       for (let i = 0; i < 12; i++) { const a = i * TAU / 12; b.box([x + sin(a) * 1.56, y - 3.2, z + cos(a) * 1.56], [0.16, 2.6, 0.06], 'metal', { yaw: a, c: tone.brass }); }
       for (let i = 0; i < 3; i++) { const a = 0.4 + i * 2.1; b.turn([x + sin(a) * 1.3, y, z + cos(a) * 1.3], [[0.1, 0], [0.12, 0.05], [0.05, 0.1], [0, 0.1]], 'metal', { c: tone.brass, sides: 10 }); }
     } else if (l.r) {
-      b.turn([x, y - 0.3, z], [[0, 0], [l.r - 0.12, 0], [l.r - 0.04, 0.05], [l.r - 0.04, 0.27], [l.r - 0.1, 0.3], [0, 0.3]], 'metal', { c: 0x5c5650, sides: 36 });
-      const n = Math.round(l.r / 0.28); for (let i = -n; i < n; i++) { const k = (i + 0.5) * l.r / n, half = Math.sqrt(Math.max(0, (l.r - 0.1) ** 2 - k * k)); if (half > 0.1) b.box([x, y - 0.02, z + k], [half * 2, 0.035, l.r / n - 0.02], 'plank', { c: tone.oak, bevel: 0.006 }); }
-      if (l.id === 'tower') { b.turn([x, y - 2.4, z], [[0, 0], [1.1, 0.1], [1.5, 0.5], [1.5, 1.9], [1.2, 2.1], [0, 2.1]], 'metal', { c: tone.bronze, sides: 28 }); for (let i = 0; i < 3; i++) { const a = i * TAU / 3 + 0.5; b.chain([x + sin(a) * 2.3, y, z + cos(a) * 2.3], [x + sin(a) * 0.5, y + 6.5, z + cos(a) * 0.5], 0, 0.16); } }
-      else for (let i = 0; i < 4; i++) { const a = i * TAU / 4 + PI / 4; b.rope([x + sin(a) * (l.r - 0.14), y, z + cos(a) * (l.r - 0.14)], [x, y + 3.4, z], 0, 0.035, 'cloth', { n: 1, c: 0x9a8a72 }); }
-      if (l.id === 'rope') b.rope([x, y + 3.4, z], [x, y + 9, z], 0, 0.05, 'cloth', { n: 1, c: 0x9a8a72 });
+      const R = l.r, iron = { c: tone.iron, sides: 36 };
+      b.turn([x, y, z], [[0, -0.3], [R - 0.12, -0.3], [R - 0.035, -0.25], [R - 0.035, surface]], 'metal', iron);
+      b.turn([x, y, z], [[R - 0.035, surface], [0, surface]], 'plank', { c: 0x886b52, flat: true, sides: 36 });
+      if (l.id === 'tower') b.turn([x, y - 2.4, z], [[0, 0], [0.65, 0.1], [0.9, 0.5], [0.9, 1.9], [0.72, 2.1], [0, 2.1]], 'metal', iron);
+      b.turn([x, y, z], [[R - 0.035, -0.23], [R, -0.21], [R, 0.008], [R - 0.016, 0.03], [R - 0.073, 0.03], [R - 0.087, surface]], 'metal', iron);
+      for (let i = 0; i < 12; i++) {
+        const a = (i + 0.5) * TAU / 12;
+        b.turn([x + sin(a) * (R - 0.045), y + 0.03, z + cos(a) * (R - 0.045)], [[0.017, 0], [0.012, 0.009], [0, 0.009]], 'metal', { c: 0x827b73, sides: 6 });
+      }
+      for (const s of [-1, 1]) {
+        const u = z + s * (R - 0.08);
+        b.box([x, y, u], [0.28, 0.16, 0.16], 'metal', { c: tone.iron, bevel: 0.025 });
+        b.turn([x, y + 0.14, u], [[0.1, 0], [0.1, 0.055], [0.07, 0.09], [0, 0.09]], 'metal', { c: tone.iron, sides: 8 });
+      }
     } else {
       const [sx, sz] = l.size, h = l.basket ? 0.95 : 3.1;
       b.box([x, y - 0.24, z], [sx - 0.06, 0.24, sz - 0.06], 'plank', { c: tone.oak, bevel: 0.02 });
       for (const i of [-1, 1]) for (const k of [-1, 1]) b.box([x + i * (sx / 2 - 0.1), y, z + k * (sz / 2 - 0.1)], [0.1, h, 0.1], 'metal', { c: tone.iron });
+      for (const s of [-1, 1]) {
+        b.box([x, y, z + s * (sz / 2 - 0.13)], [sx - 0.18, 0.025, 0.1], 'metal', { c: tone.brass });
+        b.box([x + s * (sx / 2 - 0.13), y, z], [0.1, 0.025, sz - 0.36], 'metal', { c: tone.brass });
+        for (const k of [-1, 1]) b.box([x + s * (sx / 2 - 0.1), y + h - 0.17, z + k * (sz / 2 - 0.1)], [0.16, 0.17, 0.16], 'metal', { c: tone.brass });
+      }
       if (l.basket) for (const k of [-1, 1]) for (const up of [0.4, 0.9]) b.box([x + k * (sx / 2 - 0.1), y + up, z], [0.05, 0.06, sz - 0.2], 'metal', { c: tone.iron });
       else {
         for (const i of [-1, 1]) { b.box([x + i * (sx / 2 - 0.1), y + h, z], [0.12, 0.14, sz - 0.1], 'metal', { c: tone.iron }); b.box([x, y + h, z + i * (sz / 2 - 0.1)], [sx - 0.1, 0.14, 0.12], 'metal', { c: tone.iron }); }
