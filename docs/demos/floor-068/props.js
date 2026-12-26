@@ -1,6 +1,8 @@
 // Models borrowed from other floors, read where they live and drawn with far fewer triangles · MIT · AI-assisted · @5000user5000
 import * as T from '../floor-041/three.module.min.js';
-import { getSmartGltfLoader } from '../../shared/models/rig-loader.js';
+import { borrow, download, orderOf, tell, Trouble, troubles } from './borrow.js';
+import { shrink } from './pictures.js';
+import { standIn, tones } from './standin.js';
 import { MeshoptDecoder } from '../floor-010/vendor/libs/meshopt_decoder.module.js';
 import { inCity } from './surface.js';
 
@@ -39,30 +41,35 @@ const thaw = { key: ':thaw', body(shader) { shader.fragmentShader = shader.fragm
 const here = new URL('.', import.meta.url), demos = new URL('../', here);
 
 let book;
-const lodBook = () => book ??= fetch(new URL('lod/lod.json', here)).then(r => r.ok ? r.json() : {}).catch(() => ({}));
+const lodBook = () => book ??= download(new URL('lod/lod.json', here).href).then(d => JSON.parse(new TextDecoder().decode(d))).catch(error => { book = null; tell('lod.json', new Trouble('lod', error.message)); return {}; });
 
-export const hasLight = async name => !!(await lodBook())[name];
+export const hasLight = async name => !!(await lodBook())[name] && !troubles.some(t => t.kind === 'lod' && t.name === name);
 // Replace a mesh's index by the lighter one kept in this floor, then drop the points nothing uses.
 // `more` names lighter cuts of the same model. They go into the same buffers, one after another, and `cuts` says where each begins.
 export async function lighten(name, meshes, more = []) {
   const book = await lodBook(), whole = !book[name], names = [name, ...more].filter(n => book[n]);
   if (!names.length) return;
-  const files = await Promise.all(names.map(n => fetch(new URL('lod/' + n + '.idx', here)).then(async r => r.ok ? new Uint8Array(await r.arrayBuffer()) : null)));
+  const files = await Promise.all(names.map(n => download(new URL('lod/' + n + '.idx', here).href).catch(error => { tell(n, new Trouble('lod', error.message)); return null; })));
   if (!files[0]) return;
   await MeshoptDecoder.ready;
   book[names[0]].parts.forEach(([, , points], i) => {
-    const g = meshes[i]?.geometry;
-    if (!g || g.attributes.position.count !== points) return; // The model has changed since: keep it whole.
+    const g = meshes[i]?.geometry; if (!g) return;
+    // The same number of points may still come in another order. A cut goes on only if every corner is where it was; if not, the model stays whole.
+    const order = g.attributes.position.count === points && orderOf(g.index?.array, points), light = names.map((n, j) => {
+      const part = book[n].parts[i]; if (!files[j] || !part) return null;
+      try {
+        const [, , count, length, from, size, fits] = part, index = new Uint32Array(length);
+        if (count !== points || fits !== order) throw Error('the model has changed since its light index was cut');
+        if (length) MeshoptDecoder.decodeIndexBuffer(new Uint8Array(index.buffer), length, 4, files[j].subarray(from, from + size));
+        if (index.some(v => v >= points)) throw Error('the light index is damaged');
+        return index;
+      } catch (error) { tell(n, new Trouble('lod', error.message)); return null; }
+    });
+    if (!light[0]) return;
     const map = new Map(), next = [], cuts = [], add = v => { let w = map.get(v); if (w === undefined) map.set(v, w = map.size); next.push(w); };
     // Without a careful cut of its own, the model as it came is the careful one.
     if (whole) { const own = g.index, n = own ? own.count : points; for (let k = 0; k < n; k++) add(own ? own.getX(k) : k); cuts.push([0, n]); }
-    names.forEach((n, j) => {
-      const part = book[n].parts[i]; if (!files[j] || !part || part[2] !== points) return;
-      const [, , , count, from, size] = part, index = new Uint32Array(count);
-      if (count) MeshoptDecoder.decodeIndexBuffer(new Uint8Array(index.buffer), count, 4, files[j].subarray(from, from + size));
-      cuts.push([next.length, count]);
-      for (const v of index) add(v);
-    });
+    for (const index of light) if (index) { cuts.push([next.length, index.length]); for (const v of index) add(v); }
     const keep = [...map.keys()];
     for (const [key, a] of Object.entries(g.attributes)) {
       const n = a.itemSize, out = new a.array.constructor(keep.length * n);
@@ -81,58 +88,49 @@ export function byDistance(mesh, size = 1) {
   mesh.onBeforeRender = (r, s, eye) => { const d = away(eye); cut(eye.userData.eye ? d < 12 ? 0 : d < 26 ? 1 : 2 : d < 16 ? 1 : 2); };
   mesh.onBeforeShadow = (r, o, eye) => cut(away(eye) < 14 ? 1 : 2);
 }
-const maps = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap'];
-export async function shrink(material, px) {
-  const done = new Map();
-  await Promise.all([...new Set(maps.map(k => material[k]).filter(Boolean))].map(async t => {
-    const w = t.image?.width; if (!w || w <= px) return;
-    const small = await createImageBitmap(t.image, { resizeWidth: px, resizeHeight: Math.round(px * t.image.height / w), resizeQuality: 'high', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
-    const next = t.clone(); next.source = new T.Source(small); next.needsUpdate = true; done.set(t, next); t.dispose(); t.image.close?.();
-  }));
-  for (const k of maps) if (done.has(material[k])) material[k] = done.get(material[k]);
-}
-
 const loads = new Map();
 // One entry per model: its meshes in finished size, standing on y = 0.
+async function build(name, lit) {
+  const spec = shelf[name], gltf = await borrow(new URL(spec.src, demos).href), meshes = [];
+  gltf.scene.updateMatrixWorld(true);
+  gltf.scene.traverse(o => { if (o.isMesh) meshes.push(o); });
+  await lighten(name, meshes, [name + '_far']);
+  const box = new T.Box3(); for (const m of meshes) { m.geometry.computeBoundingBox(); if (m.geometry.index?.count !== 0) box.union(m.geometry.boundingBox.clone().applyMatrix4(m.matrixWorld)); }
+  const size = box.getSize(new T.Vector3()), k = spec.h ? spec.h / size.y : 1;
+  if (!(size.x > 0 && size.y > 0 && size.z > 0 && size.length() < Infinity)) throw new Trouble('geometry', 'no usable shape in ' + spec.src);
+  const fit = new T.Matrix4().makeScale(k, k, k).multiply(new T.Matrix4().makeTranslation(-(box.min.x + box.max.x) / 2, -box.min.y, -(box.min.z + box.max.z) / 2));
+  const seen = new Set(), parts = [];
+  for (const m of meshes) {
+    if (m.geometry.index?.count === 0) continue;
+    if (!seen.has(m.material)) { seen.add(m.material); await shrink(m.material, spec.px ?? 512, tones[name]); m.material.transmission = 0; if (lit) inCity(m.material, wintry.has(name) ? thaw : undefined); }
+    parts.push({ geometry: m.geometry, material: m.material, matrix: fit.clone().multiply(m.matrixWorld) });
+  }
+  return { name, parts, size: size.multiplyScalar(k) };
+}
 export function fetchModel(name, { lit = true } = {}) {
-  if (!loads.has(name)) loads.set(name, (async () => {
-    const spec = shelf[name], gltf = await getSmartGltfLoader().loadAsync(new URL(spec.src, demos).href), meshes = [];
-    gltf.scene.updateMatrixWorld(true);
-    gltf.scene.traverse(o => { if (o.isMesh) meshes.push(o); });
-    await lighten(name, meshes, [name + '_far']);
-    const box = new T.Box3(); for (const m of meshes) { m.geometry.computeBoundingBox(); if (m.geometry.index?.count !== 0) box.union(m.geometry.boundingBox.clone().applyMatrix4(m.matrixWorld)); }
-    const size = box.getSize(new T.Vector3()), k = spec.h ? spec.h / size.y : 1;
-    const fit = new T.Matrix4().makeScale(k, k, k).multiply(new T.Matrix4().makeTranslation(-(box.min.x + box.max.x) / 2, -box.min.y, -(box.min.z + box.max.z) / 2));
-    const seen = new Set(), parts = [];
-    for (const m of meshes) {
-      if (m.geometry.index?.count === 0) continue;
-      if (!seen.has(m.material)) { seen.add(m.material); await shrink(m.material, spec.px ?? 512); m.material.transmission = 0; if (lit) inCity(m.material, wintry.has(name) ? thaw : undefined); }
-      parts.push({ geometry: m.geometry, material: m.material, matrix: fit.clone().multiply(m.matrixWorld) });
-    }
-    return { name, parts, size: size.multiplyScalar(k) };
-  })());
+  if (!loads.has(name)) { const load = build(name, lit); loads.set(name, load); load.catch(() => loads.delete(name)); } // A failure is not kept: whoever asks later tries again.
   return loads.get(name);
 }
+// The same, for places where there must be something to walk round: if the model cannot be had, its size in plain stone or wood.
+export const modelOrStandIn = name => fetchModel(name).catch(error => { tell(name, error); return standIn(name); });
 
 // Stand every borrowed thing in the plan. Quarters are kept apart so that each can be hidden.
-export function placeProps(list, group, onError = () => {}) {
+export function placeProps(list, group) {
   const sets = new Map();
   for (const p of list) { const key = p.name + '|' + p.tag; (sets.get(key) ?? sets.set(key, []).get(key)).push(p); }
   const spot = new T.Object3D(), m = new T.Matrix4();
   return Promise.all([...sets].map(async ([key, places]) => {
     const [name, tag] = key.split('|');
-    try {
-      const model = await fetchModel(name);
-      for (const part of model.parts) {
-        const mesh = new T.InstancedMesh(part.geometry, part.material, places.length);
-        places.forEach((p, i) => {
-          spot.position.fromArray(p.at); spot.rotation.set(p.tilt ?? 0, p.yaw, p.roll ?? 0, 'YXZ'); spot.scale.setScalar(p.scale); spot.updateMatrix();
-          mesh.setMatrixAt(i, m.multiplyMatrices(spot.matrix, part.matrix));
-          if (p.tint) mesh.setColorAt(i, new T.Color(p.tint));
-        });
-        mesh.castShadow = mesh.receiveShadow = true; mesh.userData = { tag, name, places, away: 0 }; mesh.computeBoundingSphere(); group.add(mesh);
-        const { cuts } = part.geometry.userData; if (cuts) { const cut = k => part.geometry.setDrawRange(...cuts[k]); mesh.onBeforeRender = (r, s, eye) => cut(eye.userData.eye && mesh.userData.away < 22 ? 0 : 1); mesh.onBeforeShadow = () => cut(1); }
-      }
-    } catch (error) { onError(name, error); }
+    const model = await modelOrStandIn(name);
+    for (const part of model.parts) {
+      const mesh = new T.InstancedMesh(part.geometry, part.material, places.length);
+      places.forEach((p, i) => {
+        spot.position.fromArray(p.at); spot.rotation.set(p.tilt ?? 0, p.yaw, p.roll ?? 0, 'YXZ'); spot.scale.setScalar(p.scale); spot.updateMatrix();
+        mesh.setMatrixAt(i, m.multiplyMatrices(spot.matrix, part.matrix));
+        if (p.tint) mesh.setColorAt(i, new T.Color(p.tint));
+      });
+      mesh.castShadow = mesh.receiveShadow = true; mesh.userData = { tag, name, places, away: 0, standIn: !!model.standIn }; mesh.computeBoundingSphere(); group.add(mesh);
+      const { cuts } = part.geometry.userData; if (cuts) { const cut = k => part.geometry.setDrawRange(...cuts[k]); mesh.onBeforeRender = (r, s, eye) => cut(eye.userData.eye && mesh.userData.away < 22 ? 0 : 1); mesh.onBeforeShadow = () => cut(1); }
+    }
   }));
 }

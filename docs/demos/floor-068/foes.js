@@ -4,7 +4,7 @@ import { city } from './level/index.js';
 import { lookAt } from './areas.js';
 import { kinds, blows } from './kinds.js';
 import { styles, ease } from './ambush.js';
-import { fetchModel } from './props.js';
+import { modelOrStandIn } from './props.js';
 import { armMaterial } from './arms.js';
 import { inCity } from './surface.js';
 import { t } from './words.js';
@@ -236,7 +236,7 @@ export function createFoes(game) {
     const { k, l } = f; f.actor = cast.spawn(k.model ?? l.model ?? faces[Math.round(abs(l.at[0] * 7 + l.at[2] * 13)) % 3], { holds: k.holds, offhand: k.offhand, ash: k.ash ?? 0.9, ember: 0, dust: k.dust, scale: f.size, grip: k.grip, onReady: a => { f.held = a.held; } });
     f.body.add(f.actor.root);
     if (f.style.mound) { f.mound = new T.Mesh(drift(f.stride), heaped); scene.add(f.mound); f.mound.receiveShadow = true; }
-    if (f.style.chest) { f.chest = new T.Group(); scene.add(f.chest); Promise.all(['chest', 'chest_open'].map(name => fetchModel(name))).then(list => { for (const { parts } of list) { const g = new T.Group(); for (const p of parts) { const m = new T.Mesh(p.geometry, p.material); m.applyMatrix4(p.matrix); m.castShadow = m.receiveShadow = true; g.add(m); } f.chest.add(g); } f.lid = true; w.lid(f, f.phase !== 'hidden'); }).catch(() => {}); }
+    if (f.style.chest) { f.chest = new T.Group(); scene.add(f.chest); Promise.all(['chest', 'chest_open'].map(modelOrStandIn)).then(list => { for (const { parts } of list) { const g = new T.Group(); for (const p of parts) { const m = new T.Mesh(p.geometry, p.material); m.applyMatrix4(p.matrix); m.castShadow = m.receiveShadow = true; g.add(m); } f.chest.add(g); } f.lid = true; w.lid(f, f.phase !== 'hidden'); }); }
   }
   // Something lies under here. It looks like every other drift, a little too long and a little too even.
   const heaped = inCity(new T.MeshStandardMaterial({ roughness: 1 }), { key: ':mound', body(shader) { shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', 'diffuseColor.rgb = vec3(0.40, 0.42, 0.47) * (0.8 + 0.3 * cityNoise(vCity.xz * 5.1) + 0.14 * (cityNoise(vCity.xz * 43.0) - 0.5));'); } });
