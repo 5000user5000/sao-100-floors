@@ -10,7 +10,7 @@ let kernel;
 
 
 function nearestInteract(){
-  if(kernel.dlgState||kernel.choiceEl||kernel.loreOpen||kernel.exploreOpen)return null;
+  if(kernel.dlgState||kernel.choiceEl||kernel.loreOpen||kernel.exploreOpen||kernel.sharedMenuOpen||kernel.uiPanelOpen)return null;
   const p=kernel.player.pos;let best=null;
   // cand 第 6 參數 y＝互動點高度（室內/樓層點必傳）；未傳以該點地面高度計。
   // 垂直容差 |Δy|<1.8：旅館 2F 不再觸發 1F 門/櫃檯等跨樓層互動。
@@ -58,6 +58,11 @@ function talkTo(n){
       kernel.setQuest("靈魂之花","護送玲音前往北邊回憶之丘丘頂");
       kernel.toast("玲音加入了隊伍","PARTY");
       kernel.Snd.ui();
+    }else if(kernel.quest.stage===0){
+      /* 與岳等居民聊完也要推進目標文字（實玩回報：聊兩次目標不變），指向主線玲音 */
+      kernel.setQuest("花之庭園","噴泉邊望著北邊的少女玲音，好像有話想說");
+      if(!kernel._questHinted){kernel._questHinted=true;
+        kernel.toast("主線目標更新：與玲音交談","QUEST");}
     }
   },n);
 }

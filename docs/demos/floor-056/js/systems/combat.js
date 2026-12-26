@@ -103,53 +103,57 @@ function startSwing(idx){
   targets.forEach(t=>{const d=Math.hypot(t.x-kernel.P.pos.x,t.z-kernel.P.pos.z);if(d<bd){bd=d;best=t}});
   if(best)kernel.P.yaw=Math.atan2(best.x-kernel.P.pos.x,best.z-kernel.P.pos.z);
   kernel.rig.sword.userData.blade.material.emissiveIntensity=1.6;
-  setTimeout(()=>{if(kernel.P.atk>=0)kernel.SFX.swoosh(kernel.SWINGS[idx].heavy)},kernel.SWINGS[idx].dur*300);
+  const spd=kernel.weaponStats?kernel.weaponStats().speedMul:1;
+  setTimeout(()=>{if(kernel.P.atk>=0)kernel.SFX.swoosh(kernel.SWINGS[idx].heavy)},kernel.SWINGS[idx].dur*300/spd);
 }
 
 function applyHit(){
   if(kernel.bossTryPlayerHit&&kernel.bossTryPlayerHit(kernel.SWINGS[kernel.P.atkIdx].heavy))return;
   const heavy=kernel.SWINGS[kernel.P.atkIdx].heavy;
+  const ws=kernel.weaponStats?kernel.weaponStats():{rangeMul:1,dmgMul:1,backMul:1};
   const fwd=new kernel.V3(Math.sin(kernel.P.yaw),0,Math.cos(kernel.P.yaw));
-  const reach=kernel.P.pos.clone().addScaledVector(fwd,1.7);reach.y+=1.35;
+  const reach=kernel.P.pos.clone().addScaledVector(fwd,1.7*ws.rangeMul);reach.y+=1.35;
   // wild ecology: nearest creature inside the sword arc
   let victim=null,vd=1e9;
   kernel.creatures.forEach(c=>{
     if(c.tame||c.deadT>0)return;
     const dx=c.pos.x-kernel.P.pos.x,dz=c.pos.z-kernel.P.pos.z,d=Math.hypot(dx,dz);
     const rel=Math.abs(((Math.atan2(dx,dz)-kernel.P.yaw+Math.PI*3)%kernel.TAU)-Math.PI);
-    if(d<3.25+c.sp.radius&&Math.abs(c.pos.y-kernel.P.pos.y)<2.6&&(rel<1.18||d<1.45)&&d<vd){
+    if(d<3.25*ws.rangeMul+c.sp.radius&&Math.abs(c.pos.y-kernel.P.pos.y)<2.6&&(rel<1.18||d<1.45)&&d<vd){
       victim=c;vd=d;
     }
   });
   if(victim){
     const hitP=victim.pos.clone();hitP.y+=victim.sp.height*.62*victim.scale;
-    kernel.damageCreature(victim,(heavy?36:21)*kernel.rr(.88,1.14),heavy,hitP);
+    const back=(ws.backMul>1&&typeof victim.yaw==="number"&&
+      Math.abs(kernel.angleDiff(victim.yaw,Math.atan2(kernel.P.pos.x-victim.pos.x,kernel.P.pos.z-victim.pos.z)))>2.2)?ws.backMul:1;
+    kernel.damageCreature(victim,(heavy?36:21)*ws.dmgMul*back*kernel.rr(.88,1.14),heavy,hitP);
     return;
   }
   // training dummy
-  if(Math.hypot(kernel.DUMMY.x-kernel.P.pos.x,kernel.DUMMY.z-kernel.P.pos.z)<3.1){
+  if(Math.hypot(kernel.DUMMY.x-kernel.P.pos.x,kernel.DUMMY.z-kernel.P.pos.z)<3.1*ws.rangeMul){
     kernel.dummyWob=heavy?1.5:1;
     kernel.burst(new kernel.V3(kernel.DUMMY.x,kernel.groundH(kernel.DUMMY.x,kernel.DUMMY.z)+1.5,kernel.DUMMY.z),heavy?46:30,
       {cols:[0xd8bd85,0xb89a5e,0xffe9bb,0x8a764f],s0:2,s1:6.5,g:11,life:1.1});
     kernel.burst(reach,12,{cols:[0x9feaff,0xffffff],s0:3,s1:8,g:2,life:.5});
     kernel.SFX.straw();kernel.hitstop=heavy?.09:.055;kernel.P.shake=Math.max(kernel.P.shake,heavy?.35:.18);
     kernel.damageNum(new kernel.V3(kernel.DUMMY.x,kernel.groundH(kernel.DUMMY.x,kernel.DUMMY.z)+2.2,kernel.DUMMY.z),
-      String(Math.round(kernel.rr(820,1150)*(heavy?1.8:1))),heavy);
+      String(Math.round(kernel.rr(820,1150)*(heavy?1.8:1)*ws.dmgMul)),heavy);
     return;
   }
   // Geocrawler: head, weak point, or any armoured segment in reach
   if(kernel.snake.dead===0){
     let hitP=null,weak=false;
-    if(kernel.P.pos.distanceTo(kernel.snake.headPos)<5.2){
+    if(kernel.P.pos.distanceTo(kernel.snake.headPos)<5.2*Math.max(.8,ws.rangeMul)){
       hitP=kernel.snake.headPos.clone();weak=kernel.snake.sleepT>.6;
     }else{
       for(let i=6;i<kernel.SNAKE_N;i+=2){const t=i/(kernel.SNAKE_N-1)*.965;
         const p=kernel.snakePoint(t,kernel.perfTime,new kernel.V3());
-        if(Math.hypot(p.x-kernel.P.pos.x,p.z-kernel.P.pos.z)<3.4&&Math.abs(p.y-(kernel.P.pos.y+1.3))<2.6){hitP=p;break}}
+        if(Math.hypot(p.x-kernel.P.pos.x,p.z-kernel.P.pos.z)<3.4*ws.rangeMul&&Math.abs(p.y-(kernel.P.pos.y+1.3))<2.6){hitP=p;break}}
     }
     if(hitP){
       const crit=weak;
-      const dmg=(heavy?7.5:3.6)*(crit?3.4:1)*kernel.rr(.88,1.14);
+      const dmg=(heavy?7.5:3.6)*ws.dmgMul*(crit?3.4:1)*kernel.rr(.88,1.14);
       kernel.snake.hp=Math.max(0,kernel.snake.hp-dmg);kernel.snake.hitT=1;kernel.snake.alert=1;kernel.snake.seenT=0;
       kernel.burst(hitP,crit?90:52,{cols:crit?[0x7df2ff,0xffffff,0xffd75e]:[0xffd9a0,0xff8a34,0xfff3d8,0x9fb4c4],
         s0:3,s1:crit?13:9.5,g:8,life:.9});
@@ -250,8 +254,8 @@ function updatePrompts(){
       kernel.SFX.ui();
     }};
   }
-  if(!p&&dist(-2,5.5)<3.4&&nearGround){
-    p={txt:"讀帕尼村公告與樓層誌",target:new kernel.V3(-2,1.8,5.5),fn(){
+  if(!p&&dist(-2,10.5)<3.4&&nearGround){
+    p={txt:"讀帕尼村公告與樓層誌",target:new kernel.V3(-2,1.8,10.5),fn(){
       kernel.P.atkBuffered=false;kernel.P.jumpPrep=0;
       kernel.$("lore").classList.add("on");kernel.SFX.ui();
     }};

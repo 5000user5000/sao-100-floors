@@ -275,7 +275,7 @@ function startFight() {
   S.fighting = true; S.state = "chase"; S.stateT = 0;
   kernel.bossCombat = true;                                  // 適應式 BGM 戰鬥層
   B.coreLight.intensity = 55;
-  kernel.P.invuln = Math.max(kernel.P.invuln, .8);
+  kernel.P.invuln = .8; // 跳過演出清剩餘無敵（進場給的8s），只留開戰緩衝
   hint("SWITCH！核心暴露時集火 — Q 格擋彈反 · C 閃避", "switch", 4);
   kernel.subtitle("", "門縫裡透出暖黃光，像帕尼村的夜燈。牠把門閂橫在身前——此路不通。", 4.4);
   updateBar();
@@ -466,6 +466,7 @@ function bossVictory() {
   S.state = "dead"; S.resultShown = true;
   const cfg = C(), rec = saveRecord({ win: true, time: S.fightT, at: new Date().toISOString() });
   kernel.P.loot[cfg.laName] = 1;
+  if (kernel.grantWeapon) kernel.grantWeapon("gatekeeper-greatsword"); // LA 入手即可在選單切換（商店亦可買）
   showTitle("FLOOR 56 · BOSS CLEAR", "CONGRATULATIONS", cfg.bossName + " 討伐完成", "win", 3.6);
   if (kernel.AudioSys && kernel.AudioSys.jingle) kernel.AudioSys.jingle();
   loreRecordLine();
@@ -500,30 +501,31 @@ function bossVictory() {
 function bossTryPlayerHit(heavy) {
   if (!S.active) return false;
   const P = kernel.P, cfg = C();
+  const ws = kernel.weaponStats ? kernel.weaponStats() : {rangeMul:1,dmgMul:1,colossusMul:1};
   const fwd = new kernel.V3(Math.sin(P.yaw), 0, Math.cos(P.yaw));
   const reach = P.pos.clone().addScaledVector(fwd, 1.9); reach.y += 1.35;
   /* 小巨像優先 */
   for (const mn of S.minions) {
-    if (mn.hp > 0 && dist2D(P.pos, mn.pos) < 3.4) {
-      mn.hp -= heavy ? 210 : 140;
+    if (mn.hp > 0 && dist2D(P.pos, mn.pos) < 3.4 * ws.rangeMul) {
+      mn.hp -= Math.round((heavy ? 210 : 140) * ws.dmgMul * ws.colossusMul);
       kernel.SFX.clang(heavy);
       kernel.hitstop = Math.max(kernel.hitstop, heavy ? cfg.hitstop.heavy : cfg.hitstop.hit);
       kernel.burst(mn.pos.clone().add(new kernel.V3(0, 1.4, 0)), 26,
         { cols: [0xffd9a0, 0x8d867c, 0xffffff], s0: 2.5, s1: 8, g: 8, life: .7 });
       kernel.damageNum(mn.pos.clone().add(new kernel.V3(0, 2.4, 0)),
-        String(heavy ? 210 : 140), heavy);                   // 傷害數字=實際扣血
+        String(Math.round((heavy ? 210 : 140) * ws.dmgMul * ws.colossusMul)), heavy); // 傷害數字=實際扣血
       if (mn.hp <= 0) killMinion(mn);
       return true;
     }
   }
   if (!S.fighting && S.state !== "phasechange") return false;
   const d = dist2D(P.pos, S.pos);
-  if (d > cfg.bodyRadius + 3.1) return false;
+  if (d > cfg.bodyRadius + 3.1 * ws.rangeMul) return false;
   const rel = Math.abs(kernel.angleDiff(P.yaw, Math.atan2(S.pos.x - P.pos.x, S.pos.z - P.pos.z)));
   if (rel > 1.25 && d > 2.2) return false;
   const weak = S.weakT > 0, counter = S.counterT > 0;
   const lit = A.braziers.filter(b => b.lit).length;
-  const dmg = playerDamage(heavy, { weak, counter, braziersLit: lit }, cfg) * kernel.rr(.92, 1.1);
+  const dmg = playerDamage(heavy, { weak, counter, braziersLit: lit }, cfg) * ws.dmgMul * ws.colossusMul * kernel.rr(.92, 1.1);
   if (counter) S.counterT = 0;
   kernel.SFX.clang(heavy || weak);
   kernel.hitstop = Math.max(kernel.hitstop,

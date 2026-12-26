@@ -32,7 +32,7 @@ const isEditable=t=>!!(t&&(t.isContentEditable||
 addEventListener("keydown",e=>{
   if(isEditable(e.target))return; /* LINK START 自訂 ID 等輸入框打字：Space/Enter/E/Q/N 全不穿透遊戲 */
   if(isUIControl(e.target)&&(e.code==="Space"||e.code==="Enter"))return; /* 焦點在 UI 按鈕：讓瀏覽器正常啟動，不攔跳躍 */
-  if(["Space","ArrowUp","ArrowDown"].includes(e.code))e.preventDefault();
+  if(["Space","ArrowUp","ArrowDown","ArrowLeft","ArrowRight"].includes(e.code))e.preventDefault(); // 方向鍵移動同 WASD（combat moveInput）
   if(e.repeat)return;
   /* 擴充按鍵路由：節奏命中/地圖/Esc 關面板（UI 焦點排除已在上方處理） */
   if(kernel.P.started&&typeof kernel.expansionKey==="function"&&kernel.expansionKey(e.code))return;

@@ -22,7 +22,7 @@ function toggleScenic(){
 
 function tryJump(){
   if(kernel.cineLock)return; /* Boss 演出中 */
-  if(!kernel.started||kernel.dlgState||kernel.choiceEl||kernel.loreOpen||kernel.exploreOpen)return; /* 傳送選單/考據面板開啟禁跳 */
+  if(!kernel.started||kernel.dlgState||kernel.choiceEl||kernel.loreOpen||kernel.exploreOpen||kernel.sharedMenuOpen||kernel.uiPanelOpen)return; /* 面板開啟禁跳 */
   if(kernel.player.sitting){kernel.player.sitting=null;return}
   if((kernel.player.rooted||0)>0)return; /* 束縛中跳躍改掙脫（boss.js 處理） */
   if(kernel.player.grounded){kernel.player.vy=7.6;kernel.player.grounded=false;kernel.player.jumps=1;kernel.Snd.noise(.01,.14,.07,500,200,.8)}
@@ -42,7 +42,7 @@ function tryJump(){
 
 function doInteract(){
   if(kernel.cineLock)return; /* Boss演出中暫停互動：跳過鍵只跳過，不同時觸發撤退等互動 */
-  if(!kernel.started||kernel.loreOpen||kernel.exploreOpen)return;
+  if(!kernel.started||kernel.loreOpen||kernel.exploreOpen||kernel.sharedMenuOpen||kernel.uiPanelOpen)return;
   kernel.Snd.init();
   if(kernel.dlgState){kernel.advanceDialogue();return}
   const it=kernel.nearestInteract();
@@ -52,11 +52,11 @@ function doInteract(){
 function tryAttack(){
   if(kernel.cineLock)return; /* Boss 演出中 */
   if((kernel.player.rooted||0)>0){if(kernel.bossSwordHit)kernel.bossSwordHit(1);return}
-  if(!kernel.started||kernel.dlgState||kernel.choiceEl||kernel.loreOpen||kernel.exploreOpen||kernel.player.sitting||kernel.player.guarding)return;
+  if(!kernel.started||kernel.dlgState||kernel.choiceEl||kernel.loreOpen||kernel.exploreOpen||kernel.sharedMenuOpen||kernel.uiPanelOpen||kernel.player.sitting||kernel.player.guarding)return;
   kernel.Snd.init();
   if(kernel.player.atk===0){kernel.player.atk=1;kernel.player.atkT=0;kernel.player.atkHit=false;kernel.Snd.swing(0);
     // 自動面向最近怪物
-    let best=null,bd=5;
+    let best=null,bd=5*(kernel.weaponShop?kernel.weaponShop.mods(1).range:1);
     for(const m of kernel.monsters){if(m.dead>0)continue;
       const d=Math.hypot(m.pos.x-kernel.player.pos.x,m.pos.z-kernel.player.pos.z);
       if(d<bd){bd=d;best=m}}
@@ -68,16 +68,18 @@ function tryAttack(){
 }
 
 function swordHit(combo){
+  const wm=kernel.weaponShop?kernel.weaponShop.mods(combo):{dmg:1,range:1,arc:1.15,plantMul:1};
   let hitAny=kernel.bossSwordHit?kernel.bossSwordHit(combo):false;
   for(const m of kernel.monsters){
     if(m.dead>0)continue;
     const dx=m.pos.x-kernel.player.pos.x,dz=m.pos.z-kernel.player.pos.z,d=Math.hypot(dx,dz);
-    if(d>3.4)continue;
-    if(Math.abs(kernel.angDiff(kernel.player.yaw,Math.atan2(dx,dz)))>1.15)continue;
+    if(d>3.4*wm.range)continue;
+    if(Math.abs(kernel.angDiff(kernel.player.yaw,Math.atan2(dx,dz)))>wm.arc)continue;
     hitAny=true;
     const crit=Math.random()<.2;
     const base=[260,300,430][combo-1]||300;
-    const dmg=Math.round(base*kernel.rr(.88,1.14)*(crit?1.65:1)*(kernel.player.buff>0?1.25:1));
+    const plantMul=(m.kind==="flytrap"||m.kind==="gerbera")?wm.plantMul:1; // 植物系加成只對植物怪（海葵非植物）
+    const dmg=Math.round(base*wm.dmg*plantMul*kernel.rr(.88,1.14)*(crit?1.65:1)*(kernel.player.buff>0?1.25:1));
     m.hp-=dmg;m.hurtT=.42;
     if(m.state==="patrol"||m.state==="alert"){m.state="chase";m.alert=1}
     if(m.state==="windup"&&combo===3){m.state="recover";m.timer=1.3}
@@ -166,9 +168,14 @@ addEventListener("keydown",e=>{
   if(_t&&(_t.tagName==="INPUT"||_t.tagName==="TEXTAREA"||_t.isContentEditable))return;
   if(e.repeat)return;
   kernel.keys[e.code]=true;
+  if(!kernel.started){ /* 開始前任意鍵開始（修飾鍵除外）；登入遮罩期間由 shared-modules 橋接先攔 */
+    if(document.querySelector(".sao-ls-overlay.active"))return; /* 橋接失效時也不在遮罩後先開始 */
+    if(!/^(Shift|Control|Alt|Meta)/.test(e.code)){e.preventDefault();kernel.startGame()}return}
   if(e.code==="KeyL"&&kernel.toggleLore){kernel.toggleLore();return}
   if(kernel.loreOpen&&e.code!=="Escape")return; /* 考據面板開啟時鎖遊戲輸入 */
-  if(!kernel.started&&(e.code==="Enter"||e.code==="Space")){kernel.startGame();return}
+  if((e.code==="Space"||e.code==="Enter")&&_t&&_t.tagName==="BUTTON"&&
+     !kernel.sharedMenuOpen&&!kernel.exploreOpen&&!kernel.loreOpen)
+    e.preventDefault(); /* 殘留焦點按鈕不吃 Space/Enter，Space 專心跳躍 */
   if(e.code==="KeyE")kernel.doInteract();
   if(e.code==="KeyJ")kernel.tryAttack();
   if(e.code==="KeyN")kernel.toggleNight();

@@ -64,19 +64,19 @@ function startAttack(){
   kernel.initAudio();
   if(kernel.player.atkT>kernel.player.atkDur*0.32)return;
   kernel.player.combo=kernel.player.comboWin>0?(kernel.player.combo+1)%3:0;
-  kernel.player.atkDur=[0.4,0.38,0.52][kernel.player.combo];
+  kernel.player.atkDur=[0.4,0.38,0.52][kernel.player.combo]/(kernel.weaponStats?.speedMul||1); /* 武器攻速 */
   kernel.player.atkT=kernel.player.atkDur;kernel.player.hitDone=false;kernel.player.comboWin=0.85;
   kernel.sfx(kernel.player.combo===2?"swing2":"swing");
   /* step into the strike */
   kernel.player.vel.x+=Math.sin(kernel.player.yaw)*(kernel.player.combo===2?4.4:2.6);
   kernel.player.vel.z+=Math.cos(kernel.player.yaw)*(kernel.player.combo===2?4.4:2.6);
   kernel.trail.visible=true;
-  kernel.trail.material.uniforms.uCol.value.set(kernel.player.combo===2?0xffc46a:0x7fc8f0);
+  kernel.trail.material.uniforms.uCol.value.set(kernel.weaponStats?.trail??(kernel.player.combo===2?0xffc46a:0x7fc8f0)); /* 武器劍光 */
 }
 
 function applyHit(){
-  var range=3.1,arc=1.25,hitAny=false;
-  var base=[1500,1650,2400][kernel.player.combo]*(kernel.player.atkMul||1); /* 擴充 Buff 攻擊倍率 */
+  var range=3.1*(kernel.weaponStats?.rangeMul||1),arc=1.25,hitAny=false; /* 武器距離 */
+  var base=[1500,1650,2400][kernel.player.combo]*(kernel.player.atkMul||1)*(kernel.weaponStats?.dmgMul||1); /* Buff × 武器單發 */
   function inArc(x,z,r){
     var dx=x-kernel.player.pos.x,dz=z-kernel.player.pos.z,d=Math.hypot(dx,dz);
     return d<range+(r||0)&&Math.abs(kernel.angDiff(kernel.player.yaw,Math.atan2(dx,dz)))<arc;
@@ -84,8 +84,8 @@ function applyHit(){
   kernel.monsters.forEach(function(m){
     if(m.dead>0||!inArc(m.x,m.z,0.6))return;
     var crit=Math.random()<0.18;
-    var dmg=base*kernel.rr(0.88,1.14)*(crit?1.65:1);
-    m.hp-=dmg;m.stagger=1;m.state="chase";hitAny=true;
+    var dmg=base*kernel.rr(0.88,1.14)*(crit?1.65:1)*(m.rig.kind==="scorp"?(kernel.weaponStats?.bonus?.armored||1):1); /* 戰錘破甲 */
+    m.hp-=dmg;m.stagger=kernel.weaponStats?.staggerMul||1;m.state="chase";hitAny=true;
     kernel.dmgNumber(m.x,2.2,m.z,dmg,crit);
     kernel.burst(m.x,1.3,m.z,crit?22:13,m.rig.kind==="scorp"?0xe8c48a:0xbfe4f6,4.5,2);
     var dx=m.x-kernel.player.pos.x,dz=m.z-kernel.player.pos.z,d=Math.hypot(dx,dz)||1;

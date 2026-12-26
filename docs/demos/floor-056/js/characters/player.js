@@ -19,7 +19,7 @@ function spring(s,target,k,d,dt){s.v+=((target-s.x)*k-s.v*d)*dt;s.x+=s.v*dt;retu
 function updateTrail(dt){
   for(let i=kernel.trailPts.length-1;i>=0;i--){kernel.trailPts[i].age+=dt;if(kernel.trailPts[i].age>.17)kernel.trailPts.splice(i,1)}
   const pos=trailGeo.attributes.position.array,col=trailGeo.attributes.color.array;
-  const C=new kernel.THREE.Color(0x53d8ec),W=new kernel.THREE.Color(0xeaffff);
+  const C=new kernel.THREE.Color(kernel.weaponTrailColor||0x53d8ec),W=new kernel.THREE.Color(0xeaffff);
   for(let i=0;i<kernel.TRAIL_N;i++){
     const s=kernel.trailPts[Math.min(i,kernel.trailPts.length-1)];
     if(!s||kernel.trailPts.length<2){pos.fill(0,i*6,i*6+6);col.fill(0,i*6,i*6+6);continue}
@@ -80,7 +80,7 @@ kernel.rig.hips.rotation.order="YXZ";
 
 kernel.P = {
   pos:new kernel.V3(-15.5,0,3.2),vel:new kernel.V3(),yaw:-Math.PI/2,vy:0,grounded:true,
-  camTheta:Math.PI/2+.32,camPitch:.21,camDist:6.8,camDistT:6.8,
+  camTheta:Math.PI/2+.32,camPitch:.3,camDist:7.6,camDistT:7.6, // 出生鏡頭拉遠抬高，廣場全景不被前景擋
   phase:0,speed:0,moveW:0,airW:0,crouch:0,jumpPrep:0,landSpring:{x:0,v:0},
   capeSpring:{x:0,v:0},capeRoll:{x:0,v:0},hairSpring:{x:0,v:0},
   leanSpring:{x:0,v:0},turnRate:0,accel:0,prevSpeed:0,stepMark:0,

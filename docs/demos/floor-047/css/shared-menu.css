@@ -48,3 +48,5 @@
 #ac-menu-btn span{font-size:10px;font-weight:600;letter-spacing:.14em}
 #ac-menu-btn:hover{color:#253241;background:#ffbf57}
 @media(max-width:700px){#ac-sheet .character .figure{height:130px}#ac-skills{right:10px;bottom:96px;transform:scale(.82);transform-origin:bottom right}#ac-menu-btn{right:14px;bottom:182px}}
+/* 開始前不漏 HUD：技能列/選單鈕等 startGame 加 body.started 後才顯示 */
+body:not(.started) #ac-skills,body:not(.started) #ac-menu-btn{display:none!important}

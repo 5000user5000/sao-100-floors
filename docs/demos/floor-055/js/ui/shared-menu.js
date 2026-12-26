@@ -55,6 +55,7 @@ const slash=(kind,color)=>`<svg class="slash ${kind}" viewBox="0 0 64 64" aria-h
  :`<path d="M36 6Q40 32 34 58Q30 32 28 10Z" fill="${color}"/><path d="M44 12Q46 34 42 54Q40 34 38 16Z" fill="${color}" opacity=".55"/>`}
  <path d="M46 14l2.2 6.8L55 23l-6.8 2.2L46 32l-2.2-6.8L37 23l6.8-2.2Z" fill="#fff"/></svg>`;
 const SKILLS=[['1','水平斬','h','#7fd4e8'],['2','斜斬','d','#f0a83e'],['3','垂直斬','v','#b18cff']];
+function curWeapon(){return kernel.weaponShop?.current()?.name||CFG.weapon;}
 function pages(id){
  const [cur,max]=hp(); const pct=Math.max(0,Math.min(100,cur/max*100));
  const [got,total]=exploration(); const xpct=total?Math.round(got/total*100):0;
@@ -64,14 +65,16 @@ function pages(id){
     <div class="meter xp"><b style="width:${xpct}%"></b></div>探索　${got} / ${total}
     <p>圈內　·　${CFG.name}</p>
     </div></div>`
-   +row('storage',esc(CFG.weapon),'目前裝備')
+   +row('storage',esc(curWeapon()),'目前裝備 · 點選切換已持有武器')
    +row('skills','技能快捷欄','1 水平斬　2 斜斬　3 垂直斬','skills')
    +row('journal','探索記錄',got>=total?'全區已發現':CFG.title+'　·　每發現一處收集提升進度');
  if(id==='storage')return caption('隨身物品')
-   +row('storage',esc(CFG.weapon),'已裝備','check',true)
+   +(kernel.weaponShop?kernel.weaponShop.list().filter(w=>w.owned).map(w=>
+     `<button type="button" class="row" data-action="weapon:${w.id}"${w.equipped?' aria-current="true"':''}><span>${esc(w.name)}<small>${esc(w.category)} · ${esc(w.desc)}${kernel.weaponShop.bossLocked()?' · Boss 戰中不可切換':''}</small></span>${icon(w.equipped?'check':'next')}</button>`).join('')
+     :row('storage',esc(CFG.weapon),'已裝備','check',true))
    +row('skills','回復結晶','快捷鍵依本層既有設定')
    +row('journal','柯爾',txt('colnum')||txt('invCol')||'—')
-   +'<p>裝備與數值沿用本層既有系統，共用介面只負責呈現。</p>';
+   +'<p>武器在鍛造鋪武器架購買；已持有武器點選即可切換，Boss 戰中鎖定。</p>';
  if(id==='skills')return caption('技能快捷欄　/　1 · 2 · 3')
    +SKILLS.map(([n,l,k,c])=>`<button type="button" class="row" data-action="skill-${n}"><span class="skill-name">${slash(k,c)}${n}　${l}</span><small>三段劍技第${'一二三'[n-1]}段</small></button>`).join('')
    +row('profile','二段跳＋空中衝刺','保留 Jimmy 既有操作，不受共用介面影響','seal');
@@ -112,6 +115,7 @@ export async function init(context){
    kernel.openSharedMenu=open;kernel.closeSharedMenu=close;
    sheet.addEventListener('click',e=>{const a=e.target.closest('[data-action]')?.dataset.action;if(!a)return;
      if(a==='close'||a==='back')close();else if(TABS[a])open(a);
+     else if(a.startsWith('weapon:')){kernel.weaponShop?.equip(a.slice(7));open('storage');}
      else if(a.startsWith('skill-')){close();attack();}});
    sheet.addEventListener('close',()=>{kernel.sharedMenuOpen=false;kernel.uiPanelOpen=false;});
    const btn=document.createElement('button');btn.id='ac-menu-btn';btn.type='button';

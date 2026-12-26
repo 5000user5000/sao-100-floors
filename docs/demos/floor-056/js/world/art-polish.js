@@ -57,7 +57,7 @@ function buildLanternStrings() {
   });
   // 街道串燈：橫跨主路（柱位沿用 village.js 既有燈柱，串高在柱頭下）
   const post = (px, pz) => [px, kernel.groundH(px, pz) + 3.85, pz];
-  lanternString(post(-20, -5.5), post(-20, 6), .55, 7);      // 廣場西口（出生點視野）
+  lanternString(post(-21.5, -9), post(-21.5, 9.5), .55, 7);  // 廣場西口（柱外移，串燈不擋出生視野）
   lanternString(post(-4, -6.5), post(2, 7), .6, 8);          // 廣場斜跨
   lanternString(post(16, 12), post(22, -3), .65, 9);         // 東街
   lanternString([-28.5, kernel.groundH(-28.5, -4.3) + 4.15, -4.3],

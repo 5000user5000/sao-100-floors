@@ -89,7 +89,7 @@ function animatePlayer(dt,time,lookTarget){
   let swordX=2.9+Math.sin(ph+Math.PI)*.14*mw-kernel.P.airW*.5+kernel.P.dashW*.55;
   /* ── attack layer ── */
   if(kernel.P.atkW>.01&&kernel.P.atk>=0){
-    const sw=kernel.SWINGS[kernel.P.atkIdx],k=sampleSwing(sw,kernel.clamp(kernel.P.atkT/sw.dur,0,1));
+    const sw=kernel.SWINGS[kernel.P.atkIdx],k=sampleSwing(sw,kernel.clamp(kernel.P.atkT/(sw.dur/(kernel.weaponStats?kernel.weaponStats().speedMul:1)),0,1));
     const w=kernel.P.atkW;
     aR.x=kernel.lerp(aR.x,k[0],w);aR.y=kernel.lerp(aR.y,k[1],w);aR.z=kernel.lerp(aR.z,k[2],w);aR.el=kernel.lerp(aR.el,k[3],w);
     chestY=kernel.lerp(chestY,k[4],w);chestX=kernel.lerp(chestX,k[5],w);

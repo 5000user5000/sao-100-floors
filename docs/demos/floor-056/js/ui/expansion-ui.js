@@ -232,6 +232,26 @@ function showShop(){
       row.appendChild(b);
       body.appendChild(row);
     });
+    if(kernel.weaponCatalog){
+      body.appendChild(el("h3", "expSub2", "武器寄售（雲帆商隊）"));
+      kernel.weaponCatalog().filter(w=>!w.starter).forEach(w=>{
+        const row = el("div", "expShopRow");
+        const info = el("div", "expShopInfo");
+        const owned = kernel.weaponOwned(w.id);
+        const equipped = kernel.currentWeapon().id === w.id;
+        info.appendChild(el("b", null, w.name+" · "+w.category+"　"+(owned?"已持有":w.price+" 珂爾")));
+        info.appendChild(el("span", null, w.desc+" "+w.feel));
+        row.appendChild(info);
+        const b = btn(equipped?"裝備中":owned?"裝備":"買", ()=>{
+          if(owned) kernel.equipWeapon(w.id); else kernel.buyWeapon(w.id);
+          showShop();
+        });
+        if(equipped || (!owned && st.coins < w.price)) b.disabled = true;
+        b.style.minHeight = "44px"; b.style.minWidth = "64px";
+        row.appendChild(b);
+        body.appendChild(row);
+      });
+    }
     body.appendChild(el("h3", "expSub2", "賣出戰利品"));
     const loot = kernel.P.loot || {};
     const sellable = Object.keys(kernel.EXP56.sellPrices).filter(k=>(loot[k]||0)>0);
