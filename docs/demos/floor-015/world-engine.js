@@ -5332,11 +5332,11 @@ export class Floor015WorldEngine {
       const isQuestObj = it.type === 'disc' || it.type === 'pipe' || it.type === 'winch' || it.type === 'sluice_valve'
         || it.type === 'boss_portal' || it.type === 'puzzle_device' || it.type === 'vault_decoy'
         || it.type === 'vault_stele' || it.type === 'ladder_up' || it.type === 'ladder_dn' || it.type === 'cableway';
-      const prio = (isNamedNpc || isQuestObj) ? 2.2 : 0;
+      const tier = it.type === 'disc' ? 0 : ((isNamedNpc || isQuestObj) ? 4 : 8);
       return {
         id: it.id,
-        distance: Math.max(0, d - prio),
-        range: it.radius,
+        distance: d + tier,
+        range: it.radius + tier,
         available: d <= it.radius && dy < 4.5 && (it.type !== 'ore' || it.cooldown <= 0),
         prompt,
         use: () => this._executeInteractable(it),
