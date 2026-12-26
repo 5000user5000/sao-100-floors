@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import './three-stub.mjs';
 const { C } = await import('./finale-bots.mjs'),
   { CFG, FINALE, newGame, nextBar, step, press, release, aheadArt, hitsOf, lengthOf, canSwitch, dueArt } = C;
-const T = 1 / 60,
+const { abs } = Math,
+  T = 1 / 60,
   ARTS = ['endgame', 'reverie', 'sakura', 'demise'];
 // 直接跳到第四階段的對劍（或第三條血），她站在玩家面前
 const ready = (bar = 3) => {
@@ -472,6 +473,33 @@ test('連擊打完之後 Switch：隊友接手、層數歸零，她不會因此�
       tick(g);
       assert.equal(g.hero.n, 0);
       assert.equal(canSwitch(g), false, '隊友正在擋，不能再換');
+    }
+});
+// 維護者 HentaiP 2026-12-26 看出來的：走 answer 的那幾劍（每一串的第一劍、最後一擊）漏了加成
+test('第二、三階段有人花眠時，連擊的每一劍都重 3%，頭尾也算；擋住也一樣', () => {
+  const losses = (k, bar, n, guard) => {
+    const g = ready(bar),
+      out = [];
+    for (const a of [g.ally, g.ally2].slice(0, n)) Object.assign(a, { state: 'sleep', sleepT: 99 });
+    g.boss.next = g.boss.forced = k;
+    for (let i = 0; i < 60 * 12 && !(out.length && g.boss.state !== 'art'); i++) {
+      g.player.hp = 100;
+      if (guard && g.player.state === 'free') press(g, 'guard');
+      g.log = [];
+      tick(g);
+      if (cuts(g).length) out.push(100 - g.player.hp);
+    }
+    return out;
+  };
+  for (const [k, bar] of [['reverie', 1], ['reverie', 2], ['endgame', 2]])
+    for (const guard of [false, true]) {
+      const plain = losses(k, bar, 0, guard);
+      assert.equal(plain.length, hitsOf(k).length);
+      assert.ok(plain.every(v => v > 0), `${k} ${plain}`);
+      for (const n of [1, 2])
+        losses(k, bar, n, guard).forEach((v, i) =>
+          assert.ok(abs(v / plain[i] - (1 + CFG.sleep.power * n)) < 1e-9, `${k} 第 ${i + 1} 劍，${n} 人花眠：${(v / plain[i]).toFixed(3)} 倍`),
+        );
     }
 });
 test('反英雄：獨自面對她越久層數越高，她越痛；Switch 換人就歸零，第四階段才有', () => {

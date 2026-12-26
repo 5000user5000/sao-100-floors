@@ -32,7 +32,7 @@ export const TOOLS = {
   push: (a, from, d) => {
     a.knock = { f: toward(from, a), left: d, v: max(6, d * 4) };
   },
-  // m：這一擊改用的數值（連擊的最後一擊比前面重），不給就用這一招的。失控的主根不是她打的，不吃反英雄
+  // m：這一擊改用的數值（連擊的最後一擊比前面重），不給就用這一招的。失控的主根不是她打的，不吃花眠與反英雄的加成
   answer(g, a, r, move, dmg, m = CFG.moves[move]) {
     const s = g.stats.moves[ART.nameOf(move)],
       lone = alone(g),
@@ -47,7 +47,7 @@ export const TOOLS = {
       g.switchT = 0;
       return say(g, 'parry', { who: a.who, x: a.x, z: a.z, move, lone });
     }
-    const real = burden(g, dmg) * soft * (g.boss.bar === 3 && move !== 'wild' ? boost(g) : 1) * (r === 'guard' ? m.guard : 1),
+    const real = burden(g, dmg) * soft * (move === 'wild' ? 1 : boost(g)) * (r === 'guard' ? m.guard : 1),
       was = a.state;
     a.hp -= real;
     if (r === 'guard') {
