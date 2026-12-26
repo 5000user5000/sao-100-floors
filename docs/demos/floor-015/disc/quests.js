@@ -179,9 +179,13 @@ export class DiscStory {
     });
     return en ? (s.startsWith('“') ? s : `“${s}”`) : (s.startsWith('「') ? s : `「${s}」`);
   }
+  _timerSec(s) {
+    if (!s?.t0) return -1;
+    return s.t0 > 1e9 ? (Date.now() / 1000 - s.t0) : (this.engine.elapsed - s.t0);
+  }
   _timed(x, c, sayTxt) {
     if (!c.timed) return sayTxt;
-    const s = this.engine.elapsed - (this.state[x.id].t0 || -1e9);
+    const s = this._timerSec(this.state[x.id]);
     if (isEn()) {
       return s > 0 && s <= c.timed
         ? `${sayTxt}\n\n“${Math.round(s)} seconds! Faster than the manual.” Sophie presses the hourglass into your hand.`
@@ -244,7 +248,7 @@ export class DiscStory {
       e.cb.onOpenPuzzle?.({ questId: t.q.id, kind: t.d.kind, title: isEn() && se?.title ? se.title : t.d.title, onSolved: () => { if (currentStep(this.state, t.q) === t.d) this._step(t.q); } });
       return;
     }
-    if (t.d.timer) s.t0 = e.elapsed;
+    if (t.d.timer) s.t0 = Date.now() / 1000;
     const gotIdx = s.got || 0;
     const line = (isEn() && Array.isArray(se?.say) && se.say[gotIdx]) ? se.say[gotIdx] : t.d.say?.[gotIdx];
     e.audio.playUiPing?.(720); this._step(t.q, null, line);
@@ -263,7 +267,7 @@ export class DiscStory {
   async _finish(x, opt, c, stepIdx = -1, optIdx = -1) {
     const e = this.engine, S = e.state, s = S.quests[x.id], L = e.questLog, add = (o, k) => { for (const i in k || {}) o[i] = (o[i] || 0) + k[i]; }; if (s.status === 'completed') return; s.status = 'completed'; s.choice = opt?.flag || null; this.dirty = true;
     try { await L?.accept?.(15, x.id); for (const k of ['accept', 'work', 'report']) await L?.advance?.(15, x.id, k); await L?.claim?.(15, x.id); } catch (err) { console.warn('[Floor015] quest log unavailable:', err); }
-    let col = x.reward.col, title = x.reward.title; if (c.timed) { const t = e.elapsed - (s.t0 || -1e9); if (t > 0 && t <= c.timed) { col += 400; title = '三分鐘的火'; } }
+    let col = x.reward.col, title = x.reward.title; if (c.timed) { const t = this._timerSec(s); if (t > 0 && t <= c.timed) { col += 400; title = '三分鐘的火'; } }
     S.col += col; e.gainExp(x.reward.exp || 0); add(S.items, x.reward.items); add(S.materials, x.reward.mats); add(S.items, opt?.items); add(S.materials, opt?.mats); if (title) S.title = title; if (x.flag) S.world_flags[x.flag] = true; if (opt?.flag) S.world_flags[opt.flag] = true;
     e.audio.playQuestComplete?.();
     const qe = qEn(x), oe = optIdx >= 0 ? stepEn(x, stepIdx)?.opts?.[optIdx] : null;
