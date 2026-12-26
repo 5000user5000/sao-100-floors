@@ -235,6 +235,15 @@ export async function restore(manifest, target, zips, host) {
   return result;
 }
 
+/** 還原後還有哪些檔案與清單不符。全部一致才回傳 null。 */
+export function restoreProblem({ edited, failed }) {
+  const list = items => items.slice(0, 10).join('\n') + (items.length > 10 ? `\n…共 ${items.length} 個` : '');
+  return [
+    failed.length && `有 ${failed.length} 個檔案無法還原：\n${list(failed)}`,
+    edited.length && `有 ${edited.length} 個既有檔案與清單不符，保留原本的內容。要還原成清單的版本，請先把它們移走再執行：\n${list(edited)}`,
+  ].filter(Boolean).join('\n') || null;
+}
+
 // ---- 寫入 GitHub Releases。只在 asset-backup.yml 使用，透過 gh。
 const gh = (...args) => execFileSync('gh', args, { encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'inherit'] });
 
@@ -316,10 +325,10 @@ async function main() {
     if (!count) continue;
     try { // 一份失敗不影響其他份
       if (values.restore) {
-        const { restored, same, edited, failed, zips: used } = await restore(manifest, values.to ? join(values.to, manifest.prefix) : folder, zips, host);
-        console.log(`${failed.length ? '不完整' : '已還原'}　${label(folder)}：還原 ${restored.length} 個（下載 ${used} 份備份），已有 ${same.length} 個`);
-        if (edited.length) console.log(`  與清單不符、保留原本的檔案：${edited.join('、')}`);
-        if (failed.length) throw new Error(`有 ${failed.length} 個檔案無法還原：\n${failed.slice(0, 10).join('\n')}`);
+        const result = await restore(manifest, values.to ? join(values.to, manifest.prefix) : folder, zips, host);
+        const problem = restoreProblem(result);
+        console.log(`${problem ? '不完整' : '已還原'}　${label(folder)}：還原 ${result.restored.length} 個（下載 ${result.zips} 份備份），已有 ${result.same.length} 個`);
+        if (problem) throw new Error(problem);
       } else if (values.publish) {
         const made = await publish(manifest, zips, host);
         console.log(made ? `新備份　${label(folder)}：${made.count} 個檔案，${mib(made.size)}，${made.zip}` : `已備份　${label(folder)}：${count} 個檔案，沒有新內容`);

@@ -115,7 +115,7 @@ node scripts/asset_index.mjs --find 螃蟹
 
 - **每個內容只存一次**。第一次備份整層，之後改了一張貼圖就只存那一張，沒有變動就略過。哪個版本用哪些檔案，由主倉 Git 裡的清單記錄。
 - **每一份都要留著，請勿刪除**。還原一層通常需要好幾份，換掉的舊版本也只在當時那一份裡。
-- **每月 2 日自動演練**：把全部素材從備份還原一次並核對，失敗時 Actions 會顯示錯誤。
+- **每月 2 日自動演練**：先備份新內容，再把目前清單上的全部素材從備份還原一次並核對，失敗時 Actions 會顯示錯誤。
 - 維護者可以在 Actions 手動執行備份或演練。
 
 **從主倉移除原檔前**，先確認顯示「已備份」：
@@ -124,14 +124,14 @@ node scripts/asset_index.mjs --find 螃蟹
 node scripts/asset_backup.mjs --status docs/demos/floor-015
 ```
 
-還原會自動找出需要的備份、下載並核對。只補缺少的檔案，已存在的不覆蓋：
+還原會自動找出需要的備份、下載並核對。只補缺少的檔案，已存在的不覆蓋；既有的檔案與清單不符時會列出來，並回報沒有完整還原：
 
 ```
 node scripts/asset_backup.mjs --restore docs/demos/floor-015
 ```
 
-- **還原以前的版本**：先用 Git 取出當時的 `asset-manifest.json`，再執行同一行。
-- **換新的資產倉**：`node scripts/asset_backup.mjs --restore --to restored` 會把全部樓層還原到 `restored/`，路徑與資產倉相同，整份上傳即可。再用新的 commit 重跑 `--add`，並改 `assets.js` 的 `ASSET_BASE_URL`。
+- **還原以前的版本**：先用 Git 取出當時的 `asset-manifest.json`，把電腦上較新的檔案移走，再執行同一行。備份每天一次，**兩次備份之間就被換掉的版本可能沒有存到**，這時改從資產倉的歷史找。
+- **換新的資產倉**：`node scripts/asset_backup.mjs --restore --to restored` 會把全部樓層還原到 `restored/`（請用空的資料夾），路徑與資產倉相同，整份上傳即可。再用新的 commit 重跑 `--add`，並改 `assets.js` 的 `ASSET_BASE_URL`。
 
 ## 離線遊玩
 

@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { TAG, backupName, backupProblems, locate, pack, publish, readZip, releases, remaining, restore, upload, writeIndex } from './asset_backup.mjs';
+import { TAG, backupName, backupProblems, locate, pack, publish, readZip, releases, remaining, restore, restoreProblem, upload, writeIndex } from './asset_backup.mjs';
 import { NAME, fetchFiles } from './asset_manifest.mjs';
 
 const sha = data => createHash('sha256').update(data).digest('hex');
@@ -93,10 +93,12 @@ test('從好幾份備份還原：目前與以前的版本都行，只下載需�
     assert.deepEqual([result.restored.length, result.failed, result.zips], [Object.keys(content).length, [], name === 'now' ? 2 : 1]);
     for (const [path, data] of Object.entries(content)) assert.deepEqual(readFileSync(join(root, name, path)), data);
   }
+  assert.equal(restoreProblem(await restore(manifestOf(next), join(root, 'now'), fake.list(), fake.host)), null);
   writeFileSync(join(root, 'now/models/a.glb'), 'mine'); rmSync(join(root, 'now/models/copy.glb'));
   const again = await restore(manifestOf(next), join(root, 'now'), fake.list(), fake.host);
   assert.deepEqual([again.edited, again.restored, again.zips], [['models/a.glb'], ['models/copy.glb'], 1]);
   assert.equal(readFileSync(join(root, 'now/models/a.glb'), 'utf8'), 'mine');
+  assert.match(restoreProblem(again), /1 個既有檔案與清單不符[^]*models\/a\.glb/); // 有舊檔混在裡面，不能算還原成功
 });
 
 test('備份損壞、被換掉或根本沒有時，說明哪些檔案無法還原，不寫入壞檔', async t => {
@@ -105,6 +107,7 @@ test('備份損壞、被換掉或根本沒有時，說明哪些檔案無法還�
   fake.store.get(zip).data = saved.subarray(0, 900);
   const cut = await restore(manifest, join(root, 'cut'), zips, fake.host);
   assert.match(cut.failed.join(), /下載的內容不完整/);
+  assert.match(restoreProblem(cut), /3 個檔案無法還原/);
   assert.equal(existsSync(join(root, 'cut')), false);
   assert.equal((await locate(manifest, fake.list(), fake.host)).missing.size, 3); // 換過的 zip 不算備份
   assert.match((await restore(manifest, join(root, 'none'), [], fake.host)).failed.join(), /沒有備份/);
