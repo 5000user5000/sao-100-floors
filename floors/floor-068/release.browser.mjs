@@ -77,6 +77,51 @@ try {
   await page.keyboard.down('w');
   try { await page.waitForFunction(v => __f068.pos.z < v - 0.2, start, {timeout:3000}); }
   finally { await page.keyboard.up('w'); }
+
+  // Check focus in the closing click itself. The native close event can arrive a frame later.
+  await page.locator('#menu').click();
+  await page.locator('[data-action=settings]').click();
+  await page.locator('#window input[type=range]').first().press('Space');
+  assert.ok(await page.evaluate(() => __f068.menu.open && !__f068.player.action && !__f068.control.keys.size));
+  await page.locator('[data-action=help]').click();
+  const guide = await page.locator('#window .lines').innerText();
+  await page.evaluate(() => document.addEventListener('click', () => {
+    window.focusAtClose = document.activeElement.id;
+  }, { once: true }));
+  await page.locator('#window [data-action=close]').click();
+  await page.keyboard.press('Space');
+  assert.equal(await page.evaluate(() => window.focusAtClose), 'view');
+  await page.waitForFunction(() => !__f068.menu.open && __f068.player.action === 'evade', null, {timeout:3000});
+  assert.match(guide, /\bC\s+Eat/);
+  const hints = await page.locator('.sh-hints').innerText();
+  for (const key of ['J','K','L','Shift','Space']) assert.ok(hints.split(/\W+/).includes(key), hints);
+
+  // Guarantee both edges of a tap fall between two simulation updates.
+  await page.waitForFunction(() => !__f068.player.action);
+  await page.evaluate(() => __f068.run(false));
+  const step = () => page.evaluate(() => { __f068.tick(1 / 60); return __f068.pos.z; });
+  for (const key of ['w', 'ArrowUp']) {
+    const beforeTap = await z();
+    await page.keyboard.press(key);
+    const afterTap = await step();
+    assert.ok(afterTap < beforeTap, key);
+    assert.equal(await step(), afterTap, 'released key must not keep moving');
+  }
+  const beforeMenu = await z();
+  await page.keyboard.press('w');
+  await page.locator('#map').click();
+  await page.keyboard.press('Escape');
+  assert.equal(await page.evaluate(() => document.activeElement.id), 'view');
+  assert.equal(await step(), beforeMenu, 'opening the menu must cancel pending movement');
+  await page.evaluate(() => __f068.run(true));
+
+  await page.setViewportSize({ width: 800, height: 450 });
+  await page.keyboard.down('ArrowUp');
+  try { await page.locator('#action').filter({hasText:'Rest by the fire'}).waitFor({timeout:5000}); }
+  finally { await page.keyboard.up('ArrowUp'); }
+  const hintBox = await page.locator('.sh-hints').boundingBox();
+  const prompt = await page.locator('#action').boundingBox();
+  assert.ok(prompt.x + prompt.width <= hintBox.x || prompt.y + prompt.height <= hintBox.y, 'hints overlap the prompt');
   assert.deepEqual(faults, []);
-  console.log('PASS login cancellation, shared-only recovery, rest and keyboard ownership');
+  console.log('PASS login cancellation, shared-only recovery, rest, keyboard ownership, dodge, movement and hints');
 } finally { await browser.close(); }

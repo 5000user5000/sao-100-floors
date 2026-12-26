@@ -19,8 +19,13 @@ export function hud({ send }) {
   for (const [id, icon, label] of [['bag', 'storage', t('行囊', 'Pack')], ['map', 'map', t('地圖', 'Map')], ['menu', 'settings', t('選單', 'Menu')]]) { $(id).innerHTML = symbol(icon); $(id).ariaLabel = $(id).title = label; }
   const status = createStatusHud({ name: '68F', colors, send, foldAfter: 6, labels: { ...(en ? { fold: 'H Help', effects: 'Effects', seconds: 's' } : {}), currency: t('塊銘牌', 'plates') } });
   const touch = () => document.documentElement.dataset.hud === 'shared';
+  const controls = [
+    t('WASD 移動　Shift 奔跑　Space 閃避', 'WASD Move · Shift Run · Space Dodge'),
+    t('左鍵/J 揮劍　按住左鍵/K 重擊　右鍵/L 格開', 'LMB/J Cut · Hold LMB/K Heavy · RMB/L Parry'),
+    t('Tab 鎖定　C 吃餅　E 互動　Esc 選單', 'Tab Lock on · C Eat · E Use · Esc Menu'),
+  ];
   const hints = s => [
-    ...(en ? ['WASD Move · Shift Run · Space Dodge', 'LMB Cut, hold for Heavy · RMB Parry', 'Tab Lock on · C Eat · E Use · Esc Menu'] : ['WASD 移動　Shift 奔跑　Space 閃避', '左鍵 揮劍，按住重擊　右鍵 格開', 'Tab 鎖定　C 吃餅　E 互動　Esc 選單']),
+    ...controls,
     ...(s.f068_handbell || s.f068_lamp ? [[s.f068_handbell && t('B 搖鈴', 'B Bell'), s.f068_lamp && t('G 提燈', 'G Lamp'), t('R 用道具', 'R Item')].filter(Boolean).join(en ? ' · ' : '　')] : []),
   ];
 

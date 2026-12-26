@@ -7,9 +7,9 @@ export const bindings = { KeyJ: 'cut', KeyK: 'heavy', Space: 'evade', KeyL: 'par
 
 export function createControl({ canvas, signal, pick, act, look, zoom, page, isPage, skip, interact, wake, held, inFight, talking, storage }) {
   const keys = new Set(), on = (target, name, handler, options) => target.addEventListener(name, handler, { signal, ...options });
-  let fingers = null, clearing = false, charge = 0;
+  let fingers = null, clearing = false, charge = 0, lastPress = null;
   function stop() {
-    keys.clear(); clearTimeout(charge); charge = 0;
+    keys.clear(); lastPress = null; clearTimeout(charge); charge = 0;
     if (clearing) return;
     clearing = true; fingers?.reset(); clearing = false; // Letting go of the touch HUD calls back here.
   }
@@ -33,6 +33,8 @@ export function createControl({ canvas, signal, pick, act, look, zoom, page, isP
     if (e.code.startsWith('Arrow')) e.preventDefault();
     if (e.repeat) return;
     wake(); keys.add(e.code);
+    // A short press may already be released by the next simulation step.
+    lastPress = e.code;
     if (e.code === 'KeyE') interact();
     if (bindings[e.code]) act(bindings[e.code]);
   });
@@ -78,11 +80,17 @@ export function createControl({ canvas, signal, pick, act, look, zoom, page, isP
     if (e.pointerType === 'touch') wake();
   }, { capture: true });
 
-  const down = (...codes) => codes.some(c => keys.has(c));
+  const down = (a, b) => keys.has(a) || keys.has(b);
+  const direction = (key, arrow) => Number(down(key, arrow) || lastPress === key || lastPress === arrow);
   return {
     keys, stop, release, get fingers() { return fingers; },
     // Which way the player leans, before the camera has its say.
-    get lean() { return { x: Number(down('KeyD', 'ArrowRight')) - Number(down('KeyA', 'ArrowLeft')), z: Number(down('KeyS', 'ArrowDown')) - Number(down('KeyW', 'ArrowUp')) }; },
+    readLean() {
+      const x = direction('KeyD', 'ArrowRight') - direction('KeyA', 'ArrowLeft');
+      const z = direction('KeyS', 'ArrowDown') - direction('KeyW', 'ArrowUp');
+      lastPress = null;
+      return { x, z };
+    },
     get run() { return down('ShiftLeft', 'ShiftRight'); },
     dispose() { stop(); release(); fingers?.destroy(); },
   };

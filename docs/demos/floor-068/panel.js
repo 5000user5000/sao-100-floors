@@ -40,10 +40,10 @@ const words = { '畫質': 'Quality', '自動': 'Auto', '精細': 'Detail', '流�
 const local = html => en ? html.replace(/[一-鿿]+/g, word => words[word] ?? word) : html;
 
 const keys = [
-  ['WASD', t('移動。走路會停在高處邊緣，奔跑和翻滾不會', 'Move. Walking stops at a high edge. Running and rolling do not')], ['Shift', t('奔跑。跑著揮劍是突刺', 'Run. Cut while running to lunge')], [t('滑鼠', 'Mouse'), t('轉向。點畫面鎖定游標，Esc 放開', 'Look. Click to capture, Esc to release')],
+  [t('WASD 或方向鍵', 'WASD or arrows'), t('按住移動。走路會停在高處邊緣，奔跑和翻滾不會', 'Hold to move. Walking stops at a high edge. Running and rolling do not')], ['Shift', t('奔跑。跑著揮劍是突刺', 'Run. Cut while running to lunge')], [t('滑鼠', 'Mouse'), t('拖曳轉向，滾輪縮放。點畫面鎖定游標，Esc 放開', 'Drag to look, scroll to zoom. Click to capture, Esc to release')],
   [t('左鍵', 'LMB'), t('揮劍，可連三下。按住是重擊。落下時按是下劈', 'Cut, up to three in a row. Hold for a heavy blow. Press while falling to plunge')],
   [t('右鍵', 'RMB'), t('格開。灰底下亮起火光時按', 'Parry, as the ember flares')], ['Space', t('翻滾。前半段碰不到你。翻滾後揮劍是起身斬', 'Roll. You cannot be touched early in it. Cut out of it for a rising blow')],
-  ['Tab', t('鎖定／放開對手。鎖定時快甩滑鼠換人', 'Lock on or let go. Flick the mouse to change foe')], ['F', t('吃餅，得停下來', 'Eat. You have to stand still')], ['R', t('用選好的道具（在行囊裡選）', 'Use the item chosen in the pack')], ['E', t('互動', 'Use')],
+  ['Tab', t('鎖定／放開對手。鎖定時快甩滑鼠換人', 'Lock on or let go. Flick the mouse to change foe')], ['C', t('吃餅，得停下來', 'Eat. You have to stand still')], ['R', t('用選好的道具（在行囊裡選）', 'Use the item chosen in the pack')], ['E', t('互動', 'Use')],
   ['B', t('搖喚名鈴', 'Ring the calling bell')], ['G', t('提燈', 'Lamp')], ['M　I　Esc', t('地圖、行囊、選單', 'Map, pack, menu')], ['J　K　L', t('揮劍、重擊、格開（只用鍵盤時）', 'Cut, heavy, parry, for keyboard only')],
 ];
 const fingers = [
@@ -130,6 +130,9 @@ export function systemMenu({ sheet, prefs, look, changed, act }) {
     else act(kind, name);
   });
   sheet.addEventListener('input', e => { if (!e.target.dataset.level) return; paintVolume(e.target); set(e.target.dataset.level, e.target.valueAsNumber); });
-  sheet.addEventListener('close', () => { unmountChart?.(); unmountChart = null; layer = null; });
+  sheet.addEventListener('close', () => {
+    if (sheet.open) return; // A new map may already be open when the previous close event arrives.
+    unmountChart?.(); unmountChart = null; layer = null;
+  });
   return { show, set, get open() { return sheet.open; }, close: () => sheet.close() };
 }

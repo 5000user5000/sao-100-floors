@@ -97,6 +97,10 @@ body {
 #action { position: fixed; bottom: 15vh; left: 50%; transform: translateX(-50%); padding: 8px 26px; font-size: 16px; letter-spacing: .08em; max-width: 86vw;
   border-color: transparent; background: linear-gradient(90deg, transparent, #0a080be0 18%, #0a080be0 82%, transparent); }
 #action:hover, #action:focus-visible { background: linear-gradient(90deg, transparent, #2a1d13e8 18%, #2a1d13e8 82%, transparent); border-color: transparent; }
+/* Leave room for up to four lines of keyboard hints beside the interaction prompt. */
+@media (min-width: 641px) and (max-width: 960px) and (pointer: fine) {
+  #action { bottom: max(15vh, 128px + env(safe-area-inset-bottom, 0px)); }
+}
 #veil { position: fixed; inset: 0; background: #070607; z-index: 45; display: grid; place-items: center; text-align: center; transition: opacity 1.4s; }
 #veil strong { display: block; font-size: clamp(34px, 6vw, 60px); font-weight: 400; letter-spacing: .4em; text-indent: .4em; margin: 6px 0 14px; }
 #veil span { color: #97897a; letter-spacing: .12em; }

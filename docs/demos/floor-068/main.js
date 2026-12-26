@@ -3,7 +3,8 @@ import * as T from '../floor-041/three.module.min.js';
 import { launchLinkStartLogin } from '../../shared/link-start-login.js';
 import { createFeel, browserVibrate } from '../../shared/feel/feel.js';
 import { createInteractTargets } from '../../shared/interact/target.js';
-import { createDynres, enabled } from '../../shared/dynres/dynres.js';
+import { enabled } from '../../shared/dynres/dynres.js';
+import { createFrameClock } from './frames.js';
 import { createFpsMeter } from '../../shared/fps-meter/fps-meter.js';
 import { createExploration } from '../../shared/exploration/exploration.js';
 import { openSave } from '../../shared/aincrad-save/save.js';
@@ -139,7 +140,7 @@ const fight = game.fight = combat({ rules, hero, audio, fx, feel, walk, onFall: 
 const { player } = fight; game.player = player;
 const mech = game.mech = createMechanisms({ swings: built.swings, walk, state, save, audio, fx, feel, onCar: () => record({ carMoved: true }), say: (line, seconds) => hud.say(line, seconds), onBridge: () => stage.shake(1.2),
   onJolt: loud => { if (loud > 0.3) feel.emit('hurt'); }, onRing: id => { if (id === 'hour') game.foes?.toll?.(); } });
-const eye = game.eye = createEye({ camera, hero, walk, feel }), talk = game.talk = createTalk({ eye, audio, stop: () => { stop(); control.release(); }, walk });
+const eye = game.eye = createEye({ camera, hero, walk, feel }), talk = game.talk = createTalk({ eye, audio, stop: beforeDialog, walk });
 game.cast = createCast({ touch });
 const trade = game.trade = createTrade(game), folk = game.folk = createFolk(game), foes = game.foes = createFoes(game), scenes = game.scenes = createScenes(game), things = game.things = createThings(game), boss = game.boss = createMourner(game), shades = createShades(game), little = game.small = createSmall(game);
 
@@ -252,35 +253,50 @@ const menu = game.menu = systemMenu({ sheet: document.getElementById('window'), 
     else if (kind === 'quick') quick = name;
     else if (kind === 'use') { menu.close(); if (name === 'loaf') act('eat'); else if (free()) { stand(); using = name; fight.request('use'); } }
   } });
-function page(id) { if (menu.open) { menu.close(); return; } if (game.busy || talk.open || eye.film) return; stop(); control.release(); menu.show(id); }
+function focusGame() {
+  if (!document.querySelector('dialog[open], .sao-ls-overlay')) canvas.focus({ preventScroll: true });
+}
+function beforeDialog() {
+  stop(); control.release();
+  // showModal remembers the focused element. Restore the canvas on close, before the next key.
+  focusGame();
+}
+function page(id) {
+  if (menu.open) { menu.close(); return; }
+  if (game.busy || talk.open || eye.film) return;
+  beforeDialog(); menu.show(id);
+}
 control = game.control = createControl({ canvas, signal: events.signal, pick, act, page, interact, storage: dev ? null : localStorage, isPage: () => menu.open, talking: () => talk.open, held: () => !!mech.climb || !!mech.riding, inFight: () => fight.engaged() || !!fight.target,
   look: (dx, dy) => { if (!talk.open && !menu.open) eye.turn(dx, dy); }, zoom: d => eye.zoom(d), wake: () => audio.start(), skip: () => { if (!eye.film || eye.film.passing) return false; eye.film.done(true); return true; } });
 for (const [id, tab] of [['bag', 'storage'], ['map', 'map'], ['menu', undefined]]) on(document.getElementById(id), 'click', () => page(tab));
 on(document.getElementById('action'), 'click', interact);
 
 // ── Every frame ──────────────────────────────────────────────────────────────
-const dynres = createDynres({ on: enabled(params.get('dynres')), apply: () => prefs.quality === 'auto' && resize() }), meter = createFpsMeter({ getScale: () => dynres.scale });
+const clock = createFrameClock({ on: enabled(params.get('dynres')), apply: () => prefs.quality === 'auto' && resize() });
+const meter = createFpsMeter({ getScale: () => prefs.quality === 'auto' ? clock.scale : 1 });
+on(document, 'visibilitychange', () => clock.reset());
 function resize() {
   const detail = prefs.quality === 'detail', most = touch ? 1.1e6 : prefs.quality === 'smooth' ? 1.2e6 : detail ? 3.8e6 : 2.3e6;
   const limit = touch ? 1.25 : detail ? 1.55 : 1.5;
   const ratio = min(devicePixelRatio, limit, Math.sqrt(most / (innerWidth * innerHeight)));
-  renderer.setPixelRatio(ratio * (prefs.quality === 'auto' ? dynres.scale : 1)); renderer.setSize(innerWidth, innerHeight, false);
+  renderer.setPixelRatio(ratio * (prefs.quality === 'auto' ? clock.scale : 1)); renderer.setSize(innerWidth, innerHeight, false);
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); talk.reframe();
 }
 resize(); on(window, 'resize', resize);
 // What still water does not bother to show: trim, the far town, and whatever is lower than a knee.
 const small = new Set(['bench', 'barrel', 'barrel_stack', 'barrel_rack', 'crate_stack', 'crate_open', 'sacks', 'sacks_b', 'firewood', 'anvil', 'cart_crates', 'cart_sacks', 'oven', 'forge']);
-const fine = [...built.props.children.filter(m => small.has(m.userData.name))], focus = new T.Vector3(); let previous, entered = '', climbing = null;
+const fine = [...built.props.children.filter(m => small.has(m.userData.name))], focus = new T.Vector3(); let entered = '', climbing = null;
 
 function moveOn(dt) {
   climbing = null;
+  const { x, z } = control.readLean();
   if (mech.climb) { // Turn to the rungs, whichever way you came, and stay turned.
     const { yaw } = mech.climb.l, { rotation } = hero.body; rotation.y += wrap(yaw - rotation.y) * (1 - exp(-14 * dt));
-    climbing = mech.climbing(dt, mass, -control.lean.z, control.run); return 0;
+    climbing = mech.climbing(dt, mass, -z, control.run); return 0;
   }
   if (mech.riding) return 0;
   if (eye.film || game.busy || talk.open || player.hp <= 0) { if (!eye.film) fight.advance(dt, 0, 0, false); return game.gait ?? 0; }
-  const { x, z } = control.lean, size = max(1, hypot(x, z)), s = sin(eye.yaw), c = cos(eye.yaw), ux = (x * c + z * s) / size, uz = (z * c - x * s) / size;
+  const size = max(1, hypot(x, z)), s = sin(eye.yaw), c = cos(eye.yaw), ux = (x * c + z * s) / size, uz = (z * c - x * s) / size;
   if (seat) { seat.age += dt; if (seat.age > 0.8 && (x || z)) stand(); return 0; }
   const speed = fight.advance(dt, ux, uz, control.run); if (player.action || mass.air) return 0;
   const { target } = fight, to = target && !fight.running ? atan2(pos.x - target.pos.x, pos.z - target.pos.z) : null, way = ux || uz ? atan2(-ux, -uz) : null, lead = to == null || way == null ? 0 : wrap(way - to);
@@ -347,8 +363,9 @@ function write(dt, engaged, great, hideWounds) {
   if (!eye.film && !game.busy && game.quarter !== entered) { entered = game.quarter; seen.visit(68, entered); hud.enter(entered, state); if (['watch', 'rest', 'names', 'edge', 'chapel'].includes(entered)) stage.prepare(); }
 }
 function frame(now) {
-  const elapsed = previous === undefined ? 0 : (now - previous) / 1000; previous = now; if (document.hidden) return;
-  dynres.sample(now, elapsed * 1000); meter?.tick(now); tick(min(elapsed, 0.05));
+  if (document.hidden) return;
+  const elapsed = clock.step(now);
+  meter?.tick(now); tick(elapsed);
 }
 
 export function dispose() {
@@ -401,12 +418,8 @@ for (let calm = 0, last = performance.now(), end = last + 12000; calm < 12 && la
 if (signIn) {
   renderer.setAnimationLoop(null); // Warm and waiting. Nothing is drawn behind the white room.
   playerName = (await signIn).playerId; audio.start(); // Pressing LINK START or SKIP is the gesture sound needs, so the opening is heard.
-  previous = undefined; renderer.setAnimationLoop(frame); while (document.querySelector('.sao-ls-overlay')) await wait(0.05);
+  clock.reset(); renderer.setAnimationLoop(frame); while (document.querySelector('.sao-ls-overlay')) await wait(0.05);
 }
-function focusGame() {
-  if (!document.querySelector('dialog[open], .sao-ls-overlay')) canvas.focus({ preventScroll: true });
-}
-for (const dialog of document.querySelectorAll('dialog')) on(dialog, 'close', focusGame);
 focusGame();
 seen.enterFloor(68, 'hearth');
 if (state.pendingClear) record();
