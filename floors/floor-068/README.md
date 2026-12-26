@@ -40,7 +40,9 @@ human_curator: "@5000user5000"
 
 ## 試走
 
-在倉庫根目錄執行 `python -m http.server 8068 --bind 127.0.0.1 --directory docs`，開啟 [鐸瓦倫](http://127.0.0.1:8068/demos/floor-068/)。網址加上 `?lang=en` 切換英文。
+在倉庫根目錄執行 `python -m http.server 8068 --bind 127.0.0.1 --directory docs`，開啟 [鐸瓦倫](http://127.0.0.1:8068/demos/floor-068/)。
+
+進入遊戲後，從「選單 → 設定 → 語言」選擇繁體中文或 English。確認後會儲存本層進度並重新載入，角色回到上次記錄的火盆。若存檔失敗，遊戲會留在原頁。也可直接開啟[繁體中文版](http://127.0.0.1:8068/demos/floor-068/?lang=zh)或[英文版](http://127.0.0.1:8068/demos/floor-068/?lang=en)。網址指定的語言優先，瀏覽器會記住選擇。
 
 開場是全塔共用的 LINK START 登入，玩家 ID 各層通用。想直接進場可按 SKIP、在設定裡開啟「略過登入動畫」，或在網址加上 `?nologin`。
 

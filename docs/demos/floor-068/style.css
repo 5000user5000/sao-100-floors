@@ -3,6 +3,7 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body {
+  --action-bottom: 15vh;
   background: #0b090b;
   color: var(--bone);
   user-select: none;
@@ -81,7 +82,7 @@ body {
 #cue { position: fixed; left: 50%; top: 68px; transform: translateX(-50%); color: #e9b48b; font-size: 14px; letter-spacing: .12em; pointer-events: none; }
 
 #subtitle, #place, #banner { position: fixed; left: 50%; transform: translateX(-50%); text-align: center; pointer-events: none; opacity: 0; transition: opacity .7s; }
-#subtitle { bottom: calc(15vh + 64px); width: min(84vw, 760px); font-size: 20px; letter-spacing: .12em; z-index: 7; white-space: pre-line; }
+#subtitle { bottom: calc(var(--action-bottom) + 64px); width: min(84vw, 760px); font-size: 20px; letter-spacing: .12em; z-index: 7; white-space: pre-line; }
 .scene #subtitle { bottom: 13vh; }
 #place { top: 21vh; width: max-content; max-width: 96vw; }
 #place h1 { font-size: 40px; letter-spacing: .32em; text-indent: .32em; font-weight: 400; padding: 0 40px 6px; border-bottom: 1px solid #c9ad7a66; }
@@ -94,12 +95,12 @@ body {
 #banner.done strong { font-family: Georgia, serif; color: #fff4dc; text-shadow: 0 0 26px #ffcf8a99; letter-spacing: .16em; }
 .visible { opacity: 1 !important; }
 
-#action { position: fixed; bottom: 15vh; left: 50%; transform: translateX(-50%); padding: 8px 26px; font-size: 16px; letter-spacing: .08em; max-width: 86vw;
+#action { position: fixed; bottom: var(--action-bottom); left: 50%; transform: translateX(-50%); padding: 8px 26px; font-size: 16px; letter-spacing: .08em; max-width: 86vw;
   border-color: transparent; background: linear-gradient(90deg, transparent, #0a080be0 18%, #0a080be0 82%, transparent); }
 #action:hover, #action:focus-visible { background: linear-gradient(90deg, transparent, #2a1d13e8 18%, #2a1d13e8 82%, transparent); border-color: transparent; }
 /* Leave room for up to four lines of keyboard hints beside the interaction prompt. */
 @media (min-width: 641px) and (max-width: 960px) and (pointer: fine) {
-  #action { bottom: max(15vh, 128px + env(safe-area-inset-bottom, 0px)); }
+  body { --action-bottom: max(15vh, 128px + env(safe-area-inset-bottom, 0px)); }
 }
 #veil { position: fixed; inset: 0; background: #070607; z-index: 45; display: grid; place-items: center; text-align: center; transition: opacity 1.4s; }
 #veil strong { display: block; font-size: clamp(34px, 6vw, 60px); font-weight: 400; letter-spacing: .4em; text-indent: .4em; margin: 6px 0 14px; }
@@ -138,6 +139,26 @@ body:has(#talk[open]) :is(.sh-root, #breath, #action, #tools, #place, #sao-seo-b
 /* This floor's pages inside the shared menu */
 .ac-menu { text-shadow: none; }
 .ac-menu #body-panel p { white-space: pre-line; line-height: 1.85; margin: 8px 6px; }
+.ac-menu .language-row {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 4px; align-items: center;
+  padding: 6px; border-bottom: 1px solid #9fb2c647;
+}
+.ac-menu .language-row[role=group] { grid-template-columns: 32% 1fr 1fr; padding-block: 2px; }
+.ac-menu .language-row button {
+  min-height: 44px; padding: 4px; border: 0; border-radius: 3px; cursor: pointer; touch-action: manipulation;
+  background: #c4d1dc75; color: #35495e; font: inherit; font-size: 14px;
+}
+.ac-menu .language-row button:hover { background: #d3e0ea; }
+.ac-menu .language-row :is([aria-pressed=true], [data-action=confirm-language]) {
+  background: linear-gradient(#ffdd90, #ffbb46); box-shadow: inset 0 -2px #d6921a; color: #402d13; font-weight: 650;
+}
+#window.ac-menu[data-page=language] .panel { height: auto; max-height: 91dvh; }
+.ac-menu[data-page=language] [role=alert] { color: #9c2e1b; }
+/* The language controls and the two settings sections share one scroll area. */
+@media (min-width: 715px) and (max-height: 510px) {
+  #window.ac-menu[data-page=settings] .ac-settings { height: auto; }
+}
+html:lang(en) #window.ac-menu nav button { letter-spacing: normal; }
 .ac-menu .lines { margin: 0; }
 .ac-menu .lines div { display: flex; gap: 14px; padding: 9px 6px; border-bottom: 1px solid #9fb2c647; }
 .ac-menu dt { flex: 0 0 8.4em; font-weight: 650; color: #6d4a14; }
@@ -209,7 +230,7 @@ body:has(#talk[open]) :is(.sh-root, #breath, #action, #tools, #place, #sao-seo-b
   [data-hud=shared] #foe { top: 150px; width: 84vw; }
   [data-hud=shared] #cue { top: 210px; }
   [data-hud=shared] .sh-root .sh-quick { left: calc(16px + var(--sl)); bottom: 34%; }
-  #subtitle { bottom: max(40vh, 15vh + 64px); }
+  #subtitle { bottom: max(40vh, var(--action-bottom) + 64px); }
 }
 @media (max-height: 600px), (max-aspect-ratio: 1.12) {
   #talk { padding: 12px 16px; }

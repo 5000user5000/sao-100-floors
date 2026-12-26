@@ -28,10 +28,11 @@ node --test docs/demos/floor-068/prototype.test.mjs floors/floor-068/*.test.mjs
 PORT=8068 node floors/floor-068/play.mjs bells
 PORT=8068 node floors/floor-068/play.mjs morning --sparse --step
 PORT=8068 node floors/floor-068/release.browser.mjs
+PORT=8068 node floors/floor-068/language.browser.mjs
 PORT=8068 node floors/floor-068/session.browser.mjs --sparse --retry
 ```
 
-`bells` 試走雙鐘。`morning` 預置雙鐘與支線進度，改用 `cut` 或 `relieved` 可驗另外兩個結局。後兩條命令分別驗登入與存檔恢復、首次通關寫入失敗後重試。腳本會讀取遊戲狀態，`--sparse` 略過大部分繪製，`--step` 加速更新。這些結果只用於核對流程。
+`bells` 試走雙鐘。`morning` 預置雙鐘與支線進度，改用 `cut` 或 `relieved` 可驗另外兩個結局。`release` 驗登入與存檔恢復，`language` 用合成進度驗鍵鼠與觸控切換語言、取消及跨分頁存檔衝突，`session` 驗首次通關寫入失敗後重試。前兩個瀏覽器驗證腳本略過場景繪製，`--sparse` 略過大部分繪製，`--step` 加速更新。這些結果只用於核對流程。
 
 ### 畫面抽測
 

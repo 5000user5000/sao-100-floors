@@ -34,7 +34,11 @@ const tabs = {
   profile: [t('角色', 'Status'), 'STATUS'], storage: [t('行囊', 'Pack'), 'ITEMS'], skills: [t('劍技', 'Skills'), 'SKILLS'],
   journal: [t('日誌', 'Journal'), 'JOURNAL'], map: [t('地圖', 'Map'), 'MAP'], settings: [t('設定', 'Settings'), 'SYSTEM'],
 };
-const manual = [t('操作手冊', 'Controls'), 'GUIDE'];
+const subpages = {
+  help: [t('操作手冊', 'Controls'), 'GUIDE'],
+  language: [t('切換語言', 'Change language'), 'LANGUAGE'],
+};
+const nextLanguage = en ? 'zh' : 'en';
 const words = { '畫質': 'Quality', '自動': 'Auto', '精細': 'Detail', '流暢': 'Smooth', '略過登入動畫': 'Skip sign-in', '減少動態效果': 'Reduce motion', '靜音': 'Mute',
   '系統音效': 'Effects', '環境音量': 'Music and wind', '操作手冊': 'Controls', '返回百層觀測塔': 'Back to the tower', '偏好設定': 'Preferences', '觀測模式': 'Observe', '觀測工具': 'Tools', '顯示小地圖': 'Minimap' };
 const local = html => en ? html.replace(/[一-鿿]+/g, word => words[word] ?? word) : html;
@@ -53,8 +57,13 @@ const fingers = [
 ];
 const list = rows => `<dl class="lines">${rows.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl>`;
 
-export function systemMenu({ sheet, prefs, look, changed, act }) {
+export function systemMenu({ sheet, prefs, look, changed, act, beforeReload }) {
   const menu = createMenu(sheet, tabs, '68');
+  if (en) {
+    sheet.querySelector('nav').ariaLabel = 'Main menu';
+    sheet.querySelector('[data-action=back]').ariaLabel = 'Back';
+    sheet.querySelector('[data-action=close]').ariaLabel = 'Close';
+  }
   let page = 'profile', item = 'loaf', layer = null, unmountChart;
   const held = () => { const { player, state, edge, quick } = look(); return { items: pack(state, { loaves: player.loaves, maxLoaves: player.maxLoaves, edge }), quick }; };
   const html = {
@@ -98,31 +107,68 @@ export function systemMenu({ sheet, prefs, look, changed, act }) {
       <button type="button" data-scale="1.5" aria-label="${t('放大', 'Zoom in')}">+</button>
       <button type="button" data-scale="0" aria-label="${t('顯示全圖', 'Fit map')}">⤢</button>
       </div><canvas id="plan" tabindex="0" aria-label="${t('拖曳或用方向鍵移動地圖', 'Drag or use arrow keys to pan the map')}"></canvas></div>`,
-    settings: () => local(settingsPanel(prefs)) + `<div class="ac-settings"><div class="ac-links">
+    settings: () => `<div class="language-row" role="group" aria-labelledby="language-label">
+      <span id="language-label">${t('語言', 'Language')}</span>
+      <button type="button" lang="zh-Hant" data-action="lang-zh" aria-pressed="${!en}">繁體中文</button>
+      <button type="button" lang="en" data-action="lang-en" aria-pressed="${en}">English</button>
+      </div>` + local(settingsPanel(prefs)) + `<div class="ac-settings"><div class="ac-links">
       <button type="button" data-action="fire">${symbol('ambient')}${t('回到火旁', 'Return to the fire')}</button>
       ${document.documentElement.dataset.hud === 'shared' ? `<button type="button" data-action="layout">${symbol('quality')}${t('調整觸控按鍵', 'Arrange buttons')}</button>` : ''}
       <button type="button" data-action="reset">${symbol('journal')}${t('重置進度', 'Reset progress')}</button></div></div>`,
+    language: () => `<p lang="zh-Hant">切換至${en ? '繁體中文' : '英文'}？遊戲會儲存進度並重新載入，角色將回到上次記錄的火盆。</p>
+      <p lang="en">Switch to ${en ? 'Traditional Chinese' : 'English'}? Your progress will be saved and the game will reload at your last fire.</p>
+      <p role="alert" hidden></p>
+      <div class="language-row">
+        <button type="button" data-action="cancel-language">取消 / Cancel</button>
+        <button type="button" data-action="confirm-language">切換 / Switch</button>
+      </div>`,
     help: () => list(document.documentElement.dataset.hud === 'shared' ? fingers : keys)
       + `<p>${t('火旁可以歇腳，敵人也會回來。倒下會回到上一堆火，身上的銘牌留在原地，走回去撿得到。鐘、門與捷徑都留著。', 'Rest at fires; foes return too. If you fall you wake at the last fire. The plates you carried stay where you fell, and you can walk back for them. Bells, doors and shortcuts stay as you left them.')}</p>`,
   };
   function show(id = page) {
     unmountChart?.(); unmountChart = null;
-    const sub = id === 'help'; if (!sub) page = id;
+    const sub = subpages[id]; if (!sub) page = id;
     const { state, pos, yaw, name, area, level, bridgeDown } = look(); if (id === 'map') layer ??= layerOf(area);
-    menu.render({ id, heading: sub ? manual : tabs[id], html: html[id](), nav: !sub, hasBack: sub, info: areas[area] ?? '', animate: !prefs.quiet });
+    menu.render({ id, heading: sub ?? tabs[id], html: html[id](), nav: !sub, hasBack: !!sub, info: areas[area] ?? '', animate: !prefs.quiet });
+    if (id === 'language') sheet.querySelector('[data-action=cancel-language]').focus();
     const who = sheet.querySelector('[data-id]'); if (who) who.textContent = name;
     if (!sheet.open) { const now = sheet.querySelector('nav [aria-pressed=true]'); if (now) now.autofocus = true; sheet.showModal(); }
     if (id === 'map') unmountChart = mountChart(sheet.querySelector('#plan'), { layer, state, level, pos, yaw, quarter: area, bridgeDown });
   }
   function set(name, value) { prefs[name] = value; try { localStorage.setItem(key, JSON.stringify(prefs)); } catch { /* Preference only. */ } changed(name); }
+  function cancelLanguage() {
+    show('settings');
+    sheet.querySelector(`[data-action=lang-${nextLanguage}]`).focus();
+  }
+  async function confirmLanguage(button) {
+    const error = sheet.querySelector('[role=alert]');
+    error.hidden = true;
+    button.disabled = true;
+    button.textContent = t('準備中…', 'Preparing…');
+    // Give textures a moment to finish. A stalled background download must not block switching.
+    await Promise.race([beforeReload?.(), new Promise(resolve => setTimeout(resolve, 750))]);
+    // The player can still cancel or close the menu while textures load.
+    if (!sheet.open || !button.isConnected) return;
+    if (act('language', nextLanguage)) return;
+    button.disabled = false;
+    button.textContent = '切換 / Switch';
+    error.textContent = t('進度儲存失敗，未切換語言。請檢查儲存空間或其他分頁。', 'Progress could not be saved. Language unchanged. Check available storage or other tabs.');
+    error.hidden = false;
+  }
+  sheet.addEventListener('cancel', e => {
+    if (sheet.dataset.page === 'language') { e.preventDefault(); cancelLanguage(); }
+  });
   sheet.addEventListener('click', e => {
-    const action = e.target.closest('button')?.dataset.action; if (!action) return;
+    const button = e.target.closest('button'), action = button?.dataset.action; if (!action) return;
     if (action === 'close') return sheet.close();
+    if (action === 'cancel-language' || (action === 'back' && sheet.dataset.page === 'language')) return cancelLanguage();
+    if (action === 'confirm-language') return confirmLanguage(button);
     if (action === 'back') return show('settings');
     if (action === 'home') return location.assign('../../');
     if (Object.hasOwn(html, action)) { if (action === 'map') layer = null; return show(action); }
     const [kind, name] = action.split('-');
-    if (kind === 'item') { item = name; show('storage'); sheet.querySelector(`[data-action="item-${item}"]`)?.focus(); }
+    if (kind === 'lang') { if (name === nextLanguage) show('language'); }
+    else if (kind === 'item') { item = name; show('storage'); sheet.querySelector(`[data-action="item-${item}"]`)?.focus(); }
     else if (kind === 'layer') { layer = name; show('map'); sheet.querySelector(`[data-action="layer-${layer}"]`)?.focus(); }
     else if (kind === 'quick') { act('quick', name); show('storage'); }
     else if (kind === 'toggle') { set(name, !prefs[name]); syncSettings(sheet, prefs); }
@@ -134,5 +180,8 @@ export function systemMenu({ sheet, prefs, look, changed, act }) {
     if (sheet.open) return; // A new map may already be open when the previous close event arrives.
     unmountChart?.(); unmountChart = null; layer = null;
   });
-  return { show, set, get open() { return sheet.open; }, close: () => sheet.close() };
+  return {
+    show, set, get open() { return sheet.open; }, close: () => sheet.close(),
+    get switchingLanguage() { return sheet.open && sheet.dataset.page === 'language' && !!sheet.querySelector('[data-action=confirm-language]:disabled'); },
+  };
 }

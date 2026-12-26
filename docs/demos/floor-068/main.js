@@ -239,9 +239,18 @@ function reachable() {
 }
 function interact() { if (things.reading && !pick.current) things.close(); else pick.dispatch({ id: 'world.interact', target: pick.getInteractTarget() }); }
 const menu = game.menu = systemMenu({ sheet: document.getElementById('window'), prefs,
+  beforeReload: game.cast.waitForModels,
   look: () => ({ player, state, bridgeDown: mech.bridge.down, area: game.quarter, pos, yaw: hero.body.rotation.y, log, name: playerName, level: zone => seen.level(68, zone), edge: trade.edge, power: trade.power, quick }),
   changed(name) { if (name === 'quality') resize(); if (name === 'quiet') feel.setReducedMotion(prefs.quiet); audio.levels(prefs); },
   act(kind, name) {
+    if (kind === 'language') {
+      if (!save()) return false;
+      // Rebuild all translated data together at the saved fire. Keep the same run and URL options.
+      const url = new URL(location.href);
+      url.searchParams.set('lang', name);
+      location.replace(url.href);
+      return true;
+    }
     if (kind === 'fire') { menu.close(); if (free()) rest(state.fire, { warp: true }); }
     else if (kind === 'layout') { menu.close(); control.fingers?.pad.edit?.(true); }
     else if (kind === 'reset') {
@@ -266,7 +275,9 @@ function page(id) {
   if (game.busy || talk.open || eye.film) return;
   beforeDialog(); menu.show(id);
 }
-control = game.control = createControl({ canvas, signal: events.signal, pick, act, page, interact, storage: dev ? null : localStorage, isPage: () => menu.open, talking: () => talk.open, held: () => !!mech.climb || !!mech.riding, inFight: () => fight.engaged() || !!fight.target,
+let layoutStorage = null;
+try { if (!dev) layoutStorage = localStorage; } catch { /* Use the default touch layout when storage is blocked. */ }
+control = game.control = createControl({ canvas, signal: events.signal, pick, act, page, interact, storage: layoutStorage, isPage: () => menu.open, talking: () => talk.open, held: () => !!mech.climb || !!mech.riding, inFight: () => fight.engaged() || !!fight.target,
   look: (dx, dy) => { if (!talk.open && !menu.open) eye.turn(dx, dy); }, zoom: d => eye.zoom(d), wake: () => audio.start(), skip: () => { if (!eye.film || eye.film.passing) return false; eye.film.done(true); return true; } });
 for (const [id, tab] of [['bag', 'storage'], ['map', 'map'], ['menu', undefined]]) on(document.getElementById(id), 'click', () => page(tab));
 on(document.getElementById('action'), 'click', interact);
@@ -363,7 +374,8 @@ function write(dt, engaged, great, hideWounds) {
   if (!eye.film && !game.busy && game.quarter !== entered) { entered = game.quarter; seen.visit(68, entered); hud.enter(entered, state); if (['watch', 'rest', 'names', 'edge', 'chapel'].includes(entered)) stage.prepare(); }
 }
 function frame(now) {
-  if (document.hidden) return;
+  // Don't spend the short pre-reload window drawing the paused scene behind the dialog.
+  if (document.hidden || menu.switchingLanguage) return;
   const elapsed = clock.step(now);
   meter?.tick(now); tick(elapsed);
 }

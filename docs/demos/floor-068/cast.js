@@ -77,11 +77,17 @@ function twin(source) {
 const swift = new T.Quaternion(), hipsAt = new T.Vector3();
 
 export function createCast({ touch = false } = {}) {
-  const shapes = new Map();
+  const shapes = new Map(), loading = new Set();
+  // Let the current GLBs finish decoding their blob textures before a language reload.
+  async function waitForModels() {
+    while (loading.size) await Promise.allSettled(loading);
+  }
   // One shape per model. `raw` keeps the full point list until every crowd has been cut from it.
   function shape(name) {
     if (!shapes.has(name)) shapes.set(name, (async () => {
-      const s = shelf[name], rig = await loadModelFromUrl(new URL(s.src, library).href, { targetHeight: s.h, role: s.role, frustumCulled: true });
+      const s = shelf[name], model = loadModelFromUrl(new URL(s.src, library).href, { targetHeight: s.h, role: s.role, frustumCulled: true });
+      loading.add(model);
+      const rig = await model.finally(() => loading.delete(model));
       if (!rig) throw Error('model unavailable: ' + s.src);
       const meshes = []; rig.group.traverse(o => { if (o.isMesh) meshes.push(o); });
       const raw = meshes.map(m => { const g = new T.BufferGeometry(); for (const [k, a] of Object.entries(m.geometry.attributes)) g.setAttribute(k, a); g.setIndex(m.geometry.index); return g; });
@@ -190,6 +196,6 @@ export function createCast({ touch = false } = {}) {
       hide(q, gone = true) { q.gone = gone; } };
     return mesh;
   }
-  return { spawn, crowd, still, shape, want: names => names.reduce((wait, n) => wait.then(() => shape(n)).catch(() => {}), Promise.resolve()) };
+  return { spawn, crowd, still, shape, waitForModels, want: names => names.reduce((wait, n) => wait.then(() => shape(n)).catch(() => {}), Promise.resolve()) };
 }
 const axisX = new T.Vector3(1, 0, 0);
