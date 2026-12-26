@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: true
+// ai_assisted: true · human_reviewed: false
 // English copy and lookup helpers for Floor 015 (Tidal Salt-Fjord & Cable Crossings).
 // Proper nouns follow floors/floor-015/README.en.md and each quest file's title_en.
 // Falls back to the original Chinese string whenever an English entry is missing.
@@ -459,6 +459,7 @@ export function trFrozen(zh) {
   if ((m = zh.match(/^\[E\] 調查「(.+)」$/))) return `[E] Inspect ${trFrozen(m[1])}`;
   if ((m = zh.match(/^\[E\] 與「(.+)」交談$/))) return `[E] Talk to ${trFrozen(m[1])}`;
   if ((m = zh.match(/^\[E\] 瀏覽「(.+)」$/))) return `[E] Read ${trFrozen(m[1])}`;
+  if ((m = zh.match(/^\[E\] 攀爬鐵梯登上 (.+)$/))) return `[E] Climb Ladder to ${trFrozen(m[1])}`;
   if ((m = zh.match(/^(.+)（海拔 (-?\d+) m(・安全圈)?）$/))) {
     const placeName = Object.values(OUTER_PLACE_NAMES_EN).includes(m[1]) ? m[1] : trFrozen(m[1]);
     return `${placeName} (Elev. ${m[2]}m${m[3] ? ' · Safe Zone' : ''})`;

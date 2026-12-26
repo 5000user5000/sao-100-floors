@@ -1710,7 +1710,7 @@ export class Floor015WorldEngine {
     NICHES.map((n) => ({ ...n, x: n.x + n.dir * 4.4, topX: n.x })).forEach(n => {
       const baseY = getFloor15Height(n.x, n.z);
       this.interactables.push(
-        { id: `ladder_up_${n.id}`, type: 'ladder_up', niche: n, x: n.x, y: baseY, z: n.z, radius: 4.8, label: `[E] 攀爬鐵梯登上 ${n.name}`, labelEn: `[E] Climb Ladder to ${trFrozen(n.name)}` },
+        { id: `ladder_up_${n.id}`, type: 'ladder_up', niche: n, x: n.x, y: baseY, z: n.z, radius: 4.8, label: `[E] 攀爬鐵梯登上 ${n.name}` },
         { id: `ladder_dn_${n.id}`, type: 'ladder_dn', niche: n, x: n.topX, y: 20.5, z: n.z, radius: 4.5, label: `[E] 沿鐵梯下回白殼鹽灘 / 檢視石龕`, labelEn: '[E] Climb Down to White Crustflat' }
       );
     });
