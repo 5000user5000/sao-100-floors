@@ -141,7 +141,7 @@ test('讀取 Releases：翻頁，略過其他 Release、草稿與沒傳完的檔
     'releases/2/assets': [asset('f_a.zip', '1'), asset('f_a.json', '1')], 'releases/4/assets': [...Array.from({ length: 99 }, (_, i) => asset(`n${i}.txt`, '2')), asset('f_b.zip', '3'), asset('f_c.zip', '4', 'starter')] };
   const zips = await releases(async url => { const [, path, page] = /repos\/[^/]+\/[^/]+\/(.+)\?per_page=100&page=(\d+)/.exec(url); return Response.json(pages[path].slice((page - 1) * 100, page * 100)); }).list();
   assert.deepEqual(zips.map(({ name, index }) => [name, index]), [['f_b.zip', null], ['f_a.zip', 'dl/f_a.json']]);
-  await assert.rejects(releases(async () => new Response('', { status: 403 })).list(), /HTTP 403/);
+  await assert.rejects(releases(async () => new Response('', { status: 403 })).list(), /HTTP 403[^]*GH_TOKEN/);
 });
 
 test('上傳：需要時建立當月的 Release；內容不符就移除並報錯，不會留下索引', async t => {

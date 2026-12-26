@@ -157,7 +157,7 @@ const REPO = process.env.GITHUB_REPOSITORY || 'waterdolphinkiller/sao-100-floors
 export function releases(fetch = globalThis.fetch) {
   const get = async (url, headers) => {
     const response = await fetch(url, { headers });
-    if (!response.ok) throw new Error(`讀不到備份（HTTP ${response.status}）：${url}`);
+    if (!response.ok) throw new Error(`讀不到備份（HTTP ${response.status}）：${url}${[403, 429].includes(response.status) ? '\n可能是 GitHub 的匿名查詢次數用完了（每小時 60 次）。請一小時後再試，或設定環境變數 GH_TOKEN' : ''}`);
     return response;
   };
   const list = async path => {
