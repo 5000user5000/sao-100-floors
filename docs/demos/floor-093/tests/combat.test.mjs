@@ -1,12 +1,18 @@
 // 基本招式、格擋、閃避、Switch、花眠、主根的規則。原本是舊正式 Demo 的測試，2026-12-24 移過來跑現在的規則。
 // 改過前提的地方（規則改了，不是放寬）：隊友由一人變兩人，「沒有隊友」要兩個都不在；她的步調會讓收招長短浮動；
-// 第三條血打空後改接第四階段（見 boss.test.mjs），所以拿掉「斬斷主根就贏」那一條。
+// 第三條血打空後改接第四階段（見 boss.test.mjs），所以拿掉「斬斷主根就贏」那一條；
+// 第二條血起，血打到一定的比例會先停住，等她出完連擊（層主 2026-12-25：四招放兩招到前面的階段）。這裡測的是基本招式，
+// 用的模擬玩家也是連擊加進來之前寫的，不會應付，所以先當作都出完了。連擊本身在 last-arts.test.mjs 測。
 import test from 'node:test';
 import assert from 'node:assert/strict';
 const { CFG, SAFE, newGame, step, press, release, steer, canSwitch, strength, alone, rootAt, dist, raised } =
   await import('../boss/rules/combat.mjs');
 const { seeded, person, PEOPLE, LAZY, play } = await import('./bots.mjs');
 
+const noArts = g => {
+  for (const d of CFG.due) g.arts[d.bar + d.k] = 2;
+  return g;
+};
 const run = (g, sec, each) => {
   for (let i = 0; i < Math.round(sec * 60) && !g.over; i++) {
     each?.(g);
@@ -24,7 +30,7 @@ function tele(
     queue = [],
   } = {},
 ) {
-  const g = newGame(seeded(seed));
+  const g = noArts(newGame(seeded(seed)));
   g.boss.bar = bar;
   for (let i = 0; i < 900 && g.boss.state !== 'move'; i++) step(g, 1 / 60);
   g.boss.next = move;
@@ -72,7 +78,8 @@ test('前兆時間和 boss.md 一致，而且不會因為階段或花眠縮短',
   }
 });
 // 會主動打過來的招。靜心是等人來砍，另外測（arts.test.mjs）
-const HITS = [...new Set(CFG.boss.pick.slice(0, 3).flatMap(Object.keys))].filter(m => m !== 'stance');
+// 連擊（art）不是一次前兆、一次落劍，另外在 last-arts.test.mjs 測
+const HITS = [...new Set(CFG.boss.pick.slice(0, 3).flatMap(Object.keys))].filter(m => m !== 'stance' && !CFG.moves[m].art);
 test('站著不動，每一招都會被打中', () => {
   for (const m of HITS) {
     const g = land(tele(m));
@@ -562,7 +569,7 @@ test('花眠之擁只在第三條血出現，有人倒下時不用', () => {
 test('第三條血：無光之影之後，兩人都醒著就一定出一次花眠之擁', () => {
   let n = 0;
   for (let s = 1; s <= 12; s++) {
-    const g = newGame(seeded(s)),
+    const g = noArts(newGame(seeded(s))),
       bot = person(PEOPLE.normal, seeded(s + 7777)),
       cast = [];
     let last = -1;

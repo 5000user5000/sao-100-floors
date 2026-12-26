@@ -9,6 +9,7 @@ import {
 import { art } from './art-atlas.mjs';
 import { clamp, ease } from '../core/math.mjs';
 import { enliven, timeline } from '../core/motion.mjs';
+import { retire } from '../core/retire.mjs';
 const { sin, cos, PI, min, max, abs, pow } = Math,
   IRON = lin('#2B3039'),
   EDGE = lin('#6F7A88'),
@@ -302,12 +303,7 @@ export function createGolem({ env }) {
   const cracks = new THREE.Mesh(CS.merge(), new THREE.MeshBasicMaterial({ color: '#ff8a4a' }));
   cracks.visible = false;
   shield.add(cracks);
-  for (const m of f.meshes) {
-    m.removeFromParent();
-    m.geometry.dispose();
-    m.material.dispose();
-  }
-  f.head.removeFromParent();
+  [...f.meshes, f.head].forEach(retire);
   f.sword.group.clear();
   f.root.add(bodyM, shield);
   f.root.scale.setScalar(SIZE);

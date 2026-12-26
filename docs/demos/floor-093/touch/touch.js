@@ -59,7 +59,8 @@ const HOLD = {
 // 手勢版要的規則：格擋可以隨時放下、馬上再舉（hold、rearm）；只有往上滑才算彈反，滑了之後落下的那一擊就是（parry）。只改這一頁記憶體裡的數值，規則檔沒動
 // ring()：彈反圈的網格。圈的半徑和「離命中幾秒」是固定的比例（zones/court.mjs），所以讀圈就知道還有幾秒
 // more()：金色圈以外也能彈反的一擊（整合版的殘影），回傳 { id, left 還有幾秒 }，沒有就回傳 null。from() 是現在最快落下的是哪一個（'ring' 或它的 id）
-export function swipeParry(CFG, ring, more = () => null) {
+// turn()：金色圈現在是第幾擊的。十三劍的圈一劍接一劍、中間不消失，要靠它分開，每一劍才會重新要求往上滑
+export function swipeParry(CFG, ring, more = () => null, turn = () => 0) {
   const g = CFG.guard,
     own = Object.values(CFG.moves ?? {}).filter(m => m.parry !== undefined),
     arm = on => {
@@ -85,6 +86,7 @@ export function swipeParry(CFG, ring, more = () => null) {
   };
   return {
     arm,
+    turn,
     from: () => from,
     wait(press) {
       const P = CFG.player,
@@ -124,7 +126,8 @@ const KEYS = [
 ];
 
 // 提到鍵盤的說明改成觸控的說法。語言檔是同一個模組實例，Demo 載入時就會用到
-export async function words(demo, more = {}) {
+// more、moreEn：使用的頁面自己的說法，中文、英文各一份
+export async function words(demo, more = {}, moreEn = {}) {
   const z = Object.values(await import(demo + 'i18n/zh-Hant.mjs'))[0],
     e = Object.values(await import(demo + 'i18n/en.mjs'))[0];
   Object.assign(
@@ -139,13 +142,18 @@ export async function words(demo, more = {}) {
     },
     more,
   );
-  Object.assign(e, {
-    'title.start': 'Start', 'help.moveKeys': 'Hold and drag (left half in landscape), push far to run',
-    'help.dodgeKeys': 'Flick in a direction (right half in landscape)',
-    'help.attackKeys': 'Tap the screen in portrait, Attack button in landscape', 'help.guardKeys': 'Guard button, can be held',
-    'help.switchKeys': 'Switch button when lit', 'help.otherKeys': '☰ menu; ⇄ swaps hands in portrait', 'result.again': 'Again',
-    'menu.resume': 'Resume',
-  });
+  Object.assign(
+    e,
+    {
+      'title.start': 'Start', 'help.moveKeys': 'Hold and drag (left half in landscape), push far to run',
+      'help.dodgeKeys': 'Flick in a direction (right half in landscape)',
+      'help.attackKeys': 'Tap the screen in portrait, Attack button in landscape', 'help.guardKeys': 'Guard button, can be held',
+      'help.switchKeys': 'Switch button when lit', 'help.otherKeys': '☰ menu; ⇄ swaps hands in portrait', 'result.again': 'Again',
+      'menu.resume': 'Resume',
+      'help.note': e['help.note'].replace('press Q', 'press Switch'),
+    },
+    moreEn,
+  );
 }
 
 // ally：有沒有隊友，沒有就不放 Switch。給函式時每格問一次（整合版換地圖時會變）
@@ -394,9 +402,10 @@ export function mountTouch({
   let armed = false,
     seen = false,
     whose = 'ring',
+    count = 0,
     gone = -9e9,
     lastUp = -9e9,
-    ups = 0; // whose：現在這個圈是誰的；why：為什麼舉著劍（grip 手指停住、swipe 往上滑過）；armed：滑對時間了，等這一擊落下；gone：圈消失（這一擊落下）的時間
+    ups = 0; // whose：現在這個圈是誰的；count：是第幾擊的；why：為什麼舉著劍（grip 手指停住、swipe 往上滑過）；armed：滑對時間了，等這一擊落下；gone：圈消失（這一擊落下）的時間
   const guard = (k, on) => {
     const had = why.size;
     if (on) why.add(k);
@@ -592,7 +601,8 @@ export function mountTouch({
       see = left !== null,
       fight = parry.fight();
     const from = see ? (parry.from?.() ?? 'ring') : whose,
-      next = seen && see && from !== whose;
+      turn = parry.turn?.() ?? 0,
+      next = seen && see && (from !== whose || (from === 'ring' && turn !== count));
     if (seen && (!see || next)) {
       gone = t;
       book.push(cur);
@@ -603,11 +613,12 @@ export function mountTouch({
       else if (armed) lower();
     }
     seen = see;
+    count = turn;
     whose = from; // 新的圈要重新滑，上一次的不能沿用；下一擊緊接著來時，劍先不放下
     if (!see && t - gone > 150) disarm();
     if ((!see || !cur.up.length) && t - max(gone, lastUp) > HOLD.after) guard('swipe', false);
-    // 走近敵人時，正在轉鏡頭的手指改成打鬥用
-    if (fight && eye) {
+    // 走近敵人時，正在轉鏡頭的手指改成打鬥用。open()：對手不鎖定鏡頭，手指要留著轉鏡頭
+    if (fight && eye && !parry.open?.()) {
       const f = fingers.get(eye.id);
       eye = null;
       if (f) plant(f);
@@ -686,8 +697,12 @@ export function mountTouch({
   });
   area.addEventListener('pointermove', e => {
     if (eye?.id === e.pointerId) {
-      eye.to = e.clientX;
-      if (parry) track(fingers.get(e.pointerId), e);
+      // 旁邊有不鎖定鏡頭的對手：停住是格擋、看得到亮圈時往上滑是彈反，其餘照樣轉鏡頭
+      const f = parry && fingers.get(e.pointerId);
+      let done = false;
+      if (f && parry.fight() && (f.grip || parry.left() !== null)) done = slide(e);
+      else if (parry) track(f, e);
+      if (!done) eye.to = e.clientX;
     } else if (!parry || !slide(e)) flick(e, FLICK);
   });
   area.addEventListener('pointerup', e => {

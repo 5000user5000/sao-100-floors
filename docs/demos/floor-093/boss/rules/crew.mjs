@@ -15,9 +15,9 @@ export const held = a => a.state === 'sleep' || a.state === 'bound',
 export const statsOf = a => (a.who === 'ally2' ? CFG.mate : CFG.ally);
 export const tanker = g => crew(g).find(a => a.tank && awake(a)) || null; // 正替玩家擋著的人
 export const partner = g => crew(g).find(a => awake(a) && dist(g.player, a) <= CFG.switch.range) || null; // 現在喊 Switch 會是誰接手
-// 玩家倒下或被纏住：由醒著的隊友頂上
+// 玩家倒下或被纏住：由醒著的隊友頂上。已經有人在擋就由他繼續，不會兩個人同時擋著
 export function cover(g) {
-  const a = crew(g).find(awake);
+  const a = tanker(g) || crew(g).find(awake);
   if (a) {
     a.tank = true;
     a.tankT = 99;

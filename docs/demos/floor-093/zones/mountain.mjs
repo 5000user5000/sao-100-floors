@@ -10,6 +10,9 @@ import { keeps } from '../core/oath.mjs';
 import { createBeasts } from '../models/beasts.mjs';
 import { createGolem as buildGolem } from '../models/golem.mjs';
 import { near } from '../audio/stage-music.mjs';
+import { landings } from '../scene/floor-plan.mjs';
+import { withStones } from '../scene/waystone.mjs';
+import { createShatter } from '../core/shatter.mjs';
 import { PI, max, min, round, hypot, atan2, sin, cos, smooth } from '../core/math.mjs';
 let song = 'hill';
 const top = p => trail.near(p.x, p.z).s,
@@ -35,6 +38,8 @@ const VIEWS = {
   ore: sees(-365.5, 48.2, -216, -359, 46.4, -228, -364, -218),
 };
 
+const SPAWNS = { ...SPOTS, ...landings('mountain') },
+  hunting = e => awake(e) && e.state !== 'return';
 export const createZone = ctx => {
   const w = ctx.world;
   w.mountain ??= { gone: new Set(), golem: null, ore: false };
@@ -51,13 +56,13 @@ export const createZone = ctx => {
         ? { id: 'golem', mix: { cello: g.time - (X.foe.hurtAt ?? -9) > 5 ? 1 : 0 } }
         : { id: 'hill', mix: { violin: deep ? 0 : fight ? 0.3 : 1, strings: deep ? 0 : 1, drip: deep ? 1 : 0 } };
     },
-    build: ({ env, ctx }) => buildMountain({ env, dawn: ctx.world.cleared }),
-    spawns: SPOTS, exits: [{ id: 'castle', test: p => p.x > -205.4 && p.z > 310, to: 'castle', spawn: 'west' }],
+    build: ({ env, ctx }) => withStones(buildMountain({ env, dawn: ctx.world.cleared }), 'mountain', ctx.world.lit),
+    spawns: SPAWNS, exits: [{ id: 'castle', test: p => p.x > -205.4 && p.z > 310, to: 'castle', spawn: 'west' }],
     fresh(g) {
-      const s = SPOTS[ctx.spawn] ?? SPOTS.south;
+      const s = SPAWNS[ctx.spawn] ?? SPAWNS.south;
       g.foes = [];
       g.shades = [];
-      g.home = { x: s.x, z: s.z, f: PI - s.yaw };
+      g.home = { x: s.x, z: s.z, f: PI + s.yaw };
       g.wild = createWild(BEASTS, { keep: e => trail.limit(e, 0.8), gone: w.mountain.gone });
       g.wild.extra = createGolem(w.mountain);
     },
@@ -65,7 +70,7 @@ export const createZone = ctx => {
       const s = top(p);
       return t(PLACES.find(q => s < q[0])[1]);
     },
-    goal: p => `${max(0, round(trail.length - top(p)))} m`,
+    goal: p => ['w.oreRoom', trail.length - top(p)],
     // 「朝北」鍵在這張地圖改成朝著路的方向
     ahead: p => {
       const c = trail.at(min(trail.length, top(p) + 5)),
@@ -86,7 +91,8 @@ function actors({ zone, env, scene, ctx, stage }) {
     glint = '',
     views = null,
     close = false;
-  const golemV = buildGolem({ env });
+  const golemV = buildGolem({ env }),
+    shatter = createShatter(scene);
   scene.add(golemV.root);
   const all = { ...MOVES, ...G_MOVES },
     marks = Object.fromEntries(
@@ -235,9 +241,10 @@ function actors({ zone, env, scene, ctx, stage }) {
       num('-' + e.dmg, e.x, y + 2, e.z, '#ff9d8c', true);
       say(t('w.hitBy', { move: tr(e.move) }), tr(e.tip), 2.8, true);
     },
-    down: () => {
+    down: e => {
       sfx('hurt');
       sfx('scatter');
+      shatter.burst(e.x, H(e.x, e.z), e.z);
       say(t('w.down'), t('w.downSub'), 3.2);
     },
     // 黑鋼騎士人偶
@@ -325,6 +332,14 @@ function actors({ zone, env, scene, ctx, stage }) {
       close = false;
     },
     event: e => ON[e.type]?.(e),
+    // 盯上你的野獸；人偶守著坑口，還沒動手時畫成空心
+    marks: g => [
+      ...g.wild.beasts.filter(hunting).map(e => ({ x: e.x, z: e.z, kind: 'foe' })),
+      ...(g.wild.extra.open()
+        ? []
+        : [{ x: g.wild.extra.foe.x, z: g.wild.extra.foe.z, kind: g.wild.extra.foe.provoked ? 'foe' : 'still' }]),
+    ],
+    hot: g => g.wild.beasts.some(hunting) || !!g.wild.extra.close(g),
     label: foe =>
       foe.golem
         ? { name: t('w.golem') + (foe.crack > 0 ? t('w.isCracked') : foe.hot > 0 ? t('w.isHot') : ''), hp: foe.hp / foe.max }
@@ -343,6 +358,7 @@ function actors({ zone, env, scene, ctx, stage }) {
       if (G !== g) this.begin(g);
       const p = g.player;
       views.update(dt, clock, p);
+      shatter.update(dt, flash.calm);
       const X = g.wild.extra,
         e = X.foe,
         on = hypot(p.x - e.x, p.z - e.z) < 95;

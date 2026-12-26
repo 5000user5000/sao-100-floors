@@ -6,7 +6,7 @@ import { lookOf } from './fx/thirteen-fx.mjs';
 
 export function createEvents({
   path, game, xiii, sfx, S, flash, strikes, t, say, ctx, hud, me, cap, reform, sound, music, duel, ghosts, ring, items, fire,
-  shards,
+  shards, queue, barrage,
 }) {
   // 地上的軌跡依序亮起
   const order = list => {
@@ -27,6 +27,7 @@ export function createEvents({
     sfx('gust', { gain: 0.9, rate: 0.7 });
     S.quake = flash.calm ? 0 : 1.2;
     S.kick = 1.4;
+    S.chime = 0;
   };
   // 單挑開場：劍插進石板，裂紋一路竄到兩名隊友腳下
   function grip(g) {
@@ -46,8 +47,49 @@ export function createEvents({
       strikes.dust({ x: a.x, z: a.z, size: 2.2, delay: 0.2 });
     }
   }
+  // 連擊的特效在 fx/last-arts-fx.mjs，這裡只補聲音與文字
+  const play = Object.fromEntries(Object.entries(barrage.ON).map(([k, f]) => [k, e => f(e, game())]));
   const ON = {
     ...oathEvents({ t, say, sfx, world: ctx.world }),
+    ...play,
+    // 起手就把音樂壓下去，打完再回來：安靜的時候，每一劍才聽得清楚
+    art: e => {
+      play.art(e);
+      // 還掛著的說明先收起來，不擋她的臉
+      document.querySelector('#msg')?.classList.add('off');
+      sfx('dim', { gain: 0.8 });
+      sound.intensity(e.k === 'demise' ? 0.12 : 0.3, 350);
+    },
+    artEnd: e => {
+      play.artEnd(e);
+      sound.intensity(1, 1400);
+    },
+    scratch: e => {
+      hud.num(
+        (e.r === 'hit' ? '-' : '') + Math.max(1, Math.round(e.dmg)),
+        e.x,
+        2 + (game().player.air ?? 0),
+        e.z,
+        e.r === 'hit' ? '#ee9484' : '#9fc6ea',
+      );
+      if (e.r === 'hit') {
+        hud.hurt();
+        me.jolt?.(1.6, 1, 0.8);
+        sfx('hurt', { gain: 0.5, rate: 1.15 });
+      } else {
+        me.jolt?.(1.4, 0.4, 0.5);
+        sfx('guard', { gain: 0.4, rate: 1.2 });
+      }
+    },
+    // 反英雄：第一次說明，之後只有聲音與介面上的格子
+    heroUp: e => {
+      sfx('dim', { gain: 0.35 + e.n * 0.06, rate: 0.8 + e.n * 0.07 });
+      cap.jolt?.(-0.6, 0.2, 0);
+      if (S.solo) return;
+      S.solo = true;
+      say(t('hero.first'), t('hero.firstSub'), 3.6, true);
+    },
+    heroOff: () => sfx('unbind', { gain: 0.45, rate: 1.2 }),
     counter: e => {
       sfx('parry', { rate: 0.8 });
       sfx('guard', { gain: 0.6 });
@@ -98,6 +140,8 @@ export function createEvents({
     },
     go: () => {
       sound.stop();
+      // 靜止時壓到四成，第一劍開始就要回來，不然〈歸誓〉整段都聽不清楚。留兩成給劍的提示音
+      sound.intensity(0.8, 0);
       S.vow = true;
     },
     // 每一劍都有劍壓、地上的痕與震動；每組的第四劍再加一層低音、衝擊圈和極短的慢動作
@@ -140,7 +184,9 @@ export function createEvents({
       S.slow = flash.calm ? 0 : 0.5;
       music?.hush(false);
       hud.num(t('b4.caughtNum'), e.x, 2.1, e.z, '#f0cf9a', true);
-      say(t('b4.caught'), t('b4.caughtSub'), 3.4);
+      // 先看花開（fx/last-drop.mjs），花開滿了再說
+      queue.hold = 2.6;
+      queue.later = [t('b4.caught'), t('b4.caughtSub'), 2.8];
     },
     unanswered: e => {
       last13();
@@ -151,6 +197,11 @@ export function createEvents({
     duel: () => {
       path.material.uniforms.uWin.value = -1;
       say(t('b4.duel'), t('b4.duelSub'), 2.8);
+      // 撐過十三劍，喘一口氣：回了多少血要看得到（rules/finale.mjs）
+      const p = game().player;
+      if (p.state === 'down' || p.hp <= 0) return;
+      sfx('wake', { gain: 0.6 });
+      hud.num('+' + Math.round(FINALE.breath * 100), p.x, 2.2, p.z, '#8ff2b0', true);
     },
     wild: () => sfx('roots', { gain: 0.5 }),
     erupt: () => sfx('burst', { gain: 0.5 }),

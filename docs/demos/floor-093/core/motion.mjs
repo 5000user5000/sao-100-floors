@@ -3,7 +3,7 @@
 //   走跑：步頻與步幅跟著速度；橫移時髖部轉向移動方向，上半身仍面向對手。
 //   過渡：起步、停下都有加減速。髖先動，軀幹跟上，手再跟上，劍尖最後。
 //   時間軸動作（姿勢帶 exact）：照時間軸走，只在切換的瞬間把差距慢慢收掉。
-// 姿勢可以多帶幾個記號：act 是動作中（腳照姿勢站，不跑步）、exact 是時間軸、stride 是動作中也照常邁步、air 是離地（0～1）、plant 是這幾格不准換腳、skid 是兩腳貼地滑（被撞退）、stab 是刻意把劍插進地裡幾公尺（平常劍尖碰到地就停住）。
+// 姿勢可以多帶幾個記號：act 是動作中（腳照姿勢站，不跑步）、exact 是時間軸、stride 是動作中也照常邁步、air 是離地（0～1）、plant 是這幾格不准換腳、skid 是兩腳貼地滑（被撞退）、stab 是刻意把劍插進地裡幾公尺（平常劍尖碰到地就停住）、flip 是反握（0 正握、1 反握，見 joints.mjs）。
 import * as THREE from 'three';
 import { createJoints } from './joints.mjs';
 import { sin, cos, PI, min, max, abs, hypot, exp, atan2, sqrt, pow, clamp, mix, smooth, ease, wrap } from './math.mjs';
@@ -32,6 +32,7 @@ const KEYS = [
     'open',
     'wrap',
     'raise',
+    'flip',
   ],
   FEET = ['lfx', 'lfz', 'lfy', 'lfa', 'rfx', 'rfz', 'rfy', 'rfa'];
 // 誰先動：大於 1 較快到位，小於 1 較慢
@@ -63,7 +64,8 @@ const DIP = 0.06,
   REACH = 0.5; // 腳離髖部的水平距離超過這個，就得換腳
 
 const WRIST = 1.95, // 手腕最多折到約 112 度，再多就像斷掉
-  CLEAR = 0.035; // 劍尖離地至少這麼高：外面那層光比劍身粗一點
+  CLEAR = 0.035, // 劍尖離地至少這麼高：外面那層光比劍身粗一點
+  HIP = 0.95; // 腰多高
 const Q = Array.from({ length: 4 }, () => new THREE.Quaternion()),
   A = new THREE.Vector3(),
   D = new THREE.Vector3(),
@@ -86,16 +88,21 @@ export function enliven(f, { role = 'player' } = {}) {
     R = foot(-1),
     pair = [L, R],
     joints = createJoints(f);
-  // 臨界阻尼彈簧的精確解：再大的格距也不會爆掉
+  // 臨界阻尼彈簧的精確解：再大的格距也不會爆掉。回傳新的位置，新的速度放在 quick。
+  // 不寫成回傳 [位置, 速度]：每格每個關節都配置一個小陣列，積起來瀏覽器要常常停下來清（2026-12-25）
+  let quick = 0;
   const spring = (x, v, to, w, dt) => {
     const e = exp(-w * dt),
       d = x - to,
       j = v + w * d;
-    return [to + (d + j * dt) * e, (v - w * j * dt) * e];
+    quick = (v - w * j * dt) * e;
+    return to + (d + j * dt) * e;
   };
 
   f.pose = (to, rate = 12, dt = 1 / 60) => {
     M.to = to;
+    // 大多數姿勢沒有寫 flip：就是正握
+    to.flip ??= 0;
     if (M.first) {
       for (const k of KEYS) {
         cur[k] = to[k];
@@ -112,14 +119,18 @@ export function enliven(f, { role = 'player' } = {}) {
       }
       M.at = to.at; // 換到新的時間軸，或同一條從頭再來（連續挨打）：記下差距，慢慢收掉
       for (const k of KEYS) {
-        [off[k], offV[k]] = spring(off[k], offV[k], 0, (to.blend || 24) * (LEAD[k] || 1), dt);
+        off[k] = spring(off[k], offV[k], 0, (to.blend || 24) * (LEAD[k] || 1), dt);
+        offV[k] = quick;
         const x = to[k] + off[k];
         vel[k] = (x - cur[k]) / max(dt, 0.001);
         cur[k] = x;
       }
     } else {
       M.exact = false;
-      for (const k of KEYS) [cur[k], vel[k]] = spring(cur[k], clamp(vel[k], -14, 14), to[k], rate * 2.05 * (LEAD[k] || 1), dt);
+      for (const k of KEYS) {
+        cur[k] = spring(cur[k], clamp(vel[k], -14, 14), to[k], rate * 2.05 * (LEAD[k] || 1), dt);
+        vel[k] = quick;
+      }
     }
     for (const k of KEYS) now[k] = cur[k];
     for (const k of FEET) now[k] = to[k];
@@ -138,12 +149,21 @@ export function enliven(f, { role = 'player' } = {}) {
   };
 
   // 空甲比人高大（root.scale）：腳步在縮回原寸的座標裡算，步幅才會跟著身材放大。其他人的 scale 是 1，沒有差別
+  // world、local 的結果每次都寫進同一個陣列：馬上拆開來用，不要留著
   const spot = k => root.position[k] / root.scale.x,
-    world = (x, z, yaw) => [spot('x') + x * cos(yaw) + z * sin(yaw), spot('z') - x * sin(yaw) + z * cos(yaw)];
+    abroad = [0, 0],
+    home = [0, 0],
+    world = (x, z, yaw) => {
+      abroad[0] = spot('x') + x * cos(yaw) + z * sin(yaw);
+      abroad[1] = spot('z') - x * sin(yaw) + z * cos(yaw);
+      return abroad;
+    };
   const local = (q, yaw) => {
     const x = q.x - spot('x'),
       z = q.z - spot('z');
-    return [x * cos(yaw) - z * sin(yaw), x * sin(yaw) + z * cos(yaw)];
+    home[0] = x * cos(yaw) - z * sin(yaw);
+    home[1] = x * sin(yaw) + z * cos(yaw);
+    return home;
   };
   const lift = q => {
     q.on = false;
@@ -485,7 +505,10 @@ export function enliven(f, { role = 'player' } = {}) {
       P.ly += sin(t * 1.4 + 0.2) * 0.006 * q;
     }
     // 震動：受擊與格擋。往後仰、手跟著盪
-    for (let i = 0; i < 3; i++) [M.jolt[i], M.joltV[i]] = spring(M.jolt[i], M.joltV[i], 0, 17, dt);
+    for (let i = 0; i < 3; i++) {
+      M.jolt[i] = spring(M.jolt[i], M.joltV[i], 0, 17, dt);
+      M.joltV[i] = quick;
+    }
     const [jb, jd, js] = M.jolt;
     P.lean -= jb;
     P.nod -= jb * 0.5;
@@ -527,7 +550,9 @@ export function enliven(f, { role = 'player' } = {}) {
     hand.updateWorldMatrix(true, false);
     A.setFromMatrixPosition(hand.matrixWorld);
     Q[1].setFromRotationMatrix(hand.matrixWorld);
-    D.set(0, 0, 1).applyQuaternion(Q[1]);
+    // 反握時劍從另一側伸出來
+    const turn = (now.flip || 0) * PI;
+    D.set(0, -sin(turn), cos(turn)).applyQuaternion(Q[1]);
     // 主角與隊友的模型比動作骨架矮一點：用上一格模型的手低了多少，算出真正的手高
     const shown = f.hero?.bones.HandR,
       low = shown && M.handY !== undefined ? clamp(shown.matrixWorld.elements[13] - M.handY, -0.3, 0.1) : 0;
@@ -544,7 +569,21 @@ export function enliven(f, { role = 'player' } = {}) {
     hand.quaternion.copy(Q[0].setFromRotationMatrix(hand.parent.matrixWorld).invert().multiply(Q[2]));
   }
 
+  // 整個人以腰為軸往前翻（終末的俯衝）。腳步與手腕都照站直的算，算完才翻
+  const tip = a => {
+    M.tipped = !!a;
+    if (!a) return;
+    root.rotation.order = 'YXZ';
+    root.rotation.x = a;
+    const y = root.rotation.y;
+    root.position.x -= HIP * sin(a) * sin(y);
+    root.position.z -= HIP * sin(a) * cos(y);
+    root.position.y += HIP * (1 - cos(a));
+    root.updateMatrixWorld(true);
+  };
+
   f.update = (dt, o) => {
+    if (M.tipped) root.rotation.x = 0;
     if (f.lift) root.position.y = f.lift();
     // 出劍時往前送的一步（boss/lunge.mjs）。各地圖每一格都會把人擺回規則裡的位置，所以這裡只要加上去
     if (f.lunge) {
@@ -570,12 +609,16 @@ export function enliven(f, { role = 'player' } = {}) {
       rear = min(now.lfz, now.rfz),
       lz = clamp(M.lz || 0, -8, 8),
       lx = clamp(M.lx || 0, -8, 8);
-    [M.sk, M.skV] = spring(M.sk, M.skV, clamp(lz * 0.075, -0.6, 0.6) + sin(S.t * 0.9) * 0.02, 11, dt);
-    [M.sz, M.szV] = spring(M.sz, M.szV, clamp(-lx * 0.05, -0.4, 0.4), 10, dt);
-    [M.hair, M.hairV] = spring(M.hair, M.hairV, clamp(lz * 0.06, -0.5, 0.5) + now.lean * 0.5 + sin(S.t * 1.1) * 0.03, 9, dt);
+    M.sk = spring(M.sk, M.skV, clamp(lz * 0.075, -0.6, 0.6) + sin(S.t * 0.9) * 0.02, 11, dt);
+    M.skV = quick;
+    M.sz = spring(M.sz, M.szV, clamp(-lx * 0.05, -0.4, 0.4), 10, dt);
+    M.szV = quick;
+    M.hair = spring(M.hair, M.hairV, clamp(lz * 0.06, -0.5, 0.5) + now.lean * 0.5 + sin(S.t * 1.1) * 0.03, 9, dt);
+    M.hairV = quick;
     bones.SkirtF?.rotation.set(min(0.2, M.sk * 0.5) - max(0, fwd - 0.1) * 0.85 - now.lean * 0.1, 0, M.sz * 0.6);
     bones.SkirtB?.rotation.set(max(-0.1, M.sk) + max(0, -rear - 0.12) * 0.75 - now.lean * 0.1, 0, M.sz);
     bones.HairTip?.rotation.set(M.hair - now.nod * 0.4, 0, M.sz * 0.5);
+    tip(M.to.dive || 0);
   };
   f.motion = M;
   return f;
@@ -635,17 +678,20 @@ function aim(list, h) {
     // 前後都轉得快，而且是同一個方向：這是揮到一半，不是起手或收勢
     if (k > SNAP.turn) snap[i] = SNAP.gain * smooth((min(w[i - 1], w[i]) - SNAP.from) / (SNAP.full - SNAP.from));
   }
+  // 每一段中間的兩個控制點，整條時間軸都不變
+  const inner = h.map((x, i) => [
+    along(
+      P[i],
+      V[i].map(v => (v * x) / 3),
+    ),
+    along(
+      P[i + 1],
+      V[i + 1].map(v => (-v * x) / 3),
+    ),
+  ]);
   const at = (i, s) => {
-    const x = h[i] / 3,
-      a = P[i],
-      b = along(
-        P[i],
-        V[i].map(v => v * x),
-      ),
-      c = along(
-        P[i + 1],
-        V[i + 1].map(v => -v * x),
-      ),
+    const a = P[i],
+      [b, c] = inner[i],
       m = slerp(b, c, s);
     return slerp(slerp(slerp(a, b, s), m, s), slerp(m, slerp(c, P[i + 1], s), s), s);
   };
@@ -681,23 +727,30 @@ export function timeline(list, KEY, hold = 0) {
       else beat.push([T[i + 1], T[i + 1]]);
     });
   const pause = t => {
-    const i = beat.findIndex(b => b[0] > t);
-    if (i < 1) return t;
-    const [[a, x], [b, y]] = [beat[i - 1], beat[i]];
-    return x + ((y - x) * (t - a)) / (b - a);
+    let i = 0;
+    while (i < beat.length && beat[i][0] <= t) i++;
+    if (!i || i === beat.length) return t;
+    const p = beat[i - 1],
+      q = beat[i];
+    return p[1] + ((q[1] - p[1]) * (t - p[0])) / (q[0] - p[0]);
   };
-  // 第幾段、走到幾成
+  // 回傳第幾段；那一段走到幾成放在 part
+  let part = 0;
   const where = t => {
-    if (t <= T[0]) return [0, 0];
-    if (t >= T[n - 1]) return [n - 2, 1];
+    part = 0;
+    if (t <= T[0]) return 0;
+    part = 1;
+    if (t >= T[n - 1]) return n - 2;
     let i = 0;
     while (t > T[i + 1]) i++;
     const u = (t - T[i]) / h[i];
-    return [i, u + snap[i] * u * (1 - u) * (1 - u) - snap[i + 1] * u * u * (1 - u)];
+    part = u + snap[i] * u * (1 - u) * (1 - u) - snap[i + 1] * u * u * (1 - u);
+    return i;
   };
   const at = (k, t) => {
     const { y, m } = track[k],
-      [i, s] = where(LAG[k] ? t : pause(t)),
+      i = where(LAG[k] ? t : pause(t)),
+      s = part,
       a = s * s * (3 - 2 * s),
       b = s * (1 - s) * (1 - s),
       c = -s * s * (1 - s);
@@ -706,7 +759,10 @@ export function timeline(list, KEY, hold = 0) {
   return (t, lag = 1) => {
     const o = { exact: KEY || true, act: 1, at: t };
     for (const k of names) o[k] = at(k, t + (LAG[k] || 0) * lag);
-    if (blade) [o.dx, o.dy, o.dz] = blade.at(...where(pause(t)));
+    if (blade) {
+      const i = where(pause(t));
+      [o.dx, o.dy, o.dz] = blade.at(i, part);
+    }
     return o;
   };
 }

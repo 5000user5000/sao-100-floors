@@ -30,7 +30,8 @@ export function createRig({ camera, S, steady }) {
       // 她跳到空中：再退一點，看得到她
       const up = S.up ?? 0,
         air = b.air || 0,
-        want = max(8 - r, 4.9) + WIDE.far * S.wide + 3 * up;
+        // 離玩家多遠（層主 2026-12-25：鏡頭太靠近，視野偏小。原本是 8 與 4.9）
+        want = max(9.8 - r, 6.4) + WIDE.far * S.wide + 3 * up;
       far = far ? far + (want - far) * ease(6, dt) : want;
       const reach = r + far * (1 - 0.3 * (S.zoomed ?? 0));
       // 近身時繞到側後方（S.side，見 lens.mjs）：以她為圓心轉過去，玩家的背影才不會把她整個擋住
@@ -38,7 +39,7 @@ export function createRig({ camera, S, steady }) {
         cx = at.x + sin(h) * reach,
         cz = at.z + cos(h) * reach,
         a = atan2(cx - p.x, cz - p.z),
-        tallest = 3.65 + max(0, r - 3.1) * 0.1 + WIDE.high * S.wide,
+        tallest = 4.35 + max(0, r - 3.1) * 0.1 + WIDE.high * S.wide,
         k = back(p, a, hypot(cx - p.x, cz - p.z), tallest, r),
         x = p.x + sin(a) * k.d,
         z = p.z + cos(a) * k.d;

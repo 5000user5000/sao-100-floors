@@ -138,6 +138,7 @@ export function stepShades(g, dt, { answer, land, say, glide }) {
       case 'hide':
         if (
           p.state !== 'down' &&
+          !p.spared &&
           d < S.near &&
           !(keeps(g, 'crowd') && g.shades.some(alive)) &&
           !(g.cur !== null && !['yield', 'kneel'].includes(g.foes[g.cur].state))

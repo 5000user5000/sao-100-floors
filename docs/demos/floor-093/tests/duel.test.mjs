@@ -33,6 +33,24 @@ const dodge = (i, k, at = 0.2) => {
 test('每招前兆至少 0.8 秒', () => {
   for (const f of MOVES) assert.ok(f.tele >= 0.8, f.move);
 });
+// 規格寫「第二招的前兆縮到 0.9 秒，位移招不縮」。原本衝刺的招（第 4 具的疊雪）也被縮短了（維護者 2026-12-25 審查）
+test('連出兩招：第二招縮到 0.9 秒，踏步與衝刺的招不縮', () => {
+  for (let i = 0; i < 6; i++)
+    for (const [, second] of KIT[i].chains) {
+      const { g, e } = face(i),
+        m = MOVES[second],
+        id = e.teleId;
+      // 這一招打完，接著出第二招。人站著挨打，血一直補滿，它才不會停手
+      e.queue = [second];
+      for (let k = 0; k < 600 && !(e.state === 'tele' && e.teleId !== id); k++) {
+        g.player.hp = g.player.max;
+        step(g, 1 / 60);
+      }
+      assert.ok(e.m === second && e.link, `第 ${i + 1} 具沒有連出第二招`);
+      const want = m.shift || m.dash ? m.tele : Math.min(m.tele, 0.9);
+      assert.ok(Math.abs(e.dur - want) < 1e-9, `第 ${i + 1} 具的「${m.move}」${e.dur} 秒，應該是 ${want}`);
+    }
+});
 test('站著不動六招都會被打中', () => {
   for (let i = 0; i < 6; i++) assert.equal(land(face(i), 0), 'hit', FOES[i].move);
 });
@@ -129,17 +147,71 @@ test('沒打贏過不去；打贏後它讓路跪下', () => {
   for (let k = 0; k < 200; k++) step(g, 1 / 60);
   assert.ok(p.z < e.d.z - 5);
 });
-test('倒下後回城門，打贏的不重來，沒打贏的回滿血', () => {
+// 規則改了：層主 2026-12-24 決定空甲與花影不取人性命（monsters.md 第 4、5 節）。
+// 原本測的是「倒下、碎裂、從城門重來」，現在 HP 進了危險值它就停手，玩家留在原地
+test('不取人性命：HP 進了危險值就停手，走回原位補好傷，玩家留在原地', () => {
   const { g, e, p } = face(1);
   e.hp = 100;
   p.hp = 1;
-  for (let k = 0; k < 900 && !(p.state === 'free' && p.z > 110); k++) step(g, 1 / 60);
-  assert.equal(p.z, RULE.spawn);
-  assert.equal(p.hp, p.max);
-  assert.equal(g.foes[0].state, 'kneel');
-  for (let k = 0; k < 400; k++) step(g, 1 / 60);
+  const seen = new Set();
+  let low = 99;
+  for (let k = 0; k < 900 && !g.stats.falls; k++) {
+    step(g, 1 / 60);
+    low = Math.min(low, p.hp);
+  }
+  assert.equal(g.stats.falls, 1);
+  assert.equal(e.state, 'spare');
+  assert.ok(g.events.some(v => v.type === 'spare' && v.i === 1 && !v.ghosts));
+  const z = p.z;
+  for (let k = 0; k < 60 * 3.5; k++) {
+    step(g, 1 / 60);
+    seen.add(p.state);
+    low = Math.min(low, p.hp);
+  }
+  assert.ok(low >= 1, 'HP 不會歸零');
+  assert.ok(!seen.has('down') && Math.abs(p.z - z) < 3, '沒有倒下，也沒有被送回城門');
+  for (let k = 0; k < 60 * 6 && e.state !== 'wait'; k++) step(g, 1 / 60);
+  assert.equal(e.hp, e.max, '走回原位，傷也補好');
+  assert.equal(g.foes[0].state, 'kneel', '打贏過的不重來');
+});
+test('被放過之後：傷養到六成以前它不應戰、也打不到它；還是不讓路', () => {
+  const { g, e, p } = face(1);
+  p.hp = 1;
+  for (let k = 0; k < 900 && !g.stats.falls; k++) step(g, 1 / 60);
+  // 追著它砍：它已經停手，砍不到，不能趁這時候打贏
+  e.hp = 5;
+  for (let k = 0; k < 60 * 2; k++) {
+    p.x = e.x;
+    p.z = e.z + 1.6;
+    if (k % 20 === 0) press(g, 'attack');
+    step(g, 1 / 60);
+  }
+  assert.ok(e.hp === 5 || e.hp === e.max, '停手的時候不會受傷');
+  // 傷沒好就想硬闖：過不去，它也不出手
+  for (let k = 0; k < 60 * 12 && e.state !== 'wait'; k++) step(g, 1 / 60);
+  Object.assign(p, { hp: 30, calm: 0, z: e.d.z + 3 });
+  for (let k = 0; k < 60 * 3; k++) {
+    p.calm = 0;
+    p.z -= 0.2;
+    step(g, 1 / 60);
+  }
+  assert.ok(p.z >= e.d.z - RULE.block - 0.01, '沒讓路就過不去');
   assert.equal(e.state, 'wait');
-  assert.equal(e.hp, e.max);
+  // 養好了再靠近：它重新行禮
+  Object.assign(p, { hp: p.max * RULE.ready, z: e.d.z + 4 });
+  for (let k = 0; k < 30; k++) step(g, 1 / 60);
+  assert.equal(e.state, 'greet');
+});
+test('打贏時停在最後一絲血，不會歸零碎裂', () => {
+  const { g, e, p } = face(0);
+  e.hp = 1;
+  p.hp = p.max = 1e9;
+  for (let k = 0; k < 900 && e.state !== 'kneel'; k++) {
+    if (k % 12 === 0) press(g, 'attack');
+    step(g, 1 / 60);
+  }
+  assert.equal(e.state, 'kneel');
+  assert.ok(e.hp > 0 && e.hp <= e.max * 0.05);
 });
 test('退遠了它不追', () => {
   const { g, e, p } = face(0);
@@ -412,15 +484,25 @@ test('花影：兩具一起出現時輪流出招；走遠就藏回去，不擋�
   assert.equal(g.shades[2].state, 'hide');
   assert.equal(g.shade, null);
 });
-test('花影：倒下回城門，散掉的不重來，其他藏回去', () => {
+test('花影：HP 進了危險值就散回樹間，傷養好以前不再聚起來；散掉的不重來', () => {
   const { g, e, p } = meet(2, 'slant');
   g.shades[0].state = 'gone';
+  p.max = 100;
   p.hp = 1;
   for (let k = 0; k < 1500 && !g.stats.falls; k++) step(g, 1 / 60);
   assert.equal(g.stats.falls, 1);
-  for (let k = 0; k < 300; k++) step(g, 1 / 60);
-  assert.equal(p.z, RULE.spawn);
+  assert.ok(p.hp >= 1 && p.state !== 'down');
   assert.equal(e.state, 'hide');
+  assert.equal(g.shade, null);
+  assert.ok(g.events.some(v => v.type === 'spare' && v.ghosts.length));
+  // 站在原地：HP 回到六成以前，兩具都不出來
+  let early = false;
+  for (let k = 0; k < 60 * 20 && g.shades.slice(2).every(o => o.state === 'hide'); k++) {
+    step(g, 1 / 60);
+    early ||= p.spared && g.shades.slice(2).some(o => o.state !== 'hide');
+  }
+  assert.ok(!early);
+  assert.ok(p.hp >= p.max * RULE.ready, '養好了才又聚起來：' + p.hp);
   assert.equal(g.shades[0].state, 'gone');
 });
 /* ---------- 每個敵人至少三招、不重複、至少一招位移（層主 2026-12-22） ---------- */

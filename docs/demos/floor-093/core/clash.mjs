@@ -1,14 +1,16 @@
 // 彈反的那一瞬間：白熱的星芒、震波、火花、地面反光，畫面壓暗一拍，鏡頭頓一下。普通格擋不用這一套。
 //
 //   const clash = createClash({ root, camera, renderer, phone, flash });
-//   clash.hit({ x, y, z, f, side, power, color, ember });。f：對手在哪個方向；side：劍被撥到哪一側（1 左、-1 右）
+//   clash.hit({ x, y, z, f, side, power, color, ember, dim, kick });。f：對手在哪個方向；side：劍被撥到哪一側（1 左、-1 右）
+//   dim：畫面壓暗幾成、kick：鏡頭頓幾成。連著很多劍的時候調小：整個畫面一秒閃好幾次會刺眼
 //   clash.update(raw);。每格，傳沒有放慢過的時間；要在鏡頭擺好之後呼叫
 //
 // 彈開的同時遊戲會放慢，特效如果跟著慢就沒有爆發力，所以這裡一律走真實時間（層主 2026-12-23：彈反沒有張力、沒有手感）。
 import * as THREE from 'three';
 
 const { sin, cos, exp, PI, max, min } = Math;
-const POOL = 2,
+// 四招連擊一秒八、九劍，每一劍都有火花
+const POOL = 5,
   LIFE = { star: 0.2, ring: 0.36, floor: 0.26, sparks: 0.85 };
 const DARK = { deep: 0.55, hold: 0.05, back: 0.14 }; // 壓暗多少、停幾秒、幾秒內回來
 const glow = (uniforms, vertexShader, fragmentShader) =>
@@ -111,7 +113,7 @@ export function createClash({ root, camera, renderer, phone = false, flash }) {
     rings = layer(plane, ringMaterial, 'ring', 8);
   const floors = layer(plane, floorMaterial, 'floor', 1),
     sparks = layer(bits, sparkMaterial, 'sparks', 9);
-  const S = { t: 9, power: 0, i: 0, exposure: null },
+  const S = { t: 9, power: 0, dim: 1, i: 0, exposure: null },
     back = new THREE.Vector3();
   const strength = () => (flash?.calm ? 0.45 : 1);
 
@@ -132,11 +134,12 @@ export function createClash({ root, camera, renderer, phone = false, flash }) {
   };
 
   return {
-    hit({ x, y = 1.3, z, f = 0, side = 1, power = 1, color = '#ffc970', ember = '#ff8a3c', ground = 0 }) {
+    hit({ x, y = 1.3, z, f = 0, side = 1, power = 1, color = '#ffc970', ember = '#ff8a3c', ground = 0, dim = 1, kick = 1 }) {
       const i = S.i++ % POOL,
         a = strength();
       S.t = 0;
-      S.power = power;
+      S.power = power * kick;
+      S.dim = min(1, power) * dim;
       for (const [list, size, k] of [
         [stars, 5.4, 1],
         [rings, 4.6, 1],
@@ -147,7 +150,8 @@ export function createClash({ root, camera, renderer, phone = false, flash }) {
           u = m.material.uniforms;
         m.visible = true;
         m.position.set(x, list === floors ? ground + 0.04 : y, z);
-        m.scale.setScalar(list === sparks ? 1 : size * (0.75 + 0.25 * power));
+        // 連擊中間的那些劍：星芒與震波小一圈，才不會蓋住下一劍
+        m.scale.setScalar(list === sparks ? 1 : size * (power < 1 ? 0.3 + 0.7 * power : 0.75 + 0.25 * power));
         u.uT.value = 0;
         u.uA.value = a * k * min(1.3, power);
         u.uC.value.set(color).convertLinearToSRGB();
@@ -179,10 +183,10 @@ export function createClash({ root, camera, renderer, phone = false, flash }) {
       S.t += raw;
       if (flash?.calm) return;
       // 畫面壓暗一拍：場景變暗，火花是自己發光的，對比就出來了
-      const dark = S.t < DARK.hold ? 1 : max(0, 1 - (S.t - DARK.hold) / DARK.back);
+      const dark = S.dim ? (S.t < DARK.hold ? 1 : max(0, 1 - (S.t - DARK.hold) / DARK.back)) : 0;
       if (dark > 0) {
         S.exposure ??= renderer.toneMappingExposure;
-        renderer.toneMappingExposure = S.exposure * (1 - DARK.deep * dark * min(1, S.power));
+        renderer.toneMappingExposure = S.exposure * (1 - DARK.deep * dark * S.dim);
       } else restore();
       // 鏡頭往前頓一下、歪一下，很快回正
       const k = S.power,

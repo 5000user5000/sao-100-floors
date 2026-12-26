@@ -6,7 +6,8 @@ import { mix, smooth, clamp } from '../core/math.mjs';
 import { PAINT, picture, drop } from './captain-paint.mjs';
 
 const { sin, cos, PI, pow, abs, max, min, hypot, floor, round } = Math,
-  FAR = 1; // 這一邊不描亮線：距離當成一公尺
+  FAR = 1, // 這一邊不描亮線：距離當成一公尺
+  NONE = [0, 0, 0, 0];
 export const STEEL = 1,
   UNDER = 0, // 內襯與皮革
   CLOTH = -1;
@@ -56,17 +57,18 @@ export function hull(R, { n = 2.3, mid = 0.3 } = {}) {
 /* ---------- 把所有甲片收成一個網格 ---------- */
 export class Forge {
   constructor(index, detail = 1) {
-    Object.assign(this, { index, detail, count: 0, P: [], N: [], C: [], E: [], O: [], S: [], W: [], I: [] });
+    Object.assign(this, { index, detail, count: 0, P: [], N: [], C: [], E: [], O: [], F: [], S: [], W: [], I: [] });
   }
   cells(n, least = 2) {
     return this.detail === 1 ? n : max(least, round(n * this.detail));
   }
-  put(p, n, c, e, o, w) {
+  put(p, n, c, e, o, w, f = NONE) {
     this.P.push(...p);
     this.N.push(...n);
     this.C.push(...c);
     this.E.push(...e);
     this.O.push(...o);
+    this.F.push(...f);
     for (let k = 0; k < 4; k++) {
       this.S.push(w[k] ? this.index[w[k][0]] : 0);
       this.W.push(w[k] ? w[k][1] : 0);
@@ -76,6 +78,7 @@ export class Forge {
   /* 一片甲。f(u, v) → [x, y, z]，v = 0 是上緣。
      bone：骨頭名稱，或 (x, y, z, u, v) → [[骨頭, 比例]…]
      on：哪幾邊有亮邊與厚度，l 左（u = 0）r 右 t 上 b 下；keel：稜線在哪個 u；
+     art(u, v, [x, y, z]) → [x, y, 哪一種紋飾]，x y 從 0 到 1：1 胸紋、2 葉紋、3 鱗甲（x y 是公尺）、4 下襬刺繡、5 素面布的滾邊與菱花織紋、6 磨掉徽記的痕跡、9 舊的鋼色（劍鞘）；trim：亮邊有幾成是櫻花色
      ao(u, v)：被上一片壓住的地方暗；nick：邊緣缺口多深（公尺）；out：曲面的中心，用來判斷哪一面朝外 */
   sheet(nu, nv, f, bone, o = {}) {
     const {
@@ -91,11 +94,16 @@ export class Forge {
         m = null,
         cloth = null,
         seed = null,
+        art = null,
+        trim = 0,
+        exact = false, // 格數照給的，手機也不增減（有折線的甲片已經很省）
       } = o,
       id = seed ?? (++this.count * 0.618034) % 1;
-    nu = this.cells(nu, 3);
-    nv = this.cells(nv, 1);
-    if (keel !== null && nu % 2) nu++;
+    if (!exact) {
+      nu = this.cells(nu, 3);
+      nv = this.cells(nv, 1);
+      if (keel !== null && nu % 2) nu++;
+    }
     const v3 = new THREE.Vector3(),
       G = Array.from({ length: nv + 1 }, (_, j) =>
         Array.from({ length: nu + 1 }, (_, i) => {
@@ -166,6 +174,7 @@ export class Forge {
           e,
           [ao ? ao(u, v) : 1, id, kind, typeof nick === 'function' ? nick(u, v) : nick],
           weigh(G[j][i], u, v),
+          art ? [...art(u, v, G[j][i]), trim] : [0, 0, 0, trim],
         );
       }
     const W = nu + 1;
@@ -191,8 +200,8 @@ export class Forge {
             w = weigh(p, u, v),
             c = col(u, v),
             r = [p[0] - N[j][i][0] * thick, p[1] - N[j][i][1] * thick, p[2] - N[j][i][2] * thick],
-            x = this.put(p, nn, c, [0, 0, FAR, FAR], [1, id, kind, 0], w);
-          this.put(r, nn, c, [0.002, 0.002, FAR, FAR], [0.7, id, kind, 0], w);
+            x = this.put(p, nn, c, [0, 0, FAR, FAR], [1, id, kind, 0], w, [0, 0, 0, trim]);
+          this.put(r, nn, c, [0.002, 0.002, FAR, FAR], [0.7, id, kind, 0], w, [0, 0, 0, trim]);
           if (prev >= 0) this.I.push(prev, prev + 1, x, x, prev + 1, x + 1, prev, x, prev + 1, x, x + 1, prev + 1);
           prev = x;
         }
@@ -275,6 +284,7 @@ export class Forge {
     g.setAttribute('color', f(this.C, 3));
     g.setAttribute('aE', f(this.E, 4));
     g.setAttribute('aO', f(this.O, 4));
+    g.setAttribute('aF', f(this.F, 4));
     g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(this.S, 4));
     g.setAttribute('skinWeight', f(this.W, 4));
     // 外面的鋼先畫，再畫布，最後才是內襯：被蓋住的地方在算顏色之前就被深度擋掉
@@ -295,8 +305,10 @@ export class Forge {
 export function forgeMaterial(env, { low = false } = {}) {
   const steel = picture(PAINT.steel, { half: low, repeat: true }),
     cloth = picture(PAINT.cloth, { half: low, repeat: true }),
+    ornament = picture(PAINT.ornament, { half: low, fill: '#000000', data: true }),
     U = {
-      uT: { value: 0 }, uSteel: { value: steel }, uCloth: { value: cloth },
+      uT: { value: 0 }, uSteel: { value: steel }, uCloth: { value: cloth }, uArt: { value: ornament },
+      uInk: { value: new THREE.Color('#cb8798') }, // 櫻花色的金屬：比頭髮深一階、飽和一點，兩種粉才不會糊在一起
       uFrost: { value: 0.2 }, // 朝上的面積多少霜
       uLift: { value: 0.07 }, // 暗處抬多少，夜裡才看得見甲片
       uRim: { value: 0.42 }, // 光環從背後照出來的輪廓光
@@ -310,12 +322,12 @@ export function forgeMaterial(env, { low = false } = {}) {
     q.vertexShader = q.vertexShader
       .replace(
         '#include <common>',
-        '#include <common>\nattribute vec4 aE, aO; varying vec4 vE, vO; varying vec3 vRaw, vB; uniform float uT;',
+        '#include <common>\nattribute vec4 aE, aO, aF; varying vec4 vE, vO, vF; varying vec3 vRaw, vB; uniform float uT;',
       )
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
-        vE = aE; vO = aO; vRaw = position; vB = normal;
+        vE = aE; vO = aO; vF = aF; vRaw = position; vB = normal;
         if (aO.z < -.5) { float s = aO.w; transformed.x += (sin(uT * 1.1 + position.y * 5. + position.z * 9.) * .05 + sin(uT * 2.3 + position.y * 11.) * .016) * s; transformed.z += (sin(uT * .9 + position.y * 4. + position.x * 8.) * .05 - .015) * s; }`,
       );
     q.fragmentShader = q.fragmentShader
@@ -323,7 +335,14 @@ export function forgeMaterial(env, { low = false } = {}) {
         '#include <common>',
         `#include <common>
       #define VEIN_ON step(.5, vO.z)      // 反天使的發光紋路只長在金屬上（boss/fx/ascend.mjs）
-      varying vec3 vRaw; varying vec3 vB; varying vec4 vE, vO; uniform sampler2D uSteel, uCloth; uniform float uT, uFrost, uLift, uRim;
+      varying vec3 vRaw; varying vec3 vB; varying vec4 vE, vO, vF; uniform sampler2D uSteel, uCloth, uArt; uniform vec3 uInk; uniform float uT, uFrost, uLift, uRim;
+      // 紋飾圖上的一點離線條多遠：正的在線裡面。範圍外是 -1。x 會循環的（下襬）用連續的座標求導數，接縫才不會糊
+      float artAt(vec2 q, float kind){
+        if (q.y < 0. || q.y > 1. || (kind < 3.5 && (q.x < 0. || q.x > 1.))) return -1.;
+        vec2 size = kind < 1.5 ? vec2(.5, .5) : kind < 2.5 ? vec2(.33, .5) : vec2(.5, .5), from = kind < 1.5 ? vec2(0., .5) : kind < 2.5 ? vec2(.5, .5) : vec2(0.);
+        vec2 p = from + (vec2(fract(q.x), q.y) * .996 + .002) * size;
+        return texture2DGradEXT(uArt, p, dFdx(q) * size, dFdy(q) * size).r * 2. - 1.;
+      }
       float hs(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
       float ns(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(mix(hs(i), hs(i + vec3(1,0,0)), f.x), mix(hs(i + vec3(0,1,0)), hs(i + vec3(1,1,0)), f.x), f.y), mix(mix(hs(i + vec3(0,0,1)), hs(i + vec3(1,0,1)), f.x), mix(hs(i + vec3(0,1,1)), hs(i + vec3(1,1,1)), f.x), f.y), f.z); }
       float n1(float x){ float i = floor(x), f = fract(x); f = f * f * (3. - 2. * f); return mix(fract(sin(i * 127.1) * 43758.5), fract(sin((i + 1.) * 127.1) * 43758.5), f); }
@@ -354,37 +373,62 @@ export function forgeMaterial(env, { low = false } = {}) {
           float px = fwidth(d), w = .0008 + px * .62, edge = (1. - smoothstep(w, w * 1.7, d)) * min(1., .003 / (.0009 + px)), groove = smoothstep(w * 1.4, w * 2.2, d) * (1. - smoothstep(w * 2.2, w * 2.2 + .0045, d)), wear = 1. - smoothstep(0., .016, d);
           float kx = fwidth(vE.w), kw = .0004 + kx * .55, keel = (1. - smoothstep(kw, kw * 2., vE.w)) * min(1., .002 / (.0006 + kx)), crest = 1. - smoothstep(0., .011, vE.w);
           float tone = clamp(wide / .18, .5, 1.9), scar = clamp(grain / .09, -1.4, 1.6);
-          vec3 c = vColor.rgb * mix(vec3(.036, .031, .036), vec3(.122, .109, .118), smoothstep(.62, 1.6, tone)) * (1. + .32 * scar * mix(.4, 1., near));
-          c = mix(c, vec3(.215, .197, .209), wear * smoothstep(.75, 1.35, tone + scar * .3) * .5); c = mix(c, vec3(.225, .207, .219), crest * .32);
-          c *= 1. - .5 * groove; c = mix(c, vec3(.335, .315, .328) * (.7 + .5 * smoothstep(.6, 1.4, tone)), max(edge, keel * .7));
+          float worn = step(8.5, vF.z); // 兩支劍鞘維持原本發黑的銀，不跟著鎧甲換色
+          vec3 c = vColor.rgb * mix(mix(vec3(.0075, .0092, .0175), vec3(.036, .031, .036), worn), mix(vec3(.031, .037, .064), vec3(.122, .109, .118), worn), smoothstep(.62, 1.6, tone)) * (1. + .3 * scar * mix(.4, 1., near));
+          c = mix(c, mix(vec3(.085, .10, .155), vec3(.215, .197, .209), worn), wear * smoothstep(.75, 1.35, tone + scar * .3) * .5); c = mix(c, mix(vec3(.10, .118, .18), vec3(.225, .207, .219), worn), crest * .34);
+          // 櫻花色的鑲嵌：線條浮起來一點，外圍壓一道暗溝，才像嵌進鋼裡
+          float d0 = vF.z > .5 && vF.z < 2.5 ? artAt(vF.xy, vF.z) : -1., aw = clamp(fwidth(d0) * .8, .02, .6), ink = d0 > -.99 ? smoothstep(-aw, aw, d0) * (1. - smoothstep(.9, 1.6, fwidth(d0))) : 0., bed = d0 > -.99 ? smoothstep(-.55, -.08, d0) * (1. - ink) : 0.;
+          // 徽記被銼掉的地方：一塊橢圓，留著同一個方向的銼痕，比較亮、不反光
+          float filed = 0.;
+          if (vF.z > 5.5 && vF.z < 6.5 && dot(vF.xy, vF.xy) < 1.) { filed = smoothstep(1., .62, length(vF.xy) + n1(vF.x * 7. + vF.y * 5.) * .22) * near; float rasp = n1(dot(vF.xy, vec2(46., 15.))) * .6 + n1(dot(vF.xy, vec2(118., 41.))) * .4; c = mix(c, vec3(.085, .098, .145) * (.45 + rasp), filed * .55); }
+          c *= 1. - .5 * groove; c = mix(c, mix(vec3(.15, .175, .26), vec3(.335, .315, .328), worn) * (.7 + .5 * smoothstep(.6, 1.4, tone)), max(edge * (1. - vF.w), keel * .6));
+          // 主要的甲片有兩道櫻花色的邊：外緣一道、裡面再一道細的
+          float trim = max(edge, (1. - smoothstep(w * .6, w * 1.3, abs(d - .0062))) * .75 * step(.6, vF.w) * min(1., .0016 / (.0006 + px))) * vF.w; ink = max(ink, trim); c *= 1. - .6 * bed;
+          vec3 cherry = uInk * mix(.5, 1.12, smoothstep(-.05, .42, max(d0, trim * .3))) * (.8 + .3 * smoothstep(.6, 1.4, tone)); c = mix(c, cherry, ink);
           float shade = mix(.1, 1., vO.x); c *= shade;
           float fr = smoothstep(.55, 1.02, wn.y + (tone - 1.) * .3) * smoothstep(.85, 1.35, tone + scar * .25) * uFrost; c = mix(c, vec3(.42, .5, .58), fr * .6);
-          diffuseColor.rgb = c; metalnessFactor = .62 * (1. - fr * .8); roughnessFactor = clamp(.52 - (tone - 1.) * .13 - scar * .03 + fr * .3 + (1. - vO.x) * .2, .34, .9);
+          diffuseColor.rgb = c; metalnessFactor = mix(mix(.72, .62, worn), .3, ink) * (1. - fr * .8); roughnessFactor = clamp(mix(mix(.4, .52, worn), .36, ink) - (tone - 1.) * .12 - scar * .03 + fr * .35 + filed * .2 + (1. - vO.x) * .2, .22, .9);
           // 裂紋與刮痕有深淺
-          float h = -smoothstep(.35, 1.3, -scar) * .00075 * near; vec3 ax = dFdx(-vViewPosition), ay = dFdy(-vViewPosition), r1 = cross(ay, normal), r2 = cross(normal, ax); float det = dot(ax, r1);
+          float h = (-smoothstep(.35, 1.3, -scar) * .0006 + (d0 > -.99 ? smoothstep(-.3, .25, d0) * .0011 : 0.)) * near; vec3 ax = dFdx(-vViewPosition), ay = dFdy(-vViewPosition), r1 = cross(ay, normal), r2 = cross(normal, ax); float det = dot(ax, r1);
           normal = normalize(abs(det) * normal - sign(det) * (dFdx(h) * r1 + dFdy(h) * r2));
           if (behind) { diffuseColor.rgb = vec3(.008, .009, .012); metalnessFactor = 0.; roughnessFactor = 1.; rim = 0.; }
           vec3 glow = mix(vec3(.09, .7, .54), vec3(.42, .3, .9), smoothstep(-.4, .9, sin(vRaw.y * 4.2 + vRaw.x * 3. + uT * .5)) * .3);
-          totalEmissiveRadiance += (glow * .34 + vec3(.17, .19, .23)) * rim * uRim * vO.x + diffuseColor.rgb * uLift;
+          totalEmissiveRadiance += (glow * .34 + vec3(.17, .19, .23)) * rim * uRim * vO.x + diffuseColor.rgb * uLift * mix(1.6, 2.1, ink);
         } else if (cloth) {
           // 下襬破成一條一條，破口結霜
           float s = vE.z, tear = n1(s * 9.) * .05 + pow(n1(s * 31. + 7.), 2.) * .045 + n1(s * 120.) * .008, hem = vE.y - tear + .012, side = vE.x - n1(vRaw.y * 130. + vO.y * 30.) * .0014 - pow(n1(vRaw.y * 19. + vO.y * 70.), 9.) * .022;
           if (hem < 0. || side < 0.) discard;
           vec3 tp = vRaw * 3.1 + vO.y * vec3(3.1, 7.7, 5.3); float fine = wrap3(uCloth, tp, tw, 0.), wide = wrap3(uCloth, tp, tw, 4.), vein = clamp((fine - wide) / .1, -1., 2.);
           float low = 1. - smoothstep(0., .16, hem), torn = (1. - smoothstep(.0006, .0032, min(hem, side * 2.4 + .0012))) * near;
-          vec3 c = vColor.rgb * (behind ? vec3(1.) : vec3(clamp(wide / .18, .6, 1.5))) * (1. + (.34 + .5 * low) * vein) * mix(.42, 1.12, vE.w);
+          // 正面那條淺色的布：圖上的紋路太像石頭，收掉大半，換成斜紋的織線
+          float plain = step(4.5, vF.z), twill = plain * (.5 + .5 * sin((vRaw.x * .8 + vRaw.y) * 1900.)) * (1. - smoothstep(1.2, 3.2, away));
+          vec3 c = vColor.rgb * (behind ? vec3(1.) : vec3(mix(clamp(wide / .18, .6, 1.5), .94, plain * .8))) * (1. + (.34 + .5 * low) * vein * (1. - .78 * plain) - twill * .16) * mix(mix(.42, .3, plain), 1.12, vE.w);
           c = mix(c, vec3(.2, .185, .245), clamp(torn * .7 + low * smoothstep(.55, 1.6, vein) * .6, 0., .8));
           if (behind) c = mix(vec3(.23, .125, .145), vec3(.3, .28, .36), torn * .6) * mix(.35, 1., vE.w);
+          // 下襬的刺繡、素面布的滾邊：同一種櫻花色，但是絲線，暗一點、沒有反光
+          float thread = 0.;
+          if (!behind && vF.z > 3.5) {
+            if (vF.z < 4.5) { float d1 = artAt(vec2(s / .2, (vE.y - .05) / .2), 4.), tw1 = clamp(fwidth(d1) * .8, .03, .6); thread = d1 > -.99 ? smoothstep(-tw1, tw1, d1) : 0.; }
+            // 中央一列菱花：越往下越密，破掉的下襬自然斷掉
+            if (vF.z > 4.5) { vec2 q = vec2(vRaw.x, abs(fract(vE.y / .062) - .5) * .062); float ring = abs(vRaw.x) / .62 + q.y, dw = fwidth(ring) * .8 + .0002, dia = 1. - smoothstep(.0011, .0011 + dw, abs(ring - .0185)), core = 1. - smoothstep(.0052, .0052 + dw, abs(vRaw.x) + q.y); thread = max(dia, core) * .8 * min(1., .0032 / (.0008 + dw)); }
+            float line = min(side, hem), lw = fwidth(line); thread = max(thread, smoothstep(.0085 + lw, .0085, abs(line - .0125) + .0065) * .85);
+          }
+          c = mix(c, uInk * vec3(.62, .55, .6) * (.75 + .4 * clamp(vein + .5, 0., 1.)) * mix(.6, 1.1, vE.w), thread);
           diffuseColor.rgb = c * mix(.3, 1., vO.x); metalnessFactor = 0.; roughnessFactor = .94;
           totalEmissiveRadiance += vec3(.1, .1, .14) * rim * uRim + diffuseColor.rgb * uLift * 1.4;
         } else {
           float n = ns(vRaw * vec3(60., 160., 60.)) * .5 + ns(vRaw * 22.) * .5; diffuseColor.rgb = vColor.rgb * mix(.55, 1.35, n) * mix(.35, 1., vO.x); metalnessFactor = 0.; roughnessFactor = .8;
+          // 鱗甲：一片壓一片，每片下緣一道亮
+          if (vF.z > 2.5 && vF.z < 3.5) {
+            vec2 g0 = vF.xy / vec2(.0105, .0078); float row = floor(g0.y), k1 = 1. - smoothstep(.35, 1.1, fwidth(g0.y)); vec2 q = vec2(fract(g0.x + mod(row, 2.) * .5) - .5, fract(g0.y)); float r = length(vec2(q.x * 1.5, (1. - q.y) * .92)), lipS = smoothstep(.12, .0, abs(r - .78)) * step(.02, q.y);
+            diffuseColor.rgb = mix(vec3(.016, .019, .032), mix(vec3(.007, .008, .014), vec3(.03, .036, .06), smoothstep(.2, .8, 1. - r)) + vec3(.09, .11, .17) * lipS, k1) * mix(.4, 1., vO.x); metalnessFactor = .6; roughnessFactor = .42;
+          }
           totalEmissiveRadiance += vec3(.08, .09, .11) * rim * uRim + diffuseColor.rgb * uLift;
         }
       }`,
       );
   };
-  m.customProgramCacheKey = () => `captain-forge${low ? '-low' : ''}`;
+  m.customProgramCacheKey = () => `captain-forge-ink${low ? '-low' : ''}`;
   return {
     m,
     U,
@@ -392,6 +436,7 @@ export function forgeMaterial(env, { low = false } = {}) {
       m.dispose();
       drop(steel);
       drop(cloth);
+      drop(ornament);
     },
   };
 }

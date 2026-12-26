@@ -4,7 +4,9 @@ import { between } from '../core/clash.mjs';
 import { swat } from './poses/court-poses.mjs';
 import { CFG } from './rules/config.mjs';
 
-export function createFeel({ me, trio, pal, game, weight, old, clash, sfx, strikes, cap, xiii, queue, S, flash, arts, ward }) {
+export function createFeel({
+  me, trio, pal, game, weight, old, clash, sfx, strikes, cap, xiii, queue, S, flash, arts, ward, roll,
+}) {
   // 碰撞的重量：格擋、彈反、挨打時兩邊的身體都要震一下。side：從哪一邊來
   const bodyOf = who => (who === 'player' ? me : who === 'ally2' ? trio.kin : pal),
     sideOf = (o, b) => {
@@ -49,7 +51,22 @@ export function createFeel({ me, trio, pal, game, weight, old, clash, sfx, strik
     },
     // 劍技最後一擊、主根浮起、被纏住：鏡頭震一下
     skillHit: e => {
-      if (e.last && !flash.calm) S.quake = max(S.quake, e.id === 'horizontal_square' ? 0.6 : 0.35);
+      // 最後一擊多疊一層重的：地面跟著震
+      if (e.last) sfx('finisher', { gain: e.id === 'horizontal_square' ? 1 : 0.75, rate: e.id === 'vertical_arc' ? 0.88 : 1 });
+      if (e.last) {
+        const p = game().player,
+          big = e.id === 'horizontal_square';
+        roll.roll({
+          x: p.x + (big ? 0 : sin(p.f) * 1.4),
+          z: p.z + (big ? 0 : cos(p.f) * 1.4),
+          from: 0.4,
+          reach: big ? 7 : 5,
+          speed: 20,
+          tall: big ? 1.3 : 0.9,
+          color: '#5fa8ff', power: 0.7,
+        });
+      }
+      if (e.last && !flash.calm) S.quake = max(S.quake, e.id === 'horizontal_square' ? 0.8 : 0.5);
     },
     root: () => {
       S.quake = max(S.quake, 1.2);
@@ -70,7 +87,8 @@ export function createFeel({ me, trio, pal, game, weight, old, clash, sfx, strik
         if (!flash.calm) S.slow = max(S.slow, e.move === 'finale4' ? 0.16 : 0.06);
         return;
       }
-      if (mine) ring(e, big);
+      // 櫻滅的最後一刀在黑幕裡，火花小一點，畫面定住時才看得到那一線
+      if (mine) e.move === 'sakura' ? ring(e, 0.4, { color: '#ffe3ec', ember: '#ff5f97' }) : ring(e, big);
     },
     hit: e => {
       const g = game();

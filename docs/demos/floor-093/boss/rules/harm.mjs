@@ -7,8 +7,9 @@ import { say2, crackHit, halt, pull, wound } from './finale.mjs';
 import { follow } from './captain.mjs';
 import { behind, breakOath } from '../../core/oath.mjs';
 import { TOOLS } from './tools.mjs';
+import { closeArt, holdAt } from './last-arts.mjs';
 
-const { abs, max, sin, cos } = Math;
+const { abs, max, min, sin, cos } = Math;
 
 /* ---------- 出劍打中什麼 ---------- */
 export function strength(g, a) {
@@ -111,8 +112,9 @@ export function swing(g, a, dmg, skill = null) {
   const m = strength(g, a),
     d = dmg * m;
   if (a.who === 'player' && m < 1) g.habit.mash++;
-  b.hp -= d;
-  if (b.state === 'finale') b.hp = max(b.hp, b.max * FINALE.floor);
+  // 十三劍途中、一定要出的連擊還沒出完時，血有下限。只會停在那裡，不會往上加
+  const least = b.max * (b.state === 'finale' ? FINALE.floor : holdAt(g));
+  b.hp = max(b.hp - d, min(b.hp, least));
   g.stats.dealt[a.who] += d;
   if (m === CFG.attack.switched) g.stats.dealt.switched += d;
   if (skill) {
@@ -127,6 +129,7 @@ export function swing(g, a, dmg, skill = null) {
 // 血條打空（boss.md §4）：鎖在 1，主根浮起，她停下 12 秒。斬斷主根才進下一條血
 function seal(g) {
   const b = g.boss;
+  closeArt(g);
   if (b.bar === 2) return halt(g, TOOLS);
   if (b.bar === 3) return pull(g, TOOLS); // 批次 2：最深的主根玩家斬不斷；最後一條血見底後是最後一擊
   b.queue = [];
@@ -141,6 +144,7 @@ function seal(g) {
 // 主根斬斷後進下一條血；已經是最後一條就鎖血。?dev=1 的 jumpBar 也走這裡，會跳過前兩條的主根
 export function nextBar(g) {
   const b = g.boss;
+  closeArt(g);
   if (b.bar > 1) {
     seal(g);
     return false;

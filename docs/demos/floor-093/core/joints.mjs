@@ -3,8 +3,9 @@
 //   打直：快伸到底時慢慢趨近，不會卡一下。
 //   手腕：劍和前臂成一直線時，沿用上一格的握法，不會突然轉半圈。左手慢半拍，跟著前臂甩。
 //   腳掌：落地前腳尖翹起，腳跟先著地。
+//   反握：姿勢的 flip 由 0 到 1，劍在手裡繞著掌心轉半圈，改由小指側伸出來。劍尖的方向（dx dy dz）照舊是劍真正指的方向。
 import * as THREE from 'three';
-import { exp, sqrt, max, clamp, smooth, ease, sin } from './math.mjs';
+import { exp, sqrt, max, clamp, smooth, ease, sin, PI } from './math.mjs';
 
 const UP = 0.265,
   LOW = 0.25, // 上臂與前臂的長度，和骨架相同
@@ -37,7 +38,7 @@ export function createJoints(f) {
     z = V(),
     w = V(),
     m = new THREE.Matrix4();
-  const arm = s => ({ s, name: s > 0 ? 'Left' : 'Right', was: V(), grip: V(), hand: Q(), fresh: true }),
+  const arm = s => ({ s, name: s > 0 ? 'Left' : 'Right', was: V(), grip: V(), hand: Q(), turn: 0, fresh: true }),
     arms = [arm(1), arm(-1)];
   // 骨頭的 -y 指向 d，x 是彎折的軸
   const basis = (out, d, axis) => {
@@ -104,6 +105,12 @@ export function createJoints(f) {
       a.grip.addScaledVector(z, -a.grip.dot(z)).normalize();
       y.copy(a.grip);
       x.crossVectors(y, z);
+      const turn = (P.flip || 0) * PI;
+      if (turn) {
+        y.applyAxisAngle(x, -turn);
+        z.applyAxisAngle(x, -turn);
+      }
+      if (f.sword && a.turn !== turn) f.sword.group.rotation.z = a.turn = turn;
       qH.setFromRotationMatrix(m.makeBasis(x, y, z));
       local(B.RightHand, qL, qH);
     } else {

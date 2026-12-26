@@ -91,7 +91,8 @@ export const airOf = b => {
     v = (b.dur - b.t) / m.down;
   return m.high * min(smooth(u), 1 - (1 - min(1, max(0, v))) ** 2 * 1);
 };
-export const aloft = b => b.move === 'fall' && b.state === 'tele' && b.t > CFG.moves.fall.up + 0.08; // 在空中打不到
+export const aloft = b =>
+  (b.move === 'fall' && b.state === 'tele' && b.t > CFG.moves.fall.up + 0.08) || (b.state === 'art' && b.air > 1.4); // 在空中打不到
 export function move(g, dt) {
   const b = g.boss,
     k = b.move,

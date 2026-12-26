@@ -4,7 +4,8 @@
 import * as THREE from 'three';
 import { createSwordTrail } from '../../../shared/sword-trail/sword-trail.js';
 import { createStrikeFx, arcOf } from './strike-fx.mjs';
-import { sin, cos, PI } from './math.mjs';
+import { createSkillTrace } from './skill-trace.mjs';
+import { atan2, sin, cos, PI } from './math.mjs';
 
 const COLORS = {
   plain: { color: '#c4d6ee', inner: 0.45 }, slant: { color: '#c3dcff', inner: 0.25 },
@@ -12,7 +13,9 @@ const COLORS = {
   horizontal_square: { color: '#4fa8ff', inner: 0.12 },
 };
 // 每一下命中時地面的反應：0 沒有，數字越大塵越多、裂得越大。第三式直劈、落地、最後的迴旋才有
-const GROUND = { plain: [0, 0, 0.7], slant: [0], sonic_leap: [1.5], vertical_arc: [1, 0], horizontal_square: [0, 0, 0, 1.2] };
+const GROUND = {
+  plain: [0, 0, 0.7], slant: [0.9], sonic_leap: [2], vertical_arc: [1.2, 1.7], horizontal_square: [0.4, 0.4, 0.6, 2.2],
+};
 export const LIGHT = Object.fromEntries(Object.entries(COLORS).map(([k, v]) => [k, v.color]));
 
 // 被劍帶起來的花瓣：沿著劍尖走的方向飛出去再飄落。一次繪製。tint：花瓣根部與尖端的顏色
@@ -43,9 +46,11 @@ export function petalWake(scene, n, tint = ['.95, .62, .72', '1., .86, .9']) {
   o.name = 'skill.petals';
   scene.add(o);
   let i = 0,
+    left = 0, // 最後一片還要飄幾秒
     dirty = false;
   return {
     throw(at, way, k) {
+      left = 1.4;
       for (let j = 0; j < k; j++, i = (i + 1) % n) {
         const r = () => Math.random() * 2 - 1;
         P.array.set([at.x + r() * 0.12, at.y + r() * 0.12, at.z + r() * 0.12, u.uT.value], i * 4);
@@ -55,6 +60,7 @@ export function petalWake(scene, n, tint = ['.95, .62, .72', '1., .86, .9']) {
     },
     update(dt) {
       u.uT.value += dt;
+      o.visible = (left -= dt) > 0;
       if (dirty) {
         P.needsUpdate = D.needsUpdate = true;
         dirty = false;
@@ -73,7 +79,8 @@ export function createSkillFx({ scene, camera, CFG, phone = false, calm = () => 
   const strikes = createStrikeFx({ root: scene, phone, name: 'skill' });
   let last = { state: '', t: 0 };
   const trail = createSwordTrail({ THREE, scene, camera, colors: COLORS, level: phone ? 'phone' : 'full' });
-  const petals = petalWake(scene, phone ? 60 : 140),
+  const trace = createSkillTrace({ scene, CFG, colors: COLORS, calm }),
+    petals = petalWake(scene, phone ? 60 : 140),
     dir = new THREE.Vector3();
   const hilt = new THREE.Vector3(),
     tip = new THREE.Vector3(),
@@ -122,27 +129,61 @@ export function createSkillFx({ scene, camera, CFG, phone = false, calm = () => 
           half: whirl ? PI * 0.9 : 1.3,
           inner: 0.5,
           color,
-          ink: skill ? 0.45 : 0.15,
-          power: (skill ? 0.75 : 0.3) * soft,
+          ink: skill ? 0.55 : 0.15,
+          power: (skill ? 1.05 : 0.34) * soft,
         });
+      // 劍技外面再推開一圈淡淡的劍壓（層主 2026-12-25：其他技能的效果要再加強）
+      if (skill && way.lengthSq() > 1e-6) {
+        const o = arcOf(p, tip, way);
+        strikes.slash({
+          ...o,
+          delay: 0.04, reach: o.reach * 1.3,
+          half: whirl ? PI * 0.86 : 1.2,
+          inner: 0.72, color: '#2f7dff', ink: 0.2, power: 0.7 * soft,
+        });
+      }
       const g = GROUND[key][skill ? i : p.combo];
       if (!g) return;
       const q = whirl ? { x: p.x, z: p.z } : { x: tip.x, z: tip.z };
-      strikes.dust({ ...q, y, size: 1.1 + g * 0.7, power: skill ? 0.8 : 0.5 });
-      if (skill && !whirl) strikes.crack({ ...q, y: y + 0.03, f: p.f, size: 0.55 + g * 0.4, color, power: 0.6 });
+      strikes.dust({ ...q, y, size: 1.2 + g * 0.8, power: skill ? 0.85 : 0.5 });
+      if (!skill) return;
+      strikes.crack({ ...q, y: y + 0.03, f: p.f, size: 0.7 + g * 0.6, color, power: 0.8 });
+      // 最後一擊：花瓣與碎屑往前掀開
+      if (i === hits.length - 1) {
+        const f = atan2(q.x - p.x || sin(p.f), q.z - p.z || cos(p.f));
+        strikes.chips({
+          ...q,
+          y: y + 0.5,
+          f: whirl ? p.f : f,
+          kind: 'petal', size: 3.2 + g * 0.6,
+          spread: whirl ? PI : 1,
+          up: 1, color: '#f6cfda', power: soft,
+        });
+        strikes.chips({
+          ...q,
+          y: y + 0.2,
+          f: whirl ? p.f : f,
+          kind: 'stone', size: 1.8 + g * 0.5,
+          spread: whirl ? PI : 0.8,
+          up: 0.9,
+        });
+      }
     });
   }
   return {
     strikes,
-    // 每格在 body.update() 之後呼叫；body 是玩家的人形
-    update(dt, p, body) {
+    // 每格在 body.update() 之後呼叫；body 是玩家的人形，foe 是現在的對手（可能沒有）
+    update(dt, p, body, foe = null) {
       const now = swinging(p);
-      if (now) {
-        if (now !== key && on) trail.end(0);
+      if (now || p.state === 'skill') {
         body.root.updateWorldMatrix(true, true);
         const g = body.sword.group;
         hilt.set(0, 0.12, 0).applyMatrix4(g.matrixWorld);
         tip.set(0, body.sword.tip, 0).applyMatrix4(g.matrixWorld);
+      }
+      trace.update(dt, p, hilt, tip, foe, body.floor ?? body.root.position.y);
+      if (now) {
+        if (now !== key && on) trail.end(0);
         // 劍停在對手身上的那一格幾乎不動，揮的方向沿用上一格的，弧光才不會歪掉
         const went = fresh ? 0 : tip.distanceTo(prev);
         if (went > 0.1) way.copy(tip).sub(prev);
@@ -204,6 +245,7 @@ export function createSkillFx({ scene, camera, CFG, phone = false, calm = () => 
     },
     clear() {
       strikes.clear();
+      trace.clear();
       trail.clear();
       on = false;
       foot.ok = false;
@@ -212,6 +254,7 @@ export function createSkillFx({ scene, camera, CFG, phone = false, calm = () => 
     },
     dispose() {
       strikes.dispose();
+      trace.dispose();
       trail.dispose();
       petals.dispose();
     },

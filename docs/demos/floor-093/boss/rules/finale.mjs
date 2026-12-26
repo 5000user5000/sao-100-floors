@@ -87,7 +87,7 @@ function finale(g, A) {
   const b = g.boss;
   Object.assign(b, { bar: 3, hp: CFG.boss.hp[3], max: CFG.boss.hp[3], locked: false, move: 'finale' });
   g.ally.t = 0;
-  b.fin = { phase: 'still', n: 0, t: 0, dur: F.still, every: pace(g), tries: 0, from: null, to: null };
+  b.fin = { phase: 'still', n: 0, t: 0, dur: F.still, every: pace(g), base: pace(g), tries: 0, from: null, to: null };
   A.set(b, 'finale', 99);
   b.fin.id = ++b.teleId;
   say2(g, 'finale', { every: b.fin.every });
@@ -98,15 +98,34 @@ const phase = (g, p, dur) => {
   f.t = 0;
   f.dur = dur;
 };
-// 第 n 劍（1～12）從亮圈到落下幾秒。每組四劍：穩、快、快、最後一劍慢而重
+// 反英雄的層數（last-arts.mjs）會讓十三劍快一點，每一組開始時才換，同一組的亮圈才對得上
+const quick = g => (g.boss.fin.every = g.boss.fin.base / (1 + CFG.hero.rate * (g.hero?.n ?? 0)));
+// 第 n 劍（1～12）和上一劍隔幾秒。三組的拍子各不相同（config.mjs 的 beats），每組第四劍是重劍
 export const heavy13 = n => n % 4 === 0;
-export const beat13 = (every, n) => max(F.least, every * F.beat[(n - 1) % 4]);
+export const beat13 = (every, n) => max(F.least, every * F.beats[Math.floor((n - 1) / 4)][(n - 1) % 4]);
+// 接下來幾劍各還有幾秒落下，最多列到這一組的重劍。間隔短的時候，亮圈照這份先畫出來，每一劍才都有足夠的前兆
+export function ahead(b, most = 3) {
+  const f = b.fin,
+    out = [];
+  if (b.state !== 'finale' || !f) return out;
+  if (f.phase === 'raise') return [{ n: 13, left: f.dur - f.t }];
+  if (f.phase !== 'swords' && !(f.phase === 'gap' && f.n < 12)) return out;
+  let n = f.n + 1,
+    left = f.dur - f.t + (f.phase === 'gap' ? beat13(f.every, n) : 0);
+  for (;;) {
+    out.push({ n, left });
+    if (out.length >= most || heavy13(n)) return out;
+    n++;
+    left += beat13(f.every, n);
+  }
+}
 // 下一劍從哪裡來：沿著目標周圍換邊，永遠在正面。只記角度，位置每一步照目標「現在」站的地方算，所以跑再遠她也不用停下來追
 function aim(g, side) {
   const b = g.boss,
     f = b.fin,
     p = g[b.target];
   f.from = { x: b.x, z: b.z };
+  f.who = b.target;
   f.ang = toward(p, b) + side * 0.5;
   f.side = side;
   f.id = ++b.teleId;
@@ -134,6 +153,8 @@ function sword(g, A) {
             ? 'parry'
             : 'guard'
           : 'hit';
+  // 下一劍來得快：不必先放下劍，再按一次就能彈下一劍（和她的連斬同一條規則）
+  if (me && !heavy13(n)) a.flow = g.time + beat13(f.every, n + 1) + 0.05;
   // 這一劍被擋下了：只給畫面用，劍會彈開（poses/thirteen.mjs）
   f.met = r === 'guard' || r === 'parry';
   say2(g, 'sword', { n, x: b.x, z: b.z, f: b.f, r, heavy: heavy13(n), tx: a.x, tz: a.z });
@@ -153,6 +174,7 @@ function next(g) {
     return phase(g, 'swords', beat13(f.every, f.n + 1));
   }
   phase(g, 'gap', F.gap[f.n / 4 - 1]);
+  f.who = b.target;
   f.ang = toward(p, b);
   f.r = dist(p, b);
   f.way = f.n === 4 ? 1 : -1;
@@ -187,13 +209,30 @@ function thirteenth(g, A) {
   say2(g, 'unanswered', { last: f.tries > 1 });
   phase(g, 'sheathe', F.sheathe);
 }
+// 換了對手（Switch、隊友打完換回來）時，她不能一格就跳到新對手身邊（層主 2026-12-24 回報：彈反後 Switch，她突然瞬移到很遠）。
+// 換位途中換人：圓心換成新對手，角度從她現在站的地方接過去，再用跑的過去。
+// 出劍途中換人（只剩隊友倒下這種情形）：這一劍照原本瞄準的地方落下，下一劍才追新的對手
+function foe(g, w) {
+  const b = g.boss,
+    f = b.fin,
+    now = g[b.target];
+  if (f.who !== b.target) {
+    if (f.phase !== 'gap') return f.spot ?? now;
+    f.who = b.target;
+    f.ang = toward(now, b) - w;
+  }
+  f.spot = { x: now.x, z: now.z };
+  return now;
+}
 function stepFinale(g, h, A) {
   const b = g.boss,
     f = b.fin,
-    p = g[b.target],
     ox = b.x,
     oz = b.z;
   f.t += h;
+  // 換位時已經繞了多少
+  const w = f.phase === 'gap' && f.n < 12 ? smooth(f.t / f.dur) * F.round[0] * f.way : 0,
+    p = foe(g, w);
   if (f.phase === 'swords' || f.phase === 'raise') {
     const n = f.phase === 'raise' ? 13 : f.n + 1,
       R = F.nears[n - 1],
@@ -218,14 +257,16 @@ function stepFinale(g, h, A) {
     b.air = n === 11 ? 1.25 * max(0, sin(PI * min(1, max(0, (f.t - f.dur + 0.62) / 0.6)))) : 0; // 舉肘落鎚：躍起再砸下
   } else if (f.phase === 'gap' && f.n < 12) {
     // 換位：面向目標繞到另一側，不停下來等
-    const u = f.t / f.dur,
-      w = smooth(u) * F.round[0] * f.way,
-      r = f.r + (F.round[1] - f.r) * smooth(u / 0.55);
+    const r = f.r + (F.round[1] - f.r) * smooth(f.t / f.dur / 0.55),
+      dx = p.x + sin(f.ang + w) * r - b.x,
+      dz = p.z + cos(f.ang + w) * r - b.z,
+      d = hypot(dx, dz),
+      s = min(1, (F.dash * h) / max(d, 1e-6));
     b.air = 0;
-    b.x = p.x + sin(f.ang + w) * r;
-    b.z = p.z + cos(f.ang + w) * r;
+    b.x += dx * s;
+    b.z += dz * s;
     A.bounds(b);
-    b.f = toward(b, p);
+    A.turn(b, toward(b, p), 16 * h);
   } else {
     // 十二劍之後：退半步，停下來
     if (f.phase === 'gap') {
@@ -257,6 +298,7 @@ function stepFinale(g, h, A) {
     case 'gap':
       if (f.n >= 12) raise(g);
       else {
+        quick(g);
         aim(g, 1);
         phase(g, 'swords', beat13(f.every, f.n + 1));
       }
@@ -279,6 +321,7 @@ function duel(g, A) {
   g.pathLeft = g.path.length;
   g.path = [];
   b.fin.phase = 'done'; // 軌跡已經走完：之後不再替她加速
+  for (const a of [g.player, g.ally, g.ally2]) if (a && !a.dead && a.hp > 0) a.hp = min(a.max, a.hp + a.max * F.breath);
   b.move = null;
   b.next = null;
   g.wildT = 3;
@@ -296,6 +339,8 @@ export function stepWild(g, h, A) {
   const W = F.wild,
     m = CFG.moves.wild,
     p = g.player;
+  // 她出連擊的時候，主根先不來湊熱鬧
+  if (b.state === 'art') g.wildT = max(g.wildT, 1.4);
   if ((g.wildT -= h) <= 0) {
     g.wildT = W.every[0] + g.rnd() * (W.every[1] - W.every[0]);
     const batch = { hit: false };
@@ -347,7 +392,7 @@ const T = F.trunk,
   fromTree = b => atan2(b.x - T.x, b.z - T.z);
 export function pull(g, A) {
   const b = g.boss;
-  Object.assign(b, { hp: 1, queue: [], chain: 0, dark: 0, target: 'player' });
+  Object.assign(b, { hp: 1, queue: [], chain: 0, dark: 0, target: 'player', art: null, air: 0 });
   g.ally.tank = g.ally2.tank = false;
   for (const a of [g.player, g.ally, g.ally2]) a.safe = 99;
   A.set(b, 'pull', F.pull);

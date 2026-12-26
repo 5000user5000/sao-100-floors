@@ -2,13 +2,17 @@
 import { createWalkZone } from '../core/walk-zone.mjs';
 import { buildCastle } from '../scene/castle-scene.mjs';
 import { PLACES, SHAPES, PORTAL, TOMBS, VOWS, GUARDS, ANVIL, SMITH } from '../scene/castle-map.mjs';
+import { landings } from '../scene/floor-plan.mjs';
+import { withStones } from '../scene/waystone.mjs';
+import { setHouses } from '../ui/atlas-draw.mjs';
 import { pose } from '../core/env.mjs';
 import { OATHS, swear } from '../core/oath.mjs';
 import { quality } from '../core/env.mjs';
 import { createGuards } from '../models/guards.mjs';
 import { createSmith } from '../models/smith.mjs';
 import { near as within2 } from '../audio/stage-music.mjs';
-import { PI, hypot, round, max, min, smooth, ease } from '../core/math.mjs';
+import { xmasOn } from '../season/day.mjs';
+import { PI, hypot, round, max, min, smooth } from '../core/math.mjs';
 const byId = Object.fromEntries(SHAPES.map(s => [s.id, s])),
   within = (s, p) => (s.r ? hypot(p.x - s.x, p.z - s.z) <= s.r : p.x >= s.x0 && p.x <= s.x1 && p.z >= s.z0 && p.z <= s.z1);
 export const placeOf = p => PLACES.find(([id]) => within(byId[id], p))?.[1] ?? 'w.city';
@@ -75,19 +79,21 @@ const song = (p, w) => {
 export const createZone = ctx =>
   createWalkZone(ctx, {
     id: 'castle', kind: 'safe', fight: false,
-    music: p => ({ id: song(p, ctx.world), mix: { answer: ctx.world.cleared ? 1 : 0 } }),
+    music: (p, g, zone) =>
+      zone.xmas?.song ? { id: 'carol', fade: 1 } : { id: song(p, ctx.world), mix: { answer: ctx.world.cleared ? 1 : 0 } },
     views: VIEWS,
-    build: ({ env, ctx }) => buildCastle({ env, dawn: ctx.world.cleared }),
+    build: ({ env, ctx }) => withStones(buildCastle({ env, dawn: ctx.world.cleared }), 'castle', ctx.world.lit),
     spawns: {
-      south: { x: 0, z: 534, yaw: 0 }, north: { x: 0, z: 128, yaw: PI }, plaza: { x: 0, z: 334, yaw: 0 },
-      west: { x: -196, z: 320, yaw: -PI / 2 },
+      gate: { x: 0, z: 311.8, yaw: 0 }, south: { x: 0, z: 534, yaw: 0 }, north: { x: 0, z: 128, yaw: PI },
+      plaza: { x: 0, z: 334, yaw: 0 }, west: { x: -196, z: 320, yaw: -PI / 2 },
+      ...landings('castle'),
     },
     exits: [
       { id: 'avenue', test: p => p.z < 120.5, to: 'avenue', spawn: 'south' },
       { id: 'mountain', test: p => p.x < -200.5, to: 'mountain', spawn: 'south' },
     ],
     place: (p, t) => t(placeOf(p)),
-    goal: p => (p.z < 505 && Math.abs(p.x) < 31 ? `${max(0, round(p.z - 120))} m` : null),
+    goal: p => (p.z < 505 && Math.abs(p.x) < 31 ? ['w.northGate', p.z - 120] : null),
     actors({ zone, env, scene, stage }) {
       const guards = createGuards({ env, scene, spots: GUARDS, stand: stage.stand, low: quality.low }),
         smith = createSmith({ env, scene, ...SMITH, low: quality.low }),
@@ -96,7 +102,27 @@ export const createZone = ctx =>
       let near = -1,
         lit = [-2, 0, false],
         spot = null;
+      setHouses(stage.plan);
+      // 聖誕點燈：只有那幾天才載入，載好了才接上來。載不到就是平常的城
+      let xmas = null;
+      if (xmasOn(Date.now(), location.search))
+        import('../season/xmas.mjs')
+          .then(m => m.createXmas({ zone, root: scene, stage, env, ctx, low: quality.low }))
+          .then(x => (zone.dead ? x?.dispose() : (zone.xmas = xmas = x)))
+          .catch(e => console.warn('[floor-093] 聖誕點燈沒有載到，城照常', e));
+      const folk = [...GUARDS.map(([x, z]) => ({ x, z, kind: 'folk' })), { x: SMITH.x, z: SMITH.z, kind: 'folk' }];
       stage.kindle(w.gate ? 1 : 0);
+      zone.kindle = v => stage.kindle(v); // 標題畫面按下進入時，門先亮一次
+      // 從轉移門走出來。規格 README 開頭：「街上的人都停下來，看著你身後的門。它從來沒有亮過。」
+      // 鏡頭先在前面看著他和亮著的門，再繞回背後；玩家一動就快轉
+      zone.arrive = () => {
+        w.gate = true;
+        stage.kindle(1);
+        zone.perform({
+          from: { x: 0, z: 317.6 }, to: { x: 0, z: 311.8, f: PI }, walk: 2.2, spin: [PI, 1.1, 3.3], dur: 3.3, bare: true,
+          skip: true, at: [[0.3, () => say(ctx.t('w.gateOn'), ctx.t('w.gateOnSub'), 4)]],
+        });
+      };
       // 立誓：走到門塔前，把左手按在誓詞板上。碰到黑鋼的那一刻才算立下
       const stand = pose({
           hy: -0.03, lean: 0.05, lx: 0.27, ly: 0.84, lz: 0.04, rx: -0.3, ry: 0.84, rz: 0.1, dx: -0.15, dy: -0.6, dz: -0.7,
@@ -139,8 +165,10 @@ export const createZone = ctx =>
       return {
         guards,
         label: () => null,
+        marks: () => folk,
         update(dt, g, clock) {
           const p = g.player;
+          xmas?.update(dt, p, clock);
           guards.update(dt, clock, p, w.cleared);
           if (smith.update(dt, p, ctx.music?.beat ?? (clock * 76) / 60, w.cleared) && hypot(p.x - ANVIL.x, p.z - ANVIL.z) < 30)
             zone.fx.spark(ANVIL.x, 0.95, ANVIL.z, '#ffb56a', 0.5);
@@ -184,6 +212,8 @@ export const createZone = ctx =>
         },
         report: () => `守誓騎士城 ${round(zone.S.dist)} m，守軍 ${guards.count} 名`,
         dispose: () => {
+          zone.dead = true;
+          xmas?.dispose();
           guards.dispose();
           smith.dispose();
         },

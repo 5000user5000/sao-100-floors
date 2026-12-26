@@ -9,13 +9,13 @@ import { createI18n, pickLang } from './ui/i18n.mjs';
 import { createHud } from './boss/hud.mjs';
 import { createInput } from './ui/input.mjs';
 import { createSettings, loadPrefs, savePrefs } from './ui/settings.mjs';
-import { createSound } from './audio/sound.mjs';
+import { createSound, loadPack } from './audio/sound.mjs';
 import { createBand } from './audio/band.mjs';
-import { addHeavySfx } from './audio/heavy-sfx.mjs';
 import { createStageMusic, loadScores } from './audio/stage-music.mjs';
 import { context, playWhenSilent, unlockOnTap } from './audio/context.mjs';
 import { createFlash } from './fx/flash.mjs';
-import { createPace } from './fx/pace.mjs';
+import { createPace } from './core/pace.mjs';
+import { createWhy } from './core/why.mjs';
 import { skyVariant } from './sky/variants.mjs';
 import { CFG, rescueOf, saving, summary } from './boss/rules/combat.mjs';
 import { createWalkHud } from './ui/walk-hud.mjs';
@@ -25,14 +25,25 @@ import { createFarLand } from './scene/far-land.mjs';
 import { ZONES, pickZone, load, warmUp } from './zones/index.mjs';
 import { loadCast } from './core/hero.mjs';
 import { quality } from './core/env.mjs';
+import { software } from './core/gpu.mjs';
+import { loading } from './ui/loading.mjs';
 import { createOath } from './core/oath.mjs';
+import { dressSky } from './core/look.mjs';
+import { createSkyTrim } from './core/sky-trim.mjs';
+import { createOnePass } from './core/one-pass.mjs';
 import { createOathUi } from './ui/oath.mjs';
 import { keepScroll, easySlide } from './ui/menu.mjs';
+import { createTitle } from './ui/title.mjs';
+import { createAtlas } from './ui/atlas.mjs';
+import { createJourney } from './core/journey.mjs';
+import { allOpen } from '../../shared/travel/travel.js';
+import { STOPS, skips } from './scene/floor-plan.mjs';
+import { xmasOn } from './season/day.mjs';
 
 const $ = s => document.querySelector(s),
   sleep = ms => new Promise(r => setTimeout(r, ms));
 
-export async function main({ touch = null } = {}) {
+export async function main({ touch = null, login = { on: false, done: Promise.resolve() } } = {}) {
   const params = new URLSearchParams(location.search),
     dev = params.has('dev') && params.get('dev') !== '0',
     prefs = loadPrefs();
@@ -43,19 +54,22 @@ export async function main({ touch = null } = {}) {
       document.title = t('page.title');
     };
   relabel();
+  $('.tl-xmas').hidden = !xmasOn(Date.now(), location.search);
 
   /* ---------- 畫面 ---------- */
   // 上游 #305：減少動態效果管全畫面，選單動畫也要停。只寫玩家自己的選擇，系統設定由共用模組自己讀
   const still = () => document.body.classList.toggle('still', prefs.reduceFlicker === true);
   still();
-  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }),
-    // 上游技術手冊「色彩空間與高分屏頻寬鎖定」：電腦最多 1.55，手機最多 1.25
-    sharp = () => Math.min(devicePixelRatio, touch ? 1.25 : 1.55);
+  const soft = software(),
+    renderer = new THREE.WebGLRenderer({ antialias: !soft, powerPreference: 'high-performance' }),
+    // 上游技術手冊「色彩空間與高分屏頻寬鎖定」：電腦最多 1.55，手機最多 1.25。沒有顯示卡時只畫一半
+    sharp = () => (soft ? 0.5 : Math.min(devicePixelRatio, touch ? 1.25 : 1.55));
   const dynres = createPace({
     on: enabled(params.get('dynres')),
     apply: k => {
       renderer.setPixelRatio(sharp() * k);
       ctx.res = Math.min(ctx.res, k);
+      ctx.scaled?.(k);
     },
   });
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -82,24 +96,31 @@ export async function main({ touch = null } = {}) {
   /* ---------- 先開始抓 ---------- */
   // 彼此無關的東西同時抓，用到時才等。網路慢時，每多排一輪就多等 0.2 秒以上。
   // 角色模型（上游共用角色）一個 0.7 MB：一開始只要主角，隊友眠櫻庭才有。載不到就用替身，遊戲照樣能玩
-  quality.low = !!touch;
+  quality.low = !!touch || soft;
   const first = pickZone(location.search);
   let soundError = null;
   const cast = (...roles) =>
-      loadCast({ low: !!touch, roles }).catch(e => console.warn('[floor-093] 角色模型沒有載到，改用替身', e)),
+      loadCast({ low: quality.low, roles }).catch(e => console.warn('[floor-093] 角色模型沒有載到，改用替身', e)),
     trouble = what => m => {
       soundError ??= m;
       console.warn(`[floor-093] ${what}`, m);
     };
   const early = {
     sky: loadPreset(new URL('./sky/floor-093.json', import.meta.url).href),
-    sound: createSound({ volume: prefs.volume, muted: prefs.muted, onError: trouble('音訊') }),
     scores: loadScores(trouble('配樂')),
     zone: load(first),
     cast: cast('player'),
   };
   // 失敗留給用到的地方處理，這裡只是避免瀏覽器先報一次「沒有人接」
   for (const p of Object.values(early)) p.catch(() => {});
+  // 音效包 0.8 MB：等城和角色都抓完才開始，不跟它們搶頻寬（慢速網路因此早兩秒能開始）
+  const quiet = Promise.allSettled([early.zone, early.cast]),
+    sound = createSound({
+      volume: prefs.volume, muted: prefs.muted,
+      onError: trouble('音訊'),
+      // 要載哪一包由 sound.more 指定，一定要轉交：漏了的話，聖誕那包會變成把打鬥的再載一次，全部沒聲音（2026-12-25）
+      pack: o => quiet.then(() => loadPack(o)),
+    });
 
   /* ---------- 天空（S04）與音訊（S09） ---------- */
   const SKY = {},
@@ -107,11 +128,13 @@ export async function main({ touch = null } = {}) {
   let sky = null,
     clock = null,
     skyError = false;
-  // 天空用一半解析度畫（上游的 skyScale）：極光是整個畫面最貴的部分，1080p 每格從 17 ms 降到 10 ms，看不出差別。只改這一頁
-  for (const q of Object.values(SKY_QUALITY)) q.skyScale = Math.min(q.skyScale ?? 1, 0.5);
+  // 天空縮小了畫再放大（上游的 skyScale）：極光是整個畫面最貴的部分，又很柔，縮小看不出差別；星星另外畫，一樣銳利。
+  // 手機 0.35、電腦 0.38（一倍螢幕維持 0.5）都放大比對過，和 0.5 分不出來，每格再省約 1.2～2.4 ms。只改這一頁
+  const small = touch || soft ? 0.35 : Math.min(0.5, 0.59 / sharp());
+  for (const q of Object.values(SKY_QUALITY)) q.skyScale = Math.min(q.skyScale ?? 1, small);
   try {
     loadSkyData();
-    const base = await early.sky;
+    const base = dressSky(await early.sky);
     for (const k of ['base', 'night', 'dawn']) {
       SKY[k] = skyVariant(base, k);
       const bad = validatePreset(SKY[k]);
@@ -126,8 +149,9 @@ export async function main({ touch = null } = {}) {
     console.error('[floor-093] 天空無法載入', e);
     scene.background = new THREE.Color('#0b131f');
   }
-  const flash = createFlash(sky, prefs),
-    sound = addHeavySfx(await early.sound, m => console.warn('[floor-093] 重擊音效', m)),
+  const trim = createSkyTrim({ sky, camera }),
+    onePass = createOnePass({ scene, sky }),
+    flash = createFlash(sky, prefs),
     // 樂器的錄音（約 1.8 MB）等標題畫面出來才抓，不拖慢開場
     band = createBand({ onError: m => console.warn('[floor-093] 樂器檔沒有載到，改用合成器', m) }),
     music = createStageMusic({
@@ -140,10 +164,32 @@ export async function main({ touch = null } = {}) {
     bossHud = createHud({ t, camera, tr }),
     walkHud = createWalkHud({ t, camera, skills: CFG.skills });
   walkHud.fps = bossHud.fps;
-  const world = { yielded: new Set(), shades: new Set(), cleared: false, gate: false, oath: createOath(), told: new Set() }; // 這次遊玩的進度，只存在記憶體
+  // 這次遊玩的進度，只存在記憶體。skipped：用地圖轉移到它北邊而跳過的空甲；lit：亮著的路石
+  const world = {
+    yielded: new Set(), skipped: new Set(), shades: new Set(), lit: new Set(), cleared: false, gate: false, oath: createOath(), told: new Set(),
+  };
   const ctx = {
-    tr, THREE, renderer, scene, camera, sky, sound, music, hud: walkHud, t, prefs, flash, SKY, skyFog, dev, input: null, res: 1,
-    world, touch, sharp, spawn: undefined,
+    tr,
+    THREE,
+    renderer,
+    scene,
+    camera,
+    sky,
+    sound,
+    music,
+    hud: walkHud,
+    t,
+    prefs,
+    flash,
+    SKY,
+    skyFog,
+    dev,
+    input: null, res: 1,
+    world,
+    touch,
+    sharp,
+    spawn: undefined,
+    why: params.has('why') ? createWhy(renderer.getContext()) : null,
   };
   let zone = null,
     id = null,
@@ -152,9 +198,9 @@ export async function main({ touch = null } = {}) {
     busy = false,
     hp = 0;
   const black = $('#black'),
-    veil = { down: 0, load: 0 },
+    veil = { down: 0, load: 0, trip: 0 },
     shade = () => {
-      black.style.opacity = Math.max(veil.down, veil.load).toFixed(3);
+      black.style.opacity = Math.max(veil.down, veil.load, veil.trip).toFixed(3);
     };
   ctx.fade = (to, dt) => {
     const v = Math.abs(to - veil.down) < 0.004 ? to : veil.down + (to - veil.down) * (1 - Math.exp(-5 * dt));
@@ -169,9 +215,10 @@ export async function main({ touch = null } = {}) {
     sky?.setSleigh(on);
     sky?.setFireworks?.(on);
   };
+  // 這張地圖要用的檔：程式、貼圖，還有誰就等誰的模型（先有模型，建好場景才穿得上去）
+  const supplies = next => Promise.all([load(next), cast('player', ...(next === 'court' ? ['ally', 'ally2'] : []))]);
   async function goto(next, spawn) {
-    // 這張地圖有誰就等誰的模型：先建好場景才穿得上去
-    const [createZone] = await Promise.all([load(next), cast('player', ...(next === 'court' ? ['ally', 'ally2'] : []))]),
+    const [createZone] = await supplies(next),
       bones = new Set();
     zone?.root.traverse(o => {
       if (o.skeleton) bones.add(o.skeleton);
@@ -194,13 +241,14 @@ export async function main({ touch = null } = {}) {
     veil.down = 0;
     renderer.renderLists.dispose();
     zone = createZone(ctx);
+    onePass.fresh();
     zone.start();
     cue = zone.cue ?? null;
     if (next === 'court') {
       // 庭院沿用正式 Demo 的區域：認出彈反圈，再把固定形狀的弧光換成共用劍光
       zone.root.traverse(o => {
         const u = o.material?.uniforms;
-        if (u?.uHit && u.uR) cue = o;
+        if (u?.uHit && u.uR) cue ??= o;
         if (o.geometry?.type === 'RingGeometry' && u?.uC && ['60c8ff', 'dfeaff'].includes(u.uC.value.getHexString()))
           o.material.visible = false;
       });
@@ -214,7 +262,7 @@ export async function main({ touch = null } = {}) {
     const g = zone.game,
       p = g.player,
       b = g.boss;
-    arc.update(dt, p, current.player);
+    arc.update(dt, p, current.player, b);
     if (b.hp < hp && (p.state === 'attack' || p.state === 'skill') && Math.hypot(p.x - b.x, p.z - b.z) < 3.6) {
       const at = p.state === 'skill' ? CFG.skills[p.skill].hits.map(h => h[0]) : [CFG.attack.combo[p.combo].hit];
       if (at.some(h => p.t >= h && p.t < h + 0.06))
@@ -222,6 +270,11 @@ export async function main({ touch = null } = {}) {
     }
     hp = b.hp;
   }
+  // 試手感用：?dev=1&zone=court&bar=4 直接從第四階段（十三劍之前）開始。再來一場也一樣
+  const from = dev ? Number(params.get('bar')) : 0,
+    later = () => {
+      if (id === 'court' && from > 1) zone.dev.jumpBar(Math.min(from, 4));
+    };
   async function travel(next, spawn) {
     // 換地圖：變黑 → 換 → 開始 → 變亮
     if (busy) return;
@@ -236,17 +289,21 @@ export async function main({ touch = null } = {}) {
       else ctx.spawn = spawn;
       $('#loading').hidden = true;
       zone.begin();
+      later();
       await sleep(60);
       dim(0);
     } catch (e) {
-      console.error(e);
-      $('#loading').hidden = true;
-      const f = $('#fail');
-      f.querySelector('p').textContent = '載入失敗：' + (e?.message || e);
-      f.hidden = false;
+      broken(e);
     } finally {
       busy = false;
     }
+  }
+  function broken(e) {
+    console.error(e);
+    $('#loading').hidden = true;
+    const f = $('#fail');
+    f.querySelector('p').textContent = '載入失敗：' + (e?.message || e);
+    f.hidden = false;
   }
   const dim = to =>
     new Promise(done => {
@@ -263,8 +320,13 @@ export async function main({ touch = null } = {}) {
     });
   ctx.goto = goto;
   ctx.travel = travel;
+  await quiet;
+  loading.step('build');
+  await sleep(34); // 讓進度先畫出來，接下來搭場景會佔住一兩秒
   await goto(first, params.get('spawn') || undefined);
+  loading.step('light');
   if (sky) await sky.precompile().catch(() => {});
+  loading.done();
 
   /* ---------- 系統選單（S02） ---------- */
   const apply = (key, live) => {
@@ -328,8 +390,99 @@ export async function main({ touch = null } = {}) {
       renderer.domElement.focus?.();
     },
   });
-  const menuOpen = () => settings.open || vows.open;
+  const title = createTitle({
+    zone: () => zone,
+    gate: () => world.gate,
+    calm: () => flash.calm,
+    sfx: (name, o) => sound.sfx(name, o),
+    onOpen: () => zone?.pause(),
+    onClose: () => {
+      if (!menuOpen() && !document.hidden) zone?.resume();
+    },
+  });
+  // 地圖與轉移（ui/atlas.mjs、core/journey.mjs）
+  const journey = createJourney({
+    stops: STOPS,
+    at: () => zone.game.player,
+    // 打鬥中、倒下、正在做動作時不能走。眠櫻庭裡沒有地圖，這裡再擋一次
+    busy: () => {
+      if (!zone?.on || id === 'court' || busy) return 'act';
+      if (zone.game.player.state === 'down') return 'down';
+      return zone.S.act ? 'act' : zone.hot ? 'combat' : '';
+    },
+    prepare: s => supplies(s.zone),
+    // 畫面全黑時換過去。落在還沒讓路的空甲北邊，就當作它已經讓路
+    move: async s => {
+      const passed = skips(s.id, world.yielded);
+      for (const i of passed) {
+        world.yielded.add(i);
+        world.skipped.add(i);
+      }
+      try {
+        if (id === s.zone) zone.hop('@' + s.id);
+        else {
+          await goto(s.zone, '@' + s.id);
+          zone.begin();
+        }
+        const p = zone.game.player;
+        sound.sfx('wake', { gain: 0.7 });
+        zone.arc.shower(p.x, zone.height(p.x, p.z) + 2, p.z, 26);
+        ctx.hud.say(t(s.name), '', 2.2);
+      } catch (e) {
+        // 沒過去就不算跳過：建場景時要先知道誰讓路了，所以先記、失敗再收回
+        for (const i of passed) {
+          world.yielded.delete(i);
+          world.skipped.delete(i);
+        }
+        broken(e);
+      }
+    },
+    tell: k => ctx.hud.say(t(k), '', 3, true),
+    lit: world.lit,
+    // 走到城外的路石旁邊，它就亮起來（scene/waystone.mjs 自己會慢慢亮）
+    light: s => {
+      sound.sfx('wake', { gain: 0.45 });
+      ctx.hud.say(t('map.lit', { place: t(s.name) }), t('map.litSub'), 3.2);
+    },
+    all: allOpen(location.search),
+  });
+  const atlas = createAtlas({
+    t,
+    world,
+    zone: () => zone,
+    id: () => id,
+    journey,
+    free: () => !busy && !menuOpen(),
+    go: stop => {
+      const no = journey.request(stop);
+      if (no) return no;
+      // 從按下到換好都不能操作
+      busy = traveling = true;
+      ctx.input.reset();
+      return '';
+    },
+    onOpen: () => zone?.pause(),
+    onClose: () => {
+      if (menuOpen() || document.hidden) return;
+      zone?.resume();
+      renderer.domElement.focus?.();
+    },
+  });
+  let traveling = false;
+  const trip = dt => {
+    const v = journey.step(dt),
+      wait = traveling && v.wait;
+    if (v.dark !== veil.trip) {
+      veil.trip = v.dark;
+      shade();
+    }
+    if (traveling && $('#loading').hidden === wait) $('#loading').hidden = !wait;
+    if (traveling && !journey.moving) busy = traveling = false;
+  };
+  const menuOpen = () => settings.open || vows.open || title.open || atlas.open;
   const mute = () => {
+    // LINK START 播放中還看不到提示，按到 M 會不知不覺靜音
+    if (login.on) return;
     prefs.muted = !prefs.muted;
     apply('muted');
     ctx.hud.say(t(prefs.muted ? 'say.mute' : 'say.unmute'), '', 0.9);
@@ -352,13 +505,42 @@ export async function main({ touch = null } = {}) {
       return true;
     },
     begin = () => {
-      if (calm()) zone.begin();
+      if (calm()) {
+        zone.begin();
+        later();
+      }
     };
-  const go = (to, spawn) => {
+  const wake = () => {
     sounding = true;
     sound.unlock?.();
     music.unlock();
+  };
+  const go = (to, spawn) => {
+    title.close();
+    wake();
     if (calm()) travel(to, spawn);
+  };
+  // 標題的主按鈕：門亮起、光漫滿畫面，退掉時正從轉移門走出來（層主 2026-12-24）。減少動態效果開著、或 ?dev=1 的檢查，就用一般的淡入
+  const plain = dev && params.get('link') !== '1';
+  const enter = async () => {
+    if (login.on) return;
+    title.close();
+    wake();
+    if (!calm()) return;
+    if (plain || flash.calm || id !== 'castle') return travel('castle', 'gate');
+    busy = true;
+    try {
+      await title.enter();
+      ctx.spawn = 'gate';
+      zone.begin();
+      zone.arrive?.();
+    } catch (e) {
+      broken(e);
+    } finally {
+      // 出錯也要讓光退掉、把操作還回來，不然整頁按什麼都沒反應
+      title.leave();
+      busy = false;
+    }
   };
   ctx.input = createInput({
     canvas: renderer.domElement, skills: CFG.skills,
@@ -372,10 +554,10 @@ export async function main({ touch = null } = {}) {
       run: v => zone?.input.run(v),
       mute,
       menu: () => {
-        if (!busy) settings.show();
+        if (!busy && !login.on) settings.show();
       },
       start: () => {
-        if (!$('#start').hidden) go('castle', 'south');
+        if (!$('#start').hidden) enter();
         else if (!$('#end').hidden) begin();
       },
     },
@@ -390,9 +572,24 @@ export async function main({ touch = null } = {}) {
       e.preventDefault();
       return vows.show();
     }
-    if (zone === cueItems() && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey && (e.code === 'KeyE' || e.code === 'KeyF')) {
+    if (e.code === 'KeyF' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey && zone.xmas?.near) {
+      e.preventDefault();
+      return zone.xmas.again();
+    }
+    // 路上還不能用：zone 自己會說明
+    if (!e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey && (e.code === 'KeyE' || e.code === 'KeyF')) {
       e.preventDefault();
       return zone.input.press(e.code === 'KeyE' ? 'potion' : 'crystal');
+    }
+    // 地圖：和點小地圖同一件事
+    if (e.code === 'KeyT' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey && id !== 'court') {
+      e.preventDefault();
+      return atlas.show();
+    }
+    // 鏡頭轉回前進方向：和手機的「朝北」同一件事
+    if (e.code === 'KeyV' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey && zone.input.north) {
+      e.preventDefault();
+      return zone.input.north();
     }
     // 救人：自己跑過去，砍到他醒
     if (zone === cueItems() && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey && e.code === 'KeyR') {
@@ -413,8 +610,9 @@ export async function main({ touch = null } = {}) {
     held.clear();
     look();
   });
-  $('#go').onclick = () => go('castle', 'south');
+  $('#go').onclick = enter;
   $('#goRoad').onclick = $('#toRoad').onclick = e => go('avenue', e.currentTarget.id === 'toRoad' ? 'north' : 'south');
+  $('#goSouth').onclick = () => go('castle', 'south');
   $('#goHill').onclick = () => go('mountain', 'south');
   $('#goCourt').onclick = () => go('court');
   $('#toCity').onclick = () => go('castle', 'south');
@@ -431,19 +629,28 @@ export async function main({ touch = null } = {}) {
     }
     setTimeout(() => (b.textContent = t('result.copy')), 1500);
   };
-  for (const b of document.querySelectorAll('#start button')) b.disabled = false;
-  $('#go').dataset.i18n = 'w.goCity';
-  $('#go').textContent = t('w.goCity');
+  for (const b of document.querySelectorAll('#start button, #from button')) b.disabled = false;
+  $('#go').dataset.i18n = 'title.enter';
+  $('#go').textContent = t('title.enter');
   if (skyError) ctx.hud.say(t('error.sky'), '', 6, true);
   else if (soundError) ctx.hud.say(t('error.music', { detail: soundError }), '', 6, true);
+  else if (soft) ctx.hud.say(t('w.soft'), t('w.softSub'), 12);
   // 可以開始玩了。其他地圖的檔案與隊友的模型在背後慢慢抓（檢查用 title 這個記號分辨前後）
   performance.mark('title');
+  // 登入播完才輪到標題畫面：掀開背景，把焦點交給主按鈕，城裡的音樂也從這裡開始
+  login.sfx = (name, o) => sound.sfx(name, o);
+  const linked = login.on;
+  login.done.then(() => {
+    title.ready();
+    if (linked) wake();
+  });
   band.load();
   warmUp().then(() => cast('ally', 'ally2'));
 
   /* ---------- 主迴圈 ---------- */
   let parts = {},
-    mark = 0;
+    mark = 0,
+    drawn = 0;
   ctx.lap = k => {
     const n = performance.now();
     parts[k] = (parts[k] || 0) + n - mark;
@@ -453,12 +660,17 @@ export async function main({ touch = null } = {}) {
     parts = {};
     mark = performance.now();
     music.update(raw);
+    // 登入的白畫面蓋住時不用畫，先畫幾格把著色器準備好就停，讓過場順一點
+    if (login.covered && drawn++ > 3) return;
+    title.update(raw < 0.5 ? raw : dt);
     if (zone) {
       zone.update(dt, raw);
       courtArc(zone.on && !menuOpen() ? dt : 0);
       if (id === 'court' && zone.game.over === 'win') world.cleared = true;
     }
     vows.update(i18n.lang);
+    if (zone) trip(dt);
+    atlas.update(dt, i18n.lang);
     if (current.player?.scar) current.player.scar.visible = world.oath.broken;
     if (sky) {
       sky.update(clock.tick(dt), dt);
@@ -476,7 +688,11 @@ export async function main({ touch = null } = {}) {
           : 'night',
     );
     ctx.lap('sky');
+    camera.updateMatrixWorld();
+    trim.update();
     renderer.render(scene, camera);
+    zone?.painted?.(renderer);
+    if (ctx.live) ctx.why?.sent(zone.stage, tardy);
     ctx.lap('render');
   }
   const playing = () => !!zone?.on && !zone.game.over && !menuOpen() && !document.hidden && !busy,
@@ -487,6 +703,7 @@ export async function main({ touch = null } = {}) {
     lastT = 0,
     manual = false,
     cost = 0,
+    tardy = 0,
     live = false;
   renderer.setAnimationLoop(now => {
     timer.update(now);
@@ -505,6 +722,8 @@ export async function main({ touch = null } = {}) {
     }
     if (manual) return;
     ctx.live = live && playing();
+    // 該畫這一格的時候，晚了幾毫秒才輪到（core/why.mjs）
+    tardy = performance.now() - now;
     if (ctx.live && raw < 0.5) {
       dynres.sample(now, raw * 1000);
       if (raw > 0.025) zone.slow?.(raw * 1000, cost, parts);
@@ -547,12 +766,20 @@ export async function main({ touch = null } = {}) {
     get fighting() {
       return !!zone?.on && (id === 'court' || !!zone.locked);
     },
+    get close() {
+      return !!zone?.on && !!zone.close;
+    },
     get walking() {
       return !!zone?.on && id !== 'court';
     },
     get atVow() {
       return !!zone?.vow?.near && !busy;
     },
+    // 站在廣場的聖誕樹旁邊，可以再放一次煙火
+    get atTree() {
+      return !!zone?.xmas?.near && !busy;
+    },
+    fete: () => zone?.xmas?.again(),
     get lang() {
       return i18n.lang;
     },
@@ -581,6 +808,8 @@ export async function main({ touch = null } = {}) {
         travel,
         goto,
         zones: Object.keys(ZONES),
+        atlas,
+        journey,
         summary: () => summary(zone.game),
         force: m => zone.dev.force(m),
         setHp: (who, h) => zone.dev.setHp(who, h),

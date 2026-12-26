@@ -1,186 +1,31 @@
-// 招式的份量：每一劍落下時，石板、霜、花瓣、鏡頭與聲音怎麼反應（層主 2026-12-23：除了十三劍，其他招看起來都不沉重）。
+// 招式的份量：每一劍落下時，劍痕、石板、霜、花瓣、鏡頭與聲音怎麼反應。每一招的數字在 blows.mjs，這裡只管播。
 // 她的沉重有設定可循：背後拖著主根、未央的「不退」會把人推開（boss.md §5）、腳下是結霜的石板。所以份量都落在她碰得到的東西上，
 // 刀光只到劍摸得到的地方，不會飛出去變成投射物。判定與時間在 combat.mjs，這裡只讀。十三劍另有一套（thirteen-fx.mjs），不經過這裡。
+import * as THREE from 'three';
 import { CFG } from '../rules/config.mjs';
+import { PALE, PINK, TEAL, WEIGHT, angleOf } from './blows.mjs';
+import { createScars } from './scars.mjs';
 import { sin, cos, atan2, hypot, min, max, abs, exp, PI, clamp } from '../../core/math.mjs';
 
-const TEAL = '#7df0e0',
-  PALE = '#ffe9ee',
-  WARM = '#ffb8a8',
-  PINK = '#ffc4d4';
-const DOWN = { tilt: 1.12, dir: -1, half: 1.35, reach: 2.7, inner: 0.24 }; // 直劈：從上往下，弧的大小就是手臂加劍長。稍微傾斜，從玩家背後才看得到弧面
-
-// 一招一列，沒寫的就是沒有。長度是公尺。連斬的每一劍各自一列
-//   cut 弧光：tilt 傾斜、dir 1 從她的右邊揮到左邊（-1 反過來）、half 一半的角度、reach 多遠（沒寫就用招式的 reach）
-//   thrust 突刺的光：run 是走位的招，從出發點畫到終點
-//   crack 地裂：[多大, 往前拉長幾倍, 離她多遠]；dust 霜塵、stone 石屑、frost 碎霜：[散多遠, 離她多遠]
-//   veil 極光：[[多遠, 多高, 晚幾秒, 多亮], …]，沿著劍掃過的弧立起來。第三階段的重招沒寫也會有一片
-//   wind 劍壓：[推開花瓣幾公尺, 往兩側多寬]；sag 鏡頭往下沉幾公尺；stop 頓住幾秒；step 落劍前幾秒踏下重步；launch 出劍前幾秒蹬地衝出去
-//   sound：[名稱, 音量, 速度]
-export const WEIGHT = {
-  // 第一階段
-  refuse: {
-    cut: { tilt: 0.05, dir: -1, half: 1.75 }, frost: [4, 0, 1.7], dust: [2.6, 1.6], wind: [1.2, 1.75], sag: 0.05, step: 0.3,
-    sound: [
-      ['heavy', 0.85, 1],
-      ['frost', 0.4, 1],
-    ],
-  },
-  wing: { lane: true, wind: [2.6, 0.5], sag: 0.07, sound: [['heavy', 0.9, 0.72]] },
-  salute: {
-    cut: DOWN, crack: [1.5, 1.7, 1.5], dust: [3.2, 2.1], stone: [2.6, 1.9, 1.1], wind: [1.5, 0.9], sag: 0.14, stop: 0.07,
-    step: 0.36,
-    sound: [
-      ['slab', 1, 1],
-      ['heavy', 0.7, 0.85],
-    ],
-  },
-  triple: {
-    cut: { tilt: 0.08, dir: 1, half: 1.4 }, frost: [3, 0, 1.4], wind: [0.7, 1.4], sag: 0.03, step: 0.24,
-    sound: [['heavy', 0.55, 1.25]],
-  },
-  triple2: {
-    cut: { tilt: -0.08, dir: -1, half: 1.4 }, frost: [3, 0, 1.4], wind: [0.7, 1.4], sag: 0.03, sound: [['heavy', 0.55, 1.32]],
-  },
-  triple3: {
-    cut: DOWN, crack: [1.4, 1.7, 1.5], dust: [3, 2.1], stone: [2.4, 1.9, 1], wind: [1.4, 0.8], sag: 0.12, stop: 0.06, step: 0.34,
-    sound: [
-      ['slab', 0.95, 1.05],
-      ['heavy', 0.6, 0.9],
-    ],
-  },
-  spin: {
-    cut: { tilt: 0.03, dir: -1, half: PI, inner: 0.42 }, dust: [3.7, 0], frost: [3.6, 0, PI], wind: [1.5, PI], sag: 0.06,
-    step: 0.2,
-    sound: [
-      ['heavy', 0.9, 0.95],
-      ['frost', 0.4, 0.9],
-    ],
-  },
-  rush: {
-    thrust: { width: 0.6, run: true }, crack: [1, 1.7, 1.2], dust: [2.2, 1.3], wind: [1.5, 0.55], sag: 0.08, stop: 0.03,
-    launch: 0.1, sound: [['slab', 0.5, 1.25]],
-  },
-  riposte: {
-    cut: { tilt: -0.3, dir: 1, half: 1.65, reach: 3.5 }, crack: [1.5, 1, 1.6], dust: [3, 1.8], stone: [2.4, 1.7, 1.3],
-    frost: [4, 0, 1.6], wind: [1.8, 1.6], sag: 0.15, stop: 0.08, step: 0.3, color: WARM,
-    sound: [
-      ['slab', 0.95, 0.95],
-      ['heavy', 0.9, 0.85],
-    ],
-  },
-  // 第二階段
-  petal: {
-    cut: { half: 1.5, reach: 3.8 }, frost: [3.6, 0, 1.2], dust: [2.4, 1.5], wind: [1.3, 1.2], sag: 0.07, stop: 0.04, color: PINK,
-    sound: [['heavy', 0.8, 1.05]],
-  },
-  dash: {
-    thrust: { width: 0.85, run: true }, dust: [2.6, 0.6], frost: [2.6, 0, 1], wind: [2, 0.5], sag: 0.1, launch: 0.12,
-    sound: [['slab', 0.55, 1.2]],
-  },
-  roots: {
-    crack: [3.2, 1, 0.7], dust: [4.6, 0], stone: [4.2, 0, PI], wind: [1.8, PI], sag: 0.16, stop: 0.06, sound: [['slab', 1, 0.82]],
-  },
-  echo: {
-    cut: { tilt: -0.75, dir: 1, half: 1.3, reach: 3.2 }, crack: [1.2, 1.2, 1.7], dust: [2.4, 1.7], wind: [1.2, 1.2], sag: 0.08,
-    stop: 0.04,
-    sound: [
-      ['heavy', 0.9, 0.95],
-      ['slab', 0.45, 1.2],
-    ],
-  },
-  flurry: {
-    cut: { tilt: 0.1, dir: 1, half: 1.25 }, frost: [2.8, 0, 1.2], wind: [0.6, 1.3], sag: 0.025, step: 0.24,
-    sound: [['heavy', 0.5, 1.35]],
-  },
-  flurry2: {
-    cut: { tilt: -0.12, dir: -1, half: 1.25 }, frost: [2.8, 0, 1.2], wind: [0.6, 1.3], sag: 0.025, sound: [['heavy', 0.5, 1.42]],
-  },
-  flurry3: {
-    cut: { tilt: 0.62, dir: 1, half: 1.25 }, frost: [2.8, 0, 1.2], wind: [0.6, 1.3], sag: 0.02, sound: [['heavy', 0.5, 1.5]],
-  },
-  flurry4: {
-    cut: { tilt: 0.62, dir: -1, half: 1.25 }, frost: [2.8, 0, 1.2], wind: [0.6, 1.3], sag: 0.03, sound: [['heavy', 0.5, 1.36]],
-  },
-  flurry5: {
-    thrust: { width: 0.8 }, crack: [1.3, 1.9, 1.9], dust: [2.8, 2.2], stone: [2.4, 2, 0.8], wind: [2, 0.5], sag: 0.15, stop: 0.08,
-    step: 0.34, color: WARM,
-    sound: [
-      ['slab', 1, 1],
-      ['heavy', 0.8, 0.8],
-    ],
-  },
-  fall: {
-    cut: DOWN, crack: [3.4, 1, 1.25], dust: [4.8, 1.25], stone: [3.8, 1.25, PI], frost: [4.6, 1.25, PI], wind: [2.6, PI],
-    sag: 0.22, stop: 0.1,
-    sound: [
-      ['slab', 1, 0.74],
-      ['heavy', 0.7, 0.7],
-    ],
-  },
-  cross: {
-    cut: { tilt: 0.1, dir: 1, half: 1.1, reach: 3 }, thrust: { width: 0.7, run: true }, frost: [3, 0, 1], wind: [1.3, 0.5],
-    sag: 0.06, launch: 0.1,
-    sound: [
-      ['heavy', 0.8, 1.15],
-      ['slab', 0.35, 1.4],
-    ],
-  },
-  cross2: {
-    cut: { tilt: -0.1, dir: -1, half: 1.1, reach: 3 }, thrust: { width: 0.7, run: true }, frost: [3, 0, 1], wind: [1.3, 0.5],
-    sag: 0.08, launch: 0.1,
-    sound: [
-      ['heavy', 0.9, 1.05],
-      ['slab', 0.4, 1.3],
-    ],
-  },
-  // 第三階段
-  shadow: {
-    cut: { tilt: -0.62, dir: 1, half: 1.4, reach: 3.4 }, crack: [1.5, 1.3, 1.8], dust: [2.8, 1.8], stone: [2.2, 1.8, 1],
-    wind: [1.7, 1.4], sag: 0.13, stop: 0.07,
-    sound: [
-      ['slab', 0.8, 1],
-      ['heavy', 1, 0.85],
-    ],
-  },
-  embrace: { ring: true, sag: 0.05 },
-  aurora: {
-    cut: { tilt: -0.1, dir: 1, half: 1.31, reach: 5 },
-    veil: [
-      [2.3, 2.6, 0, 0.75],
-      [5, 1.7, 0.07, 0.5],
-      [8.4, 4.6, 0.16, 0.6],
-    ],
-    crack: [2.4, 2, 2.4], dust: [5.4, 3], stone: [4.4, 2, 1.2], frost: [7, 0, 1.3], wind: [3.2, 1.35], sag: 0.26, stop: 0.12,
-    step: 0.5,
-    sound: [
-      ['slab', 1, 0.66],
-      ['heavy', 1, 0.6],
-    ],
-  },
-  // 第四階段（十三劍之後）
-  chop: {
-    cut: DOWN, crack: [1.3, 1.7, 1.5], dust: [2.6, 2], stone: [2.2, 1.8, 1], wind: [1.2, 0.8], sag: 0.11, stop: 0.05, step: 0.22,
-    sound: [['slab', 0.85, 1.1]],
-  },
-  sweep: {
-    cut: { tilt: 0.02, dir: 1, half: 1.83 }, frost: [3.8, 0, 1.8], dust: [2.4, 1.5], wind: [1.2, 1.8], sag: 0.06, step: 0.22,
-    sound: [['heavy', 0.85, 1]],
-  },
-  thrust: {
-    thrust: { width: 0.55 }, crack: [1.1, 2.6, 2.6], dust: [2.2, 2.4], wind: [1.6, 0.45], sag: 0.1, stop: 0.04, step: 0.26,
-    sound: [
-      ['slab', 0.6, 1.2],
-      ['heavy', 0.6, 1],
-    ],
-  },
-};
-
-const SPRING = 13; // 鏡頭沉下去再浮回來的快慢
+const SPRING = 13, // 鏡頭沉下去再浮回來的快慢
+  // 鏡頭拉遠之後，同樣大的東西在畫面上小了三成，特效跟著放大（層主 2026-12-25）。刀光不放大：它畫的就是劍摸得到的地方
+  BIG = 1.3;
+// 出劍前纏上劍身的光，照階段換顏色：霜、花、極光、鋼（層主 2026-12-25：其他技能的效果要再加強）
+const AURA = [
+  { tone: ['#c4f7ff', '#2fa7b8'], motes: 'light' },
+  { tone: ['#ffc4d8', '#ff6f9f'], motes: 'petal' },
+  { tone: ['#a6ffe6', '#7a5bff'], motes: 'light' },
+  { tone: ['#f2f6ff', '#8fa6c8'], motes: 'light' },
+];
 // petals()：揮劍帶起的花瓣畫幾成，照選單的花瓣密度
-export function createWeight({ strikes, gust, sfx, flash, slow, petals = () => 1 }) {
-  const cam = { y: 0, v: 0 },
-    S = { flare: 0, stepId: -1, launchId: -1, rings: new WeakSet() };
+// roll：震波與地裂（shockwave.mjs）；bloom：炸開的花；aura：纏在劍上的光（blade-aura.mjs）。由 court.mjs 更新與收掉
+export function createWeight({ root, camera, strikes, roll, bloom, aura, gust, sfx, flash, slow, petals = () => 1 }) {
+  const scars = createScars({ root, flash, count: 6 }),
+    cam = { y: 0, v: 0 },
+    here = new THREE.Vector3(),
+    there = new THREE.Vector3(),
+    // fall：幾秒後，疊著的劍痕一起碎
+    S = { flare: 0, stepId: -1, launchId: -1, rings: new WeakSet(), fall: 0 };
   const nearby = (g, q) => clamp(1.35 - hypot(g.player.x - q.x, g.player.z - q.z) / 13); // 打在遠處的隊友身上時，鏡頭不用跟著沉
   const sink = (metres, g, at) => {
     if (!flash.calm) cam.v -= metres * SPRING * Math.E * nearby(g, at);
@@ -200,6 +45,46 @@ export function createWeight({ strikes, gust, sfx, flash, slow, petals = () => 1
       tilt = back ? t - Math.sign(t) * PI : t;
     return { tilt: Math.sign(tilt) * min(1.12, abs(tilt)), dir: back ? -1 : 1 };
   };
+  // 從 a 到 b 這條線，在畫面上是幾度、多長、中點在哪（換算成平行於畫面的一段）。衝到鏡頭後面的只算到鏡頭前 2.2 公尺
+  const across = (a, b) => {
+    here.set(a.x, 1, a.z).applyMatrix4(camera.matrixWorldInverse);
+    there.set(b.x, 1, b.z).applyMatrix4(camera.matrixWorldInverse);
+    if (-there.z < 2.2 && -here.z > 2.2) there.lerp(here, 1 - (-here.z - 2.2) / (there.z - here.z));
+    const far = -(here.z + there.z) / 2;
+    for (const v of [here, there]) v.multiplyScalar(far / max(0.5, -v.z));
+    const [x, y] = [there.x - here.x, there.y - here.y];
+    return { deg: deg(atan2(y, x)), span: hypot(x, y), mid: here.lerp(there, 0.5).applyMatrix4(camera.matrixWorld) };
+  };
+  const deg = r => (r * 180) / PI;
+  // 一劍留在空中的痕跡。突刺沿著她衝過來的線；落櫻斬沿著花瓣讓開的那道縫；其他的照她揮劍的弧
+  function score(w, { k, b, m, me, run, spot, at, lean, color }) {
+    const [long, wide, { lane, ...o } = {}] = w.scar,
+      from = run ? b.from : b.goal,
+      to = run ? b.goal : me,
+      gap = hypot(me.x - b.goal.x, me.z - b.goal.z),
+      slit = k === 'petal',
+      path = lane && across(from, to),
+      q = path?.mid ?? spot ?? at(slit ? 0.2 : clamp(gap * 0.55, 0.8, 2.2));
+    scars.cut({
+      x: q.x, z: q.z,
+      y: path?.mid.y ?? 1.2,
+      deg: lane ? path.deg : slit ? deg(b.petal?.ang ?? 0) : angleOf(lean),
+      long: lane ? long * path.span : long * BIG,
+      wide: wide * BIG,
+      color,
+      flare: 1.5,
+      power: b.parried ? 0.8 : 1,
+      // 連斬的前幾劍留在空中等最後一劍，單招的很快就散
+      keep: m.then ? 0.42 : 0.12,
+      stay: m.then ? 2.4 : 0.3,
+      ...o,
+    });
+    // 最後一劍：疊著的整朵再亮一次，然後一起碎
+    if (m.of && !m.then) {
+      scars.flash();
+      S.fall = 0.14;
+    }
+  }
   // 一劍落下
   function land(g, k, echoes) {
     const w = WEIGHT[k],
@@ -234,6 +119,23 @@ export function createWeight({ strikes, gust, sfx, flash, slow, petals = () => 1
         ink: 0.8, power: k1 * calm,
         cut,
       });
+    // 劍壓：刀光外緣晚一步推開的一圈，比較淡；橫斬還會在石板上刮出一道弧
+    if (w.cut && ground) {
+      const reach = w.cut.reach ?? m.reach;
+      strikes.slash({
+        ...at(),
+        f,
+        y: 1.05, delay: 0.045, reach: reach * 1.24, half: w.cut.half * 0.94,
+        ...lean,
+        inner: 0.72,
+        color: AURA[min(b.bar, 3)].tone[1],
+        ink: 0.25, power: 0.75 * calm,
+      });
+      if (abs(lean.tilt ?? 0) < 0.6) roll.arc({ ...at(), reach: reach * 1.02, half: w.cut.half, color, power: 0.75 * calm });
+    }
+    // 被彈開的重劍：碰不到地，力道從接劍的人腳下往外散
+    if (b.parried && w.sag >= 0.1)
+      roll.roll({ x: me.x, z: me.z, from: 0.5, reach: 4 + 12 * min(0.2, w.sag), speed: 20, tall: 0.9, color, power: 0.55 });
     for (const c of echoes ?? [])
       if (!c.dead)
         strikes.slash({
@@ -245,23 +147,43 @@ export function createWeight({ strikes, gust, sfx, flash, slow, petals = () => 1
         f,
         y: 1.12,
         reach: run ? far + 1.4 : m.reach,
-        width: w.thrust.width,
+        width: w.thrust.width * BIG,
         color,
         ink: 0.85, power: k1 * calm, cut: stop,
       });
+    if (w.scar) score(w, { k, b, m, me, run, spot, at, lean, color });
+    if (w.slab) {
+      // 彈開她的重劍，力道是接劍的人扛下來的：石板裂在他腳下，小一號
+      const [size, long, d] = w.slab,
+        o = { bold: true, speed: 30, color, power: calm };
+      if (ground) roll.crater({ ...at(d), size: min(8.6, size * 1.2), long, stay: 2.4, ...o });
+      else roll.crater({ x: me.x, z: me.z, size: size * 0.62, stay: 1.5, ...o });
+    }
+    if (w.wave && ground) {
+      const [far_, tall, slabs] = w.wave;
+      roll.roll({
+        ...at(w.slab?.[2] ?? 0),
+        from: 0.5, reach: far_ * BIG, speed: 24, tall: tall * BIG,
+        color,
+        power: 0.85,
+        slabs,
+      });
+    }
+    for (const reach of w.arcs ?? []) if (ground) roll.arc({ ...at(), reach, half: 0.42, color, power: 0.8 });
+    if (w.burst && ground) bloom.burst({ ...at(w.slab?.[2] ?? 1), y: 0.7, size: w.burst });
     if (w.lane) for (const [i, d] of [1.6, 3.6, 5.6].entries()) strikes.dust({ ...at(d), size: 2.1 + i * 0.3, delay: i * 0.06 });
     if (ground) {
       // 被彈開的劍碰不到地
       if (w.crack) strikes.crack({ ...at(w.crack[2]), size: w.crack[0], long: w.crack[1], color, power: calm });
-      if (w.dust) strikes.dust({ ...at(w.dust[1]), size: w.dust[0] });
-      if (w.stone) strikes.chips({ ...at(w.stone[1]), kind: 'stone', size: w.stone[0], spread: w.stone[2] });
+      if (w.dust) strikes.dust({ ...at(w.dust[1]), size: w.dust[0] * 1.2 });
+      if (w.stone) strikes.chips({ ...at(w.stone[1]), kind: 'stone', size: w.stone[0] * BIG, spread: w.stone[2] });
       if (w.stop && nearby(g, b.goal) > 0.4) slow(w.stop);
     }
     // 第二階段多花瓣，第三階段多極光：她把天上的光織進了雙翼（boss.md §6）
     if (b.bar === 1 && (w.cut || w.thrust))
       strikes.chips({
         ...at(0.6),
-        y: 0.8, kind: 'petal', size: 3.4,
+        y: 0.8, kind: 'petal', size: 3.4 * BIG,
         spread: w.cut?.half ?? 0.7,
         up: 0.8, color: '#f6cfda', power: k1, some: petals(),
       });
@@ -271,7 +193,7 @@ export function createWeight({ strikes, gust, sfx, flash, slow, petals = () => 1
     if (w.frost && ground)
       strikes.chips({
         ...at(w.frost[1]),
-        y: 0.5, kind: 'frost', size: w.frost[0], spread: w.frost[2], up: 0.55,
+        y: 0.5, kind: 'frost', size: w.frost[0] * BIG, spread: w.frost[2], up: 0.7,
         color: b.bar > 2 ? PALE : '#dff6ff',
         power: k1,
       });
@@ -299,8 +221,19 @@ export function createWeight({ strikes, gust, sfx, flash, slow, petals = () => 1
       cam.v = (cam.v - SPRING * j * dt) * e;
       S.flare = max(0, S.flare - dt * 5);
       gust.update(dt);
+      scars.update(dt);
+      if (S.fall > 0 && (S.fall -= dt) <= 0) scars.shatter(0.02);
       const b = g.boss,
         w = WEIGHT[b.move];
+      // 前兆走到三成開始纏上來，落劍那一刻最亮；越重的招燒得越旺。十三劍另有一套
+      if ((w?.cut || w?.thrust) && ['tele', 'strike'].includes(b.state) && b.fin?.phase !== 'swords' && !g.over)
+        aura.burn({
+          want: b.state === 'strike' ? 1 : clamp((b.t / b.dur - 0.3) / 0.6),
+          power: 0.85 + 3 * min(0.2, w.sag),
+          wide: 0.26 + 0.9 * min(0.2, w.sag),
+          over: 0.12 + 1.3 * min(0.2, w.sag),
+          ...AURA[min(b.bar, 3)],
+        });
       if (b.state === 'tele' && w) {
         // 落劍前：踏下重步，或蹬地衝出去
         const left = b.dur - b.t;
@@ -337,7 +270,10 @@ export function createWeight({ strikes, gust, sfx, flash, slow, petals = () => 1
     clear() {
       cam.y = cam.v = S.flare = 0;
       S.stepId = S.launchId = -1;
+      S.fall = 0;
+      scars.clear();
       gust.clear();
     },
+    dispose: () => scars.dispose(),
   };
 }

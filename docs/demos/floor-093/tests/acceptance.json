@@ -19,27 +19,27 @@
   "views": [
     {
       "name": "overview",
-      "query": "zone=court"
+      "query": "zone=court&link=0"
     },
     {
       "name": "arena",
-      "query": "zone=court"
+      "query": "zone=court&link=0"
     },
     {
       "name": "tree",
-      "query": "zone=court"
+      "query": "zone=court&link=0"
     },
     {
       "name": "plaza",
-      "query": "zone=castle"
+      "query": "zone=castle&link=0"
     },
     {
       "name": "bridge",
-      "query": "zone=avenue"
+      "query": "zone=avenue&link=0"
     },
     {
       "name": "grove",
-      "query": "zone=mountain"
+      "query": "zone=mountain&link=0"
     }
   ]
 }

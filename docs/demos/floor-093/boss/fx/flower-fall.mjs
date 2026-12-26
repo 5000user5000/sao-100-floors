@@ -1,12 +1,14 @@
 // 花落：十三劍期間，整座庭院的花（層主 2026-12-23：特效沒有花落之日的感覺；最後一劍改成把場上的櫻花與極光收到劍上打出去）。
 // 前十二劍：花一劍比一劍落得多，地上一劍比一劍白，每一劍都帶著滿場的花往那個方向走。
-// 第十三劍：空中與地上的花瓣捲到她的劍上，天上的極光一片片垂下來收窄，繞著劍身流進去；落劍時一口氣打出去，接得住的人把它從中間分開。
+// 第十三劍：空中與地上的花瓣捲到她的劍上，天上的極光一片片垂下來收窄，繞著劍身流進去，最後凝成劍尖上的一滴（last-drop.mjs）。
+// 落劍時花分三群：一道花浪往前推，接得住的人把它從中間分開；漣漪走到哪，地上的花就在哪裡掀起來；她背後的光之花謝了，再落下一批。
 // 沒有魔法：花瓣是劍風捲起來的真花，微光是離枝前吸過的極光；天上的光本來就是細根線（README §0）。打出去的是花瓣，不是劍氣。
 // 只管畫面，不碰判定與節奏。位置都在著色器裡算（落下、捲向劍、打出去三段接在一起），每格只更新幾個數字。
 import { AMOUNT } from '../../core/petal-amount.mjs';
 import * as THREE from 'three';
 import { VEIL, sheet } from '../../core/aurora.mjs';
 import { FINALE } from '../rules/config.mjs';
+import { RUN } from './last-drop.mjs';
 import { sin, cos, PI, min, max, smooth, ease, clamp } from '../../core/math.mjs';
 const RE = FINALE.reform;
 
@@ -17,33 +19,39 @@ const ROT = `mat3 rot(vec3 a){ vec3 s = sin(a), c = cos(a); return mat3(c.y*c.z,
 const PART = `uniform vec4 uCut; float part(float along, float l){ float w = uCut.z * smoothstep(uCut.w - 1.1, uCut.w + .4, along); return (l < 0. ? -1. : 1.) * w * (.62 + .24 * max(0., along - uCut.w)); }`;
 
 const FALL_V =
-  SPAN => `attribute vec4 aA, aB; uniform float uT, uFallen, uDense, uG, uLen, uFat, uR, uAsp; uniform vec3 uMid, uShift, uHilt, uAx, uOrg, uDir, uFoe; varying vec3 vN, vW; varying float vTint, vGlow, vHue; ${ROT} ${PART}
+  SPAN => `attribute vec4 aA, aB; uniform float uT, uFallen, uDense, uG, uLen, uFat, uR, uAsp, uDrop; uniform vec3 uMid, uShift, uHilt, uAx, uOrg, uDir, uFoe; uniform vec4 uBloom; varying vec3 vN, vW; varying float vTint, vGlow, vHue; ${ROT} ${PART}
   void main(){
     float t = uT * (.7 + .8 * aB.y), glow = 0., streak = 0., free = 1.; vec3 way = vec3(0., 1., 0.);
     // 一、落下：花瓣留在原地，兩個人走到哪，範圍就跟到哪
     vec3 p = aA.xyz * vec3(${SPAN}., ${TALL}., ${SPAN}.) + uShift * (.5 + aB.z); p.x += sin(t * 1.3 + aA.w * 40.) * .35; p.z += cos(t * 1.1 + aB.z * 40.) * .35; p.y = mod(p.y - uFallen * (.65 + .7 * aB.y), ${TALL}.);
     vec2 c = mod(p.xz - uMid.xz + ${SPAN / 2}., ${SPAN}.) - ${SPAN / 2}.; p = vec3(c.x + uMid.x, p.y + .03, c.y + uMid.z);
     float size = smoothstep(${SPAN / 2}., ${SPAN / 2 - 2.5}, max(abs(c.x), abs(c.y))) * smoothstep(${TALL}., ${TALL - 1.2}, p.y) * smoothstep(aB.x, aB.x + .05, uDense * 1.05), s = pow(aA.y, .75), L = s * uLen;
-    // 二、打出去：七成沿著劍的方向衝出去，三成往上炸開再慢慢落滿庭院。飛完就回到一
-    if (uR >= 0.) { float life = aB.z < .66 ? 1.1 + .9 * aB.w : 3. + 3. * aB.w, k = max(0., uR - .05 * aB.x), gone = smoothstep(life - .8, life, uR); vec3 q;
-      if (aB.z < .66) { float l = (aA.x - .5) * 2., v = 15. + 34. * aB.y, along = .5 + s * 3. + v / 2.2 * (1. - exp(-2.2 * k)), b = part(along, l), lat = l * (.14 + .1 * along) + b; q = uOrg + uDir * along + vec3(uDir.z, 0., -uDir.x) * lat; q.y = 1.12 + (aA.z - .5) * (.45 + .17 * along) + abs(b) * (aB.w - .25) * .8 + 1.1 * k * exp(-1.3 * k) * aB.w; streak = exp(-2.8 * k); way = normalize(uDir + vec3(uDir.z, 0., -uDir.x) * (l * .12 + b * .55)); }
-      else { float u = aA.x * 6.2832, e = .2 + 1.2 * aA.z, v = 4. + 13. * aB.y; q = uOrg + uDir * (.6 + s * 2.) + vec3(sin(u) * cos(e), sin(e), cos(u) * cos(e)) * v / 2. * (1. - exp(-2. * k)); q.y += 1.1; streak = exp(-8. * k) * .5; way = normalize(vec3(sin(u) * cos(e), sin(e), cos(u) * cos(e))); }
-      q.y -= .5 * pow(max(0., k - .35), 1.35) * (.6 + .6 * aB.y); q.x += sin(t * 1.7 + aA.w * 40.) * .3 * min(1., k); q.z += cos(t * 1.5 + aB.z * 40.) * .3 * min(1., k); q.y = max(q.y, .04);
-      if (uR < life) { p = q; size = 1. - gone; glow = exp(-1.5 * k); free = 0.; } else size *= smoothstep(life, life + 1.4, uR); }
+    // 二、打出去：分三群。飛完就回到一
+    if (uR >= 0.) { float pick = aB.z, life, k, far = 1.; vec3 q, sd = vec3(uDir.z, 0., -uDir.x);
+      // 往前推的花浪：中間高、兩端低的一道弧，前緣齊的，後面拖著零散的
+      if (pick < .42) { k = max(0., uR - .035 * aB.x); life = 1.3 + .9 * aB.w; float l = (aA.x - .5) * 2., d = (27. + 9. * aB.y) / 2.2 * (1. - exp(-2.2 * k)), y = pow(aA.z, .8) * (1.4 + .17 * d) * (1. - .7 * l * l), along = .5 + d * (1. - .22 * l * l) - 2.2 * s * s * min(1., d * .3) + .22 * y, b = part(along, l);
+        q = uOrg + uDir * along + sd * (l * (.8 + .36 * d) + b); q.y = .1 + y + abs(b) * (aB.w - .3) * .5; streak = exp(-2.6 * k); way = normalize(uDir + sd * (l * .45 + b * .5) + vec3(0., .2, 0.)); }
+      // 漣漪走到才掀起來：先往上竄，再慢慢飄下來
+      else if (pick < .8) { float r0 = 1.2 + 24. * pow(aA.z, .85), a = aA.x * 6.2832; k = uR + log(1. - r0 / ${RUN.far.toFixed(1)}) / ${RUN.rate.toFixed(2)}; life = 3.4 + 2.2 * aB.w; vec3 o = vec3(sin(a), 0., cos(a)); float kk = max(0., k);
+        q = uOrg + uDir * 1.5 + o * (r0 + 2. * (1. - exp(-2.6 * kk))); q.y = .04 + (.5 + 3.3 * aB.y * aB.y) * exp(-.016 * r0) * (1. - exp(-4. * kk)); streak = exp(-5. * kk) * .75; way = normalize(o * .45 + vec3(0., 1., 0.)); far = smoothstep(-.04, .03, k) * smoothstep(33.5, 31., length(q.xz)); }
+      // 光之花謝了，從花的位置落下來
+      else { k = uR - .75 - 1.7 * aB.x; life = 7.; float kk = max(0., k), a = aA.x * 6.2832, r = uBloom.w * .9 * sqrt(aA.z); q = uBloom.xyz + sd * sin(a) * r + vec3(0., cos(a) * r, 0.) + uDir * (.5 + 3. * aB.y) * (1. - exp(-.6 * kk)); q.y -= .42 * kk + .13 * kk * kk; far = smoothstep(0., .4, k) * step(.1, uBloom.w); }
+      k = max(0., k); if (pick < .8) q.y -= .5 * pow(max(0., k - .4), 1.35) * (.6 + .6 * aB.y); q.x += sin(t * 1.7 + aA.w * 40.) * .3 * min(1., k); q.z += cos(t * 1.5 + aB.w * 40.) * .3 * min(1., k); q.y = max(q.y, .04);
+      if (uR < life) { p = q; size = far * (1. - smoothstep(life - .8, life, uR)); glow = exp(-1.1 * k); free = 0.; } else size *= smoothstep(life, life + 1.4, uR); }
     // 三、捲向劍：近的先走，繞著她轉進來，最後貼在劍上繞著劍身跑
     float on = 0.;
     if (uG > 0.) { vec3 hub = uHilt + uAx * .6; vec2 o = p.xz - hub.xz; float r = length(o), a = atan(o.x, o.y), k = clamp((uG - .16 * aB.z - .4 * min(1., r / 14.)) / .46, 0., 1.), e = k * k * (3. - 2. * k), q = aA.w * 6.2832 + uT * (8. + 6. * aB.y) - s * 6.;
-      float g = fract(aA.y + uT * (.22 + .3 * aB.x)), wide = (.03 + .17 * aB.w * aB.w) * uFat * smoothstep(-.12, .16, g) * pow(1. - g, .6); vec3 U = normalize(cross(uAx, vec3(.31, .2, .93))), V = cross(uAx, U), b = uHilt + uAx * g * uLen + (U * cos(q) + V * sin(q)) * wide; a += 4.6 * e * e;
-      vec3 w = vec3(hub.x + sin(a) * r * (1. - e), mix(p.y, b.y, smoothstep(.3, 1., k)) + sin(3.1416 * k) * (aB.z - .4), hub.z + cos(a) * r * (1. - e)); w = mix(w, b, smoothstep(.62, 1., k)); p = w; on = smoothstep(.7, 1., k); size = mix(size, mix(.85, .8 * smoothstep(0., .08, g) * smoothstep(1., .9, g), on), e); glow = max(glow, e * .4 + on * .6); streak = max(streak * (1. - e), sin(3.1416 * k) * .3 + on * .42); way = normalize(mix(vec3(cos(a), .25, -sin(a)), uAx + (V * cos(q) - U * sin(q)) * .45, on) + vec3(1e-3)); free = max(free * (1. - on), k > 0. ? 1. - on : 0.); }
+      float g = fract(aA.y + uT * (.22 + .3 * aB.x)), wide = (.03 + .17 * aB.w * aB.w) * uFat * smoothstep(-.12, .16, g) * pow(1. - g, .6) * (1. - .8 * uDrop); vec3 U = normalize(cross(uAx, vec3(.31, .2, .93))), V = cross(uAx, U), b = uHilt + uAx * g * uLen + (U * cos(q) + V * sin(q)) * wide; a += 4.6 * e * e;
+      vec3 w = vec3(hub.x + sin(a) * r * (1. - e), mix(p.y, b.y, smoothstep(.3, 1., k)) + sin(3.1416 * k) * (aB.z - .4), hub.z + cos(a) * r * (1. - e)); w = mix(w, b, smoothstep(.62, 1., k)); p = w; on = smoothstep(.7, 1., k); size = mix(size, mix(.85, .8 * smoothstep(0., .08, g) * smoothstep(1., .9, g) * (1. - uDrop), on), e); glow = max(glow, e * .4 + on * .6); streak = max(streak * (1. - e), sin(3.1416 * k) * .3 + on * .42); way = normalize(mix(vec3(cos(a), .25, -sin(a)), uAx + (V * cos(q) - U * sin(q)) * .45, on) + vec3(1e-3)); free = max(free * (1. - on), k > 0. ? 1. - on : 0.); }
     vec4 cp = projectionMatrix * viewMatrix * vec4(p, 1.), cf = projectionMatrix * viewMatrix * vec4(uFoe, 1.); float near = distance(p, cameraPosition);
     size *= smoothstep(.7, 4., near); if (cp.w < cf.w && cf.w > 0.) size *= mix(1., smoothstep(.1, .34, length((cp.xy / cp.w - cf.xy / cf.w) * vec2(uAsp, .62))), free);      // 擋在她前面的縮小：看得清她的身體與劍
     size *= mix(.075, .135, aB.w); vec3 v; mat3 r3 = rot(vec3(aA.w, aB.z, aB.w) * 6.2832 + vec3(t * 1.9, t * 1.2, t * .8));
     if (streak > .03) { vec3 Z = normalize(cameraPosition - p), X = normalize(cross(way, Z)); v = X * position.x * mix(1., .7, streak) + way * position.y * (1. + (1.6 + 2.6 * aB.x) * streak) + Z * position.z; vN = Z; } else { v = r3 * position; vN = r3 * normalize(vec3(position.x * -.5, 0., 1.)); }
-    vW = p + v * size; vTint = aB.y; vGlow = glow; vHue = aA.w > .84 ? (aB.x < .5 ? 1. : 2.) * step(.02, glow) : 0.; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.);
+    vW = p + v * size; vTint = aB.y; vGlow = glow; vHue = aA.w > .84 ? (aB.x < .34 ? 1. : 2.) * step(.02, glow) : 0.; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.);
     if (size < .002) gl_Position = vec4(2., 2., 2., 1.); }`;
 const FALL_F = `uniform vec3 uFogC; uniform float uFogD, uLit; varying vec3 vN, vW; varying float vTint, vGlow, vHue;
   void main(){ vec3 n = normalize(vN) * (gl_FrontFacing ? 1. : -1.), base = mix(vec3(.62, .22, .36), vec3(.98, .66, .76), vTint), c = base * (abs(dot(n, normalize(vec3(-.45, .8, .5)))) * .55 + .34 + .16 * uLit);
-    if (vHue > .5) c = mix(c, vHue > 1.5 ? vec3(.22, .10, .62) : vec3(.0, .33, .27), .9 * min(1., vGlow * 1.6)); c += c * vec3(.7, .34, .48) * vGlow * uLit;
+    if (vHue > .5) c = mix(c, vHue > 1.5 ? vec3(.50, .30, .92) : vec3(.34, .70, .86), .7 * min(1., vGlow * 1.6)); c += c * vec3(.7, .34, .48) * vGlow * uLit;
     float f = 1. - exp(-pow(distance(vW, cameraPosition) * uFogD, 2.)); gl_FragColor = vec4(mix(c, uFogC, clamp(f * 1.2, 0., .85) * (1. - .7 * vGlow)), 1.);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -51,9 +59,13 @@ const FALL_F = `uniform vec3 uFogC; uniform float uFogD, uLit; varying vec3 vN, 
 
 // 地上的落花。遠處看不出一片一片，就淡成一層平均的顏色，才不會閃。uPull：舉起第十三劍時從外往裡收
 const CARPET_F = `uniform float uCover, uPull, uFogD, uLit; uniform vec3 uHer, uFogC; varying vec3 vW; float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); } float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1., 0.)), f.x), mix(h(i + vec2(0., 1.)), h(i + vec2(1., 1.)), f.x), f.y); }
-  float soft = 0.; vec4 leaf(vec2 q, float s, float cov){ vec2 i = floor(q), f = fract(q) - .5; float t = h(i + s + 5.) * 6.2832, z = 2.6 + 2.2 * h(i + s + 13.); f += (vec2(h(i + s + 3.), h(i + s + 7.)) - .5) * .6; f = vec2(f.x * cos(t) - f.y * sin(t), f.x * sin(t) + f.y * cos(t)); float d = length(vec2(f.x * (1.55 - f.y * z * .5), f.y)) * z + smoothstep(.16, .0, abs(f.x) * z) * smoothstep(.45, .95, f.y * z) * .6; return vec4(mix(vec3(.66, .24, .40), vec3(1., .66, .78), h(i + s + 11.)) * (.86 + .3 * f.y * z), smoothstep(1., .84 - soft, d) * step(h(i + s), cov)); }
-  void main(){ vec2 w = vW.xz - uHer.xz; float R = length(w), edge = 36. * (1. - uPull), big = n(vW.xz * .16 + 3.) * .65 + n(vW.xz * .55) * .35, cov = uCover * (.16 + 1.25 * smoothstep(.22, .72, big)) * smoothstep(edge, edge * .72 - .4, R) * smoothstep(33.5, 27., length(vW.xz)); if (cov < .01) discard; vec2 q = uHer.xz + w * (1. + .9 * uPull * uPull); float fw = fwidth(q.x) + fwidth(q.y), dust = n(vW.xz * 3.1) * .5 + n(vW.xz * 8.3) * .5, lod = smoothstep(.05, .2, fw);
-    soft = min(.7, fw * 6.); vec4 a = leaf(q * 5.3, 0., cov), b = leaf(q * 7.9 + 4.7, 31., cov * .9), c = b.a > .5 ? b : a; c.a = max(a.a, b.a); LAYER c = mix(c, vec4(vec3(.86, .48, .60) * (.7 + .6 * dust), min(.85, cov * (.3 + .75 * dust))), lod); float f = 1. - exp(-pow(distance(vW, cameraPosition) * uFogD, 2.)); gl_FragColor = vec4(mix(c.rgb * uLit * (1. + .5 * exp(-R * .4)), uFogC, clamp(f, 0., .72)), c.a);
+  float soft = 0.; vec4 leaf(vec2 q, float s, float cov, bool all){ vec2 i = floor(q) + s; float on = h(i); if (!all && cov < on) return vec4(0.); vec2 f = fract(q) - .5; float t = h(i + 5.) * 6.2832, z = 2.6 + 2.2 * h(i + 13.); f += (vec2(h(i + 3.), h(i + 7.)) - .5) * .6; f = vec2(f.x * cos(t) - f.y * sin(t), f.x * sin(t) + f.y * cos(t)); float d = length(vec2(f.x * (1.55 - f.y * z * .5), f.y)) * z + smoothstep(.16, .0, abs(f.x) * z) * smoothstep(.45, .95, f.y * z) * .6; return vec4(mix(vec3(.66, .24, .40), vec3(1., .66, .78), h(i + 11.)) * (.86 + .3 * f.y * z), smoothstep(1., .84 - soft, d) * step(on, cov)); }
+  void main(){ vec2 w = vW.xz - uHer.xz, q = uHer.xz + w * (1. + .9 * uPull * uPull); float fw = fwidth(q.x) + fwidth(q.y), R = length(w), edge = 36. * (1. - uPull), ra = smoothstep(edge, edge * .72 - .4, R), rb = smoothstep(33.5, 27., length(vW.xz)); if (ra * rb <= 0.) discard;
+    float big = n(vW.xz * .16 + 3.) * .65 + n(vW.xz * .55) * .35, cov = uCover * (.16 + 1.25 * smoothstep(.22, .72, big)) * ra * rb, lod = smoothstep(.05, .2, fw); if (cov < .01) discard; vec4 c = vec4(0.);
+    // 近處看得到一片片，遠處只剩平均的顏色：各算各的，中間那一段才兩種都算。上面那層蓋滿的地方，下面那層不必算
+    if (lod < 1.) { soft = min(.7, fw * 6.); bool all = lod > 0.; vec4 b = leaf(q * 7.9 + 4.7, 31., cov * .9, false); c = b; if (b.a < 1.) { vec4 a = leaf(q * 5.3, 0., cov, all || b.a > 0.); if (b.a <= .5) c = a; c.a = max(a.a, b.a); } LAYER }
+    if (lod > 0.) { float dust = n(vW.xz * 3.1) * .5 + n(vW.xz * 8.3) * .5; c = mix(c, vec4(vec3(.86, .48, .60) * (.7 + .6 * dust), min(.85, cov * (.3 + .75 * dust))), lod); } if (c.a <= 0.) discard;
+    float f = 1. - exp(-pow(distance(vW, cameraPosition) * uFogD, 2.)); gl_FragColor = vec4(mix(c.rgb * uLit * (1. + .5 * exp(-R * .4)), uFogC, clamp(f, 0., .72)), c.a);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }`;
@@ -77,12 +89,12 @@ const VEIL_V =
       vec3 e = uHilt + uAx * uLen * (.12 + .76 * h(i + 5.)); p = vec3(uHilt.x + sin(a) * r, mix(10. + 6. * h(i + 17.), e.y, pow(u, .78)) + .9 * sin(v * 2.6 + uT * .9 + i) * (1. - u), uHilt.z + cos(a) * r); p = mix(p, e + vec3(sin(a), 0., cos(a)) * r, smoothstep(.7, 1., u));
       vQ = vec2(v * mix(2.6, .9, u) + i * 5.3, i * 3.1 + u * .5); vY = (f - u) * .8; vS = v; vPink = smoothstep(.72, 1., u); vA = smoothstep(gone - .35, gone + .3, u) * smoothstep(0., .22, u) * (1. - .55 * smoothstep(.8, 1., u)) * mix(1.5, .95, smoothstep(.2, .7, u)); }
     else { float g = mod(i, 2.) < .5 ? -1. : 1., f = 1. + 17. * (1. - exp(-2.5 * uR)) * (.7 + .45 * h(i + 7.)), along = max(.2, f - u * (14. + 6. * h(i + 3.)) * min(1., uR * 4.)), w = v * .5 + .5, lat = g * (.3 + .7 * h(i + 11.) + .13 * along + w * (.5 + .9 * h(i + 13.))) + part(along, g) + .34 * sin(along * .8 - uT * 4. + i * 2.) * min(1., along * .18);
-      p = uOrg + uDir * along + vec3(uDir.z, 0., -uDir.x) * lat; p.y = .1 + w * (2.8 + 2.4 * h(i + 19.) + .14 * along) + .22 * sin(along * 1.1 - uT * 5. + i); vQ = vec2(along * .85 - uR * 1.5 + i * 7.7, i * 2.3); vY = w * 1.05; vS = 0.; vPink = .35 * w; vA = 1.3 * exp(-.95 * uR) * mix(.55, 1., smoothstep(0., .3, w)) * smoothstep(2., 6.5, distance(p, cameraPosition)) * smoothstep(0., .25, u) * smoothstep(1., .6, u) * smoothstep(.2, 1.6, along) * smoothstep(0., .08, uR); }
+      p = uOrg + uDir * along + vec3(uDir.z, 0., -uDir.x) * lat; p.y = .1 + w * (2.8 + 2.4 * h(i + 19.) + .14 * along) + .22 * sin(along * 1.1 - uT * 5. + i); vQ = vec2(along * .85 - uR * 1.5 + i * 7.7, i * 2.3); vY = w * 1.05; vS = 0.; vPink = .35 * w; vA = 1.35 * exp(-1.5 * uR) * smoothstep(1.7, 1.1, uR) * mix(.55, 1., smoothstep(0., .3, w)) * smoothstep(2., 6.5, distance(p, cameraPosition)) * smoothstep(0., .25, u) * smoothstep(1., .6, u) * smoothstep(.2, 1.6, along) * smoothstep(0., .08, uR); }
     vW = p; vec4 c = viewMatrix * vec4(p, 1.); vA *= smoothstep(1., 4.5, -c.z); gl_Position = projectionMatrix * c; }`;
 const VEIL_F =
   phone => `uniform float uLit, uT, uLeft; varying vec2 vQ; varying vec3 vW; varying float vY, vS, vA, vHue, vPink; ${VEIL(phone)}
-  void main(){ vec4 c = veil(vQ, vY, uT * 1.7); vec3 n = normalize(cross(dFdx(vW), dFdy(vW))), k = mix(c.rgb, vec3(.50, .22, 1.), vHue * .7); k = mix(k, vec3(1., .46, .74), vPink * .62);
-    float edge_ = smoothstep(.04, .6, abs(dot(n, normalize(cameraPosition - vW)))); gl_FragColor = vec4(k * c.a * vA * edge_ * smoothstep(1., .25, abs(vS)) * uLit * uLeft, 1.); }`; // edge_：側著看的地方淡掉，不然疊起來會變成一條硬邊
+  void main(){ vec3 n = normalize(cross(dFdx(vW), dFdy(vW))); if (vY < -.03 || vY > 1.25) discard; float edge_ = smoothstep(.04, .6, abs(dot(n, normalize(cameraPosition - vW)))), show = vA * edge_ * smoothstep(1., .25, abs(vS)) * uLit * uLeft; if (show < .002) discard; // 還沒垂到、暗到看不見的地方不必算
+    vec4 c = veil(vQ, vY, uT * 1.7); vec3 k = mix(c.rgb, vec3(.50, .22, 1.), vHue * .7); k = mix(k, vec3(1., .46, .74), vPink * .62); gl_FragColor = vec4(k * c.a * show, 1.); }`; // edge_：側著看的地方淡掉，不然疊起來會變成一條硬邊
 
 // 劍上的光：花瓣聚成的長刃裡面那一條。永遠面向鏡頭，中間白、邊緣是極光的青與紫
 const EDGE_V = `uniform vec3 uHilt, uAx; uniform float uLen; varying vec2 vU; void main(){ float u = uv.y, w = .46 * (1. - .82 * u * u); vec3 p = uHilt + uAx * u * uLen * 1.06; p += normalize(cameraPosition - p) * .3; vec3 s = normalize(cross(uAx, cameraPosition - p)); vU = vec2(uv.x * 2. - 1., u); gl_Position = projectionMatrix * viewMatrix * vec4(p + s * vU.x * w, 1.); }`;
@@ -160,7 +172,8 @@ export function createFlowerFall({
         side: THREE.DoubleSide, vertexShader: FALL_V(SPAN(phone)), fragmentShader: FALL_F,
         uniforms: {
           uT: T, uFallen: u(0), uDense: u(0), uG: G, uLen: LEN, uFat: u(1), uR: R, uAsp: u(1), uMid: u(mid), uShift: u(shift),
-          uHilt: HI, uAx: AX, uOrg: OR, uDir: DI, uFoe: u(foe), uCut: CU, uFogC: FC, uFogD: FD, uLit: LIT,
+          uHilt: HI, uAx: AX, uOrg: OR, uDir: DI, uFoe: u(foe), uCut: CU, uFogC: FC, uFogD: FD, uLit: LIT, uDrop: u(0),
+          uBloom: u(new THREE.Vector4()),
         },
       }),
     ),
@@ -173,10 +186,7 @@ export function createFlowerFall({
         transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1,
         vertexShader:
           'varying vec3 vW; void main(){ vW = (modelMatrix * vec4(position, 1.)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.); }',
-        fragmentShader: CARPET_F.replace(
-          'LAYER',
-          phone ? '' : 'vec4 e = leaf(q * 11.3 + 1.9, 57., cov * .9); if (c.a < .5) c = e;',
-        ),
+        fragmentShader: CARPET_F.replace('LAYER', phone ? '' : 'if (c.a < .5) c = leaf(q * 11.3 + 1.9, 57., cov * .9, all);'),
         uniforms: { uCover: u(0), uPull: u(0), uHer: u(mid.clone()), uFogC: FC, uFogD: FD, uLit: u(0.62) },
       }),
     ),
@@ -232,7 +242,8 @@ export function createFlowerFall({
     cover = 0,
     pull = 0,
     lift = 0,
-    burst = 0;
+    burst = 0,
+    drop = 0;
 
   return {
     // 平常的花瓣要留幾成：這裡的花夠多了，再加上去只會看不清她；收到劍上時幾乎全空
@@ -248,6 +259,11 @@ export function createFlowerFall({
     get pull() {
       return smooth(G.value);
     },
+    // 凝成一滴：凝了幾成、劍尖在哪裡
+    get drop() {
+      return drop;
+    },
+    tip,
     begin() {
       dense = cover = pull = burst = 0;
       G.value = 0;
@@ -261,7 +277,7 @@ export function createFlowerFall({
         m = q.material.uniforms,
         s = sin(f),
         c = cos(f),
-        k = (L.big ? 6.4 : 4) * (flash.calm ? 0.5 : 1);
+        k = (n === 12 ? 12 : L.big ? 6.4 : 4) * (flash.calm ? 0.5 : 1); // 聽風：滿場的花一起被吹走，之後風就停了
       q.position.set(x, 0, z);
       q.rotation.y = f;
       q.visible = true;
@@ -279,8 +295,8 @@ export function createFlowerFall({
         lz = L.k ? 1 : 0.35;
       wind.set((lx * c + lz * s) * k, ly * k * 0.8 + (L.slam || L.big ? 1.6 : 0), (-lx * s + lz * c) * k);
     },
-    // 第十三劍落下。hit：接下它的人（沒有人接的時候，她把劍偏開，花從旁邊過去）
-    release(x, z, f, hit) {
+    // 第十三劍落下。hit：接下它的人（沒有人接的時候，她把劍偏開，花從旁邊過去）；bloom：她背後那朵光之花在哪裡、多大
+    release(x, z, f, hit, bloom) {
       const g = hit ? 0 : 0.36,
         d = f + g;
       org.set(x, 0, z);
@@ -288,6 +304,8 @@ export function createFlowerFall({
       hit ? cut.set(hit.x, hit.z, 1, Math.hypot(hit.x - x, hit.z - z)) : cut.set(0, 0, 0, 99);
       R.value = 0;
       G.value = 0;
+      drop = 0;
+      air.material.uniforms.uBloom.value.set(bloom.at.x, bloom.at.y, bloom.at.z, bloom.size);
       veils.material.uniforms.uG.value = 0;
       pull = 0;
       cover = 0.12;
@@ -305,7 +323,8 @@ export function createFlowerFall({
         raise = ph === 'raise',
         a = air.material.uniforms,
         cu = carpet.material.uniforms;
-      T.value += ph === 'still' ? 0 : dt;
+      drop = raise ? smooth((f.t - f.dur + 0.5) / 0.3) : 0;
+      T.value += ph === 'still' ? 0 : dt * (1 - 0.9 * drop); // 凝成一滴的時候，空中的花也停住
       LIT.value = flash.calm ? 0.7 : 1;
       a.uAsp.value = camera.aspect;
       air.geometry.instanceCount = Math.round(AMOUNT * (SOME[prefs?.density] ?? SOME.mid)); // 照設定裡的花瓣密度
@@ -355,7 +374,7 @@ export function createFlowerFall({
               : heavy
                 ? 0.36 * smooth((0.8 - f.dur + f.t) / 0.6)
                 : 0,
-        k = raise ? clamp((f.t - 0.02) / (f.dur - 0.3)) : 0;
+        k = raise ? clamp((f.t - 0.02) / (f.dur - 0.48)) : 0;
       if (raise) G.value = max(G.value, 0.26 + 0.78 * k);
       else if (early) G.value = max(G.value, early);
       else G.value = max(0, G.value - dt * 1.5);
@@ -364,7 +383,7 @@ export function createFlowerFall({
       cu.uCover.value = cover;
       cu.uHer.value.set(b.x, 0, b.z);
       veils.material.uniforms.uG.value = raise
-        ? 0.2 + 0.85 * clamp(f.t / (f.dur - 0.22))
+        ? 0.2 + 0.88 * clamp(f.t / (f.dur - 0.42))
         : ph === 'gap' && n >= 12
           ? 0.2 * smooth((f.t - 0.9) / 1.1)
           : ph === 'sheathe'
@@ -400,16 +419,17 @@ export function createFlowerFall({
         V.uG.value = 0.06 + 1.02 * grow;
         V.uLeft.value = (1 - smooth((b.t - RE.back) / 0.6)) * 1.25;
       }
-      if (raise) LEN.value = 1 + (phone ? 2.3 : 2.6) * smooth((k - 0.1) / 0.8);
+      if (raise) LEN.value = 1 + (phone ? 2.3 : 2.6) * smooth((k - 0.1) / 0.8) * (1 - drop) ** 1.6;
+      a.uDrop.value = drop;
       const E = edge.material.uniforms.uA;
-      E.value = raise ? smooth((k - 0.05) / 0.8) * (flash.calm ? 0.55 : 1.1) : max(0, E.value - dt * 7);
+      E.value = raise ? smooth((k - 0.05) / 0.8) * (flash.calm ? 0.55 : 1.1) * (1 - 0.7 * drop) : max(0, E.value - dt * 7); // 光往劍尖流，劍身跟著暗
       edge.visible = E.value > 0.01;
       if (R.value >= 0) {
         R.value += dt;
         if (R.value > 7.5) R.value = -1;
       }
       burst = max(0, burst - dt * 2.2);
-      veils.visible = veils.material.uniforms.uG.value > 0 || (R.value >= 0 && R.value < 3.2);
+      veils.visible = veils.material.uniforms.uG.value > 0 || (R.value >= 0 && R.value < 1.7); // 兩排光幕先收，讓她背後那朵花當主角，也省下它的時間
       air.visible = dense > 0.01 || R.value >= 0 || G.value > 0;
       carpet.visible = cover > 0.015;
       for (const m of flocks)
@@ -419,13 +439,17 @@ export function createFlowerFall({
           m.visible = q.value < 1.7;
         }
       // 天上的線被抽走，落劍之後慢慢回來；樹冠一劍比一劍稀
-      lift = raise ? max(lift, smooth(k)) : forming && b.t < RE.back ? max(lift, 0.75 * smooth(grow)) : max(0, lift - dt * 0.7);
+      lift = raise
+        ? max(lift, smooth(k))
+        : forming && b.t < RE.back
+          ? max(lift, 0.75 * smooth(grow))
+          : max(0, lift - dt * (ph === 'caught' ? 0.32 : 0.7)); // 接下第十三劍之後慢一點回來，先看花
       if (sky && lift > 0) sky.uGather.value = max(sky.uGather.value, lift);
       if (crown && b.bar === 3 && f) crown.count = Math.round(crown.count * (1 - 0.5 * min(1, on ? n / 12 : 1)));
     },
     clear() {
       for (const m of all) m.visible = false;
-      dense = cover = pull = lift = burst = 0;
+      dense = cover = pull = lift = burst = drop = 0;
       G.value = 0;
       R.value = -1;
       edge.material.uniforms.uA.value = 0;

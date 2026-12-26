@@ -1,0 +1,57 @@
+/* 標題畫面：後面是城裡的即時畫面，轉移門在正中間。上面放標題，門下面放 LINK START，其他功能收在最下面一排 */
+#start.title { position: fixed; inset: 0; z-index: 4; display: grid; grid-template-rows: auto 1fr auto auto; justify-items: center; text-align: center; color: #eef4f8;
+  padding: calc(max(5.5vh, 20px) + env(safe-area-inset-top)) calc(20px + env(safe-area-inset-right)) calc(14px + env(safe-area-inset-bottom)) calc(20px + env(safe-area-inset-left));
+  background: linear-gradient(rgba(5, 9, 16, .62), rgba(5, 9, 16, .18) 34%, rgba(5, 9, 16, 0) 52%, rgba(5, 9, 16, .34) 72%, rgba(5, 9, 16, .82)); transition: opacity .7s; }
+#start.title[hidden] { display: none; }
+/* 城還沒載好之前蓋著，好了再淡出 */
+#start.title::before { content: ''; position: absolute; inset: 0; z-index: -1; background: radial-gradient(ellipse 90% 70% at 50% 62%, #12232f, #070d15 72%); transition: opacity 1.4s; } #start.title.ready::before { opacity: 0; }
+#start.title.dive { opacity: 0; pointer-events: none; }
+.tl-eyebrow { display: flex; align-items: center; justify-content: center; gap: 14px; margin: 0 0 10px; font-size: 12px; letter-spacing: .32em; color: #9fe6d6; }
+.tl-eyebrow i { width: 44px; height: 1px; background: linear-gradient(90deg, transparent, #9fe6d6, transparent); }
+.tl-eyebrow span { padding-left: .32em; }
+#start.title h1 { margin: 0; font-family: 'Songti TC', 'Noto Serif TC', 'Source Han Serif TC', 'Hiragino Mincho ProN', PMingLiU, 'Songti SC', serif; font-weight: 700; font-size: clamp(34px, 5.4vw, 74px); line-height: 1.22; letter-spacing: .1em; text-indent: .1em; text-shadow: 0 2px 26px rgba(5, 9, 16, .75), 0 0 2px rgba(5, 9, 16, .6); }
+/* 副標是英文名稱，寫在 index.html；英文版的標題就是它，所以不顯示 */
+html:lang(en) .tl-sub { display: none; }
+.tl-sub { margin: 8px 0 0; font-size: 12.5px; letter-spacing: .3em; text-indent: .3em; color: #c9d6df; text-shadow: 0 1px 10px rgba(5, 9, 16, .9); }
+.tl-main { grid-row: 3; display: grid; justify-items: center; gap: 12px; margin-bottom: 1.2vh; }
+.tl-xmas { margin: 0; padding: 5px 14px 6px; border: 1px solid rgba(255, 176, 208, .5); border-radius: 999px; background: rgba(46, 14, 34, .5); color: #ffdbe8; font-size: 13px; letter-spacing: .08em; } .tl-xmas[hidden] { display: none; }
+.tl-vow { margin: 0; font-family: 'Songti TC', 'Noto Serif TC', 'Hiragino Mincho ProN', PMingLiU, serif; font-size: 16px; letter-spacing: .22em; text-indent: .22em; color: #f3cdd8; text-shadow: 0 1px 12px rgba(5, 9, 16, .95); }
+/* 黑鋼的板子，切角，極光色的邊 */
+#go.tl-go { position: relative; min-width: 268px; min-height: 58px; padding: 0 34px; border: 0; color: #f4fbff; font: inherit; font-size: 19px; font-weight: 600; letter-spacing: .2em; text-indent: .2em; cursor: pointer; isolation: isolate;
+  background: linear-gradient(100deg, #8778b5, #5fb8a8 46%, #dcebea 62%, #5fb8a8); clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px); }
+#go.tl-go::before { content: ''; position: absolute; inset: 1.5px; z-index: -1; background: linear-gradient(rgba(16, 27, 40, .95), rgba(9, 16, 26, .97)); clip-path: inherit; transition: background .25s; }
+#go.tl-go::after { content: ''; position: absolute; inset: 0; z-index: -1; background: radial-gradient(ellipse 60% 90% at 50% 110%, rgba(95, 184, 168, .5), transparent 70%); animation: tl-breathe 4.2s ease-in-out infinite; }
+#go.tl-go:hover:not(:disabled)::before, #go.tl-go:focus-visible::before { background: linear-gradient(rgba(30, 62, 74, .95), rgba(15, 34, 46, .97)); }
+#go.tl-go:focus-visible { outline: 0; } #go.tl-go:focus-visible::after { background: radial-gradient(ellipse 70% 120% at 50% 110%, rgba(220, 235, 234, .75), transparent 72%); }
+#go.tl-go:disabled { cursor: default; font-size: 15px; letter-spacing: .16em; color: #9fb2c1; } #go.tl-go:disabled::after { opacity: .3; animation: none; }
+/* 載入時按鈕下面那一行：正在做什麼。不佔位置，好了之後版面才不會跳 */
+.tl-main { position: relative; } .tl-stage { position: absolute; top: 100%; left: 50%; margin: 10px 0 0; transform: translateX(-50%); white-space: nowrap; font-size: 13px; letter-spacing: .1em; color: #a9bac7; text-shadow: 0 1px 8px rgba(5, 9, 16, .95); }
+#start.ready .tl-stage, .linking .tl-stage { display: none; }
+/* 按下 LINK START：光從門裡漫出來，接到過場的白畫面 */
+#flare { position: fixed; left: 50%; top: 50%; width: 100vmax; height: 100vmax; margin: -50vmax 0 0 -50vmax; z-index: 3; pointer-events: none; border-radius: 50%; background: radial-gradient(circle, #f6f9fd 0, #f6f9fd 26%, rgba(196, 236, 255, .82) 38%, rgba(120, 205, 240, .34) 54%, rgba(95, 184, 220, 0) 70%); } #flare[hidden] { display: none; }
+/* 登入之前先鋪白，過場淡入時才不會先閃過標題；載入失敗的訊息要蓋在過場上面 */
+.linking body { background: #f6f9fd; } .linking :is(#start, .hud) { visibility: hidden; } #fail { z-index: 99995; }
+/* 網路慢時，過場載好之前不要只有一片白 */
+.linking body::after { content: 'AINCRAD ・ FLOOR 93'; position: fixed; inset: 0; z-index: 1; display: grid; place-items: center; font-size: 13px; letter-spacing: .4em; text-indent: .4em; color: #7f97ab; animation: tl-late .5s .7s both; }
+@keyframes tl-late { from { opacity: 0; } }
+/* 登入播完，標題一行一行浮出來。城還沒載好時，先看得到樓層名和「載入中」，其餘等載好再出現 */
+#start.title header > *, .tl-main > *, .tl-nav { transition: opacity .9s, transform 1.1s cubic-bezier(.2, .7, .2, 1); }
+.linking #start.title header > *, .linking #go, #start.title:not(.ready) :is(.tl-vow, .tl-key, .tl-nav) { opacity: 0; transform: translateY(12px); }
+#start h1 { transition-delay: .25s; } #start .tl-sub { transition-delay: .5s; } #start #go { transition-delay: .7s; } #start.ready .tl-vow { transition-delay: .8s; } #start.ready .tl-key { transition-delay: 1.1s; } #start.ready .tl-nav { transition-delay: 1.2s; }
+@keyframes tl-breathe { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }
+.tl-key { margin: 0; min-height: 30px; display: flex; align-items: center; gap: 14px; font-size: 12.5px; letter-spacing: .1em; color: #a9bac7; text-shadow: 0 1px 8px rgba(5, 9, 16, .95); } .touch .tl-key { display: none; }
+
+.tl-nav { grid-row: 4; display: flex; flex-wrap: wrap; justify-content: center; gap: 2px 6px; }
+.tl-nav button, .tl-nav a { min-height: 44px; padding: 0 14px; display: inline-flex; align-items: center; border: 0; background: none; color: #c5d3dd; font: inherit; font-size: 14px; letter-spacing: .08em; text-decoration: none; cursor: pointer; text-shadow: 0 1px 8px rgba(5, 9, 16, .95); }
+.tl-nav button:hover, .tl-nav a:hover { color: #fff; } .tl-nav :focus-visible { outline: 2px solid #5fb8a8; outline-offset: -4px; border-radius: 6px; } .tl-nav button:disabled { opacity: .45; cursor: default; }
+dialog.tl-box { margin: 0; color: var(--ink); } dialog.tl-box:not([open]) { display: none; } dialog.tl-box::backdrop { background: rgba(5, 8, 13, .5); }
+.tl-from { display: grid; gap: 8px; margin: 4px 0 14px; } .tl-from button { display: grid; gap: 2px; justify-items: start; text-align: left; padding: 10px 16px 11px; } .tl-from strong { font-size: 16px; font-weight: 600; } .tl-from em { font-style: normal; font-size: 13px; color: var(--dim); }
+/* 標題畫面上不放遊戲中的角落資訊 */
+body.at-title #fps, body.at-title #badge { display: none; }
+:lang(en) #start.title h1 { font-size: clamp(27px, 4.5vw, 62px); letter-spacing: .03em; text-indent: 0; }
+@media (orientation: portrait) { #start.title h1 span { display: block; } #start.title h1 { font-size: clamp(38px, 12.6vw, 84px); } :lang(en) #start.title h1 { font-size: clamp(26px, 8.2vw, 56px); } .tl-sub { font-size: 10.5px; letter-spacing: .18em; } .tl-main { margin-bottom: 4.4vh; } .tl-nav { gap: 0 2px; } .tl-nav button, .tl-nav a { padding: 0 9px; font-size: 13.5px; letter-spacing: .05em; } :lang(en) .tl-nav button, :lang(en) .tl-nav a { letter-spacing: 0; } }
+@media (max-height: 460px) and (orientation: landscape) { #start.title { padding-top: calc(12px + env(safe-area-inset-top)); padding-bottom: calc(4px + env(safe-area-inset-bottom)); } #start.title h1, :lang(en) #start.title h1 { font-size: 34px; } .tl-eyebrow { margin-bottom: 4px; } .tl-sub { margin-top: 3px; font-size: 10.5px; } .tl-main { gap: 2px; margin-bottom: 0; } .tl-vow { display: none; } #go.tl-go { min-height: 46px; font-size: 17px; } }
+@media (prefers-reduced-motion: reduce) { #start.title header > *, .tl-main > *, .tl-nav { transition: none; } #go.tl-go::after { animation: none; } #start.title { transition: none; } }
+/* 共用過場在直式手機上，「LINK START」會斷成兩行、英文的樓層名會超出畫面。只在這一頁放寬，不改共用檔 */
+.sao-ls-overlay :is(.sao-ls-banner, .sao-ls-welcome) { width: 100%; box-sizing: border-box; padding: 0 22px; } .sao-ls-overlay .sao-ls-welcome-title { white-space: normal; text-wrap: balance; } .sao-ls-overlay .sao-ls-link-text { white-space: nowrap; }
+@media (max-width: 420px) { .sao-ls-overlay .sao-ls-link-text { font-size: 30px; letter-spacing: .26em; padding-left: .26em; } }

@@ -1,10 +1,11 @@
 // 眠櫻庭的鏡頭動作：近身時繞到側後方、行禮與十三劍改成過肩、有人睡著時轉向那根樁。平常站在哪裡由 rig.mjs 決定，這裡疊在它後面。
 // at 是「鏡頭以為她站的地方」（steady.mjs）：她瞬間換位時慢慢跟上，鏡頭不會甩。
 import * as THREE from 'three';
-import { smooth, hypot, ease, cos, sin, max, atan2, min, PI } from '../core/math.mjs';
+import { smooth, hypot, ease, cos, sin, max, atan2, mix, PI } from '../core/math.mjs';
 import { CFG, FINALE } from './rules/config.mjs';
 
-const SIDE = 0.3; // 近身時鏡頭繞過去多少（弧度，約 17 度）
+const REL = FINALE.release,
+  SIDE = 0.3; // 近身時鏡頭繞過去多少（弧度，約 17 度）
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 
 // spot(right, y, front, 放進哪裡)：以她跪下的地方為中心的位置（last-props.mjs）
@@ -17,7 +18,9 @@ export function createLens({ game, S, camera, anti, at, spot }) {
       on = !g.over && !['intro', 'oath', 'freed', 'finale'].includes(b.state),
       want = on ? SIDE * (1 - smooth((hypot(p.x - b.x, p.z - b.z) - 3) / 4)) : 0;
     S.side = (S.side ?? 0) + (want - (S.side ?? 0)) * ease(2.6, dt);
-    S.up = (S.up ?? 0) + ((b.move === 'fall' && b.state === 'tele' && b.t > 0.3 ? 1 : 0) - (S.up ?? 0)) * ease(5, dt);
+    // 墜櫻與斷想：退開、抬高，看得到整個範圍
+    const wide = (b.move === 'fall' && b.state === 'tele' && b.t > 0.3) || b.art?.k === 'reverie';
+    S.up = (S.up ?? 0) + ((wide ? 1 : 0) - (S.up ?? 0)) * ease(5, dt);
   }
   // 行禮時靠近她；單挑開場、十三劍與對劍改成過肩，她才不會被玩家擋住
   const eye = V(),
@@ -33,8 +36,18 @@ export function createLens({ game, S, camera, anti, at, spot }) {
       relicT = b.t > 2.35,
       call = b.state === 'claim' && b.t < 1.75,
       fight = call || (b.bar === 3 && !['pull', 'crack', 'freed', 'still'].includes(b.state)),
+      // 斬主根：左手抓住根之後切到她背後，割斷了再切回正面。切換的那一格不補間
+      behind = close && b.t > REL.grab - 0.12 && b.t < REL.cut + 0.42,
+      shot = !close || b.t > FINALE.reform.gone ? '' : behind ? 'back' : b.t < REL.cut ? 'front' : 'after',
       want = close ? smooth((b.t - 0.2) / 1) : end ? 1 : fight ? 0.9 : 0;
     S.lens = (S.lens ?? 0) + (want - (S.lens ?? 0)) * ease(4, dt);
+    if (shot !== S.shot) {
+      if (shot === 'back' || shot === 'after') {
+        S.lens = 1;
+        S.lensOn = false;
+      }
+      S.shot = shot;
+    }
     if (S.lens < 0.005) {
       S.lensOn = false;
       return;
@@ -45,7 +58,14 @@ export function createLens({ game, S, camera, anti, at, spot }) {
       uz = (p.z - q.z) / d,
       tall = camera.aspect < 1;
     // 舉起第十三劍：鏡頭退開、壓低、抬頭，看得到整把花刃
-    if (close) {
+    if (behind) {
+      // 腰的高度，從右後方看過去：左手、主根、橫在腰後的劍都在畫面裡，慢慢推近
+      const k = smooth((b.t - REL.grab) / (REL.cut - REL.grab)),
+        r = (tall ? 2.7 : 2.15) - 0.25 * k,
+        a = b.f + PI + 0.62;
+      eye.set(b.x + sin(a) * r, 1.28 - 0.1 * k, b.z + cos(a) * r);
+      aim.set(b.x - sin(b.f) * 0.12, 1.12, b.z - cos(b.f) * 0.12);
+    } else if (close) {
       // 她散開之後才移去中央；聚起來時退遠一點，看得到整片花與極光。玩家站得近就繞到旁邊拍，不讓背影擋住
       const Q = FINALE.reform,
         w = smooth((b.t - Q.gone - 0.3) / 0.5) * (1 - smooth((b.t - Q.back - 0.1) / 1.1)),
@@ -75,15 +95,38 @@ export function createLens({ game, S, camera, anti, at, spot }) {
       S.near =
         (S.near || 0) +
         ((b.state === 'finale' && !['still', 'caught'].includes(b.fin.phase) ? 1 : 0) - (S.near || 0)) * ease(3, dt);
-      S.high =
-        (S.high || 0) +
-        ((b.state === 'finale' && b.fin.phase === 'raise' ? 1 : 0) - (S.high || 0)) *
-          ease(b.state === 'finale' && b.fin.phase === 'raise' ? 4.5 : 3, dt);
+      // 落劍之後再看一會：她背後的花開了才回到平常（fx/last-drop.mjs）
+      const f13 = b.state === 'finale' ? b.fin : null,
+        art = b.art,
+        // 終末：她在天上時退遠、放低，地上的圈、玩家和天上的她同時在畫面裡
+        high = art?.k === 'demise' && art.t > CFG.moves.demise.rise,
+        lift = high
+          ? 0
+          : f13?.phase === 'raise'
+            ? 1
+            : (f13?.phase === 'caught' && f13.t < 1.6) || f13?.phase === 'sheathe'
+              ? 0.55
+              : 0;
+      S.high = (S.high || 0) + (lift - (S.high || 0)) * ease(lift === 1 ? 4.5 : 3, dt);
       const up = S.high,
-        back = (tall ? 4.1 : 2.3) - S.near * (tall ? 0.55 : 0.2) - S.kick * 0.22 + up * (tall ? 1 : 1.5),
-        side = (tall ? 1 : 2.15) - S.near * (tall ? -0.12 : 0.25);
-      eye.set(p.x + ux * back + uz * side, (tall ? 2.7 : 2.15) - up * (tall ? 0.9 : 0.7), p.z + uz * back - ux * side);
-      aim.set(q.x * 0.72 + p.x * 0.28, 1.15 + up * (tall ? 1.1 : 1.05), q.z * 0.72 + p.z * 0.28);
+        back = (tall ? 5.7 : 4.7) - S.near * (tall ? 0.55 : 0.2) - S.kick * 0.22 + up * (tall ? 1 : 1.5),
+        side = (tall ? 1.25 : 2.5) - S.near * (tall ? -0.12 : 0.25);
+      S.sky = (S.sky ?? 0) + ((high ? 1 : 0) - (S.sky ?? 0)) * ease(high ? 5 : 4, dt);
+      // 玩家浮在空中時也退遠、抬高
+      const float = p.air ?? 0,
+        k = S.sky,
+        far = float * 1.5 + (tall ? 4.4 : 6) * k,
+        near = 0.72 - 0.5 * k;
+      eye.set(
+        p.x + ux * (back + far) + uz * side,
+        mix((tall ? 3.4 : 2.95) - up * (tall ? 1 : 0.8) + float * 0.4, tall ? 2.8 : 2.4, k),
+        p.z + uz * (back + far) - ux * side,
+      );
+      aim.set(
+        q.x * near + p.x * (1 - near),
+        mix(1.15 + up * (tall ? 1.1 : 1.05) + float * 0.8, tall ? 2.7 : 3.4, k),
+        q.z * near + p.z * (1 - near),
+      );
     }
     const R = hypot(eye.x, eye.z);
     if (R > 35) {

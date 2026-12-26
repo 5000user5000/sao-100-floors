@@ -46,7 +46,6 @@ test('四條血，十三劍都有名字', () => {
 });
 test('致命攻擊的前兆至少 0.8 秒', () => {
   for (const k of ['aurora', 'chop', 'sweep', 'thrust', 'wild']) assert.ok(CFG.moves[k].tele >= 0.8, k + ' ' + CFG.moves[k].tele);
-  assert.ok(Math.min(...FINALE.every) >= 0.8);
   assert.ok(FINALE.raise >= 0.8);
 });
 test('第三條血打空後：停劍、斬斷主根、十三劍，順序不變', () => {
@@ -141,7 +140,7 @@ test('彈反時段 0.2 秒：太早按只算格擋，落下前按才是彈反', 
   assert.deepEqual([0.34, 0.26, 0.17, 0.1, 0.05].map(tryAt), ['guard', 'guard', 'parry', 'parry', 'parry']);
 });
 // 層主 2026-12-23：「十三劍若是閃得很遠，則 boss 動作會停下，改為追擊」「連續格擋三次 boss 會僵直太簡單了」
-const { beat13, heavy13 } = await import('../boss/rules/finale.mjs');
+const { beat13, heavy13, ahead } = await import('../boss/rules/finale.mjs');
 const STILL = FINALE.chase + 0.15; // 劍落下前她鎖定位置（chase 秒，這時正在揮劍），接下一劍的起步再給 .15 秒；超過就是真的停下來了
 const watch = (g, each) => {
   const b = g.boss,
@@ -213,8 +212,79 @@ test('十三劍：每一劍都彈開，她也不會僵住，節奏不變', () =>
     assert.ok(Math.abs(gaps[i] - want) < 0.06, `第 ${q.n} 劍隔 ${gaps[i].toFixed(2)}，應為 ${want.toFixed(2)}`);
   });
 });
-test('十三劍：每一劍的前兆都不少於 0.8 秒；每組第四劍是重劍，格擋扣得比較多', () => {
-  for (const e of FINALE.every) for (let n = 1; n <= 12; n++) assert.ok(beat13(e, n) >= 0.8 - 1e-9, n + ' ' + beat13(e, n));
+// 2026-12-24 層主：「攻擊間隔太過統一，加上速度不夠快」，所以最短間隔由 0.8 秒改成 0.5 秒。
+// 致命攻擊的前兆仍然至少 0.8 秒：改測亮圈提前多久出現，不再用間隔代替（原本的寫法假設一次只有一個圈）
+test('十三劍：間隔比 0.8 秒短，但每一劍的亮圈都至少提前 0.8 秒出現', () => {
+  for (const path of [0, FINALE.full]) {
+    const g = last(7);
+    g.path = Array.from({ length: path }, () => ({ x: 9, z: 9 }));
+    const b = g.boss,
+      shown = {},
+      fell = {};
+    assert.ok(
+      until(g, 'raise', g => {
+        g.player.hp = g.player.max;
+        const f = b.fin;
+        if (b.state !== 'finale' || !f) return;
+        // 和畫面同一個條件：離落下 0.9 秒加上到位提示的時間以內就看得到（boss/court.mjs 的 RING）
+        for (const { n, left } of ahead(b)) if (left < 0.9 + CFG.guard.cue) shown[n] ??= g.time;
+        if (f.n && !fell[f.n]) fell[f.n] = g.time;
+      }),
+    );
+    for (let n = 1; n <= 12; n++)
+      assert.ok(fell[n] - shown[n] >= FINALE.seen - 0.02, `第 ${n} 劍只提前 ${(fell[n] - shown[n]).toFixed(2)} 秒`);
+  }
+});
+test('十三劍：三組的拍子不同，而且同一組裡快慢差得夠多', () => {
+  for (const e of FINALE.every) {
+    const set = [0, 1, 2].map(k => [1, 2, 3, 4].map(i => beat13(e, k * 4 + i)));
+    for (const s of set) assert.ok(Math.max(...s) / Math.min(...s) >= 1.8, s.map(x => x.toFixed(2)).join(' '));
+    assert.equal(new Set(set.map(s => s.indexOf(Math.max(...s)) + '/' + s.indexOf(Math.min(...s)))).size, 3);
+    assert.ok(Math.min(...set.flat()) >= FINALE.least);
+  }
+});
+// 層主 2026-12-24：「彈反十三劍並 switch 時，團長會突然瞬移到很遠」。換位的圓心在換人的那一刻直接換成新對手，她一格就跳過去（最遠 13 公尺）
+const relay = (at, back = null) => {
+  // 第 at 秒按 Switch；back：隊友接到第幾劍之後，玩家又按一次要換回來
+  const g = last(),
+    b = g.boss,
+    seen = { most: 0, away: 0, turns: [], hands: 0 };
+  let px = b.x,
+    pz = b.z,
+    who = 'player';
+  until(g, 'raise', g => {
+    for (const a of [g.player, g.ally, g.ally2]) a.hp = a.max;
+    const f = b.fin;
+    if (b.state === 'finale') {
+      seen.most = Math.max(seen.most, Math.hypot(b.x - px, b.z - pz));
+      if (b.target !== 'player') seen.away = Math.max(seen.away, Math.hypot(b.x - g.player.x, b.z - g.player.z));
+      if (b.target !== who) seen.turns.push([f.phase, f.n]);
+      who = b.target; // 要在按 Switch 之前記，按下去的那一次才會在下一格算到
+      if (f.phase === 'gap' && f.n === 4 && f.t > at && b.target === 'player' && !seen.hands++) press(g, 'switch');
+      if (back && b.target !== 'player' && f.phase === 'swords' && f.n === back) press(g, 'switch');
+    }
+    px = b.x;
+    pz = b.z;
+  });
+  return seen;
+};
+test('十三劍：Switch 的時候，她用跑的去找新對手，不會瞬移', () => {
+  for (const at of [0.05, 0.4, 0.9, 1.2]) {
+    const r = relay(at);
+    assert.equal(r.turns.length, 2, '換過去、換回來 ' + JSON.stringify(r.turns));
+    assert.ok(r.most < 0.45, `第 ${at} 秒換人，一格移動了 ${r.most.toFixed(2)} 公尺`);
+    assert.ok(r.away < 12, `離玩家最遠 ${r.away.toFixed(1)} 公尺`); // 隊友站定了擋，兩個人不會一路退走
+  }
+});
+test('十三劍：隊友接手時又按 Switch，要等這一組打完才換回來', () => {
+  const r = relay(0.4, 6);
+  assert.deepEqual(
+    r.turns.map(q => q[0]),
+    ['gap', 'gap'],
+  );
+  assert.ok(r.most < 0.45, r.most.toFixed(2));
+});
+test('十三劍：每組第四劍是重劍，格擋扣得比較多', () => {
   assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].filter(heavy13), [4, 8, 12]);
   const a = CFG.moves.finale,
     b = CFG.moves.finale4;
@@ -266,6 +336,9 @@ test('裂口十秒內沒有人落劍就輸了；玩家落劍才會贏', () => {
         if (g.time % 0.3 < T) press(g, 'attack');
       }),
     );
+    // 沒有人落劍：站遠一點、放下劍。上面一路連按攻擊，最後一下可能剛好砍到裂口（2026-12-25 加了連擊之後，她停下的位置變了）
+    if (!hit) Object.assign(g.player, { x: g.boss.x + 9, z: g.boss.z + 9, state: 'free' });
+    g.buf = null;
     return run(g, 14, g => {
       if (!hit) return;
       const w = rootAt(g.boss);

@@ -44,16 +44,53 @@ test('音效：通過校驗，原創，id 與檔名一致', () => {
     assert.equal(e.id, 'f093-' + f.replace('.json', ''), f);
   }
 });
-test('團長的貼圖：四張都在、是 WebP、每張不超過 500 KB，署名寫在遊戲裡', () => {
-  const dir = new URL('../textures/captain/', import.meta.url),
-    list = readdirSync(dir).sort();
-  assert.deepEqual(list, ['cloth.webp', 'face-low.webp', 'face-open.webp', 'steel.webp']);
-  for (const f of list) {
-    const b = readFileSync(new URL(f, dir));
-    assert.equal(b.toString('latin1', 0, 4) + b.toString('latin1', 8, 12), 'RIFFWEBP', f);
-    assert.ok(statSync(new URL(f, dir)).size <= 500 * 1024, f);
+// 2026-12-25 多了四張地圖共用的 land/，以及四招連擊的 arts/（六張原圖，地裂描成多邊形存在 shards.json，不出圖），署名的張數跟著改；格式與大小的標準不變
+test('貼圖：團長五張、城裡四張、四張地圖共用四張、四招連擊五張，都是 WebP、每張不超過 500 KB，署名寫在遊戲裡', () => {
+  for (const [where, want] of [
+    ['captain', ['cloth.webp', 'face-low.webp', 'face-open.webp', 'ornament.webp', 'steel.webp']],
+    ['city', ['glass.webp', 'roof.webp', 'street.webp', 'wall.webp']],
+    ['land', ['bark.webp', 'frost.webp', 'plate.webp', 'rock.webp']],
+    ['arts', ['slash.webp', 'title-demise.webp', 'title-endgame.webp', 'title-reverie.webp', 'title-sakura.webp']],
+  ]) {
+    const dir = new URL(`../textures/${where}/`, import.meta.url),
+      // shards.json 是裂縫的形狀，不是圖
+      list = readdirSync(dir)
+        .filter(f => !f.endsWith('.json'))
+        .sort();
+    assert.deepEqual(list, want);
+    for (const f of list) {
+      const b = readFileSync(new URL(f, dir));
+      assert.equal(b.toString('latin1', 0, 4) + b.toString('latin1', 8, 12), 'RIFFWEBP', f);
+      assert.ok(statSync(new URL(f, dir)).size <= 500 * 1024, f);
+    }
   }
   const text = readFileSync(new URL('../ui/text.mjs', import.meta.url), 'utf8');
-  assert.match(text, /團長的臉、盔甲與布料用了四張貼圖，由 AI 繪圖/);
-  assert.match(text, /four textures painted by an AI image tool/);
+  assert.match(
+    text,
+    /紋飾用了五張貼圖，城裡的石牆、街石、屋瓦與暖廳的彩窗用了四張，霜地、鋼板、礦岩與櫻樹皮用了四張，四招連擊的毛筆字、劍痕與地裂用了六張，都由 AI 繪圖/,
+  );
+  assert.match(text, /Nineteen textures were painted by an AI image tool/);
+});
+
+// 畫面碎裂與地裂的形狀（層主 2026-12-25：線條要細、要利，所以用直邊的多邊形；線條太多了，所以畫面只碎成 18 塊）
+test('裂縫的形狀：每一塊都是封閉的多邊形，合起來剛好一整片；畫面的碎片少而大塊', () => {
+  const { glass, ground } = JSON.parse(readFileSync(new URL('../textures/arts/shards.json', import.meta.url), 'utf8')),
+    area = loop =>
+      loop.reduce((s, [x, y], i) => {
+        const [a, b] = loop[(i + 1) % loop.length];
+        return s + (x * b - a * y) / 2;
+      }, 0);
+  for (const [name, shards, least, most] of [
+    ['畫面', glass, 12, 24],
+    ['地上', ground.shards, 60, 120],
+  ]) {
+    assert.ok(shards.length >= least && shards.length <= most, `${name} ${shards.length} 塊`);
+    for (const [i, loop] of shards.entries()) assert.ok(loop.length >= 3 && area(loop) > 0, `${name}第 ${i} 塊`);
+    const all = shards.reduce((s, loop) => s + area(loop), 0);
+    assert.ok(Math.abs(all - 1) < 1e-3, `${name}面積合計 ${all}`);
+  }
+  // 先射出去的主裂縫要夠，也要有留到最後才接上的
+  const kinds = glass.flat().map(p => p[2]);
+  assert.ok(kinds.includes(1) && kinds.includes(0));
+  for (const [who, ...at] of ground.twigs) assert.ok(ground.shards[who] && at.slice(0, 4).every(v => v >= 0 && v <= 1));
 });

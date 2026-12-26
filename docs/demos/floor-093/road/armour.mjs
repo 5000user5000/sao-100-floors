@@ -7,16 +7,17 @@ import { MOVES } from './moves.mjs';
 import { beatOf, strikeLines, turnOf } from './armour-strike.mjs';
 import { enliven } from '../core/motion.mjs';
 import { rebound } from '../core/rebound.mjs';
+import { twin } from '../core/twin.mjs';
 import { clamp, smooth } from '../core/math.mjs';
 const { sin, cos, min, max, PI } = Math;
 
 // 細根的亮度：站著等的時候很弱，起手時變亮，跪下讓路後熄掉
 const LIFE = { wait: 0.3, greet: 1, tele: 1.7, strike: 2, stagger: 0.5, yield: 0.4, kneel: 0 };
 // i：第幾具（0–5），有給就用第二版造型（world/models/knights.mjs）；沒給用第一版
-export function buildArmour({ kind, v = 0, i = -1, env, first = false }) {
+export function buildArmour({ kind, v = 0, i = -1, env, first = false, low = false }) {
   // 接上動作層：腳踩住不滑、姿勢之間有過渡、手肘不翻面，和主角、團長同一套
   const f = enliven(buildCaptain({ env, plain: true, short: true, noSkirt: true }), { role: 'armour' }),
-    look = i >= 0 && !first ? buildKnight({ i, env, rig: f }) : buildLook({ kind, v, env, rig: f }),
+    look = i >= 0 && !first ? buildKnight({ i, env, rig: f, low }) : buildLook({ kind, v, env, rig: f }),
     { shield, U } = look;
   for (const m of f.meshes) {
     m.removeFromParent();
@@ -29,6 +30,12 @@ export function buildArmour({ kind, v = 0, i = -1, env, first = false }) {
   f.root.add(look.body);
   if (shield) f.root.add(shield);
   if (look.veil) f.root.add(look.veil);
+  // 兵器與盾借用身體的材質，但身體是蒙皮的：給它們一份分身
+  const solid = twin(look.body.material);
+  for (const part of [look.weapon, shield])
+    part?.traverse(o => {
+      if (o.material === look.body.material) o.material = solid;
+    });
   f.root.scale.setScalar(look.scale);
   // 兵器尖端在握把往上多遠：弧光照它實際走的路畫
   const long = new THREE.Box3();
@@ -274,6 +281,9 @@ function stance(e) {
   switch (e.state) {
     case 'wait':
       return [pose({ ...B, hy: -0.02, lean: 0.16, nod: 0.55, dy: e.d.kind === '劍' ? -0.8 : B.dy, dz: 0.5 }), 4, 0];
+    // 停手：武器垂下來，頭微微低著
+    case 'spare':
+      return [pose({ ...B, hy: -0.02, lean: 0.1, nod: 0.36, dy: e.d.kind === '劍' ? -0.8 : B.dy, dz: 0.5 }), 6, 0];
     case 'greet': {
       const k = smooth(e.t / 0.5) * (1 - smooth((e.t - 0.9) / 0.4));
       return [
@@ -307,6 +317,8 @@ function stance(e) {
     case 'recover':
       // 被擋住：不把剩下的半下揮完，直接收回來
       if (e.guarded) return [pose({ ...B, hy: -0.16, lean: 0.24, nod: 0.3 }), 7, turnOf(e, i)];
+      // 第 5 具的「曉星」：挑完，頭還抬著（monsters.md）
+      if (i === 4) return [pose({ ...HIT[i], hy: -0.08, lean: -0.06, nod: -0.34 }), 6, turnOf(e, i)];
       return [pose({ ...HIT[i], hy: -0.2, lean: 0.42, nod: 0.4 }), 6, turnOf(e, i)];
     case 'hop':
       return [pose({ ...B, hy: -0.16, lean: -0.12, lfz: 0.3, rfz: -0.1 }), 16, 0];
