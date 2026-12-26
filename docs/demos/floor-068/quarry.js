@@ -45,7 +45,7 @@ export async function raiseCity(scene, { size = 1024, report = () => {} } = {}) 
     loadAtlas(size, d => { share.atlas += d; tell(); }).then(stamp('atlas')),
     job('stone').then(d => { share.stone = 1; tell(); return d; }).then(stamp('stone')),
     job('glow', d => { share.glow = d; tell(); }).then(({ glow }) => { share.glow = 1; tell(); hangGlow(glow); }).then(stamp('glow')),
-    (async () => { let n = 0; const kinds = new Set(city.props.map(p => p.name + p.tag)).size; await placeProps(city.props, props, (name, error) => console.warn('Floor 068: borrowed model unavailable', name, error)); share.props = 1; tell(); })().then(stamp('props')),
+    placeProps(city.props, props).then(() => { share.props = 1; tell(); }).then(stamp('props')),
   ]);
   const material = cityStone(atlas);
   // Whatever is made of stone is one body, and the furniture has one shadow between them.

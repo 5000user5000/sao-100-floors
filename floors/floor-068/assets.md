@@ -45,6 +45,33 @@ human_reviewed: true
 
 這次修整沒有加入模型、貼圖或音檔。送葬者的銘牌貼圖在材質卸載時一併釋放，未改造型與招式。以「送葬」查 ACL 無登記，指定 `shroud.js` 複查仍未列為候選。
 
+## 跨層模型更新與貼圖補查 2026-12-26
+
+**第 90 層的 29 個模型已換版。** 上一節記錄的 `f1aa49e88` 是舊版。模型在 `ca8d9f4c5`（#779）重新打包，其中一個後來在 `8601005c6` 再次更新。現行檔案需要 KTX2、Meshopt 與量化格式才能讀取。作者、生成工具與條款仍然待查。每個模型的倉庫版本、雜湊與所需格式記在 [models.json](./models.json)，核對方式見[開發計畫](./development-plan.md#跨層模型)。
+
+**三張貼圖找到原圖。** 清單只列原圖，沒有列出調色版。維護者指出對應關係後，以圖片細節的相關係數逐張比對，1 為完全相同，不相干的配對接近 0。
+
+| 清單中的原圖 | Poly Haven ID | 本層引用的調色版 | 相關係數 |
+| --- | --- | --- | ---: |
+| `castle_stone` | `castle_brick_01` | `fortress_stone` | 0.993 |
+| `roof` | `clay_roof_tiles` | `fortress_slate` | 0.991 |
+| `oak_wood` | `dark_wood` | `fortress_timber` | 0.988 |
+
+`fortress_plaster` 與最接近的 `plaster`（`beige_wall_001`）只有 0.545，不足以認定來源，維持待查。
+
+**減面索引。** 第 90 層模型的頂點順序改變，因此按原有面數上限重算 `lod/` 中的 38 個 `.idx`。
+
+**替身造型。** 模型載入失敗時顯示的簡單造型由 [standin.js](../../docs/demos/floor-068/standin.js) 以程式產生，AI 協助製作，採 MIT。
+
+**第三方解碼程式。** 放在 `docs/demos/floor-068/vendor/`，取自 npm `three@0.170.0`，內容未改，授權全文在同一目錄。
+
+| 檔案 | 用途 | 授權 |
+| --- | --- | --- |
+| `KTX2Loader.js`、`WorkerPool.js`、`ColorSpaces.js` | Three.js 的 KTX2 載入器 | MIT |
+| `basis_transcoder.js`、`basis_transcoder.wasm` | Basis Universal 轉碼器 | Apache-2.0 |
+| `ktx-parse.module.js` | 讀取 KTX2 容器 | MIT |
+| `zstddec.module.js` | Zstandard 解壓 | MIT 與 BSD-3-Clause |
+
 ## 程式造型
 
 最後的送葬者（`shroud.js`）、跪著的人群（`puppet.js`）、爐後的孩子（`small.js`）、鐘、月亮與橋由本層程式產生，AI 協助製作，程式碼採 MIT。
@@ -59,7 +86,8 @@ human_reviewed: true
 | --- | --- |
 | 第 1 層 `textures/pbr/` | [CREDITS_CC0.json](../../docs/demos/floor-001/textures/pbr/CREDITS_CC0.json) |
 | 第 90 層 `textures/` | [CREDITS_CC0.json](../../docs/demos/floor-090/textures/CREDITS_CC0.json)，標為 Poly Haven CC0，涵蓋本層用到的石面與雪面 |
-| 第 90 層 `textures/pbr_2k/` 的 `fortress_stone`、`fortress_slate`、`fortress_timber`、`fortress_plaster` | **同目錄的 CC0 清單沒有列出這四張，待查** |
+| 第 90 層 `textures/pbr_2k/` 的 `fortress_stone`、`fortress_slate`、`fortress_timber` | 同目錄 [CREDITS_CC0.json](../../docs/demos/floor-090/textures/pbr_2k/CREDITS_CC0.json) 所列 Poly Haven CC0 原圖的調色版，對照見[2026-12-26 補查](#跨層模型更新與貼圖補查-2026-12-26) |
+| 第 90 層 `textures/pbr_2k/` 的 `fortress_plaster` | **清單沒有列出，來源待查** |
 | 第 15 層 `assets/textures/pbr/` | 只有倉庫層級的授權，沒有逐檔出處，待查 |
 
 ## 音樂與音效

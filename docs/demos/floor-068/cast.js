@@ -1,7 +1,10 @@
 // Everybody on the floor: people and beasts from the tower's shared library, in this floor's poses and this floor's ash · MIT · AI-assisted · @5000user5000
 import * as T from '../floor-041/three.module.min.js';
 import { loadModelFromUrl } from '../../shared/models/rig-loader.js';
-import { lighten, shrink, hasLight, byDistance } from './props.js';
+import { lighten, hasLight, byDistance } from './props.js';
+import { shrink } from './pictures.js';
+import { tell, tries, Trouble } from './borrow.js';
+import { figure } from './standin.js';
 import { perPass } from './batch.js';
 import { inCity } from './surface.js';
 import { poses, parts } from './poses.js';
@@ -9,7 +12,7 @@ import { arm } from './arms.js';
 
 const library = new URL('../../shared/models/', import.meta.url);
 // `grip` turns the long axis of whatever is held away from the forearm. `far` is the light index for crowds.
-const shelf = {
+export const shelf = {
   ranger: { src: 'npcs/npc_intel_ranger.glb', h: 1.72, role: 'npc_male' }, smith: { src: 'npcs/npc_female_blacksmith_classic.glb', h: 1.64, role: 'npc_female' },
   merchant: { src: 'npcs/npc_potion_crystal_merchant.glb', h: 1.76, role: 'npc_male' }, lightknight: { src: 'npcs/npc_assault_light_knight.glb', h: 1.8, role: 'npc_male' },
   guard: { src: 'npcs/npc_town_gate_guard.glb', h: 1.8, role: 'npc_male' },
@@ -85,14 +88,16 @@ export function createCast({ touch = false } = {}) {
   // One shape per model. `raw` keeps the full point list until every crowd has been cut from it.
   function shape(name) {
     if (!shapes.has(name)) shapes.set(name, (async () => {
-      const s = shelf[name], model = loadModelFromUrl(new URL(s.src, library).href, { targetHeight: s.h, role: s.role, frustumCulled: true });
+      const s = shelf[name], model = tries(async () => {
+        const rig = await loadModelFromUrl(new URL(s.src, library).href, { targetHeight: s.h, role: s.role, frustumCulled: true });
+        if (!rig) throw new Trouble('network', 'model unavailable: ' + s.src, true); return rig; // The shared loader does not say why.
+      }).catch(error => { tell(name, error); return figure(s.h, s.thing); });
       loading.add(model);
       const rig = await model.finally(() => loading.delete(model));
-      if (!rig) throw Error('model unavailable: ' + s.src);
       const meshes = []; rig.group.traverse(o => { if (o.isMesh) meshes.push(o); });
       const raw = meshes.map(m => { const g = new T.BufferGeometry(); for (const [k, a] of Object.entries(m.geometry.attributes)) g.setAttribute(k, a); g.setIndex(m.geometry.index); return g; });
       const spheres = meshes.map(m => m.geometry.boundingSphere?.clone());
-      await lighten(s.lod ?? name, meshes, ['_far', '_dot'].map(k => (s.lod ?? name) + k));
+      if (!rig.standIn) await lighten(s.lod ?? name, meshes, ['_far', '_dot'].map(k => (s.lod ?? name) + k));
       if (rig.isProceduralRig) meshes.forEach((m, i) => { m.geometry.boundingSphere = spheres[i]; });
       await Promise.all([...new Set(meshes.map(m => m.material))].map(m => shrink(m, touch ? 512 : 1024)));
       return { ...rig, name, spec: s, meshes, raw, list: rig.bones && parts.map(p => rig.bones[p]), H: s.h, scale: rig.isProceduralRig ? 1 : rig.model?.scale?.x ?? 1 };
@@ -158,7 +163,7 @@ export function createCast({ touch = false } = {}) {
     const r = await shape(name), out = [];
     for (let i = 0; i < r.meshes.length; i++) {
       const g = new T.BufferGeometry(); for (const [k, a] of Object.entries(r.raw[i].attributes)) g.setAttribute(k, a); g.setIndex(r.raw[i].index);
-      await lighten((r.spec.lod ?? name) + (far === 'dot' ? '_dot' : far ? '_far' : ''), [{ geometry: g }]);
+      if (!r.standIn) await lighten((r.spec.lod ?? name) + (far === 'dot' ? '_dot' : far ? '_far' : ''), [{ geometry: g }]);
       if (r.list) {
         const saved = r.list.map(b => [b, b.position.clone(), b.quaternion.clone()]);
         r.updatePose({ speed: 0, walkPhase: 0, time: 0 }); const look = poses[pose];
@@ -180,6 +185,7 @@ export function createCast({ touch = false } = {}) {
   }
   // Many people of one model in a single draw. `places` are { x, y, z, yaw, pose, size, tint }.
   async function crowd(name, places, { ash = 1, tag = 'south', near = 7.5, dot = 19, far = true, dust, metal } = {}) {
+    const { standIn } = await shape(name); if (standIn) near = far = false;
     const looks = [...new Set(places.map(q => q.pose))], cut = new Map(), model = shelf[name].lod ?? name, tiny = near && far && await hasLight(model + '_dot'); far &&= await hasLight(model + '_far');
     // Each pose three times: across the square, across the street, and at arm's length.
     for (const look of looks) { cut.set(look, (await still(name, look, { far }))[0]); if (near) cut.set(look + '+', (await still(name, look, { far: false }))[0]); if (tiny) cut.set(look + '-', (await still(name, look, { far: 'dot' }))[0]); }

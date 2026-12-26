@@ -3,15 +3,18 @@ import * as T from '../floor-041/three.module.min.js';
 import { loadKiritoAvatar } from '../../shared/avatar/kirito-rig.js';
 import { dress } from './cast.js';
 import { lighten, byDistance } from './props.js';
+import { tries, Trouble } from './borrow.js';
 
 export async function traveler(scene) {
   const body = new T.Group(); scene.add(body);
-  const avatar = await loadKiritoAvatar({ form: 'relaxed', weaponPreset: 'straight_sword', offhandPreset: null, frustumCulled: false });
-  if (!avatar) throw new Error('The shared avatar could not be loaded.');
+  const avatar = await tries(async () => {
+    const found = await loadKiritoAvatar({ form: 'relaxed', weaponPreset: 'straight_sword', offhandPreset: null, frustumCulled: false });
+    if (!found) throw new Trouble('network', 'The shared avatar could not be loaded.', true); return found;
+  });
   // The rig looks along +Z. This floor walks towards -Z.
   avatar.group.rotation.y = Math.PI; body.add(avatar.group);
   // The water and the moon see a lighter traveller than the eye does.
-  const skins = [], rest = []; avatar.group.traverse(o => { if (o.isMesh) (o.isSkinnedMesh ? skins : rest).push(o); }); await lighten('traveler', skins, ['traveler_far', 'traveler_dot']); await Promise.all(rest.map(o => lighten('traveler_sword', [o], ['traveler_sword_far']))); [...skins, ...rest].forEach(o => byDistance(o));
+  const skins = [], rest = []; avatar.group.traverse(o => { if (o.isMesh) (o.isSkinnedMesh ? skins : rest).push(o); }); await lighten('traveler', skins, ['traveler_far', 'traveler_dot']); await Promise.all(rest.filter(o => !o.parent?.name.startsWith('Scabbard')).map(o => lighten('traveler_sword', [o], ['traveler_sword_far']))); [...skins, ...rest].forEach(o => byDistance(o));
   const coats = [], worn = new Map();
   const scale = avatar.model?.scale?.x ?? 1;
   function coat() { // Weapons may be swapped later, so this can be called again.
