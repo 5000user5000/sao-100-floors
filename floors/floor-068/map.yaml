@@ -5,7 +5,7 @@ name_en: "Dolvarren · Where Bells Answer"
 ai_assisted: true
 ai_role: "協助整理立體動線、交互條件與試玩版座標"
 human_curator: "@5000user5000"
-human_reviewed: false
+human_reviewed: true
 
 # 座標與旗標取自 docs/demos/floor-068/level/ 和 progress.js，由 map.test.mjs 核對。
 coordinates:

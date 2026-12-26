@@ -10,7 +10,7 @@ recommended_level: "85-89"
 biome: "寒帶高原、灰雪覆蓋的聖堂屋頂、埋藏於街谷的舊城與墓廊"
 ai_assisted: true
 ai_role: "協助整理樓層設定與對話，開發及測試 WebGL 原型、場景、人物、戰鬥、合成音效與樂譜"
-human_reviewed: false
+human_reviewed: true
 human_curator: "@5000user5000"
 ---
 

@@ -6,7 +6,7 @@ license: "CC-BY-SA-4.0"
 ai_assisted: true
 ai_role: "協助構思原創旋律動機、鐘聲定位與戰鬥配器，使用 OpenAI Sound 生成擬音，剪輯及測試播放"
 human_curator: "@5000user5000"
-human_reviewed: false
+human_reviewed: true
 ---
 
 # 鐸瓦倫的兩聲鐘

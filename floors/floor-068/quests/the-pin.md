@@ -11,7 +11,7 @@ world_flags_set: [flag_f068_diary, flag_f068_pin, flag_f068_pin_back]
 ai_assisted: true
 ai_role: "核對守鐘長日誌、銷軸及機室互動"
 human_curator: "@5000user5000"
-human_reviewed: false
+human_reviewed: true
 ---
 
 # 停在子時

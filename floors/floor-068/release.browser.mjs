@@ -1,4 +1,4 @@
-// Floor 068 · MIT · AI-assisted · human_reviewed: false
+// Floor 068 · MIT · AI-assisted · human_reviewed: true
 // Run on a local static server. The browser profile and clear record are synthetic.
 // Skip draws for software-rendered CI. This checks input and persistence, not FPS.
 import { createRequire } from 'node:module';

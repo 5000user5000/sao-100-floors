@@ -1,4 +1,4 @@
-// Floor 068 · MIT · AI-assisted · human_reviewed: false
+// Floor 068 · MIT · AI-assisted · human_reviewed: true
 // Isolated dev UI check only. Warps to both counters, supplies plates and simulates quota failure.
 import assert from 'node:assert/strict';
 

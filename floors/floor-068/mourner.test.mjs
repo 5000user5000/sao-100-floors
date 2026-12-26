@@ -1,4 +1,4 @@
-// Floor 068 · MIT · AI-assisted · human_reviewed: false
+// Floor 068 · MIT · AI-assisted · human_reviewed: true
 // Isolated timing tests. Force phases and combos, omit rendering, not evidence of player balance.
 import test from 'node:test';
 import assert from 'node:assert/strict';

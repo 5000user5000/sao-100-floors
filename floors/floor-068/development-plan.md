@@ -3,7 +3,7 @@ floor: 68
 ai_assisted: true
 ai_role: "協助整理鐸瓦倫的開發順序、試走方式與驗收條件"
 human_curator: "@5000user5000"
-human_reviewed: false
+human_reviewed: true
 ---
 
 # 第 68 層・鐸瓦倫驗證與開發計畫

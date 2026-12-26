@@ -3,7 +3,7 @@ floor: 68
 ai_assisted: true
 ai_role: "盤點本層實際載入的素材，對照共用清冊與生物庫登記"
 human_curator: "@5000user5000"
-human_reviewed: false
+human_reviewed: true
 ---
 
 # 第 68 層素材來源與待確認權利

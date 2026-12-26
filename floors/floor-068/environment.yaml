@@ -4,7 +4,7 @@ zone_name: "餘燼聚落與灰原"
 human_curator: "@5000user5000"
 ai_assisted: true
 ai_role: "協助整理五感設計、區域氣候與進度旗標"
-human_reviewed: false
+human_reviewed: true
 
 # 設定值，試玩版的移動與墜落不讀取這些數字。
 physics:

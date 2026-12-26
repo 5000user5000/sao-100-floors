@@ -1,4 +1,4 @@
-// Floor 068 · MIT · AI-assisted · human_reviewed: false
+// Floor 068 · MIT · AI-assisted · human_reviewed: true
 // Run against docs served on localhost. See development-plan.md for setup and scenario limits.
 import { createRequire } from 'node:module';
 import { mkdir } from 'node:fs/promises';

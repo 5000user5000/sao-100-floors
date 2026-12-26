@@ -11,7 +11,7 @@ world_flags_set: [flag_f068_paper, flag_f068_rubbing, flag_f068_lorn]
 ai_assisted: true
 ai_role: "按米拉的人格卡及本層任務日誌整理支線"
 human_curator: "@5000user5000"
-human_reviewed: false
+human_reviewed: true
 ---
 
 # 爐邊的倒字

@@ -1,4 +1,4 @@
-// Floor 068 · MIT · AI-assisted · human_reviewed: false
+// Floor 068 · MIT · AI-assisted · human_reviewed: true
 // New, nonpersistent Chrome profile. Start from the kneeling encounter, without dev APIs.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';

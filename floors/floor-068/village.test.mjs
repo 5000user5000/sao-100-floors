@@ -1,4 +1,4 @@
-// Floor 068 · MIT · AI-assisted · human_reviewed: false
+// Floor 068 · MIT · AI-assisted · human_reviewed: true
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createExploration } from '../../docs/shared/exploration/exploration.js';

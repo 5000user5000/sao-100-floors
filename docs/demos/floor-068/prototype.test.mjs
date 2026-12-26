@@ -1,5 +1,5 @@
 // Run with node --test docs/demos/floor-068/prototype.test.mjs
-// Floor 068 · MIT · AI-assisted · human_reviewed: false · @5000user5000
+// Floor 068 · MIT · AI-assisted · human_reviewed: true · @5000user5000
 //
 // The original suite loaded routes.js, encounter.js and an earlier implementation of foes.js.
 // Carried over: progress, directions, Ive's name, sword timing, falling, parry, eating, breath, music, quests, touch, preferences.
@@ -315,7 +315,7 @@ test('music is original, labelled, and written in the shared score format', asyn
   for (const file of readdirSync(folder)) {
     const score = JSON.parse(readFileSync(new URL(file, folder), 'utf8')), result = check(score);
     assert.deepEqual(result?.errors ?? result ?? [], [], file);
-    assert.ok(score.original && score.ai_assisted && score.human_reviewed === false, file);
+    assert.ok(score.original && score.ai_assisted && score.human_reviewed === true, file);
   }
 });
 

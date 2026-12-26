@@ -1,4 +1,4 @@
-// Floor 068 · MIT · AI-assisted · human_reviewed: false
+// Floor 068 · MIT · AI-assisted · human_reviewed: true
 // Synthetic hits exercise the combat and status adapters. These tests do not measure balance.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

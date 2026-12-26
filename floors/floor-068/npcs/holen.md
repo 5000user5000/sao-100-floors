@@ -8,7 +8,7 @@ faction_or_guild: "餘燼聚落"
 is_ai_npc: true
 ai_assisted: true
 ai_role: "協助撰寫人物動機、作息與鍛造對話條件"
-human_reviewed: false
+human_reviewed: true
 human_curator: "@5000user5000"
 ---
 

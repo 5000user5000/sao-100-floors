@@ -1,4 +1,4 @@
-// Floor 068 · MIT · AI-assisted · human_reviewed: false
+// Floor 068 · MIT · AI-assisted · human_reviewed: true
 // Isolated dev check. Warps to the registry gallery and reads the answer so that the lock can be opened on purpose.
 import assert from 'node:assert/strict';
 

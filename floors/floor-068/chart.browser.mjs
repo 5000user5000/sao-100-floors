@@ -1,4 +1,4 @@
-// Floor 068 · MIT · AI-assisted · human_reviewed: false
+// Floor 068 · MIT · AI-assisted · human_reviewed: true
 // Isolated menu rendering only. No WebGL or game progress. Serve docs and run like session.browser.mjs.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';

@@ -1,4 +1,4 @@
-// Floor 068 · MIT · AI-assisted · human_reviewed: false
+// Floor 068 · MIT · AI-assisted · human_reviewed: true
 // Isolated synthetic progress, muted Chrome. Skip 3D draws only, as in release.browser.mjs.
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';

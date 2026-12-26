@@ -11,7 +11,7 @@ last_attack_bonus: "空白銘牌"
 ai_assisted: true
 ai_role: "協助設計安息廳動線與動作前兆，實作單人版並核對三階段戰鬥和三個結局"
 human_curator: "@5000user5000"
-human_reviewed: false
+human_reviewed: true
 ---
 
 # 最後的送葬者 · The Last Mourner

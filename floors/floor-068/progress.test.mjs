@@ -1,4 +1,4 @@
-// Floor 068 · MIT · AI-assisted · human_reviewed: false
+// Floor 068 · MIT · AI-assisted · human_reviewed: true
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { memoryAdapter, openSave } from '../../docs/shared/aincrad-save/save.js';

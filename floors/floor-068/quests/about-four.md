@@ -11,7 +11,7 @@ world_flags_set: [flag_f068_registry, flag_f068_heights, flag_f068_met_lighter]
 ai_assisted: true
 ai_role: "核對名冊、刻痕、點燈人與守層戰的兩條回應路徑"
 human_curator: "@5000user5000"
-human_reviewed: false
+human_reviewed: true
 ---
 
 # 不能寫「約」
