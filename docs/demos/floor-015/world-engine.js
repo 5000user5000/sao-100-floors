@@ -5326,11 +5326,16 @@ export class Floor015WorldEngine {
       const d = Math.hypot(this.playerPos.x - it.x, this.playerPos.z - it.z);
       const dy = Math.abs(this.playerPos.y - it.y);
       const prompt = isEn() ? (it.labelEn || trFrozen(it.label)) : it.label;
+      const isNamedNpc = it.type === 'npc' && !String(it.npcId || '').startsWith('crowd:');
+      const isQuestObj = it.type === 'disc' || it.type === 'pipe' || it.type === 'winch' || it.type === 'sluice_valve'
+        || it.type === 'boss_portal' || it.type === 'puzzle_device' || it.type === 'vault_decoy'
+        || it.type === 'vault_stele' || it.type === 'ladder_up' || it.type === 'ladder_dn' || it.type === 'cableway';
+      const prio = (isNamedNpc || isQuestObj) ? 2.2 : 0;
       return {
         id: it.id,
-        distance: d,
+        distance: Math.max(0, d - prio),
         range: it.radius,
-        available: dy < 4.5 && (it.type !== 'ore' || it.cooldown <= 0),
+        available: d <= it.radius && dy < 4.5 && (it.type !== 'ore' || it.cooldown <= 0),
         prompt,
         use: () => this._executeInteractable(it),
         _raw: it
