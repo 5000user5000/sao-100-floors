@@ -19,7 +19,7 @@ const ITEM_METADATA = {
   },
   野生菌株: {
     tag: '採集樣本',
-    desc: '採集自菌毯外環與菌母巢道的野生樣本，全層共 8 處採集點。',
+    desc: '採集自菌毯外環、挖掘場與菌母巢道的野生樣本，全層共 12 處採集點，採後會重生；是培養的基質素材。',
   },
   活織圓盾: {
     tag: 'LA 掉落裝備',
@@ -356,7 +356,7 @@ export function initSaoUi({
       parts.push(
         `<div class="sao-empty-box">`,
         `  <div class="sao-empty-title">尚無持有物品</div>`,
-        `  <p class="sao-empty-desc">可於無菌圈東側培養槽培育「靜苔／螢盞菌／鐵鏽絲」，或於菌毯外環與迷宮採集野生菌株。</p>`,
+        `  <p class="sao-empty-desc">培養需耗野生菌株作基質：先於菌毯外環、挖掘場與迷宮採集野生菌株（菌叢採後會重生），再回無菌圈東側培養槽培育「靜苔／螢盞菌／鐵鏽絲」。</p>`,
         `</div>`
       );
     } else {

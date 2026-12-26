@@ -412,6 +412,14 @@
   .strain-btn:focus-visible {
     border-color: var(--teal); background: rgba(92, 232, 207, 0.12); outline: none;
   }
+  .strain-btn:disabled {
+    opacity: 0.55; cursor: not-allowed;
+  }
+  .strain-btn:disabled:hover {
+    border-color: var(--line); background: rgba(235, 242, 238, 0.05);
+  }
+  .strain-cost { color: var(--teal); }
+  .strain-cost.lacking { color: #e88a8a; }
   .strain-dot {
     flex: 0 0 auto; width: 12px; height: 12px; margin-top: 4px; border-radius: 50%;
     box-shadow: 0 0 8px currentColor;
@@ -1488,7 +1496,7 @@
       <h2 id="culture-panel-title">培養槽・無菌培養裝置</h2>
       <button type="button" id="culture-close" class="culture-close" aria-label="關閉培養槽面板">✕</button>
     </div>
-    <p id="culture-panel-desc" class="culture-desc">選擇菌株開始培養（演示加速：約 20 秒完成）。</p>
+    <p id="culture-panel-desc" class="culture-desc">選擇菌株開始培養（演示加速：約 12 秒完成；每批耗野生菌株作基質、產出 ×1）。</p>
     <div id="culture-body"></div>
     <div class="culture-foot">鍵盤可按 Esc 或 E 取消並返回漫遊</div>
   </div>

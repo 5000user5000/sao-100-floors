@@ -26,6 +26,8 @@ import {
   WILD_STRAIN_ITEM_NAME,
   BUCKLER_ITEM_NAME,
   TOTAL_WILD_STRAINS,
+  STRAIN_RESPAWN_SEC,
+  STRAIN_GATHER_YIELD,
 } from './floor005-state.js';
 import {
   startOutgoingTeleport,
@@ -1697,7 +1699,9 @@ export async function startLabyrinth() {
       rockMat: mazeStoneWallMat,
       haloTex: landmarkHaloTex,
       addCircleCollider,
-      collected: collectedStrains.has(id),
+      // Renewable feedstock: spots regrow STRAIN_RESPAWN_SEC after gathering;
+      // collectedStrains is a first-discovery survey record only.
+      collected: false,
     }));
   }
 
@@ -3768,19 +3772,26 @@ export async function startLabyrinth() {
     }
     if (near.type === 'strain' && !near.collected) {
       near.collected = true;
+      near.regrowAt = elapsed + STRAIN_RESPAWN_SEC;
+      const firstDiscovery = !collectedStrains.has(near.id);
       collectedStrains.add(near.id);
       saveCollectedStrains(collectedStrains);
       near.specimenGroup.scale.set(0.45, 0.28, 0.45);
       near.specMat.emissiveIntensity = 0.14;
       near.specMat.color.setHex(0x465a54);
       near.halo.visible = false;
-      const nextCount = (inventory.get(WILD_STRAIN_ITEM_NAME) || 0) + 1;
+      const nextCount = (inventory.get(WILD_STRAIN_ITEM_NAME) || 0) + STRAIN_GATHER_YIELD;
       inventory.set(WILD_STRAIN_ITEM_NAME, nextCount);
       saveInventory(inventory);
       renderInventoryHud();
       playMazeChime('strain');
       sfx.play('gather');
-      showHint(`採集到「${WILD_STRAIN_ITEM_NAME} ×1」（${near.subtitle}，已收進背包，累計 ${nextCount}/${TOTAL_WILD_STRAINS}）。`, 4600);
+      showHint(
+        firstDiscovery
+          ? `採集到「${WILD_STRAIN_ITEM_NAME} ×${STRAIN_GATHER_YIELD}」（${near.subtitle}，背包持有 ${nextCount}；採集調查 ${collectedStrains.size}/${TOTAL_WILD_STRAINS}，菌叢約 ${STRAIN_RESPAWN_SEC} 秒後重生）。`
+          : `採集到「${WILD_STRAIN_ITEM_NAME} ×${STRAIN_GATHER_YIELD}」（${near.subtitle}，背包持有 ${nextCount}，菌叢約 ${STRAIN_RESPAWN_SEC} 秒後重生）。`,
+        4600
+      );
       syncMazeInteractUi(true);
       return true;
     }
@@ -3799,7 +3810,16 @@ export async function startLabyrinth() {
     }
 
     for (const item of mazeInteractables) {
-      if (item.type === 'strain' && !item.collected) {
+      if (item.type === 'strain' && item.collected) {
+        if (typeof item.regrowAt === 'number' && elapsed >= item.regrowAt) {
+          item.collected = false;
+          item.regrowAt = null;
+          item.specimenGroup.scale.set(1, 1, 1);
+          item.specMat.emissiveIntensity = 1.8;
+          item.specMat.color.setHex(0x7effc8);
+          item.halo.visible = true;
+        }
+      } else if (item.type === 'strain' && !item.collected) {
         const pulse = 0.88 + 0.16 * Math.sin(elapsed * 2.4 + item.x);
         item.halo.scale.setScalar(1.85 * pulse);
         item.haloMat.opacity = 0.42 + 0.16 * Math.sin(elapsed * 2.4 + item.x);

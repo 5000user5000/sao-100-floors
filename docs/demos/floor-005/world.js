@@ -28,6 +28,8 @@ import {
   WILD_STRAIN_ITEM_NAME,
   BUCKLER_ITEM_NAME,
   TOTAL_WILD_STRAINS,
+  STRAIN_RESPAWN_SEC,
+  STRAIN_GATHER_YIELD,
 } from './floor005-state.js';
 import { initSaoUi } from './sao-ui.js';
 import { createZoneBanner } from './floor005-zone-banner.js?v=1';
@@ -1856,13 +1858,15 @@ export async function startWorld() {
   // Interactive Culture Vat (可互動培養槽) in front of Culture Hall
   const CULTURE_VAT_POS = { x: 13.4, z: -10.5 };
   const CULTURE_INTERACT_RADIUS = 2.5;
-  const CULTURE_DURATION_SEC = 20;
+  const CULTURE_DURATION_SEC = 12;
+  // Culture feedstock: every batch consumes wild strains as substrate and
+  // yields exactly x1 product. Inhibitor (stillmoss) costs x2 per bottle.
   const CULTURE_STRAINS = [
     {
       id: 'stillmoss',
       name: '靜苔',
       product: '培養抑制劑',
-      yield: 3,
+      cost: 2,
       desc: '外環北隘口岩縫採集・清除堵塞通道菌毯（原設 12 小時）',
       hex: '#38d49c',
       liquidColor: 0x38d49c,
@@ -1872,6 +1876,7 @@ export async function startWorld() {
       id: 'glowcup',
       name: '螢盞菌',
       product: '菌燈油',
+      cost: 1,
       desc: '螢光菌毯外環採集・穩定冷光照明燃料（原設 4 小時）',
       hex: '#4ef0e0',
       liquidColor: 0x4ef0e0,
@@ -1881,6 +1886,7 @@ export async function startWorld() {
       id: 'rustthread',
       name: '鐵鏽絲',
       product: '礦脈探測液',
+      cost: 1,
       desc: '遺物挖掘場 D1–D2 採集・顯示 20 m 內金屬礦點（原設 8 小時）',
       hex: '#e89b48',
       liquidColor: 0xe89b48,
@@ -5130,7 +5136,10 @@ export async function startWorld() {
   }
   scene.add(cornerFrameGroup);
 
-  // ─── 3d. Overworld Wild Strain Gathering Points (3 spots across 3 bands) ──
+  // ─── 3d. Overworld Wild Strain Gathering Points (7 spots: 5 belt + 2 excavation) ──
+  // Spots are a renewable feedstock source: each yields x2 wild strains and
+  // regrows STRAIN_RESPAWN_SEC after gathering. collectedStrains is kept as a
+  // first-discovery survey record only; it no longer blocks re-gathering.
   const collectedStrains = loadCollectedStrains();
   const wildStrainRockGeo = new THREE.DodecahedronGeometry(0.46, 0);
   const wildStrainRockMat = new THREE.MeshStandardMaterial({
@@ -5151,6 +5160,10 @@ export async function startWorld() {
     ['overworld_strain_1', -24.5, -182.0, '外環濕原野生菌株'],
     ['overworld_strain_2', 31.0, -274.5, '古跡裂隙野生菌株'],
     ['overworld_strain_3', -20.0, -368.0, '深帶幽光野生菌株'],
+    ['overworld_strain_4', 14.0, -228.0, '中帶岩縫野生菌株'],
+    ['overworld_strain_5', -16.0, -330.0, '深帶岩縫野生菌株'],
+    ['excavation_strain_1', 34.0, -388.0, '挖掘場野生菌株'],
+    ['excavation_strain_2', -33.5, -238.0, '西側挖掘區野生菌株'],
   ].map(([id, x, z, subtitle]) => createWildStrainSpot({
     id,
     x,
@@ -5166,7 +5179,7 @@ export async function startWorld() {
     rockMat: wildStrainRockMat,
     haloTex: strainHaloTex,
     addCircleCollider,
-    collected: collectedStrains.has(id),
+    collected: false,
   }));
 
   // ─── Spatial Ray-Integrated Fog (視線介質空間化霧) ────────────────────────
@@ -6229,30 +6242,46 @@ export async function startWorld() {
     const near = getNearGatherable();
     if (!near || near.collected) return false;
     near.collected = true;
+    near.regrowAt = elapsed + STRAIN_RESPAWN_SEC;
+    const firstDiscovery = !collectedStrains.has(near.id);
     collectedStrains.add(near.id);
     saveCollectedStrains(collectedStrains);
     near.specimenGroup.scale.set(0.45, 0.28, 0.45);
     near.specMat.emissiveIntensity = 0.14;
     near.specMat.color.setHex(0x465a54);
     near.halo.visible = false;
-    const nextCount = (inventory.get(WILD_STRAIN_ITEM_NAME) || 0) + 1;
+    const nextCount = (inventory.get(WILD_STRAIN_ITEM_NAME) || 0) + STRAIN_GATHER_YIELD;
     inventory.set(WILD_STRAIN_ITEM_NAME, nextCount);
     saveInventory(inventory);
     renderInventoryHud();
     playGatherChime();
     sfx.play('gather');
-    showHint(`採集到「${WILD_STRAIN_ITEM_NAME} ×1」（${near.subtitle}，已收進背包，累計 ${nextCount}/${TOTAL_WILD_STRAINS}）。`, 4600);
+    showHint(
+      firstDiscovery
+        ? `採集到「${WILD_STRAIN_ITEM_NAME} ×${STRAIN_GATHER_YIELD}」（${near.subtitle}，背包持有 ${nextCount}；採集調查 ${collectedStrains.size}/${TOTAL_WILD_STRAINS}，菌叢約 ${STRAIN_RESPAWN_SEC} 秒後重生）。`
+        : `採集到「${WILD_STRAIN_ITEM_NAME} ×${STRAIN_GATHER_YIELD}」（${near.subtitle}，背包持有 ${nextCount}，菌叢約 ${STRAIN_RESPAWN_SEC} 秒後重生）。`,
+      4600
+    );
     syncGatherUi(true);
     return true;
   }
 
   function updateGatherables() {
     for (const item of fieldInteractables) {
-      if (!item.collected) {
-        const pulse = 0.88 + 0.16 * Math.sin(elapsed * 2.4 + item.x);
-        item.halo.scale.setScalar(1.85 * pulse);
-        item.haloMat.opacity = 0.42 + 0.16 * Math.sin(elapsed * 2.4 + item.x);
+      if (item.collected) {
+        if (typeof item.regrowAt === 'number' && elapsed >= item.regrowAt) {
+          item.collected = false;
+          item.regrowAt = null;
+          item.specimenGroup.scale.set(1, 1, 1);
+          item.specMat.emissiveIntensity = 1.8;
+          item.specMat.color.setHex(0x7effc8);
+          item.halo.visible = true;
+        }
+        continue;
       }
+      const pulse = 0.88 + 0.16 * Math.sin(elapsed * 2.4 + item.x);
+      item.halo.scale.setScalar(1.85 * pulse);
+      item.haloMat.opacity = 0.42 + 0.16 * Math.sin(elapsed * 2.4 + item.x);
     }
     syncGatherUi(false);
   }
@@ -6327,14 +6356,23 @@ export async function startWorld() {
     cultureBodyEl.replaceChildren();
 
     if (culture.state === 'idle') {
-      cultureDescEl.textContent = `選擇菌株開始培養（演示加速：全程約 ${CULTURE_DURATION_SEC} 秒）。`;
+      cultureDescEl.textContent = `選擇菌株開始培養（演示加速：全程約 ${CULTURE_DURATION_SEC} 秒）。每批耗野生菌株作基質、產出成品 ×1；基質可於外環、挖掘場與迷宮採集，採過的菌叢會重生。`;
       const list = document.createElement('div');
       list.className = 'strain-list';
       for (const s of CULTURE_STRAINS) {
+        const cost = s.cost || 0;
+        const owned = inventory.get(WILD_STRAIN_ITEM_NAME) || 0;
+        const lacking = Math.max(0, cost - owned);
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'strain-btn';
-        btn.setAttribute('aria-label', `培養 ${s.name}，產出 ${s.product}${s.yield ? ` ×${s.yield}` : ''}`);
+        btn.disabled = lacking > 0;
+        btn.setAttribute(
+          'aria-label',
+          lacking > 0
+            ? `培養 ${s.name}，產出 ${s.product}，基質不足，還缺${WILD_STRAIN_ITEM_NAME} ${lacking} 個`
+            : `培養 ${s.name}，消耗${WILD_STRAIN_ITEM_NAME} ${cost} 個，產出 ${s.product}`
+        );
 
         const dot = document.createElement('span');
         dot.className = 'strain-dot';
@@ -6346,12 +6384,17 @@ export async function startWorld() {
         copy.className = 'strain-copy';
         const main = document.createElement('span');
         main.className = 'strain-main';
-        main.textContent = `${s.name} → ${s.product}${s.yield ? ` ×${s.yield}` : ''}`;
+        main.textContent = `${s.name} → ${s.product} ×1`;
         const sub = document.createElement('span');
         sub.className = 'strain-sub';
         sub.textContent = s.desc;
+        const costLine = document.createElement('span');
+        costLine.className = lacking > 0 ? 'strain-sub strain-cost lacking' : 'strain-sub strain-cost';
+        costLine.textContent = lacking > 0
+          ? `基質：${WILD_STRAIN_ITEM_NAME} ×${cost}（持有 ${owned}，還缺 ${lacking}）`
+          : `基質：${WILD_STRAIN_ITEM_NAME} ×${cost}（持有 ${owned}）`;
 
-        copy.append(main, sub);
+        copy.append(main, sub, costLine);
         btn.append(dot, copy);
         btn.addEventListener('click', () => startCulture(s.id));
         list.appendChild(btn);
@@ -6483,13 +6526,24 @@ export async function startWorld() {
     }
     const strain = CULTURE_STRAINS.find((s) => s.id === strainId);
     if (!strain) return false;
+    const cost = strain.cost || 0;
+    const owned = inventory.get(WILD_STRAIN_ITEM_NAME) || 0;
+    if (cost > owned) {
+      showHint(`基質不足：培養「${strain.name}」需${WILD_STRAIN_ITEM_NAME} ×${cost}，目前持有 ${owned}，還缺 ${cost - owned}。外環、挖掘場與迷宮的菌叢可採集，採過約 ${STRAIN_RESPAWN_SEC} 秒重生。`, 5200);
+      return false;
+    }
     if (!transitionCulture('culturing')) return false;
+    if (cost > 0) {
+      inventory.set(WILD_STRAIN_ITEM_NAME, owned - cost);
+      saveInventory(inventory);
+      renderInventoryHud();
+    }
     sfx.play('uiClick');
     culture.strain = strain;
     culture.elapsed = 0;
     closeCulturePanel();
     syncCultureUi(true);
-    showHint(`開始培養「${strain.name}」→ ${strain.product}（約 ${CULTURE_DURATION_SEC} 秒）。`, 4000);
+    showHint(`開始培養「${strain.name}」→ ${strain.product}（耗${WILD_STRAIN_ITEM_NAME} ×${cost}，約 ${CULTURE_DURATION_SEC} 秒）。`, 4000);
     return true;
   }
 
@@ -6498,7 +6552,7 @@ export async function startWorld() {
     const product = culture.strain.product;
     if (!transitionCulture('claimed')) return false;
     sfx.play('cultureClaim');
-    const yieldCount = culture.strain.yield || 1;
+    const yieldCount = 1; // every culture batch yields exactly x1 product
     const nextCount = (inventory.get(product) || 0) + yieldCount;
     inventory.set(product, nextCount);
     saveInventory(inventory);
@@ -6744,7 +6798,7 @@ export async function startWorld() {
       if (!f.flag_f005_first_strain_cultured) {
         return [
           {
-            text: '「蓋子先，人再說話。」——不錯，規矩都記著。你現在可以直接去旁邊的培養槽面板登記槽位，挑一種菌株啟動培養。',
+            text: '「蓋子先，人再說話。」——不錯，規矩都記著。你現在可以直接去旁邊的培養槽面板登記槽位，挑一種菌株啟動培養。記得每批培養都要耗野生菌株作基質：外環、挖掘場和迷宮都採得到，採過的菌叢過一陣子會再長回來，不必省著採。',
           },
           {
             text: '等第一批成品培養完成、領取到手後再來找我聊聊。記得，查看槽內後一定要把蓋子壓好。',
@@ -6781,7 +6835,7 @@ export async function startWorld() {
           text: '至於開路的方法——以「靜苔」在培養槽培育出的培養抑制劑，能有效壓制毒素並把異常菌毯推回一段距離。',
         },
         {
-          text: '往北穿過熏蒸門、一路深入遠北遺跡挖掘場，那裡藏著通往迷宮的傳送陣。出發前請務必備妥足夠的抑制劑。',
+          text: '往北穿過熏蒸門、一路深入遠北遺跡挖掘場，那裡藏著通往迷宮的傳送陣。出發前請務必備妥素材與 15 瓶抑制劑——抑制劑每瓶要耗野生菌株 ×2 作基質，先把素材採夠再回來培養。',
         },
       ];
       if (ctx.inhibitorCount >= 15 && ctx.labyrinthEntered) {

@@ -15,7 +15,9 @@ export const STORAGE_KEYS = {
 export const INHIBITOR_ITEM_NAME = '培養抑制劑';
 export const WILD_STRAIN_ITEM_NAME = '野生菌株';
 export const BUCKLER_ITEM_NAME = '活織圓盾';
-export const TOTAL_WILD_STRAINS = 8; // 3 overworld + 5 labyrinth
+export const TOTAL_WILD_STRAINS = 12; // 7 overworld (5 belt + 2 excavation) + 5 labyrinth; spots regrow and can be re-gathered
+export const STRAIN_RESPAWN_SEC = 60; // gathered spots regrow after this many seconds
+export const STRAIN_GATHER_YIELD = 2; // wild strains gained per gather
 
 export const QUEST_PROGRESS_VERSION = 1;
 export const QUEST_FLAG_IDS = Object.freeze([
@@ -459,7 +461,7 @@ export function getQuestStages(progress, ctx = {}) {
   } else if (!cultured && !inhibitor && !tpFound) {
     main02Hint = '先完成「01 無菌圈的規矩」，再於培養槽培養抑制劑。';
   } else if (!inhibitor) {
-    main02Hint = '於東側培養槽以「靜苔」培養抑制劑並領取。';
+    main02Hint = '採集野生菌株作基質（每瓶耗 ×2），於東側培養槽以「靜苔」培養抑制劑並領取。';
   } else if (!tpFound) {
     main02Hint = '去挖掘場深處傳送陣（北隘口・西廊・塔門廳在 Demo 切片中合併於「經傳送陣進入迷宮」呈現）。';
   } else {
@@ -478,7 +480,7 @@ export function getQuestStages(progress, ctx = {}) {
   } else if (!labEntered && !raidPrep) {
     main03Hint = '先進入迷宮並備足培養抑制劑，再展開深巢攻略。';
   } else if (!raidPrep) {
-    main03Hint = `找維奧拉或哈根確認攻略備料（需抑制劑>=15瓶且已進迷宮；目前 ${inhibitorCount} 瓶），或直接深入擊敗菌母。`;
+    main03Hint = `找維奧拉或哈根確認攻略備料（需備妥素材與抑制劑 15 瓶且已進迷宮；目前 ${inhibitorCount} 瓶），或直接深入擊敗菌母。`;
   } else {
     main03Hint = '穿過菌膜門，以培養抑制劑擊敗菌母。';
   }
@@ -568,12 +570,12 @@ export function getCurrentGoalSummary(progress, ctx = {}) {
     return '於東側培養槽選擇菌株完成培養並領取成品。';
   }
   if (!labEntered) {
-    if (!inhibitor) return '於東側培養槽以「靜苔」培育並領取「培養抑制劑」。';
+    if (!inhibitor) return '採集野生菌株作基質，於東側培養槽以「靜苔」培育並領取「培養抑制劑」。';
     if (!tpFound) return '往北穿過熏蒸門，前往遠北遺跡挖掘場尋找傳送陣。';
     return '啟動遠北挖掘場深處的傳送陣，進入迷宮推進。';
   }
   if (!raidPrep) {
-    return `備足 15 瓶抑制劑找維奧拉／哈根確認（目前 ${inhibitorCount} 瓶），或進迷宮攻略菌母。`;
+    return `備妥素材與 15 瓶抑制劑找維奧拉／哈根確認（目前 ${inhibitorCount} 瓶），或進迷宮攻略菌母。`;
   }
   return '經遠北挖掘場傳送陣進入迷宮，擊敗菌母。';
 }

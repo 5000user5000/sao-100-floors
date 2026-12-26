@@ -130,11 +130,11 @@ demo_implementation:
   culture_vat:
     position_xz: [13.4, -10.5]
     interact_radius_m: 2.5
-    culture_duration_sec: 20         # Demo 演示值；全層規格原設見上方 culture_system.strains（4h／8h／12h）
-    strains:
-      - { id: "stillmoss", name_zh: "靜苔", yields: "培養抑制劑", spec_culture_hours: 12 }
-      - { id: "glowcup", name_zh: "螢盞菌", yields: "菌燈油", spec_culture_hours: 4 }
-      - { id: "rustthread", name_zh: "鐵鏽絲", yields: "礦脈探測液", spec_culture_hours: 8 }
+    culture_duration_sec: 12         # Demo 演示值；全層規格原設見上方 culture_system.strains（4h／8h／12h）
+    strains:                         # Demo 配方：每批耗野生菌株作基質、產出成品 x1
+      - { id: "stillmoss", name_zh: "靜苔", yields: "培養抑制劑", demo_cost_wild_strain: 2, spec_culture_hours: 12 }
+      - { id: "glowcup", name_zh: "螢盞菌", yields: "菌燈油", demo_cost_wild_strain: 1, spec_culture_hours: 4 }
+      - { id: "rustthread", name_zh: "鐵鏽絲", yields: "礦脈探測液", demo_cost_wild_strain: 1, spec_culture_hours: 8 }
 
   teleport_transition:               # 對齊 floor005-common.js TELEPORT_CIRCLE_SPEC 與 teleport-fx.js
     pages: ["index.html", "labyrinth.html"]
@@ -158,8 +158,8 @@ demo_implementation:
       collected_strains: "sao_f005_collected_strains"
       boss: "sao_f005_boss"
       spawn_flag: "sao_f005_spawn_flag"
-    wild_strains_total: 8
-    wild_strains_breakdown: { overworld: 3, labyrinth: 5 }
+    wild_strains_total: 12
+    wild_strains_breakdown: { overworld: 7, labyrinth: 5 }   # overworld = 菌毯帶 5 + 挖掘場 2；每點採得野生菌株 x2、採後 60 秒重生（collected_strains 僅作首次採集調查紀錄）
     persisted_boss_fields: ["hp", "state", "rewardGranted"]
 
   boss_prototype:                    # 對齊 labyrinth.js；與上方 progression（72,000 HP／4 條血條）分欄並列
@@ -170,7 +170,7 @@ demo_implementation:
     demo_boss_segment_hp: 3000
     breath_period_sec: 6.0
     push_amp_by_hp_m: [0, 2.2, 2.9, 3.5]
-    inhibitor_hit_effect: "每瓶培養抑制劑扣除 800 HP，全程 15 瓶（培養每批產出 3 瓶、約 20 秒/批，備滿約 5 批）；血條 4 段＋數字顯示，分段熄滅（外翼→中段→中央核心）"
+    inhibitor_hit_effect: "每瓶培養抑制劑扣除 800 HP，全程 15 瓶（培養每批產出 1 瓶、耗野生菌株 x2 作基質、約 12 秒/批，備滿 15 批；素材靠採集點重生補給）；血條 4 段＋數字顯示，分段熄滅（外翼→中段→中央核心）"
     membrane_door_z: -195.0
     arena_bounds: { x_range: [483, 517], z_range: [-227, -197] }
     rear_alcove_bounds: { x_range: [494, 506], z_range: [-235, -227] }
