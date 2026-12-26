@@ -27,7 +27,7 @@ human_reviewed: false
 
 全層不設空氣牆。推薦工料閉環順序為 **`木 → 火 → 土 → 金 → 水`**，但允許高技術玩家向望塔街露娜購置高價短效代用工學品跳順序挑戰。為確保任意順序皆不會提前開門或永久卡死，Act II 五境在任務日誌採**並行獨立子線（Parallel Quest Graph）**，孤塔巨門嚴格採用**無序匯聚計數器**：
 
-```yaml
+```text
 on_any_realm_boss_cleared(realm): # wood | fire | earth | metal | water
   write world_flags["flag_f043_" + realm + "_cleared"] = true
   # 舊版 v0.1 標記 f043_<realm> 僅於讀檔遷移層雙向對映，新寫入一律採 flag_f043_*_cleared
