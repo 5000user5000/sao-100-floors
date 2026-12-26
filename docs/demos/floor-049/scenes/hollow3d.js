@@ -6,7 +6,9 @@
 // Fog: the shell's valley fog (40 m at dusk) is right on the valley floor and would erase the ridge street, so every material of this scene
 // switches fog off while the player is on the ridge (see setRealm).
 import {lookAt} from '../daycycle.js';
+import {phaseAt} from '../world-engine.js';
 import {LAYOUT, rng, rect, hollowLots, ridgeLots} from './hollow-layout.js';
+import {ridgeSpots, routine, stationAt, retarget, walkStep, furniture, WALK} from './hollow-routine.js';
 import {makeNpcs, makeCanvasTex} from './hollow-npc.js';
 import {buildHouse, houseDesign, crateStack, makeSink} from './buildings.js';
 import {buildPillars, makePillarMaterial} from './pillars.js';
@@ -45,6 +47,7 @@ export function makeHollowScene3D(){
     for (const k of ['box', 'cyl', 'ball', 'rock', 'cone', 'rod']){ s[k] = (...a) => SOL.push([k, a]); sH[k] = (...a) => SOLH.push([k, a]); g[k] = (...a) => GLO.push([k, a]); }
     const lampAt = (x, y, z, col = 0xeef3ff, pow = 1) => lamps.push({x, y, z, col, pow});
     const block = (x0, x1, z0, z1) => blockers.push(rect(x0, x1, z0, z1));
+    const blockRect = r => blockers.push(r);   // the furniture rects are shared with hollow-routine.js, so they are pushed as they are
 
     // ---- text on planks (signs, plates): redrawn when the language changes ----
     const font = px => `700 ${px}px "Microsoft JhengHei","PingFang TC",system-ui,sans-serif`;
@@ -66,6 +69,9 @@ export function makeHollowScene3D(){
 
     // ==== four pillar feet (bare shafts: the valley builder owns the night beam, braces and ladders) ====
     const pillars = TR.pillarSites(spec), HL = hollowLots(pillars), RL = ridgeLots(HL.xc);
+    const SPOT = ridgeSpots(RL);   // the board, the long table, the counter, the row of hooks, the grinding shop: one source, shared with the routine
+    S.spot = SPOT; S.route = routine(HL, RL);   // not `P`: the dome block below has a local P() for the rib points
+    const FURN = furniture(RL); S.furn = FURN.all;   // the solid furniture, from one set of numbers: it blocks the player below, and keeps the NPCs' legs out of it
     let ridgeY = -1e9;
     for (let x = RL.X0 - 20; x <= RL.X1 + 20; x += 6) for (let z = RL.Z.edge - 6; z <= RL.Z.deckEnd + 6; z += 6) ridgeY = Math.max(ridgeY, TR.valleyHeight(x, z, spec));
     const Y = ridgeY + 0.6;   // deck level: just above the highest natural crest in the town footprint
@@ -202,7 +208,12 @@ export function makeHollowScene3D(){
         for (const x of [cx - 6, cx + 6]) g.box(WARM, x, Y + 2.4, b.z1 + 0.03, 1.3, 1.4, 0.06);
         sign(cx, Y + 4.4, b.z1 + 0.1, 6, 1.1, 'hollow.sign.register', 0);
         block(b.x0 - 0.3, b.x1 + 0.3, b.z0 - 0.3, b.z1 + 0.3);
-        const bx = b.x0 + 3.6, bz = Z.front + 1.3;   // the board
+        // the long table at the street face: npc-vela-gorn.md §1 「她的工作是在一張長桌後面核對帳、發濾片、退濾片」, §daily_routine 「長桌後」
+        s.box('#6a5238', SPOT.table.x, Y + 0.52, SPOT.table.z, SPOT.table.w, 1.04, SPOT.table.d);
+        s.box('#4a3a2a', SPOT.table.x, Y + 1.07, SPOT.table.z, SPOT.table.w + 0.2, 0.07, SPOT.table.d + 0.2);
+        for (const sx of [-1, 1]) s.cyl(SPOT.table.x + sx * (SPOT.table.w / 2 - 0.5), Y + 0.26, SPOT.table.z, 0.06, 0.52, '#3a2c20');
+        blockRect(FURN.table);   // hollow-routine.js furniture(): one source for the furniture the NPCs must walk round
+        const bx = SPOT.board.x, bz = SPOT.board.z;   // the board
         s.box('#5b4a36', bx, Y + 1.0, bz, 2.4, 1.7, 0.12); s.cyl(bx - 1.0, Y + 0.45, bz, 0.06, 0.9, '#3a2c20'); s.cyl(bx + 1.0, Y + 0.45, bz, 0.06, 0.9, '#3a2c20');
         const tb = makeCanvasTex(T, 512, 360, (c, cw, ch) => {
           c.fillStyle = '#3d3226'; c.fillRect(0, 0, cw, ch); c.fillStyle = '#e8e3d8'; c.textAlign = 'center'; c.font = font(54); c.fillText(G.t('hollow.canvas.board'), cw / 2, 78, cw - 30);
@@ -211,8 +222,7 @@ export function makeHollowScene3D(){
         });
         const bm = new T.MeshBasicMaterial({map: tb.tex}); fogMats.push(bm); refresh.push(tb.redraw);
         const bp = new T.Mesh(new T.PlaneGeometry(2.2, 1.5), bm); bp.position.set(bx, Y + 1.0, bz + 0.07); group.add(bp);
-        block(bx - 1.3, bx + 1.3, bz - 0.3, bz + 0.3);
-        S.velaAt = {x: bx + 3.2, z: bz + 2.6};
+        blockRect(FURN.board);
       }
       // the Inn on the ridge and the oil press (steam from the louvres is the one warm cloud up here)
       {
@@ -237,15 +247,15 @@ export function makeHollowScene3D(){
         s.box('#3a3026', b.x0, Y + 1.3, (b.z0 + b.z1) / 2, 0.15, 2.6, d); s.box('#3a3026', b.x1, Y + 1.3, (b.z0 + b.z1) / 2, 0.15, 2.6, d);
         for (let i = 0; i < 9; i++){
           const valley = i < 4, tx = valley ? b.x0 + 4.5 + i * 5.2 : b.x0 + 3.5 + (i - 4) * 5.4, tz = valley ? b.z0 + 3 : b.z0 + 8.5;
-          s.box('#6a5238', tx, Y + 0.7, tz, 1.5, 0.1, 1.5); s.cyl(tx, Y + 0.35, tz, 0.07, 0.7, '#3a2c20'); block(tx - 0.8, tx + 0.8, tz - 0.8, tz + 0.8);
+          s.box('#6a5238', tx, Y + 0.7, tz, 1.5, 0.1, 1.5); s.cyl(tx, Y + 0.35, tz, 0.07, 0.7, '#3a2c20'); blockRect(FURN.teaTables[i]);
         }
-        const kz = b.z0 + 13.2;   // counter, a little in from the street edge; Penny stands north of it
-        s.box('#6a5238', cx, Y + 0.55, kz, 11, 1.1, 1.2); s.box('#4a3a2a', cx, Y + 1.12, kz, 11.2, 0.08, 1.4); block(cx - 5.6, cx + 5.6, kz - 0.7, kz + 0.7);
+        const kz = SPOT.counterZ;   // counter, a little in from the street edge; Penny stands north of it
+        s.box('#6a5238', cx, Y + 0.55, kz, 11, 1.1, 1.2); s.box('#4a3a2a', cx, Y + 1.12, kz, 11.2, 0.08, 1.4); blockRect(FURN.counter);
         s.box('#2a2c30', cx - 1.5, Y + 2.9, kz - 2.5, 0.3, 0.42, 0.3); g.box('#4fd3b9', cx - 1.5, Y + 2.9, kz - 2.45, 0.2, 0.3, 0.24);   // her own lamp: one teal filter, two notches
-        const lz = b.z0 - 0.6;   // hooks outside the valley-side window
+        const lz = SPOT.lampRowZ;   // hooks outside the valley-side window
         // the count of eight is an inference, not setting text: "seven others on credit" (npcs/penny) plus the white lamp; the colours are ours
         for (let i = 0; i < 8; i++){
-          const lx = b.x0 + 2.2 + i * 3, col = i === 0 ? WHITE : FILTER[i % 4];
+          const lx = SPOT.lampX[i], col = i === 0 ? WHITE : FILTER[i % 4];
           s.rod([lx, Y + 3.5, lz], [lx, Y + 2.6, lz], 0.03, STEEL); s.box('#2a2c30', lx, Y + 2.35, lz, 0.36, 0.5, 0.36); g.box(col, lx, Y + 2.35, lz - 0.03, 0.26, 0.38, 0.3); lampAt(lx, Y + 2.35, lz - 0.2, new T.Color(col).getHex(), 0.5);
         }
         s.rod([b.x0, Y + 3.5, lz], [b.x1, Y + 3.5, lz], 0.05, STEEL);
@@ -253,7 +263,6 @@ export function makeHollowScene3D(){
         s.box('#2a2c30', cx - 1, Y + 3.9, dz, 0.36, 0.5, 0.36); g.box(WARM, cx - 1, Y + 3.9, dz + 0.03, 0.26, 0.38, 0.3); lampAt(cx - 1, Y + 3.9, dz + 0.3, 0xffcf7a, 1);
         s.box('#2a2c30', cx + 1, Y + 3.9, dz, 0.36, 0.5, 0.36); s.box('#33363c', cx + 1, Y + 3.9, dz + 0.03, 0.26, 0.38, 0.3);
         sign(cx, Y + 5.3, b.z1 + 0.15, 6, 1.1, 'hollow.sign.tea', 0);
-        S.pennyAt = {x: cx + 0.8, z: kz - 1.9};
       }
       // the Dome Market: pavement, twelve riveted ribs, dyed-glass ceiling, stalls round it, Marrie's grinding shop at the south end
       {
@@ -285,19 +294,18 @@ export function makeHollowScene3D(){
         S.spots = new T.Mesh(S.spotGeo, S.spotMat); S.spots.frustumCulled = false; S.spots.renderOrder = 6; S.spots.visible = false; group.add(S.spots);
         sign(dome.x, yb + 1.6, dome.z - R - 0.2, 7, 1.2, 'hollow.sign.market', Math.PI);
         // stalls round the dome (counter, awning in a filter colour, crates)
-        for (const st of RL.stalls){
+        for (const [si, st] of RL.stalls.entries()){
           const sr = rng(st.seed), c = FILTER[Math.floor(sr() * 4)];
           s.box(pick(sr, WOOD), st.x, Y + 0.5, st.z, 2.4, 1, 1.4); s.box(c, st.x, Y + 2.7, st.z - 0.2, 3.1, 0.1, 2.4, 0.18, 0, 0);
           for (const px of [-1.4, 1.4]) s.cyl(st.x + px, Y + 1.3, st.z - 1.1, 0.05, 2.6, '#3a2c20');
           if (sr() < 0.5) s.box(pick(sr, WOOD), st.x + 0.4, Y + 1.25, st.z, 0.6, 0.5, 0.6);
-          block(st.x - 1.3, st.x + 1.3, st.z - 0.8, st.z + 0.8);
+          blockRect(FURN.stalls[si]);
         }
         // Marrie's shop, under the south side of the dome: counter and shelves of blanks
-        const mz = dome.z + 12.4;
-        s.box('#6a5238', dome.x, Y + 0.55, mz - 2.4, 9, 1.1, 1.2); s.box('#4a3a2a', dome.x, Y + 1.12, mz - 2.4, 9.2, 0.08, 1.4); block(dome.x - 4.7, dome.x + 4.7, mz - 3.1, mz - 1.7);
+        const mz = SPOT.grind.z;
+        s.box('#6a5238', dome.x, Y + 0.55, mz - 2.4, 9, 1.1, 1.2); s.box('#4a3a2a', dome.x, Y + 1.12, mz - 2.4, 9.2, 0.08, 1.4); blockRect(FURN.grind);
         for (let i = 0; i < 4; i++){ s.box('#5a4a38', dome.x - 4 + i * 2.6, Y + 1.0, mz + 1.5, 2, 2, 0.4); s.ball('#9fd0e6', dome.x - 4 + i * 2.6, Y + 2.3, mz + 1.5, 0.35); }
         sign(dome.x, Y + 3.1, mz + 1.9, 5, 0.9, 'hollow.sign.grind', Math.PI);
-        S.marrieAt = {x: dome.x + 1.2, z: mz - 0.2};
       }
     }
 
@@ -329,13 +337,21 @@ export function makeHollowScene3D(){
 
     // ---- people ----
     S.npcs = makeNpcs(T, {G, mat: lam, fogMats, refresh});
-    const at = {oren: {x: HL.xc + 23, z: HL.hz0 + 7}, vela: S.velaAt, marrie: S.marrieAt, penny: S.pennyAt};
-    const home = {oren: Math.PI, vela: 0, marrie: Math.PI, penny: 0};   // Oren faces the gate, Marrie and Penny face their customers across the counter
-    for (const [id, rig] of Object.entries(S.npcs)){
-      const p = at[id]; rig.pos = p; rig.yaw = rig.home = home[id];
-      rig.g.position.set(p.x, id === 'oren' ? groundY(p.x, p.z) : Y, p.z); group.add(rig.g);
-      if (id === 'oren' || id === 'vela') block(p.x - 0.5, p.x + 0.5, p.z - 0.5, p.z + 0.5);
+    S.floor = {oren: 'hollow', vela: 'ridge', marrie: 'ridge', penny: 'ridge'};   // Oren stands on the valley floor, the other three on the deck
+    S.npcY = id => S.floor[id] === 'hollow' ? null : Y;                            // null = follow the terrain
+    // Marrie's wheel and its stand stay in the shop: at direct noon she carries the pane to the dome, not the bench.
+    {
+      const g0 = S.route.marrie.long_dusk_first;
+      S.npcs.marrie.bench.position.set(g0.x - 0.35, Y, g0.z - 0.5); S.npcs.marrie.bench.rotation.y = g0.yaw; group.add(S.npcs.marrie.bench);
     }
+    // No standing blocker on anyone: they move with the phase now, and a blocker left where nobody is standing is an invisible wall.
+    const ph0 = lookAt(G.spec, G.state.clock.tMin).phase;
+    for (const [id, rig] of Object.entries(S.npcs)){
+      const st = stationAt(S.route, id, ph0, 0);
+      rig.pos = {x: st.x, z: st.z}; rig.st = st; rig.yaw = rig.home = st.yaw; rig.walking = false; rig.leg = null;
+      rig.g.position.set(st.x, S.npcY(id) ?? groundY(st.x, st.z), st.z); group.add(rig.g);
+    }
+    group.userData.hollow3d = S;   // debug handle, as scenes/boss3d.js does: inspect the stations / rigs from the console
     // the dialogue buttons in the panel stay; walking up to someone (or E near them) opens the same dialogue
     G.on('lang:change', () => S && S.refresh.forEach(f => f()));
     G.on('key', e => {
@@ -415,15 +431,31 @@ export function makeHollowScene3D(){
     S.portal.material.opacity = 0.3 + 0.1 * Math.sin(S.t * 2);
     for (const m of S.steam){ const u = (S.t * 0.12 + m.userData.i / 7) % 1; m.position.set(m.userData.x + Math.sin(u * 5 + m.userData.i) * 0.8, S.Y + 8.5 + u * 9, m.userData.z); m.scale.setScalar(1 + u * 2.4); m.material.opacity = 0.32 * Math.sin(u * Math.PI); }
 
-    // people: face the player when near, animate, and open the dialogue when the player walks up
-    const talk = ext.talking;
+    // people: stand where this phase's daily_routine puts them, face the player when near, and open the dialogue when the player walks up
+    const talk = ext.talking, pp = phaseAt(G.spec, G.state.clock.tMin), f = pp.min ? pp.intoMin / pp.min : 0;
+    const heldBy = talk && G.state.ext.dialogue ? G.state.ext.dialogue.npc : null;   // whoever the open card belongs to
+    const rate = Math.max(1, (G.state.clock.speed || 1) / 60);
     for (const [id, rig] of Object.entries(S.npcs)){
-      const dx = pl.metres - rig.pos.x, dz = pl.z - rig.pos.z, d = Math.hypot(dx, dz), want = d < 9 ? Math.atan2(dx, dz) : rig.home;
+      const st = stationAt(S.route, id, L.phase, f, rig.late);
+      // short and in sight: walk it. Anything longer, or out of sight, is taken between frames — at 60x a phase is ~35 real seconds.
+      retarget(rig, st, S.furn, Math.hypot(pl.metres - st.x, pl.z - st.z));
+      if (rig.leg && id === heldBy){ rig.walking = false; }   // you are talking to this one: she waits until the card closes, then walks on
+      else if (rig.leg){
+        rig.walkYaw = walkStep(rig, WALK.speed * rate * dt);
+        rig.walking = !!rig.leg;
+        // arriving next to the player must not open the card: walking up to someone is the player's move, not hers.
+        if (!rig.leg) S.armed[id] = false;
+      } else rig.walking = false;
+      rig.home = st.yaw;
+      const dx = pl.metres - rig.pos.x, dz = pl.z - rig.pos.z, d = Math.hypot(dx, dz);
+      const want = rig.walking ? rig.walkYaw : d < 9 ? Math.atan2(dx, dz) : rig.home;
       rig.yaw += Math.atan2(Math.sin(want - rig.yaw), Math.cos(want - rig.yaw)) * Math.min(1, dt * 3);
       rig.g.rotation.y = rig.yaw;
-      rig.update(rig, S.t, d < 9, dt, id === 'marrie' && talk ? G.state.ext.quest.stage : null);
+      rig.g.position.set(rig.pos.x, S.npcY(id) ?? S.TR.surfaceY(rig.pos.x, rig.pos.z, spec), rig.pos.z);
+      rig.update(rig, S.t, d < 9, dt, id === 'marrie' && talk ? G.state.ext.quest.stage : null, {pose: st.pose, walking: rig.walking});
+      if (rig.walking){ const sw = Math.sin(S.t * 5.5) * 0.5; rig.armL.rotation.x = sw; rig.armR.rotation.x = -sw; rig.armL.rotation.z = 0; rig.armR.rotation.z = 0; }
       if (d > LAYOUT.rearm) S.armed[id] = true;
-      else if (S.armed[id] && d < LAYOUT.trigger && !talk && G.state.scene === SCENE_ID){ S.armed[id] = false; G.emit('dialogue:open', {npc: id}); }
+      else if (S.armed[id] && d < LAYOUT.trigger && !talk && !rig.walking && G.state.scene === SCENE_ID){ S.armed[id] = false; G.emit('dialogue:open', {npc: id}); }
     }
   }
 

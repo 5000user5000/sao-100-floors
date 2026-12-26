@@ -14,6 +14,7 @@ import atlasTests from './selftest-atlas.js';
 import propsTests from './selftest-props.js';
 import buildingsTests from './selftest-buildings.js';
 import hollowGroundTests from './selftest-hollow-ground.js';
+import routineTests from './selftest-routine.js';
 
 const out = [], ok = (n,c)=>out.push((c?"PASS":"FAIL") + "  " + n);
 const S = FALLBACK;
@@ -501,6 +502,35 @@ atlasTests(ok);
 propsTests(ok);
 buildingsTests(ok);
 hollowGroundTests(ok);
+routineTests(ok);
+
+/* ---- 作息接線：場景這一側（scenes/hollow3d.js、scenes/hollow-npc.js）---- */
+{
+  const h3 = await (await fetch("./scenes/hollow3d.js")).text(), hn = await (await fetch("./scenes/hollow-npc.js")).text(), hr = await (await fetch("./scenes/hollow-routine.js")).text();
+  ok("[作息] 站位只有一份來源：場景與作息表都用 ridgeSpots()，木板、櫃檯、掛鉤、磨晶鋪沒有第二組寫死的座標",
+    /ridgeSpots\(RL\)/.test(h3) && /SPOT\.board\.x, bz = SPOT\.board\.z/.test(h3) && /const kz = SPOT\.counterZ;/.test(h3) && /const lz = SPOT\.lampRowZ;/.test(h3) && /const lx = SPOT\.lampX\[i\]/.test(h3) && /const mz = SPOT\.grind\.z;/.test(h3));
+  ok("[作息] 每一幀按當下時段取站位，而不是建場時固定一次", /stationAt\(S\.route, id, L\.phase, f, rig\.late\)/.test(h3) && /S\.route = routine\(HL, RL\)/.test(h3));
+  ok("[作息] 人會走動了，所以沒有人再留下站著的碰撞盒（不會有看不見的牆）",
+    !/block\(p\.x - 0\.5/.test(h3) && /No standing blocker on anyone/.test(h3));
+  ok("[作息] 磨輪與工作檯留在鋪子裡：是場景的子物件，不掛在瑪瑞身上（她去穹頂時不會把磨檯一起扛走）",
+    /S\.npcs\.marrie\.bench\.position\.set/.test(h3) && /group\.add\(S\.npcs\.marrie\.bench\)/.test(h3) && /const bench = new T\.Group\(\)/.test(hn) && !/b\.g\.add\(wheel\)/.test(hn));
+  ok("[作息] 走路中不會自己彈出對話，也不會在半路對著玩家轉身", /&& !rig\.walking && G\.state\.scene === SCENE_ID/.test(h3) && /rig\.walking \? rig\.walkYaw/.test(h3));
+  ok("[作息] 家具只有一份座標：場景擋人用的就是 hollow-routine.js 的 furniture()，不再各寫一份（長桌、木板、兩張櫃檯、茶屋九桌、攤位）",
+    /S\.furn = FURN\.all/.test(h3) && /blockRect\(FURN\.table\)/.test(h3) && /blockRect\(FURN\.board\)/.test(h3) && /blockRect\(FURN\.counter\)/.test(h3) &&
+    /blockRect\(FURN\.grind\)/.test(h3) && /blockRect\(FURN\.teaTables\[i\]\)/.test(h3) && /blockRect\(FURN\.stalls\[si\]\)/.test(h3) &&
+    !/block\(SPOT\.table\.x|block\(cx - 5\.6|block\(dome\.x - 4\.7|block\(tx - 0\.8/.test(h3));
+  ok("[作息] 繞路是看路線有沒有撞到家具決定的，不是看距離夠不夠遠（原本 gap > 6 的寫死門檻已經移除）",
+    /retarget\(rig, st, S\.furn,/.test(h3) && /legTo\(rig\.pos, st, rects, rig\.leg\)/.test(hr) && !/st\.via && gap > 6/.test(h3) && /export function legTo/.test(hr) && /export function blocked/.test(hr));
+  ok("[作息] 對話開著的時候，被搭話的那個人停下來；關掉之後才把剩下的路走完",
+    /const heldBy = talk && G\.state\.ext\.dialogue \? G\.state\.ext\.dialogue\.npc : null/.test(h3) && /if \(rig\.leg && id === heldBy\)\{ rig\.walking = false; \}/.test(h3));
+  ok("[作息] 這一塊沒有引入任何外部素材（無 .glb、無貼圖檔、無 TextureLoader）",
+    [h3, hn, hr].every(t => !/TextureLoader|GLTFLoader|\.glb|\.png|\.jpg|\.jpeg|\.webp|\.hdr/.test(t)));
+  ok("[作息] 奧倫的擔子：靠近時一定放下（卡上「說話前先把擔子放下」），走路時一定在肩上", /const down = \(near \|\| \(st && st\.pose === 'ready'\)\) && !\(st && st\.walking\)/.test(hn));
+  ok("[作息] 走完一段路停下來時解除自動對白：人走到你旁邊不會自己開口（走上去搭話是玩家的動作）",
+    /if \(!rig\.leg\) S\.armed\[id\] = false;/.test(h3));
+  ok("[作息] 場景掛出 hollow3d 除錯把手（與 boss3d 同一套做法），站位與走動可以從主控台核對", /group\.userData\.hollow3d = S;/.test(h3));
+  ok("[作息] 瑪瑞正照停磨（開秤鐘一響先停磨），鏡片只在驗色時在手上", /const check = st && st\.pose === 'checking'/.test(hn) && /rig\.pane\.visible = !!check/.test(hn));
+}
 
 document.body.innerHTML = "<pre style='padding:20px;font-size:14px;line-height:1.7'>" +
   out.join("\n") + "\n\n" + out.filter(l=>l.startsWith("PASS")).length + " / " + out.length + " 通過</pre>";
