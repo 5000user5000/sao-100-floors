@@ -17,13 +17,13 @@ human_reviewed: false
 
 | 作品 | 性質 | 既有登記 | 本次要處理的事 |
 | --- | --- | --- | --- |
-| 風蝕鐵骨狼 | 本層程式造型 | 未登記 | 新登記 |
-| 灰羽剪風鷹（峽谷） | 本層程式造型 | 未登記，與 `proc_059_hawk` 是不同造型 | 新登記 |
-| 黑曜甲蟲 | 本層程式造型 | 未登記 | 新登記 |
-| 斷風鐵翼・風脊調律者（守層 Boss） | 本層程式造型 | 未登記，規格檢查也沒有列為候選 | 新登記 |
-| 盤旋鷹（城鎮上空） | 本層程式造型 | `proc_059_hawk`（L2） | 造型未改，但所在檔案 `danac-nature.js` 已修改，登記的行號與摘要需重建 |
+| 風蝕鐵骨狼 | 本層程式造型 | 本次新增 `proc_059_ironwolf` | 核對登記內容 |
+| 灰羽剪風鷹（峽谷） | 本層程式造型 | 本次新增 `proc_059_galehawk`，與 `proc_059_hawk` 是不同造型 | 核對登記內容 |
+| 黑曜甲蟲 | 本層程式造型 | 本次新增 `proc_059_beetle` | 核對登記內容 |
+| 斷風鐵翼・風脊調律者（守層 Boss） | 本層程式造型 | 本次新增 `proc_059_galeknight` | 核對登記內容 |
+| 盤旋鷹（城鎮上空） | 本層程式造型 | `proc_059_hawk`（L2） | 造型未改，但所在檔案 `danac-nature.js` 已修改，登記的行號與摘要已重建 |
 
-正式登記要改 `docs/creature-library/` 與 `systems/creatures/registry/`，不在本層寫入範圍，本次只交件，**請維護者決定由誰登記**。
+登記資料由層主授權，與本層內容放在同一個 PR：`docs/creature-library/procedural.mjs`、`systems/creatures/registry/provenance.mjs`，以及由工具重建的 `models.json` 與 `registry.json`。登記只記錄來源與程式證據，不代表已核准授權、跨層使用或人工驗收。
 
 ## 1. 風蝕鐵骨狼（Gale-Worn Ironwolf）
 
@@ -98,8 +98,10 @@ node --test tests/wolf-gait.test.mjs tests/wolf-rules.test.mjs tests/road-rules.
 
 - 2026-12-26，Node 24：上列 23 項全數通過。
 - 面數、網格數與尺寸是在 Chromium（SwiftShader 軟體繪圖）載入實際模組量得，尺寸取待機姿勢。
-- `node scripts/acl_scan.mjs --check --review=…`：`wolf-pack.js`、`wolf-body.js`、`canyon-beasts.js` 列為「未登記」；`gale-knight.js` 與 `wolf-gait.js` 不在工具的候選內。
-- `node scripts/build_acl_registry.mjs --check` 在 `main`（`70411819`）本身就失敗：第 27 層的登記位置 `const bossGeo=new T.DodecahedronGeometry` 已對不上。與本層無關，但修好之前無法重建登記表。
+- `node scripts/build_acl_registry.mjs --check`：80 筆，通過。原本會因第 27 層改版後登記位置失效而中止，本次把 `proc_027_pantong` 指到 `js/content/boss-pantong.js`，沒有修改第 27 層的遊戲。該層外觀另以 GLB 顯示，那份 GLB 尚未登記。
+- 重建時另有 28 筆既有登記更新行號或檔案摘要，內容欄位不變。
+- `node --test scripts/acl_*.test.mjs` 全數通過。`docs/creature-library/check.test.mjs` 18 項中有 1 項失敗：它在第 34 層找 `town.update(dt);`，該層在 `main` 上已改成 `town.update(dt, player.pos);`，與本次登記無關，未修改。
+- `acl_scan.mjs --check --review`：`wolf-body.js`、`canyon-beasts.js`、`gale-knight.js` 已對到登記，只剩人工核對項目。`wolf-pack.js` 仍提示未登記，它只負責擺放與更新狼群，造型登記在 `wolf-body.js`。
 
 **未測**：真實顯示卡與手機的幀時間、遠景數量、短片、多人同場、其他樓層試接、在同一頁面反覆進出後的資源釋放（目前靠換頁釋放）。
 
@@ -107,5 +109,5 @@ node --test tests/wolf-gait.test.mjs tests/wolf-rules.test.mjs tests/road-rules.
 
 - [ ] 已核對原始來源、授權、作者與受影響的舊版本
 - [x] 已附校驗命令、結果、未測項目與重現方式
-- [ ] 已列出可證明的等級、尚缺能力、負責者與下一步（等級與登記負責者待維護者決定）
+- [ ] 已列出可證明的等級、尚缺能力、負責者與下一步（等級由登記工具依程式證據推定，待維護者核對）
 - [ ] 本人已審閱（@andyy0216）
