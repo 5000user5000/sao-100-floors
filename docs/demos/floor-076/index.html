@@ -23,7 +23,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#060a12;color:var(--
 #title .sub{font-size:12px;color:var(--muted);letter-spacing:.18em;margin-top:2px}
 #phaseBox{top:16px;right:18px;width:min(270px,62vw);background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 14px;backdrop-filter:blur(10px)}
 #phaseName{font-size:20px;letter-spacing:.22em;color:var(--arc2)}
-#phaseDesc{font-size:12px;color:var(--muted);line-height:1.55;margin-top:3px;min-height:36px}
+#phaseDesc{font-size:12.5px;color:var(--muted);line-height:1.55;margin-top:3px;min-height:36px}
 #phaseBarWrap{height:5px;background:rgba(255,255,255,.14);border-radius:99px;margin-top:8px;overflow:hidden}
 #phaseBar{height:100%;width:0%;background:linear-gradient(90deg,#3fb9dd,var(--arc2));border-radius:99px}
 #phaseMeta{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:6px;font-family:ui-monospace,monospace}
@@ -36,7 +36,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#060a12;color:var(--
 @media(pointer:coarse){#dashBtn{display:block}}
 .dmgNum{position:fixed;z-index:13;pointer-events:none;font-family:ui-monospace,monospace;font-weight:700;color:#ffe9a8;text-shadow:0 2px 8px #000;transform:translate(-50%,-50%)}
 #hpBox{left:18px;bottom:118px;width:min(300px,62vw);background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:9px 13px;backdrop-filter:blur(10px);pointer-events:none}
-#hpBox .row{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);letter-spacing:.14em}
+#hpBox .row{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);letter-spacing:.14em}
 #hpBarWrap{height:9px;background:rgba(255,255,255,.12);border-radius:99px;margin-top:5px;overflow:hidden}
 #hpBar{height:100%;width:100%;background:linear-gradient(90deg,#57e389,#b8f26d);border-radius:99px;transition:width .25s}
 #hpBar.low{background:linear-gradient(90deg,#ff5c5c,#ffb35c)}
@@ -50,9 +50,9 @@ html,body{width:100%;height:100%;overflow:hidden;background:#060a12;color:var(--
 #bossDir{position:fixed;z-index:12;left:50%;top:50%;transform:translate(-50%,-50%);font-size:30px;line-height:1;color:#ffb35c;text-shadow:0 0 14px rgba(255,90,60,.9),0 2px 6px #000;pointer-events:none;display:none}
 @media(max-width:760px){#hpBox{bottom:118px;width:min(220px,52vw)}}
 #objective{left:18px;bottom:18px;max-width:min(420px,78vw);background:transparent;border:none;padding:11px 14px;pointer-events:none;text-shadow:0 1px 6px rgba(0,0,0,.8)}
-#objective .tag{font-size:10px;letter-spacing:.3em;color:var(--brass);font-family:ui-monospace,monospace}
+#objective .tag{font-size:11px;letter-spacing:.3em;color:var(--brass);font-family:ui-monospace,monospace}
 #objectiveText{font-size:14px;line-height:1.6;margin-top:3px}
-#controlsHint{left:50%;transform:translateX(-50%);bottom:16px;font-size:11.5px;color:var(--muted);letter-spacing:.08em;text-shadow:0 1px 8px #000;pointer-events:none;white-space:nowrap}
+#controlsHint{left:50%;transform:translateX(-50%);bottom:16px;font-size:12.5px;color:var(--muted);letter-spacing:.08em;text-shadow:0 1px 8px #000;pointer-events:none;white-space:nowrap}
 @media(max-width:760px){#controlsHint{display:none}#objective{bottom:196px;max-width:min(300px,58vw)}#objectiveText{font-size:12.5px;line-height:1.5}}
 #phaseBtns{right:18px;bottom:18px;display:flex;gap:6px}
 #phaseBtns button,#muteBtn{background:var(--panel);color:var(--ivory);border:1px solid var(--line);border-radius:99px;padding:8px 13px;font-size:12.5px;letter-spacing:.14em;cursor:pointer;font-family:inherit;backdrop-filter:blur(8px)}
@@ -80,7 +80,8 @@ html,body{width:100%;height:100%;overflow:hidden;background:#060a12;color:var(--
 #interactBtn{position:fixed;z-index:12;right:24px;bottom:118px;width:66px;height:66px;border-radius:50%;border:1px solid var(--brass);background:rgba(216,184,126,.25);color:var(--ivory);font-size:22px;display:none;font-family:inherit;touch-action:none;-webkit-tap-highlight-color:transparent}
 @media(pointer:coarse){#joy{display:block}#interactBtn{display:block}#phaseBtns{bottom:auto;top:196px;flex-direction:column}#muteBtn{bottom:auto;top:330px}#bossBtn{bottom:auto;top:374px}}
 #start{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 38%,#16324e 0%,#0a1626 46%,#04070e 100%);text-align:center;padding:24px;transition:opacity .9s}
-#start.gone{opacity:0;pointer-events:none}
+#start.gone{opacity:0;pointer-events:none;visibility:hidden;transition:opacity .9s,visibility 0s .9s}
+button:focus-visible{outline:2px solid var(--arc);outline-offset:3px;box-shadow:0 0 0 4px rgba(143,232,255,.25)}
 #start .sys{font-family:ui-monospace,monospace;font-size:11px;letter-spacing:.42em;color:var(--arc)}
 #start h1{font-size:clamp(34px,7vw,64px);letter-spacing:.16em;margin:16px 0 6px;font-weight:600}
 #start .en{letter-spacing:.34em;color:var(--muted);font-size:13px}
@@ -104,7 +105,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#060a12;color:var(--
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"第 76 層：弧光之層 Arcturia（風晶山貫通版）| SAO 100 Floors","url":"https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-076/","description":"SAO 100 Floors 第 76 層「弧光之層（Arcturia — 邁向上層的新起點）」瀏覽器實機世界（層主：@STYATSD）：雲海之上的鋼鐵工廠都市爐心市、停工多年的工廠與齒輪管線、弧流光帶、廢棄工廠與名冊牆。免安裝點擊即玩。","applicationCategory":"GameApplication","operatingSystem":"Web Browser (WebGL / WebGPU)","isAccessibleForFree":true,"image":"https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg","isPartOf":{"@type":"WebSite","url":"https://waterdolphinkiller.github.io/sao-100-floors/"}}</script>
 </head>
 <body>
-<canvas id="c"></canvas>
+<canvas id="c" aria-label="第 76 層弧光之層 3D 遊戲畫面"></canvas>
 <div class="scrim"></div><div id="chargeFx"></div>
 
 <div class="hud" id="title"><div class="floor">FLOOR 076 // ARCTURIA</div><h1>弧光之層</h1><div class="sub">爐心市・遠征隊名冊牆・導光迷宮塔</div></div>
@@ -120,7 +121,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#060a12;color:var(--
 <div id="bossDir" title="遠征旗艦方向">▲</div>
 <div class="hud" id="bossBox"><div class="name">失控的遠征旗艦</div><div class="sub">FLOOR BOSS // RUNAWAY EXPEDITION FLAGSHIP</div><div id="bossBarWrap"><div id="bossBar"></div></div></div>
 <div class="hud" id="hpBox"><div class="row"><span>HP</span><span id="hpNum">100 / 100</span><span id="crystalNum">蒼穹風晶 0 / 18</span></div><div id="hpBarWrap"><div id="hpBar"></div></div></div>
-<canvas class="hud" id="minimap" width="256" height="256"></canvas>
+<canvas class="hud" id="minimap" width="256" height="256" role="img" aria-label="小地圖：爐心市、名冊牆、風晶山、迷宮塔位置與目前任務目標"></canvas>
 <button id="dashBtn">閃避</button>
 <div class="hud" id="objective"><div class="tag">QUEST</div><div id="objectiveText">《遠征隊名冊的第一頁》——先去廣場北側的名冊牆前，找測弧員伊恩・維爾。</div></div>
 <div class="hud" id="controlsHint">WASD 移動・拖曳視角・Shift 奔跑・Q 閃避衝刺・E 互動・點擊/F 揮劍・空白鍵跳躍</div>
@@ -3077,6 +3078,21 @@ function drawMinimap(){
   if(bossFight.active)dot(boss.position.x,boss.position.z,7,'#ff4444','BOSS');
   if(flags.bossDown&&!flags.logTaken)dot(DEFENSE_CONSOLE.x,DEFENSE_CONSOLE.z,6,'#ff7766','控制台');
   if(flags.sq.chen>=3)for(const c of crystals)if(!c.got)dot(c.x,c.z,3.5,'#7fe3ff'); /* 老陳標記圖 */
+  /* 任務目標標記（跟 updateObjective 同步） */
+  let qt=null;
+  if(flags.logTaken)qt=null;
+  else if(flags.bossDown)qt=[DEFENSE_CONSOLE.x,DEFENSE_CONSOLE.z];
+  else if(flags.enteredGate)qt=[boss.position.x,boss.position.z];
+  else if(!flags.talkedIan)qt=[13,103];
+  else if(!flags.roster&&crystalCount<8){let bd=1e9;for(const c of crystals){if(c.got)continue;const d=(c.x-player.pos.x)**2+(c.z-player.pos.z)**2;if(d<bd){bd=d;qt=[c.x,c.z];}}}
+  else if(!flags.roster)qt=[0,102];
+  else qt=[52,-340];
+  if(qt){const pulse=6+Math.sin(performance.now()*.006)*2;
+    mm.save();mm.translate(px(qt[0]),pz(qt[1]));mm.rotate(Math.PI/4);
+    mm.fillStyle='#ffe9a8';mm.strokeStyle='rgba(0,0,0,.6)';mm.lineWidth=1.5;
+    mm.fillRect(-pulse/2,-pulse/2,pulse,pulse);mm.strokeRect(-pulse/2,-pulse/2,pulse,pulse);mm.restore();
+    mm.fillStyle='#ffe9a8';mm.font='bold 16px sans-serif';mm.textAlign='center';
+    mm.fillText('任務',px(qt[0]),pz(qt[1])-10);}
   /* 玩家箭頭 */
   mm.save();mm.translate(px(player.pos.x),pz(player.pos.z));mm.rotate(-player.yaw);
   mm.beginPath();mm.moveTo(0,-11);mm.lineTo(7,8);mm.lineTo(-7,8);mm.closePath();
@@ -3419,7 +3435,10 @@ let entering=false;
 function enterWorld(playerId){
   if(started)return;
   started=true;initAudio();
-  document.getElementById('start').classList.add('gone');
+  const startEl=document.getElementById('start');
+  startEl.classList.add('gone');startEl.setAttribute('aria-hidden','true');startEl.inert=true;
+  setTimeout(()=>{startEl.style.visibility='hidden';},950); /* 淡出後徹底移出渲染/Tab 順序，不只靠 transition */
+  if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
   showBanner('第 76 層',playerId?`歡迎，${playerId} — 風晶是旗艦之懼`:'弧光之層 — 風晶是旗艦之懼');
   ringBell(PHASES[phaseIdx].bell);
 }
