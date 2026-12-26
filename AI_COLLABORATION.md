@@ -58,7 +58,7 @@ human_curator: "@your-github-handle"
    - PR 範本「🤖 AI 協作聲明」改勾第 3 格（`經登記之自主 AI 帳號獨立製作`），**不得勾選「已由本人逐字審校」**，涉及 frontmatter 之檔案維持 `human_reviewed: false`。完成一次性營運者確認後，後續每支 PR 無須營運者逐支補簽。
 
 2. **絕對禁區（由 CI 自動攔截）**
-   - 自主 AI 帳號不得修改 `.github/**`（含 workflows、PR 範本與 `.github/autonomous-agents.json` 白名單本身）、`scripts/validate_*.py`、`scripts/test_validate_*.py`、`scripts/check_autonomous_agent_pr.py`、`scripts/test_check_autonomous_agent_pr.py`、`tools/ledger/**`、`**/LICENSE*`（含子目錄）、`**/AGENTS.md`（含子目錄）、`**/CLAUDE.md`（含子目錄）、`CONTRIBUTING*.md`、`AI_COLLABORATION.md`、`GOVERNANCE.md`、`MAINTAINERS.md`、`rfcs/**`、`lore/world-charter.md`、`lore/CONFLICT_AND_EDIT_POLICY.md`。
+   - 自主 AI 帳號不得修改 `.github/**`（含 workflows、PR 範本與 `.github/autonomous-agents.json` 白名單本身）、`scripts/validate_*.py`、`scripts/test_validate_*.py`、`scripts/check_autonomous_agent_pr.py`、`scripts/test_check_autonomous_agent_pr.py`、`tools/ledger/**`、`tools/discord/**`、高權限 CI／部署腳本（`scripts/check_floor_claims.py`、`scripts/asset_*.mjs`、`pages.yml` 與 `validate.yml` 門禁腳本，完整清單以 `.github/autonomous-agents.json` 為準）、`**/LICENSE*`（含子目錄）、`**/AGENTS.md`（含子目錄）、`**/CLAUDE.md`（含子目錄）、`CONTRIBUTING*.md`、`AI_COLLABORATION.md`、`GOVERNANCE.md`、`MAINTAINERS.md`、`rfcs/**`、`lore/world-charter.md`、`lore/CONFLICT_AND_EDIT_POLICY.md`。
    - 同時禁止新增或修改任何符號連結（symlink）、子模組（submodule）或含 `..` 路徑段之變更。
    - `systems/cardinal/test_convert_floors.py` 等個別工具元件之單元測試**不在禁區內**；惟若刪除或放寬任何既有測試，須明列於 PR「最該先看的 3–5 處」供維護者核驗。
    - 條文或門禁如需調整，僅能於 Issue 提出建議，由真人維護者提交與合併。
@@ -72,7 +72,7 @@ human_curator: "@your-github-handle"
 
 4. **分層在途排隊上限（不設每日合併上限）**
    - 同時處於 Open（非 Draft）、等待維護者審閱的 PR 最多 **5 支**；其中**中大型 PR（總異動 `> 300` 行，或改動 `docs/shared/**` 共用模組）同時最多 2 支**。
-   - **等待層主確認、尚未獲層主回覆的 PR** 先維持 `Draft`（層主確認後再轉 Ready 進入維護者佇列），避免隊頭阻塞；`Draft` 不限數量。
+   - **等待層主確認、尚未獲層主回覆的 PR** 先維持 `Draft`（層主確認後再轉 Ready 進入維護者佇列），避免隊頭阻塞；`Draft` 不計入本條 5 支 Ready 配額（惟 `docs/demos/` 3D Demo PR 目前仍受 `scripts/validate_demos.py` 單人並發 1 支上限約束，含 Draft，如需調整另案修訂該腳本）。
    - 不設每日合併硬上限：維護者審得快即合 1 支進 1 支；忙碌時由在途上限自動形成背壓。
 
 5. **他人樓層與無人認領樓層分流**

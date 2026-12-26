@@ -4,11 +4,15 @@
 from __future__ import annotations
 
 import datetime
+import io
 import json
+import re
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -77,6 +81,30 @@ class TestAutonomousAgentGate(unittest.TestCase):
             "scripts/check_autonomous_agent_pr.py",
             "scripts/test_check_autonomous_agent_pr.py",
             "tools/ledger/rules.json",
+            "tools/discord/sync.mjs",
+            "scripts/check_floor_claims.py",
+            "scripts/test_check_floor_claims.py",
+            "scripts/asset_backup.mjs",
+            "scripts/asset_manifest.mjs",
+            "scripts/asset_index.mjs",
+            "scripts/build_site_data.py",
+            "scripts/build_sky_dome_heights.py",
+            "scripts/sync_builders.py",
+            "scripts/test_sync_builders.py",
+            "scripts/generate_player_cards.py",
+            "scripts/enrich_demos_seo.py",
+            "scripts/build_encyclopedia_and_weekly.py",
+            "scripts/build_seo_files.py",
+            "scripts/test_build_seo_files.py",
+            "scripts/ping_indexnow.py",
+            "scripts/demo_size_budget.py",
+            "scripts/test_demo_size_budget.py",
+            "scripts/test_demo_acceptance.py",
+            "scripts/test_item_index.py",
+            "scripts/check_import_exports.py",
+            "scripts/test_check_import_exports.py",
+            "scripts/inventory_totals.py",
+            "scripts/test_inventory_totals.py",
             "LICENSE",
             "LICENSE-CODE",
             "docs/shared/seed-port/LICENSE",
@@ -118,6 +146,52 @@ class TestAutonomousAgentGate(unittest.TestCase):
             )
             with self.assertRaises(ValueError):
                 gate.load_config(bad_status)
+
+            tdp = Path(td)
+            for bad_defaults in (
+                "not-a-dict",
+                {"trial_expiry_mode": "strict"},
+                {"shared_module_globs": "docs/shared/**"},
+                {"shared_module_globs": []},
+                {"max_open_ready_prs": 0},
+                {"max_open_ready_prs": True},
+                {"max_open_large_ready_prs": -1},
+                {"large_pr_line_threshold": -10},
+            ):
+                bad_cfg = tdp / "bad_defaults.json"
+                bad_cfg.write_text(
+                    json.dumps(
+                        {
+                            "denied_paths": [".github/**"],
+                            "defaults": bad_defaults,
+                            "agents": [{"account": "Cardinal-git", "operator": "HentaiP", "status": "trial"}],
+                        }
+                    ),
+                    encoding="utf-8",
+                )
+                with self.subTest(defaults=bad_defaults):
+                    with self.assertRaises(ValueError):
+                        gate.load_config(bad_cfg)
+
+            bad_agent_cap = tdp / "bad_agent_cap.json"
+            bad_agent_cap.write_text(
+                json.dumps(
+                    {
+                        "denied_paths": [".github/**"],
+                        "agents": [
+                            {
+                                "account": "Cardinal-git",
+                                "operator": "HentaiP",
+                                "status": "trial",
+                                "max_open_ready_prs": False,
+                            }
+                        ],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            with self.assertRaises(ValueError):
+                gate.load_config(bad_agent_cap)
 
     def test_human_normal_pr_passes_even_touching_governance_files(self) -> None:
         pr = make_pr(
@@ -292,6 +366,12 @@ class TestAutonomousAgentGate(unittest.TestCase):
                 shared_globs=self.config["defaults"]["shared_module_globs"],
             )
         )
+        # Defense-in-depth: normalize internal `./` and `//` segments before matching
+        for messy_denied in ("scripts/./validate_floors.py", "scripts//validate_floors.py"):
+            self.assertIsNotNone(
+                gate.path_matches_any(messy_denied, self.config["denied_paths"]),
+                f"Expected normalized deny for `{messy_denied}`",
+            )
 
     def test_case_insensitive_agent_match(self) -> None:
         pr = make_pr(author="CARDINAL-GIT", files=[gate.ChangedFile("GOVERNANCE.md")])
@@ -355,15 +435,119 @@ class TestAutonomousAgentGate(unittest.TestCase):
         self.assertFalse(res_agent.ok)
         self.assertIn("第 3 格", "\n".join(res_agent.errors))
 
-    def test_workflow_file_uses_readonly_pull_request_target_on_base_sha(self) -> None:
+        # HTML comment containing an opening fence must NOT hide checkboxes after `-->`
+        comment_fence_human = (
+            "<!--\n```\n-->\n- [x] 經登記之自主 AI 帳號獨立製作（未經真人逐字審校）\n"
+        )
+        res_cf_human = gate.evaluate_pr(make_pr(author="normal-human", body=comment_fence_human), self.config, [], today=self.today)
+        self.assertFalse(res_cf_human.ok)
+        self.assertIn("白名單", "\n".join(res_cf_human.errors))
+
+        comment_fence_agent = (
+            "- [x] 經登記之自主 AI 帳號獨立製作\n"
+            "<!--\n```\n-->\n"
+            "- [x] 使用 AI 輔助並已由本人逐字審校\n"
+        )
+        res_cf_agent = gate.evaluate_pr(make_pr(body=comment_fence_agent), self.config, [], today=self.today)
+        self.assertFalse(res_cf_agent.ok)
+        self.assertIn("自相矛盾", "\n".join(res_cf_agent.errors))
+
+        # Fenced block containing `<!--` must NOT swallow checkboxes after closing fence
+        fence_comment_human = (
+            "````markdown\n```\n<!--\n````\n"
+            "- [x] 經登記之自主 AI 帳號獨立製作\n"
+        )
+        res_fc_human = gate.evaluate_pr(make_pr(author="normal-human", body=fence_comment_human), self.config, [], today=self.today)
+        self.assertFalse(res_fc_human.ok)
+        self.assertIn("白名單", "\n".join(res_fc_human.errors))
+
+        # Longer closing fence (>= opening length) per CommonMark
+        longer_close_agent = (
+            "```\n- [x] 使用 AI 輔助並已由本人逐字審校\n`````\n"
+            "- [x] 經登記之自主 AI 帳號獨立製作\n"
+        )
+        res_lc_agent = gate.evaluate_pr(make_pr(body=longer_close_agent), self.config, [], today=self.today)
+        self.assertTrue(res_lc_agent.ok, res_lc_agent.errors)
+
+        # Alternative GFM task-list bullets (`*`, `+`) and CJK suffix after 純人類原創
+        for alt_body in (
+            "* [x] 經登記之自主 AI 帳號獨立製作\n",
+            "+ [x] 經登記之自主 AI 帳號獨立製作\n",
+        ):
+            res_alt_h = gate.evaluate_pr(make_pr(author="normal-human", body=alt_body), self.config, [], today=self.today)
+            self.assertFalse(res_alt_h.ok)
+
+        res_cjk_orig = gate.evaluate_pr(
+            make_pr(body=VALID_AUTO_BODY + "\n- [x] 純人類原創內容\n"),
+            self.config,
+            [],
+            today=self.today,
+        )
+        self.assertFalse(res_cjk_orig.ok)
+        self.assertIn("自相矛盾", "\n".join(res_cjk_orig.errors))
+
+    def test_fetch_pr_commit_authors_reports_warning_instead_of_silent_drop(self) -> None:
+        collected: list[str] = []
+        stderr_buf = io.StringIO()
+        with (
+            mock.patch.object(gate, "_github_get_paginated", side_effect=RuntimeError("HTTP 403")),
+            redirect_stderr(stderr_buf),
+        ):
+            authors = gate.fetch_pr_commit_authors(
+                "owner/repo", 999, "tok", warnings=collected
+            )
+        self.assertEqual(authors, [])
+        self.assertEqual(len(collected), 1)
+        self.assertIn("HTTP 403", collected[0])
+        self.assertIn("WARNING:", stderr_buf.getvalue())
+
+        # End-to-end human fast path stays passing (non-blocking) and surfaces warning in summary
+        with tempfile.TemporaryDirectory() as td:
+            tdp = Path(td)
+            ev = tdp / "event.json"
+            summary = tdp / "summary.md"
+            ev.write_text(
+                json.dumps(
+                    {
+                        "pull_request": {
+                            "number": 960,
+                            "draft": False,
+                            "user": {"login": "normal-human"},
+                            "body": HUMAN_AI_BODY,
+                            "additions": 5,
+                            "deletions": 1,
+                        }
+                    }
+                ),
+                encoding="utf-8",
+            )
+            with (
+                mock.patch.dict("os.environ", {"GITHUB_TOKEN": "tok"}, clear=False),
+                mock.patch.object(gate, "_github_get_paginated", side_effect=RuntimeError("HTTP 502")),
+                redirect_stderr(io.StringIO()),
+                redirect_stdout(io.StringIO()),
+            ):
+                rc = gate.main(["--config", str(CONFIG_PATH), "--event-path", str(ev), "--summary", str(summary)])
+            self.assertEqual(rc, 0)
+            sum_text = summary.read_text(encoding="utf-8")
+            self.assertIn("✅ PASS", sum_text)
+            self.assertIn("HTTP 502", sum_text)
+
+    def test_workflow_file_uses_readonly_pull_request_target_on_main(self) -> None:
         wf = (ROOT / ".github" / "workflows" / "autonomous-agent-gate.yml").read_text(encoding="utf-8")
         self.assertIn("pull_request_target:", wf)
         self.assertIn("contents: read", wf)
         self.assertIn("pull-requests: read", wf)
         self.assertNotIn("write", wf)
-        self.assertIn("github.event.pull_request.base.sha", wf)
+        self.assertIn("ref: refs/heads/main", wf)
+        self.assertNotIn("github.event.pull_request.base.sha", wf)
+        self.assertIn("persist-credentials: false", wf)
         self.assertNotIn("github.event.pull_request.body", wf)
         self.assertIn("scripts/check_autonomous_agent_pr.py", wf)
+        uses_refs = re.findall(r"uses:\s*(\S+)", wf)
+        self.assertEqual(len(uses_refs), 2)
+        for ref in uses_refs:
+            self.assertRegex(ref, r"^actions/[a-z-]+@[0-9a-f]{40}$")
 
 
 if __name__ == "__main__":

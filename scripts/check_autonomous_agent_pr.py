@@ -44,7 +44,9 @@ import argparse
 import datetime
 import json
 import os
+import posixpath
 import re
+import sys
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -57,31 +59,78 @@ DEFAULT_CONFIG_PATH = ROOT / ".github" / "autonomous-agents.json"
 DEFAULT_REPO = "waterdolphinkiller/sao-100-floors"
 USER_AGENT = "sao-100-floors-autonomous-agent-gate/1.1"
 
-# Match PR template checkboxes robustly (CRLF/LF, arbitrary leading spaces, [x]/[X]).
+# Match PR template checkboxes robustly (CRLF/LF, arbitrary leading spaces, -/*/+ bullets, [x]/[X]).
 CHECKED_HUMAN_ORIGINAL_RE = re.compile(
-    r"^\s*-\s*\[[xX]\]\s*純人類原創\b", re.MULTILINE
+    r"^\s*[-*+]\s*\[[xX]\]\s*純人類原創", re.MULTILINE
 )
 CHECKED_HUMAN_REVIEWED_AI_RE = re.compile(
-    r"^\s*-\s*\[[xX]\]\s*使用\s*AI\s*輔助[^\n]*逐字審校", re.MULTILINE
+    r"^\s*[-*+]\s*\[[xX]\]\s*使用\s*AI\s*輔助[^\n]*逐字審校", re.MULTILINE
 )
 CHECKED_AUTONOMOUS_AI_RE = re.compile(
-    r"^\s*-\s*\[[xX]\]\s*經登記之自主\s*AI\s*帳號獨立製作", re.MULTILINE
+    r"^\s*[-*+]\s*\[[xX]\]\s*經登記之自主\s*AI\s*帳號獨立製作", re.MULTILINE
 )
 FLOOR_PATH_RE = re.compile(r"^(?:floors|docs/demos)/(floor-\d{3})(?:/|$)", re.IGNORECASE)
-HTML_COMMENT_RE = re.compile(r"<!--.*?-->", re.DOTALL)
-FENCED_BLOCK_RE = re.compile(
-    r"(?m)^[ \t]{0,3}(`{3,}|~{3,})[^\n]*\n.*?(?:^[ \t]{0,3}\1[ \t]*$|\Z)",
-    re.DOTALL,
-)
+FENCE_OPEN_RE = re.compile(r"^[ \t]{0,3}(`{3,}|~{3,})(.*)$")
 SPECIAL_GIT_MODES = {"120000": "symlink", "160000": "submodule"}
 
 
 def _strip_comments_and_fences(text: str) -> str:
-    """Remove fenced code blocks and HTML comments before matching PR checkboxes."""
-    cleaned = text.replace("\r\n", "\n").replace("\r", "\n")
-    cleaned = FENCED_BLOCK_RE.sub("", cleaned)
-    cleaned = HTML_COMMENT_RE.sub("", cleaned)
-    return cleaned
+    """
+    Remove CommonMark fenced code blocks and HTML comments using a line-by-line
+    state machine so `<!--\\n```\\n-->` and ```` ```\\n<!--\\n``` ```` cannot swallow
+    real checkboxes rendered on GitHub.
+    """
+    normalized = text.replace("\r\n", "\n").replace("\r", "\n")
+    out_lines: list[str] = []
+    fence_char = ""
+    fence_len = 0
+    in_comment = False
+
+    for line in normalized.split("\n"):
+        if fence_char:
+            close_m = re.match(
+                rf"^[ \t]{{0,3}}{re.escape(fence_char)}{{{fence_len},}}[ \t]*$", line
+            )
+            if close_m:
+                fence_char = ""
+                fence_len = 0
+            continue
+
+        if not in_comment:
+            fence_m = FENCE_OPEN_RE.match(line)
+            if fence_m:
+                marker, info = fence_m.group(1), fence_m.group(2)
+                # CommonMark: backtick fence info strings cannot contain backticks.
+                if marker[0] != "`" or "`" not in info:
+                    fence_char = marker[0]
+                    fence_len = len(marker)
+                    continue
+
+        # Strip HTML comment spans on this line while tracking multi-line state.
+        kept: list[str] = []
+        pos = 0
+        line_len = len(line)
+        while pos < line_len:
+            if in_comment:
+                end = line.find("-->", pos)
+                if end == -1:
+                    pos = line_len
+                else:
+                    in_comment = False
+                    pos = end + 3
+            else:
+                start = line.find("<!--", pos)
+                if start == -1:
+                    kept.append(line[pos:])
+                    pos = line_len
+                else:
+                    kept.append(line[pos:start])
+                    in_comment = True
+                    pos = start + 4
+        if kept:
+            out_lines.append("".join(kept))
+
+    return "\n".join(out_lines)
 
 
 @dataclass
@@ -105,6 +154,7 @@ class PullRequestInfo:
     head_sha: str = ""
     files: list[ChangedFile] = field(default_factory=list)
     commit_authors: list[str] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -128,9 +178,12 @@ def has_parent_traversal(path: str) -> bool:
 
 def normalize_repo_path(path: str) -> str:
     cleaned = path.replace("\\", "/").strip()
-    while cleaned.startswith("./"):
-        cleaned = cleaned[2:]
-    return cleaned.lstrip("/")
+    if not cleaned:
+        return ""
+    norm = posixpath.normpath(cleaned)
+    if norm == ".":
+        return ""
+    return norm.lstrip("/")
 
 
 def _glob_to_regex(pattern: str) -> re.Pattern[str]:
@@ -176,12 +229,44 @@ def path_matches_any(path: str, patterns: list[str]) -> str | None:
     return None
 
 
+def _validate_int_field(container: dict[str, Any], key: str, *, min_value: int, ctx: str) -> None:
+    if key not in container:
+        return
+    val = container[key]
+    if isinstance(val, bool) or not isinstance(val, int) or val < min_value:
+        raise ValueError(f"{ctx} `{key}` must be an integer >= {min_value} (got {val!r}).")
+
+
 def load_config(config_path: Path) -> dict[str, Any]:
     raw = json.loads(config_path.read_text(encoding="utf-8-sig"))
     if not isinstance(raw, dict):
         raise ValueError("Config root must be a JSON object.")
-    if not isinstance(raw.get("denied_paths"), list) or not raw["denied_paths"]:
-        raise ValueError("Config `denied_paths` must be a non-empty list.")
+    denied = raw.get("denied_paths")
+    if not isinstance(denied, list) or not denied or not all(
+        isinstance(p, str) and p.strip() for p in denied
+    ):
+        raise ValueError("Config `denied_paths` must be a non-empty list of non-empty strings.")
+    if "defaults" in raw:
+        defaults = raw["defaults"]
+        if not isinstance(defaults, dict):
+            raise ValueError("Config `defaults` must be a JSON object.")
+        if "trial_expiry_mode" in defaults:
+            mode = defaults["trial_expiry_mode"]
+            if not isinstance(mode, str) or mode.strip().lower() not in {"warn", "block"}:
+                raise ValueError(
+                    f"Config `defaults.trial_expiry_mode` must be 'warn' or 'block' (got {mode!r})."
+                )
+        if "shared_module_globs" in defaults:
+            globs = defaults["shared_module_globs"]
+            if not isinstance(globs, list) or not globs or not all(
+                isinstance(g, str) and g.strip() for g in globs
+            ):
+                raise ValueError(
+                    "Config `defaults.shared_module_globs` must be a non-empty list of non-empty strings."
+                )
+        _validate_int_field(defaults, "max_open_ready_prs", min_value=1, ctx="Config `defaults`")
+        _validate_int_field(defaults, "max_open_large_ready_prs", min_value=1, ctx="Config `defaults`")
+        _validate_int_field(defaults, "large_pr_line_threshold", min_value=0, ctx="Config `defaults`")
     if not isinstance(raw.get("agents"), list):
         raise ValueError("Config `agents` must be a list.")
     for idx, entry in enumerate(raw["agents"]):
@@ -195,6 +280,12 @@ def load_config(config_path: Path) -> dict[str, Any]:
                 f"Agent `{entry['account']}` has invalid status `{entry['status']}` "
                 "(expected trial|active|suspended)."
             )
+        _validate_int_field(
+            entry, "max_open_ready_prs", min_value=1, ctx=f"Agent `{entry['account']}`"
+        )
+        _validate_int_field(
+            entry, "max_open_large_ready_prs", min_value=1, ctx=f"Agent `{entry['account']}`"
+        )
     return raw
 
 
@@ -270,6 +361,7 @@ def evaluate_pr(
             is_autonomous_agent=False,
             agent_config=None,
             errors=errors,
+            warnings=list(pr.warnings),
             notes=notes,
         )
 
@@ -278,7 +370,7 @@ def evaluate_pr(
     max_large_ready = int(agent.get("max_open_large_ready_prs", max_large_ready))
 
     errors = []
-    warnings: list[str] = []
+    warnings: list[str] = list(pr.warnings)
     notes = []
 
     # 2. Kill-switch status check (applies even on Draft PRs)
@@ -557,11 +649,19 @@ def fetch_pr_files(
     return files
 
 
-def fetch_pr_commit_authors(repo: str, pr_number: int, token: str) -> list[str]:
+def fetch_pr_commit_authors(
+    repo: str, pr_number: int, token: str, *, warnings: list[str] | None = None
+) -> list[str]:
     url = f"https://api.github.com/repos/{repo}/pulls/{pr_number}/commits?per_page=100"
     try:
         commits = _github_get_paginated(url, token, max_pages=3)
-    except RuntimeError:
+    except RuntimeError as exc:
+        msg = (
+            f"無法讀取 PR #{pr_number} 的 commit 作者清單，已略過自主 AI commit 提醒（{exc}）。"
+        )
+        print(f"WARNING: {msg}", file=sys.stderr)
+        if warnings is not None:
+            warnings.append(msg)
         return []
     logins: set[str] = set()
     for c in commits:
@@ -680,7 +780,12 @@ def main(argv: list[str] | None = None) -> int:
     if isinstance(event_pr, dict):
         ev_author = str((event_pr.get("user") or {}).get("login") or "")
         if ev_author and find_agent(config, ev_author) is None:
-            commit_authors = fetch_pr_commit_authors(args.repo, pr_number, token) if token else []
+            fetch_warnings: list[str] = []
+            commit_authors = (
+                fetch_pr_commit_authors(args.repo, pr_number, token, warnings=fetch_warnings)
+                if token
+                else []
+            )
             pr_info = PullRequestInfo(
                 number=pr_number,
                 author=ev_author,
@@ -691,6 +796,7 @@ def main(argv: list[str] | None = None) -> int:
                 head_sha=str((event_pr.get("head") or {}).get("sha") or ""),
                 files=[],
                 commit_authors=commit_authors,
+                warnings=fetch_warnings,
             )
             result = evaluate_pr(pr_info, config, [])
             report = render_summary_markdown(pr_info, result, config)
@@ -704,7 +810,9 @@ def main(argv: list[str] | None = None) -> int:
     pr_info = fetch_pr_detail(args.repo, pr_number, token, inspect_modes=True)
     is_agent = find_agent(config, pr_info.author) is not None
     if not is_agent and token:
-        pr_info.commit_authors = fetch_pr_commit_authors(args.repo, pr_number, token)
+        pr_info.commit_authors = fetch_pr_commit_authors(
+            args.repo, pr_number, token, warnings=pr_info.warnings
+        )
     open_ready = (
         fetch_open_ready_prs_by_author(args.repo, pr_info.author, pr_info, token)
         if is_agent

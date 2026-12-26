@@ -24,17 +24,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       # Security boundary: `pull_request_target` runs this workflow definition strictly
-      # from the trusted base branch (`main`), and we check out strictly `base.sha` with
-      # read-only permissions. Untrusted PR code/config is NEVER checked out or executed;
-      # PR metadata and file lists are inspected solely via the GitHub REST API.
-      - name: Checkout trusted base commit
-        uses: actions/checkout@v4
+      # from the trusted base branch (`main`), and we check out strictly `refs/heads/main`
+      # (NOT frozen `base.sha`) with read-only permissions so stale open PRs always load
+      # the current script, `denied_paths`, and `suspended` kill-switch state even on Re-run.
+      # Untrusted PR code/config is NEVER checked out or executed; PR metadata and file
+      # lists are inspected solely via the GitHub REST API.
+      - name: Checkout trusted main branch
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          ref: ${{ github.event.pull_request.base.sha }}
+          ref: refs/heads/main
           persist-credentials: false
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: "3.11"
 
