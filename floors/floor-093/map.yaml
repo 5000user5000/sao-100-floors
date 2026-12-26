@@ -181,16 +181,16 @@ routes:
     provisional: true
     points: [[-366, 84, 50], [-330, 130, 69], [-345, 165, 76], [-380, 180, 85]]
 
-waystones:  # 路石的由來見 README.md 第 1 節。at 是玩家轉移過去站的位置，石頭立在旁邊
+waystones:  # 路石的由來見 README.md 第 1 節。at 是玩家轉移過去站的位置，石頭立在旁邊。lit：一開始就亮；visit：走到旁邊才亮
   - { id: "way-warm-hall", name_zh: "暖廳", at: { x: -29, y: -273 }, lit: true, note: "在暖廳南牆外 21 公尺。" }
   - { id: "way-forge", name_zh: "鍛造區", at: { x: -111, y: -320 }, lit: true }
   - { id: "way-graveyard", name_zh: "墓園", at: { x: 95, y: -214 }, lit: true }
   - { id: "way-lookout", name_zh: "南城牆望台", at: { x: 48, y: -501, z: 7 }, lit: true }
-  - { id: "way-south-terrace", name_zh: "南門外", at: { x: 0, y: -534 }, lit: true }
+  - { id: "way-south-terrace", name_zh: "南門外", at: { x: 0, y: -534 }, lit: false, visit: true }
   - { id: "way-west-postern", name_zh: "西側門", at: { x: -184, y: -320 }, lit: true, note: "在門的內側。" }
   - { id: "way-north-gate", name_zh: "北城門", at: { x: 0, y: -132 }, lit: true, note: "在門的內側。" }
-  - { id: "way-gorge-bridge", name_zh: "裂谷橋頭", at: { x: 0, y: 131 }, lit: true, note: "離眠櫻庭最近的一塊。從這裡往北走，南邊的三具空甲當作已經讓路。" }
-  - { id: "way-pithead", name_zh: "礦口", at: { x: -355.5, y: 73.5, z: 50 }, lit: true }
+  - { id: "way-gorge-bridge", name_zh: "裂谷橋頭", at: { x: 0, y: 131 }, lit: false, visit: true, note: "離眠櫻庭最近的一塊。" }
+  - { id: "way-pithead", name_zh: "礦口", at: { x: -355.5, y: 73.5, z: 50 }, lit: false, visit: true }
   - { id: "way-court-gate", name_zh: "眠櫻庭門前", at: { x: 7, y: 430 }, lit: false, provisional: true, note: "沒有亮，不能轉移到這裡。" }
 
 encounters:  # 招式與數值見 README.md 第 5 節、monsters.md 與 boss.md
