@@ -497,7 +497,12 @@ export function createCasinoHall(THREE, opts = {}) {
   };
   const chipSideMats = CHIP_DEFS.map(d => MT(canvasTex(THREE, drawChipSide(d), 256, 64), d.hex, .42));
   const chipTopMats = CHIP_DEFS.map(d => MT(canvasTex(THREE, drawChipTop(d), 256, 256, { clamp: true }), d.hex, .42));
+  const chipAnchors = [];
   const chipMesh = (x, y, z, ci, parent) => { // 單顆籌碼（櫃台/老虎機用，局部座標）
+    if (THREE.InstancedMesh && THREE.Matrix4 && THREE.Object3D) { // anchor only; drawn by the shared chip InstancedMesh
+      const a = new THREE.Object3D(); a.position.set(x, y, z); a.rotation.y = rnd() * 3; parent.add(a);
+      chipAnchors.push({ a, ci }); return a;
+    }
     const m = add(cyl(.11, .11, .035, 20), [chipSideMats[ci], chipTopMats[ci], chipTopMats[ci]], x, y, z, parent);
     m.rotation.y = rnd() * 3; m.castShadow = false; return m;
   };
@@ -924,6 +929,14 @@ export function createCasinoHall(THREE, opts = {}) {
       m.castShadow = castShadow; if (ecoHide) (m.userData ??= {}).ecoHide = true;
     }
   };
+  if (chipAnchors.length) { // loose chips: anchor transform -> hall-local position/rotation
+    group.updateMatrixWorld(true);
+    const inv = new THREE.Matrix4().copy(group.matrixWorld).invert(), p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3(), e = new THREE.Euler();
+    for (const { a, ci } of chipAnchors) {
+      new THREE.Matrix4().multiplyMatrices(inv, a.matrixWorld).decompose(p, q, s); e.setFromQuaternion(q, 'YXZ');
+      chipXforms[ci].push({ p: [p.x, p.y, p.z], r: [0, e.y, 0] }); a.parent.remove(a);
+    }
+  }
   const chipGeo = cyl(.11, .11, .035, 20);
   const chipTopGeo = THREE.CircleGeometry ? new THREE.CircleGeometry(.108, 20) : new THREE.PlaneGeometry(.2, .2);
   CHIP_DEFS.forEach((def, ci) => {

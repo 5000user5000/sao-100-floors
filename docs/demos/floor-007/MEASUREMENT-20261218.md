@@ -128,3 +128,15 @@ renderer.info.autoReset=false、類別診斷、ACES。
   巷弄環路→步道無斷頭、放射道淨空 worst 2.57m）；hall-bfs 17/17；
   node --check 主模組/shell/terrain 過。鳥瞰/地圖/巷弄內景截圖沙箱拍攝。
 - 未驗：實機/手機觀感與 FPS、巷弄步行手感。
+
+## 效能基線量測口徑（2026-12-25，?perf=1 現成工具）
+- 不新增量測程式：`?perf=1` 面板與 `window.__F007_PERF__` 已提供
+  tier／level／medianMs／p95Ms／calls／triangles／pixelRatio／
+  longFrames／longtask；固定機位用既有 `?proof=v1|v2|v3`。
+- 每筆記錄必附 `level` 與 `pixelRatio`：自動降檔會改變畫質，
+  不記就無法跨筆比較。`p95Ms` 只算近 300 幀且排除 >250ms 長幀，
+  必須與 `longFrames`／`longMaxMs` 一起報，不得單報 p95。
+- 基線在共用音效關閉（不帶 `?shared-sfx=1`）時量，避免音檔下載／
+  解碼污染效能數字；開關對照另記，不混入基線。
+- 本節只定口徑，未新增實測數字；桌機瀏覽器與 iPhone 實機數字
+  待量測後補入本檔，未量前不宣稱基線成立。
