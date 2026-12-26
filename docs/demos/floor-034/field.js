@@ -5,6 +5,9 @@
 // maneater flytrap 131,812/2.4m）。LOD 以「物種」為單位切換（2026-12-25 層主回報
 // B 區 3 隻追逐中 2 隻寫實 GLB＋1 隻程序卡通並排）：同種在跟隨半徑內全員同外觀，
 // 追逐中絕不混排；三角形預算不足時整種退程序版（仍一致）；失敗/流暢全程序版並明示。
+// 2026-12-26 維護者回報均衡畫質魔物群追逐約 200 萬 tris/幀：追逐物種原
+// 不受預算截斷，改為優先配額但仍受預算上限（均衡 75 萬/精細 130 萬），
+// 超過整種退程序版。
 import { ZONE_DEFS, bandOf } from "./ecology.js";
 import { groundHeightAt, enhanceGroundMaterial, STREAM_PTS } from "./ground.js";
 
@@ -1739,7 +1742,8 @@ export function buildField(THREE, scene, opts) {
     // 新版以物種為單位：某種被觸發（任一成員 42m 內或追逐中）後，該種在
     // 跟隨半徑 60m 內全員共用已載入 GLB 複製顯示（clone 共享幾何/材質）；
     // 三角形預算（精細 130 萬／均衡 75 萬）不足時整種退程序版，絕不混排；
-    // 追逐中的物種優先配額且不受預算截斷（整群一致優先於預算）。
+    // 追逐中的物種優先配額（排序在前先佔預算），但仍受預算上限
+    // （2026-12-26 維護者回報均衡追逐約 200 萬 tris/幀後修正，原不受截斷）。
     // GLB 載入失敗/未到/流暢畫質：該種全員程序版（一致）。遲滯：開啟後
     // 最近成員退到 55m 外才關閉，避免邊界反覆切換。
     lodT -= dt;
@@ -1763,7 +1767,7 @@ export function buildField(THREE, scene, opts) {
       const show = new Set();
       for (const g of groups) {
         const cost = (glbTris[g.kind] || 0) * g.near.length;
-        const on = g.hasGlb && budget > 0 && (g.aggro || usedTris + cost <= budget);
+        const on = g.hasGlb && budget > 0 && usedTris + cost <= budget;
         glbSpeciesOn[g.kind] = on;
         if (on) { usedTris += cost; for (const o of g.near) show.add(o.m); }
       }
@@ -1777,7 +1781,7 @@ export function buildField(THREE, scene, opts) {
           for (const p of m.mesh.procParts) p.visible = !use;
         }
       }
-      glbLodStats = { visible: show.size, tris: usedTris,
+      glbLodStats = { visible: show.size, tris: usedTris, budget,
         species: Object.fromEntries(Object.keys(SPECIES).map(k =>
           [k, { on: !!glbSpeciesOn[k],
                 glb: monsters.filter(m => m.kind === k && m.glbVisible).length,
