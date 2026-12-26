@@ -20,4 +20,4 @@ blender -b --factory-startup --python-exit-code 1 -P floors/floor-059/tools/buil
 - 服裝、骨架與部分動作：第 24 層的居民工具（本專案，MIT）。圍裙胸片改寫自 `scripts/build_anime_npcs.py` 的 `bib()`。
 - 造型、盔甲、武器、道具、髮型與習慣動作：由 AI（Claude）依角色卡撰寫程式產生，沒有使用外部圖片或模型。
 - 模型依本專案內容授權 CC BY-SA 4.0，程式依 MIT。
-- `human_reviewed: false`：造型尚未經真人審閱。
+- `human_reviewed: true`：五位 NPC 的造型已由層主 @andyy0216 於 2026-12-26 審閱；程式碼未逐行審閱。

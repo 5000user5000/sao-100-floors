@@ -61,7 +61,7 @@ human_curator: "@andyy0216"
 
 ## 5. Demo 目前使用的音樂與天氣參數
 
-本層專屬曲，依上面第 1～4 節寫成樂譜，由共用合成器（`docs/shared/audio/synth/`）在瀏覽器即時演奏，沒有音檔。AI 輔助作曲（ai_assisted），旋律為原創、未取樣，以 CC BY-SA 4.0 釋出；尚未經人工審聽（human_reviewed: false）。
+本層專屬曲，依上面第 1～4 節寫成樂譜，由共用合成器（`docs/shared/audio/synth/`）在瀏覽器即時演奏，沒有音檔。AI 輔助作曲（ai_assisted），旋律為原創、未取樣，以 CC BY-SA 4.0 釋出；已由層主 @andyy0216 於 2026-12-26 審聽（human_reviewed: true）。
 
 | 場景 | 樂譜 | 曲名 | 速度 |
 | :--- | :--- | :--- | :--- |
