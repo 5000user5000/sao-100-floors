@@ -2,12 +2,13 @@
 floor: 59
 ai_assisted: true
 ai_role: "Claude 整理來源、量測資料與測試紀錄"
-human_reviewed: false
+human_reviewed: true
+human_curator: "@andyy0216"
 ---
 
-# 第 59 層 ACL 交件單（草稿）
+# 第 59 層 ACL 交件單
 
-依 [`HANDOFF.md`](../../systems/creatures/guides/templates/HANDOFF.md) 填寫，供 PR 說明引用。尺寸為公尺，摘要為 SHA-256 前 12 碼。以下全部**尚未人工審閱**。權利欄只記錄已取得的同意，其餘列為待核對，核准欄位未代填。
+依 [`HANDOFF.md`](../../systems/creatures/guides/templates/HANDOFF.md) 填寫，供 PR 說明引用。尺寸為公尺，摘要為 SHA-256 前 12 碼。本文件已由層主 @andyy0216 於 2026-12-26 閱讀；程式碼未逐行審閱。權利欄只記錄已取得的同意，其餘列為待核對，核准欄位未代填。
 
 ![四件作品與 1.72 公尺人形的同框圖](./assets/creatures-lineup.webp)
 
@@ -110,4 +111,4 @@ node --test tests/wolf-gait.test.mjs tests/wolf-rules.test.mjs tests/road-rules.
 - [ ] 已核對原始來源、授權、作者與受影響的舊版本
 - [x] 已附校驗命令、結果、未測項目與重現方式
 - [ ] 已列出可證明的等級、尚缺能力、負責者與下一步（等級由登記工具依程式證據推定，待維護者核對）
-- [ ] 本人已審閱（@andyy0216）
+- [x] 本人已審閱（@andyy0216，2026-12-26，限本文件內容）

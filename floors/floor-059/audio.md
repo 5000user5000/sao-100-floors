@@ -4,6 +4,7 @@ audio_pack_id: "audio-floor-059"
 composer_or_curator: "@andyy0216"
 license: "CC-BY-SA-4.0"
 ai_assisted: true
+human_curator: "@andyy0216"
 ---
 
 # 🎵 第 59 層音樂與聲景規格（Audio & Music Spec）
