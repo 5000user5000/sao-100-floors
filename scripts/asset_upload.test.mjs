@@ -263,6 +263,42 @@ test('本機停在舊版或舊檔名的檔案不會傳回去蓋掉新版；指�
   assert.equal(saved()['models/a.glb'].sha256, hash('sha256', 'v1'));
 });
 
+test('把已登記的檔案複製成另一個檔名是新的修改，不當成舊版', async t => {
+  const { folder, write, saved, git } = setup(t), hf = fakeHub();
+  write('models/a.glb', 'aa'); write('models/b.glb', 'bb');
+  await upload(folder, mine, hf.tools);
+  git('add', '--', `docs/demos/floor-000/${NAME}`); git('-c', 'user.name=t', '-c', 'user.email=t@t.test', 'commit', '-qm', 'x');
+  write('models/a.glb', 'bb'); write('models/c.glb', 'bb');
+  assert.deepEqual((await upload(folder, mine, hf.tools)).files, ['models/a.glb', 'models/c.glb']);
+  assert.equal(saved()['models/a.glb'].sha256, hash('sha256', 'bb'));
+});
+
+test('上下層資料夾各有清單時，不重複登記另一份清單的檔案', async t => {
+  const { folder, write, saved } = setup(t), hf = fakeHub(), child = join(folder, 'models');
+  write('models/a.glb', 'aa'); write('top.glb', 'top');
+  await upload(child, mine, hf.tools);
+  write('models/new.glb', 'new');
+  assert.deepEqual((await upload(folder, mine, hf.tools)).files, ['top.glb']);
+  assert.match(hf.lines.join('\n'), /略過 2 個由 .*floor-000\/models\/asset-manifest\.json 登記/);
+  await assert.rejects(upload(folder, { ...mine, paths: ['models/a.glb'] }, hf.tools), /請對那個資料夾執行/);
+  assert.deepEqual(Object.keys(saved()), ['top.glb']);
+
+  const other = setup(t); // 反過來：檔案登記在上層，對下層執行
+  other.write('models/a.glb', 'aa');
+  await upload(other.folder, mine, fakeHub().tools);
+  assert.equal((await upload(join(other.folder, 'models'), mine, fakeHub().tools)).state, 'none');
+  assert.equal(existsSync(join(other.folder, 'models', NAME)), false);
+});
+
+test('大小寫與磁碟上的不同就停下，不會用錯的名字上傳', async t => {
+  const { folder, write } = setup(t), hf = fakeHub();
+  write('models/boss.glb', 'aa');
+  for (const path of ['Models/Boss.glb', 'models/BOSS.glb', 'Models'])
+    await assert.rejects(upload(folder, { ...mine, paths: [path] }, hf.tools), /大小寫與磁碟上的不同，請改用 models|找不到/); // 分大小寫的系統本來就找不到
+  assert.equal(hf.jobs.length, 0);
+  assert.deepEqual((await upload(folder, { ...mine, paths: ['models//boss.glb'] }, hf.tools)).files, ['models/boss.glb']);
+});
+
 test('路徑寫 ./、.\\ 或多餘的斜線都能用；清單有合併衝突時說明怎麼做', async t => {
   const { folder, write } = setup(t), hf = fakeHub();
   write('models/a.glb', 'aa');
@@ -283,6 +319,7 @@ def CommitOperationAdd(**k): return k
 MODE = ""
 def get_token(): return None if MODE == "login" else "x"
 class HfApi:
+    def __init__(self, endpoint=None): assert endpoint == "https://huggingface.co", endpoint
     def create_commit(self, **k):
         if MODE == "crash": import os; print("oops", flush=True); os._exit(3)
         if MODE.isdigit() and not k["create_pr"]:

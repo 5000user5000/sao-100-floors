@@ -14,14 +14,14 @@
 
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { extname, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { ASSET_BASE_URL } from '../docs/shared/assets/assets.js';
 import { KIND_OF } from './asset_index.mjs';
-import { NAME, addFiles, describe, matches, mergeFiles, nameHints, pastVersions, prefixOf } from './asset_manifest.mjs';
+import { NAME, addFiles, describe, findManifests, matches, mergeFiles, nameHints, pastVersions, prefixOf } from './asset_manifest.mjs';
 
 const [, REPO] = /^https:\/\/huggingface\.co\/datasets\/([^/]+\/[^/]+)\/resolve\//.exec(ASSET_BASE_URL[0]);
 const PAGE = `https://huggingface.co/datasets/${REPO}`;
@@ -89,13 +89,38 @@ async function ask(question) {
   try { return /^y(es)?$/i.test((await prompt.question(question)).trim()); } finally { prompt.close(); }
 }
 
-const clean = path => path.replaceAll('\\', '/').replace(/^(?:\.\/+)+|^\.$/, '').replace(/\/+$/, '');
+const clean = path => path.replace(/[\\/]+/g, '/').replace(/^(?:\.\/+)+|^\.$/, '').replace(/\/+$/, '');
+
+// 磁碟上實際的寫法。Windows 與 macOS 不分大小寫，打錯也找得到檔案，但資產倉與網站會分。找不到時回傳 null。
+function onDisk(folder, name) {
+  const parts = [];
+  for (const part of name.split('/')) {
+    const all = readdirSync(join(folder, ...parts)), real = all.includes(part) ? part : all.find(item => item.toLowerCase() === part.toLowerCase());
+    if (!real) return null;
+    parts.push(real);
+  }
+  return parts.join('/');
+}
+
+/** 回傳 name => 負責它的另一份清單的資料夾，沒有就是 undefined。上下層資料夾可以各有清單，同一個檔案只能登記一次。 */
+export function otherOwner(folder) {
+  const path = resolve(folder).replaceAll('\\', '/'), prefix = prefixOf(folder), root = path.slice(0, path.search(/\/docs\/(?=demos\/.|(?:shared|creature-library)(?:\/|$))/) + 5);
+  const others = findManifests(root).filter(other => resolve(other) !== resolve(folder)).map(other => {
+    let files = {};
+    try { files = JSON.parse(readFileSync(join(other, NAME), 'utf8')).files ?? {}; } catch { /* 壞掉的清單由 --check 回報 */ }
+    const own = prefixOf(other);
+    return { other: other.replaceAll('\\', '/'), own: own.toLowerCase(), inside: own.startsWith(prefix), files: new Set(Object.keys(files).map(name => (own + name).toLowerCase())) };
+  });
+  return name => { const full = (prefix + name).toLowerCase(); return others.find(({ own, inside, files }) => files.has(full) || (inside && full.startsWith(own)))?.other; };
+}
 
 /** 要處理的檔案（相對資料夾）。 */
 export function candidates(folder, listed, registered) {
   const names = listed.length ? listed.flatMap(path => {
     const name = clean(path), target = join(folder, name || '.');
     if (!path || !existsSync(target)) throw new Error(`找不到 ${path}（路徑要相對於 ${folder}）`);
+    const real = name && onDisk(folder, name);
+    if (real !== name) throw new Error(real ? `${name} 的大小寫與磁碟上的不同，請改用 ${real}` : `找不到 ${path}（路徑要相對於 ${folder}）`);
     return statSync(target).isDirectory() ? gitFiles(folder, '--cached', '--others', '--exclude-standard', '--', name || '.').filter(isAsset) : name;
   }) : [...Object.keys(registered), ...gitFiles(folder, '--others', '--exclude-standard').filter(isAsset)];
   return [...new Set(names)].filter(name => existsSync(join(folder, name))).sort();
@@ -112,14 +137,22 @@ export async function upload(folder, options = {}, { host = hub(), send = commit
   }
   const known = name => (Object.hasOwn(registered, name) ? registered[name] : null);
   const local = new Map(), stale = [], gone = [], explicit = new Set(paths.map(clean));
+  const owner = otherOwner(folder), elsewhere = new Map();
   let past;
   for (const name of candidates(folder, paths, registered)) {
+    const other = known(name) ? undefined : owner(name);
+    if (other) {
+      if (explicit.has(name)) throw new Error(`${name} 由 ${other}/${NAME} 登記，請對那個資料夾執行`);
+      elsewhere.set(other, (elsewhere.get(other) ?? 0) + 1);
+      continue;
+    }
     const info = snapshot(readFileSync(join(folder, name)));
     if (known(name) && matches(info, known(name))) continue;
     // 別人更新過、而本機還停在舊版的檔案，不能當成新的修改傳回去。真的要退回舊版時，指名那個檔案。
-    if (!explicit.has(name) && (past ??= pastVersions(folder)).has(info.sha256)) (known(name) ? stale : gone).push(name);
+    if (!explicit.has(name) && (past ??= pastVersions(folder))(name, info.sha256)) (known(name) ? stale : gone).push(name);
     else local.set(name, info);
   }
+  for (const [other, count] of elsewhere) log(`略過 ${count} 個由 ${other}/${NAME} 登記的檔案。要處理請對那個資料夾執行。`);
   if (stale.length) log(`略過 ${stale.length} 個停在舊版的檔案，清單上已有較新的版本：\n  ${stale.join('\n  ')}\n更新到新版：node scripts/asset_manifest.mjs --fetch ${folder}`);
   if (gone.length) log(`略過 ${gone.length} 個以前登記過、可能已改名或移除的檔案。確定要上傳請指名：\n  ${gone.join('\n  ')}`);
   const names = [...local.keys()], added = names.filter(name => !known(name));

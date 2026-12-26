@@ -36,7 +36,8 @@ def main():
         if not get_token():
             result = {"error": "login"}
         else:
-            result = commit(job, HfApi(), CommitOperationAdd)
+            # 固定官方網址。不指定的話會跟著環境變數 HF_ENDPOINT，把 token 送到第三方鏡像
+            result = commit(job, HfApi(endpoint="https://huggingface.co"), CommitOperationAdd)
     except Exception as error:
         result = {"error": f"{type(error).__name__}: {error}", "status": getattr(getattr(error, "response", None), "status_code", None)}
     print(json.dumps(result))

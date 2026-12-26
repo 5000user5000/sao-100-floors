@@ -118,12 +118,24 @@ export async function checkMirror(manifest, mirrors = ASSET_BASE_URL, fetch = gl
   return { problems, warnings };
 }
 
-// 清單曾經登記過的全部 SHA-256。本機檔案如果是其中一個，就是還沒更新的舊版，不是新的修改。
+// 清單曾經登記過的全部版本，回傳 (路徑, SHA-256) => 是否登記過。本機檔案如果是同一個路徑以前的內容，就是還沒更新的舊版，不是新的修改。
+// 路徑要一起比：把 b.webp 複製成 a.webp 是新的修改，不是 a.webp 的舊版。
 export function pastVersions(folder) {
+  const seen = new Set(), key = (path, sha256) => `${sha256} ${path}`;
+  const git = (args, input) => execFileSync('git', ['-C', folder, ...args], { input, maxBuffer: 1 << 28, stdio: ['pipe', 'pipe', 'ignore'] });
   try {
-    const log = execFileSync('git', ['-C', folder, 'log', '-p', '-U0', '--format=', '--', NAME], { encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'ignore'] });
-    return new Set([...log.matchAll(/"sha256": "([0-9a-f]{64})"/g)].map(([, sha256]) => sha256));
-  } catch { return new Set(); } // 不在 Git 裡
+    const log = git(['log', '-m', '--raw', '--no-abbrev', '--format=', '--', NAME]).toString();
+    const blobs = new Set([...log.matchAll(/^:\d+ \d+ ([0-9a-f]+) ([0-9a-f]+) /gm)].flatMap(([, before, after]) => [before, after]).filter(id => /[^0]/.test(id)));
+    const data = blobs.size ? git(['cat-file', '--batch'], [...blobs].join('\n')) : Buffer.alloc(0);
+    for (let at = 0; at < data.length;) { // 每份是「雜湊 類型 大小」一行，接著內容與換行
+      const start = data.indexOf(10, at) + 1, size = Number(data.toString('utf8', at, start).trim().split(' ')[2]);
+      let files;
+      try { ({ files } = JSON.parse(data.toString('utf8', start, start + size))); } catch { /* 曾經提交過壞掉的清單 */ }
+      for (const [path, entry] of Object.entries(files ?? {})) seen.add(key(path, entry?.sha256));
+      at = start + size + 1;
+    }
+  } catch { /* 不在 Git 裡，或還沒有任何 commit */ }
+  return (path, sha256) => seen.has(key(path, sha256));
 }
 
 // 把本機缺少的檔案抓回來。先寫暫存檔再改名，中斷後重跑不會留下半個檔案。
@@ -140,7 +152,7 @@ export async function fetchFiles(folder, mirrors = ASSET_BASE_URL, fetch = globa
       const now = digest(file);
       if (matches(now, entry)) { result.same.push(path); return; }
       past ??= pastVersions(folder);
-      if (!past.has(now.sha256)) { result.edited.push(path); return; }
+      if (!past(path, now.sha256)) { result.edited.push(path); return; }
     }
     const reasons = [];
     for (const template of mirrors) {

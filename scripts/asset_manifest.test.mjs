@@ -257,6 +257,18 @@ test('--fetch updates a file that is still an earlier registered version, but ke
   assert.equal(readFileSync(join(folder, 'models/b.glb'), 'utf8'), 'my edit');
 });
 
+test('--fetch keeps a file replaced by a copy of another registered file', async t => {
+  const folder = floor(t), git = (...args) => execFileSync('git', ['-C', folder, '-c', 'user.name=t', '-c', 'user.email=t@t.test', ...args], { stdio: 'ignore' });
+  git('init', '-q');
+  writeFileSync(join(folder, 'models/b.glb'), 'bbb');
+  addFiles(folder, ['models/a.glb', 'models/b.glb'], info);
+  git('add', NAME); git('commit', '-qm', '1');
+  writeFileSync(join(folder, 'models/a.glb'), 'bbb');
+  const result = await fetchFiles(folder, MIRROR, async () => assert.fail('should not download'));
+  assert.deepEqual([result.edited, result.updated], [['models/a.glb'], []]);
+  assert.equal(readFileSync(join(folder, 'models/a.glb'), 'utf8'), 'bbb');
+});
+
 test('--resolve joins both sides of a manifest conflict and stops only for the same file', t => {
   const of = files => ({ schema_version: 1, prefix: 'floor-000/', files });
   assert.deepEqual(mergeManifests(of({ a: 1, b: 1, c: 1 }), of({ a: 2, b: 1, c: 1, mine: 1 }), of({ a: 1, c: 3, theirs: 1 })), { manifest: of({ a: 2, c: 3, mine: 1, theirs: 1 }), conflicts: [] });
