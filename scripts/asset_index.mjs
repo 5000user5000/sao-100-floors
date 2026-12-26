@@ -22,7 +22,7 @@ const EXTENSIONS = {
 };
 // 不是素材的檔案。其餘沒見過的格式一律列為「其他資料」，新格式不必改這裡也找得到。
 const NOT_ASSET = /\.(m?js|cjs|ts|css|html?|json|md|txt|ya?ml|csv|svg|map|wasm|py|sh|zip|glsl|wgsl|frag|vert|webmanifest)$|(^|\/)(\.|licen[sc]e|notice)[^/]*$/i;
-const KIND_OF = Object.fromEntries(Object.entries(EXTENSIONS).flatMap(([kind, list]) => list.map(ext => [ext, kind])));
+export const KIND_OF = Object.fromEntries(Object.entries(EXTENSIONS).flatMap(([kind, list]) => list.map(ext => [ext, kind])));
 const extension = path => extname(path).slice(1).toLowerCase();
 const read = path => (existsSync(path) ? readFileSync(path, 'utf8') : null);
 const json = path => JSON.parse(read(path) ?? 'null');
