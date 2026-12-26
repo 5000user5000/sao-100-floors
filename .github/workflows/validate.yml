@@ -94,6 +94,9 @@ jobs:
           python scripts/test_sync_builders.py
           python scripts/test_check_floor_claims.py
           python scripts/test_inventory_totals.py
+          python scripts/test_demo_acceptance.py
+          python scripts/test_item_index.py
+          python scripts/test_check_import_exports.py
           python scripts/inventory_totals.py --warn
           python scripts/build_site_data.py
           python scripts/sync_builders.py
@@ -175,6 +178,8 @@ jobs:
         run: python systems/cardinal/sync_seed.py --check
       - name: Test the floor-001 demonstration converter (uses the pinned Seed copy)
         run: python systems/cardinal/test_convert_floors.py -v
+      - name: Test the full-tower converter check
+        run: python scripts/test_check_converter_fulltower.py
 
   stats:
     runs-on: ubuntu-latest
