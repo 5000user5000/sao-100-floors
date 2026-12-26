@@ -12,25 +12,23 @@ import * as THREE from 'three';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { createTownPBRMaterials } from '../floor-001/town-assets.js';
 import { loadSmartGlb } from '../floor-001/glb-rig-loader.js';
+import { PBR_BASE, loadPbrSet, loadPlayer } from './danac-assets.js';
 import { buildDanacTown } from './danac-town.js';
+import { planCity, solidIn, toLocal } from './danac-city.js';
+import { createDanacFolk } from './danac-folk.js';
+import { createRepairs } from './danac-repair.js';
+import { clearDistance, rayBox } from '../../shared/camera/follow-camera.js';
 import { buildDanacNature } from './danac-nature.js';
-
-const PBR_BASE = '../floor-001/textures/pbr/';
-const MODEL_BASE = '../floor-001/models/';
-
-// Redirect shared town-assets.js & glb-rig-loader.js relative fetches cleanly to ../floor-001/
-THREE.DefaultLoadingManager.setURLModifier((url) => {
-  if (url.startsWith('./textures/pbr/')) return url.replace('./textures/pbr/', PBR_BASE);
-  if (url.startsWith('./models/')) return url.replace('./models/', MODEL_BASE);
-  return url;
-});
-const _origFetch = window.fetch.bind(window);
-window.fetch = (input, init) => {
-  if (typeof input === 'string' && input.startsWith('./models/')) {
-    return _origFetch(input.replace('./models/', MODEL_BASE), init);
-  }
-  return _origFetch(input, init);
-};
+import { createDanacQuestSystem } from './danac-quests.js';
+import { loadResident } from './danac-npcs.js';
+import { SKY_LOOKS, createDanacSky } from './danac-sky.js';
+import { buildHorizon } from './danac-horizon.js';
+import { loadModelFromUrl } from '../../shared/models/rig-loader.js';
+import { BED, EYE, createNap } from './danac-nap.js';
+import { ELM, MOUTH, OUTPOST, PATHS, SOREN, roadLift } from './danac-outside.js';
+import { canyonHeight, canyonLand, rock } from './canyon-rock.js';
+import { halfWidth, locate } from './canyon-rules.js';
+import { createMusic } from './danac-music.js';
 
 const SPOTS = {
   plaza:     { pos: [0, 0, 12],      yaw: Math.PI,         zone: '風車轉移門廣場（安全區）' },
@@ -38,7 +36,8 @@ const SPOTS = {
   forge:     { pos: [21, 0, -18],    yaw: Math.PI * 0.92,  zone: '磨坊街・塔莉亞鼓風鍛爐' },
   tavern:    { pos: [-16, 0, 18],    yaw: -Math.PI * 0.12, zone: '暖石餐館區（背風窪地）' },
   elm:       { pos: [6, 0, 80],      yaw: Math.PI * 0.08,  zone: '南坡・靜憩大榆樹（原著錨點）' },
-  outpost:   { pos: [-64, 0, 4],     yaw: Math.PI * 0.5,   zone: '西郊・蓄風哨站與剪風峽谷' },
+  northeast: { pos: [128, 0, -83],   yaw: Math.PI * 1.5,   zone: '東北攻略出征門' },
+  outpost:   { pos: [-64, 0, 70],    yaw: Math.PI * 1.5,   zone: '大榆樹草坡西緣・蓄風哨站與剪風峽谷' },
   overlook:  { pos: [0, 3.2, -108],  yaw: Math.PI,         zone: '北側石砌觀測廊道（鋼鐵可見度 50%）' }
 };
 
@@ -60,59 +59,14 @@ const MOODS = {
     sunColor: 0xd8e6f2, sunIntensity: 1.80, sunPos: [50, 95, -45],
     hemiSky: 0x9cb0c4, hemiGround: 0x29333a, hemiIntensity: 0.92,
     sssColor: 0x86b89a, windBase: 12.8, exposure: 0.96
+  },
+  squall: {
+    skyTop: 0x36404c, skyHorizon: 0x6c7986, fog: 0x66737f, fogDensity: 0.0050,
+    sunColor: 0xc6d4e2, sunIntensity: 1.20, sunPos: [50, 95, -45],
+    hemiSky: 0x8b9caf, hemiGround: 0x262d33, hemiIntensity: 0.88,
+    sssColor: 0x7aa38c, windBase: 13.5, exposure: 0.92
   }
 };
-
-const INTERACTABLES = [
-  {
-    id: 'andy',
-    pos: new THREE.Vector3(-19.5, 0, -25.5),
-    radius: 5.2,
-    label: '與「安迪・測風者（@andyy0216）」對話',
-    speaker: '安迪・測風者 // FLOOR 059 KEEPER (@andyy0216)',
-    text: '「歡迎來到第 59 層丹納克。在五十九層，順風走省力，逆風走保命——別讓自己背對風口。我剛校準完三號大風車的冷鋼軸承，如果你最近在前線繃得太緊，不妨出南門去靜憩大榆樹下吹十分鐘風。」'
-  },
-  {
-    id: 'helga',
-    pos: new THREE.Vector3(-15.5, 0, 21.0),
-    radius: 5.5,
-    label: '與暖石餐館老闆娘「赫爾嘉」對話',
-    speaker: '赫爾嘉・暖爐 // 暖石餐館',
-    text: '「先把劍靠牆放著，這兒是安全區，湯涼了才真要命！剛烤好的黑麥麵包和慢燉牛肉湯都還熱著。對了——最近天黑以後別在巷口跟陌生人買來路不明的打折結晶，安迪和索倫都在盯這件事呢。」'
-  },
-  {
-    id: 'talia',
-    pos: new THREE.Vector3(21.5, 0, -21.5),
-    radius: 5.2,
-    label: '與鍛造學徒「塔莉亞・冷鋼」對話',
-    speaker: '塔莉亞・冷鋼 // 磨坊街風力鼓風爐（F55 格朗札姆出身）',
-    text: '「別跟我報帳面攻擊力！好劍要看重心回彈和劍技共振——我從第 58 層『鏡水』拍賣會帶來的殘缺拓片說，利用這層高空冷風鼓風淬火就能做出逆風不偏心的刃身。你若有空去西郊剪風峽谷，幫我多留意黑曜晶石！」'
-  },
-  {
-    id: 'soren',
-    pos: new THREE.Vector3(-67.5, 0, 4.0),
-    radius: 5.8,
-    label: '與蓄風哨站斥候「索倫・風鳶」對話',
-    speaker: '索倫・風鳶 // 西郊蓄風哨站',
-    text: '「風從西邊來，味兒不對——看到頭頂那支測風鳶了嗎？只要它開始劇烈左右甩尾，就代表剪風峽谷底部的陣風超過每秒 12 公尺。要進谷挖礦或偵察的話，記得壓低重心，別背對下風口。」'
-  },
-  {
-    id: 'elm',
-    pos: new THREE.Vector3(6.0, 0, 86.0),
-    radius: 7.5,
-    label: '在「靜憩大榆樹」下小憩片刻',
-    speaker: '回憶錨點 // 2024 年 4 月 11 日・風之高原',
-    text: '你靠著粗壯的榆樹幹坐下。高空橫風在坡頂被枝葉柔化成輕緩的四月微風，白三葉草與蒲公英隨風起伏沙響——頭頂鉛灰雲隙後仍是第 60 層龐大的冷鋼底盤，但至少在這半小時裡，你不必握緊劍柄。'
-  },
-  {
-    id: 'overlook',
-    pos: new THREE.Vector3(0.0, 3.2, -112.0),
-    radius: 6.5,
-    label: '俯瞰雲海與仰望第 60 層鋼鐵底盤',
-    speaker: '北側石砌觀測廊道 // STEEL VISIBILITY 50%',
-    text: '你扶著石砌女牆與鍛鐵欄杆望向北方雲海。抬頭即是第 60 層的巨型鉚接承重桁架與天穹人工光盤；遠方東北角，風脊迷宮塔正靜靜佇立在強風之中。'
-  }
-];
 
 function terrainHeight(x, z) {
   if (z < -94) {
@@ -127,6 +81,11 @@ function terrainHeight(x, z) {
   return 0;
 }
 
+const CITY = planCity();
+// The mouth of the canyon, drawn with its own rock (canyon-rock.js) where the meadow ends in the west
+const CLIFF = { x0: -152, x1: -87, z0: 34, z1: 126 };
+const inCliff = (x, z, pad = 0) => x > CLIFF.x0 + pad && x < CLIFF.x1 - pad && z > CLIFF.z0 + pad && z < CLIFF.z1 - pad;
+
 function walkHeight(x, z) {
   // Northern Overlook stone deck (exact top surface y = 3.20 m)
   if (z <= -96 && z >= -118 && Math.abs(x) <= 18) return 3.22;
@@ -138,30 +97,10 @@ function walkHeight(x, z) {
   const base = terrainHeight(x, z);
   // Cobblestone Plaza & Town Roads (uniform top surface at y = 0.12 m + 0.02 m boot clearance)
   const onPlaza = Math.hypot(x, z) <= 30.8;
-  const onMillRoad = z >= -36.0 && z <= -20.0 && Math.abs(x) <= 63.5;
-  const onNorthRoad = z >= -82.0 && z <= 0.0 && Math.abs(x) <= 5.4;
-  const onSouthPath = z >= 0.0 && z <= 44.0 && Math.abs(x) <= 3.9;
-  const onWestRoad = x >= -76.5 && x <= -12.0 && Math.abs(z - 4.0) <= 4.1;
-  if (onPlaza || onMillRoad || onNorthRoad || onSouthPath || onWestRoad) {
-    return Math.max(base, 0.14);
+  if (onPlaza || CITY.onPaving(x, z)) {
+    return Math.max(base, 0.14) + roadLift(x, z);
   }
-  return base;
-}
-
-function loadPbrSet(texLoader, name, repeatX = 1, repeatY = 1) {
-  const mk = (file, srgb = false) => {
-    const t = texLoader.load(`${PBR_BASE}${file}`);
-    t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.repeat.set(repeatX, repeatY);
-    t.anisotropy = 8;
-    if (srgb) t.colorSpace = THREE.SRGBColorSpace;
-    return t;
-  };
-  return {
-    map: mk(`${name}_diff.webp`, true),
-    normalMap: mk(`${name}_nor.webp`, false),
-    roughnessMap: mk(`${name}_rough.webp`, false)
-  };
+  return base + roadLift(x, z) + (inCliff(x, z) ? canyonHeight(x, z) + 0.04 : 0);
 }
 
 function makeSaoColorCursor(colorHex = 0x34e0a1) {
@@ -192,7 +131,7 @@ export async function startDanacWorld(canvas) {
   scene.background = new THREE.Color(MOODS.spring.skyHorizon);
   scene.fog = new THREE.FogExp2(MOODS.spring.fog, MOODS.spring.fogDensity);
 
-  const camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.2, 950);
+  const camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.2, 2600);
 
   // Environment IBL
   const pmrem = new THREE.PMREMGenerator(renderer);
@@ -222,9 +161,9 @@ export async function startDanacWorld(canvas) {
   sunLight.shadow.camera.near = 10;
   sunLight.shadow.camera.far = 380;
   sunLight.shadow.bias = -0.0005;
-  scene.add(sunLight);
+  scene.add(sunLight, sunLight.target);
 
-  // Sky Dome
+  // Simple gradient sky: shown until the shared sky is ready, and kept if that fails
   const skyMat = new THREE.ShaderMaterial({
     side: THREE.BackSide,
     depthWrite: false,
@@ -251,7 +190,8 @@ export async function startDanacWorld(canvas) {
       }
     `
   });
-  scene.add(new THREE.Mesh(new THREE.SphereGeometry(480, 32, 20), skyMat));
+  const plainSky = new THREE.Mesh(new THREE.SphereGeometry(480, 32, 20), skyMat);
+  scene.add(plainSky);
 
   // Shared PBR Materials
   const windTimeUniform = { value: 0 };
@@ -274,7 +214,8 @@ export async function startDanacWorld(canvas) {
   groundGeo.rotateX(-Math.PI / 2);
   const posAttr = groundGeo.attributes.position;
   for (let i = 0; i < posAttr.count; i++) {
-    posAttr.setY(i, terrainHeight(posAttr.getX(i), posAttr.getZ(i)));
+    const x = posAttr.getX(i), z = posAttr.getZ(i);
+    posAttr.setY(i, terrainHeight(x, z) - (inCliff(x, z, 4) ? 6 : 0));
   }
   groundGeo.computeVertexNormals();
   const ground = new THREE.Mesh(
@@ -282,54 +223,51 @@ export async function startDanacWorld(canvas) {
     new THREE.MeshStandardMaterial({ color: 0x3b6036, roughness: 0.94, metalness: 0.02 })
   );
   ground.receiveShadow = true;
-  scene.add(ground);
+  rock.shadowSide = THREE.BackSide; // the coarse shadows of the town would draw stripes on it
+  scene.add(ground, canyonLand({ ...CLIFF, step: 1.3, green: 0x3b6036, skirt: 0.2, lift: (x, z) => terrainHeight(x, z) + 0.04 }));
 
   // Build Modular Danac Town & Highland Nature
-  const town = buildDanacTown(scene, sharedTownMats, pbr);
+  const town = buildDanacTown(scene, sharedTownMats, pbr, CITY);
   const { windmillRotors, forgeLights } = town;
   const colliders = [
     ...town.colliders,
     { x: 6, z: 86, r: 1.25 },    // Quiet Elm Tree trunk
-    { x: -72, z: 4, r: 4.1 }     // Kitewatch Outpost
+    { ...OUTPOST, r: 4.1 }       // Kitewatch Outpost
   ];
-  const nature = buildDanacNature(scene, sharedTownMats, pbr, terrainHeight, MOODS.spring);
+  const nature = buildDanacNature(scene, sharedTownMats, pbr, terrainHeight, MOODS.spring, CITY, walkHeight);
+  const questListEl = document.getElementById('quest-list');
+  const resetQuestsBtn = document.getElementById('btn-reset-quests');
 
-  // Overhead Floor 60 Colossal Steel Underside & Artificial Light Disc
+  let questSys = null;
+  function renderQuestTracker() {
+    if (!questSys || !questListEl) return;
+    questListEl.innerHTML = questSys.getQuestSummary().map((q) =>
+      `<div class="q-item ${q.done ? 'done' : ''}"><span class="q-title">${q.done ? '✓' : '◆'} ${q.title}</span>：${q.step}</div>`
+    ).join('');
+  }
+  questSys = createDanacQuestSystem(scene, pbr, walkHeight, () => renderQuestTracker());
+  renderQuestTracker();
+  if (resetQuestsBtn) {
+    resetQuestsBtn.addEventListener('click', () => {
+      questSys.resetFlags();
+      showZoneBanner('QUESTS RESET · 支線旗標已重置', '第 59 層支線、風車修理與 3D 場景狀態已回復初始');
+    });
+  }
+
+  // Underside of floor 60 for the simple sky; the shared sky draws the dome itself
+  const ceilGroup = new THREE.Group();
   {
-    const ceilGroup = new THREE.Group();
     ceilGroup.position.y = 148;
     const underside = new THREE.Mesh(
       new THREE.CylinderGeometry(245, 225, 8, 32),
       new THREE.MeshStandardMaterial({ color: 0x334152, roughness: 0.68, metalness: 0.72 })
     );
     ceilGroup.add(underside);
-    for (let i = 0; i < 8; i++) {
-      const rib = new THREE.Mesh(new THREE.BoxGeometry(450, 6, 5), pbr.matColdsteel);
-      rib.position.y = -6;
-      rib.rotation.y = (i * Math.PI) / 8;
-      ceilGroup.add(rib);
-    }
-    const lightRing = new THREE.Mesh(
-      new THREE.TorusGeometry(62, 2.8, 12, 48),
-      new THREE.MeshBasicMaterial({ color: 0xfff4d8 })
-    );
-    lightRing.rotation.x = Math.PI / 2;
-    lightRing.position.y = -8;
-    ceilGroup.add(lightRing);
     scene.add(ceilGroup);
   }
 
-  // Distant Northeast Windspine Spire Silhouette
-  {
-    const spire = new THREE.Group();
-    spire.position.set(145, 0, -145);
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(16, 24, 118, 12), pbr.matColdsteel);
-    base.position.y = 59;
-    const ringArena = new THREE.Mesh(new THREE.CylinderGeometry(22, 20, 8, 24), pbr.matStone);
-    ringArena.position.y = 120;
-    spire.add(base, ringArena);
-    scene.add(spire);
-  }
+  // Hills to the horizon, and the Windspine Spire to the north-east
+  buildHorizon(scene, { near: terrainHeight });
 
   // =========================================================================
   // PLAYER & ALL 4 RESIDENT NPCs (Upgraded to GPU 11-Bone 360° PBR Characters!)
@@ -346,8 +284,13 @@ export async function startDanacWorld(canvas) {
   playerRoot.rotation.y = p.yaw;
 
   let playerGlbRig = null;
-  const npcGlbRigs = [];
-  const npcCursors = [];
+  const npcEntities = [];
+  const KLAUS_TOWN_POS = new THREE.Vector3(-13.2, walkHeight(-13.2, 20.5), 20.5);
+  const KLAUS_ELM_POS  = new THREE.Vector3(11, walkHeight(11, 84.9), 84.9);
+
+  function getKlausCurrentPos() {
+    return questSys.flags.flag_f059_shieldman_rested ? KLAUS_ELM_POS : KLAUS_TOWN_POS;
+  }
 
   // Placeholder until GLB finishes decoding
   const playerFallback = new THREE.Mesh(
@@ -360,54 +303,41 @@ export async function startDanacWorld(canvas) {
   // Async load GPU-rigged Player + Canon Back Scabbard + 4 High-Detail PBR NPCs + Forged Weapons
   (async () => {
     // 1. Player (GPU 11-bone auto-skinned swordsman + canon right-shoulder back scabbard!)
-    const pRes = await loadSmartGlb('player_swordsman.glb', { targetHeight: 1.74, role: 'player' });
+    const pRes = await loadPlayer();
     if (pRes) {
       playerFallback.visible = false;
       playerRoot.add(pRes.group);
       playerGlbRig = pRes;
-
-      const wRes = await loadSmartGlb('weapon_straight_sword.glb', { targetHeight: 1.18, role: 'weapon_sword' });
-      if (wRes) {
-        const scabbardGroup = new THREE.Group();
-        const leatherMat = new THREE.MeshStandardMaterial({ color: 0x16181f, roughness: 0.56, metalness: 0.22 });
-        const silverTrim = new THREE.MeshStandardMaterial({ color: 0xc8d0dc, roughness: 0.24, metalness: 0.88 });
-        const sheath = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.022, 0.94, 10), leatherMat);
-        sheath.scale.set(1.25, 1.0, 0.52);
-        sheath.position.set(0, 0.72, 0);
-        const locket = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.034, 0.075, 10), silverTrim);
-        locket.scale.set(1.28, 1.0, 0.56);
-        locket.position.set(0, 0.27, 0);
-        const chape = new THREE.Mesh(new THREE.ConeGeometry(0.024, 0.11, 10), silverTrim);
-        chape.scale.set(1.22, 1.0, 0.52);
-        chape.position.set(0, 1.23, 0);
-        scabbardGroup.add(wRes.group, sheath, locket, chape);
-        scabbardGroup.position.set(-0.20, 0.34, -0.055);
-        scabbardGroup.rotation.set(0.06, 0.08, -2.62);
-        (pRes.backSocket || pRes.group).add(scabbardGroup);
-      }
     }
 
-    // 2. All 4 Danac Resident NPCs upgraded to Asuna-grade 360° PBR GPU-rigged models!
+    // 2. All 5 Danac residents: own models (danac-npcs.js); file and role are the shared stand-in if one fails to load
     const npcConfigs = [
-      { x: -19.5, z: -25.5, yaw: 0.25,          file: 'player_swordsman.glb',  height: 1.75, role: 'player', cursorCol: 0x7deaff }, // Andy (@andyy0216)
-      { x: -15.5, z:  21.0, yaw: Math.PI * 0.85,file: 'ally_rapier_fencer.glb',height: 1.66, role: 'ally',   cursorCol: 0x34e0a1 }, // Helga
-      { x:  21.5, z: -21.5, yaw: -0.45,         file: 'ally_rapier_fencer.glb',height: 1.60, role: 'ally',   cursorCol: 0x34e0a1 }, // Talia
-      { x: -67.5, z:   4.0, yaw: Math.PI * 0.5, file: 'player_swordsman.glb',  height: 1.72, role: 'player', cursorCol: 0x34e0a1 }  // Soren
+      { id: 'andy',  x: -19.5, z: -25.5, yaw: 0.25,           file: 'player_swordsman.glb',  height: 1.75, role: 'player' },
+      { id: 'helga', x: -15.5, z:  21.0, yaw: Math.PI * 0.85, file: 'ally_rapier_fencer.glb',height: 1.66, role: 'ally' },
+      { id: 'klaus', x: -13.2, z:  20.5, yaw: Math.PI * 0.92, file: 'player_swordsman.glb',  height: 1.80, role: 'player' },
+      { id: 'talia', x:  21.5, z: -21.5, yaw: -0.45,          file: 'ally_rapier_fencer.glb',height: 1.60, role: 'ally' },
+      { id: 'soren', ...SOREN,         yaw: Math.PI * 0.4,  file: 'player_swordsman.glb',  height: 1.72, role: 'player' }
     ];
+    const residents = npcConfigs.map(cfg => loadResident(cfg.id).catch(error => {
+      console.warn(`居民模型載入失敗，改用共用模型：${cfg.id}`, error);
+      return loadSmartGlb(cfg.file, { targetHeight: cfg.height, role: cfg.role });
+    }));
     for (let i = 0; i < npcConfigs.length; i++) {
       const cfg = npcConfigs[i];
-      const nRes = await loadSmartGlb(cfg.file, { targetHeight: cfg.height, role: cfg.role });
+      const nRes = await residents[i];
       if (nRes) {
         const holder = new THREE.Group();
         holder.position.set(cfg.x, walkHeight(cfg.x, cfg.z), cfg.z);
         holder.rotation.y = cfg.yaw;
         holder.add(nRes.group);
-        const cursor = makeSaoColorCursor(cfg.cursorCol);
-        cursor.position.y = cfg.height + 0.34;
+        const cursor = makeSaoColorCursor(0x34e0a1);
+        cursor.position.y = cfg.height + 0.36;
         holder.add(cursor);
         scene.add(holder);
-        npcGlbRigs.push({ rig: nRes, phaseOffset: i * 1.9 });
-        npcCursors.push({ cursor, baseY: cfg.height + 0.34, phase: i * 1.3 });
+        npcEntities.push({
+          id: cfg.id, holder, rig: nRes, cursor,
+          baseYaw: cfg.yaw, baseY: cfg.height + 0.36, phaseOffset: i * 1.7
+        });
       }
     }
 
@@ -459,7 +389,7 @@ export async function startDanacWorld(canvas) {
   const dlgBox = document.getElementById('dialogue-box');
   const dlgSpeaker = document.getElementById('dialogue-speaker');
   const dlgText = document.getElementById('dialogue-text');
-  const dlgClose = document.getElementById('dialogue-close');
+  const dlgChoices = document.getElementById('dialogue-choices');
   const zoneEl = document.getElementById('hud-zone');
   const windEl = document.getElementById('hud-wind');
   const bannerEl = document.getElementById('zone-banner');
@@ -475,28 +405,72 @@ export async function startDanacWorld(canvas) {
     bannerTimer = setTimeout(() => bannerEl.classList.remove('show'), 3600);
   }
 
+  const blocked = solidIn(town.boxes, colliders);
+  const folk = createDanacFolk({ scene, camera, height: walkHeight, flags: () => questSys.flags, solid: blocked });
+  for (const [x, z] of [[-19.5, -25.5], [-15.5, 21], [KLAUS_TOWN_POS.x, KLAUS_TOWN_POS.z], [21.5, -21.5]]) folk.avoid(x, z);
+
+  const repairs = createRepairs({
+    scene, mats: pbr, cursor: makeSaoColorCursor, quests: questSys, height: walkHeight,
+    onRepaired: (job, count) => showZoneBanner(`REPAIRED · ${job.name}`, count === 4 ? '十二座風車全部恢復運轉' : `已修好 ${count} / 4 座`)
+  });
+  repairs.panel.box.addEventListener('close', () => { for (const code in keys) keys[code] = false; });
+
   let activeTarget = null;
   let dialogueOpen = false;
+  const GATE = { id: 'gate-northeast', pos: new THREE.Vector3(130.5, 0, -83), radius: 4.5, label: '東北門・前往迷宮塔', dialogue: { speaker: '東北攻略出征門', text: '門外是風蝕幹道，通往風脊迷宮塔。路上沒有安全區，鐵骨狼會順著風聞到你的氣味。', choices: [{ label: '出征', action: () => { location.href = './road.html'; } }, { label: '再準備一下', action: () => {} }] } };
+  const CANYON = { id: 'gate-canyon', pos: new THREE.Vector3(MOUTH.x + 1, walkHeight(MOUTH.x + 1, MOUTH.z), MOUTH.z), radius: 5, label: '谷口・進入剪風峽谷', dialogue: { speaker: '剪風峽谷谷口', text: '岩壁之間灌出一陣一陣的強風。谷裡有黑曜甲蟲和剪風鷹，沒有安全區。', choices: [{ label: '進入峽谷', action: () => { location.href = './canyon.html'; } }, { label: '先留在草坡', action: () => {} }] } };
   function openDialogue(item) {
+    const dlg = [GATE, CANYON].find((g) => g.id === item.id)?.dialogue ?? questSys.getDialogue(item.id) ?? folk.getDialogue(item.id) ?? repairs.getDialogue(item.id);
+    if (!dlg) return;
     dialogueOpen = true;
-    dlgSpeaker.textContent = item.speaker;
-    dlgText.textContent = item.text;
+    dlgSpeaker.textContent = dlg.speaker;
+    dlgText.textContent = dlg.text;
+    dlgChoices.innerHTML = '';
+    for (const ch of (dlg.choices || [{ label: '關閉對話', action: () => {} }])) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `dlg-choice-btn${ch.accent === 'gold' ? ' gold' : ''}`;
+      btn.textContent = ch.label;
+      btn.addEventListener('click', () => {
+        if (ch.action) ch.action();
+        closeDialogue();
+        if (ch.next) openDialogue({ id: ch.next });
+        if (ch.nap) nap.start({ rested: !!questSys.flags.flag_f059_shieldman_rested, then: () => { p.x = BED.x; p.z = BED.z; p.vx = p.vz = 0; openDialogue({ id: ch.nap }); } });
+        if (ch.repair) repairs.start(ch.repair.level, ch.repair);
+      });
+      dlgChoices.appendChild(btn);
+    }
     dlgBox.classList.add('show');
   }
   function closeDialogue() {
     dialogueOpen = false;
     dlgBox.classList.remove('show');
   }
-  dlgClose.addEventListener('click', closeDialogue);
+
+  // A nap under the elm (danac-nap.js). The two adventurers are shared models, fetched when one comes near the tree
+  const veil = document.createElement('div'); veil.style.cssText = 'position:fixed;inset:0;background:#05070b;opacity:0;pointer-events:none;z-index:5'; document.body.append(veil);
+  const passers = []; let passersAsked = false;
+  function wantPassers() {
+    if (passersAsked || Math.hypot(p.x - ELM.x, p.z - ELM.z) > 45) return; passersAsked = true;
+    for (const [i, [file, height]] of [['npc_assault_light_knight.glb', 1.76], ['npc_intel_ranger.glb', 1.72]].entries()) loadModelFromUrl(new URL(`../../shared/models/npcs/${file}`, import.meta.url).href, { targetHeight: height, role: 'npc_male', enableAutoRig: true })
+      .then((rig) => { const holder = new THREE.Group(), cursor = makeSaoColorCursor(0x34e0a1); cursor.position.y = height + 0.36; holder.add(rig.group, cursor); holder.visible = false; scene.add(holder); passers[i] = { rig, holder, phase: i * 2 }; }).catch((error) => console.warn('路過的冒險者未載入', file, error));
+  }
+  const nap = createNap({
+    road: PATHS[0], ready: () => !!passers[0] && !!passers[1], dark: (k) => { veil.style.opacity = THREE.MathUtils.clamp(k, 0, 1); },
+    say(speaker, text) { dialogueOpen = true; dlgSpeaker.textContent = speaker; dlgText.textContent = text; if (!dlgChoices.querySelector('.nap-skip')) { const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'dlg-choice-btn nap-skip'; btn.textContent = '睜開眼睛（跳過）'; btn.addEventListener('click', () => nap.skip()); dlgChoices.replaceChildren(btn); } dlgBox.classList.add('show'); },
+    walker(i, q) { const one = passers[i]; if (!one) return; one.holder.visible = !!q; if (!q) return; one.phase += q.moved / 2.05 * Math.PI * 2; one.holder.position.set(q.x, walkHeight(q.x, q.z), q.z); one.holder.rotation.y = q.yaw; one.rig.updatePose?.({ speed: q.speed ? 0.42 : 0, walkPhase: one.phase, time: performance.now() / 1000 + i * 1.7, combatReady: false, turnBank: 0 }); }
+  });
 
   window.addEventListener('keydown', (e) => {
+    if (repairs.open) return; // the keys belong to the repair panel
     keys[e.code] = true;
     if (e.code === 'Space' && !dialogueOpen && p.grounded) {
       p.vy = 7.4;
       p.grounded = false;
     }
     if (e.code === 'KeyE') {
-      if (dialogueOpen) closeDialogue();
+      if (nap.active) nap.skip();
+      else if (dialogueOpen) closeDialogue();
       else if (activeTarget) openDialogue(activeTarget);
     }
   });
@@ -508,6 +482,7 @@ export async function startDanacWorld(canvas) {
       if (!spot) return;
       document.querySelectorAll('#teleport-btns button').forEach((b) => b.classList.remove('active'));
       btn.classList.add('active');
+      nap.cancel();
       const [sx, , sz] = spot.pos;
       p.x = sx; p.z = sz; p.y = walkHeight(sx, sz);
       p.vx = 0; p.vy = 0; p.vz = 0; p.grounded = true;
@@ -517,9 +492,52 @@ export async function startDanacWorld(canvas) {
     });
   });
 
+  // The tower's shared sky takes over from the gradient once it has loaded
+  let sharedSky = null, mood = 'spring';
+  const dimmed = [];
+  scene.traverse((o) => { if (o.material?.userData?.daylit) dimmed.push([o.material, o.material.color.clone()]); });
+  createDanacSky({ renderer, scene, camera, sun: sunLight, hemi: hemiLight, look: mood, quality: new URLSearchParams(location.search).get('sky') || 'auto' })
+    .then((s) => {
+      s.setLook(mood);
+      sharedSky = s;
+      wantNearWeather();
+      plainSky.visible = false;
+      scene.background = null;
+      ceilGroup.visible = false;
+    })
+    .catch((error) => console.warn('共用天空未載入，沿用本層的簡易天空', error));
+
+  function updateSharedSky(dt) {
+    if (!sharedSky) return;
+    const day = sharedSky.update(dt), u = nature.grassUniforms;
+    u.uFogColor.value.copy(scene.fog.color);
+    u.uFogDensity.value = scene.fog.density;
+    u.uSunDir.value.copy(sharedSky.sky.lighting.keyDir);
+    u.uDay.value = day;
+    town.setDaylight(day);
+    sunLight.target.position.set(Math.round(p.x / 10) * 10, 0, Math.round(p.z / 10) * 10); // shadows go with the player
+    for (const [material, color] of dimmed) material.color.copy(color).multiplyScalar(day);
+  }
+
+  // Rain close to the camera (shared near-weather, S04) follows the shared sky; fetched the first time it rains
+  let nearWeather = null, nearAsked = false;
+  async function wantNearWeather() {
+    if (nearAsked || !sharedSky || SKY_LOOKS[mood].weather?.type !== 'rain') return;
+    nearAsked = true;
+    try {
+      const [{ createNearWeather }, { createSkySource }] = await Promise.all([import('../../shared/near-weather/near-weather.mjs'), import('../../shared/near-weather/sky-source.mjs')]);
+      nearWeather = createNearWeather({ scene, camera, renderer, source: createSkySource(sharedSky.sky), windDeg: 247, windSpeed: MOODS.squall.windBase, quality: 'auto' });
+    } catch (error) { console.warn('近景天氣未載入，只用共用天空的雨', error); }
+  }
+
   function applyMood(key) {
-    const m = MOODS[key];
-    if (!m) return;
+    mood = key;
+    wantNearWeather();
+    if (sharedSky) sharedSky.setLook(key);
+    const m = MOODS[key] || MOODS.spring; // 'live' has no colours of its own
+    currentWindSpeed = m.windBase;
+    nature.grassUniforms.uSssColor.value.setHex(m.sssColor);
+    if (sharedSky) return;
     skyMat.uniforms.topColor.value.setHex(m.skyTop);
     skyMat.uniforms.bottomColor.value.setHex(m.skyHorizon);
     scene.fog.color.setHex(m.fog);
@@ -531,10 +549,8 @@ export async function startDanacWorld(canvas) {
     hemiLight.groundColor.setHex(m.hemiGround);
     hemiLight.intensity = m.hemiIntensity;
     renderer.toneMappingExposure = m.exposure;
-    currentWindSpeed = m.windBase;
     nature.grassUniforms.uFogColor.value.setHex(m.fog);
     nature.grassUniforms.uFogDensity.value = m.fogDensity;
-    nature.grassUniforms.uSssColor.value.setHex(m.sssColor);
     nature.grassUniforms.uSunDir.value.set(...m.sunPos).normalize();
   }
   document.querySelectorAll('#weather-btns button').forEach((btn) => {
@@ -544,6 +560,31 @@ export async function startDanacWorld(canvas) {
       applyMood(btn.dataset.mood);
     });
   });
+
+  // Music: the town within the walls, the plateau where the zone banner says FIELD or OVERLOOK. Starts with the first key or click
+  const music = createMusic(['town', 'plateau']), soundBtn = document.getElementById('btn-sound');
+  const playMusic = (zone) => { const now = ['plateau', 'canyon', 'overlook'].includes(zone) ? 'plateau' : 'town'; if (now !== playing) { playing = now; music.play(now); } };
+  let playing = '', soundOn = true;
+  soundBtn.addEventListener('click', () => { soundOn = !soundOn; music.setMuted(!soundOn); soundBtn.textContent = soundOn ? '音樂：開' : '音樂：關'; soundBtn.setAttribute('aria-pressed', soundOn); });
+
+  // Less flicker: the shared sky follows <body class="still"> (and the system setting) by itself
+  const stillBtn = document.getElementById('btn-still');
+  if (stillBtn) {
+    const KEY = 'sao-f059-still';
+    const show = (on) => {
+      document.body.classList.toggle('still', on);
+      stillBtn.classList.toggle('active', on);
+      stillBtn.setAttribute('aria-pressed', on);
+    };
+    let still = false;
+    try { still = localStorage.getItem(KEY) === '1'; } catch {}
+    show(still);
+    stillBtn.addEventListener('click', () => {
+      still = !still;
+      show(still);
+      try { localStorage.setItem(KEY, still ? '1' : '0'); } catch {}
+    });
+  }
 
   window.addEventListener('resize', () => {
     camera.aspect = window.innerWidth / window.innerHeight;
@@ -556,11 +597,34 @@ export async function startDanacWorld(canvas) {
 
   function detectZoneInfo(x, z) {
     if (z < -92) return { key: 'overlook', label: '北側石砌觀測廊道（鋼鐵可見度 50%）', title: 'OVERLOOK · 北側石砌觀測廊道', sub: '高空冷風迎面而來 — 頭頂即為第 60 層鋼鐵底盤' };
-    if (z > 36)  return { key: 'plateau',  label: '南坡・風之高原（靜憩大榆樹）',     title: 'FIELD · 第 59 層 風之高原',     sub: '安全區解除 — 2024 年 4 月 11 日的微風草坡與白三葉草海' };
-    if (x < -52) return { key: 'canyon',   label: '西郊・蓄風哨站與剪風峽谷',         title: 'FIELD · 剪風峽谷與蓄風哨站',   sub: 'WSW 強陣風警戒 — 索倫的測風鳶在岩脊上空翻飛' };
+    if (x < -52 && z > 44) return { key: 'canyon', label: '大榆樹草坡西緣・蓄風哨站與剪風峽谷', title: 'FIELD · 剪風峽谷與蓄風哨站', sub: 'WSW 強陣風警戒 — 索倫的測風鳶在岩脊上空翻飛' };
+    if (z > 36 || x < -76)  return { key: 'plateau',  label: '南坡・風之高原（靜憩大榆樹）',     title: 'FIELD · 第 59 層 風之高原',     sub: '安全區解除 — 2024 年 4 月 11 日的微風草坡與白三葉草海' };
+    if (x > 118 && z < -70) return { key: 'gate', label: '東北攻略出征門（安全區邊界）', title: 'SAFE AREA · 東北攻略出征門', sub: '門外即為風蝕幹道 — 出門後不再有安全區保護' };
     if (x > 14 && z < -14 && z > -36) return { key: 'forge', label: '磨坊街・塔莉亞鼓風鍛爐', title: 'SAFE AREA · 丹納克磨坊街鼓風爐', sub: '要塞冷鋼鍛造炭火與第 58 層「鏡水」拓片傳聞' };
-    if (z < -16 && z >= -78) return { key: 'mill', label: '鐵軸磨坊街（冷鋼大風車陣）', title: 'SAFE AREA · 鐵軸磨坊街', sub: '八座冷鋼傳動大風車隨 WSW 風速規律轉動' };
+    if (z < -16 && z >= -78) return { key: 'mill', label: '鐵軸磨坊街（冷鋼大風車陣）', title: 'SAFE AREA · 鐵軸磨坊街', sub: '十二座冷鋼傳動大風車隨 WSW 風速規律轉動' };
     return { key: 'town', label: '風車轉移門廣場（安全區）', title: 'SAFE AREA · 第 59 層 丹納克主城', sub: '進入安全圈 — 無法進行戰鬥' };
+  }
+
+  // The camera stops in front of houses and walls (S21, shared/camera)
+  const eye = new THREE.Vector3(), toCamera = new THREE.Vector3();
+  let arm = camDist;
+  function castTown(from, dir, far) {
+    let hit = Infinity;
+    for (const b of town.boxes) {
+      if (Math.hypot(b.x - from.x, b.z - from.z) > far + (b.w + b.d) / 2) continue;
+      const [x, z] = toLocal(b, from.x, from.z), [dx, dz] = toLocal({ x: 0, z: 0, rot: b.rot }, dir.x, dir.z);
+      hit = Math.min(hit, rayBox({ x, y: from.y, z }, { x: dx, y: dir.y, z: dz }, far, { min: [-b.w / 2, 0, -b.d / 2], max: [b.w / 2, b.top, b.d / 2] }));
+    }
+    return hit;
+  }
+  function keepCameraOut() {
+    eye.set(p.x, p.y + 1.6, p.z);
+    toCamera.copy(camera.position).sub(eye);
+    const want = toCamera.length();
+    toCamera.normalize();
+    const clear = clearDistance(eye, toCamera, want, { cast: castTown, minDistance: 0.4 });
+    arm = clear < arm ? clear : arm + (clear - arm) * 0.08; // in at once, out slowly
+    camera.position.copy(eye).addScaledVector(toCamera, Math.min(arm, want));
   }
 
   function animate() {
@@ -571,7 +635,7 @@ export async function startDanacWorld(canvas) {
 
     // 1. Floor 001 AAA Third-Person Locomotion (inertia + auto-steering + Space jump + foot-locked gait!)
     let mx = 0, mz = 0;
-    if (!dialogueOpen) {
+    if (!dialogueOpen && !repairs.open) {
       if (keys.KeyW || keys.ArrowUp)    mz += 1;
       if (keys.KeyS || keys.ArrowDown)  mz -= 1;
       if (keys.KeyA || keys.ArrowLeft)  mx -= 1;
@@ -599,12 +663,16 @@ export async function startDanacWorld(canvas) {
     p.vz += (desiredVz - p.vz) * blend;
 
     const prevX = p.x, prevZ = p.z;
-    p.x = THREE.MathUtils.clamp(p.x + p.vx * dt, -85, 130);
+    p.x = THREE.MathUtils.clamp(p.x + p.vx * dt, -99, 130);
     const nextZ = THREE.MathUtils.clamp(p.z + p.vz * dt, -116.5, 130);
     if (nextZ < -94 && Math.abs(p.x) > 17.2) {
       p.x = Math.sign(p.x) * 17.2;
     }
     p.z = nextZ;
+    if (p.x < -91) { // among the rocks: only the floor of the canyon's mouth
+      const at = locate(Math.min(p.x, MOUTH.x), p.z), w = halfWidth(at.s) - 0.8, z = THREE.MathUtils.clamp(p.z, MOUTH.z - w, MOUTH.z + w);
+      if (prevX < -91) p.z = z; else if (z !== p.z) p.x = -91;
+    }
 
     // Smooth circle-collider pushback (prevents clipping through fountain, windmills, houses & trees!)
     for (const c of colliders) {
@@ -616,6 +684,19 @@ export async function startDanacWorld(canvas) {
         p.z = c.z + (dz / d) * minD;
       }
     }
+
+    // Houses and walls: pushed out through the nearest side
+    for (const b of town.boxes) {
+      const [lx, lz] = toLocal(b, p.x, p.z), ox = b.w / 2 + 0.45 - Math.abs(lx), oz = b.d / 2 + 0.45 - Math.abs(lz);
+      if (ox <= 0 || oz <= 0) continue;
+      const mx = ox < oz ? Math.sign(lx) * ox : 0, mz = ox < oz ? 0 : Math.sign(lz) * oz;
+      const c = Math.cos(b.rot), s = Math.sin(b.rot);
+      p.x += mx * c + mz * s;
+      p.z += -mx * s + mz * c;
+    }
+
+    // Pushed from one wall into the next: the gap is too narrow, so stay outside it
+    if (blocked(p.x, p.z, 0.4) && !blocked(prevX, prevZ, 0.4)) { p.x = prevX; p.z = prevZ; }
 
     const horizSpeed = Math.hypot(p.vx, p.vz);
     if (horizSpeed > 0.18) {
@@ -646,6 +727,9 @@ export async function startDanacWorld(canvas) {
 
     playerRoot.position.set(p.x, p.y, p.z);
     playerRoot.rotation.y = p.yaw;
+    wantPassers(); nap.update(dt);
+    playerRoot.rotation.order = 'YXZ'; playerRoot.rotation.x = nap.asleep ? -Math.PI / 2 : 0;
+    if (nap.asleep) { playerRoot.position.set(BED.x, walkHeight(BED.x, BED.z) + 0.12, BED.z); playerRoot.rotation.y = BED.yaw; }
 
     const targetAnimSpeed = THREE.MathUtils.clamp(horizSpeed / 8.2, 0, 1);
     p.animSpeed += (targetAnimSpeed - p.animSpeed) * Math.min(1, dt * 12);
@@ -659,37 +743,69 @@ export async function startDanacWorld(canvas) {
       });
     }
 
-    // 2. Drive Idle Breathing Animations on all 4 High-Detail PBR NPCs + SAO Color Cursors
-    for (const item of npcGlbRigs) {
-      if (item.rig.updatePose) {
-        item.rig.updatePose({
-          speed: 0, walkPhase: 0, time: t + item.phaseOffset, combatReady: false, turnBank: 0
+    // 2. Drive Living NPCs: Breathing Idle + Smooth Head/Body Turn Toward Nearby Player + Dynamic Quest Markers!
+    const klausTargetPos = getKlausCurrentPos();
+    for (const npc of npcEntities) {
+      if (npc.id === 'klaus') {
+        npc.holder.position.copy(klausTargetPos);
+      }
+      if (npc.rig.updatePose) {
+        npc.rig.updatePose({
+          speed: 0, walkPhase: 0, time: t + npc.phaseOffset, combatReady: false, turnBank: 0
         });
       }
-    }
-    for (const c of npcCursors) {
-      c.cursor.rotation.y = t * 1.5;
-      c.cursor.position.y = c.baseY + Math.sin(t * 2.4 + c.phase) * 0.06;
+      const dist = npc.holder.position.distanceTo(playerRoot.position);
+      if (npc.rig.update) npc.rig.update(dt, dialogueOpen && activeTarget?.id === npc.id, dist);
+      // Smoothly turn toward player when within 8 meters
+      const desiredYaw = dist < 8.0
+        ? Math.atan2(playerRoot.position.x - npc.holder.position.x, playerRoot.position.z - npc.holder.position.z)
+        : npc.baseYaw;
+      let dYaw = desiredYaw - npc.holder.rotation.y;
+      while (dYaw > Math.PI) dYaw -= Math.PI * 2;
+      while (dYaw < -Math.PI) dYaw += Math.PI * 2;
+      npc.holder.rotation.y += dYaw * Math.min(1, dt * 5.0);
+
+      // Dynamic SAO Color Cursor tint: Gold (available), Cyan (turn-in), Emerald (idle)
+      const mState = questSys.getNpcMarkerState(npc.id);
+      const colHex = mState === 'available' ? 0xfbbf24 : (mState === 'turnin' ? 0x38bdf8 : 0x34e0a1);
+      npc.cursor.children[0].material.color.setHex(colHex);
+      npc.cursor.rotation.y = t * (mState === 'idle' ? 1.5 : 3.0);
+      npc.cursor.position.y = npc.baseY + Math.sin(t * 2.6 + npc.phaseOffset) * 0.07;
     }
 
-    // 3. Windmills, Forge Flicker & Highland Nature
+    // 3. Windmills (Windmill #3 index 1 reflects Q1 broken/braked/repaired state!), Forge & Nature
     const windFactor = currentWindSpeed / 6.4;
-    for (const w of windmillRotors) {
-      w.rotor.rotation.z -= dt * 0.55 * windFactor * w.speedMul;
-    }
+    const q1Fixed = !!questSys.flags.flag_f059_windmill_three_repaired;
+    const q1Braked = !!questSys.flags.q1_braked && !q1Fixed;
+    windmillRotors.forEach((w, idx) => {
+      if (idx === 1) {
+        if (q1Braked) return; // Stopped cleanly while braked!
+        const stutter = q1Fixed ? 1.0 : (0.32 + Math.max(0, Math.sin(t * 7.5)) * 0.18);
+        w.rotor.rotation.z -= dt * 0.55 * windFactor * w.speedMul * stutter;
+      } else {
+        w.rotor.rotation.z -= dt * 0.55 * windFactor * w.speedMul * repairs.pace(idx, t);
+      }
+    });
+    town.updateSails();
+    repairs.update(t);
+    const forgeBoost = q1Fixed ? 1.35 : 1.0;
     for (const fl of forgeLights) {
-      fl.intensity = 12.5 + Math.sin(t * 11.0) * 2.2 + Math.cos(t * 17.3) * 1.4;
+      fl.intensity = (12.5 + Math.sin(t * 11.0) * 2.2 + Math.cos(t * 17.3) * 1.4) * forgeBoost;
     }
     town.updateFountain(t);
+    questSys.updateProps(dt, t);
     nature.update(dt, t, currentWindSpeed, windFactor, playerRoot.position);
 
-    // 4. Proximity Interact & Zone Transition Banner
+    folk.update(dt, p, sharedSky ? sharedSky.hours() : 12);
+
+    // 4. Proximity Interact (Dynamic NPCs + 3D Quest Props) & Zone Transition Banner
     activeTarget = null;
-    for (const item of INTERACTABLES) {
-      if (playerRoot.position.distanceTo(item.pos) <= item.radius) {
-        activeTarget = item;
-        break;
-      }
+    let bestD = Infinity;
+    // On the map, not in height (the elm stands on a hill). What the player faces wins over what is a step nearer.
+    for (const item of [...questSys.getActiveInteractables(klausTargetPos), ...folk.interactables, ...repairs.interactables(), GATE, CANYON]) {
+      const dx = item.pos.x - p.x, dz = item.pos.z - p.z, d = Math.hypot(dx, dz);
+      const score = d - 1.2 * (dx * Math.sin(p.yaw) + dz * Math.cos(p.yaw)) / (d || 1);
+      if (d <= item.radius && score < bestD) { bestD = score; activeTarget = item; }
     }
     if (activeTarget && !dialogueOpen) {
       labelEl.textContent = activeTarget.label;
@@ -700,6 +816,7 @@ export async function startDanacWorld(canvas) {
 
     const zInfo = detectZoneInfo(p.x, p.z);
     zoneEl.textContent = `區域：${zInfo.label}`;
+    playMusic(zInfo.key);
     if (zInfo.key !== lastZoneKey) {
       lastZoneKey = zInfo.key;
       showZoneBanner(zInfo.title, zInfo.sub);
@@ -711,8 +828,12 @@ export async function startDanacWorld(canvas) {
     const camY = p.y + 1.75 + Math.sin(camPitch) * camDist;
     const camZ = p.z + Math.cos(camYaw) * Math.cos(camPitch) * camDist;
     camera.position.lerp(new THREE.Vector3(camX, camY, camZ), Math.min(1, dt * 10));
+    keepCameraOut();
     camera.lookAt(p.x, p.y + 1.45, p.z);
+    if (nap.asleep) { const y = walkHeight(ELM.x, ELM.z); camera.position.set(EYE.from[0], y + EYE.from[1], EYE.from[2]); camera.lookAt(EYE.to[0], y + EYE.to[1], EYE.to[2]); }
 
+    updateSharedSky(dt);
+    nearWeather?.update(dt);
     renderer.render(scene, camera);
   }
   animate();

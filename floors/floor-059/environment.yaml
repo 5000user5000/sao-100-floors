@@ -19,7 +19,7 @@ climate:
   wind:
     dominant_direction: "WSW"
     speed_m_s_range: [4.5, 13.5]
-    gust_character: "主城南坡與草原上為清冽穩定的四月春風；越靠近西郊剪風峽谷與北緣鋼廊，陣風驟然收束並伴隨穿透鋼樑的銳利哨音"
+    gust_character: "主城南坡與草原上為清冽穩定的四月春風；越靠近西南郊剪風峽谷與北緣鋼廊，陣風驟然收束並伴隨穿透鋼樑的銳利哨音"
   weather_cycle:
     - state: "crisp_breeze_partly_cloudy"
       probability: 0.50
