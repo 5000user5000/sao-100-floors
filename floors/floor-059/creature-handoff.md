@@ -17,7 +17,7 @@ human_reviewed: false
 
 | 作品 | 性質 | 既有登記 | 本次要處理的事 |
 | --- | --- | --- | --- |
-| 風蝕鐵骨狼 | **沿用改造**共用模型蘆影狼 | 模型 `monster_reedshade_wolf`（L2），本層變體未登記 | 登記為既有模型的本層變體，不另立模型 |
+| 風蝕鐵骨狼 | 本層程式造型 | 未登記 | 新登記 |
 | 灰羽剪風鷹（峽谷） | 本層程式造型 | 未登記，與 `proc_059_hawk` 是不同造型 | 新登記 |
 | 黑曜甲蟲 | 本層程式造型 | 未登記 | 新登記 |
 | 斷風鐵翼・風脊調律者（守層 Boss） | 本層程式造型 | 未登記，規格檢查也沒有列為候選 | 新登記 |
@@ -27,17 +27,15 @@ human_reviewed: false
 
 ## 1. 風蝕鐵骨狼（Gale-Worn Ironwolf）
 
-- **來源**：身體、骨架與動作引用 `docs/shared/models/monsters/monster_reedshade_wolf.glb`（`1673358bdb63`，919,004 位元組），由 @YiShan8787 在 #456（`7af6fae3`）提交，登記備註為「由 Claude Code 以 Blender 腳本製作」。沒有複製或修改原檔。
-- **本層修改**（`wolf-pack.js`，`23b99b08fc8e`，首次提交 `12d30bd7`）：放大 1.22 倍、隱藏蘆葦、改毛色與粗糙度、在骨頭上加冷鋼背甲；吼聲以程式合成。
-- **權利**：共用清單標示 CC BY-SA 4.0。**作者未明示、逐件授權與跨層使用在 ACL 登記中仍為「待核對」。**
-- **交付**：GLB，執行時載入，不需要解碼器。未使用遠距版 `monster_reedshade_wolf_low.glb`。
-- **空間**：高 1.70（含背甲與耳）、長 1.97、寬 0.67。Y 軸向上，朝 +Z，支點在腳底。沒有實體碰撞，撲倒距離 1.5。
-- **表現**：每隻 20,407 面、11 個網格、2 種材質、39 個關節；同場 3 隻。
+- **來源**：`wolf-body.js` 的 `createWolfBody` 與 `wolf-gait.js` 的 `createGait`，以程式產生網格、骨架與動作，沒有外部模型或貼圖。早期版本沿用共用模型蘆影狼（`monster_reedshade_wolf`），已完全移除，新造型沒有取用它的網格、骨架或動畫。
+- **權利**：本層原創，AI 協助製作。造型與輸出網格以 CC BY-SA 4.0 釋出，由層主 @andyy0216 於 2026-12-26 同意；程式碼依專案 LICENSE。
+- **空間**：高 1.51（含耳）、長 2.26（含尾）、寬 0.54。Y 軸向上，朝 +Z，支點在腳底。沒有實體碰撞，撲倒距離 1.5。
+- **表現**：每隻 20,680 面、3 個蒙皮網格、3 種材質、30 個骨頭；同場 3 隻，共用同一份網格。首次建立約 0.25 秒（桌機 CPU，Chromium）。
 
 | 能力 | 檔案、函式或片段 | 觸發與結束 | 測試結果或缺件 |
 | --- | --- | --- | --- |
-| 骨架或部件 | 沿用 39 個關節；背甲固定在 `chest`、`spine`、`hips` | — | 靜止與行走圖已看過；極限姿勢的穿插未測 |
-| 動作 | `idle`、`walk`、`run`、`growl`、`leap`，依速度與狀態混合；`bite`、`hit`、`death` 未使用 | 循環；`leap` 只在撲倒玩家時播放 | 步幅與地面打滑未量測 |
+| 骨架或部件 | 根（`hips`）、軀幹（`spine`、`chest`）、頭（`neck`、`head`、`jaw`、雙耳）、左右前後肢各四至五節、尾四節 | — | 靜止、行走、奔跑、齜牙、撲躍圖已看過 |
+| 動作 | `createGait().step`：待機、走、小跑、奔跑、齜牙壓低、撲躍，依速度連續混合 | 循環；撲躍只在撲倒玩家時播放 | `wolf-gait.test.mjs`：支撐腳不打滑（誤差小於 2%）、腳不入地、姿勢不跳變；沒有受擊與死亡動作（本層沒有戰鬥） |
 | 行為 | `wolf-rules.js` 的 `createPack`：`patrol`、`listen`、`hunt`、`lured` | 靠氣味（順風）、腳步聲、視線察覺；失去目標後回到巡邏；玩家被撲倒會退回避風處 | `wolf-rules.test.mjs`、`road-rules.test.mjs` 通過 |
 
 ## 2. 灰羽剪風鷹（Shear-Wing Hawk）
@@ -87,7 +85,7 @@ human_reviewed: false
 
 | 來源層 | 宣告適用 | 試接紀錄 | 實際採用與證據 |
 | --- | --- | --- | --- |
-| 共用（蘆影狼） | 第 1～75 層 | 第 59 層，Three.js 0.170 | `road.html` 三隻、`spire.html` 迷宮塔巡邏道三隻 |
+| 第 59 層（鐵骨狼） | 未宣告跨層適用 | 只在本層，Three.js 0.170 | `road.html` 三隻、`spire.html` 迷宮塔巡邏道三隻 |
 | 第 59 層（鷹、甲蟲） | 未宣告跨層適用 | 只在本層 | `canyon.html` 各三隻 |
 | 第 59 層（Boss） | 未宣告跨層適用 | 只在本層 | `boss.html` |
 
@@ -95,12 +93,12 @@ human_reviewed: false
 
 ```sh
 cd docs/demos/floor-059
-node --test tests/wolf-rules.test.mjs tests/road-rules.test.mjs tests/canyon-rules.test.mjs tests/gale-fight.test.mjs
+node --test tests/wolf-gait.test.mjs tests/wolf-rules.test.mjs tests/road-rules.test.mjs tests/canyon-rules.test.mjs tests/gale-fight.test.mjs
 ```
 
-- 2026-12-26，Node 24：上列 19 項全數通過。
+- 2026-12-26，Node 24：上列 23 項全數通過。
 - 面數、網格數與尺寸是在 Chromium（SwiftShader 軟體繪圖）載入實際模組量得，尺寸取待機姿勢。
-- `node scripts/acl_scan.mjs --check --review=…`：`wolf-pack.js`、`canyon-beasts.js` 列為「未登記」；`gale-knight.js` 不在工具的候選內。
+- `node scripts/acl_scan.mjs --check --review=…`：`wolf-pack.js`、`wolf-body.js`、`canyon-beasts.js` 列為「未登記」；`gale-knight.js` 與 `wolf-gait.js` 不在工具的候選內。
 - `node scripts/build_acl_registry.mjs --check` 在 `main`（`70411819`）本身就失敗：第 27 層的登記位置 `const bossGeo=new T.DodecahedronGeometry` 已對不上。與本層無關，但修好之前無法重建登記表。
 
 **未測**：真實顯示卡與手機的幀時間、遠景數量、短片、多人同場、其他樓層試接、在同一頁面反覆進出後的資源釋放（目前靠換頁釋放）。
