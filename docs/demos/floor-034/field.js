@@ -7,9 +7,12 @@
 // 追逐中絕不混排；三角形預算不足時整種退程序版（仍一致）；失敗/流暢全程序版並明示。
 // 2026-12-26 維護者回報均衡畫質魔物群追逐約 200 萬 tris/幀：追逐物種原
 // 不受預算截斷，改為優先配額但仍受預算上限（均衡 75 萬/精細 130 萬），
-// 超過整種退程序版。
+// 超過整種退程序版。同日再回報均衡五豬打到剩三隻時成本落入預算、
+// 外觀戰鬥中突然變寫實：升級（程序→GLB）改延遲到該種脫戰滿 2 秒，
+// 戰鬥中擊殺減員不觸發跳變；降級仍即時守預算硬上限。
 import { ZONE_DEFS, bandOf } from "./ecology.js";
 import { groundHeightAt, enhanceGroundMaterial, STREAM_PTS } from "./ground.js";
+import { makePineGeo, makeBroadleafGeo, treeMaterial } from "./trees.js";
 
 const norm = (x, z) => { const l = Math.hypot(x, z); return [x / l, z / l]; };
 export const FIELD_ZONES = {};
@@ -198,21 +201,31 @@ export function buildField(THREE, scene, opts) {
         depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1 }), mud);
     mudIm.renderOrder = 1;
   }
-  { // A 疏林松林（幹＋雙層冠 instanced）＋倒木；E 古森巨木（粗幹＋扁冠＋垂苔＋琥珀樹脂）
+  { // A 疏林松林（針葉型合併幾何 instanced）＋B/C/E 闊葉樹＋倒木；
+    // E 古森巨木（粗幹＋簇狀冠＋垂苔＋琥珀樹脂）。樹型見 trees.js（2026-12-26 精細化）
+    const treeMat = treeMaterial(THREE);
     const pines = scatter(["A", "A", "C"], 175, 196, 336, 0.43);
-    const trunks = [], crowns = [], crowns2 = [];
-    for (const p of pines) {
-      const s = rr(0.95, 1.75);
-      trunks.push({ p: [p.x, 2.2 * s, p.z], s: [s, s, s] });
-      crowns.push({ p: [p.x, 5.6 * s, p.z], r: [0, rnd() * 6.28, 0], s: [s, s, s],
-        c: [0x2e4a34, 0x36543c, 0x2a4430][Math.floor(rnd() * 3)] });
-      crowns2.push({ p: [p.x, 8.1 * s, p.z], r: [0, rnd() * 6.28, 0], s: [s, s, s],
-        c: [0x3a5e3e, 0x2e4a34][Math.floor(rnd() * 2)] });
+    const pineList = pines.map(p => {
+      const s = rr(1.05, 1.95);
       addCollider(p.x, p.z, 0.55 * s);
-    }
-    instanced(new THREE.CylinderGeometry(0.17, 0.3, 4.4, 7), mat(0x5e4630, 1), trunks);
-    instanced(new THREE.ConeGeometry(2.05, 5.8, 8), mat(0xffffff, 1), crowns);
-    instanced(new THREE.ConeGeometry(1.45, 4.4, 8), mat(0xffffff, 1), crowns2);
+      return { p: [p.x, groundHeightAt(p.x, p.z), p.z], r: [0, rnd() * 6.28, 0],
+        s: [s * rr(0.9, 1.15), s, s * rr(0.9, 1.15)],
+        c: [0xffffff, 0xe4eed8, 0xd2e2c2][Math.floor(rnd() * 3)] };
+    });
+    const pineIm = instanced(makePineGeo(THREE), treeMat, pineList);
+    pineIm.castShadow = true;
+    densityMeshes.push({ im: pineIm, full: pineList.length });
+    const broads = scatter(["B", "C", "E", "C"], 96, 196, 336, 0.43);
+    const broadList = broads.map(p => {
+      const s = rr(0.95, 1.7);
+      addCollider(p.x, p.z, 0.6 * s);
+      return { p: [p.x, groundHeightAt(p.x, p.z), p.z], r: [0, rnd() * 6.28, 0],
+        s: [s * rr(0.9, 1.2), s, s * rr(0.9, 1.2)],
+        c: [0xffffff, 0xeef2da, 0xdcebc4][Math.floor(rnd() * 3)] };
+    });
+    const broadIm = instanced(makeBroadleafGeo(THREE), treeMat, broadList);
+    broadIm.castShadow = true;
+    densityMeshes.push({ im: broadIm, full: broadList.length });
     const logs = scatter(["A", "E"], 42, 200, 330, 0.42).map(p => ({
       p: [p.x, 0.34, p.z], r: [0, rnd() * 6.28, Math.PI / 2], s: [1, rr(3.4, 6.4), 1] }));
     instanced(new THREE.CylinderGeometry(0.34, 0.4, 1, 8), mat(0x6b5138, 1), logs);
@@ -222,8 +235,15 @@ export function buildField(THREE, scene, opts) {
       const s = rr(0.85, 1.5);
       gTrunks.push({ p: [p.x, 7.5 * s, p.z], r: [rr(-0.04, 0.04), rnd() * 6.28, rr(-0.04, 0.04)],
         s: [s, s, s], c: [0x4a3a2c, 0x55422f][Math.floor(rnd() * 2)] });
+      // 簇狀冠：主冠＋三側簇（取代單一扁球，冠幅不規則）
       gCrowns.push({ p: [p.x, 16.5 * s, p.z], s: [rr(6.5, 9.5) * s, rr(2.6, 3.8) * s, rr(6.5, 9.5) * s],
         c: [0x24402c, 0x2e5238, 0x1f3826][Math.floor(rnd() * 3)] });
+      for (let i = 0; i < 3; i++) {
+        const a = rnd() * 6.28, d = rr(3.5, 5.5) * s;
+        gCrowns.push({ p: [p.x + Math.cos(a) * d, rr(14.2, 15.8) * s, p.z + Math.sin(a) * d],
+          s: [rr(3.2, 4.6) * s, rr(1.8, 2.6) * s, rr(3.2, 4.6) * s],
+          c: [0x2e5238, 0x38603e, 0x24402c][Math.floor(rnd() * 3)] });
+      }
       for (let i = 0; i < 3; i++) {
         const a = rnd() * 6.28;
         moss.push({ p: [p.x + Math.cos(a) * 4.6 * s, 12.6 * s, p.z + Math.sin(a) * 4.6 * s],
@@ -1245,6 +1265,9 @@ export function buildField(THREE, scene, opts) {
   const glbTemplates = {};
   const glbTris = {};          // 每種 GLB 三角形數（LOD 預算）
   const glbSpeciesOn = {};     // 物種級 LOD 開關（遲滯，避免邊界閃爍混排）
+  const glbSpeciesLastAggro = {}; // 每種最後仇恨時刻（field 時鐘秒）；升級須脫戰滿 2 秒
+  let glbLodClock = 0;         // field 累積時鐘（dt 累加，不受牆鐘/暫停影響）
+  const GLB_UPGRADE_CALM_SEC = 2;
   let glbLodStats = { visible: 0, tris: 0, species: {} };
   let glbLoadState = "pending"; // pending|loading|done|skipped-low
   function targetCount(zoneId) {
@@ -1746,6 +1769,17 @@ export function buildField(THREE, scene, opts) {
     // （2026-12-26 維護者回報均衡追逐約 200 萬 tris/幀後修正，原不受截斷）。
     // GLB 載入失敗/未到/流暢畫質：該種全員程序版（一致）。遲滯：開啟後
     // 最近成員退到 55m 外才關閉，避免邊界反覆切換。
+    // 升級遲滯（2026-12-26 維護者回報均衡五豬打到剩三隻突然變寫實）：
+    // 程序→GLB 升級須該種脫戰滿 2 秒，戰鬥中擊殺減員使成本落入預算
+    // 不觸發跳變（GLB 剛載入/畫質調高同理）；待升級物種先預留配額，
+    // 避免其他物種在戰鬥中搶額升級、脫戰後反而無額可用。降級
+    // （GLB→程序）維持即時以守預算硬上限，但配額先保留已開啟物種，
+    // 只有已開啟總成本本身超預算（新成員進入 60m/畫質調低）才降級，
+    // 且先降非仇恨、較遠者，把戰鬥中跳變壓到預算不得不守的情況。
+    glbLodClock += dt;
+    for (const m of monsters)
+      if (m.aggro && m.state !== "dead" && m.state !== "dying")
+        glbSpeciesLastAggro[m.kind] = glbLodClock;
     lodT -= dt;
     if (lodT <= 0) {
       lodT = 0.25;
@@ -1756,21 +1790,36 @@ export function buildField(THREE, scene, opts) {
           .filter(m => m.kind === kind && m.state !== "dead" && m.state !== "dying")
           .map(m => ({ m, d: Math.hypot(m.pos.x - player.pos.x, m.pos.z - player.pos.z) }));
         const near = members.filter(o => o.d < 60);
+        const calmFor = glbLodClock - (glbSpeciesLastAggro[kind] ?? -Infinity);
         return { kind, members, near,
           nearest: members.length ? Math.min(...members.map(o => o.d)) : 1e9,
           aggro: members.some(o => o.m.aggro),
+          nearAggro: near.some(o => o.m.aggro),
+          wasOn: !!glbSpeciesOn[kind],
+          calmFor,
+          cost: (glbTris[kind] || 0) * near.length,
           hasGlb: !!glbTemplates[kind] && near.every(o => o.m.glb) };
       }).filter(g => g.near.length &&
         (g.aggro || g.nearest < 42 || (glbSpeciesOn[g.kind] && g.nearest < 55)));
-      groups.sort((a, b) => (b.aggro - a.aggro) || (a.nearest - b.nearest));
-      let usedTris = 0;
+      // 配額順序：已開啟保留（防無謂降級跳變）→ 待升級預留 → 可升級。
+      // 待升級＝尚未開啟且（近距仇恨中或脫戰未滿 2 秒）。
+      for (const g of groups) {
+        g.pending = !g.wasOn && (g.nearAggro || g.calmFor < GLB_UPGRADE_CALM_SEC);
+        g.rank = g.wasOn ? 0 : g.pending ? 1 : 2;
+        g.on = false; g.reserved = false;
+      }
+      groups.sort((a, b) => (a.rank - b.rank) || (b.aggro - a.aggro) ||
+        (a.nearest - b.nearest));
+      let usedTris = 0, reservedTris = 0;
       const show = new Set();
       for (const g of groups) {
-        const cost = (glbTris[g.kind] || 0) * g.near.length;
-        const on = g.hasGlb && budget > 0 && usedTris + cost <= budget;
-        glbSpeciesOn[g.kind] = on;
-        if (on) { usedTris += cost; for (const o of g.near) show.add(o.m); }
+        if (!g.hasGlb || budget <= 0) continue;
+        if (usedTris + reservedTris + g.cost > budget) continue; // 降級/維持程序版，即時守上限
+        if (g.pending) { g.reserved = true; reservedTris += g.cost; continue; }
+        g.on = true; usedTris += g.cost;
+        for (const o of g.near) show.add(o.m);
       }
+      for (const g of groups) glbSpeciesOn[g.kind] = g.on;
       for (const kind of Object.keys(SPECIES))
         if (!groups.some(g => g.kind === kind)) glbSpeciesOn[kind] = false;
       for (const m of monsters) {
@@ -1781,12 +1830,21 @@ export function buildField(THREE, scene, opts) {
           for (const p of m.mesh.procParts) p.visible = !use;
         }
       }
-      glbLodStats = { visible: show.size, tris: usedTris, budget,
-        species: Object.fromEntries(Object.keys(SPECIES).map(k =>
-          [k, { on: !!glbSpeciesOn[k],
+      glbLodStats = { visible: show.size, tris: usedTris, reservedTris, budget,
+        upgradeCalmSec: GLB_UPGRADE_CALM_SEC,
+        species: Object.fromEntries(Object.keys(SPECIES).map(k => {
+          const g = groups.find(o => o.kind === k);
+          return [k, { on: !!glbSpeciesOn[k],
+                pendingUpgrade: !!(g && g.pending && g.hasGlb && budget > 0),
+                reserved: !!(g && g.reserved),
+                near: g ? g.near.length : 0,
+                nearAggro: !!(g && g.nearAggro),
+                calmFor: g && isFinite(g.calmFor) ? +g.calmFor.toFixed(2) : null,
+                cost: g ? g.cost : 0,
                 glb: monsters.filter(m => m.kind === k && m.glbVisible).length,
                 alive: monsters.filter(m => m.kind === k &&
-                  m.state !== "dead" && m.state !== "dying").length }])) };
+                  m.state !== "dead" && m.state !== "dying").length }];
+        })) };
     }
     // 銀背水鹿：飲水低頭、玩家靠近沿溪退開
     for (const d of deer) {

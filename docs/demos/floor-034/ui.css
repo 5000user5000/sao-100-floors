@@ -649,3 +649,17 @@ body.overlay-open #weapon-btn,body.overlay-open #jump-btn{
   #hud-topleft,#hud-topright,#objective,#toolbar,#controls-help,#status-line,
   #joystick,#interact-btn,#attack-btn,#weapon-btn,#jump-btn{transition:none}
 }
+
+/* 背包格位（2026-12-26 新增）：格狀排列，手機寬度自動換行不溢出 */
+.bag-filters{display:flex;flex-wrap:wrap;gap:7px;margin:8px 0}
+.bag-filters .equip-btn.active{background:#ffd98a}
+.bag-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px;margin:8px 0}
+.bag-cell{display:flex;flex-direction:column;gap:2px;min-height:76px;padding:9px 10px;
+  border:1px solid rgba(120,90,40,.35);border-radius:10px;background:rgba(255,251,240,.75);
+  font-size:13px;overflow-wrap:anywhere}
+.bag-cell.empty{background:rgba(120,110,90,.10);border-style:dashed}
+.bag-cell .bag-n{font-family:var(--mono);font-weight:700}
+.bag-cell .bag-cat{font-size:11.5px;color:var(--mute)}
+.bag-acts{display:flex;flex-wrap:wrap;gap:5px;margin-top:auto}
+.bag-acts .equip-btn{min-height:36px;padding:4px 9px;font-size:12.5px}
+#bag-claim{margin:8px 0;min-height:44px}

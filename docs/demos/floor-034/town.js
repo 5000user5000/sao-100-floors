@@ -8,6 +8,7 @@
 // 非代理房子 17 棟共用 9 個 instanced draw；零二進位資產，貼圖全為 CanvasTexture 程序生成。
 import { ZONE_DEFS, bandOf, bossRoute } from "./ecology.js";
 import { groundHeightAt, enhanceGroundMaterial } from "./ground.js";
+import { makePineGeo, makeBroadleafGeo, treeMaterial, TREE_CROWN_R } from "./trees.js";
 
 export const SCALE = 0.38;
 const P = (x, y) => ({ x: x * SCALE, z: -y * SCALE });
@@ -1533,7 +1534,7 @@ export function buildTown(THREE, scene, onNotice) {
     [-27, 8, 1.25, 0x3f6e5a, 1],
     [-14, 27, 0.15, 0xc47b2b, 2],
     [18, 24, -0.5, 0x5e4a6e, 3],
-    [58, 44, -0.9, 0xa84a3a, 1],      // 商業街口
+    [56, 45.5, -0.9, 0xa84a3a, 1],    // 商業街口（2026-12-26 外移：原 (58,44) 與工坊屋牆間距僅 0.2m、與偏移的工坊 GLB 重疊）
     [76, 58, -2.2, 0x3f6e5a, 2],
     [-44, 52, 0.9, 0xc47b2b, 3],      // 酒吧民宿區
     [8, -58, 0.1, 0x5e4a6e, 0]        // 北大街
@@ -1670,9 +1671,26 @@ export function buildTown(THREE, scene, onNotice) {
           { geo: new THREE.ConeGeometry(0.3, 0.62, 9), p: [0, s.h + roofH + 0.24, 0], c: roofC },
           { geo: new THREE.SphereGeometry(0.15, 9, 7), p: [0, s.h + roofH + 0.62, 0], c: 0xc9a45c });
       }
-      // 石基壓頂（牆腳一圈凸緣，接觸陰影落在壓頂下）
-      roofTrimLocal.push({ geo: new THREE.BoxGeometry(s.w + 0.72, 0.16, s.d + 0.72),
-        p: [0, 0.84, 0], c: 0x84898e });
+      // 石基＋壓頂（2026-12-26 層主截圖：下圍牆擋住所有建築的門下半截）。
+      // 原石基為實心盒（前緣 d/2+0.25 凸出門面 d/2+0.14、高 0.8）＋壓頂實心板
+      // （前緣 d/2+0.36、y0.76–0.92），正面整段橫擋門。改周邊牆裙＋壓頂分段，
+      // 正面中央開 DOOR_GAP 缺口（門寬 1.25＋門框外緣 1.62 < 缺口 1.9），
+      // 門口石階銜接；doorClearanceAudit() 稽核門面淨空應為 0 交集。
+      const DOOR_GAP = 1.9, segW = (s.w + 0.5 - DOOR_GAP) / 2, segX = DOOR_GAP / 2 + segW / 2;
+      const baseLocal = [ // 牆裙：正面兩段（門口缺口）＋背面＋兩側
+        { geo: new THREE.BoxGeometry(segW, 0.8, 0.5), p: [-segX, 0.4, s.d / 2] },
+        { geo: new THREE.BoxGeometry(segW, 0.8, 0.5), p: [segX, 0.4, s.d / 2] },
+        { geo: new THREE.BoxGeometry(s.w + 0.5, 0.8, 0.5), p: [0, 0.4, -s.d / 2] },
+        { geo: new THREE.BoxGeometry(0.5, 0.8, s.d - 0.5), p: [-s.w / 2, 0.4, 0] },
+        { geo: new THREE.BoxGeometry(0.5, 0.8, s.d - 0.5), p: [s.w / 2, 0.4, 0] }
+      ];
+      const capSegW = (s.w + 0.72 - DOOR_GAP) / 2, capSegX = DOOR_GAP / 2 + capSegW / 2;
+      roofTrimLocal.push( // 壓頂分段（正面同開門口缺口）
+        { geo: new THREE.BoxGeometry(capSegW, 0.16, 0.72), p: [-capSegX, 0.84, s.d / 2], c: 0x84898e },
+        { geo: new THREE.BoxGeometry(capSegW, 0.16, 0.72), p: [capSegX, 0.84, s.d / 2], c: 0x84898e },
+        { geo: new THREE.BoxGeometry(s.w + 0.72, 0.16, 0.72), p: [0, 0.84, -s.d / 2], c: 0x84898e },
+        { geo: new THREE.BoxGeometry(0.72, 0.16, s.d - 0.72), p: [-s.w / 2, 0.84, 0], c: 0x84898e },
+        { geo: new THREE.BoxGeometry(0.72, 0.16, s.d - 0.72), p: [s.w / 2, 0.84, 0], c: 0x84898e });
       if (s.proxy) { // 代理建築：獨立群組，GLB 載入後整組隱藏
         const g = new THREE.Group();
         g.position.set(s.x, 0, s.z); g.rotation.y = s.ry;
@@ -1680,8 +1698,8 @@ export function buildTown(THREE, scene, onNotice) {
         const walls = new THREE.Mesh(houseBox, wm);
         walls.scale.set(s.w, s.h, s.d);
         walls.castShadow = walls.receiveShadow = true;
-        const base = new THREE.Mesh(new THREE.BoxGeometry(s.w + 0.5, 0.8, s.d + 0.5), stoneBaseMat);
-        base.position.y = 0.4; base.receiveShadow = true;
+        const base = new THREE.Mesh(mergeGeo(baseLocal), stoneBaseMat); // 牆裙正面開門口缺口
+        base.receiveShadow = true;
         const rm = (shingle ? roofShingleMat : roofMat).clone(); rm.color.set(roofC);
         const roof = new THREE.Mesh(s.roofStyle === "gable" ? gableGeo() : pyramidGeo(), rm);
         roof.scale.set(s.w + 1.1, roofH, s.d + 1.1);
@@ -1743,7 +1761,7 @@ export function buildTown(THREE, scene, onNotice) {
       // 非代理：收集 instanced transform（牆/屋頂/門各分兩型）
       (variantB ? wallsBL : wallsAL).push(
         { p: [s.x, 0, s.z], r: [0, s.ry, 0], s: [s.w, s.h, s.d], c: wallC });
-      baseL.push({ p: [s.x, 0, s.z], r: [0, s.ry, 0], s: [s.w + 0.5, 0.8, s.d + 0.5] });
+      baseL.push(...placeParts(baseLocal, s.x, s.z, s.ry)); // 牆裙分段（門口缺口）合併 1 draw
       (s.roofStyle === "gable" ? (shingle ? gableShingleL : gableTileL)
         : (shingle ? pyrShingleL : pyrTileL)).push(
         { p: [s.x, s.h - 0.05, s.z], r: [0, s.ry, 0], s: [s.w + 1.1, roofH, s.d + 1.1], c: roofC });
@@ -1812,7 +1830,7 @@ export function buildTown(THREE, scene, onNotice) {
     }
     instanced(houseBox, wallMatA, wallsAL);
     instanced(houseBox, wallMatB, wallsBL);
-    instanced(unitBox, stoneBaseMat, baseL, false);
+    mergedMesh(baseL, stoneBaseMat, false, true); // 石基牆裙（正面門口缺口）
     instanced(gableGeo(), roofMat, gableTileL);
     instanced(gableGeo(), roofShingleMat, gableShingleL);
     instanced(pyramidGeo(), roofMat, pyrTileL);
@@ -2448,37 +2466,72 @@ export function buildTown(THREE, scene, onNotice) {
   }
   proxies.gate = null; // 城門 GLB 若載入成功，置於北門外側作獸道門樓
 
-  /* ---------- 植被與岩石（InstancedMesh） ---------- */
+  /* ---------- 植被與岩石（InstancedMesh） ----------
+     樹木精細化（2026-12-26）：針葉松/闊葉兩型共用合併幾何（trees.js），
+     取代單圓錐樹冠；鎮內樹位置以樹冠半徑對建築 OBB/攤位/環街淨空，
+     treeBuildingAudit() 稽核交集應為 0（原固定座標未避建築，樹冠插入牆面）。 */
+  const pineGeo = makePineGeo(THREE), broadGeo = makeBroadleafGeo(THREE);
+  const treeMat = treeMaterial(THREE);
   const treeCount = 340;
-  const trunkI = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.16, 0.26, 2.6, 7), mat(0x5e4630, 1), treeCount);
-  const crownI = new THREE.InstancedMesh(new THREE.ConeGeometry(1.9, 5.6, 8), mat(PAL.pineDark, 1), treeCount);
-  const crown2I = new THREE.InstancedMesh(new THREE.ConeGeometry(1.35, 4.2, 8), mat(0x3a5e3e, 1), treeCount);
-  let placed = 0, guard = 0;
-  while (placed < treeCount && guard++ < 6000) {
+  const pineI = new THREE.InstancedMesh(pineGeo, treeMat, treeCount);
+  const broadI = new THREE.InstancedMesh(broadGeo, treeMat, treeCount);
+  let pinePlaced = 0, broadPlaced = 0, guard = 0;
+  const treeTint = new THREE.Color();
+  while (pinePlaced + broadPlaced < treeCount && guard++ < 6000) {
     const a = Math.random() * Math.PI * 2;
     const r = 186 + Math.pow(Math.random(), 0.7) * 330;
     const x = Math.cos(a) * r, z = Math.sin(a) * r;
     if (gateCorridorHit(x, z, 9)) continue; // 三城門走廊淨空（樹）
-    const s = 0.8 + Math.random() * 1.15;
+    const s = 0.85 + Math.random() * 1.1;
     dummy.rotation.set(0, Math.random() * 6.28, 0);
-    dummy.position.set(x, 1.3 * s, z); dummy.scale.setScalar(s); dummy.updateMatrix();
-    trunkI.setMatrixAt(placed, dummy.matrix);
-    dummy.position.y = (2.6 + 2.6) * s; dummy.updateMatrix();
-    crownI.setMatrixAt(placed, dummy.matrix);
-    dummy.position.y = (2.6 + 4.6) * s; dummy.updateMatrix();
-    crown2I.setMatrixAt(placed, dummy.matrix);
-    placed++;
+    dummy.position.set(x, 0, z);
+    dummy.scale.set(s * (0.9 + Math.random() * 0.25), s, s * (0.9 + Math.random() * 0.25));
+    dummy.updateMatrix();
+    treeTint.setHSL(0.32 + Math.random() * 0.04, 0.32, 0.5 + Math.random() * 0.16);
+    if (Math.random() < 0.58) { pineI.setMatrixAt(pinePlaced, dummy.matrix); pineI.setColorAt(pinePlaced++, treeTint); }
+    else { broadI.setMatrixAt(broadPlaced, dummy.matrix); broadI.setColorAt(broadPlaced++, treeTint); }
   }
-  trunkI.count = crownI.count = crown2I.count = placed;
-  crownI.castShadow = crown2I.castShadow = true;
-  trunkI.frustumCulled = crownI.frustumCulled = crown2I.frustumCulled = false;
-  group.add(trunkI, crownI, crown2I);
-  // 鎮內零星樹（instanced 樹幹＋雙層樹冠）
-  const townTreePos = [[-38, -18], [28, 44], [-64, 40], [72, -38], [-24, -44], [52, 8], [-96, -8], [88, 58]];
-  const townTrunkI = instanced(new THREE.CylinderGeometry(0.2, 0.32, 3, 8), mat(0x5e4630, 1),
-    townTreePos.map(([tx, tz]) => ({ p: [tx, 1.5, tz] })));
-  const townCrownI = instanced(new THREE.ConeGeometry(2.3, 6.4, 9), mat(PAL.pineDark, 1),
-    townTreePos.map(([tx, tz], i) => ({ p: [tx, 6, tz], s: [1, 0.92 + (i % 3) * 0.14, 1] })));
+  pineI.count = pinePlaced; broadI.count = broadPlaced;
+  pineI.castShadow = broadI.castShadow = true;
+  pineI.frustumCulled = broadI.frustumCulled = false;
+  group.add(pineI, broadI);
+  const perimeterTrees = { pineI, broadI, pineFull: pinePlaced, broadFull: broadPlaced };
+  // 鎮內樹：針葉/闊葉交錯，種子搜尋淨空位置（原固定座標未避建築，
+  // 樹冠插入牆面屋簷——層主截圖）。候選落在排屋間隙帶，樹冠 OBB 對
+  // 建築/攤位間距 ≥0.6、避環街與放射動線才接受；treeBuildingAudit 驗證。
+  const townTrees = [];
+  {
+    let tSeed = 34026;
+    const trnd = () => (tSeed = (tSeed * 1103515245 + 12345) % 2147483648) / 2147483648;
+    const bands = [37.5, 64, 94, 124, 149];
+    let guard2 = 0;
+    while (townTrees.length < 14 && guard2++ < 4000) {
+      const type = townTrees.length % 2 ? "pine" : "broad";
+      const s = 0.92 + trnd() * 0.28;
+      const a = trnd() * Math.PI * 2;
+      const r = bands[Math.floor(trnd() * bands.length)] + (trnd() - 0.5) * 2.4;
+      const x = Math.cos(a) * r, z = Math.sin(a) * r;
+      const crownR = TREE_CROWN_R[type] * s;
+      const crown = { x, z, w: crownR * 2, d: crownR * 2, ry: 0 };
+      if (houseSpecs.some(h => obbGap(crown, h) < 0.6)) continue;
+      if (STALL_OBBS.some(st => obbGap(crown, st) < 0.6)) continue;
+      if (RING_STREETS.some(rr => Math.abs(r - rr) < 3.6 + crownR + 0.4)) continue;
+      if (corridors.some(([p1, p2]) => segDist(x, z, p1, p2) < crownR + 2.2)) continue;
+      if (townTrees.some(([tx, tz]) => Math.hypot(tx - x, tz - z) < 16)) continue;
+      townTrees.push([+x.toFixed(1), +z.toFixed(1), type, +s.toFixed(2)]);
+    }
+  }
+  const townTreePos = townTrees.map(([tx, tz]) => [tx, tz]);
+  const townTreeIms = [];
+  for (const type of ["pine", "broad"]) {
+    const list = townTrees.filter(t => t[2] === type).map(([tx, tz, , s], i) => ({
+      p: [tx, 0, tz], r: [0, i * 1.7 + (type === "pine" ? 0.4 : 1.1), 0],
+      s: [s, s * (0.94 + (i % 3) * 0.09), s],
+      c: [0xffffff, 0xe8f0dc, 0xd8e8c8][i % 3] }));
+    const im = instanced(type === "pine" ? pineGeo : broadGeo, treeMat, list);
+    im.castShadow = true;
+    townTreeIms.push(im);
+  }
   for (const [tx, tz] of townTreePos) colliders.push({ x: tx, z: tz, r: 0.55 });
   const rockI = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), mat(0x7d7f7c, 1), 130);
   for (let i = 0; i < 130; i++) {
@@ -3894,7 +3947,11 @@ export function buildTown(THREE, scene, onNotice) {
       ["inn", "env_tudor_tavern_blue.glb", LANDMARKS.inn, 10.5, faceCenter(LANDMARKS.inn.x, LANDMARKS.inn.z)],
       ["auction", "env_tudor_shop_red.glb", LANDMARKS.auction, 9.5, faceCenter(LANDMARKS.auction.x, LANDMARKS.auction.z)],
       ["cart", "env_market_cart.glb", LANDMARKS.market, 3.4, 0.7],
-      ["workshop", "env_blacksmith_stall.glb", { x: LANDMARKS.workshop.x - 8, z: LANDMARKS.workshop.z + 4 }, 4.2, faceCenter(LANDMARKS.workshop.x, LANDMARKS.workshop.z)],
+      // 工坊 GLB 必須與地標中心重合（2026-12-26 層主實玩回報）：原偏移 (-8,+4)
+      // 使可見工坊距地標/碰撞/鍛造判定點 8.9m，正壓商業街攤位 (58,44)（中心距
+      // 僅 1.6m）且正面中/右超出鍛造 range 9 無法訂做。置於中心、放大至工坊
+      // 棚架尺度，視覺/碰撞/互動/地圖四者一致；stallBuildingAudit 涵蓋此代理。
+      ["workshop", "env_blacksmith_stall.glb", LANDMARKS.workshop, 6.0, faceCenter(LANDMARKS.workshop.x, LANDMARKS.workshop.z)],
       ["gate", "env_south_gatehouse.glb", { x: 17, z: -190 }, 13, -0.35] // 側置北門外，不擋城門走廊軸線
     ];
     for (const [key, file, pos, targetHeight, ry] of jobs) {
@@ -3987,15 +4044,28 @@ export function buildTown(THREE, scene, onNotice) {
     },
     // 攤位—建築交集稽核（2026-12-26）：全部攤位 OBB 對全鎮建築 OBB，
     // 交集（間距 0）與攤販站位落在建築內都應為 0；回報最小間距。
+    // 同日擴大：GLB 代理（旅店/競標所/工坊，宣告足跡＝代理屋規格；推車代理
+    // 即市場攤本身不計）與地標附屬設施（工坊曬皮架×2、紀錄所收容棚）一併
+    // 對攤位稽核——工坊 GLB 原偏移壓攤位正是舊稽核只查程序建築而漏抓。
     stallBuildingAudit() {
       const hits = [];
       let minGap = Infinity;
+      const glbProxies = [
+        { name: "旅店GLB", x: LANDMARKS.inn.x, z: LANDMARKS.inn.z, w: 13, d: 10, ry: faceCenter(LANDMARKS.inn.x, LANDMARKS.inn.z) },
+        { name: "競標所GLB", x: LANDMARKS.auction.x, z: LANDMARKS.auction.z, w: 12, d: 9, ry: faceCenter(LANDMARKS.auction.x, LANDMARKS.auction.z) },
+        { name: "工坊GLB", x: LANDMARKS.workshop.x, z: LANDMARKS.workshop.z, w: 11, d: 9, ry: faceCenter(LANDMARKS.workshop.x, LANDMARKS.workshop.z) }
+      ];
+      const fixtures = [
+        { name: "曬皮架1", x: LANDMARKS.workshop.x + 13, z: LANDMARKS.workshop.z + 9, w: 5.2, d: 0.8, ry: faceCenter(LANDMARKS.workshop.x, LANDMARKS.workshop.z) },
+        { name: "曬皮架2", x: LANDMARKS.workshop.x + 17, z: LANDMARKS.workshop.z + 2, w: 5.2, d: 0.8, ry: faceCenter(LANDMARKS.workshop.x, LANDMARKS.workshop.z) },
+        { name: "收容棚", x: LANDMARKS.record.x - 9, z: LANDMARKS.record.z + 5, w: 7, d: 5, ry: faceCenter(LANDMARKS.record.x, LANDMARKS.record.z) }
+      ];
       STALL_OBBS.forEach((s2, i) => {
-        for (const h of houseSpecs) {
+        for (const h of [...houseSpecs, ...glbProxies, ...fixtures]) {
           const g = obbGap(s2, h);
           if (g < minGap) minGap = g;
           if (g === 0) hits.push({ stall: i, x: s2.x, z: s2.z,
-            building: { x: +h.x.toFixed(1), z: +h.z.toFixed(1), sign: h.sign } });
+            building: { x: +h.x.toFixed(1), z: +h.z.toFixed(1), sign: h.sign || h.name } });
         }
       });
       vendorSpots.forEach((v, i) => {
@@ -4010,6 +4080,44 @@ export function buildTown(THREE, scene, onNotice) {
       });
       return { stalls: STALL_OBBS.length, hits, minGap: +minGap.toFixed(2) };
     },
+    // 門面淨空稽核（2026-12-26）：全鎮建築門（寬 1.25＋門框外緣 1.62）對
+    // 石基牆裙/壓頂正面分段的橫向交集應為 0（正面缺口 1.9 對齊門中心）。
+    doorClearanceAudit() {
+      const DOOR_GAP = 1.9, doorHalf = 0.81; // 門框柱外緣
+      const hits = [];
+      for (const s of houseSpecs) {
+        for (const [kind, totalW] of [["skirt", s.w + 0.5], ["cap", s.w + 0.72]]) {
+          const segW = (totalW - DOOR_GAP) / 2, segX = DOOR_GAP / 2 + segW / 2;
+          for (const cx of [-segX, segX]) {
+            const overlap = Math.min(doorHalf, cx + segW / 2) - Math.max(-doorHalf, cx - segW / 2);
+            if (overlap > 0) hits.push({ sign: s.sign, kind: s.kind, part: kind,
+              x: +s.x.toFixed(1), z: +s.z.toFixed(1), overlap: +overlap.toFixed(2) });
+          }
+        }
+      }
+      return { houses: houseSpecs.length, doorGap: DOOR_GAP, hits };
+    },
+    // 樹—建築交集稽核（2026-12-26）：鎮內樹以樹冠半徑（非只樹幹點）對
+    // 全鎮建築 OBB/攤位 OBB/環街，間距應 >0；外圍/獵區樹在城牆外無建築。
+    treeBuildingAudit() {
+      const hits = [];
+      let minGap = Infinity;
+      for (const [tx, tz, type, s] of townTrees) {
+        const crown = { x: tx, z: tz, w: TREE_CROWN_R[type] * s * 2, d: TREE_CROWN_R[type] * s * 2, ry: 0 };
+        for (const h of houseSpecs) {
+          const g = obbGap(crown, h);
+          if (g < minGap) minGap = g;
+          if (g === 0) hits.push({ tree: [tx, tz, type], building: { x: +h.x.toFixed(1), z: +h.z.toFixed(1), sign: h.sign } });
+        }
+        for (const st of STALL_OBBS)
+          if (obbGap(crown, st) === 0) hits.push({ tree: [tx, tz, type], stall: [st.x, st.z] });
+        const r = Math.hypot(tx, tz);
+        for (const rr of RING_STREETS)
+          if (Math.abs(r - rr) < 3.6 + TREE_CROWN_R[type] * s)
+            hits.push({ tree: [tx, tz, type], ringStreet: rr });
+      }
+      return { townTrees: townTrees.length, trees: townTrees, hits, minGap: +minGap.toFixed(2) };
+    },
     crowdAgents, stallSpots, vendorSpots, crowdAudit, crowdStats, updateCrowd,
     setCityQuality(level) {
       crowdVisible = level === "low" ? 24 : level === "medium" ? 56 : CROWD_MAX;
@@ -4018,6 +4126,10 @@ export function buildTown(THREE, scene, onNotice) {
         level === "low" ? Math.floor(floorGrassFull * 0.45) : floorGrassFull;
       for (const m of floorScatter) m.visible = level !== "low";
       if (chimneySmoke) chimneySmoke.visible = level !== "low";
+      // 外圍樹畫質減量（均衡 85%、流暢 55%）
+      const treeK = level === "low" ? 0.55 : level === "medium" ? 0.85 : 1;
+      perimeterTrees.pineI.count = Math.floor(perimeterTrees.pineFull * treeK);
+      perimeterTrees.broadI.count = Math.floor(perimeterTrees.broadFull * treeK);
       updateCrowd(0);
     },
     floorStats, buildingStats,
@@ -4030,8 +4142,8 @@ export function buildTown(THREE, scene, onNotice) {
       }
     },
     setVegetationVisible(v) {
-      crownI.visible = crown2I.visible = trunkI.visible = v;
-      townCrownI.visible = townTrunkI.visible = v;
+      perimeterTrees.pineI.visible = perimeterTrees.broadI.visible = v;
+      for (const im of townTreeIms) im.visible = v;
     },
     update(dt, playerPos) {
       t += dt;
