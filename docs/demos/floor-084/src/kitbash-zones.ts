@@ -87,22 +87,42 @@ export function createWorld(scene: THREE.Scene, materials: Materials) {
     }
   }
 
+  // Three facades and three roofs, picked from their own seed so the rest of the
+  // layout keeps its random sequence. Windows vary in size and only some are lit.
+  const facadeRandom = seedRandom(8484);
+  const WALLS = [0x304057, 0x3b3f4f, 0x2c3a48];
   function tower(zone: number, x: number, z: number, w: number, h: number, y: number) {
     const arr = metal[zone];
     const fine = details[zone];
-    arr.push([x, y + h * .5, z, w, h, w, 0x304057, 0]);
+    const facade = Math.floor(facadeRandom() * 3);
+    const roof = Math.floor(facadeRandom() * 3);
+    arr.push([x, y + h * .5, z, w, h, w, WALLS[facade], 0]);
     arr.push([x, y + h + .25, z, w + .70, .54, w + .65, colors.dark, 0]);
-    arr.push([x, y + h + .72, z, w * .8, .52, w * .8, colors.steel, Math.PI / 4]);
-    arr.push([x, y + h + 1.45, z, w * .43, 1.07, w * .43, colors.dark, 0]);
-    arr.push([x, y + h + 2.72, z, .22, 2.0, .22, colors.steel, 0]);
+    if (roof === 0) {
+      arr.push([x, y + h + .72, z, w * .8, .52, w * .8, colors.steel, Math.PI / 4]);
+      arr.push([x, y + h + 1.45, z, w * .43, 1.07, w * .43, colors.dark, 0]);
+      arr.push([x, y + h + 2.72, z, .22, 2.0, .22, colors.steel, 0]);
+    } else if (roof === 1) {
+      // pitched workshop roof with a ridge vent
+      for (const side of [-1, 1]) arr.push([x + side * w * .22, y + h + .82, z, w * .6, .16, w + .5, colors.bronze, 0, -side * .45]);
+      arr.push([x, y + h + 1.18, z, .3, .3, w + .55, colors.dark, 0]);
+    } else {
+      // clock-tower cap: stepped drum with a lamp
+      arr.push([x, y + h + .9, z, w * .62, 1.1, w * .62, colors.dark, 0]);
+      arr.push([x, y + h + 1.75, z, w * .36, .6, w * .36, colors.bronze, Math.PI / 4]);
+      fine.push([x, y + h + .95, z + w * .315, w * .3, w * .3, .06, 0xe8c17a, 0]);
+    }
+    const tall = facade === 1 ? 1.25 : facade === 2 ? .62 : .9;
+    const wide = facade === 1 ? .12 : facade === 2 ? .24 : .17;
     for (const d of [-1, 1]) {
       for (const e of [-1, 1]) {
         arr.push([x + d * w * .48, y + h * .50, z + e * w * .48, .33, h, .33, colors.steel, 0]);
       }
       for (let i = .9; i < h - .5; i += 1.9) {
         for (const e of [-1, 1]) {
-          fine.push([x + d * w * .505, y + i, z + e * w * .19, .07, .90, w * .17, 0xaa7744, 0]);
-          fine.push([x + e * w * .19, y + i, z + d * w * .505, w * .17, .90, .07, 0xaa7744, 0]);
+          const lit = () => facadeRandom() < .42 ? 0xf2b968 : 0x1f2834;
+          fine.push([x + d * w * .505, y + i, z + e * w * .19, .07, tall, w * wide, lit(), 0]);
+          fine.push([x + e * w * .19, y + i, z + d * w * .505, w * wide, tall, .07, lit(), 0]);
         }
       }
     }
@@ -422,9 +442,28 @@ function heroSteel(mat: Materials) {
   return steel;
 }
 
+// Townsfolk each get their own work cloth so they read apart at a distance:
+// the forge lead in leather brown, the night astronomer in navy, the cage worker
+// in an olive work suit.
+const clothCache = new WeakMap<Materials, Map<number, THREE.Material>>();
+function workCloth(mat: Materials, hex: number) {
+  let byColour = clothCache.get(mat);
+  if (!byColour) { byColour = new Map(); clothCache.set(mat, byColour); }
+  let cloth = byColour.get(hex);
+  if (!cloth) {
+    cloth = new THREE.MeshStandardNodeMaterial({ color: hex, roughness: .82, metalness: .05 });
+    byColour.set(hex, cloth);
+  }
+  return cloth;
+}
+const TOWNSFOLK_CLOTH: Partial<Record<RigKind, number>> = { smith: 0x6a4630, astronomer: 0x2c3f7c, worker: 0x56663e };
+
 function lookFor(kind: RigKind, mat: Materials): Look {
   if (kind === 'guard' || kind === 'beast' || kind === 'boss') return { plate: mat.copper, trim: mat.armor, lamp: mat.ember, cloth: mat.cloth };
-  if (kind === 'smith' || kind === 'astronomer' || kind === 'worker') return { plate: mat.cloth, trim: mat.copper, lamp: mat.glow, cloth: mat.cloth };
+  if (kind === 'smith' || kind === 'astronomer' || kind === 'worker') {
+    const cloth = workCloth(mat, TOWNSFOLK_CLOTH[kind]!);
+    return { plate: cloth, trim: mat.copper, lamp: mat.glow, cloth };
+  }
   if (kind === 'hero') return { plate: heroSteel(mat), trim: mat.copper, lamp: mat.glow, cloth: mat.cloth };
   return { plate: mat.armor, trim: mat.copper, lamp: mat.glow, cloth: mat.cloth };
 }
@@ -460,10 +499,17 @@ function humanoid(torso: THREE.Group, shoulders: Rig['shoulders'], hips: Rig['hi
   }
 }
 
+// The sword hangs from a grip pivot tilted down and forward, so at rest the blade
+// points at the ground ahead instead of jutting out level at waist height (where it
+// went through whoever stood beside the swordsman). Swings rotate the arm as before.
 function weapon(hand: THREE.Group, look: Look, mat: Materials, length: number, width: number) {
-  const blade = individual(hand, box, mat.armor, 0, -.53, .14 + length / 2, .05, width, length, false);
-  individual(hand, box, look.lamp, .027, -.53, .16 + length / 2, .006, width * .3, length * .93, false);
-  individual(hand, box, look.trim, 0, -.53, .12, .21, .05, .04, false);
+  const grip = new THREE.Group();
+  grip.position.set(0, -.53, 0);
+  grip.rotation.x = 1.12;
+  hand.add(grip);
+  const blade = individual(grip, box, mat.armor, 0, 0, .14 + length / 2, .05, width, length, false);
+  individual(grip, box, look.lamp, .027, 0, .16 + length / 2, .006, width * .3, length * .93, false);
+  individual(grip, box, look.trim, 0, 0, .12, .21, .05, .04, false);
   return blade;
 }
 

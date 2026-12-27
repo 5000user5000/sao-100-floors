@@ -426,7 +426,6 @@ export function createRingCity(scene, materials, economical) {
     }
     const poolGeometry = new THREE.BoxGeometry(1, 1, 1);
     // map the plane's uv onto the top face so the falloff reads on the deck
-    scene.add(instanced(pools, poolGeometry, poolMaterial, false));
     // a low mist layer under the bridge so the drop to the cloud sea reads from the railing
     const mist = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false });
     const mistNoise = mx_fractal_noise_float(vec3(positionWorld.x.mul(.05).add(time.mul(.04)), positionWorld.z.mul(.05), time.mul(.03)), 3, 2, .5).mul(.5).add(.5);
@@ -440,6 +439,86 @@ export function createRingCity(scene, materials, economical) {
         layer.renderOrder = 2;
         scene.add(layer);
     }
+    // ---------- royal city spawn: plaza inlay, main street, street furniture ----------
+    // After the 2026-12-25 playtest ("a flat grey runway"): the gate plaza gets a
+    // bronze compass inlay, the street a darker paved lane with bronze kerbs and
+    // cross bands, and the building line a row of lamps, benches, crates, notice
+    // boards and planters. Furniture stands at |z| >= 13, clear of the route and
+    // of the observation record at (32, -9); it is scenery, without colliders.
+    const paving = [];
+    const flat = (x, z, w, d, lift, c, yaw = 0, into = paving) => {
+        into.push([x, (surfaceAt(x, z) ?? 0) + lift, z, w, .02, d, c, yaw]);
+    };
+    // compass inlay around the transfer gate
+    for (let k = 0; k < 24; k++) {
+        const a = k * Math.PI / 12;
+        flat(8 + Math.cos(a) * 5.2, Math.sin(a) * 5.2, 1.5, .22, .03, C.bronze, -a + Math.PI / 2, steel);
+        if (k % 6 === 0)
+            flat(8 + Math.cos(a) * 3.2, Math.sin(a) * 3.2, 3.2, .3, .03, C.gold, -a, steel);
+    }
+    flat(8, 0, 6.6, 6.6, .015, 0x2c3442, Math.PI / 4);
+    // main street lane, kerbs and cross bands through the city and the forge
+    for (let x = 13; x < 72; x += 4) {
+        flat(x + 2, 0, 4.02, 6.4, .012, x < 40 ? 0x2f3644 : 0x33302e);
+        for (const side of [-1, 1])
+            flat(x + 2, side * 3.3, 4.02, .28, .03, C.bronze, 0, steel);
+        if (x % 8 === 5)
+            flat(x, 0, .22, 6.4, .02, 0x4f5a6c);
+    }
+    // forge: soot and scorch patches in front of the furnaces
+    for (const [x, z, r] of [[47, 9, 3.4], [53, 11, 2.8], [60, -9, 2.6], [66, 8, 2.2]]) {
+        flat(x, z, r * 2, r * 1.6, .016, 0x1d1a19, x * .3);
+        flat(x, z, r * 1.1, r * .8, .02, 0x6b3a22, x * .7);
+    }
+    // observatory: graduation lines fanning out towards the mirror
+    for (let k = -6; k <= 6; k++) {
+        const a = k * .2;
+        for (let r = 6; r < 16; r += 2.5)
+            flat(125 - Math.cos(a) * r, Math.sin(a) * r, k % 3 ? .9 : 1.6, .12, .03, C.gold, -a, steel);
+    }
+    // shaft: hazard bands at the walkway edges
+    for (let x = 138; x < 184; x += 2) {
+        for (const side of [-1, 1])
+            flat(x, side * 19.2, .9, .5, .02, x % 4 ? 0xd9a43a : 0x1e2229, 0, steel);
+    }
+    scene.add(instanced(paving, box, materials.stone));
+    // street furniture along both building lines
+    const furniture = [];
+    for (let x = 12, k = 0; x < 40; x += 4, k++) {
+        for (const side of [-1, 1]) {
+            const z = side * (13.4 + (k % 2) * .6);
+            const y = surfaceAt(x, z) ?? 0;
+            const kind = (k + (side > 0 ? 2 : 0)) % 5;
+            if (kind === 0) { // lamp post with a warm lantern and a light pool
+                furniture.push([x, y + 1.6, z, .14, 3.2, .14, C.dark, 0]);
+                furniture.push([x, y + 3.15, z - side * .35, .12, .12, .8, C.dark, 0]);
+                lamps.push([x, y + 2.95, z - side * .7, .36, .48, .36, 0, 0]);
+                pools.push([x, y + .06, z - side * 1.8, 6, .01, 4.6, 0, 0]);
+            }
+            else if (kind === 1) { // bench
+                furniture.push([x, y + .45, z, 1.8, .08, .5, C.bronze, 0]);
+                furniture.push([x, y + .75, z + side * .22, 1.8, .4, .06, C.bronze, 0]);
+                for (const dx of [-.75, .75])
+                    furniture.push([x + dx, y + .22, z, .08, .45, .45, C.dark, 0]);
+            }
+            else if (kind === 2) { // crate stack
+                furniture.push([x - .3, y + .4, z, .8, .8, .8, 0x6a4a2e, .2]);
+                furniture.push([x + .5, y + .35, z + side * .2, .7, .7, .7, 0x5b3f27, -.3]);
+                furniture.push([x, y + 1.05, z, .6, .5, .6, 0x6a4a2e, .5]);
+            }
+            else if (kind === 3) { // notice board
+                for (const dx of [-.7, .7])
+                    furniture.push([x + dx, y + 1, z, .1, 2, .1, C.dark, 0]);
+                furniture.push([x, y + 1.45, z, 1.6, 1, .08, 0x3f5168, 0]);
+                furniture.push([x, y + 1.45, z - side * .05, 1.3, .7, .02, 0xd8c9a8, 0]);
+            }
+            else { // planter
+                furniture.push([x, y + .3, z, 1.4, .6, .9, C.dark, 0]);
+                furniture.push([x, y + .75, z, 1.2, .4, .7, 0x3f6b4a, 0]);
+            }
+        }
+    }
+    scene.add(instanced(furniture, box, materials.steel));
     // ---------- lanterns on the route's own railings ----------
     for (let x = 12; x < 244; x += 8) {
         const y = x < 40 ? 0 : x < 72 ? (x - 40) / 8 : x < 104 ? 4 + (x - 72) / 8 : x < 136 ? 8 + (x - 104) / 10.7 : x < 184 ? 11 + (x - 136) / 16 : x < 232 ? 14 : 14 + (x - 232) / 8;
@@ -450,6 +529,7 @@ export function createRingCity(scene, materials, economical) {
         }
     }
     // ---------- batches ----------
+    scene.add(instanced(pools, poolGeometry, poolMaterial, false));
     const warm = new THREE.MeshBasicNodeMaterial({ color: 0xffbe6b });
     const windowGlow = new THREE.MeshBasicNodeMaterial({ color: 0xffb35c });
     const glassLamp = new THREE.MeshBasicNodeMaterial({ color: 0x9fe4f0 });

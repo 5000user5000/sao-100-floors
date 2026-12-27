@@ -9,6 +9,7 @@ import { createHud, createSave, createSound, element } from './hud-audio.js';
 import { animateRig, createRig, createWorld, detachRigFromBatches, marker, pointRig, updateRigBatches } from './kitbash-zones.js';
 import { loadHeroAvatar } from './hero-avatar.js';
 import { createRingCity } from './ring-city.js';
+import { createGuidance, createMenu, loadSettings } from './guidance.js';
 import { createPhysics, surfaceAt } from './topology.js';
 const sharedLogin = '../../../shared/link-start-login.js';
 const params = new URLSearchParams(location.search);
@@ -78,6 +79,11 @@ async function mount() {
     ];
     const hud = createHud(), controls = createControls(canvas, game), sound = createSound(), save = createSave();
     const progress = save.progress;
+    const settings = loadSettings();
+    controls.state.look = settings.look;
+    const guidance = createGuidance(scene, camera, materials);
+    const travellerMenu = createMenu(settings, changed => { controls.state.look = changed.look; });
+    const crewNames = ['陸鉚', '岑曜', '吊籠工人'];
     let canLoad = false;
     let storageAvailable = true;
     try {
@@ -218,6 +224,35 @@ async function mount() {
             return combat.canAdvance() ? label(10) : '擊敗配重井東側的失控監工';
         return party.bossLive ? '擊敗守層者・星穹鋼鐵帝王' : '穿過配重井，進入鋼冠殿';
     }
+    // Where the current objective is, for the floating marker and the menu map.
+    function objectiveTarget() {
+        const at = (spot, name, dz = 0) => ({ x: spot[0], z: spot[1] + dz, y: surfaceAt(spot[0], spot[1]) ?? 0, name });
+        if (progress.completed)
+            return null;
+        if (progress.bossCleared)
+            return at(SPOTS.exit, '第 085 層轉移門');
+        if (progress.story === 0)
+            return at(SPOTS.artisan, '陸鉚', 1.05);
+        if (progress.story === 1)
+            return at(SPOTS.mirror, '岑曜・子午巨鏡', 1.05);
+        if (progress.story === 2)
+            return at(SPOTS.worker, '吊籠工人', 1.05);
+        if (progress.story === 3)
+            return combat.canAdvance() ? at(SPOTS.brake, '配重井制動柄') : at(SPOTS.brake, '失控監工');
+        return party.bossLive ? null : at(SPOTS.arena, '鋼冠殿');
+    }
+    function menuState() {
+        return {
+            story: progress.story, records: progress.records, shortcut: progress.shortcut, forged: progress.forged,
+            coins: progress.coins, heals: party.heals, bossCleared: progress.bossCleared, completed: progress.completed,
+            objective: objectives(), player: mover.at, target: objectiveTarget(),
+        };
+    }
+    // Focus goes back to the game view, so Space dodges instead of pressing a button.
+    function refocus() {
+        document.activeElement?.blur?.();
+        canvas.focus({ preventScroll: true });
+    }
     function interact(i) {
         if (!i)
             return;
@@ -345,6 +380,8 @@ async function mount() {
         if (gameState.mode === 'menu') {
             menu.close();
             gameState.mode = 'play';
+            controls.clear();
+            refocus();
         }
         else {
             document.exitPointerLock?.();
@@ -352,6 +389,9 @@ async function mount() {
             menu.showModal();
             gameState.mode = 'menu';
             element('journal').textContent = objectives();
+            travellerMenu.refresh(menuState());
+            travellerMenu.show('quests');
+            element('menu-resume').focus({ preventScroll: true });
         }
         sound.effect('chime', 0);
     }
@@ -368,7 +408,6 @@ async function mount() {
     function zoneAt(x) {
         return ZONES.find(zone => x < (zone.to + 1) * CELL) ?? ZONES[ZONES.length - 1];
     }
-
     function fixed(dt, input) {
         if (gameState.mode !== 'play')
             return;
@@ -378,8 +417,12 @@ async function mount() {
             member.root.visible = Math.hypot(at.x - member.root.position.x, at.z - member.root.position.z) < 53;
         }
         const interaction = selectInteraction();
-        if (input & Action.use)
-            interact(interaction);
+        if (input & Action.use) {
+            if (interaction)
+                interact(interaction);
+            else
+                hud.message('附近沒有可以互動的對象。跟著橙色菱形標記前往目標。', 1.8);
+        }
         hint = label(interaction);
         if (smithStart >= 0 && interaction !== 3) {
             smithStart = -1;
@@ -451,7 +494,10 @@ async function mount() {
         }
         const yaw = combat.getTarget() && gameState.mode === 'play' ?
             Math.atan2(combat.getTarget().z - mover.at.z, combat.getTarget().x - mover.at.x) : controls.state.yaw;
-        cameraRig.follow(mover.at, yaw, controls.state.pitch, dt, party.shake, combat.cinematic());
+        cameraRig.follow(mover.at, yaw, controls.state.pitch, dt, settings.shake ? party.shake : 0, combat.cinematic());
+        if (gameState.mode === 'play') {
+            guidance.update(objectiveTarget(), mover.at, gameState.elapsed, crew.map((member, i) => ({ x: member.root.position.x, y: member.root.position.y, z: member.root.position.z, name: crewNames[i] })));
+        }
         const elapsedMs = timestamp - lastHudAt;
         if (elapsedMs >= 95) {
             lastHudAt = timestamp;
@@ -545,6 +591,11 @@ async function mount() {
         audioButton.setAttribute('aria-pressed', String(muted));
     }, { signal });
     window.addEventListener('resize', graphics.resize, { signal });
+    // HUD buttons hand focus back to the game view after a click.
+    for (const button of element('hud').querySelectorAll('.unit-actions button, #prompt button')) {
+        button.addEventListener('click', () => { if (gameState.mode === 'play')
+            refocus(); }, { signal });
+    }
     function telemetry() {
         return {
             mode: gameState.mode, backend: economical ? 'WebGL2 compatibility' : 'WebGPU',

@@ -111,15 +111,12 @@ export async function loadHeroAvatar(rig, url, onReady) {
     holder.updateMatrixWorld(true);
     skinned.bind(new THREE.Skeleton([torso, arms[0], arms[1], legs[0], legs[1]]));
     // The sword moves from the kitbash hand to the new arm, at the model's grip.
-    const hand = rig.shoulders[1];
-    const at = hand.children.indexOf(rig.blade);
-    const weapon = hand.children.slice(at, at + 3);
+    // The blade, guard and lamp strip sit under one grip pivot (tilted down-forward).
+    const sword = rig.blade.parent;
     const grip = Math.hypot(HAND.x - SHOULDER.x, HAND.y - SHOULDER.y) - .1;
-    for (const part of weapon) {
-        part.position.y += .56 - grip;
-        part.visible = true;
-        arms[1].add(part);
-    }
+    sword.position.y += .56 - grip;
+    sword.traverse(part => { part.visible = true; });
+    arms[1].add(sword);
     rig.root.add(holder);
     onReady();
     return {

@@ -380,8 +380,9 @@ export function createCombat(scene: THREE.Scene, material: Materials, events: Ev
       warn.position.set(boss.x, boss.rig.root.position.y + .035, boss.z);
       warn.scale.setScalar(PHASES[party.phase].reach);
     }
-    const allyX = p.x - Math.cos(yaw) * 1.9 + Math.sin(yaw) * 1.85;
-    const allyZ = p.z - Math.sin(yaw) * 1.9 - Math.cos(yaw) * 1.85;
+    // Two and a half metres to the side and behind, so the two swords never cross.
+    const allyX = p.x - Math.cos(yaw) * 2.3 + Math.sin(yaw) * 2.5;
+    const allyZ = p.z - Math.sin(yaw) * 2.3 - Math.cos(yaw) * 2.5;
     allyNearX += (allyX - allyNearX) * dt * (boost > 1.6 ? 1 : 5);
     allyNearZ += (allyZ - allyNearZ) * dt * (boost > 1.6 ? 1 : 5);
     const allyFloor = surfaceAt(allyNearX, allyNearZ);
