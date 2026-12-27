@@ -1,8 +1,10 @@
-// ai_assisted: true · human_reviewed: true
+// ai_assisted: true · human_reviewed: false
 // 伊沃與妮莉絲：台詞中英成對、依潮況變化，模型不超出本層的角色預算。
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
+import { ASSET_BASE_URL } from '../../shared/assets/assets.js';
 import { TIDEFOLK_TALK, tidefolkAside, ivoWindReport } from './npc-tidefolk.js';
 import { NPC_DEFS, TIDE_PHASES } from './world-data.js';
 import { HERO_MOVES } from './hero-moves.js';
@@ -12,6 +14,23 @@ const both = (zh, en, at) => {
   assert.match(zh, CJK, `${at}: zh`);
   assert.ok(en.length > 3 && !CJK.test(en), `${at}: en`);
 };
+
+const { prefix, files } = JSON.parse(readFileSync(new URL('./asset-manifest.json', import.meta.url), 'utf8'));
+/** The model on disk, or else the pinned one from the asset host (#684), checked against the manifest. null only when no host answers. */
+async function model(path) {
+  const local = new URL(path, import.meta.url), { revision, sha256 } = files[path];
+  if (existsSync(local)) return readFileSync(local);
+  for (const base of [ASSET_BASE_URL].flat()) {
+    let res;
+    try { res = await fetch(base.replace('{revision}', revision).replace('{path}', prefix + path).replace('{sha256}', sha256), { signal: AbortSignal.timeout(20000) }); } catch { continue; }
+    if (res.status === 429 || res.status >= 500) continue;
+    assert.ok(res.ok, `${path}: HTTP ${res.status}`);
+    const b = Buffer.from(await res.arrayBuffer());
+    assert.equal(createHash('sha256').update(b).digest('hex'), sha256, path);
+    return b;
+  }
+  return null;
+}
 
 test('every topic is written in both languages', () => {
   for (const [id, topics] of Object.entries(TIDEFOLK_TALK)) {
@@ -40,9 +59,12 @@ test('the wind report quotes the limit in force', () => {
   assert.ok(!CJK.test(ivoWindReport(4, 14, true)));
 });
 
-test('the models stay inside the floor budget and carry their three clips', () => {
+test('the models stay inside the floor budget and carry their three clips', async (t) => {
   for (const id of Object.keys(TIDEFOLK_TALK)) {
-    const b = readFileSync(new URL(`./models/characters/${id}.glb`, import.meta.url));
+    const path = `models/characters/${id}.glb`;
+    assert.ok(files[path].bytes <= 3 * 1024 * 1024, `${id}: ${files[path].bytes} bytes`);
+    const b = await model(path);
+    if (!b) { t.skip('asset host unreachable: model contents not checked'); return; }
     const j = JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)).toString('utf8'));
     const faces = j.meshes.flatMap((m) => m.primitives).reduce((n, p) => n + j.accessors[p.indices].count / 3, 0);
     assert.ok(b.length <= 3 * 1024 * 1024, `${id}: ${b.length} bytes`);
