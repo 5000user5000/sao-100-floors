@@ -4,14 +4,14 @@ audio_pack_id: "audio-floor-026"
 composer_or_curator: "@justatipfromthedeadsequoiatree"
 license: "CC-BY-SA-4.0"
 ai_assisted: true
-ai_role: "層主定下山頂的風聲、鳥叫、羊叫與時間變慢的感覺，從三段試聽稿選出主旋律，並聽過七首成品後認可；配樂規格、作曲與演奏程式由 AI 完成；層主已讀完全部內容的英文版，中文稿待雙語核對"
+ai_role: "層主定下山頂的風聲、鳥叫、羊叫與時間變慢的感覺，從三段試聽稿選出主旋律，並聽過七首配樂與全部環境音效後認可；規格、作曲、音效與製作程式由 AI 完成；層主已讀完全部內容的英文版，中文稿待雙語核對"
 human_curator: "@justatipfromthedeadsequoiatree"
 human_reviewed: false
 ---
 
 # 🎵 第 26 層音樂與聲景規格（Audio & Music Spec）
 
-> 現況：七首原創配樂已經完成，檔案見第 5 節。環境音效還沒做，列在第 7 節。只使用原創或 CC0 音源，不使用官方原聲帶。
+> 現況：七首原創配樂見第 5 節，37 個環境音效見第 6 節，還缺的聲音列在第 8 節。只使用原創或 CC0 音源，不使用官方原聲帶。
 
 **原則**：這一層最好聽的東西是環境聲，音樂要讓路。聲音停下來，多半代表有事要發生。例外有三個：隼飛過時鳥會噤聲；夜裡羊和鳥都睡了；空響塔的靜層本來就沒有風。
 
@@ -50,10 +50,11 @@ human_reviewed: false
 
 | 步驟 | 塌陷前 | 音樂 | 環境聲 |
 |:---:|---:|:---|:---|
-| 1 | 20 秒 | 旋律淡出 | 鳥聲停 |
-| 2 | 12 秒 | 伴奏淡出 | 羊鈴停，只剩風 |
+| 1 | 20 秒 | 旋律淡出 | 小鳥飛起，鳥聲停 |
+| 2 | 12 秒 | 伴奏淡出 | 羊鈴和羊叫一起停，只剩風 |
 | 3 | 6 秒 | 無 | 蹄聲 |
 | 4 | 3 秒 | 無 | 草根斷裂聲 |
+| 塌陷 | 0 秒 | 無 | 草皮塌落，大約 1 秒後，土石落在底下的鋼板上 |
 
 每一步都有對應的畫面，見 [`README.md`](./README.md) 第 2 節。關掉聲音也能玩。
 
@@ -99,14 +100,37 @@ human_reviewed: false
 | 〈看牠的腳〉（Watch His Feet） | 蒼角 Phase 1 | 0:53 | −17 LUFS | [OGG](./audio/06-watch-his-feet-boss-1.ogg)・[MIDI](./audio/06-watch-his-feet-boss-1.mid) |
 | 〈跟著牠跑〉（Run With Him） | 蒼角 Phase 2 | 1:04 | −16 LUFS | [OGG](./audio/07-run-with-him-boss-2.ogg)・[MIDI](./audio/07-run-with-him-boss-2.mid) |
 
-## 6. 製作方式與接入
+## 6. 環境音效
 
-- **製作**：聲音全部由 [`audio/compose_floor026.py`](./audio/compose_floor026.py) 計算出來，沒有取樣，也沒有現成素材。執行它可以重做全部 MIDI 與 WAV（需要 numpy）。音樂採 CC BY-SA 4.0，程式採 MIT。
-- **格式**：Ogg Opus，48 kHz 立體聲，七首共 4.4 MB。
+全部放在 [`audio/sounds/`](./audio/sounds/)，副檔名都是 `.ogg`。
+
+| 聲音 | 檔名 | 說明 |
+|:---|:---|:---|
+| 風 | `hill-wind` | 循環 64 秒，立體聲。戶外都用，夜裡只剩它 |
+| 葉聲 | `tree-leaves` | 循環 64 秒，立體聲。只在樹冠底下；整棵樹的葉子一起動，再一起靜下來 |
+| 鳥 | `birds` | 循環 64 秒。羊群旁邊的小鳥、樹上的鳥，還有高處的一隻雲雀 |
+| 羊 | `sheep` | 循環 64 秒。坡下的羊互相應和 |
+| 羊鈴 | `goat-bells-grazing`、`goat-bells-walking` | 循環 64 秒與 32 秒。前者是吃草，後者是清晨出門與日落回村 |
+| 劈柴 | `wood-chopping` | 循環 48 秒。從 1 公里外的鎮上傳來 |
+| 吉他單音 | `guitar-note-1` 到 `guitar-note-5` | 立體聲。坐滿 45 秒後，每隔 40–60 秒放一個 |
+| 塌陷 | `birds-fly-up`、`flock-running`、`roots-tearing`、`ground-falls` | 依序是示警的第 1、3、4 步，以及塌落 |
+| 敲地 | `tap-board-solid`、`tap-board-hollow`、`tap-turf-solid`、`tap-turf-hollow` | 每種各有 `-1` 到 `-3`。前兩種是塔裡的樓板，後兩種是丘陵的草皮。實的短而悶，空的會響 |
+| 空響塔 | `tower-creak-1` 到 `tower-creak-3`、`tower-steel-1`、`tower-steel-2` | 木頭的吱嘎聲，和鋼樑的悶響 |
+| 蒼角 | `boss-gust-1` 到 `boss-gust-3`、`iron-bell-falls` | 三陣風各長 7、9、11 秒，停得很乾脆，風停就是前搖。最後一個是鐵鈴落地 |
+
+- **分開放**：每種聲音各自一個檔案，才能一樣一樣停掉。示警第 1 步停 `birds`；第 2 步把 `goat-bells-grazing` 和 `sheep` 一起停掉。
+- **放在場景裡**：風、葉聲和吉他單音是立體聲，其他都是單聲道，可以用 `PannerNode` 定位。
+- **和配樂的關係**：羊鈴的音高取自 G 大調，和配樂合得起來。
+- **樹下的音量**：試聽時用的是風 −7 dB、葉聲 −1 dB、鳥 −11 dB、羊 −9 dB、羊鈴 −10 dB、劈柴 0 dB，可以從這裡開始調。
+
+## 7. 製作方式與接入
+
+- **製作**：配樂由 [`audio/compose_floor026.py`](./audio/compose_floor026.py)、音效由 [`audio/sounds_floor026.py`](./audio/sounds_floor026.py) 計算出來，沒有取樣，也沒有現成素材。執行這兩支程式可以重做全部 MIDI 與 WAV（需要 numpy）。音樂與音效採 CC BY-SA 4.0，程式採 MIT。
+- **格式**：Ogg Opus，48 kHz。七首配樂共 4.4 MB，37 個音效共 3.6 MB。
 - **循環**：整個檔案就是一圈，從頭播到尾再接回開頭。尾音已經折回開頭，接點是連續的。
 - **接上共用播放器**：七個檔案都能在 Chromium 裡由共用的 [`BgmCrossfader`](../../docs/shared/audio/README.md) 載入。實測 `<audio>` 每次循環會停大約 0.04 秒，如果 Boss 的拍子不能斷，改用 `AudioBufferSourceNode`，把 `loop` 設成 `true`。
 
-## 7. 待補
+## 8. 待補
 
-- **環境音效**：山頂的風聲、葉聲、鳥叫、羊叫與鈴聲，坐滿 45 秒後的吉他單音，塌陷示警的四個步驟，空響塔的吱嘎聲與敲地聲，蒼角 Phase 3 的陣風，以及鐵鈴落地的聲音。
-- **切換**：3D 場景完成後，依時段與 Boss 階段切換曲目。
+- **角色與 Boss 的聲音**：刺果發現空洞時的嗚嗚聲、芮恩燈籠把手的碰撞聲、蒼角點地的三聲與鼻息。
+- **切換**：3D 場景完成後，依時段與 Boss 階段切換曲目，並照第 2 節的步驟，讓環境聲一樣一樣停掉。

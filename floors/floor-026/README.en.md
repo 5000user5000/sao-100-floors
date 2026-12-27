@@ -9,7 +9,7 @@ diameter_km: 7.5
 recommended_level: "40-43"
 biome: "Open rolling grassland, a giant tree on the central hill, flock trails, three working villages, hollow ground under the turf, and a labyrinth crossed by tapping the floor"
 ai_assisted: true
-ai_role: "The floor keeper proposed the hilltop tree and its view, the flocks, the cottage-and-stone-wall town, the villages, the sensory mood and the characters of the shepherd and the scout, chose the collapsing ground and the day-night cycle, and picked the main tune for the music; AI proposed and wrote the story, boss, numbers, both language editions and the music; the keeper has read all of it in English and listened to all the music, and the Chinese still needs a bilingual check"
+ai_role: "The floor keeper proposed the hilltop tree and its view, the flocks, the cottage-and-stone-wall town, the villages, the sensory mood and the characters of the shepherd and the scout, chose the collapsing ground and the day-night cycle, and picked the main tune for the music; AI proposed and wrote the story, boss, numbers, both language editions, the music and the ambient sounds; the keeper has read all of it in English and listened to all the music and ambient sounds, and the Chinese still needs a bilingual check"
 human_curator: "@justatipfromthedeadsequoiatree"
 human_reviewed: false
 ---
@@ -26,7 +26,7 @@ This edition follows the Chinese README section by section, and adds a short bos
 
 **Act:** Act III, "Hearth & First Tragedy" (F021–F030). 7.5 km across, recommended level 40–43, about 25% steel visibility. The story follows the Floor 25 disaster (2023-03-31), and the first people up the stairs are the ones who survived it. `lore/STRATA_BIBLE.md` places Floor 26 among the transition floors, so it starts by letting them catch their breath. **No magic:** the ground collapses because the roots under the turf have rotted, and the goats give warning because their hooves feel it first.
 
-**Status:** v0.3, a written spec plus original music. The theme, the map, the direction of the boss, the main characters, the main story, three side quests, the special items and [`map.yaml`](./map.yaml) are all written, and [seven pieces of music](./audio.md) are finished. Nobody has checked the Chinese yet, and the ambient sounds and 3D scenes haven't been made. Numbers marked **[provisional]** have no upstream source and still need tuning.
+**Status:** v0.4, a written spec plus original music and ambient sounds. The theme, the map, the direction of the boss, the main characters, the main story, three side quests, the special items and [`map.yaml`](./map.yaml) are all written, and [seven pieces of music and 37 ambient sounds](./audio.md) are finished. Nobody has checked the Chinese yet, and the 3D scenes haven't been made. Numbers marked **[provisional]** have no upstream source and still need tuning.
 
 **Original work:** the project index lists this floor as free original space. A public search on 2026-12-24 found no named description of Floor 26 in the original story, but the books and the full SAO Wiki tables were not checked. Everything here is original to this project. If a conflict turns up later, the original work takes priority and this floor will be revised.
 
@@ -260,7 +260,7 @@ It doesn't shatter at once. It walks to the middle of the field, lies down with 
 The most comforting sounds on this floor are also its safety signal.
 
 - 12°C by day and 4°C at night, with a light wind of 1.5–4.5 m/s. **There are no storms.** Full parameters are in [`environment.yaml`](./environment.yaml).
-- The hilltop has almost no music. The town, the four times of day on the grassland and the boss fight all have original music. The files and specs are in [`audio.md`](./audio.md).
+- The hilltop has almost no music. The town, the four times of day on the grassland and the boss fight all have original music. The wind, birds, sheep, goat bells and other ambient sounds are separate files, so each one can stop on its own. The files and specs are in [`audio.md`](./audio.md).
 
 ## 7. Special Items
 
@@ -298,7 +298,8 @@ The most comforting sounds on this floor are also its safety signal.
 
 - **AI proposals, Chinese not yet checked:** the village names, Edda, Bram, the creatures, the boss mechanics, the quest details, the cost of each choice and all the numbers are AI proposals. The keeper has read all of it in English. The Chinese still needs a bilingual check, and `human_reviewed` stays `false` until then.
 - **Added in v0.2:** `npcs/` (Halden, Wren, Edda), `quests/` (the main story and three side quests), `items/` (the seed, the crook and the hammer) and `map.yaml`.
-- **Added in v0.3:** seven pieces of original music, listed in [`audio.md`](./audio.md). **Still needed for Spec v1.0:** someone to check the Chinese.
+- **Added in v0.3:** seven pieces of original music, listed in [`audio.md`](./audio.md).
+- **Added in v0.4:** 37 ambient sounds, listed in [`audio.md`](./audio.md). **Still needed for Spec v1.0:** someone to check the Chinese.
 - **Day-night cycle (approved):** the [decision in #305](https://github.com/waterdolphinkiller/sao-100-floors/issues/305#issuecomment-7880816217) says an override changes only the picture, while quests follow the tower clock. On 2026-12-25 a maintainer [approved an exception](https://github.com/waterdolphinkiller/sao-100-floors/pull/905#issuecomment-8066900597) that lets this floor's flocks and quests follow the two-hour cycle. Three things rely on it: the flocks' routine and the night-time warnings, the holes being filled each morning, and the quests tied to a time of day (the sunset ending, "The Sinking Field" and "The Lantern at Night"). Everything else, including saves and cross-floor sync, still follows the tower clock.
 - **Multiplayer:** how to sync the two-hour cycle, and whether each player sees their own outcome of the choice or the whole floor shares one, are both undecided.
 - Released under CC BY-SA 4.0. No official game assets, anime screenshots or commercial music are used.
