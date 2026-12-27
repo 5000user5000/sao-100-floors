@@ -188,7 +188,7 @@ export class WalkerBody {
     this.size = size;
     this.time = seed * 21;
     this.stride = 0;
-    this.pose = { swell: 0, reach: 0, tuck: 0, grip: 0 };
+    this.pose = { swell: 0, reach: 0, tuck: 0, grip: 0, slump: 0 };
     this.mesh = new THREE.SkinnedMesh(walkerGeometry(simple, kind, blooms), material);
     this.mesh.name = 'walker';
     this.mesh.add(skeleton.root);
@@ -199,7 +199,7 @@ export class WalkerBody {
     this.mesh.userData.castsWhenNear = true;
   }
 
-  // speed 公尺／秒；mood：calm 慢慢晃、alert 袋子鼓起來、chase 往前撲、recoil 往後縮、rest 收起來、grip 撐住：根抓緊、袋子鼓到最大、蓋子不抖
+  // speed 公尺／秒；mood：calm 慢慢晃、alert 袋子鼓起來、chase 往前撲、recoil 往後縮、rest 收起來、spent 露出破綻：袋子癟掉、莖整株歪倒、蓋子掀著；grip 撐住：根抓緊、袋子鼓到最大、蓋子不抖
   update(dt, speed, mood = 'calm') {
     this.time += dt;
     const { bones, pose, time, seed } = this;
@@ -209,6 +209,7 @@ export class WalkerBody {
       chase: { swell: 0.6, reach: 1, tuck: 0 },
       recoil: { swell: -0.4, reach: -0.6, tuck: 0.3 },
       rest: { swell: -0.2, reach: 0, tuck: 1 },
+      spent: { swell: -1.6, reach: -0.2, tuck: 0, slump: 1 },
       grip: { swell: 2.3, reach: 0.15, tuck: 0, grip: 1 },
     };
     const wanted = moods[mood] ?? moods.calm; // 末刀的停頓叫的是 stand（fight/effects.js）
@@ -229,15 +230,15 @@ export class WalkerBody {
     }
     const bob = Math.abs(Math.sin(step)) * 0.03 * moving;
     bones.base.position.y = 0.3 + bob - 0.05 * pose.tuck - 0.07 * pose.grip;
-    const breathe = Math.sin(time * 1.3 + seed * 5) * (1 - pose.grip);
+    const breathe = this.pantLift ?? Math.sin(time * 1.3 + seed * 5) * (1 - pose.grip);
     bones.stem.rotation.set(
       0.05 * breathe + 0.34 * Math.max(0, pose.reach) * (0.4 + 0.6 * running) - 0.22 * Math.max(0, -pose.reach),
       0,
-      0.07 * Math.sin(time * 0.8 + seed) + 0.12 * Math.sin(step) * moving,
+      0.07 * Math.sin(time * 0.8 + seed) + 0.12 * Math.sin(step) * moving + pose.slump * (0.42 - 0.05 * (this.pantLift ?? Math.sin(time * 12.1))),
     );
     const fat = 1 + 0.05 * breathe + 0.2 * pose.swell;
     bones.sack.scale.set(fat, 1 + 0.04 * pose.swell, fat);
-    bones.lid.rotation.x = -0.1 + 0.12 * breathe - 0.75 * Math.max(0, pose.swell) + 0.85 * pose.tuck;
+    bones.lid.rotation.x = -0.9 * pose.slump - 0.1 + 0.12 * breathe - 0.75 * Math.max(0, pose.swell) + 0.85 * pose.tuck;
     this.#wave(pose);
     if (this.impact) this.#flinch(this.impact);
   }

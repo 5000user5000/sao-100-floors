@@ -42,11 +42,11 @@ export function raiseDust(puffs, { x, y, heading = 0 }, count, radius, dust) {
   }
 }
 
-export function throwSoil(puffs, { x, y }, count) {
+export function throwSoil(puffs, { x, y }, count, { dx = 0, dy = 0 } = {}) {
   for (let i = 0; i < count; i++) {
     const at = { x: x + jitter(0.6), y: groundHeight(x, y) + 0.1, z: -y + jitter(0.6) };
     puffs.emit(at, {
-      vx: jitter(2.4), vy: 2.2 + Math.random() * 1.4, vz: jitter(2.4), gravity: 9,
+      vx: jitter(2.4) + dx * 4, vy: 2.2 + Math.random() * 1.4, vz: jitter(2.4) - dy * 4, gravity: 9,
       radius: 0.05 + Math.random() * 0.05, grow: 0, opacity: 0.95, color: [0.10, 0.066, 0.04], life: 0.7,
     });
   }

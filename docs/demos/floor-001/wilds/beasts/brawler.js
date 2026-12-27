@@ -15,6 +15,7 @@ const headingTo = (from, to) => Math.atan2(to.y - from.y, to.x - from.x);
 export class Brawler extends Foe {
   // surface：砍下去是什麼聲音（手感那條線的）
   // attacks：[{ id, often 幾次裡佔幾次, tells 預兆幾秒, swings 出手幾秒, stuck 之後幾秒露出破綻, reach 幾公尺, arc 左右各幾度,
+  //            isBig 大招：落空、或準備時被打倒，露出破綻（fight/opening.js）, spent 那時候的姿勢,
   //            damage（玩家的血是 100）, poses: [預兆, 出手], braced 撐住時的預兆, leaps 出手時往前衝多快, touch 衝的時候碰到多近才算, sound, begins }]
   // nerve：撐不撐得住照 nerve.js 的哪一列；holdsWith：撐住的那一聲；stepsIn：撐住就往前踏半步
   constructor(index, { nerve, holdsWith, stepsIn = false, kind, name, life, tall, attacks, waits = 'stand', hurts = 'stand', lies = 'stand', keeps = 2, surface = 'fur', comesBack = 360, angryFor = 16 }) {
@@ -44,7 +45,8 @@ export class Brawler extends Foe {
 
   // 預兆的時候、輪到牠的時候挨了普攻，撐不撐得住見 nerve.js。只算預兆的話，連砍的時候牠永遠輪不到，所以輪到牠的那一刻也算。撐住：預兆從頭走一次
   flinch(move) {
-    if (this.isSteady && !move.skill) return;
+    if ((this.isSteady && !move.skill) || (this.isOpen && !move.floors)) return; // 破綻開了就開到底
+    if (move.floors && this.chargesIn !== null && this.bite.attack.isBig) this.openUp(LIES_FOR, 'floored');
     const attack = this.bite?.attack ?? this.next;
     const isSwinging = this.bite && this.bite.seconds >= attack.tells;
     if (!move.skill && this.isHunting && !this.liesFor && !isSwinging && this.near < attack.reach + STEPS_IN && this.#isFree && this.holds()) {
@@ -60,6 +62,7 @@ export class Brawler extends Foe {
   }
 
   calmDown() {
+    this.shut();
     Object.assign(this, { bite: null, hurtFor: 0, liesFor: 0, isHunting: false, isSteady: false, broken: 0 });
   }
 
@@ -78,6 +81,7 @@ export class Brawler extends Foe {
     const attack = this.next;
     const isMyTurn = this.restFor <= 0 && this.#isFree && !player.isDown;
     if (isMyTurn && near < attack.reach * 0.88) {
+      this.shut();
       this.bite = { seconds: 0, attack };
       this.turn++;
       if (attack.begins) sound?.at(attack.begins, this);
@@ -120,11 +124,12 @@ export class Brawler extends Foe {
       return { heading: bite.way, speed: attack.leaps && !bite.isHalted && near > 0.8 ? attack.leaps : 0, pose: attack.poses[1], rushes: true };
     }
     this.isSteady = false;
+    if (before < attack.tells + attack.swings && attack.isBig && !bite.isHalted) this.openUp(attack.stuck);
     if (bite.seconds > attack.tells + attack.swings + attack.stuck) {
       this.bite = null;
       this.restFor = 0.7 + Math.random() * 0.5;
     }
-    return { heading: bite.way, speed: 0, pose: attack.poses[2] ?? attack.poses[1] };
+    return { heading: bite.way, speed: 0, pose: (this.isOpen && attack.spent) || (attack.poses[2] ?? attack.poses[1]) };
   }
 
   // 照 hunt 說的走這一格

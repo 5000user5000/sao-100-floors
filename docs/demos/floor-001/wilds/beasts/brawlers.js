@@ -8,7 +8,7 @@ const hurts = points => Math.round((points / FULL) * 1000) / 10;
 // 舉過頭砸下來（大）、短打（小）。砸完手會麻，露出破綻。how：撐住的時候擺什麼樣子（people/poses.js），大招小招各一個
 const club = (big, small, how) => [
   { id: 'jab', often: 2, tells: 0.6, swings: 0.16, stuck: 0.5, reach: 2.2, arc: 45, damage: hurts(small), poses: ['club', 'clubdown'], braced: how, begins: 'growl' },
-  { id: 'smash', often: 1, tells: 1.2, swings: 0.18, stuck: 1.3, reach: 2.5, arc: 38, damage: hurts(big), poses: ['clubup', 'clubdown'], braced: `${how}up`, begins: 'growl', sound: 'hit' },
+  { id: 'smash', isBig: true, spent: 'clubspent', often: 1, tells: 1.2, swings: 0.18, stuck: 1.3, reach: 2.5, arc: 38, damage: hurts(big), poses: ['clubup', 'clubdown'], braced: `${how}up`, begins: 'growl', sound: 'hit' },
 ];
 const KOBOLD = { kind: 'kobold', surface: 'metal', tall: 1.5, waits: 'club', hurts: 'hopback', lies: 'squat', keeps: 2 };
 const KOBOLDS = {
@@ -23,7 +23,7 @@ export const hookKobold = () => ({
   holdsWith: 'whirr',
   waits: 'empty',
   keeps: 4.5,
-  attacks: [{ id: 'hook', often: 1, tells: 1.4, swings: 0.3, stuck: 1.4, reach: 7, arc: 13, damage: hurts(168), poses: ['twirl', 'throw'], braced: 'twirlfast', begins: 'whirl' }],
+  attacks: [{ id: 'hook', isBig: true, spent: 'handspent', often: 1, tells: 1.4, swings: 0.3, stuck: 1.4, reach: 7, arc: 13, damage: hurts(168), poses: ['twirl', 'throw'], braced: 'twirlfast', begins: 'whirl' }],
 });
 
 // 姿勢是 walker-body.js 的 mood。袋子鼓起來是噴酸水（大，只噴正前面），藤抬起來是抽（小）
@@ -40,7 +40,7 @@ export const WEED = {
   holdsWith: 'gurgle',
   attacks: [
     { id: 'vine', often: 2, tells: 0.7, swings: 0.2, stuck: 0.5, reach: 2.4, arc: 45, damage: hurts(72), poses: ['calm', 'chase'], braced: 'grip', begins: 'rustle', sound: 'lash' },
-    { id: 'spit', often: 1, tells: 1.4, swings: 0.35, stuck: 1.2, reach: 5, arc: 22, damage: hurts(140), poses: ['alert', 'chase', 'recoil'], braced: 'grip', begins: 'hiss', sound: 'splash' },
+    { id: 'spit', isBig: true, spent: 'spent', often: 1, tells: 1.4, swings: 0.35, stuck: 1.2, reach: 5, arc: 22, damage: hurts(140), poses: ['alert', 'chase', 'recoil'], braced: 'grip', begins: 'hiss', sound: 'splash' },
   ],
 };
 
@@ -58,6 +58,6 @@ export const WASP = {
   angryFor: 14,
   attacks: [
     { id: 'bite', often: 2, tells: 0.6, swings: 0.3, stuck: 0.5, reach: 2.6, arc: 30, damage: hurts(55), poses: ['hover', 'dart'], leaps: 8, touch: 1 },
-    { id: 'sting', often: 1, tells: 0.95, swings: 0.34, stuck: 0.9, reach: 2.8, arc: 26, damage: hurts(110), poses: ['bend', 'dart'], leaps: 8, touch: 1, begins: 'angry' },
+    { id: 'sting', isBig: true, spent: 'droop', often: 1, tells: 0.95, swings: 0.34, stuck: 0.9, reach: 2.8, arc: 26, damage: hurts(110), poses: ['bend', 'dart'], leaps: 8, touch: 1, begins: 'angry' },
   ],
 };

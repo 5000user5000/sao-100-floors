@@ -1,6 +1,7 @@
 // 四處走動的野獸：整片地照 roam-table.js 的密度各有一群，加上保底，不管玩家怎麼走都遇得到。
 // 地面切成格子，每一格一群；放什麼、站哪裡由格子編號決定，沒有存檔（和 strays.js 一樣）。只養玩家附近的幾隻。
 // 保底：走了 floor 公尺都沒看到，就在前面 45～65 公尺的地方補一群。
+import { placesFor } from './stage-places.js';
 import { TAU, distance, hash, wrapAngle } from '../lib/math.js';
 import { ROAD_LENGTH, SPOTS, STOP_AT, WORM_PATCHES, distanceToRoad, groundHeight, nearestOnRoad, pointOnRoad, surfaceAt } from '../terrain/land.js';
 import { FIRES } from '../terrain/campfires.js';
@@ -29,7 +30,7 @@ const WANDERS = 5;
 const ROADSIDE = 3.4; // 離路中間這麼近算走在路上：會追人的追到這裡就停
 const PEACE = 10; // 打完一隻、倒下之後，這麼多秒別隻不過來
 const BACK_IN = 360; // 打倒的那一格，過這麼多秒才再有
-const ROOM = { spot: 26, gate: 34, people: 25, tree: 1.4, house: 6, quiet: 70, stop: 60 };
+const ROOM = { spot: 26, gate: 34, people: 25, tree: 1.4, house: 6, quiet: 70, stop: 60, resident: 18 };
 const STEEP = 2.6; // 6 公尺內高低差這麼多就太陡
 // most：同時最多幾隻，本來就住在那裡的也算在內；spare：留幾個給保底；bodies：每一種備幾個身體，那一段只有一種就備滿；reach：多遠的格子就先站好
 const CROWD = {
@@ -52,7 +53,7 @@ const SHOWN = 42; // 頭上有小三角的距離，和 fight/foes.js 的 MARK_WI
 const COMES_TO = [30, 24, 36]; // 補在走得到的那一邊，牠再走到離人這麼遠的地方
 const SIDES = [0, 0.3, -0.3, 0.6, -0.6, 0.85, -0.85, 1.2, -1.2, 1.6, -1.6, 2.1, -2.1, 2.7, -2.7, Math.PI]; // 先找看得到的方向
 const STEP = 0.6; // 沿著直線每隔這麼遠看一次走不走得過去；比欄杆的身位窄
-const isNight = hour => hour >= 18.7 || hour < 5.5;
+export const isNight = hour => hour >= 18.7 || hour < 5.5;
 
 // 這一段路第 along 公尺現在照哪一列。夜裡有不一樣的就換上；不放是 null
 export function rowAt(rows, along, hour) {
@@ -92,6 +93,7 @@ export class Roam {
     this.alone = ALONE_NEAR[leg] ?? null;
     this.aloneBefore = STOP_AT[ALONE_BEFORE[leg]] ?? -Infinity;
     this.beaten = new Map(); // 哪一格的第幾隻打倒過 → { until 幾秒的時候再有, x, y 在哪裡倒的位置 }
+    this.residents = [];
     this.isKept = null; // (點) => 這裡有別的用處，四處走動的讓開（上課的野豬）
     this.fallenLocals = () => []; // 本來就住在這裡、倒下還沒回來的
     this.clock = this.peace = this.wait = this.count = 0;
@@ -102,6 +104,12 @@ export class Roam {
     this.trail = this.way = null;
     this.isFresh = true; // 剛到這裡：近一點的也可以直接站好
     for (const beast of this.beasts) beast.mayCome = player => this.#mayCome(beast, player);
+  }
+
+  // 本來就住在一個地方、也會過來的（泥塘外側那兩隻狼）：可不可以過來照同一套規矩，四處走動的讓出位子
+  adopt(beasts) {
+    this.residents = beasts;
+    for (const beast of beasts) beast.mayCome = player => this.#mayCome(beast, player);
   }
 
   reset() {
@@ -135,6 +143,7 @@ export class Roam {
     // 本來就住在這裡的也佔名額：畫面上的總數照各檔的上限
     const locals = foes.filter(foe => !foe.roams && !foe.isGone && distance(foe, player) < this.crowd.reach).length;
     this.room = this.crowd.most - locals - this.out.length;
+    if (this.room < 0 && this.residents.some(one => one.isOut && !one.isGone && distance(one, player) < this.crowd.reach)) this.#giveWay(player);
     if (this.isFresh || (this.wait -= dt) <= 0) this.#settle(player, hour, here);
     const nearest = Math.min(Infinity, ...foes.map(foe => (foe.isGone ? Infinity : distance(foe, player))));
     if (nearest < SEEN) this.unseen = 0;
@@ -270,6 +279,15 @@ export class Roam {
   // 離正要去的方向偏多少
   #offCourse(beast, player) {
     return this.way === null ? 0 : Math.abs(wrapAngle(Math.atan2(beast.y - player.y, beast.x - player.x) - this.way));
+  }
+
+  // 走近了固定住在那裡的，加起來超過上限：看不到的、最遠的先收
+  #giveWay(player) {
+    const spare = this.out.filter(one => !one.isAngry && !this.isSeen(one) && distance(one, player) > CLOSEST).sort((a, b) => distance(b, player) - distance(a, player));
+    for (const one of spare.slice(0, -this.room)) {
+      this.#putAway(one);
+      this.room++;
+    }
   }
 
   // 時段過了的（西林入夜的草）：離開視線再收
@@ -462,6 +480,7 @@ export class Roam {
   isOpen(at, hour = 12) {
     const { x, y } = at;
     if (this.isSafeAt(at) || !this.canStandAt(x, y) || this.isKept?.(at)) return false;
+    if (this.residents.some(({ isOut, home }) => isOut && distance(home, at) < ROOM.resident)) return false;
     if (isNight(hour) && this.empty.some(([id, radius]) => distance(SPOTS[id], at) < radius)) return false;
     if (isBuiltOn(x, y, ROOM.house) || surfaceAt(x, y, 'field') > 0.05) return false;
     for (const [id, spot] of Object.entries(SPOTS)) if (distance(spot, at) < (id === 'gate' ? ROOM.gate : ROOM.spot)) return false;
@@ -478,7 +497,7 @@ export class Roam {
   #mayCome(beast, player) {
     if (player.isSafe || player.isDown || player.seat || this.peace > 0) return false;
     if (player.offRoad < ROADSIDE && !rowAt(this.rows, player.along, this.hour ?? 12)?.onRoad) return false;
-    return !this.beasts.some(other => other !== beast && other.isOut && !other.isGone && other.isAngry && other.troop !== beast.troop);
+    return ![...this.beasts, ...this.residents].some(other => other !== beast && other.isOut && !other.isGone && other.isAngry && other.troop !== beast.troop);
   }
 }
 
@@ -494,8 +513,9 @@ export function spotIn(i, j, hour) {
 export function showNearest(beasts, player, limit) {
   const shown = beasts.filter(({ body }) => body?.mesh.visible);
   if (shown.length <= limit) return;
-  shown.sort((a, b) => distance(a, player) - distance(b, player));
-  for (const beast of shown.slice(limit)) {
+  const stays = new Set(placesFor(shown.sort((a, b) => distance(a, player) - distance(b, player)), limit));
+  for (const beast of shown) {
+    if (stays.has(beast)) continue;
     beast.body.mesh.visible = false;
     for (const eye of beast.eyes ?? []) eye.visible = false;
   }
@@ -513,14 +533,18 @@ export function withRoamers(fauna, shared, leg = LEG_ID, rows = ROAM[leg]) {
   const weeds = new LoneWeeds(shared, bodies.weed);
   const loners = [wolves, kobolds, weeds];
   // 本來就住在那裡、打得倒的：巡邏隊、沼地三隻、固定那幾株草、草原蜂。各自報 targets
-  const locals = [...(fauna.patrols ?? []), fauna.kobolds, fauna.walkers, fauna.swarm].filter(one => one && 'targets' in one);
+  const locals = [fauna.tusk, ...(fauna.patrols ?? []), fauna.kobolds, fauna.walkers, fauna.swarm, fauna.pond].filter(one => one && 'targets' in one);
   const pools = { boar: herds.addRoamers(bodies.boar, shared.scene), old: herds.addRoamers(bodies.old, shared.scene, { isOld: true }), wolf: wolves.wolves, kobold: kobolds.wolves, weed: weeds.wolves };
   const roam = new Roam({ rows, crowd, pools, leg, ...shared });
+  if (fauna.pond) {
+    roam.adopt(fauna.pond.wolves);
+    fauna.pond.roamers = wolves.wolves;
+  }
   const update = fauna.update.bind(fauna);
   const before = Object.getOwnPropertyDescriptor(fauna, 'isThreatening');
   const wasThreatening = () => (before?.get ? before.get.call(fauna) : Boolean(before?.value));
   Object.defineProperty(fauna, 'isThreatening', { get: () => wasThreatening() || herds.anyAngry || loners.some(({ isChasing }) => isChasing), configurable: true, enumerable: true });
-  const everyone = () => [...herds.boars, ...loners.flatMap(({ wolves: all }) => all), ...(fauna.pack?.wolves ?? []), ...(fauna.patrols ?? []).flatMap(({ all }) => all), ...(fauna.kobolds?.all ?? []), ...(fauna.walkers?.plants ?? [])];
+  const everyone = () => [...herds.boars, ...loners.flatMap(({ wolves: all }) => all), ...(fauna.pack?.wolves ?? []), ...(fauna.patrols ?? []).flatMap(({ all }) => all), ...(fauna.kobolds?.all ?? []), ...(fauna.walkers?.plants ?? []), ...(fauna.pond?.wolves ?? [])];
   roam.fallenLocals = () => everyone().filter(foe => !foe.roams && foe.isGone);
   let clock = 0;
   return Object.assign(fauna, {
@@ -536,7 +560,7 @@ export function withRoamers(fauna, shared, leg = LEG_ID, rows = ROAM[leg]) {
       roam.update(dt, player, { foes: [...herds.targets, ...fauna.loners.targets, ...(fauna.pack?.targets ?? [])], hour: now.hour });
       clock += dt;
       if (isOwn) herds.update(dt, {}, player, clock, now.snap);
-      wolves.update(dt, player, clock);
+      wolves.update(dt, player, clock, fauna.pond?.moodFor);
       kobolds.update(dt, player, clock);
       weeds.live(dt, player, clock, { hour: now.hour, hasSmoke: fauna.hasSmoke, smellsLikeThem: fauna.hasApron });
       update(dt, player, now);

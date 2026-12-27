@@ -218,3 +218,91 @@ export function boarGeometries(simple) {
   };
   return geometries;
 }
+
+// 獨牙。沿用青野豬的骨架與腳位，肩背重新塑形；遠景也保留一長一短的牙和肩峰。
+const ELDER = {
+  desktop: { cell: .033, hairs: 115, rings: 15, sides: 9 },
+  laptop: { cell: .046, hairs: 64, rings: 10, sides: 7 },
+  phone: { cell: .064, hairs: 32, rings: 7, sides: 5 },
+  distant: { cell: .115, hairs: 8, rings: 4, sides: 3 },
+};
+const ash = new THREE.Color('#aaa094'), hide = new THREE.Color('#392c2a'), mask = new THREE.Color('#85746a');
+function oldHide(color, { x, y, z }, [, up]) {
+  color.copy(hide).lerp(mask, smoothstep(.63, .8, z)).lerp(ash, smoothstep(.83, 1.08, y) * .82);
+  color.multiplyScalar((.75 + hash(Math.floor(25 * x), Math.floor(y * 19), Math.floor(23 * z)) * .38) * (.82 + up * .19));
+  if (z > 1.045) color.set('#6e4842');
+}
+
+function ivory(attach, sign, rings, sides) {
+  const broken = sign < 0;
+  const path = [[.045, .52, .86], [.14, .52, .94], [.26, .61, 1], [.32, .82, .995], [.25, 1.045, .89]];
+  const curve = new THREE.CatmullRomCurve3(path.map(([x, y, z]) => new THREE.Vector3(sign * x, y, z)));
+  const length = broken ? .21 : 1;
+  const cut = new THREE.CatmullRomCurve3(Array.from({ length: rings + 1 }, (_, i) => curve.getPointAt(length * i / rings)));
+  const tooth = new THREE.TubeGeometry(cut, rings, .06, sides);
+  const pos = tooth.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const t = Math.floor(i / (sides + 1)) / rings;
+    const v = new THREE.Vector3().fromBufferAttribute(pos, i);
+    const tip = cut.getPointAt(t);
+    v.lerp(tip, t * length * .99);
+    if (broken && t === 1) v.y += hash(i % sides, 41) * .028;
+    pos.setXYZ(i, v.x, v.y, v.z);
+  }
+  if (broken) {
+    const first = rings * (sides + 1);
+    const index = [...tooth.index.array];
+    for (let i = 1; i < sides - 1; i++) index.push(first, first + i + 1, first + i);
+    tooth.setIndex(index);
+  }
+  tooth.computeVertexNormals();
+  attach(tooth, 'jaw', broken ? '#d1ad78' : '#ffe5b9');
+}
+
+export function elderGeometry(level) {
+  const { cell, hairs, rings, sides } = ELDER[level];
+  const { boneIndex } = createSkeleton(JOINTS);
+  const brows = [];
+  const far = level === 'distant';
+  const shapes = BODY.map((part, i) => i < 2 || i === 4 ? { ...part, radius: part.radius.map(r => r * 1.26), flat: .95 } : part);
+  const pieces = [sculpt(shapes, { cell, swell: far ? .024 : level === 'phone' ? .009 : 0, boneIndex, paint: oldHide })];
+  const attach = (geo, bone, color) => pieces.push(attachRigid(geo, boneIndex[bone], color));
+  if (!far) {
+    buildHooves(attach, level === 'desktop');
+    buildTail(attach);
+  }
+  for (const [side, sign] of SIDES) {
+    ivory(attach, sign, rings, sides);
+    attach(new THREE.ConeGeometry(.09, .29, sides).scale(1, 1, .42).rotateZ(-sign * .92).translate(.176 * sign, .855, .64), 'ear' + side, '#503731');
+    if (far) continue;
+    const spot = (x, y, z, w, h, d, color, tilt = 0) => attach(new THREE.SphereGeometry(1, sides, sides - 1)
+      .scale(w, h, d).rotateZ(tilt * sign).translate(x * sign, y, z), 'head', color);
+    spot(.036, .568, 1.092, .017, .026, .012, '#160f10', -.24);
+    spot(.104, .693, .79, .04, .028, .029, '#22181a');
+    spot(.111, .693, .81, .026, .019, .019, sign > 0 ? '#e88e35' : '#bcc0aa');
+    spot(.115, .692, .824, .013, .014, .01, '#180d0c');
+    spot(.116, .7, .831, .006, .006, .005, '#ffefd0');
+    const from = pieces.reduce((n, g) => n + g.attributes.position.count, 0);
+    spot(.093, .724, .795, .066, .021, .032, '#493735', .36);
+    brows.push({ from, size: pieces.at(-1).attributes.position.count, drop: sign < 0 ? .024 : .009 });
+  }
+  if (!far) {
+    // 舊傷沿著混濁的那隻眼，分兩截，留一道暗邊。
+    for (const line of [[[-.03,.818,.72],[-.06,.793,.755],[-.093,.72,.806]], [[-.122,.678,.79],[-.15,.635,.745],[-.173,.59,.693]]]) {
+      const arc = new THREE.CatmullRomCurve3(line.map(v => new THREE.Vector3(...v)));
+      attach(new THREE.TubeGeometry(arc, 5, .009, sides), 'head', '#c39078');
+    }
+  }
+  for (let i = 0; i < hairs; i++) {
+    const z = .59 - .94 * i / hairs;
+    const x = .26 * (hash(i, 12) - .5);
+    const h = backHeight(z) + .04;
+    const length = (far ? .40 + .18 * hash(i, 9) : .19 + .14 * hash(i, 9)) * smoothstep(-.46, .24, z);
+    const bone = z > .39 ? 'neck' : z > -.1 ? 'chest' : 'hips';
+    attach(new THREE.ConeGeometry(far ? .154 : .046, length + .1, 3).scale(.72, 1, 1.28)
+      .rotateX(-.61).rotateZ(-x * 4).translate(x, h + length * .25, z - .047), bone, i % 4 ? '#b6a894' : '#5c4e43');
+  }
+  const geometry = mergeSkinned(pieces);
+  geometry.userData.brows = brows;
+  return geometry;
+}

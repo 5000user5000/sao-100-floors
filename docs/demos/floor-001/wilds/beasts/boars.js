@@ -2,8 +2,11 @@
 // 心情：calm 平常、watch 看著你、threat 刨地、charge 衝撞、spent 衝完喘氣、flee 小豬逃跑；被劍打到：hurt 縮一下、down 倒在地上。
 import { clamp, distance, easeFactor, hash, wrapAngle } from '../lib/math.js';
 import { FEEL } from '../fight/feel.js';
+import { OPENING } from '../fight/opening.js';
 import { stopAtWall } from '../lib/walls.js';
+import { placesFor } from './stage-places.js';
 import { BoarBody } from './boar-body.js';
+import { crash, isSeated, stopAtHard } from './crash.js';
 import { Foe } from './foe.js';
 import { createFurMaterial } from './fur.js';
 import { LOOK, NERVE, breathOut, kickSoil } from './nerve.js';
@@ -41,7 +44,7 @@ const sizeOf = (index, { isSow, young }) => {
 };
 const SNOUT_REACH = 0.85; // 鼻子在身體前面多遠
 const ELBOW_ROOM = 0.75;
-const SHOULDER = 0.45; // 衝撞時離欄杆多近會停住
+const SHOULDER = 0.45; // 衝撞時離欄杆、樹幹多近會停住
 
 // 在哪裡待過，身上沾多少泥
 const MUD_AT = { wallow: 1, field: 0.62, 'log-bridge': 0.3 };
@@ -77,13 +80,28 @@ class Boar extends Foe {
     return this.mood === 'threat' ? this.moodSeconds : null;
   }
 
+  // 騰得出來對付闖進來的狼：沒在跟人打，也沒有正要衝、正在衝
+  get canFaceOff() {
+    return !this.isAngry && (this.mood === 'calm' || this.mood === 'watch' || this.mood === 'spent');
+  }
+
   flinch({ floors, skill }) {
     const { mood } = this;
-    if (floors) this.setMood('down', LIES_FOR);
-    else if (mood === 'charge' || mood === 'down') return; // 衝起來了，停不住
+    if (floors) {
+      if (mood === 'threat') this.openUp(LIES_FOR, 'floored'); // 正要衝，被打倒
+      this.setMood('down', LIES_FOR);
+    } else if (mood === 'charge' || mood === 'down') return; // 衝起來了，停不住
+    else if (this.isOpen) return; // 破綻開了就開到底，挨刀不會馬上又刨地
     else if (this.isSteady && !skill) return;
     else if (mood === 'threat' && !skill && this.holds()) this.setMood('threat', Math.max(this.moodSeconds, NERVE[this.kind].winds ?? ANGRY_PAWING));
     else this.setMood('hurt', FLINCHES);
+  }
+
+  // 這一次衝過頭，破綻幾秒。firstOpening：第一次的長一點，用掉就沒了（第二課那一頭）
+  takesOpening() {
+    const { firstOpening = OPENING.boar } = this;
+    this.firstOpening = undefined;
+    return firstOpening;
   }
 
   calmDown() {
@@ -95,6 +113,7 @@ class Boar extends Foe {
     this.mood = mood;
     this.moodSeconds = seconds;
     if (mood !== 'threat' && mood !== 'charge') this.isSteady = false;
+    if (mood !== 'spent' && mood !== 'down') this.shut();
     if (mood === 'charge') this.broken = 0;
   }
 }
@@ -103,8 +122,9 @@ export class BoarHerds {
   // placeInHerd(群, 第幾頭, 時鐘, 玩家)：這一頭該站哪、面向哪、擺什麼姿勢；walls：衝撞時會被擋住的欄杆
   // strays：不跟群的，見 strays.js；canStandAt(x, y)：牠們走得到的地方
   // scatters：打倒一頭，其他的就跑開的是哪一群
-  constructor({ scene, quality, groups = [], scatters = null, placeInHerd, strays = [], canStandAt = () => true, walls = [], puffs, sound, hurtPlayer }) {
-    Object.assign(this, { quality, scatters, placeInHerd, canStandAt, walls, puffs, sound, hurtPlayer });
+  // stones、stoneWalls：大石頭和舊石牆，正面撞上會露出破綻；shakeTree(樹, 往哪邊)：樹晃一下。見 crash.js
+  constructor({ scene, quality, groups = [], scatters = null, placeInHerd, strays = [], canStandAt = () => true, walls = [], stones = [], stoneWalls = [], shakeTree, puffs, sound, hurtPlayer }) {
+    Object.assign(this, { quality, scatters, placeInHerd, canStandAt, walls, stones, stoneWalls, shakeTree, puffs, sound, hurtPlayer });
     this.coats = {};
     this.boars = [];
     const low = quality.name === 'phone';
@@ -170,6 +190,7 @@ export class BoarHerds {
 
   update(dt, groupsById, player, clock, snap) {
     const within = this.quality.beasts.simulateWithin;
+    this.player = player;
     this.#scatter(player);
     for (const boar of this.boars) {
       if (boar.roams && !boar.isOut) continue;
@@ -265,6 +286,7 @@ export class BoarHerds {
     boar.pose = goal.pose;
     boar.scared = null;
     boar.mood = 'calm';
+    boar.shut();
   }
 
   #live(boar, group, goal, player, dt, clock) {
@@ -278,7 +300,7 @@ export class BoarHerds {
     // 正趕著歸隊，顧不得盯著人看
     const isHurrying = Boolean(goal.hurries) && distance(boar, goal) > 1.5 && boar.mood === 'calm';
     if (!isHurrying) this.#feel(boar, group, player, near, loudness, dt, clock);
-    const intent = this.#decide(boar, goal, player, near, dt);
+    const intent = boar.faces && boar.canFaceOff ? this.#faceOff(boar, dt) : this.#decide(boar, goal, player, near, dt);
     this.#move(boar, intent, dt);
     this.#showHold(boar, dt);
     this.#keepApart(boar, player, near, dt);
@@ -302,7 +324,7 @@ export class BoarHerds {
   #feel(boar, group, player, near, loudness, dt, clock) {
     boar.moodSeconds -= dt;
     boar.anger = player.isSafe || near > ANGRY_WITHIN ? 0 : Math.max(0, boar.anger - dt);
-    const guardsYoung = boar === this.mother
+    const guardsYoung = boar === this.mother && !boar.faces // 正對著狼：人貼到身邊才先趕人
       && this.boars.some(other => other.young && other.awake && distance(other, player) < 4.5);
     if (!boar.anger) Object.assign(boar, { isStruck: false, broken: 0 });
     const mayCome = boar.isBold && !(boar.rises > 0) && boar.mayCome(player);
@@ -311,7 +333,7 @@ export class BoarHerds {
       if (boar.mood === 'threat' || boar.mood === 'charge') boar.setMood('spent', 1.2);
     }
     const comesOver = mayCome && near < BOLD_WITHIN;
-    const tooClose = comesOver || (boar === this.mother && near < THREATEN_WITHIN * loudness); // 青野豬不惹牠就不理人
+    const tooClose = comesOver || (boar === this.mother && near < THREATEN_WITHIN * (boar.faces ? 1 : loudness)); // 青野豬不惹牠就不理人
     const waits = !boar.young && this.boars.some(other => other !== boar && other.isComing && isSameHerd(boar, other)); // 一群裡一次只有一頭動手，別的看著
     if (comesOver && !waits && !boar.anger && (boar.mood === 'calm' || boar.mood === 'watch')) {
       this.#threaten(boar, BOLD_PAWING);
@@ -346,7 +368,9 @@ export class BoarHerds {
       boar.hasHit = boar.isHalted = false;
       this.sound.at('charge', boar);
     } else if (boar.mood === 'charge') {
-      boar.setMood('spent', boar.anger ? 1.4 : 2.4);
+      const seconds = boar.isHalted ? OPENING.boar : boar.takesOpening();
+      boar.setMood('spent', boar.anger ? seconds : 2.4);
+      if (!boar.isHalted) boar.openUp(seconds); // 沒撞到人
     } else if (strikesBack && near < ANGRY_CHARGE_WITHIN) {
       this.#threaten(boar); // 縮一下、喘完、爬起來：再來一次
     } else if (boar.anger && boar.mood !== 'watch') {
@@ -387,7 +411,7 @@ export class BoarHerds {
       case 'down':
         return { pose: 'lie', heading: boar.heading, turnRate: 0, speed: 0 };
       case 'spent':
-        return { pose: 'stand', heading: boar.heading, turnRate: 2.6, speed: 0 };
+        return { pose: isSeated(boar) ? 'dazed' : boar.isOpen ? 'spent' : 'stand', heading: boar.isOpen && boar.openedBy === 'crashed' ? boar.reelsTo : boar.heading, turnRate: 2.6, speed: 0 };
       case 'flee': {
         const canReachMother = boar.young && this.mother?.awake && distance(boar, this.mother) > 1.2 && distance(this.mother, player) > 2;
         const heading = canReachMother ? headingTo(boar, this.mother) : toPlayer + Math.PI;
@@ -396,6 +420,12 @@ export class BoarHerds {
       default:
         return this.#goAboutTheDay(boar, goal);
     }
+  }
+
+  // 正對著闖進泥塘的狼（legs/meadow/mud-pond.js）。人站得太近，牠照樣先趕人
+  #faceOff(boar, dt) {
+    if (boar.faces.paws && Math.random() < dt * 14) raiseDust(this.puffs, boar, 2, 0.3, FEEL.dust);
+    return boar.faces;
   }
 
   // 真的撞到人：停住、彈開。只有樣子停了，這一次衝撞還是衝到原本的時間才喘氣；閃掉的照樣衝過去
@@ -431,6 +461,8 @@ export class BoarHerds {
     const isPushed = boar.slideBack(dt);
     if (!charging && !isPushed) return;
     for (const wall of this.walls) if (stopAtWall(boar, before, wall, SHOULDER)) boar.speed *= 0.5;
+    const struck = stopAtHard(boar, before, this, SHOULDER);
+    if (struck && charging && !boar.isHalted) crash(boar, struck, { ...this, isPhone: this.quality.name === 'phone' }); // 先撞到人就不算
   }
 
   #keepApart(boar, player, near, dt) {
@@ -463,9 +495,10 @@ export class BoarHerds {
     const byDistance = this.boars
       .map(boar => ({ boar, away: boar.awake && !boar.isGone ? distance(boar, player) : Infinity }))
       .sort((a, b) => a.away - b.away);
-    byDistance.forEach(({ boar, away }, rank) => {
+    const stays = new Set(placesFor(byDistance.filter(({ away }) => away < within).map(({ boar }) => boar), visible));
+    byDistance.forEach(({ boar, away }) => {
       const { body } = boar;
-      const shown = rank < visible && away < within;
+      const shown = stays.has(boar);
       body.mesh.visible = shown;
       if (!shown) return;
       body.mesh.castShadow = away < shadowWithin;

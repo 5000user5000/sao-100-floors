@@ -7,17 +7,24 @@ import { FRAMES, GAITS } from './gait-clips.js';
 import { LOOK } from './nerve.js';
 import { createSkeleton } from './sculpt.js';
 
-const POSE_KEYS = ['neck', 'head', 'ear', 'dip', 'roll', 'drop', 'fold'];
+// lean：整個身體往前倒（正，屁股翹、胸口低）或往後坐（負）幾弧度；slack：四隻腳撐不住，離開站的位置幾成，往哪滑見 design.slack
+const POSE_KEYS = ['neck', 'head', 'ear', 'dip', 'roll', 'drop', 'fold', 'lean', 'slack'];
 
 // 每隻腳在一個循環的哪裡著地。走：左後、左前、右後、右前，一隻一隻來；小跑：對角一起
 const WALK = { HindL: 0, FrontL: 0.22, HindR: 0.5, FrontR: 0.72 };
 const TROT = { HindL: 0, FrontL: 0.48, HindR: 0.5, FrontR: 0.98 };
 const ON_GROUND = { walk: 0.63, trot: 0.46 }; // 一個循環裡腳踩在地上的比例；奔跑照動作資料
 const GRAVITY = 9.81;
+// 露出破綻的時候喘得多大：實戰跟著 fight/winded.js，單獨展示姿勢才用 pace。lift 身體起伏幾公尺，nod 頭點幾弧度，sway 站不穩、左右晃幾弧度
+export const PANT = { pace: 12.1, lift: 0.028, nod: 0.13, sway: 0.075 };
+export const isWinded = poseName => poseName === 'spent' || poseName === 'dazed'; // 露出破綻：衝過頭、撲空；撞上硬的東西
 
 const angleBetween = (a, b) => Math.atan2(b[2] - a[2], b[1] - a[1]);
 const lengthBetween = (a, b) => Math.hypot(b[1] - a[1], b[2] - a[2]);
 
+const ACROSS = new THREE.Vector3(1, 0, 0);
+const AHEAD = new THREE.Vector3(0, 0, 1);
+const [turnOut, turnDown] = [new THREE.Quaternion(), new THREE.Quaternion()];
 const REACH_DOWN = 0.2; // 腳最多往上或往下找多遠，模型公尺
 const SIDES = [
   ['L', 1],
@@ -48,7 +55,8 @@ function sample(list, width, k, at) {
 }
 
 export class Quadruped {
-  // design：{ joints, legs, poses, moves: 照誰的動作（wolf、horse、cow）, supple: 脊椎多軟 0～1, tuck: 趴下時前後腳各放哪 { ahead, up, toe 腳掌轉多少 } }；size：放大幾倍
+  // design：{ joints, legs, poses, moves: 照誰的動作（wolf、horse、cow）, supple: 脊椎多軟 0～1, tuck: 趴下時前後腳各放哪 { ahead, up, toe 腳掌轉多少 },
+  //   slack: 撐不住時腳滑到哪 { ahead 往前幾公尺, aside 整條腿往外倒幾弧度, flat 最後一節放平幾弧度 }：Front、Hind，和 near（靠人那一側的前腳，和 looksTo 相反的那一側） }；size：放大幾倍
   constructor({ geometry, material, design, size, seed, name }) {
     this.design = design;
     this.limbs = limbsOf(design.legs);
@@ -73,6 +81,7 @@ export class Quadruped {
     this.push = 0; // 身體往前上頂的力道
     this.brace = 0; // 撐住的樣子擺到幾成；isBraced、manner（哪一種）、bracedFor（撐住幾秒了）由 foe.js 說
     this.bracedFor = Infinity;
+    this.looksTo = 1; // 露出破綻時頭歪向自己的左邊（1）還是右邊（-1）
   }
 
   // speed：公尺／秒；poseName：design.poses 的鍵
@@ -128,7 +137,9 @@ export class Quadruped {
   #easePose(dt, poseName) {
     const { poses } = this.design;
     const target = poses[poseName] ?? poses.stand;
-    const ease = easeFactor(dt, poseName === 'look' ? 9 : 4.2);
+    // 腿軟下去、爬起來都要快：0.9 秒的破綻裡要看得到，喘完馬上站得直
+    const isDown = Math.abs(this.pose.lean) > 0.04 || target.lean;
+    const ease = easeFactor(dt, isDown ? 13 : poseName === 'look' || isWinded(poseName) ? 9 : 4.2);
     for (const key of POSE_KEYS) this.pose[key] += ((target[key] ?? 0) - this.pose[key]) * ease;
   }
 
@@ -176,7 +187,8 @@ export class Quadruped {
     const twist = Math.sin(gait.angle) * 0.05 * gait.moving * (1 - gait.gallop);
     const rock = Math.cos(gait.angle) * 0.035 * gait.moving * (1 - gait.gallop) * (1 - gait.trot); // 走路時屁股左右晃
     bones.hips.position.y = this.hipsRestHeight + lift;
-    bones.hips.rotation.set(pitch, -twist * 0.5, pose.roll + wriggle + rock);
+    const sway = isWinded(poseName) ? PANT.sway * (1 - 0.7 * pose.slack) * Math.sin(time * 4.3) : 0;
+    bones.hips.rotation.set(pitch + pose.lean, -twist * 0.5, pose.roll + wriggle + rock + sway);
     bones.chest.rotation.set(pose.dip * 1.1 + gait.chest - pitch, twist, -rock * 1.4);
     return lift;
   }
@@ -223,7 +235,8 @@ export class Quadruped {
       forward = pulling ? lerp(0.14, -0.13, scrape * 2) : lerp(-0.13, 0.14, scrape * 2 - 1);
       height = pulling ? 0.008 : Math.sin((scrape * 2 - 1) * Math.PI) * 0.13;
     }
-    const { tuck } = this.design;
+    const { tuck, slack } = this.design;
+    if (slack && pose.slack > 0.02) forward += pose.slack * (this.#slackOf(limb).ahead ?? 0);
     if (tuck && pose.fold > 0.02) {
       forward = lerp(forward, tuck[limb.leg].ahead, pose.fold);
       height = lerp(height, tuck[limb.leg].up, pose.fold);
@@ -234,7 +247,13 @@ export class Quadruped {
       forward = lerp(forward, (limb.leg === 'Front' ? 0.17 : 0.13) + kick, pose.fold);
       height = lerp(height, pose.drop + tucked, pose.fold);
     }
-    return { forward, height, swing: swing * (1 - pose.fold) };
+    const flat = pose.slack > 0.02 ? pose.slack * (this.#slackOf(limb).flat ?? 0) : 0;
+    return { forward, height, swing: swing * (1 - pose.fold) + flat, flat };
+  }
+
+  #slackOf({ leg, side }) {
+    const { slack } = this.design;
+    return leg === 'Front' && (side === 'L') === this.looksTo < 0 ? slack.near : slack[leg];
   }
 
   // 腿根此刻在哪：骨盆和胸口會俯仰，腿根跟著動
@@ -258,17 +277,18 @@ export class Quadruped {
     const { bones, pose } = this;
     for (const limb of this.limbs) {
       const { toe, parent, bend } = limb.joints;
-      const { forward, height, swing } = this.#footOffset(limb, gait, poseName);
+      const { forward, height, swing, flat } = this.#footOffset(limb, gait, poseName);
       limb.forward = forward;
       const [socketUp, socketAhead] = this.#socketOf(limb);
       const curl = pose.fold * (this.design.tuck?.[limb.leg].toe ?? 0.9);
       // 腳掌有長度：最後一節斜的時候抬高一點，掌尖才不會插進地裡
-      const hoofUp = toe[1] + height + limb.ground * (1 - pose.fold) + 0.05 * Math.abs(swing) * (height < 0.03 ? 1 : 0);
+      const hoofUp = toe[1] + height + limb.ground * (1 - pose.fold) + 0.05 * Math.abs(swing - flat) * (height < 0.03 ? 1 : 0);
       const [up, ahead] = [
         limb.shank[0] * Math.cos(-swing) - limb.shank[1] * Math.sin(-swing),
         limb.shank[0] * Math.sin(-swing) + limb.shank[1] * Math.cos(-swing),
       ];
-      const down = hoofUp - up - socketUp;
+      const aside = pose.slack > 0.02 ? pose.slack * (this.#slackOf(limb).aside ?? 0) : 0; // 整條腿往外倒：照樣搆得到地，所以要伸長一點
+      const down = (hoofUp - up - socketUp) / Math.cos(aside);
       const aheadBy = toe[2] + forward - ahead - socketAhead;
       const { upperLength: a, lowerLength: b } = limb;
       const reach = clamp(Math.hypot(down, aheadBy), 0.09, a + b - 0.002);
@@ -282,7 +302,9 @@ export class Quadruped {
       const parentPitch = bones.hips.rotation.x + (parent === 'chest' ? bones.chest.rotation.x : 0);
       const upperTurn = upperAngle - limb.upperRest;
       const lowerTurn = lowerAngle - limb.lowerRest;
-      bones[`${limb.leg}Upper${limb.side}`].rotation.x = upperTurn - parentPitch;
+      const upper = bones[`${limb.leg}Upper${limb.side}`];
+      if (aside) upper.quaternion.setFromAxisAngle(ACROSS, -parentPitch).multiply(turnOut.setFromAxisAngle(AHEAD, limb.side === 'L' ? aside : -aside)).multiply(turnDown.setFromAxisAngle(ACROSS, upperTurn));
+      else upper.rotation.set(upperTurn - parentPitch, 0, 0);
       bones[`${limb.leg}Lower${limb.side}`].rotation.x = lowerTurn - upperTurn;
       bones[`${limb.leg}Foot${limb.side}`].rotation.x = -lowerTurn - swing + curl - limb.slope * (1 - pose.fold);
     }

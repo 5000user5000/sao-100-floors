@@ -2,6 +2,7 @@
 // 節奏照第 28 層的狼（wolves.js、scent-rules.js，@clktease）：咬之前先壓低，咬完隔 1.4～1.9 秒，被打會中斷。
 // 不同的地方：壓低久一點、頭上有提示，一次只有一隻撲，第一次拿劍的人才躲得開。
 import { FEEL } from '../fight/feel.js';
+import { OPENING } from '../fight/opening.js';
 import { clamp, distance, smoothstep, wrapAngle } from '../lib/math.js';
 import { Foe } from './foe.js';
 
@@ -11,7 +12,7 @@ const ANGRY_FOR = 14;
 const CROUCHES = 0.6; // 撲之前壓低幾秒
 const LEAPS = 0.24;
 const LEAP_SPEED = 9; // 人在跑的話再快一點，見 #leap
-const LANDS = 0.5; // 咬完站穩
+const LANDS = 0.5; // 咬完站穩。撲空的久一點，露出破綻：OPENING.wolf
 const REACH = 2.6; // 這麼近才撲
 const BITES_WITHIN = 1.5;
 const FACES = 0.7; // 撲的方向和人差這麼多弧度以內才咬得到
@@ -56,7 +57,8 @@ export class FightingWolf extends Foe {
 
   // 每挨一刀普攻就擲，撐住馬上壓低，不縮、不等：不然連砍的時候牠永遠輪不到。正撲在半空中的不擲，照舊打得斷
   flinch({ floors, skill }) {
-    if (this.isSteady && !skill) return;
+    if ((this.isSteady && !skill) || (this.isOpen && !floors)) return; // 破綻開了就開到底
+    if (floors && this.chargesIn !== null) this.openUp(LIES_FOR, 'floored');
     const isLeaping = this.bite?.seconds >= CROUCHES && this.bite.seconds < CROUCHES + LEAPS;
     if (!skill && this.isHunting && !this.liesFor && !isLeaping && this.#isFree(BETWEEN - CROUCHES) && this.holds()) {
       Object.assign(this, { bite: { seconds: 0 }, hurtFor: 0, restFor: 0 });
@@ -70,6 +72,7 @@ export class FightingWolf extends Foe {
   }
 
   calmDown() {
+    this.shut();
     Object.assign(this, { bite: null, hurtFor: 0, liesFor: 0, isHunting: false, isSteady: false, broken: 0 });
   }
 
@@ -80,7 +83,7 @@ export class FightingWolf extends Foe {
     const toPlayer = headingTo(this, player);
     this.isHunting = true;
     this.pack = pack;
-    if (this.tookHold()) this.reaction === 'north' ? pack.sound?.at('step', this, 'grass') : pack.sound?.at('snarl', this); // 北狼不叫，只聽得到腳踩進草裡
+    if (this.tookHold()) this.reaction === 'north' ? pack.sound?.at('step', this, pack.sound.doublePaws ? 'paws' : 'grass') : pack.sound?.at('snarl', this); // 北狼不叫，只聽得到腳踩進草裡
     this.restFor -= dt;
     this.hurtFor = Math.max(0, this.hurtFor - dt);
     this.liesFor = Math.max(0, this.liesFor - dt);
@@ -88,6 +91,7 @@ export class FightingWolf extends Foe {
     if (this.hurtFor) return { heading: toPlayer, speed: 0, pose: 'growl' };
     if (this.bite) return this.#leap(dt, player, { near, toPlayer, pack, runs, hurtPlayer });
     if (near < REACH && this.restFor <= 0 && this.#isFree() && !player.isDown) {
+      this.shut();
       this.bite = { seconds: 0 };
       return { heading: toPlayer, speed: 0, pose: 'growl' };
     }
@@ -116,12 +120,16 @@ export class FightingWolf extends Foe {
       return { heading: bite.way, speed: bite.isHalted || (isClose && near < 0.9) ? 0 : LEAP_SPEED + player.speed * 0.4, pose: 'bite', rushes: true };
     }
     this.isSteady = false;
-    if (before < CROUCHES + LEAPS) Object.assign(pack, { sinceBite: 0, bitBy: this });
-    if (bite.seconds > CROUCHES + LEAPS + LANDS) {
+    if (before < CROUCHES + LEAPS) {
+      Object.assign(pack, { sinceBite: 0, bitBy: this });
+      if (!bite.isHalted) this.openUp(OPENING.wolf);
+      if (this.body) this.body.looksTo = wrapAngle(toPlayer - bite.way) > 0 ? -1 : 1; // 趴下去，臉轉到不看人的那一邊
+    }
+    if (bite.seconds > CROUCHES + LEAPS + (bite.isHalted ? LANDS : OPENING.wolf)) {
       this.bite = null;
       this.restFor = RESTS[0] + Math.random() * (RESTS[1] - RESTS[0]);
     }
-    return { heading: bite.way, speed: 0, pose: 'bite', rushes: true };
+    return { heading: bite.way, speed: 0, pose: this.isOpen ? 'spent' : 'bite', rushes: true };
   }
 
   // 照 hunt 說的走這一格

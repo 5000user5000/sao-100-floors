@@ -18,6 +18,7 @@ export class Foe {
     this.broken = 0; // 這一場被打斷幾次了
     this.isSteady = false; // 撐住了：這一次預備和出招，普攻打不斷
     this.dice = Math.random;
+    this.openFor = 0; // 破綻還有幾秒，見 fight/opening.js
   }
 
   get isAngry() {
@@ -26,6 +27,21 @@ export class Foe {
 
   get height() {
     return groundHeight(this.x, this.y);
+  }
+
+  // 露出破綻：砍下去比較痛
+  get isOpen() {
+    return this.openFor > 0 && !this.isGone;
+  }
+
+  // by：missed 大招落空、crashed 撞上樹和石頭、floored 準備大招時被打倒
+  openUp(seconds, by = 'missed') {
+    Object.assign(this, { openFor: seconds, openedBy: by });
+  }
+
+  // 又開始準備了，或這一場結束了
+  shut() {
+    this.openFor = 0;
   }
 
   // 避免衝過人。碰到就停，原本的出招與喘息時間照算。deep：已經擠進去多少，彈開時一起退出來
@@ -69,6 +85,7 @@ export class Foe {
     this.impact = null;
     if (this.body) this.body.impact = null;
     this.calmDown(); // 可能正衝到一半、咬到一半
+    this.shut();
     Object.assign(this, { isGone: true, awake: false, backIn: this.comesBack, anger: 0, speed: 0, push: { x: 0, y: 0 }, hasJustFallen: true });
     return true;
   }
@@ -106,6 +123,7 @@ export class Foe {
 
   // 被推開的那一段。回傳 true 就是真的被推動了
   slideBack(dt) {
+    if (this.openFor > 0) this.openFor -= dt;
     const hit = this.impact;
     if (hit) {
       const by = advanceStep(hit, dt);
