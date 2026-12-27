@@ -2,7 +2,7 @@
 // 別的分頁重新開始或匯入之後，舊分頁不能把舊進度寫回來：openSave({ onReplaced })。
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { openSave, memoryAdapter as tempAdapter, SLOT, LEGACY_KEY, REPLACED_NOTICE } from '../save.js';
+import { openSave, memoryAdapter as tempAdapter, SLOT, SWAP_KEY, LEGACY_KEY, REPLACED_NOTICE } from '../save.js';
 
 const memoryAdapter = () => ({ ...tempAdapter(), durable: true });
 const YES = { confirmed: true };
@@ -34,6 +34,8 @@ const backup = async (col, restarted) => {
   await s.patch((w) => w.addCol(col));
   return s.exportJSON();
 };
+// 不認得換檔序號的後端：只有 read(key)、update(fn, key)，和舊版模組一樣
+const oldModule = (a) => ({ map: a.map, durable: true, read: (key) => a.read(key), update: (fn, key) => a.update((raw) => fn(raw), key) });
 const refused = (r) => assert.deepEqual([r.ok, r.status, r.reason, r.notice], [false, 'rejected', 'replaced', REPLACED_NOTICE]);
 
 test('別的分頁重新開始後，舊分頁整筆不寫、通知一次；沒有通知頻道也一樣', async () => {
@@ -178,14 +180,14 @@ test('isUnlocked() 只是查詢，不通知，也不會讓舊分頁又可以寫'
   refused(await old.save());
 });
 
-test('寫入途中存檔被匯入換掉：通知先到、寫入後結束，仍然擋住下一次', async () => {
+test('存檔已經被匯入換掉、通知在寫入途中才到：這一筆和下一筆都擋', async () => {
   const a = memoryAdapter(), ch = bus(), file = await backup(77);
   const old = await oldTab(a, { channel: ch() }), other = at(15, a, { channel: ch() });
   ch.held = true;
   await other.replace(file, YES);
-  const late = old.save(); // 通知還沒到：這一筆擋不住（匯入檔沒有 restarted_at）
+  const late = old.save(); // 通知還沒到
   ch.flush();
-  await late;
+  refused(await late);
   refused(await old.save());
   assert.equal(old.calls.length, 1);
 });
@@ -238,4 +240,222 @@ test('從舊鍵匯入的進度也會擋', async () => {
   assert.equal((await s.patch((w) => w.addCol(1))).ok, true);
   await at(15, a, { legacy: ls }).replace(null, YES);
   refused(await s.patch((w) => w.addCol(1)));
+});
+
+// ---------- 換檔序號 ----------
+// 時鐘停在同一毫秒：restarted_at 分不出兩次重新開始
+const frozen = async (run) => {
+  const Real = globalThis.Date, now = Real.UTC(2026, 0, 20, 9);
+  globalThis.Date = class extends Real { constructor(...a) { if (a.length) super(...a); else super(now); } static now() { return now; } };
+  try { await run(); } finally { globalThis.Date = Real; }
+};
+
+test('沒有頻道，匯入前後都沒有 restarted_at：每一筆都擋', async () => {
+  const a = memoryAdapter(), old = await oldTab(a);
+  await at(15, a).replace(await backup(77), YES);
+  refused(await old.save());
+  refused(await old.save());
+  assert.deepEqual([stored(a).player.col, old.calls.length], [77, 1]);
+});
+
+test('同一毫秒連續重新開始：仍然擋得住', () => frozen(async () => {
+  const a = memoryAdapter(), other = at(15, a);
+  await other.replace(null, YES);
+  const old = await oldTab(a);
+  await other.replace(null, YES);
+  refused(await old.save());
+  refused(await old.save());
+  assert.deepEqual([stored(a).player.col, old.calls.length], [0, 1]);
+}));
+
+test('擋下之後，存檔再換成時間相同的另一份，沒重新讀取就一直擋', async () => {
+  const a = memoryAdapter(), old = await oldTab(a), other = at(15, a);
+  await other.replace(null, YES);
+  refused(await old.save());
+  await other.replace(await backup(77), YES);
+  refused(await old.save());
+  assert.equal(stored(a).player.col, 77);
+  // 不記序號的舊版模組換的也一樣
+  const b = memoryAdapter(), plain = oldModule(b), old2 = await oldTab(b);
+  await at(15, plain).replace(null, YES);
+  refused(await old2.save());
+  await at(15, plain).replace(await backup(77), YES);
+  refused(await old2.save());
+  assert.equal(stored(b).player.col, 77);
+});
+
+test('通知晚到、但新進度已經讀進來：不重複通知，也不擋正常寫入', async () => {
+  for (const how of ['load', 'patch', 'own']) {
+    const a = memoryAdapter(), ch = bus(), old = await oldTab(a, { channel: ch() });
+    ch.held = true;
+    await at(15, a, { channel: ch() }).replace(null, YES);
+    if (how === 'patch') refused(await old.save());
+    if (how === 'own') await old.s.replace(null, YES);
+    else await old.s.load();
+    const before = old.calls.length;
+    assert.equal(before, how === 'own' ? 0 : 1, how);
+    ch.flush();
+    assert.equal(old.calls.length, before, how);
+    assert.equal((await old.s.patch((w) => w.addCol(3))).ok, true, how);
+    assert.equal(stored(a).player.col, 3, how);
+  }
+});
+
+test('讀取途中收到通知：讀到的就是那一次，直接可以寫；還有更新的一次就繼續擋', async () => {
+  for (const newer of [false, true]) {
+    const a = memoryAdapter(), ch = bus(), sent = [], sender = ch(), old = await oldTab(a, { channel: ch() });
+    await at(15, a, { channel: { postMessage: (m) => sent.push(m) } }).replace(null, YES);
+    const reading = old.s.load();
+    await Promise.resolve();
+    sender.postMessage(newer ? { ...sent[0], swap: sent[0].swap + 1 } : sent[0]);
+    await reading;
+    assert.equal(old.calls.length, 1);
+    const r = await old.s.patch((w) => w.addCol(3));
+    if (newer) refused(r); else assert.equal(r.ok, true);
+  }
+});
+
+test('在通知裡直接存檔：不論誰先發現都不會寫進新進度', async () => {
+  for (const first of ['load', 'patch', 'message']) {
+    const a = memoryAdapter(), ch = bus(), late = [];
+    const s = at(30, a, { channel: first === 'message' ? ch() : null, onReplaced: () => { late.push(s.patch((w) => w.setWorld({ step: 99 }))); } });
+    await s.load();
+    await s.patch((w) => w.addCol(910));
+    await at(15, a, { channel: first === 'message' ? ch() : null }).replace(null, YES);
+    if (first === 'load') await s.load();
+    if (first === 'patch') await s.patch((w) => w.addCol(1));
+    assert.equal(late.length, 1, first);
+    refused(await late[0]);
+    assert.equal(stored(a).floor030_world, undefined, first);
+    await s.load();
+    assert.equal((await s.patch((w) => w.addCol(2))).ok, true, first);
+    assert.equal(late.length, 1, first);
+  }
+});
+
+test('load() 還沒回來就排進去的舊寫入：讀到換過的進度時一起擋下；平常的不受影響', async () => {
+  const a = memoryAdapter(), old = await oldTab(a);
+  old.s.load();
+  assert.equal((await old.save()).ok, true);
+  await at(15, a).replace(null, YES);
+  const reading = old.s.load(), queued = old.save();
+  assert.equal((await reading).doc.player.col, 0);
+  refused(await queued);
+  assert.deepEqual([stored(a).player.col, old.calls.length], [0, 1]);
+  assert.equal((await old.save()).ok, true);
+});
+
+test('主檔被清掉後直接存檔：建出新檔，之後照常寫', async () => {
+  const a = memoryAdapter();
+  await at(15, a).replace(null, YES);
+  const old = await oldTab(a);
+  a.map.delete(SLOT);
+  assert.equal((await old.save()).ok, true);
+  assert.equal((await old.save()).ok, true);
+  assert.deepEqual([stored(a).player.col, old.calls.length], [20, 0]);
+});
+
+test('沒有給 onReplaced：讀寫不多取序號，寫出的內容和通知都和原本一樣', async () => {
+  const a = memoryAdapter(), ch = bus(), asked = [], heard = [];
+  const spy = { ...a, read: (key, also) => { asked.push(also); return a.read(key, also); }, update: (fn, key, also) => { asked.push(also); return a.update(fn, key, also); } };
+  const s = at(30, spy, { channel: ch() });
+  s.onChange((m) => heard.push(m));
+  await s.load();
+  await s.patch((w) => w.addCol(1));
+  assert.deepEqual([...new Set(asked)], [undefined]);
+  assert.deepEqual([...a.map.keys()], [SLOT]);
+  const other = at(15, a, { channel: ch() });
+  await other.patch((w) => w.addCol(1));
+  await other.replace(null, YES);
+  assert.deepEqual(heard, [{ rev: 2, by: 'f015' }, { rev: 0, by: 'f015', replaced: true }]);
+  assert.equal((await s.patch((w) => w.addCol(5))).ok, true);
+  assert.equal(stored(a).player.col, 5);
+});
+
+test('換檔序號不進存檔和匯出檔', async () => {
+  const a = memoryAdapter(), plain = memoryAdapter(), s = at(30, a, { onReplaced() {} }), old = at(30, oldModule(plain));
+  const shape = (v) => (v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, shape(v[k])])) : typeof v);
+  for (const x of [s, old]) { await x.replace(null, YES); await x.patch((w) => w.addCol(1)); }
+  const file = await s.exportJSON();
+  assert.equal(file, a.map.get(SLOT));
+  assert.deepEqual(shape(JSON.parse(file)), shape(JSON.parse(await old.exportJSON())));
+  assert.equal(file.includes(a.map.get(SWAP_KEY)), false);
+  assert.equal(plain.map.has(SWAP_KEY), false);
+});
+
+test('舊版模組的分頁：多了換檔序號照樣讀寫、換檔，也不會動到它', async () => {
+  const a = memoryAdapter(), old = at(30, oldModule(a));
+  await old.patch((w) => w.addCol(1));
+  await at(15, a).replace(null, YES);
+  const no = a.map.get(SWAP_KEY);
+  assert.ok(Number(no) > 0);
+  assert.equal((await old.load()).doc.player.col, 0);
+  assert.equal((await old.patch((w) => w.addCol(2))).ok, true);
+  assert.equal((await old.backupStatus()).rev, 1);
+  assert.equal((await old.replace(await old.exportJSON(), YES)).ok, true);
+  assert.equal(stored(a).player.col, 2);
+  assert.equal(a.map.get(SWAP_KEY), no);
+});
+
+test('換檔沒寫成：序號不變、不發通知，別的分頁照常寫', async () => {
+  const a = memoryAdapter(), ch = bus();
+  await at(15, a).replace(null, YES);
+  const old = await oldTab(a, { channel: ch() }), no = a.map.get(SWAP_KEY);
+  const full = { ...a, update: async (fn, ...rest) => { fn(...(await a.read(...rest))); throw new Error('QuotaExceededError'); } };
+  assert.equal((await at(15, full, { channel: ch() }).replace(null, YES)).status, 'unavailable');
+  assert.equal(a.map.get(SWAP_KEY), no);
+  assert.equal((await old.save()).ok, true);
+  assert.equal(old.calls.length, 0);
+});
+
+test('資料庫整個清掉重建，或序號壞掉：不用回舊號碼，仍然擋得住', async () => {
+  for (const bad of [null, 'x', '-1', '1e999']) {
+    const a = memoryAdapter(), other = at(15, a);
+    await other.replace(null, YES);
+    const old = await oldTab(a), no = Number(a.map.get(SWAP_KEY));
+    await new Promise((r) => setTimeout(r, 3));
+    a.map.clear();
+    if (bad) a.map.set(SWAP_KEY, bad);
+    await other.replace(await backup(77), YES);
+    assert.ok(Number(a.map.get(SWAP_KEY)) > no);
+    refused(await old.save());
+    assert.equal((await old.s.load()).status, 'ok');
+    assert.equal((await old.save()).ok, true);
+  }
+});
+
+test('自己換檔後沒等結果就接著存：照常寫進新進度', async () => {
+  const a = memoryAdapter(), old = await oldTab(a);
+  old.s.replace(null, YES);
+  assert.equal((await old.s.patch((w) => w.addCol(4))).ok, true);
+  assert.deepEqual([stored(a).player.col, old.calls.length], [4, 0]);
+});
+
+test('換檔後儲存裝置才出問題：改存記憶體，不會誤報成被換掉', async () => {
+  const a = memoryAdapter();
+  assert.equal((await at(15, a).replace(null, YES)).quarantined, false); // 序號不算隔離副本
+  let down = false;
+  const flaky = { ...a, read: (...x) => (down ? Promise.reject(new Error('gone')) : a.read(...x)), update: (...x) => (down ? Promise.reject(new Error('gone')) : a.update(...x)) };
+  const old = await oldTab(flaky);
+  down = true;
+  assert.equal((await old.save()).persistent, false);
+  assert.equal((await old.s.load()).persistent, false);
+  assert.equal((await old.save()).ok, true);
+  assert.equal(old.calls.length, 0);
+});
+
+test('被擋下之後改玩暫存進度：可以寫', async () => {
+  const a = memoryAdapter(), calls = [];
+  let locked = false;
+  const legacy = { getItem() { if (locked) throw new Error('denied'); return null; }, setItem() {} };
+  const s = at(30, a, { legacy, onReplaced: () => calls.push(1) });
+  await s.load();
+  await at(15, a).replace(null, YES);
+  refused(await s.patch((w) => w.addCol(1)));
+  a.map.clear();
+  locked = true;
+  assert.equal((await s.load()).status, 'unavailable');
+  assert.equal((await s.startTemp()).ok, true);
+  assert.equal((await s.patch((w) => w.addCol(3))).ok, true);
+  assert.equal(calls.length, 1);
 });
