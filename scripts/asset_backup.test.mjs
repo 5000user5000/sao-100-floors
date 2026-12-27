@@ -144,13 +144,18 @@ test('讀取 Releases：翻頁，略過其他 Release、草稿與沒傳完的檔
   await assert.rejects(releases(async () => new Response('', { status: 403 })).list(), /HTTP 403[^]*GH_TOKEN/);
 });
 
-test('上傳：需要時建立當月的 Release；內容不符就移除並報錯，不會留下索引', async t => {
+test('上傳：需要時建立當月的 Release，列表還沒更新也能繼續；內容不符就移除並報錯，不會留下索引', async t => {
   const root = temp(t), zip = await pack(manifestOf(CONTENT), root, { fetcher: hosted(CONTENT) }), index = writeIndex(zip);
-  const gh = corrupt => {
+  const gh = (corrupt, listed = true) => {
     const all = [], run = (...args) => {
+      if (args[0] === 'api' && args.includes('-f')) {
+        const tag = args.find(arg => arg.startsWith('tag_name=')).slice(9);
+        assert.ok(args.includes('make_latest=false') && args.includes('prerelease=true') && !all.some(r => r.tag === tag));
+        return `${all.push({ tag, assets: [] }) - 1}\n`;
+      }
+      if (args[0] === 'api' && !listed && !args[2].includes('/assets')) return '';
       if (args[0] === 'api') { const id = /releases\/(\d+)\/assets/.exec(args[2])?.[1]; return (id ? all[id].assets : all.map(({ tag }, id) => ({ id, tag }))).map(x => JSON.stringify(x)).join('\n'); }
       const [, action, tag, target] = args, release = all.find(r => r.tag === tag);
-      if (action === 'create') { assert.ok(args.includes('--latest=false') && args.includes('--prerelease')); all.push({ tag, assets: [] }); }
       if (action === 'upload') release.assets.push({ name: basename(target), state: 'uploaded', digest: `sha256:${sha(corrupt ? 'x' : readFileSync(target))}` });
       if (action === 'delete-asset') release.assets = release.assets.filter(a => a.name !== target);
       return '';
@@ -158,9 +163,12 @@ test('上傳：需要時建立當月的 Release；內容不符就移除並報錯
     return { all, run };
   };
   const good = gh(false);
-  upload([zip, index], `${TAG}2026-12`, good.run); upload([zip], `${TAG}2027-01`, good.run);
-  assert.deepEqual(good.all.map(({ tag, assets }) => [tag, assets.length]), [[`${TAG}2026-12`, 2], [`${TAG}2027-01`, 1]]);
+  upload([zip, index], `${TAG}2026-12`, good.run, new Map()); upload([zip], `${TAG}2027-01`, good.run, new Map()); upload([index], `${TAG}2027-01`, good.run, new Map());
+  assert.deepEqual(good.all.map(({ tag, assets }) => [tag, assets.length]), [[`${TAG}2026-12`, 2], [`${TAG}2027-01`, 2]]);
+  const late = gh(false, false), ids = new Map(); // 剛建好的 Release 還沒出現在列表裡，同一次執行接著備份別層
+  upload([zip], `${TAG}2027-02`, late.run, ids); upload([index], `${TAG}2027-02`, late.run, ids);
+  assert.deepEqual(late.all.map(({ tag, assets }) => [tag, assets.length]), [[`${TAG}2027-02`, 2]]);
   const bad = gh(true);
-  assert.throws(() => upload([zip, index], `${TAG}2026-12`, bad.run), /上傳後核對失敗/);
+  assert.throws(() => upload([zip, index], `${TAG}2026-12`, bad.run, new Map()), /上傳後核對失敗/);
   assert.deepEqual(bad.all[0].assets, []);
 });
