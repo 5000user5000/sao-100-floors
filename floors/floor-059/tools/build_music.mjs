@@ -44,7 +44,7 @@ function score({ id, title, bpm, sig, parts, instruments, description }) {
   const answer = bars(`B3:6 | A3:6 | G3:6 | G3:3 E4:3 | G3:6 | C4:3 E4:3 | E4:3 C4:3 | F#4:2 E4:1 D4:3 | B3:6 | F#3:3 A3:3 | G3:6 | E4:3 G3:3 | D4:3 B3:3 | A3:6 | B3:2 C4:1 D4:2 E4:1 | D4:3 B3:3`, 0.5, 0.55);
   const beat = [[0, 40, 0.4, 0.8], [1, 40, 0.3, 0.3], [1.5, 40, 0.4, 0.55], [2.5, 40, 0.3, 0.35]], fill = [...beat, [2, 40, 0.3, 0.4]], drum = (n) => Array.from({ length: n }, (_, i) => (i % 8 === 7 ? fill : beat));
   score({
-    id: 'danac-town', title: '達那庫風車街', bpm: 98, sig: [6, 8], description: 'audio.md 第 1 節：木吉他分解和弦、木長笛主旋律、中提琴呼應，中段轉 E 小調由手風琴接手',
+    id: 'danac-town', title: '達納克風車街', bpm: 98, sig: [6, 8], description: 'audio.md 第 1 節：木吉他分解和弦、木長笛主旋律、中提琴呼應，中段轉 E 小調由手風琴接手',
     instruments: { guitar: ['triangle', 0.3, 0.004, 0.42, 0.06, 0.35, 2600], flute: ['sine', 0.24, 0.07, 0.12, 0.8, 0.22, 5000], breath: ['triangle', 0.05, 0.09, 0.1, 0.7, 0.2, 2400], viola: ['sawtooth', 0.075, 0.16, 0.2, 0.75, 0.35, 1100], accordion: ['square', 0.05, 0.12, 0.15, 0.8, 0.25, 1500], pad: ['sawtooth', 0.032, 0.5, 0.3, 0.8, 0.7, 700], bodhran: ['noise', 0.5, 0.003, 0.09, 0, 0.05, 210] },
     parts: [
       { instrument: 'guitar', pan: -0.25, bars: [...pick(intro), ...pick(A), ...pick(B), ...pick(C, 0.52), ...pick(A)] },

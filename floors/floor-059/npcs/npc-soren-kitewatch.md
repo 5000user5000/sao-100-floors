@@ -47,7 +47,7 @@ persona:
   daily_routine:
     morning: "在蓄風哨站施放測風鳶，記錄峽谷高空風切高度"
     afternoon: "沿剪風峽谷北脊巡邏，清除過於靠近商道的灰羽剪風鷹"
-    evening: "回達那庫與安迪同步風況，偶爾在南坡樹下短暫閉目養神"
+    evening: "回達納克與安迪同步風況，偶爾在南坡樹下短暫閉目養神"
   flag_reactions:
     flag_f059_shieldman_rested: "會默默點頭致意，並把一份標明鐵骨狼夜巡路線的斥候便條交給玩家"
 ```

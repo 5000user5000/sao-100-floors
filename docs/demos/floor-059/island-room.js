@@ -106,7 +106,7 @@ export async function startIsland(canvas) {
   const say = (text, seconds = 5) => { message = text; left = seconds; };
   const sfx = createSharedSfx({ map: { stone: { file: 'gather-complete.ogg', gain: 0.6 } }, getContext: () => audio, isEnabled: () => sound }), music = createMusic(['plateau']);
   const wake = () => { if (audio) return; try { audio = new AudioContext(); sfx.preload(); } catch { audio = null; } };
-  const travel = createTravel({ stones: STONES, at: () => [p.x, p.z], move: (place) => { up = place.id === 'top'; const [x, z] = place.arrive; walker.put(x, up ? top(x, z) : land(x, z), z, up ? EAST : -EAST); ferrets.calm(); if (!up && carrying) { carrying = false; saved.f059_ferret_membrane = true; try { localStorage.setItem(FLAGS, JSON.stringify({ ...JSON.parse(localStorage.getItem(FLAGS) || '{}'), f059_ferret_membrane: true })); } catch { /* as above */ } say('你把滑翔鼬褪下的皮膜帶下了島。', 7); } if (up && !seen) { seen = true; say('往西走到崖邊，可以俯瞰達那庫。'); } } });
+  const travel = createTravel({ stones: STONES, at: () => [p.x, p.z], move: (place) => { up = place.id === 'top'; const [x, z] = place.arrive; walker.put(x, up ? top(x, z) : land(x, z), z, up ? EAST : -EAST); ferrets.calm(); if (!up && carrying) { carrying = false; saved.f059_ferret_membrane = true; try { localStorage.setItem(FLAGS, JSON.stringify({ ...JSON.parse(localStorage.getItem(FLAGS) || '{}'), f059_ferret_membrane: true })); } catch { /* as above */ } say('你把滑翔鼬褪下的皮膜帶下了島。', 7); } if (up && !seen) { seen = true; say('往西走到崖邊，可以俯瞰達納克。'); } } });
   const targets = createInteractTargets({ range: 2.6, blocked: () => mode !== 'play' || travel.moving || gone || driven > 0 }), use = () => { const id = targets.current?.id; if (id) targets.dispatch({ id: 'world.interact', target: id }); };
   const floors = [
     { x0: COLUMN.x - 60, x1: COLUMN.x + 60, z0: COLUMN.z - 60, z1: COLUMN.z + 60, y: 0, has: () => !up, at: land },
@@ -117,7 +117,7 @@ export async function startIsland(canvas) {
   const candidates = () => [
     { id: 'foot', distance: near(...STONES[0].stone), range: 3.8, available: !up, prompt: '觸碰路石，登上傘狀島', use: () => ride('top') },
     { id: 'top', distance: near(...STONES[1].stone), range: 3.8, available: up, prompt: '觸碰路石，回到島下', use: () => ride('foot') },
-    { id: 'town', distance: near(...START), range: 3.4, available: !up, prompt: '沿小徑回達那庫', use: () => { gone = true; location.href = './index.html?spot=isle'; } },
+    { id: 'town', distance: near(...START), range: 3.4, available: !up, prompt: '沿小徑回達納克', use: () => { gone = true; location.href = './index.html?spot=isle'; } },
     { id: 'ruin', distance: near(RUIN.x, RUIN.z), range: 3.4, available: up, prompt: web.visible ? '取下石座上的皮膜' : '查看石柱遺跡', use: () => { if (web.visible) { web.visible = false; carrying = true; sfx.play('stone'); say('一張滑翔鼬褪下的舊皮膜，被風吹得半乾。氣味很重，回程要小心。', 7); } else say('石柱圍成一圈，中央的石座是空的。柱面被風磨得很平，看不出刻過什麼。', 7); } }
   ];
   const hud = createStatusHud({ name: 'floor-059-island', foldAfter: 1e9 }), menu = $('menu');
@@ -157,7 +157,7 @@ export async function startIsland(canvas) {
     if (sky) sky.update(dt); sun.target.position.set(Math.round(p.x / 8) * 8, p.y - 4, Math.round(p.z / 8) * 8);
     renderer.render(scene, camera);
   }
-  show('傘狀島', '達那庫東方的傘狀島，頂上長著一片樹林。島柱前有一塊路石，碰一下就能上島。林子裡有滑翔鼬，牠們只順著風撲過來：看準牠伏低的方向，往側面閃開。', '走近島下');
+  show('傘狀島', '達納克東方的傘狀島，頂上長著一片樹林。島柱前有一塊路石，碰一下就能上島。林子裡有滑翔鼬，牠們只順著風撲過來：看準牠伏低的方向，往側面閃開。', '走近島下');
   frame();
   return { renderer, scene, camera, walker, travel, ferrets, step, use, enter, get up() { return up; }, get mode() { return mode; }, get carrying() { return carrying; } };
 }

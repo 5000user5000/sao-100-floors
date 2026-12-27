@@ -607,9 +607,9 @@ export async function startDanacWorld(canvas) {
     if (x < -76 || z > 36 && z < 205) return { key: 'farms', label: '城外田野（農舍與田野風車）', title: 'FIELD · 城外田野', sub: '安全區解除 — 沿黃土路穿過農舍與風車，再往南就是大榆樹' };
     if (z > 36)  return { key: 'plateau',  label: '南坡・風之高原（靜憩大榆樹）',     title: 'FIELD · 第 59 層 風之高原',     sub: '安全區解除 — 2024 年 4 月 11 日的微風草坡與白三葉草海' };
     if (x > 118 && z < -70) return { key: 'gate', label: '東北攻略出征門（安全區邊界）', title: 'SAFE AREA · 東北攻略出征門', sub: '門外即為風蝕幹道 — 出門後不再有安全區保護' };
-    if (x > 14 && z < -14 && z > -36) return { key: 'forge', label: '磨坊街・塔莉亞鼓風鍛爐', title: 'SAFE AREA · 達那庫磨坊街鼓風爐', sub: '要塞冷鋼鍛造炭火與第 58 層「鏡水」拓片傳聞' };
+    if (x > 14 && z < -14 && z > -36) return { key: 'forge', label: '磨坊街・塔莉亞鼓風鍛爐', title: 'SAFE AREA · 達納克磨坊街鼓風爐', sub: '要塞冷鋼鍛造炭火與第 58 層「鏡水」拓片傳聞' };
     if (z < -16 && z >= -78) return { key: 'mill', label: '鐵軸磨坊街（三號大風車）', title: 'SAFE AREA · 鐵軸磨坊街', sub: '城內唯一、也是全鎮最大的風車，其餘十一座在城外' };
-    return { key: 'town', label: '風車轉移門廣場（安全區）', title: 'SAFE AREA · 第 59 層 達那庫主城', sub: '進入安全圈 — 無法進行戰鬥' };
+    return { key: 'town', label: '風車轉移門廣場（安全區）', title: 'SAFE AREA · 第 59 層 達納克主城', sub: '進入安全圈 — 無法進行戰鬥' };
   }
 
   // The camera stops in front of houses and walls (S21, shared/camera)
@@ -841,7 +841,7 @@ export async function startDanacWorld(canvas) {
 
   return {
     onLoginComplete: () => {
-      showZoneBanner('SAFE AREA · 第 59 層 達那庫主城', '2024 年 4 月 — 歡迎來到風車與微風的高原');
+      showZoneBanner('SAFE AREA · 第 59 層 達納克主城', '2024 年 4 月 — 歡迎來到風車與微風的高原');
     }
   };
 }

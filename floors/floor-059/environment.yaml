@@ -1,8 +1,8 @@
-# 第 59 層：達那庫與風之高原（Danac）全感官環境規格
+# 第 59 層：達納克與風之高原（Danac）全感官環境規格
 # 嚴守 Act VI「鋼鐵要塞與圈內暗湧」基調：高空冷風、鉛灰雲層、銳利逆光、鋼鐵可見度 50%
 floor: 59
 zone_id: "floor-059-danac-wind-plateau"
-zone_name: "達那庫風車主城與風之高原（Danac & The Wind Plateau）"
+zone_name: "達納克風車主城與風之高原（Danac & The Wind Plateau）"
 human_curator: "@andyy0216"
 ai_assisted: true
 
@@ -35,7 +35,7 @@ lighting:
   sunlight_kelvin_noon: 5800
   sunset_kelvin: 3100
   night_ambient_source: "人工光盤的冷白殘光、磨坊街防風鍛鐵燈籠，以及暖石餐館窗內透出的琥珀燈火"
-  steel_castle_visibility: "鋼鐵可見度 50%：達那庫 12 座風車（三號在城內，其餘在城外）背面皆裸露大型要塞冷鋼齒輪與傳動軸；站在北側觀測廊道與高原高處，天穹人工光盤的金屬邊框與第 60 層底盤巨型桁架肉眼清晰可辨"
+  steel_castle_visibility: "鋼鐵可見度 50%：達納克 12 座風車（三號在城內，其餘在城外）背面皆裸露大型要塞冷鋼齒輪與傳動軸；站在北側觀測廊道與高原高處，天穹人工光盤的金屬邊框與第 60 層底盤巨型桁架肉眼清晰可辨"
 
 sensory_details:
   olfactory_scents:
@@ -52,7 +52,7 @@ sensory_details:
       intensity: 0.42
       note: "高空冷鐵的乾冽金屬味與黑曜碎岩被強風摩擦後的礦物粉氣"
   tactile_surfaces:
-    - material: "達那庫防滑暗灰石板（Dark Basalt Paving）"
+    - material: "達納克防滑暗灰石板（Dark Basalt Paving）"
       friction: 0.76
       temperature_feel: "背陰處偏冷，正午受日照處微溫"
       footstep_feedback: "乾爽扎實、抓地力佳，奔跑時靴底幾乎不打滑"

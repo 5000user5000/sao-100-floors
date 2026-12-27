@@ -36,7 +36,7 @@
 
   <!-- Header -->
   <text x="44" y="48" fill="#d8b87e" font-family="monospace" font-size="14" letter-spacing="3">SAO 100 FLOORS // ACT VI TACTICAL BLUEPRINT</text>
-  <text x="44" y="78" fill="#f5f1e8" font-family="sans-serif" font-size="24" font-weight="700">第 59 層：達那庫與風之高原（Floor 059: Danac）</text>
+  <text x="44" y="78" fill="#f5f1e8" font-family="sans-serif" font-size="24" font-weight="700">第 59 層：達納克與風之高原（Floor 059: Danac）</text>
   <text x="980" y="50" text-anchor="end" fill="#7deaff" font-family="monospace" font-size="13">Ø 4.20 km · R = 2100 m</text>
   <text x="980" y="72" text-anchor="end" fill="#94a3b8" font-family="monospace" font-size="12">STEEL VISIBILITY 50% · LV.77–79</text>
 
@@ -88,7 +88,7 @@
   <circle cx="577.0" cy="769.3" r="3.2" fill="#e2e8f0" stroke="#0f172a" stroke-width="0.8"/>
   <!-- Landmarks & Labels -->
   <circle cx="512.0" cy="497.1" r="5.5" fill="#38bdf8" stroke="#080b12" stroke-width="1.6"/>
-  <text x="512.0" y="515.1" text-anchor="middle" fill="#f8fafc" font-family="sans-serif" font-size="13" font-weight="600">達那庫主城 (Safe)</text>
+  <text x="512.0" y="515.1" text-anchor="middle" fill="#f8fafc" font-family="sans-serif" font-size="13" font-weight="600">達納克主城 (Safe)</text>
   <circle cx="491.0" cy="473.3" r="5.5" fill="#fbbf24" stroke="#080b12" stroke-width="1.6"/>
   <text x="481.0" y="459.3" text-anchor="middle" fill="#f8fafc" font-family="sans-serif" font-size="13" font-weight="600">三號風車／安迪工坊</text>
   <circle cx="503.4" cy="769.3" r="5.5" fill="#34d399" stroke="#080b12" stroke-width="1.6"/>
@@ -107,7 +107,7 @@
   <!-- Scale Bar & Legend -->
   <rect x="40" y="934" width="944" height="62" rx="8" fill="#0d1520" fill-opacity="0.9" stroke="#2a3a4d" stroke-width="1.2"/>
   <circle cx="72" cy="956" r="5" fill="#38bdf8"/>
-  <text x="86" y="960" fill="#e2e8f0" font-family="sans-serif" font-size="12">安全區（達那庫／北鋼廊）</text>
+  <text x="86" y="960" fill="#e2e8f0" font-family="sans-serif" font-size="12">安全區（達納克／北鋼廊）</text>
   <circle cx="258" cy="956" r="5" fill="#34d399"/>
   <text x="272" y="960" fill="#e2e8f0" font-family="sans-serif" font-size="12">風之高原（靜憩古樹）</text>
   <circle cx="430" cy="956" r="5" fill="#f59e0b"/>

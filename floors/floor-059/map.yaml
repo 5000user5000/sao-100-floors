@@ -3,7 +3,7 @@
 # 所有高度皆明確區分 floor_z（可行走地面高度）與 top_z（結構頂部高度），供 Phase 2 Three.js 3D Demo 直接載入
 floor: 59
 map_version: "0.1"
-name_zh: "第 59 層：達那庫與風之高原"
+name_zh: "第 59 層：達納克與風之高原"
 name_en: "Floor 59: Danac & The Wind Plateau"
 strata_act: 6
 ai_assisted: true
@@ -12,7 +12,7 @@ human_curator: "@andyy0216"
 coordinate_system:
   origin: "樓層圓盤中心 (0, 0, 0)"
   axes: "x 向東、y 向北、z 向上（單位：公尺）"
-  z_zero: "達那庫轉移門廣場暗灰石板基準面"
+  z_zero: "達納克轉移門廣場暗灰石板基準面"
   gltf_axes: "X = 東、Y = 上、-Z = 北"
 
 dimensions:
@@ -49,7 +49,7 @@ zones:
   - id: "danac-main-town"
     recommended_level: "77-79"
     sub_zone_id: "floor-059-danac-town"
-    name_zh: "主城：達那庫（風車鎮）"
+    name_zh: "主城：達納克（風車鎮）"
     name_en: "Danac (The Windmill Town)"
     type: "main_town"
     zone_tag: "safe_zone"
@@ -142,7 +142,7 @@ zones:
     radius_m: 760.0
     landmarks:
       - id: "quiet-elm-tree"
-        name: "靜憩大榆樹（原作 2024/04/11 午後小憩意象錨點・背風微風區）"
+        name: "靜憩大榆樹（動畫 2024/04/11 午後小憩意象錨點・背風微風區）"
         pos: { x: -45.0, y: -1309.0, floor_z: 14.0 }
       - id: "south-grass-ridge"
         name: "南坡草浪稜線（草脊滑翔鼬棲息帶）"

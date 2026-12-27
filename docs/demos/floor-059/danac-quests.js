@@ -163,7 +163,7 @@ export function createDanacQuestSystem(scene, pbr, walkHeight, onStateChanged) {
       if (flags.flag_f059_windmill_three_repaired) {
         return {
           speaker: '安迪・測風者 // FLOOR 059 KEEPER (@andyy0216)',
-          text: '「聽聽三號風車現在的轉動聲——那才是達那庫該有的節拍。這張是我剛標完的『風脊迷宮靜風死角圖』，你進迷宮前記得順著風標看方向。累了就去南坡大榆樹下坐會兒吧。」',
+          text: '「聽聽三號風車現在的轉動聲——那才是達納克該有的節拍。這張是我剛標完的『風脊迷宮靜風死角圖』，你進迷宮前記得順著風標看方向。累了就去南坡大榆樹下坐會兒吧。」',
           choices: [{ label: '謝謝安迪，我會留意的', action: () => {} }]
         };
       }
@@ -200,7 +200,7 @@ export function createDanacQuestSystem(scene, pbr, walkHeight, onStateChanged) {
       }
       return {
         speaker: '安迪・測風者 // FLOOR 059 KEEPER (@andyy0216)',
-        text: (oreCount(flags) >= ORE_NEEDED ? '「你身上那幾塊是黑曜晶石吧？先收好，等風車停下來正好派得上用場！」' : '') + '「歡迎來到第 59 層達那庫！不過你來得正好——三號大風車的冷鋼主軸因為連日陣風卡死了，你看上面一直在冒火花。能幫我先去風車基座拉下『冷鋼煞車桿』停機嗎？」',
+        text: (oreCount(flags) >= ORE_NEEDED ? '「你身上那幾塊是黑曜晶石吧？先收好，等風車停下來正好派得上用場！」' : '') + '「歡迎來到第 59 層達納克！不過你來得正好——三號大風車的冷鋼主軸因為連日陣風卡死了，你看上面一直在冒火花。能幫我先去風車基座拉下『冷鋼煞車桿』停機嗎？」',
         choices: [
           { label: '【接取支線】《斷裂的主風軸》：我這就去拉煞車桿', accent: 'gold', action: () => setFlag('q1_accepted', true) },
           { label: '我先逛逛城鎮，晚點再來幫忙', action: () => {} }
