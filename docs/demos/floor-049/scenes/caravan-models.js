@@ -1,4 +1,4 @@
-// Floor 049 · night-road caravan. ai_assisted: true · human_reviewed: false
+// Floor 049 · night-road caravan. ai_assisted: true · human_reviewed: true
 // Unit-local +X points forwards. All convoys share these instance buffers.
 export function caravanModels({THREE:T,group,material,camera},count){
   const pi=Math.PI, sides=[-1,1];

@@ -79,7 +79,7 @@ Everything beyond that: decide per item after license page check.
 
 ## 第 49 層環境模型製作清單
 
-<!-- ai_assisted: true · human_reviewed: false -->
+<!-- ai_assisted: true · human_reviewed: true -->
 
 以下為候選項目。款數指造型變體，場景中的放置數量另定。製作前先核對現有場景和共用素材，已有地標優先沿用原位置與玩法。
 
@@ -113,7 +113,9 @@ Everything beyond that: decide per item after license page check.
 
 ## 暗夜交易道行進商隊（本層初版，ACL 交件草稿）
 
-本節 `ai_assisted: true`，`human_reviewed: false`。Codex 依層主需求編寫 Three.js 程序模型與動作，沿用本層材質、路線和燈色。未匯入外部模型或貼圖。挽馬按馬、horse、馱獸及來源路徑查無相符 ID，尚未登記，作者歸屬與授權待人工確認。
+本節 `ai_assisted: true`，`human_reviewed: true`。Codex 依層主需求編寫 Three.js 程序模型與動作，沿用本層材質、路線和燈色。未匯入外部模型或貼圖。挽馬按馬、horse、馱獸及來源路徑查無相符 ID，ACL 共用登記另案同步。
+
+層主 @dimon-kee 已審閱本次提交的最終版（含提燈光暈與路面光斑），確認本次非營利原創同人內容及素材使用權，並同意內容依 CC BY-SA 4.0、程式碼依 MIT 授權釋出。
 
 - [caravan-models.js](scenes/caravan-models.js) 的 `caravanModels` 建立五組共用實例，`buildHorse` 組裝挽馬。以公尺為單位，+X 前進，+Y 向上，支點在各單位中心下方的路面。沒有獨立 GLB 或骨架依賴。
 - [roadside.js](scenes/roadside.js) 每幀更新 48 支雙向商隊。馬夫持燈牽馬，挽馬拉篷車，後接貨車與背包挑夫。步行循環每輪人走 1.26 公尺、馬走 1.54 公尺，車輪依行程和半徑轉動。車轅與牽繩取兩端的世界座標。沿用原有五個碰撞框。
