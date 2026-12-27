@@ -1,11 +1,25 @@
 // 招式物理效果的檢查：每個首領的每一擊、每種怪物的每一招都有配方，而且配方寫得對。無需瀏覽器。
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { crowns } from './crown-plan.js';
 import { planOf, wilds } from './duel-plan.js';
-import { arms, recipeOf, strikes, stuffs } from './strikes-plan.js';
+import { arms, recipeOf, scenes, strikes, stuffs } from './strikes-plan.js';
 import { palette, score } from './strikes-score.js';
 
 const plans = { ...Object.fromEntries(wilds.map((q) => [q.kind, planOf(q.kind)])), ...crowns };
+// 規則真的會送出這些事件。heard 由 clash.js 轉給鹿神。
+const rules = readFileSync(new URL('./duel.js', import.meta.url), 'utf8');
+for (const [event, [name, from, to]] of Object.entries(scenes)) {
+  const type = event.split('.')[1];
+  assert(type === 'heard' || rules.includes(`tell('${type}'`), `沒有 ${type} 這個事件`);
+  assert(score[name]?.some((o) => o[1] >= from && o[1] <= to), `${event} 沒有東西可放`);
+}
+// 反過來，每一份演出都要有人放，不能只有資料。
+const staged = new Set(Object.values(scenes).map(([name]) => name));
+for (const name of Object.keys(score)) {
+  const [kind, id] = name.split('.');
+  assert(staged.has(name) || plans[kind].moves.some((m) => m.id === id), `${name} 有演出，但遊戲不會放`);
+}
 // 反制用的短招沒有影片，照 strikes-plan.js 的配方。
 const lone = new Set(['azrael.reversal', 'lancer.repel', 'lancer.crown']);
 let hits = 0;

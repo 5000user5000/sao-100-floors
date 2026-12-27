@@ -227,6 +227,21 @@ export const strikes = {
 };
 export const stuffs = ['rock', 'slab', 'plate', 'feather', 'splinter', 'sword', 'gear', 'link', 'ice', 'thread', 'needle'];
 
+// 不是主動出招、但也有影片的幾件事：放哪一份演出，從第幾格到第幾格。
+// 最後一格寫 true 的，把影片裡的落點對準事件發生的地方。
+export const scenes = {
+  'shears.escape': ['shears.decoy', 14, 999],
+  'vialbug.spill': ['vialbug.rupture', 47, 999],
+  'hound.rally': ['hound.hunt', 62, 999],
+  // 冷晶囊急凍爆裂。
+  'chick.rupture': ['chick.rupture', 95, 999, true],
+  // 爐膛吸進冷晶，爐壓超載。
+  'gallows.overload': ['gallows.draught', 99, 999],
+  // 幼鹿的角振鳴，鹿神聽見後頓地起身。
+  'fawn.called': ['fawn.resonance', 17, 68],
+  'stag.heard': ['fawn.resonance', 72, 73, true],
+};
+
 // 這件事該用哪一份配方。move 是牠現在出的招。
 export function recipeOf(kind, move, e) {
   const mine = strikes[kind];
