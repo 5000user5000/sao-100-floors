@@ -73,7 +73,8 @@ export function createFrameGovernor(renderer, onResize) {
   function apply() {
     const nw = window.innerWidth, nh = window.innerHeight;
     const limit = pixelRatioLimit(nw, nh, window.devicePixelRatio, cap, budget);
-    const next = Math.round(limit * control.scale * 100) / 100;
+    // A phone packs three device pixels into one: below one pixel per CSS pixel the picture falls apart into blocks
+    const next = Math.round(Math.max(limit * control.scale, coarse ? Math.min(limit, 1) : 0) * 100) / 100;
     if (nw === w && nh === h && next === ratio) return;
     w = nw; h = nh; ratio = next;
     // One call instead of setPixelRatio + setSize: both reallocate the drawing buffer.
@@ -87,7 +88,7 @@ export function createFrameGovernor(renderer, onResize) {
     get scale() { return control.scale; },
     /** Quality mode changed: new cap, start again from full scale. */
     configure(nextCap, desktopBudget = 2_100_000) {
-      cap = nextCap;
+      cap = coarse ? nextCap * 1.5 : nextCap;
       budget = coarse ? Math.min(950_000, desktopBudget) : desktopBudget;
       control.reset();
       warmup = 3;
