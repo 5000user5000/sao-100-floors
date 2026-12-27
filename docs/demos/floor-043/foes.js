@@ -38,6 +38,7 @@ import { center } from './layout.js';
 import { createTremor, lofty } from './tremor.js';
 import { aloft, createRaidScene, veiled } from './raid-scene.js';
 import { moonlit } from './sky.js';
+import { createStrikes } from './strikes.js';
 
 const { sin, cos, min, max, random, hypot, PI } = Math;
 // 晃動、碎片這些東西放在走動的圖層，不寫入靜態的陰影和間接光。
@@ -324,6 +325,8 @@ export function createFoes({ scene, sun, ground, admit, calm = false, noise = ()
     tremor = createTremor({ scene, embers, shards, heightAt, admit, body: heartOf, rigOf: (id) => bodies.get(id)?.rig }),
     // 圓廳的守層戰，連同攻略組。
     arena = createRaidScene({ scene, sun, embers, shards, heightAt, admit, body: heartOf, rigOf: (id) => bodies.get(id)?.rig }),
+    // 每一招落下時的碎石、火星、裂痕和貼著刀刃的劍光。
+    strikes = createStrikes({ scene, embers, heightAt, admit, body: heartOf, rigOf: (id) => bodies.get(id)?.rig, calm }),
     air = new T.Color(),
     spot = new T.Vector3();
   // 橫過整個場地的細線貼著地形走，不用平面的預警。
@@ -347,6 +350,7 @@ export function createFoes({ scene, sun, ground, admit, calm = false, noise = ()
     keep,
     embers,
     arena,
+    strike: strikes.strike,
     cast: (e) => (arena.owns(e) ? arena : tremor.owns(e) ? tremor : swells.owns(e) ? swells : alloy.owns(e) ? alloy : cinders).cast(e),
     sever: (id) => scenic(id).sever(id),
     get ready() {
@@ -497,6 +501,7 @@ export function createFoes({ scene, sun, ground, admit, calm = false, noise = ()
       astir = arena.update(dt, eye, raid, { camera, goggles: clear }) || astir;
       astir = quarry.update(dt, eye) || astir;
       astir = surf.update(dt, air) || astir;
+      astir = strikes.update(dt) || astir;
       for (const w of warns) w.update(dt);
       for (const q of list) {
         const b = bodies.get(q.id);
@@ -545,6 +550,7 @@ export function createFoes({ scene, sun, ground, admit, calm = false, noise = ()
         tilt(b.body.slope, heightAt, b.at);
         b.body.plant(b.at, b.yaw, sun, lift);
         b.body.cast(away < 40);
+        if (!b.gone && away < 60) strikes.follow(q, dt);
         if (b.how.armed) cinders.vapour(q, chest(b), dt);
         if (q.kind === 'gengjun') alloy.shell(b.at, b.yaw, q.move?.plan.bulwark ? q.t : -1);
         b.flash = max(0, b.flash - dt * 7);
@@ -590,6 +596,7 @@ export function createFoes({ scene, sun, ground, admit, calm = false, noise = ()
       grove.reset();
       swells.reset();
       tremor.reset();
+      strikes.reset();
       arena.reset();
       quarry.reseat();
       alloy.reset();
@@ -615,6 +622,7 @@ export function createFoes({ scene, sun, ground, admit, calm = false, noise = ()
       surf.clear();
       swells.reset();
       tremor.reset();
+      strikes.reset();
       alloy.reset();
       cinders.reset();
       shards.clear();
@@ -633,6 +641,7 @@ export function createFoes({ scene, sun, ground, admit, calm = false, noise = ()
       arena.dispose();
       swells.dispose();
       tremor.dispose();
+      strikes.dispose();
       surf.dispose();
       alloy.dispose();
       embers.dispose();
