@@ -29,6 +29,7 @@ import { ELM, MOUTH, OUTPOST, PATHS, SOREN, roadLift } from './danac-outside.js'
 import { canyonHeight, canyonLand, rock } from './canyon-rock.js';
 import { halfWidth, locate } from './canyon-rules.js';
 import { createMusic } from './danac-music.js';
+import { createTouch } from './danac-touch.js';
 
 const SPOTS = {
   plaza:     { pos: [0, 0, 12],      yaw: Math.PI,         zone: '風車轉移門廣場（安全區）' },
@@ -120,7 +121,7 @@ function makeSaoColorCursor(colorHex = 0x34e0a1) {
 
 export async function startDanacWorld(canvas) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, matchMedia('(pointer: coarse)').matches ? 1.5 : 2));
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -131,7 +132,8 @@ export async function startDanacWorld(canvas) {
   scene.background = new THREE.Color(MOODS.spring.skyHorizon);
   scene.fog = new THREE.FogExp2(MOODS.spring.fog, MOODS.spring.fogDensity);
 
-  const camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.2, 2600);
+  const viewAngle = () => (window.innerWidth < window.innerHeight ? 74 : 56); // a phone held upright would cut off whoever stands beside the player
+  const camera = new THREE.PerspectiveCamera(viewAngle(), window.innerWidth / window.innerHeight, 0.2, 2600);
 
   // Environment IBL
   const pmrem = new THREE.PMREMGenerator(renderer);
@@ -362,18 +364,19 @@ export async function startDanacWorld(canvas) {
   let camYaw = 0.0;
   let camPitch = 0.22;
   let camDist = 7.6;
-  let isDragging = false;
+  let isDragging = false, dragId = null; // one finger turns the view while another holds the joystick
   let lastPtr = { x: 0, y: 0 };
   let currentWindSpeed = MOODS.spring.windBase;
   const keys = {};
 
   canvas.addEventListener('pointerdown', (e) => {
-    isDragging = true;
+    if (isDragging) return;
+    isDragging = true; dragId = e.pointerId;
     lastPtr = { x: e.clientX, y: e.clientY };
   });
-  window.addEventListener('pointerup', () => { isDragging = false; });
+  for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, (e) => { if (e.pointerId === dragId) { isDragging = false; dragId = null; } });
   window.addEventListener('pointermove', (e) => {
-    if (!isDragging) return;
+    if (!isDragging || e.pointerId !== dragId) return;
     const dx = e.clientX - lastPtr.x;
     const dy = e.clientY - lastPtr.y;
     lastPtr = { x: e.clientX, y: e.clientY };
@@ -461,6 +464,13 @@ export async function startDanacWorld(canvas) {
     walker(i, q) { const one = passers[i]; if (!one) return; one.holder.visible = !!q; if (!q) return; one.phase += q.moved / 2.05 * Math.PI * 2; one.holder.position.set(q.x, walkHeight(q.x, q.z), q.z); one.holder.rotation.y = q.yaw; one.rig.updatePose?.({ speed: q.speed ? 0.42 : 0, walkPhase: one.phase, time: performance.now() / 1000 + i * 1.7, combatReady: false, turnBank: 0 }); }
   });
 
+  function interact() {
+    if (nap.active) nap.skip();
+    else if (dialogueOpen) closeDialogue();
+    else if (activeTarget) openDialogue(activeTarget);
+  }
+  const touch = createTouch({ enabled: () => !dialogueOpen && !repairs.open, use: interact });
+
   window.addEventListener('keydown', (e) => {
     if (repairs.open) return; // the keys belong to the repair panel
     keys[e.code] = true;
@@ -469,9 +479,7 @@ export async function startDanacWorld(canvas) {
       p.grounded = false;
     }
     if (e.code === 'KeyE') {
-      if (nap.active) nap.skip();
-      else if (dialogueOpen) closeDialogue();
-      else if (activeTarget) openDialogue(activeTarget);
+      interact();
     }
   });
   window.addEventListener('keyup', (e) => { keys[e.code] = false; });
@@ -587,7 +595,7 @@ export async function startDanacWorld(canvas) {
   }
 
   window.addEventListener('resize', () => {
-    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.aspect = window.innerWidth / window.innerHeight; camera.fov = viewAngle();
     camera.updateProjectionMatrix();
     renderer.setSize(window.innerWidth, window.innerHeight);
   });
@@ -640,10 +648,11 @@ export async function startDanacWorld(canvas) {
       if (keys.KeyS || keys.ArrowDown)  mz -= 1;
       if (keys.KeyA || keys.ArrowLeft)  mx -= 1;
       if (keys.KeyD || keys.ArrowRight) mx += 1;
+      mx += touch.thumb.x; mz += touch.thumb.y;
       if (keys.KeyQ) camYaw += dt * 1.8;
     }
     const mag = Math.hypot(mx, mz);
-    const sprint = keys.ShiftLeft || keys.ShiftRight;
+    const sprint = keys.ShiftLeft || keys.ShiftRight || touch.running;
     const targetSpeed = mag > 0.01 ? (sprint ? 8.8 : 4.8) : 0;
 
     let desiredVx = 0, desiredVz = 0;
@@ -807,6 +816,7 @@ export async function startDanacWorld(canvas) {
       const score = d - 1.2 * (dx * Math.sin(p.yaw) + dz * Math.cos(p.yaw)) / (d || 1);
       if (d <= item.radius && score < bestD) { bestD = score; activeTarget = item; }
     }
+    touch.show(activeTarget, dialogueOpen);
     if (activeTarget && !dialogueOpen) {
       labelEl.textContent = activeTarget.label;
       hintEl.classList.add('show');
