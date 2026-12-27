@@ -50,7 +50,11 @@ export function createWorld(scene, materials) {
         const { x, z, left, right, edge, row, col, zone } = cell;
         const y = (left + right) / 2;
         const slope = Math.atan2(right - left, CELL);
-        const stone = zone === 0 || zone === 3 ? 0x48536a : 0x3a4c5a;
+        // each district has its own ground: warm flagstone in the royal city, soot in
+        // the forge, cold steel on the bridge, night blue at the observatory, oily iron
+        // in the shaft, bronze-red in the crown hall and pale steel on the stairs
+        const GROUND = [0x8a7c6c, 0x4a4039, 0x5d6b78, 0x3d4a6e, 0x4b4d50, 0x7a5444, 0x6f7c88];
+        const stone = GROUND[zone] ?? 0x48536a;
         slabs[zone].push([x, y - .40, z, CELL * 1.005, .8, CELL, stone, 0, slope]);
         details[zone].push([x, y + .018, z - 3.92, 7.98, .035, .045, 0x9aadb7, 0, slope]);
         details[zone].push([x - 3.95, left + .022, z, .038, .04, 7.92, colors.dark, 0]);

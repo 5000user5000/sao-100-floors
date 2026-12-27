@@ -1,5 +1,5 @@
 // Cache only the assets needed by the local single-player floor.
-const shellCacheName = 'floor-084-v1.1.4';
+const shellCacheName = 'floor-084-v1.2.0';
 const dependencyCacheName = 'floor-084-dependencies-v1';
 const legacyCacheName = 'floor-084-v1.0.0';
 const local = new URL('./', self.location.href);
@@ -8,7 +8,8 @@ const shell = [
   './', './index.html', './floor.css', './runtime/index.js',
   './runtime/floor.config.js', './runtime/topology.js', './runtime/environment.js',
   './runtime/kitbash-zones.js', './runtime/combat-ai.js', './runtime/controls-camera.js',
-  './runtime/hud-audio.js', './runtime/hero-avatar.js', './runtime/ring-city.js', './runtime/guidance.js', './runtime/vfx.js', './models/star-rivet-swordsman.glb', sharedLogin.href,
+  './runtime/hud-audio.js', './runtime/hero-avatar.js', './runtime/ring-city.js', './runtime/guidance.js', './runtime/vfx.js', './runtime/city-life.js',
+  './textures/dark_iron_diff.webp', './textures/dark_iron_rough.webp', './textures/cobble_diff.webp', './textures/cobble_rough.webp', './models/star-rivet-swordsman.glb', sharedLogin.href,
 ];
 
 function isDependency(url) {

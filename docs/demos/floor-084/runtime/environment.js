@@ -29,17 +29,50 @@ export function createMaterials() {
         .add(texture(noise, p.xz).r.mul(weights.y))
         .add(texture(noise, p.xy).r.mul(weights.z))
         .div(weights.x.add(weights.y).add(weights.z).max(.001));
-    function surface(color, metalness, dry) {
+    // Real surface detail from two CC0 Poly Haven sets (textures/CREDITS_CC0.json):
+    // riveted metal plate on steel, armour and bronze, cobbles on the stone decks.
+    // They are projected in world space (triplanar), so the stretched kitbash boxes
+    // keep a constant texel size. Only their brightness is used, normalised to the
+    // set's average, so the palette and instance colours stay as they were.
+    const loader = new THREE.TextureLoader();
+    const load = (name) => {
+        const map = loader.load(new URL(`../textures/${name}.webp`, import.meta.url).href);
+        map.wrapS = map.wrapT = THREE.RepeatWrapping;
+        map.colorSpace = THREE.NoColorSpace;
+        map.anisotropy = 4;
+        return map;
+    };
+    const triplanar = (map, scale) => {
+        const q = positionWorld.mul(scale);
+        return texture(map, q.zy).mul(weights.x)
+            .add(texture(map, q.xz).mul(weights.y))
+            .add(texture(map, q.xy).mul(weights.z))
+            .div(weights.x.add(weights.y).add(weights.z).max(.001));
+    };
+    const plate = { diff: load('dark_iron_diff'), rough: load('dark_iron_rough'), mean: .2, scale: .42 };
+    const cobble = { diff: load('cobble_diff'), rough: load('cobble_rough'), mean: .415, scale: .55 };
+    function surface(color, metalness, dry, detail, strength = .55) {
         const mat = new THREE.MeshStandardNodeMaterial({ color, metalness, roughness: dry });
-        mat.colorNode = materialColor.mul(mix(.78, 1.16, height));
-        mat.roughnessNode = mix(dry, dry * .54, height.smoothstep(.45, .8));
-        mat.normalNode = bumpMap(height, float(.038));
+        if (!detail) {
+            mat.colorNode = materialColor.mul(mix(.78, 1.16, height));
+            mat.roughnessNode = mix(dry, dry * .54, height.smoothstep(.45, .8));
+            mat.normalNode = bumpMap(height, float(.038));
+            return mat;
+        }
+        const tex = triplanar(detail.diff, detail.scale);
+        const lum = tex.r.mul(.3).add(tex.g.mul(.59)).add(tex.b.mul(.11));
+        const shade = mix(float(1), lum.div(detail.mean).clamp(.35, 1.7), strength);
+        mat.colorNode = materialColor.mul(mix(.86, 1.1, height)).mul(shade);
+        const rough = triplanar(detail.rough, detail.scale).r;
+        mat.roughnessNode = mix(float(dry), rough.mul(dry / .6).clamp(.12, 1), .7);
+        mat.normalNode = bumpMap(lum.mul(.6).add(height.mul(.4)), float(.05));
         return mat;
     }
-    const steel = surface(0xffffff, .58, .64);
-    const stone = surface(0xffffff, .2, .86);
-    const armor = surface(0x5d7188, .67, .46);
-    const copper = surface(PALETTE.bronze, .65, .61);
+    const steel = surface(0xffffff, .58, .64, plate, .5);
+    // flagstone is not metal: no sky reflection washing the decks out to one blue
+    const stone = surface(0xffffff, .03, .9, cobble, .6);
+    const armor = surface(0x5d7188, .67, .46, plate, .35);
+    const copper = surface(PALETTE.bronze, .65, .61, plate, .3);
     const cloth = surface(0x30425c, .05, .83);
     const glow = new THREE.MeshStandardNodeMaterial({
         color: PALETTE.cyan, emissive: PALETTE.cyan, emissiveIntensity: 1.8, roughness: .34,

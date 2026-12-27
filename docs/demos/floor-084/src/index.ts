@@ -9,6 +9,7 @@ import { createHud, createSave, createSound, element } from './hud-audio.js';
 import { animateRig, createRig, createWorld, detachRigFromBatches, marker, pointRig, updateRigBatches } from './kitbash-zones.js';
 import { loadHeroAvatar } from './hero-avatar.js';
 import { createRingCity } from './ring-city.js';
+import { createCityLife } from './city-life.js';
 import { createGuidance, createMenu, loadSettings } from './guidance.js';
 import type { Waypoint } from './guidance.js';
 import { createVfx } from './vfx.js';
@@ -56,6 +57,7 @@ async function mount() {
   const materials = createMaterials();
   const art = createWorld(scene, materials);
   const ring = createRingCity(scene, materials, economical);
+  const cityLife = createCityLife(scene, materials, economical);
   const physics = createPhysics();
   const mover = createMover(physics.world);
   const cameraRig = createCameraRig(camera);
@@ -364,6 +366,7 @@ async function mount() {
     mover.drive(speed.x, speed.z + (windZone && !controls.state.guard ? wind * 1.8 : 0), dt);
     art.tick(gameState.elapsed, at.x, wind, progress.story >= 2);
     ring.tick(gameState.elapsed);
+    cityLife.tick(gameState.elapsed, dt, at.x);
     if (windZone && Math.abs(wind) < .11 && gameState.elapsed - lastWarning > 2.3) {
       lastWarning = gameState.elapsed; sound.effect('warning', -.2);
     }
