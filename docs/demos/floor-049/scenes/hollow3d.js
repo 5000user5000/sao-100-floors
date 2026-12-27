@@ -90,7 +90,7 @@ export function makeHollowScene3D(){
     // ==== four pillar feet (bare shafts: the valley builder owns the night beam, braces and ladders) ====
     const pillars = TR.pillarSites(spec), HL = hollowLots(pillars), RL = ridgeLots(TR.rampHeadX());
     const band = terraceBand(RL, spec, TR);
-    S.woods = ridgeWoods(T, terrainMesh, TR, spec, RL, HL, band);
+    S.woods = ridgeWoods(T, terrainMesh, TR, spec, RL, HL, band,ctx.noiseTex);
     northRoads(T,terrainMesh,fogMats);
     S.wilds=buildWilds(T,terrainMesh,true);
     fogMats.push(S.woods.material,S.wilds.material,...S.wilds.fieldMaterials);
@@ -743,7 +743,7 @@ export function makeHollowScene3D(){
       const {head:cz,x:cx}=freightLine;
       const n0=group.children.length;
       S.ravine=buildRavine(ctx,terrainMesh.userData.apronY);
-      S.lowlands=buildLowlands(T,terrainMesh,B,fogMats);
+      S.lowlands=buildLowlands(T,terrainMesh,B,fogMats,ctx.noiseTex);
       S.freight=dock(T,group,B,terrainMesh.userData.apronY);
       B.flush(group,mat,{chunk:96});
       for (let i = n0; i < group.children.length; i++) group.children[i].traverse(o => { if (o.material) fogMats.push(o.material); });
@@ -869,9 +869,9 @@ export function makeHollowScene3D(){
     const {G, cam, spec} = ctx, pl = G.state.player, ext = G.state.ext.hollow;
     S.t += dt;
     S.wilds.update(S.t,ctx.camera);
-    S.lowlands.update(S.t);
     if (ext.place !== S.place) teleport(ext.place);
     const L = lookAt(G.spec, G.state.clock.tMin);
+    S.lowlands.update(S.t,L.noon);
     const y = S.TR.surfaceY(pl.metres, pl.z, spec);
     S.yS = S.yS === null ? y : S.yS + (y - S.yS) * Math.min(1, dt * 14);
     cam.pos.set(pl.metres, S.yS, pl.z);

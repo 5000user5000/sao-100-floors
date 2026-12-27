@@ -6,6 +6,8 @@ human_curator: "@dimon-kee"
 
 # Floor 049 — model shortlist (for the floor keeper to decide; nothing downloaded)
 
+[第 49 層環境模型製作清單](#environment-plan)（草案）
+
 > **SUPERSEDED IN PART, 2026-12-20.** The repo already ships a shared model library at
 > `docs/shared/models/` (45 models in `manifest.json`, 82.29 MB of `.glb`, 53 `.glb` on disk,
 > **CC BY-SA 4.0, "original non-commercial fan creation"**). Reference it with the manifest's own
@@ -72,3 +74,48 @@ Boss, all four named monsters, the four giant riveted pillars and Night Beam tru
 2. Poly Haven dusk + night HDRIs
 3. Kenney crates, barrels, stalls, lanterns (CC0, small). Quaternius is out: its license forbids redistribution.
 Everything beyond that: decide per item after license page check.
+
+<a id="environment-plan"></a>
+
+## 第 49 層環境模型製作清單
+
+<!-- ai_assisted: true · human_reviewed: false -->
+
+以下為候選項目。款數指造型變體，場景中的放置數量另定。製作前先核對現有場景和共用素材，已有地標優先沿用原位置與玩法。
+
+### 第一優先　自然環境
+
+首批建議先做岩石、植被、河岸三組。用瀑布兩側、暗夜交易道沿線和迷宮塔前河段比較近景與俯視效果。
+
+| 組別 | 模型 | 建議款數 | 放置與造型 |
+| --- | --- | ---: | --- |
+| 岩石 | 大型斷層岩石 | 12 | 主谷用灰褐岩，瀑布附近用暖紅岩。岩根嵌入山體，錯開裂面、傾角與凸出深度，避開等距石柱和層層平臺。 |
+| 岩石 | 苔蘚巨石 | 8 | 分布於瀑底、林下和河灣，苔蘚集中在潮濕裂縫與背光面。 |
+| 植被 | 懸崖灌木與垂藤 | 12 | 從岩縫和凹槽成簇生長，保留裸岩和水簾輪廓。 |
+| 植被 | 百年老樹 | 5 | 作為林間岔路與空地的辨識點。 |
+| 植被 | 枯木、倒木與樹根 | 8 | 沿林緣、坡腳散置，留出步道。 |
+| 河岸 | 河灘碎石群 | 10 | 在內彎與淺灘形成疏密不同的礫石帶，留出踏石和水門。 |
+| 河岸 | 蘆葦與水草 | 6 | 集中在湖岸與緩流區，避免沿整條河等距排列。 |
+
+### 第二優先　山谷特色建築
+
+- 懸崖棧道沿岩壁轉折，通往隱蔽區域。
+- 廢棄吊橋以缺損橋板表現荒廢感，候選位置為峽谷支流。
+- 古代石拱橋可替換部分簡易木橋，保留原有渡點。
+- 山壁礦洞補上礦車、軌道與木支撐。
+- 河畔水車磨坊增設隨水流轉動的水輪。
+- 瀑布後遺跡入口以藤蔓和岩石半遮古石門，保留進洞路線。
+- 廢棄商隊營地以破損馬車、貨箱和熄滅的篝火組成。
+
+### 第三優先　遠景地標
+
+候選項目包括斷裂的巨型石拱門、山頂瞭望塔、半埋進山體的古建築、懸崖邊的廢棄村落，以及強化現有迷宮塔的外牆與塔頂輪廓。從高橋和谷底主幹道檢查地標彼此是否遮擋。
+
+## 暗夜交易道行進商隊（本層初版，ACL 交件草稿）
+
+本節 `ai_assisted: true`，`human_reviewed: false`。Codex 依層主需求編寫 Three.js 程序模型與動作，沿用本層材質、路線和燈色。未匯入外部模型或貼圖。挽馬按馬、horse、馱獸及來源路徑查無相符 ID，尚未登記，作者歸屬與授權待人工確認。
+
+- [caravan-models.js](scenes/caravan-models.js) 的 `caravanModels` 建立五組共用實例，`buildHorse` 組裝挽馬。以公尺為單位，+X 前進，+Y 向上，支點在各單位中心下方的路面。沒有獨立 GLB 或骨架依賴。
+- [roadside.js](scenes/roadside.js) 每幀更新 48 支雙向商隊。馬夫持燈牽馬，挽馬拉篷車，後接貨車與背包挑夫。步行循環每輪人走 1.26 公尺、馬走 1.54 公尺，車輪依行程和半徑轉動。車轅與牽繩取兩端的世界座標。沿用原有五個碰撞框。
+- 90 公尺外簡化服飾、馬具與輪輻，520 公尺外只保留燈光。Chrome 臨時跟拍檢查了側面與斜前方，39 項相關檢查通過。尚未量測同屏幀率或驗收完整日夜循環。
+- `acl_scan.mjs --check --review=docs/demos/floor-049/scenes/caravan-models.js` 偵測到未登記的挽馬，且共用登記表與來源不同步。未修改全塔登記表，待維護者同步並審閱。

@@ -2,25 +2,57 @@ import {nearTrail} from './north.js';
 import {lakeRadius,lake,cave} from './basin.js';
 import {onFooting,freightLine} from '../scenes/hollow-layout.js';
 import {inField,sites,pathWear,hitsSite,footprints} from './wilds.js';
-// Shallow spring between the ramp and the settlement. Sampling on the same
+// [centre, half span, northward offset]. Leave the bridge landing, bays
+// and tower threshold tangent to the original road.
+export const roadBends=[
+  [122,112,23],[262,103,-14],[398,99,10],[551,117,-16],
+  [698,125,27],[868,132,-15],[1020,124,19],[1205,157,-7],
+  [1450,176,44],[1655,142,-10],[1850,154,32],[2050,161,-12],
+  [2250,185,42],[2500,174,-13],[2660,120,19],[2818,117,-12],[2965,94,-8]
+];
+export function roadBend(x){
+  let offset=0;
+  for(const [cx,w,h] of roadBends){
+    const t=Math.abs(x-cx)/w;
+    if(t<1)offset+=h*(1-t*t*(3-2*t));
+  }
+  return offset;
+}
+// River from the ramp to the pass tower. Sampling on the same
 // eight-metre columns as the terrain keeps the banks and water in registration.
-export const start=20, end=1092;
-export const fords=[96,192,400,608,800,992];
+export const start=20, end=3096;
+const samples=Array.from({length:end/8+1},(_,i)=>bend(i*8));
+export const fords=[96,192,400,608,800,992,1816,2112,2320,2492,2600];
 export const steps=fords.flatMap(x=>Array.from({length:9},(_,k)=>({
   x:x+.27*Math.sin((k-4)*1.3),z:channel(x)+(k-4)*1.03
 })));
 export function stepHeight(x,z,y){
-  if(z<0 || z>40 || !fords.some(f=>Math.abs(f-x)<1.25)) return y;
+  if(z<0 || z>85 || !fords.some(f=>Math.abs(f-x)<1.25)) return y;
   for(const p of steps){
     const d=Math.hypot((p.x-x)/.86,(p.z-z)/.68);
     if(d<1.25) y=Math.max(y,.12-.78*Math.max(0,d-.56));
   }
   return y;
 }
-function bend(x){return 19+8*Math.sin(x*.036)+4*Math.sin(x*.081);}
+function bend(x){
+  const spring=19+8*Math.sin(x*.036)+4*Math.sin(x*.081);
+  if(x<=1024)return spring;
+  const ease=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
+  // Echo the larger bends downstream of the road, with independent ripples.
+  const course=34-17*Math.tanh(roadBend(x-32)/24)+8*Math.sin(x/39)+3*Math.sin(x/16);
+  const piers=Math.max(...[1250,1550].map(cx=>1-ease((Math.abs(x-cx)-28)/82)));
+  const clear=course+(52+4*Math.cos(x/31)-course)*piers;
+  const river=spring+(clear-spring)*ease((x-1024)/117);
+  return river+(28-river)*ease((x-2960)/88);
+}
+// Reuse the sampled bends across terrain, vegetation and collision queries.
+function sampleBend(x){
+  return samples[x/8]??bend(x);
+}
 export function channel(x){
-  const a=Math.floor((x+1000)/8)*8-1000;
-  return bend(a)+(bend(a+8)-bend(a))*(x-a)/8;
+  const a=Math.floor(x/8)*8;
+  const z=sampleBend(a);
+  return z+(sampleBend(a+8)-z)*(x-a)/8;
 }
 // Make the two banks wander independently. Keep the stone crossings at
 // their original width and the outer terrain rows fixed.
@@ -37,7 +69,7 @@ export function bankOffset(x,d){
 }
 export const fade=x=>Math.max(0,Math.min(1,(x-start)/24,(end-x)/24));
 export function bed(x,z,y){
-  if(x<=start || x>=end || z< -10 || z>48) return y;
+  if(x<=start || x>=end || z< -10 || z>89) return y;
   const center=channel(x), d=Math.abs(z-center);
   if(d>=15) return y;
   const bank=Math.min(1,(15-d)/9);
@@ -57,10 +89,10 @@ const r=randomStream(49129), cells=new Map();
 export const groves=[];
 for(let x=26;x<2830;x+=11+r()*16){
   if(x>1110 && x<1710) continue;
-  const z=x<end?channel(x)+(r()<.5?-1:1)*(11+r()*17):6+r()*94;
+  const z=x<1092?channel(x)+(r()<.5?-1:1)*(11+r()*17):6+r()*94;
   for(let i=0;i<9;i++){
     const u=x+(r()-.5)*28,v=z+(r()-.5)*22;
-    if(v< -14 || (u<end && Math.abs(v-channel(u))<7) || fords.some(f=>Math.abs(u-f)<5)) continue;
+    if(v< -14 || (u<1092 && Math.abs(v-channel(u))<7) || fords.some(f=>Math.abs(u-f)<5)) continue;
     const rock=r()<.24, height=rock?1.4+r()*3:6+r()*14;
     const radius=rock?height*.81:.17+height*.014;
     addGrove(u,v,rock,height,radius);
@@ -68,6 +100,7 @@ for(let x=26;x<2830;x+=11+r()*16){
 }
 function addGrove(u,v,rock,height,radius,planted=false){
   const reach=rock?radius:height*.48;
+  if(u>=1092 && Math.abs(v-channel(u))<6+radius)return;
   if(nearTrail(u,v,reach+3))return;
   if(Math.abs(u-lake.x)<155 && Math.abs(v-lake.z)<180 &&
     (lakeRadius(u,v)<1.07+reach/65 || (Math.abs(u-lake.x+20)<reach+8 && v<lake.z-50)
@@ -124,7 +157,10 @@ export const bluffs=[];
 // gives walk3d's slide() a notch at every overlap, so walking into the wall at an angle
 // stops dead instead of sliding. selftest's five [移動]/[fix] assertions catch all three.
 for(let x=5;x<2840;x+=14+r()*22){
-  bluffs.push({x,z:-90-r()*8,radius:10+r()*5,h:13+r()*20});
+  const z=-90-r()*8,radius=10+r()*5,h=13+r()*20;
+  // Recess the exposed bluffs beyond the high bridge into the north wall.
+  const inset=Math.max(0,24+22*Math.sin(x/69)+17*Math.cos(x/31)+11*Math.sin(x/17));
+  bluffs.push({x,z:z-inset-Math.max(0,roadBend(x)),radius:radius*(1-inset*.009),h:h*(1-inset*.012)});
 }
 export function hitsGrove(x,z){
   if(hitsSite(x,z) || onFooting(x,z)) return true;

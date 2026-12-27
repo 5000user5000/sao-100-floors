@@ -19,7 +19,6 @@ const C = {steel: 0x2a323c, steel2: 0x242b34, rib: 0x1d242d, core: 0x07090c, riv
   earth: 0x3a352f, stone: 0x6e6a62, stone2: 0x56524b, silk: 0x9aa0a8, wood: 0x4a3b2a, cut: 0xd9dde2, tower: 0x23272e, band: 0x343a43};
 
 const clamp01 = v => v < 0 ? 0 : v > 1 ? 1 : v;
-const smooth = (a, b, x) => { const t = clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 const ease = t => t * t * (3 - 2 * t);
 const damp = (rate, dt) => 1 - Math.exp(-rate * dt);
 
@@ -41,7 +40,7 @@ export function makeValleyScene3D(){
 
     const nests=shadeGrove(B,T,spec);
     S.span=span(THREE,group,ground.userData.apronY,B);
-    S.lowlands=buildLowlands(THREE,ground,B);
+    S.lowlands=buildLowlands(THREE,ground,B,[],ctx.noiseTex);
     S.freight=dock(THREE,group,B,ground.userData.apronY);
     B.flush(group,material,{chunk:96});
 
@@ -80,12 +79,21 @@ export function makeValleyScene3D(){
       for (let z = -80; z <= 200; z += 2) if (T.valleyHeight(gx, z, spec) < 10){ if (zA === null) zA = z; zB = z; }
       zA = (zA ?? -42) - 2; zB = (zB ?? 98) + 2;
       const yB = T.surfaceY(gx, rz, spec) - 4, slab = (z0, z1, y0, y1, col) => B.box(col, gx, (y0 + y1) / 2, (z0 + z1) / 2, gd, y1 - y0, z1 - z0);
-      slab(rz + 8, zB, yB, yB + H + 4, C.tower); slab(zA, rz - 8, yB, yB + H + 4, C.tower); slab(rz - 8, rz + 8, yB + 11, yB + H + 4, C.tower);
+      // A separate stone-lined water gate beside the caravan passage.
+      const waterZ=28;
+      slab(rz+8,waterZ-7,yB,yB+H+4,C.tower);
+      slab(waterZ+7,zB,yB,yB+H+4,C.tower);
+      slab(waterZ-7,waterZ+7,8,yB+H+4,C.tower);
+      B.box(0x142128,face+6,3,waterZ,1,10,14);
+      for(const side of [-1,1])B.box(C.rib,face-.5,3,waterZ+side*7,2,10,1.6);
+      B.box(C.rib,face-.5,8,waterZ,2,1.6,17);
+      for(let dz=-5;dz<=5;dz+=2)B.box(C.truss,face,5,waterZ+dz,.55,6,.38);
+      slab(zA, rz - 8, yB, yB + H + 4, C.tower); slab(rz - 8, rz + 8, yB + 11, yB + H + 4, C.tower);
       for (const sg of [-1, 1]) B.box(C.band, face - 0.4, yB + 6.5, rz + sg * 8.4, 1.2, 13, 1.6);   // portal frame
       B.box(C.band, face - 0.4, yB + 11.5, rz, 1.2, 1.8, 18);
       for (let f = 1; f <= 7; f++) B.box(C.band, face - 0.35, yB + 4 + f * 9, (zA + zB) / 2, 0.7, 1, zB - zA);   // storey bands
       for (let f = 0; f < 6; f++) for (let z = zA + 6; z < zB - 4; z += 9) if (Math.abs(z - rz) > 12 || f > 0) B.box(C.core, face - 0.15, yB + 9 + f * 9 + 4.5, z, 0.5, 2.4, 3.6);   // slits, all dark: abandoned
-      for (const z of [zA + 30, (zA + zB) / 2, zB - 25]) B.rod([face - 1, yB + 52, z], [face - 34, yB + 5, z], 0.9, C.truss);   // transfer chutes down the front
+      for (const z of [zA + 30, waterZ-16, zB - 25]) B.rod([face - 1, yB + 52, z], [face - 34, yB + 5, z], 0.9, C.truss);   // transfer chutes down the front
       for (let k = 0; k < 5; k++) B.box(C.rib, gx - 8 + k * 4, yB + H + 12, zA + 20 + k * (zB - zA - 40) / 4, 6, 16, 6);   // hoist wells above the roof
       B.rod([gx, yB + H + 4, zA + 20], [gx, yB + H + 40, zA + 20], 0.6, C.truss); B.rod([gx, yB + H + 40, zA + 20], [gx - 30, yB + H + 40, zA + 20], 0.5, C.truss);
       glow.push({x: face - 1.6, y: yB + 12.5, z: rz - 8.4, c: CARAVAN[0], r: 0.3, size: 6}, {x: face - 1.6, y: yB + 12.5, z: rz + 8.4, c: CARAVAN[0], r: 0.3, size: 6});
@@ -117,22 +125,6 @@ export function makeValleyScene3D(){
     S.haloMat = new THREE.PointsMaterial({size: 3.2, map: halo, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false});
     const hpts = new THREE.Points(hg, S.haloMat); hpts.frustumCulled = false; group.add(hpts);
     S.stoneLight = new THREE.PointLight(0xffb44a, 0, 20, 1); group.add(S.stoneLight);
-
-    /* ---- the pillar shadow stretch (stones 4-5, shadowBand(spec)) painted on the floor, so you can see whether you stand in it ---- */
-    {
-      const [a, b] = shadowBand(spec), fe = 24, x0 = a - fe, x1 = b + fe, z0 = -46, z1 = 262, nx = Math.ceil((x1 - x0) / 4), nz = Math.ceil((z1 - z0) / 4);
-      const pos = new Float32Array((nx + 1) * (nz + 1) * 3), uv = new Float32Array((nx + 1) * (nz + 1) * 2), idx = [];
-      for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++){
-        const x = x0 + (x1 - x0) * i / nx, z = z0 + (z1 - z0) * j / nz, k = j * (nx + 1) + i;
-        pos.set([x, T.surfaceY(x, z, spec) + 0.45, z], k * 3); uv.set([i / nx, j / nz], k * 2);
-        if (i < nx && j < nz) idx.push(k, k + nx + 1, k + 1, k + 1, k + nx + 1, k + nx + 2);
-      }
-      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.setIndex(idx);
-      const c = document.createElement('canvas'); c.width = 256; c.height = 4; const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 256, 0), f = fe / (x1 - x0);
-      gr.addColorStop(0, '#000'); gr.addColorStop(f, '#fff'); gr.addColorStop(1 - f, '#fff'); gr.addColorStop(1, '#000'); g.fillStyle = gr; g.fillRect(0, 0, 256, 4);
-      S.bandMat = new THREE.MeshBasicMaterial({color: 0x000000, alphaMap: new THREE.CanvasTexture(c), transparent: true, opacity: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2});
-      const mesh = new THREE.Mesh(geo, S.bandMat); mesh.renderOrder = 1; mesh.frustumCulled = false; group.add(mesh);
-    }
 
     /* ---- truss spiders: dark bodies, eight jointed legs, red eyes, a silk line to their nest ---- */
     {
@@ -187,11 +179,10 @@ export function makeValleyScene3D(){
       S.sense = new THREE.PointLight(0x7080a0, 0, spec.night.detectM, 1); group.add(S.sense);   // what you can still make out with no lantern: spec.night.detectM
     }
 
-    /* ---- screen overlays: glare veil, beam gloom, shadow / under-beam badge ---- */
+    /* ---- screen overlays: glare veil and recovery badge ---- */
     {
       const view = document.getElementById('view'), mk = css => { const d = document.createElement('div'); d.style.cssText = 'position:absolute;pointer-events:none;display:none;' + css; view.appendChild(d); return d; };
       S.veil = mk('inset:0;background:radial-gradient(ellipse at 50% 45%,rgba(255,247,225,0) 18%,rgba(255,247,225,.92) 100%);opacity:0');
-      S.gloom = mk('inset:0;background:radial-gradient(ellipse at 50% 40%,rgba(2,3,6,.55) 10%,rgba(2,3,6,.95) 100%);opacity:0');
       S.badge = mk('left:50%;transform:translateX(-50%);padding:5px 14px;border-radius:14px;font-size:13px;background:rgba(10,12,18,.8);border:1px solid rgba(160,200,255,.35);color:#cfe6ff;white-space:nowrap');
       S.hint = mk('left:50%;transform:translateX(-50%);max-width:80%;padding:8px 16px;border-radius:14px;font-size:15px;line-height:1.5;text-align:center;background:rgba(10,12,18,.82);border:1px solid rgba(255,200,120,.45);color:#fff3da;transition:opacity .4s');
       S.badge.classList.add('pill'); S.hint.classList.add('pill');   // index.html gives the three bottom-centre pills one shared slot above the site's backlink
@@ -210,9 +201,9 @@ export function makeValleyScene3D(){
   function enter(ctx){
     ctx.cam.heading = 0;
     S.road.enter(); S.props.enter(); S.active = true; S.sw = null; S.prev = null; S.lastLost = ctx.G.state.player.lost || 0; S.haul = null; S.crate.visible = false;
-    for (const el of [S.veil, S.gloom]) el.style.display = 'block';
+    S.veil.style.display = 'block';
   }
-  function exit(){ S.road.exit(); S.props.exit(); S.active = false; for (const el of [S.veil, S.gloom, S.badge, S.hint]) el.style.display = 'none'; }
+  function exit(){ S.road.exit(); S.props.exit(); S.active = false; for (const el of [S.veil, S.badge, S.hint]) el.style.display = 'none'; }
 
   /* ------------------------------------------------------------------ per frame */
   function update(ctx, dt){
@@ -222,7 +213,7 @@ export function makeValleyScene3D(){
     const x = pl.metres, z = pl.z ?? T.roadZ(x), gy = T.surfaceY(x, z, spec);
     cam.pos.set(x, gy, z);
     const h = cam.heading, fx = Math.cos(h), fz = Math.sin(h), rx = -Math.sin(h), rz = Math.cos(h);
-    const [sa, sb] = shadowBand(spec), inBand = x >= sa && x <= sb, under = smooth(sa - 40, sa + 40, x) * (1 - smooth(sb - 40, sb + 40, x));
+    const [sa, sb] = shadowBand(spec), inBand = x >= sa && x <= sb;
     const noon = L.noon, night = L.phase === 'full_night', dark = pl.lamp === 'dark';
 
     /* lantern: halo radius = this phase's valley_visibility_m, so the pool is the visibility */
@@ -234,12 +225,12 @@ export function makeValleyScene3D(){
     S.lamp.position.set(hx, hy, hz); S.lamp.scale.setScalar(0.75);
     S.light.position.set(hx, hy + 0.3, hz);
     S.light.visible = !dark;
-    S.pool.visible = !dark; S.pool.position.set(hx, T.surfaceY(hx, hz, spec) + 0.12, hz); S.pool.scale.setScalar(Math.min(vis, 12) * (1 - 0.45 * under));
+    S.pool.visible = !dark; S.pool.position.set(hx, T.surfaceY(hx, hz, spec) + 0.12, hz); S.pool.scale.setScalar(Math.min(vis, 12));
     S.pool.material.color.setHex(col); S.pool.material.opacity = (1 - 0.85 * noon) * flick * (vis <= 8 ? 1 : 0.5);
     if (!dark){
       S.light.color.setHex(col);
-      S.light.intensity = 1.8 * reach * flick * (pl.lamp === 'white' ? 1.25 : 0.9) * (1 - 0.88 * noon) * (1 - 0.4 * under);
-      S.light.distance = vis * (1 - 0.45 * under);
+      S.light.intensity = 1.8 * reach * flick * (pl.lamp === 'white' ? 1.25 : 0.9) * (1 - 0.88 * noon);
+      S.light.distance = vis;
     }
     // full night, lantern out: you only sense what is within spec.night.detectM (yaml night_navigation.detection_range_m): a faint cold light that far, and spider eyes / silk glints beyond it stay hidden
     const senseOnly = dark && night, detectM = spec.night.detectM;
@@ -268,18 +259,16 @@ export function makeValleyScene3D(){
     S.canopy.update(L);
     S.runoffTime.value=t;
     S.wilds.update(t,ctx.camera);
-    S.lowlands.update(t);
+    S.lowlands.update(t,L.noon);
     S.freight.update(dt);
     S.ravine(t,x,z,L.vis);
     S.road.update(t, noon, x, z); S.ground.update(t, x, z); S.props.update(noon, x, z);
 
-    /* pillar shadow stretch, glare veil, under-beam gloom */
-    S.bandMat.opacity = 0.58 * noon;
+    /* Glare recovery is a gameplay zone, independent of scene lighting. */
     S.veil.style.opacity = String(Math.pow(clamp01(pl.glare / spec.glare.max), 1.15));
-    S.gloom.style.opacity = String(under * 0.5 * (night ? 0.4 : 1));
     // one pill at a time in the shared slot: the message line beats a one-time hint, which beats the zone label
     const busy = G.state.msg || (G.state.ext.valley && G.state.ext.valley.hint);
-    const msg = busy ? '' : inBand && L.phase === 'direct_noon' ? G.t('core.canvas.shadow') : under > 0.6 ? G.t('core.canvas.underBeam') : '';
+    const msg = busy ? '' : inBand && L.phase === 'direct_noon' ? G.t('core.canvas.shadow') : '';
     if (S.badge.textContent !== msg) S.badge.textContent = msg;
     S.badge.style.display = msg ? 'block' : 'none';
 
