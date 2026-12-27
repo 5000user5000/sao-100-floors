@@ -66,8 +66,10 @@ export function createOnePass({ scene, sky }) {
       had = renderer.properties.get(map);
     if (!had.__webglTexture || had.__version === undefined) return renderer.initTexture(map);
     if (first) {
-      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+      // 一定要透過 renderer.state：three.js 記得自己上次設成什麼，一樣就不再設。直接叫 gl 改掉它不知道，
+      // 之後才載到的貼圖就會倒著貼（2026-12-27 層主看到團長的眼睛跑到嘴巴的位置）
+      renderer.state.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+      renderer.state.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
     }
     renderer.state.activeTexture(gl.TEXTURE0);
     renderer.state.bindTexture(gl.TEXTURE_2D, had.__webglTexture);
