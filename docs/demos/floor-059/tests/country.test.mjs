@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { planCity, solidIn, toLocal } from '../danac-city.js';
-import { DRYSTONE, ELM, ELMS, FENCES, MOUTH, OPEN, OUTPOST, PATHS, ROAD_HALF, ROCK, SOREN, VILLAGE, keepIn, onPath, outsideBoxes, outsideCircles } from '../danac-outside.js';
+import { DRYSTONE, ELM, ELMS, FENCES, MOUTH, OPEN, OUTPOST, PATHS, ROAD_HALF, ROCK, SOREN, VILLAGE, inField, keepIn, onPath, outsideBoxes, outsideCircles } from '../danac-outside.js';
 import { drift, groundHeight } from '../danac-land.js';
 import { BED } from '../danac-nap.js';
 
@@ -57,4 +57,10 @@ test('one stays on the plain, out of the rock and off the ground behind the wall
   const go = (x, z, x0 = x, z0 = z) => { const p = { x, z }; keepIn(p, x0, z0, () => 5); return [p.x, p.z]; };
   assert.deepEqual(go(500, 500), [170, 335]); assert.deepEqual(go(150, 41, 150, 43), [150, 42]); assert.deepEqual(go(131, 0, 130, 0), [130, 0]);
   assert.deepEqual(go(-120, ROCK + 2, -120, ROCK - 1), [-120, ROCK]); assert.deepEqual(go(-92, 210, -90, 210), [-91, 210]); assert.deepEqual(go(-93, MOUTH.z), [-93, MOUTH.z]); assert.deepEqual(go(-120, 0), [-120, 0]);
+});
+test('every farm has a field and a barn; no road, house, mill, elm, wall or barn stands in the wheat', () => {
+  const farms = VILLAGE.houses.filter(([, , , kind]) => kind === 'cottage'); assert.ok(VILLAGE.fields.length >= 6 && VILLAGE.barns.length >= 6);
+  for (const [x, z] of farms) { assert.ok(VILLAGE.fields.some(([a, b]) => Math.hypot(a - x, b - z) < 42), `field of ${x}, ${z}`); assert.ok(VILLAGE.barns.some(([a, b]) => Math.hypot(a - x, b - z) < 34), `barn of ${x}, ${z}`); }
+  for (const [fx, fz, rot, w, d] of VILLAGE.fields) for (let a = -w / 2; a <= w / 2; a += 1) for (let b = -d / 2; b <= d / 2; b += 1) { const x = fx + a * Math.cos(rot) + b * Math.sin(rot), z = fz - a * Math.sin(rot) + b * Math.cos(rot), at = `${x.toFixed(0)}, ${z.toFixed(0)}`; assert.ok(inField(x, z, 0.01), at); assert.ok(!onPath(x, z, 0.8), `road ${at}`); assert.ok(!solid(x, z, 0.5), `solid ${at}`); assert.ok(x < OPEN[0].x1 && x > OPEN[0].x0 && z > 40 && z < 293 && !(x < -86 && z > ROCK - 8), at); }
+  for (const [x, z] of VILLAGE.barns) { assert.ok(z - 36 >= 30 || x < -108, `${x}, ${z}`); assert.ok(!VILLAGE.houses.some(([a, b]) => Math.hypot(a - x, b - z) < 14)); }
 });

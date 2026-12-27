@@ -25,7 +25,7 @@ import { SKY_LOOKS, createDanacSky } from './danac-sky.js';
 import { buildHorizon, MEADOW } from './danac-horizon.js';
 import { loadModelFromUrl } from '../../shared/models/rig-loader.js';
 import { BED, EYE, createNap } from './danac-nap.js';
-import { ELM, ISLE_POST, MOUTH, YARD, keepIn, OUTPOST, PATHS, SOREN, roadLift } from './danac-outside.js';
+import { ELM, ISLE_POST, MOUTH, YARD, keepIn, OUTPOST, PATHS, SOREN, inField, roadLift } from './danac-outside.js';
 import { canyonHeight, canyonLand, rock } from './canyon-rock.js';
 import { halfWidth, locate } from './canyon-rules.js';
 import { createMusic } from './danac-music.js';
@@ -211,8 +211,8 @@ export async function startDanacWorld(canvas) {
   }
   groundGeo.computeVertexNormals();
   { // drifts of lighter and deeper green, fading towards the edge and the canyon, where other meshes go on in plain MEADOW
-    const c = new Float32Array(posAttr.count * 3), low = new THREE.Color(0x4f7a32), high = new THREE.Color(0x8aa544), tint = new THREE.Color();
-    for (let i = 0; i < posAttr.count; i++) { const x = posAttr.getX(i), z = posAttr.getZ(i); tint.copy(low).lerp(high, drift(x, z)).lerp(new THREE.Color(MEADOW), Math.max(ease(40, 2, Math.min(x - YARD.x0, YARD.x1 - x, z - YARD.z0, YARD.z1 - z)), ease(-66, -86, x) * ease(MOUTH.z - 70, MOUTH.z - 46, z))).toArray(c, i * 3); }
+    const c = new Float32Array(posAttr.count * 3), low = new THREE.Color(0x4f7a32), high = new THREE.Color(0x8aa544), wheat = new THREE.Color(0x927634), tint = new THREE.Color();
+    for (let i = 0; i < posAttr.count; i++) { const x = posAttr.getX(i), z = posAttr.getZ(i); tint.copy(low).lerp(high, drift(x, z)).lerp(new THREE.Color(MEADOW), Math.max(ease(40, 2, Math.min(x - YARD.x0, YARD.x1 - x, z - YARD.z0, YARD.z1 - z)), ease(-66, -86, x) * ease(MOUTH.z - 70, MOUTH.z - 46, z))); if (inField(x, z)) tint.lerp(wheat, 0.85); tint.toArray(c, i * 3); }
     groundGeo.setAttribute('color', new THREE.BufferAttribute(c, 3));
   }
   const ground = new THREE.Mesh(

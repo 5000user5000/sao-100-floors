@@ -34,9 +34,13 @@ export const VILLAGE = {
     [-24, 160, 1.4, 'cottage', 8.4, 7.2], [148, 262, -1.5, 'cottage', 8, 7],
     [46, 168, -0.6, 'cottage', 8, 7], [55, 176, -1.9, 'cottage', 8.4, 7],
     [-126, 134, 1.3, 'cottage', 8, 7], [-134, 124, 0.6, 'cottage', 8.2, 7]],
+  // What belongs to the farms: a big barn of planks, or a small granary on stone feet that keeps the mice out. [x, z, rot, kind, w, d]; its door looks to +z
+  barns: [[-116, 120, 0.4, 'barn', 9, 13], [-49, 163, 1.4, 'barn', 9, 13], [62, 160, -0.5, 'granary', 5, 4.2], [128, 258, 1.2, 'barn', 9, 13], [43, 73, 0.2, 'granary', 5, 4.2], [-20, 68, -0.4, 'barn', 9, 13], [-66, 96, 0.3, 'granary', 5, 4.2], [152, 142, 0, 'barn', 9, 13]],
   // The level ground of each place: within r, running out to R
   places: [{ x: 111, z: 100, r: 15, R: 42 }, { x: 126, z: 150, r: 11, R: 24 }, { x: 145, z: 128, r: 7, R: 19 }, { x: 70, z: 82, r: 11, R: 24 }, { x: 23.5, z: 82, r: 12, R: 24 }, { x: -41, z: 74.5, r: 12, R: 26 }, { x: -83, z: 83.5, r: 12, R: 24 }, { x: -24, z: 160, r: 7, R: 20 }, { x: 148, z: 262, r: 7, R: 20 }, { x: 50.5, z: 172, r: 12, R: 24 }, { x: -130, z: 129, r: 12, R: 24 }],
   // Eleven of the twelve windmills of the town; the third and largest stands inside it (danac-city.js). The numbers are those of MILLS there.
+  /** Fields of ripe wheat, one by each farm: x, z, rot, w (along the rows), d. */
+  fields: [[-126, 153, 0, 34, 22], [-24, 180, 0, 34, 22], [35, 191, -0.35, 34, 22], [148, 281, 0, 34, 20], [18, 103, -0.35, 28, 18], [-64, 64, 0.8, 34, 22], [-80, 125, 0, 28, 18], [150, 163, 0.1, 30, 18]],
   mills: [[-122, -12], /* 2 */ [152, 210], [-54, 186], [44, 214], [40, 112], /* 6 */ [152, 92], [-134, 54], [84, 162], [112, 190], /* 10 */ [-52, 134], [98, 246]]
 };
 /** The mills out here face the wind, west-south-west (as rotation.y). */
@@ -52,12 +56,16 @@ export const FENCES = [[4.1, 44, 72], [-4.1, 44, 90], [4.1, 158, 184], [-4.1, 12
   for (let i = 1; i < line.length; i++) { const a = line[i - 1], b = line[i], d = Math.hypot(b[0] - a[0], b[1] - a[1]), tx = (b[0] - a[0]) / d, tz = (b[1] - a[1]) / d; for (; left < d; left += 2.6) { const x = a[0] + tx * left + tz * off, z = a[1] + tz * left - tx * off; if (z > from && z < to) out.push([x, z]); } left -= d; }
   return out;
 });
+/** Is (x, z) in a field, or within `more` metres of one? */
+export const inField = (x, z, more = 0) => VILLAGE.fields.some(([fx, fz, rot, w, d]) => { const c = Math.cos(rot), s = Math.sin(rot), dx = x - fx, dz = z - fz; return Math.abs(dx * c - dz * s) < w / 2 + more && Math.abs(dx * s + dz * c) < d / 2 + more; });
+/** Stacks of straw beside the doors of the barns. */
+export const STACKS = VILLAGE.barns.flatMap(([x, z, rot, kind, w, d]) => (kind === 'barn' ? [[w / 2 + 2, d / 2 - 1.5, 1.5], [w / 2 + 1.7, d / 2 - 4.6, 1.15]] : [[w / 2 + 1.9, 0.6, 1.2]]).map(([a, b, r]) => ({ x: x + a * Math.cos(rot) + b * Math.sin(rot), z: z - a * Math.sin(rot) + b * Math.cos(rot), r })));
 /** Solid things out here, as boxes: {x, z, rot, w, d, top}. */
 export const outsideBoxes = () => {
   const run = (line, d, top) => line.slice(1).map((b, i) => { const a = line[i], dx = b[0] - a[0], dz = b[1] - a[1]; return { x: (a[0] + b[0]) / 2, z: (a[1] + b[1]) / 2, rot: Math.atan2(-dz, dx), w: Math.hypot(dx, dz) + 0.1, d, top }; });
-  const c = VILLAGE.church; return [...DRYSTONE.flatMap((l) => run(l, 0.6, 1)), ...FENCES.flatMap((l) => run(l, 0.2, 1.1)), ...VILLAGE.houses.map(([x, z, rot, , w, d]) => ({ x, z, rot, w, d, top: 9 })), { ...c, w: 10.4, d: 14, top: 12 }, { ...VILLAGE.factory, top: 5 }];
+  const c = VILLAGE.church; return [...DRYSTONE.flatMap((l) => run(l, 0.6, 1)), ...FENCES.flatMap((l) => run(l, 0.2, 1.1)), ...[...VILLAGE.houses, ...VILLAGE.barns].map(([x, z, rot, , w, d]) => ({ x, z, rot, w, d, top: 9 })), { ...c, w: 10.4, d: 14, top: 12 }, { ...VILLAGE.factory, top: 5 }];
 };
-export const outsideCircles = () => [...ELMS.map(([x, z, s]) => ({ x, z, r: 1.25 * s })), ...VILLAGE.mills.map(([x, z]) => ({ x, z, r: 5 }))];
+export const outsideCircles = () => [...ELMS.map(([x, z, s]) => ({ x, z, r: 1.25 * s })), ...VILLAGE.mills.map(([x, z]) => ({ x, z, r: 5 })), ...STACKS];
 function round(line) { // corners cut twice
   for (let k = 0; k < 3; k++) line = line.flatMap((p, i) => { const q = line[i + 1]; return q ? [...(i ? [] : [p]), [p[0] * 0.75 + q[0] * 0.25, p[1] * 0.75 + q[1] * 0.25], [p[0] * 0.25 + q[0] * 0.75, p[1] * 0.25 + q[1] * 0.75]] : [p]; });
   return line;
@@ -72,7 +80,7 @@ export const roadLift = (x, z) => (inTown(x, z) ? 0 : 0.06 * Math.max(...PATHS.m
 /** The great elms that stand scattered over the plain; the Quiet Elm is one of them. In the south they close up into the edge of the forest. x, z, size */
 export const ELMS = (() => {
   const out = [[ELM.x, ELM.z, 1]], roll = (n) => Math.abs(Math.sin(n * 12.9898) * 43758.5453) % 1, near = (x, z, list, d) => list.some(([a, b]) => Math.hypot(x - a, z - b) < d);
-  const free = (x, z) => !(x < -80 && z > 180) && !onPath(x, z, 4) && !near(x, z, VILLAGE.houses, 13) && !near(x, z, VILLAGE.mills, 15) && !near(x, z, [[VILLAGE.church.x, VILLAGE.church.z], [VILLAGE.factory.x, VILLAGE.factory.z]], 19) && !near(x, z, [[OUTPOST.x, OUTPOST.z], [SOREN.x, SOREN.z]], 12) && !near(x, z, DRYSTONE.flat(), 4) && !near(x, z, FENCES.flat(), 3);
+  const free = (x, z) => !(x < -80 && z > 180) && !onPath(x, z, 4) && !inField(x, z, 5) && !near(x, z, VILLAGE.houses, 13) && !near(x, z, VILLAGE.barns, 14) && !near(x, z, VILLAGE.mills, 15) && !near(x, z, [[VILLAGE.church.x, VILLAGE.church.z], [VILLAGE.factory.x, VILLAGE.factory.z]], 19) && !near(x, z, [[OUTPOST.x, OUTPOST.z], [SOREN.x, SOREN.z]], 12) && !near(x, z, DRYSTONE.flat(), 4) && !near(x, z, FENCES.flat(), 3);
   for (let i = 0; i < 7; i++) for (let k = 0; k < 5; k++) { const n = i * 9 + k + 3, x = -132 + i * 47 + 26 * (roll(n) - 0.5), z = 64 + k * 48 + 26 * (roll(n + 70) - 0.5); if (free(x, z) && !near(x, z, out, 24)) out.push([x, z, 0.68 + 0.28 * roll(n + 140)]); }
   for (let i = 0; i < 24; i++) { const x = -72 + (i % 12) * 21 + 8 * (roll(i + 210) - 0.5), z = (i < 12 ? 302 : 324) + 9 * (roll(i + 250) - 0.5); if (free(x, z)) out.push([x, z, 0.72 + 0.28 * roll(i + 290)]); }
   return out;

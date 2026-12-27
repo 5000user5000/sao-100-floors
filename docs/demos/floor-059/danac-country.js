@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Batch } from './danac-batch.js';
 import { build } from './danac-houses.js';
-import { DRYSTONE, ELMS, FENCES, VILLAGE } from './danac-outside.js';
+import { DRYSTONE, ELMS, FENCES, STACKS, VILLAGE } from './danac-outside.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), RED = [0xc2563c, 0xb84c36, 0xcb6348];
 const dice = (s) => () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
@@ -14,7 +14,7 @@ export function buildCountry(kit, height) {
   const field = kit.stone.material.clone(), pale = kit.wood.material.clone(); field.onBeforeCompile = pale.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb = vec3(.45 + 1.1 * dot(diffuseColor.rgb, vec3(.3, .59, .11)));'); }; field.customProgramCacheKey = pale.customProgramCacheKey = () => 'danac-pale'; // only the grain of the photograph
   const b = new Batch({ ...kit, field: { material: field, tile: [6, 6] }, pale: { material: pale, tile: kit.wood.tile } }), roll = dice(5959);
   VILLAGE.houses.forEach(([x, z, rot, kind, w, d], i) => build(b, { kind, x, z, y: height(x, z) - 0.05, rot, w, d, seed: 811 + i * 37, roof: RED[i % 3], plaster: 0xf6f1e4, stone: 0xe9e2d2 }));
-  church(b, height); factory(b, height); b.shift = 0;
+  church(b, height); factory(b, height); b.shift = 0; VILLAGE.barns.forEach((q) => (q[3] === 'barn' ? barn : granary)(b, q, height)); for (const s of STACKS) stack(b, s, height);
   for (const line of DRYSTONE) for (let i = 1; i < line.length; i++) {
     const [ax, az] = line[i - 1], [bx, bz] = line[i], L = Math.hypot(bx - ax, bz - az), rot = Math.atan2(az - bz, bx - ax), high = 0.86 + 0.16 * Math.sin(i * 1.9);
     for (let row = 0; row < 3; row++) for (let s = row % 2 ? -0.2 : 0; s < L;) {
@@ -35,7 +35,7 @@ const WHITE = 0xf6f1e4, SILL = 0xb4513c, PALE = 0xe0d8c6, GLASS = 0x33475c;
 /** An opening with a round top, w: half its width, in the plane through (px, pz) that runs along (sx, sz). */
 function arch(b, w, y0, y1, px, pz, sx, sz, tint) { const n = 8, at = (u, y) => V(px + sx * u, y, pz + sz * u), P = [at(-w, y0), at(w, y0)]; for (let i = 0; i <= n; i++) { const a = i / n * Math.PI; P.push(at(Math.cos(a) * w, y1 + Math.sin(a) * w)); } for (let i = 1; i < P.length - 1; i++) b.tri('paint', tint, P[0], P[i], P[i + 1]); }
 /** A roof whose ridge runs along z. */
-function ridge(b, w, d, y, rise, cz, over) { const W = w / 2 + over, A = cz - d / 2 - over, B = cz + d / 2 + over, low = y - over * rise / (w / 2); b.quad('roof', RED[1], V(W, low, B), V(W, low, A), V(0, y + rise, A), V(0, y + rise, B)); b.quad('roof', RED[1], V(-W, low, A), V(-W, low, B), V(0, y + rise, B), V(0, y + rise, A)); b.tri('plaster', WHITE, V(-w / 2, y, cz + d / 2), V(w / 2, y, cz + d / 2), V(0, y + rise, cz + d / 2)); b.tri('plaster', WHITE, V(w / 2, y, cz - d / 2), V(-w / 2, y, cz - d / 2), V(0, y + rise, cz - d / 2)); }
+function ridge(b, w, d, y, rise, cz, over, wall = 'plaster', tone = WHITE) { const W = w / 2 + over, A = cz - d / 2 - over, B = cz + d / 2 + over, low = y - over * rise / (w / 2); b.quad('roof', RED[1], V(W, low, B), V(W, low, A), V(0, y + rise, A), V(0, y + rise, B)); b.quad('roof', RED[1], V(-W, low, A), V(-W, low, B), V(0, y + rise, B), V(0, y + rise, A)); b.tri(wall, tone, V(-w / 2, y, cz + d / 2), V(w / 2, y, cz + d / 2), V(0, y + rise, cz + d / 2)); b.tri(wall, tone, V(w / 2, y, cz - d / 2), V(-w / 2, y, cz - d / 2), V(0, y + rise, cz - d / 2)); }
 
 /** The church: a bell tower in the middle of the front, with a sloping shoulder on either side. */
 function church(b, height) {
@@ -52,6 +52,34 @@ function church(b, height) {
   }
   for (const [px, pz, sx, sz] of [[0, 7.08, 1, 0], [2.48, 4.6, 0, -1], [-2.48, 4.6, 0, 1]]) arch(b, 0.95, 7.3, 9.2, px, pz, sx, sz, 0x59564c); // belfry
   arch(b, 1.35, 0, 1.9, 0, 7.08, 1, 0, 0xcfc4ae); arch(b, 1.1, 0, 1.9, 0, 7.1, 1, 0, 0x8a7552);
+}
+
+const PLANK = 0xc79a66, BEAM = 0x7d5a38, STRAW = [0xd8b45c, 0xe3c46f, 0xc9a24b];
+/** A barn: planks on a stone foot, a gate for the wagon, a hatch for the straw above it. */
+function barn(b, [x, z, rot, , w, d], height) {
+  b.place(x, height(x, z) - 0.05, z, rot); b.shift = 0; const W = w - 0.6, D = d - 0.6, H = 4.3, F = D / 2;
+  b.box('stone', PALE, 0, 0.35, 0, w - 0.3, 0.8, d - 0.3); b.box('pale', PLANK, 0, 0.7 + H / 2, 0, W, H, D); ridge(b, W, D, 0.7 + H, 3.3, 0, 0.55, 'pale', PLANK);
+  for (const s of [-1, 1]) { for (const e of [-1, 1]) b.box('pale', BEAM, s * W / 2, 0.7 + H / 2, e * F, 0.3, H, 0.3); for (let i = 1; i < 4; i++) b.box('pale', BEAM, s * (W / 2 + 0.03), 0.7 + H / 2, -F + i * D / 4, 0.16, H, 0.22); b.box('pale', BEAM, 0, 0.7 + H, s * (F + 0.03), W + 0.2, 0.24, 0.18); b.box('pale', BEAM, s * (W / 2 + 0.05), 0.7 + H - 0.1, 0, 0.16, 0.24, D); }
+  for (const s of [-1, 1]) { // the two leaves of the gate, braced crosswise
+    b.box('pale', 0x9a5038, s * 0.93, 1.85, F + 0.06, 1.78, 3.6, 0.12); for (const y of [0.25, 1.85, 3.5]) b.box('paint', WHITE, s * 0.93, y, F + 0.15, 1.78, 0.16, 0.06); for (const e of [-0.81, 0.81]) b.box('paint', WHITE, s * 0.93 + e, 1.85, F + 0.15, 0.16, 3.4, 0.06);
+    for (const [y, q] of [[1.05, 1], [2.68, -1]]) b.box('paint', WHITE, s * 0.93, y, F + 0.14, 2.05, 0.13, 0.05, { skip: '', turn: new THREE.Matrix4().makeRotationZ(s * q * 0.75) });
+  }
+  b.box('paint', 0x3a2a1c, 0, 6.05, F + 0.04, 1.3, 1.3, 0.06); b.box('paint', WHITE, 0, 5.36, F + 0.1, 1.6, 0.13, 0.14); b.box('paint', WHITE, 0, 6.74, F + 0.1, 1.6, 0.13, 0.14); for (const s of [-1, 1]) b.box('paint', WHITE, s * 0.72, 6.05, F + 0.1, 0.13, 1.4, 0.14); b.box('pale', BEAM, 0, 7.25, F + 0.75, 0.2, 0.2, 1.5, { skip: '' });
+  for (const s of [-1, 1]) for (const pz of [-D / 4, D / 4]) for (let i = 0; i < 4; i++) b.box('paint', 0x4a3524, s * (W / 2 + 0.03), 3.2 + i * 0.26, pz + D / 8, 0.05, 0.1, 1);
+}
+/** A granary: a chest of planks on stone feet with broad caps, no mouse climbs past them. */
+function granary(b, [x, z, rot, , w, d], height) {
+  b.place(x, height(x, z) - 0.05, z, rot); b.shift = 0; const W = w - 0.5, D = d - 0.4;
+  for (const px of [-1, 0, 1]) for (const pz of [-1, 1]) { b.box('stone', PALE, px * (W / 2 - 0.35), 0.45, pz * (D / 2 - 0.35), 0.42, 0.95, 0.42); b.box('stone', PALE, px * (W / 2 - 0.35), 0.98, pz * (D / 2 - 0.35), 0.85, 0.16, 0.85, { skip: '' }); }
+  b.box('pale', BEAM, 0, 1.17, 0, W + 0.2, 0.22, D + 0.2, { skip: '' }); b.box('pale', PLANK, 0, 2.45, 0, W, 2.4, D, { skip: '' }); ridge(b, W, D, 3.65, 1.7, 0, 0.5, 'pale', PLANK);
+  for (const s of [-1, 1]) for (const e of [-1, 1]) b.box('pale', BEAM, s * W / 2, 2.45, e * D / 2, 0.2, 2.4, 0.2); b.box('pale', 0x9a5038, 0, 2.25, D / 2 + 0.04, 1.1, 1.9, 0.1); b.box('paint', WHITE, 0, 3.27, D / 2 + 0.07, 1.35, 0.13, 0.12); for (const s of [-1, 1]) b.box('paint', WHITE, s * 0.61, 2.25, D / 2 + 0.07, 0.13, 1.95, 0.12);
+  for (const s of [-1, 1]) { b.box('pale', BEAM, 0, 3.62, s * (D / 2 + 0.02), W + 0.1, 0.2, 0.14); b.box('pale', BEAM, s * (W / 2 + 0.02), 3.55, 0, 0.12, 0.2, D); }
+  for (let i = 0; i < 3; i++) b.box('pale', BEAM, 0, 0.98 - i * 0.32, D / 2 + 0.3 + i * 0.3, 1.2, 0.1, 0.32, { skip: '' });
+}
+/** Straw heaped round a pole. */
+function stack(b, { x, z, r }, height) {
+  b.place(x, height(x, z) - 0.05, z, x); const N = 11, at = (k, i, y, q) => V(Math.cos(i / N * 6.2832) * r * q, y, -Math.sin(i / N * 6.2832) * r * q), rows = [[0, 0.86], [0.55, 1], [1.05, 0.9], [1.6, 0.52], [2.05, 0.07]].map(([y, q]) => [y * r, q]);
+  for (let k = 0; k < rows.length - 1; k++) for (let i = 0; i < N; i++) b.quad('paint', STRAW[(i * 7 + k * 5) % 3], at(k, i, ...rows[k]), at(k, i + 1, ...rows[k]), at(k, i + 1, ...rows[k + 1]), at(k, i, ...rows[k + 1])); b.box('pale', BEAM, 0, 2.15 * r, 0, 0.09, 0.6, 0.09);
 }
 
 /** The works: long and low, a flat-pitched red roof, two thin chimneys, a shed leaning on the south end. */

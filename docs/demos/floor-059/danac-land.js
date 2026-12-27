@@ -13,7 +13,7 @@ function raw(x, z) {
   return (downs(x, z) * ease(2, 34, out) * (1 - k) + west(x, z) * k) * ease(-92, -56, z);
 }
 // Where something stands, the ground is level: within r, running out to R
-const PADS = [{ ...ELM, r: 4, R: 24 }, { ...OUTPOST, r: 5, R: 13 }, ...VILLAGE.places, ...VILLAGE.mills.map(([x, z]) => ({ x, z, r: 6, R: 16 }))].map((p) => ({ y: raw(p.x, p.z), ...p }));
+const PADS = [{ ...ELM, r: 4, R: 24 }, { ...OUTPOST, r: 5, R: 13 }, ...VILLAGE.places, ...VILLAGE.barns.map(([x, z, , , w]) => ({ x, z, r: w > 6 ? 8.5 : 5, R: w > 6 ? 22 : 15 })), ...VILLAGE.mills.map(([x, z]) => ({ x, z, r: 6, R: 16 }))].map((p) => ({ y: raw(p.x, p.z), ...p }));
 
 export function groundHeight(x, z) {
   if (z < -94) { const t = Math.min(1, (-94 - z) / 26); return -32 * t * t; }
