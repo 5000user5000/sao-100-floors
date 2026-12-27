@@ -3,8 +3,11 @@ import assert from 'node:assert/strict';
 import { crowns } from './crown-plan.js';
 import { planOf, wilds } from './duel-plan.js';
 import { arms, recipeOf, strikes, stuffs } from './strikes-plan.js';
+import { palette, score } from './strikes-score.js';
 
 const plans = { ...Object.fromEntries(wilds.map((q) => [q.kind, planOf(q.kind)])), ...crowns };
+// 反制用的短招沒有影片，照 strikes-plan.js 的配方。
+const lone = new Set(['azrael.reversal', 'lancer.repel', 'lancer.crown']);
 let hits = 0;
 for (const kind of Object.keys(strikes)) {
   const plan = plans[kind];
@@ -33,4 +36,23 @@ for (const kind of Object.keys(strikes)) {
   }
 }
 assert.equal(Object.keys(strikes).length, 18);
+// 逐格演出：每一招都有一份，格數由小到大，數字讀得懂，同一格不會一次放太多。
+let cues = 0;
+for (const kind of Object.keys(strikes))
+  for (const m of plans[kind].moves) if (!lone.has(`${kind}.${m.id}`)) assert(score[`${kind}.${m.id}`]?.length, `${kind}.${m.id} 沒有逐格演出`);
+for (const [name, list] of Object.entries(score)) {
+  let last = 0,
+    burst = new Map();
+  for (const o of list) {
+    assert(o.length === 16 && o.every(Number.isInteger), `${name} 欄位`);
+    const [k, f, , , , , , , , , many, , , color] = o;
+    assert(k >= 0 && k < 11 && f >= last && f < 600 && many > 0 && palette[color], `${name} 第 ${f} 格`);
+    last = f;
+    if (k < 2) burst.set(f, (burst.get(f) ?? 0) + many);
+    cues++;
+  }
+  // 塵土和火的池子有 760 片。
+  assert(Math.max(0, ...burst.values()) <= 400, `${name} 一次太多塵土`);
+}
+console.log(`score ok: ${Object.keys(score).length} moves, ${cues} cues`);
 console.log(`strikes ok: 18 foes, ${hits} hits, ${Object.values(strikes).reduce((n, o) => n + Object.keys(o).length, 0)} recipes`);

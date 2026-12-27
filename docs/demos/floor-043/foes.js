@@ -326,7 +326,7 @@ export function createFoes({ scene, sun, ground, admit, calm = false, noise = ()
     // 圓廳的守層戰，連同攻略組。
     arena = createRaidScene({ scene, sun, embers, shards, heightAt, admit, body: heartOf, rigOf: (id) => bodies.get(id)?.rig }),
     // 每一招落下時的碎石、火星、裂痕和貼著刀刃的劍光。
-    strikes = createStrikes({ scene, embers, heightAt, admit, body: heartOf, rigOf: (id) => bodies.get(id)?.rig, calm }),
+    strikes = createStrikes({ scene, sun, embers, heightAt, admit, body: heartOf, rigOf: (id) => bodies.get(id)?.rig, calm }),
     air = new T.Color(),
     spot = new T.Vector3();
   // 橫過整個場地的細線貼著地形走，不用平面的預警。
@@ -501,7 +501,7 @@ export function createFoes({ scene, sun, ground, admit, calm = false, noise = ()
       astir = arena.update(dt, eye, raid, { camera, goggles: clear }) || astir;
       astir = quarry.update(dt, eye) || astir;
       astir = surf.update(dt, air) || astir;
-      astir = strikes.update(dt) || astir;
+      astir = strikes.update(dt, air) || astir;
       for (const w of warns) w.update(dt);
       for (const q of list) {
         const b = bodies.get(q.id);
@@ -522,6 +522,8 @@ export function createFoes({ scene, sun, ground, admit, calm = false, noise = ()
         // 飛行時畫面上的位置和規則裡的不同。
         spot.set(q.x, q.y ?? 0, q.z);
         b.yaw = q.facing;
+        // 躍出畫面的首領落地時，塵土照樣要揚起來。
+        if (b.shown && !b.gone && away < 60) strikes.act(q);
         const lift = b.gone ? (b.lift ?? 0) : (b.lift = flight(q, b, spot) + soaring(q, spot) + buoyant(q, b, spot) + lofty(q) + aloft(q) + (q.height ?? 0));
         spot.y = q.deck ? q.y : heightAt(spot);
         b.rig.flying = lift > 0.3;

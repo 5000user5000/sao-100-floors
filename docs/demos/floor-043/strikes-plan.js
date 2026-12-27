@@ -225,7 +225,7 @@ export const strikes = {
     'overdose.infuse': { way: 'out', bits: ['plate', 24, 9], spark: [90, 11], crack: [2.4, 0.4], dust: [8, 1] },
   },
 };
-export const stuffs = ['rock', 'plate', 'feather', 'splinter', 'sword', 'gear', 'link', 'ice', 'thread', 'needle'];
+export const stuffs = ['rock', 'slab', 'plate', 'feather', 'splinter', 'sword', 'gear', 'link', 'ice', 'thread', 'needle'];
 
 // 這件事該用哪一份配方。move 是牠現在出的招。
 export function recipeOf(kind, move, e) {
