@@ -2,7 +2,7 @@
 // Run with: node --test docs/demos/floor-015/disc.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { FOLK, DISC_QUESTS, DISC_FLAGS, currentStep, advanceStep, discQuestState, discCatalog } from './disc/story.js';
 import { PLACE_TEXT, SCENE_PLACES } from './disc/places.js';
 import { createFloor15Puzzle, createFloor15QuestLog } from './floor-systems.js';
@@ -63,7 +63,7 @@ test('disc models and textures respect the per-file limits', () => {
   const walk = (d) => readdirSync(new URL(d, import.meta.url), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(`${d}${e.name}/`) : [`${d}${e.name}`]));
   // 外置的檔案不一定在磁碟上，大小以清單為準；磁碟上的檔案另外量
   const sizes = Object.entries(external).map(([f, { bytes }]) => [`./${f}`, bytes]);
-  for (const d of ['./models/disc/', './textures/']) for (const f of walk(d)) sizes.push([f, statSync(new URL(f, import.meta.url)).size]);
+  for (const d of ['./models/disc/', './textures/']) if (existsSync(new URL(d, import.meta.url))) for (const f of walk(d)) sizes.push([f, statSync(new URL(f, import.meta.url)).size]);
   for (const [f, size] of sizes) if (f.endsWith('.glb')) assert.ok(size <= 3e6, f); else if (f.startsWith('./textures/')) assert.ok(size <= 500 * 1024, f);
   for (const f of [...packs.props, ...Object.values(packs.scenes).flatMap((s) => s.files)]) assert.ok(external[`models/disc/${f}`]?.bytes > 0, f);
 });
