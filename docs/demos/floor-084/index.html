@@ -58,7 +58,7 @@
     </section>
     <section id="hud" aria-label="遊戲狀態" hidden>
       <div class="top">
-        <div class="location-chip"><span>084</span><div><small>目前位置</small><strong id="location">星穹王城</strong></div></div>
+        <div class="location-chip"><span>084</span><div><small>目前位置 · <span id="sky-status"></span></small><strong id="location">星穹王城</strong></div></div>
         <div class="unit-actions">
           <button type="button" id="audio" aria-pressed="false">聲音</button>
           <button type="button" data-control="menu">選單</button>
@@ -133,6 +133,8 @@
           <label class="menu-setting">衝擊閃光強度<input id="set-flash" type="range" min="0" max="100" step="5"></label>
           <label class="menu-setting">畫面震動<input id="set-shake" type="checkbox"></label>
           <label class="menu-setting">鏡頭靈敏度<input id="set-look" type="range" min="40" max="200" step="10"></label>
+          <label class="menu-setting">時間<select id="set-time"><option value="real">跟隨現實時間</option><option value="day">固定白天</option><option value="dusk">固定黃昏</option><option value="night">固定夜晚</option></select></label>
+          <label class="menu-setting">天氣<select id="set-weather"><option value="auto">自動變化</option><option value="clear">晴天</option><option value="cloudy">陰天</option><option value="rain">下雨</option><option value="snow">下雪</option></select></label>
           <p class="menu-note">設定只存在這台裝置的瀏覽器裡。</p>
         </section>
         <div class="menu-buttons"><button id="menu-resume" type="button">返回遊戲</button><button id="menu-save" type="button">儲存進度</button></div>

@@ -6,17 +6,21 @@
 //  - menu tabs for quests, a route map, the bag and settings.
 import * as THREE from 'three/webgpu';
 import { CELL, SPOTS, ZONES } from './floor.config.js';
+const TIMES = ['real', 'day', 'dusk', 'night'];
+const WEATHERS = ['auto', 'clear', 'cloudy', 'rain', 'snow'];
 const SETTINGS_KEY = 'floor-084-settings';
 export function loadSettings() {
     // players who ask their system for reduced motion start with flash and shake off
     const calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const fallback = { flash: calm ? 0 : .5, shake: !calm, look: 1 };
+    const fallback = { flash: calm ? 0 : .5, shake: !calm, look: 1, time: 'real', weather: 'auto' };
     try {
         const stored = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
         return {
             flash: typeof stored.flash === 'number' ? Math.min(1, Math.max(0, stored.flash)) : fallback.flash,
             shake: typeof stored.shake === 'boolean' ? stored.shake : fallback.shake,
             look: typeof stored.look === 'number' ? Math.min(2, Math.max(.4, stored.look)) : fallback.look,
+            time: TIMES.includes(stored.time) ? stored.time : fallback.time,
+            weather: WEATHERS.includes(stored.weather) ? stored.weather : fallback.weather,
         };
     }
     catch {
@@ -119,6 +123,8 @@ export function createMenu(settings, onSettings) {
     const flash = document.getElementById('set-flash');
     const shake = document.getElementById('set-shake');
     const look = document.getElementById('set-look');
+    const timeSelect = document.getElementById('set-time');
+    const weatherSelect = document.getElementById('set-weather');
     let last = null;
     function show(name) {
         for (const tab of tabs)
@@ -133,14 +139,18 @@ export function createMenu(settings, onSettings) {
     flash.value = String(Math.round(settings.flash * 100));
     shake.checked = settings.shake;
     look.value = String(Math.round(settings.look * 100));
+    timeSelect.value = settings.time;
+    weatherSelect.value = settings.weather;
     const changed = () => {
         settings.flash = Number(flash.value) / 100;
         settings.shake = shake.checked;
         settings.look = Number(look.value) / 100;
+        settings.time = timeSelect.value;
+        settings.weather = weatherSelect.value;
         storeSettings(settings);
         onSettings(settings);
     };
-    for (const input of [flash, shake, look])
+    for (const input of [flash, shake, look, timeSelect, weatherSelect])
         input.addEventListener('input', changed);
     function row(list, items) {
         list.replaceChildren(...items.map(([label, value, state]) => {

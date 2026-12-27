@@ -7,21 +7,26 @@
 import * as THREE from 'three/webgpu';
 import { CELL, SPOTS, ZONES } from './floor.config.js';
 import type { Materials } from './environment.js';
+import type { TimeMode, WeatherMode } from './sky-weather.js';
 
 export interface Waypoint { x: number; z: number; y: number; name: string }
 
-export interface Settings { flash: number; shake: boolean; look: number }
+export interface Settings { flash: number; shake: boolean; look: number; time: TimeMode; weather: WeatherMode }
+const TIMES: TimeMode[] = ['real', 'day', 'dusk', 'night'];
+const WEATHERS: WeatherMode[] = ['auto', 'clear', 'cloudy', 'rain', 'snow'];
 const SETTINGS_KEY = 'floor-084-settings';
 export function loadSettings(): Settings {
   // players who ask their system for reduced motion start with flash and shake off
   const calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const fallback: Settings = { flash: calm ? 0 : .5, shake: !calm, look: 1 };
+  const fallback: Settings = { flash: calm ? 0 : .5, shake: !calm, look: 1, time: 'real', weather: 'auto' };
   try {
     const stored = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}') as Partial<Settings>;
     return {
       flash: typeof stored.flash === 'number' ? Math.min(1, Math.max(0, stored.flash)) : fallback.flash,
       shake: typeof stored.shake === 'boolean' ? stored.shake : fallback.shake,
       look: typeof stored.look === 'number' ? Math.min(2, Math.max(.4, stored.look)) : fallback.look,
+      time: TIMES.includes(stored.time as TimeMode) ? stored.time as TimeMode : fallback.time,
+      weather: WEATHERS.includes(stored.weather as WeatherMode) ? stored.weather as WeatherMode : fallback.weather,
     };
   } catch { return fallback; }
 }
@@ -119,6 +124,8 @@ export function createMenu(settings: Settings, onSettings: (settings: Settings) 
   const flash = document.getElementById('set-flash') as HTMLInputElement;
   const shake = document.getElementById('set-shake') as HTMLInputElement;
   const look = document.getElementById('set-look') as HTMLInputElement;
+  const timeSelect = document.getElementById('set-time') as HTMLSelectElement;
+  const weatherSelect = document.getElementById('set-weather') as HTMLSelectElement;
   let last: MenuState | null = null;
 
   function show(name: string) {
@@ -131,14 +138,18 @@ export function createMenu(settings: Settings, onSettings: (settings: Settings) 
   flash.value = String(Math.round(settings.flash * 100));
   shake.checked = settings.shake;
   look.value = String(Math.round(settings.look * 100));
+  timeSelect.value = settings.time;
+  weatherSelect.value = settings.weather;
   const changed = () => {
     settings.flash = Number(flash.value) / 100;
     settings.shake = shake.checked;
     settings.look = Number(look.value) / 100;
+    settings.time = timeSelect.value as TimeMode;
+    settings.weather = weatherSelect.value as WeatherMode;
     storeSettings(settings);
     onSettings(settings);
   };
-  for (const input of [flash, shake, look]) input.addEventListener('input', changed);
+  for (const input of [flash, shake, look, timeSelect, weatherSelect]) input.addEventListener('input', changed);
 
   function row(list: HTMLElement, items: [string, string, string?][]) {
     list.replaceChildren(...items.map(([label, value, state]) => {

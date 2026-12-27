@@ -40,6 +40,12 @@ npx tsc -p docs/demos/floor-084/tsconfig.json
 
 安裝 Playwright Core 後可由 repo 根目錄執行 `node scripts/test_floor_084_game.mjs` 測試 WebGL2 相容模式，或加上 `--gpu` 測試 WebGPU 管線。測試由 localhost 提供已安裝的依賴，會檢查移動、鎖門碰撞、主線互動、近戰、Boss 通關、存檔與離線續玩。可使用 `CHROME_PATH` 指定 Chromium 執行檔，使用 `FLOOR084_QA_DIR` 指定截圖存放位置。
 
+## 時間與天氣
+
+- 時間跟隨玩家電腦的現實時鐘：白天太陽由東升起、傍晚在王城西邊落下，夜晚有月亮、星空與城市燈火。
+- 天氣有晴、陰、雨、雪，每 30 分鐘依現實時間自動變化（冬季較常下雪）；雨天地面會變濕反光，雪天向上的表面會積雪。
+- 旅人選單的「設定」可固定時間（白天／黃昏／夜晚）或天氣；網址加 `?time=night&weather=snow` 也能預覽。天氣只影響畫面，不影響戰鬥與路線。
+
 ## 素材來源
 
 - `textures/`：Poly Haven 的 `metal_plate`（鋼構、盔甲與青銅表面的鉚接鋼板紋）與 `cobblestone_floor_02`（城中石板地），皆為 CC0，從本倉庫 `docs/demos/floor-001/textures/pbr/` 原檔複製，詳見 `textures/CREDITS_CC0.json`。遊戲只取貼圖亮度做世界座標三向投影，顏色仍沿用本層配色。

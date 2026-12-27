@@ -12,6 +12,7 @@ import * as THREE from 'three/webgpu';
 import { color as tslColor, float, mix, mx_fractal_noise_float, positionLocal, positionWorld, time, uv, vec3 } from 'three/tsl';
 import { PALETTE, seedRandom } from './floor.config.js';
 import { surfaceAt } from './topology.js';
+import { atmosphere, cloudLit, cloudShade } from './sky-weather.js';
 const RADIUS = 230;
 const HALF_CHORD = 124;
 const CENTER = { x: 124, z: -Math.sqrt(RADIUS * RADIUS - HALF_CHORD * HALF_CHORD) };
@@ -411,7 +412,7 @@ export function createRingCity(scene, materials, economical) {
     const poolMaterial = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
     const fromCentre = uv().sub(.5).length().mul(2);
     const falloff = float(1).sub(fromCentre).clamp(0, 1).pow(2.2);
-    poolMaterial.colorNode = tslColor(0xff9d45).mul(falloff.mul(.85));
+    poolMaterial.colorNode = tslColor(0xff9d45).mul(falloff.mul(.85)).mul(atmosphere.lamp);
     poolMaterial.polygonOffset = true;
     poolMaterial.polygonOffsetFactor = -2;
     const pools = [];
@@ -430,7 +431,7 @@ export function createRingCity(scene, materials, economical) {
     const mist = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, fog: false });
     const mistNoise = mx_fractal_noise_float(vec3(positionWorld.x.mul(.05).add(time.mul(.04)), positionWorld.z.mul(.05), time.mul(.03)), 3, 2, .5).mul(.5).add(.5);
     const mistEdge = float(1).sub(uv().sub(.5).length().mul(2)).clamp(0, 1);
-    mist.colorNode = mix(tslColor(0x4a5672), tslColor(0xc8b3a4), mistNoise);
+    mist.colorNode = mix(cloudShade.mul(tslColor(0x4a5672)), cloudLit.mul(tslColor(0xc8b3a4)), mistNoise);
     mist.opacityNode = mistNoise.smoothstep(.35, .8).mul(mistEdge).mul(.6);
     for (const [y, r] of [[-10, 46], [-22, 70]]) {
         const layer = new THREE.Mesh(new THREE.CircleGeometry(r, 48), mist);
@@ -531,7 +532,9 @@ export function createRingCity(scene, materials, economical) {
     // ---------- batches ----------
     scene.add(instanced(pools, poolGeometry, poolMaterial, false));
     const warm = new THREE.MeshBasicNodeMaterial({ color: 0xffbe6b });
+    warm.colorNode = tslColor(0xffbe6b).mul(atmosphere.lamp.mul(.6).add(.4));
     const windowGlow = new THREE.MeshBasicNodeMaterial({ color: 0xffb35c });
+    windowGlow.colorNode = tslColor(0xffb35c).mul(atmosphere.lamp.mul(.6).add(.4));
     const glassLamp = new THREE.MeshBasicNodeMaterial({ color: 0x9fe4f0 });
     scene.add(instanced(stone, box, materials.stone), instanced(steel, box, materials.steel), instanced(pylons, taper, materials.steel), instanced(cables, box, materials.steel), instanced(lamps, box, warm, false), instanced(windows, box, windowGlow, false), instanced(glassParts, box, glassLamp, false));
     // ---------- cloud sea ----------
@@ -540,7 +543,7 @@ export function createRingCity(scene, materials, economical) {
         const p = vec3(positionWorld.x.mul(.006).add(time.mul(.006)), positionWorld.z.mul(.006), time.mul(.01));
         const n = mx_fractal_noise_float(p, 4, 2, .5).mul(.5).add(.5);
         const lit = n.smoothstep(.3, .78);
-        m.colorNode = mix(tslColor(dark), tslColor(bright), lit);
+        m.colorNode = mix(cloudShade.mul(tslColor(dark)), cloudLit.mul(tslColor(bright)), lit);
         if (alpha)
             m.opacityNode = lit.mul(.75);
         return m;
@@ -574,13 +577,16 @@ export function createRingCity(scene, materials, economical) {
     const milky = new THREE.BufferGeometry();
     milky.setAttribute('position', new THREE.BufferAttribute(stars, 3));
     milky.setAttribute('color', new THREE.BufferAttribute(tints, 3));
-    scene.add(new THREE.Points(milky, new THREE.PointsMaterial({ vertexColors: true, size: 1, sizeAttenuation: false, transparent: true, opacity: .9, depthWrite: false, fog: false })));
+    const starMaterial = new THREE.PointsMaterial({ vertexColors: true, size: 1, sizeAttenuation: false, transparent: true, opacity: .9, depthWrite: false, fog: false });
+    const starPoints = new THREE.Points(milky, starMaterial);
+    scene.add(starPoints);
     // a soft glow under the band of stars
     const glowMaterial = new THREE.MeshBasicNodeMaterial({ side: THREE.BackSide, transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending });
     const dir = positionLocal.normalize();
     const near = float(1).sub(dir.dot(vec3(band.x, band.y, band.z)).abs().mul(6)).clamp(0, 1);
     const mottled = mx_fractal_noise_float(dir.mul(9), 4, 2, .5).mul(.5).add(.5);
-    glowMaterial.colorNode = mix(tslColor(0x2a2f6a), tslColor(0x9aa6e0), mottled).mul(near.mul(mottled).mul(.42)).mul(dir.y.smoothstep(-.02, .2));
+    glowMaterial.colorNode = mix(tslColor(0x2a2f6a), tslColor(0x9aa6e0), mottled).mul(near.mul(mottled).mul(.42)).mul(dir.y.smoothstep(-.02, .2))
+        .mul(atmosphere.stars.mul(1.4).add(.08));
     const glow = new THREE.Mesh(new THREE.SphereGeometry(510, 48, 24), glowMaterial);
     glow.position.set(124, 0, -60);
     glow.renderOrder = -4;
@@ -595,6 +601,9 @@ export function createRingCity(scene, materials, economical) {
     scene.add(smoke);
     const puff = new THREE.Object3D();
     function tick(t) {
+        // stars fade out by day and under cloud
+        starMaterial.opacity = .9 * atmosphere.stars.value + .05;
+        starPoints.visible = starMaterial.opacity > .06;
         yoke.rotation.y = -.25 + Math.sin(t * .05) * .06;
         const bob = Math.sin(t * .35) * 3.5;
         weight.position.y = 18 + bob;

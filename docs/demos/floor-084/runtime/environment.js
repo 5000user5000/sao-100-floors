@@ -1,12 +1,13 @@
 // AI-assisted original floor implementation for @Angus20030.
 import * as THREE from 'three/webgpu';
-import { bumpMap, color as tslColor, float, fog, materialColor, mix, mrt, normalView, normalWorldGeometry, output, pass, positionLocal, positionWorld, rangeFogFactor, screenUV, smoothstep, texture, vec3, vec4, velocity, } from 'three/tsl';
+import { bumpMap, color as tslColor, diffuseColor, float, fog, materialColor, mix, mrt, normalView, normalWorld, normalWorldGeometry, output, pass, positionLocal, positionWorld, rangeFogFactor, screenUV, smoothstep, texture, vec3, vec4, velocity, } from 'three/tsl';
 import { SkyMesh } from 'three/addons/objects/SkyMesh.js';
 import { CSMShadowNode } from 'three/addons/csm/CSMShadowNode.js';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { ssr } from 'three/addons/tsl/display/SSRNode.js';
 import { traa } from 'three/addons/tsl/display/TRAANode.js';
 import { PALETTE, seedRandom } from './floor.config.js';
+import { atmosphere } from './sky-weather.js';
 export function createMaterials() {
     const random = seedRandom(8407);
     const data = new Uint8Array(128 * 128);
@@ -51,13 +52,32 @@ export function createMaterials() {
     };
     const plate = { diff: load('dark_iron_diff'), rough: load('dark_iron_rough'), mean: .2, scale: .42 };
     const cobble = { diff: load('cobble_diff'), rough: load('cobble_rough'), mean: .415, scale: .55 };
+    // Weather on every surface (sky-weather.ts): rain darkens and polishes the
+    // upward faces, snow settles on them in noisy drifts.
+    const upward = normalWorld.y.smoothstep(.35, .85);
+    const drift = atmosphere.snow.mul(normalWorld.y.smoothstep(.55, .9)).mul(height.smoothstep(.25, .6)).clamp(0, 1);
+    const puddle = atmosphere.wet.mul(upward);
+    // Applied after three multiplies in the per-instance colour, so snow stays white
+    // on the tinted kitbash batches instead of taking the slab colour.
+    class WeatherMaterial extends THREE.MeshStandardNodeMaterial {
+        setupDiffuseColor(builder) {
+            super.setupDiffuseColor(builder);
+            diffuseColor.rgb.assign(mix(diffuseColor.rgb.mul(float(1).sub(puddle.mul(.28))), tslColor(0xe9eef4), drift));
+        }
+    }
+    function weathered(mat, metalness) {
+        const rough = mat.roughnessNode;
+        mat.roughnessNode = mix(rough.mul(float(1).sub(puddle.mul(.62))), float(.88), drift);
+        mat.metalnessNode = mix(float(metalness), float(0), drift);
+        return mat;
+    }
     function surface(color, metalness, dry, detail, strength = .55) {
-        const mat = new THREE.MeshStandardNodeMaterial({ color, metalness, roughness: dry });
+        const mat = new WeatherMaterial({ color, metalness, roughness: dry });
         if (!detail) {
             mat.colorNode = materialColor.mul(mix(.78, 1.16, height));
             mat.roughnessNode = mix(dry, dry * .54, height.smoothstep(.45, .8));
             mat.normalNode = bumpMap(height, float(.038));
-            return mat;
+            return weathered(mat, metalness);
         }
         const tex = triplanar(detail.diff, detail.scale);
         const lum = tex.r.mul(.3).add(tex.g.mul(.59)).add(tex.b.mul(.11));
@@ -66,7 +86,7 @@ export function createMaterials() {
         const rough = triplanar(detail.rough, detail.scale).r;
         mat.roughnessNode = mix(float(dry), rough.mul(dry / .6).clamp(.12, 1), .7);
         mat.normalNode = bumpMap(lum.mul(.6).add(height.mul(.4)), float(.05));
-        return mat;
+        return weathered(mat, metalness);
     }
     const steel = surface(0xffffff, .58, .64, plate, .5);
     // flagstone is not metal: no sky reflection washing the decks out to one blue
@@ -77,9 +97,11 @@ export function createMaterials() {
     const glow = new THREE.MeshStandardNodeMaterial({
         color: PALETTE.cyan, emissive: PALETTE.cyan, emissiveIntensity: 1.8, roughness: .34,
     });
+    glow.emissiveNode = tslColor(PALETTE.cyan).mul(atmosphere.lamp.mul(1.8));
     const ember = new THREE.MeshStandardNodeMaterial({
         color: PALETTE.gold, emissive: 0xf7a049, emissiveIntensity: 2.1, roughness: .44,
     });
+    ember.emissiveNode = tslColor(0xf7a049).mul(atmosphere.lamp.mul(2.1));
     return { steel, stone, armor, copper, cloth, glow, ember, noise };
 }
 export async function createEnvironment(canvas, camera, economical) {
@@ -87,7 +109,7 @@ export async function createEnvironment(canvas, camera, economical) {
     scene.background = new THREE.Color(PALETTE.sky);
     // The haze starts later and ends past the far arc of the ring, which stays
     // readable as a silhouette across the central abyss.
-    scene.fogNode = fog(tslColor(PALETTE.fog), rangeFogFactor(110, 1150));
+    scene.fogNode = fog(atmosphere.fogColor, rangeFogFactor(atmosphere.fogNear, atmosphere.fogFar));
     const renderer = new THREE.WebGPURenderer({ canvas, antialias: false, forceWebGL: economical });
     renderer.toneMapping = THREE.AgXToneMapping;
     renderer.toneMappingExposure = .94;
@@ -107,7 +129,8 @@ export async function createEnvironment(canvas, camera, economical) {
     sun.shadow.bias = -.0003;
     const csm = new CSMShadowNode(sun, { cascades: 3, maxFar: 180, mode: 'practical' });
     sun.shadow.shadowNode = csm;
-    scene.add(sun, sun.target, new THREE.HemisphereLight(0x8aa2cf, 0x6e4a30, .36));
+    const hemisphere = new THREE.HemisphereLight(0x8aa2cf, 0x6e4a30, .36);
+    scene.add(sun, sun.target, hemisphere);
     const sky = new SkyMesh();
     sky.scale.setScalar(470);
     sky.sunPosition.value.copy(direction);
@@ -125,7 +148,7 @@ export async function createEnvironment(canvas, camera, economical) {
     const directionNode = positionLocal.normalize();
     const high = directionNode.y.smoothstep(-.03, .72);
     const haze = directionNode.y.abs().negate().add(1).pow(12).mul(.50);
-    twilight.colorNode = mix(mix(tslColor(0x233954), tslColor(0x111b34), high), tslColor(0xc69271), haze);
+    twilight.colorNode = mix(mix(atmosphere.skyLow, atmosphere.skyTop, high), atmosphere.skyHaze, haze);
     const skyShell = new THREE.Mesh(new THREE.SphereGeometry(430, 32, 16), twilight);
     skyShell.position.x = 107;
     skyShell.frustumCulled = false;
@@ -196,7 +219,7 @@ export async function createEnvironment(canvas, camera, economical) {
         post.render();
     }
     return {
-        scene, renderer, resize, render, sun,
+        scene, renderer, resize, render, sun, hemisphere,
         dispose() {
             disposeEffects();
             scenePass.dispose();

@@ -176,3 +176,6 @@ kbd { display: inline-block; font: 600 .70em/1.35 ui-monospace,monospace; color:
   border-radius: 22px; padding: 1.4rem 1.6rem; }
 /* one-frame impact flash; strength comes from the 衝擊閃光強度 setting */
 #impact-flash { position: absolute; inset: 0; background: #fff4e2; opacity: 0; pointer-events: none; mix-blend-mode: screen; }
+
+.menu-setting select { width: 55%; background: #142131; color: var(--cream); border: 1px solid #d0dfe34d; padding: .3rem .4rem; border-radius: 3px; font: inherit; }
+#sky-status { color: var(--amber); }

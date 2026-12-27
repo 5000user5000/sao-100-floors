@@ -12,6 +12,7 @@ import { createRingCity } from './ring-city.js';
 import { createCityLife } from './city-life.js';
 import { loadProps } from './props.js';
 import { createCrownHall } from './crown-hall.js';
+import { createSkyWeather } from './sky-weather.js';
 import { createGuidance, createMenu, loadSettings } from './guidance.js';
 import { createVfx } from './vfx.js';
 import { createPhysics, surfaceAt } from './topology.js';
@@ -57,6 +58,10 @@ async function mount() {
     const cityLife = createCityLife(scene, materials, economical);
     void loadProps(scene, materials);
     const crownHall = createCrownHall(scene, materials);
+    const skyWeather = createSkyWeather({ sun: graphics.sun, hemisphere: graphics.hemisphere, scene, renderer }, economical);
+    // ?time=day|dusk|night and ?weather=clear|cloudy|rain|snow pin the sky for previews
+    const pinTime = params.get('time'), pinWeather = params.get('weather');
+    const skyStatus = element('sky-status');
     const physics = createPhysics();
     const mover = createMover(physics.world);
     const cameraRig = createCameraRig(camera);
@@ -493,6 +498,7 @@ async function mount() {
         const elapsed = timer.getDelta();
         const dt = Math.min(elapsed, .05);
         const before = performance.now();
+        skyWeather.update(dt, pinTime ?? settings.time, pinWeather ?? settings.weather);
         const pressed = controls.poll();
         if (pressed & Action.menu)
             flipMenu();
@@ -516,6 +522,9 @@ async function mount() {
             const onWindBridge = zone.type === 'bridge';
             const zoneLabel = onWindBridge ? `${zone.name} · 格擋抗側風` : zone.name;
             hud.location(zoneLabel, objectives(), hint, Math.min(1, Math.max(0, mover.at.x / 239)));
+            const skyText = skyWeather.label();
+            if (skyStatus.textContent !== skyText)
+                skyStatus.textContent = skyText;
             hud.stats(party.hp, party.heals, progress.coins, party.combo, party.bossLive && !party.clear ? PHASES[party.phase].name : '', party.bossHp / BOSS_HP, party.stance, party.tell, party.hurt, Boolean(combat.getTarget()));
             sound.mix(onWindBridge, party.bossLive && !party.clear, party.hp < 20);
         }
