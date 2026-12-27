@@ -252,11 +252,11 @@ await save.patch((w) => {
 - `await save.isUnlocked(n)`、`isUnlocked(doc, n)`（匯入的函式，同步）：第 n 層是否已解鎖。第 1 層永遠開放；在 `unlocked_floors` 裡，或第 n−1 層的 Boss 已經打倒，也算解鎖。要不要擋玩家進入，由各層自己決定。
 - `save.onChange(cb)`：別的分頁寫入時會通知（BroadcastChannel `aincrad-save`），回傳取消函式。換層或卸載時先呼叫取消函式，再呼叫 `save.close()` 關掉模組自己開的 channel；樓層自己用 `openSave({ channel })` 傳進來的 channel，模組不會替它關。只存在記憶體的寫入不廣播。
 - `openSave({ floor, onReplaced })`：不讓舊分頁把舊進度寫回來。別的分頁呼叫 `replace()` 或 `importFile()` 之後，這個 session 的 `patch()` 整筆不寫，回 `{ ok: false, status: 'rejected', reason: 'replaced', notice }`，並呼叫 `onReplaced({ notice })`；`notice` 是中英文提示（`REPLACED_NOTICE`）。
-  - 每次換掉只呼叫一次。有 BroadcastChannel 時，別的分頁一換掉就會呼叫，不用等到下次存檔。
+  - 每次換掉只呼叫一次。有 BroadcastChannel 時，別的分頁一換掉就會呼叫，不用等到下次存檔；沒有時，等下次 `patch()` 或 `load()` 發現才呼叫。
   - 最簡單的做法是 `location.reload()`。不想整頁重新載入時，先 `await save.load()`，再用讀到的內容重設畫面和遊戲狀態；`load()` 成功後就可以再寫入。只呼叫 `load()` 而沒有重設遊戲狀態，仍會把舊進度寫回去。
   - **一定要處理這個通知**：只顯示提示、讓玩家繼續玩，之後的進度都不會保存。自己這個 session 重新開始或匯入，不會通知自己。
   - 沒有給 `onReplaced` 時行為不變，舊分頁照常寫入。
-  - 擋不住的情況：還開著、載入的是舊版模組的分頁；以及匯入的檔案從來沒有重新開始過（沒有 `save_meta.restarted_at`）時，通知送到之前剛好送出的那一次存檔，或沒有 BroadcastChannel 的環境。
+  - 擋不住的情況：還開著、載入的是舊版模組的分頁；以及匯入的檔案從來沒有重新開始過（沒有 `save_meta.restarted_at`）時，通知送到之前剛好送出的那一次存檔，或沒有 BroadcastChannel 的環境。沒有 BroadcastChannel 的環境裡，別的分頁重新開始之後，舊分頁要到下一次存檔才會發現；在那之前樓層自己呼叫過 `load()`，就不會擋（仍會通知一次）。
 - `openSave({ floor, adapter: localStorageAdapter() })`：改存 `localStorage['aincrad-save.main']`（例如沒有 IndexedDB 的測試環境），API 不變。不能拿舊鍵 `sao_save_state` 當主鍵。**只給單一分頁或測試用，不要用在正式樓層**：兩個分頁共用同一份主檔時，存檔可能少一筆，而且兩邊都回報成功（預設的 IndexedDB 沒有這個問題）。另外，localStorage 的多個鍵**不是** IndexedDB 那樣的原子交易。模組先寫隔離副本，主檔最後寫；隔離副本寫不進去（例如空間不足）時主檔不變、回報失敗，但可能留下一份多餘的隔離副本。
 
 ## 防止存檔遺失

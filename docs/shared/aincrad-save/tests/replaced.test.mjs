@@ -63,6 +63,45 @@ test('重新 load() 之後照新的進度繼續寫；再換一次會再通知', 
   }
 });
 
+test('沒有頻道，舊分頁先 load() 再存檔：不擋，但會通知一次', async () => {
+  const a = memoryAdapter(), old = await oldTab(a), other = at(15, a);
+  await other.replace(null, YES);
+  assert.equal((await old.s.load()).doc.player.col, 0);
+  assert.deepEqual(old.calls, [{ notice: REPLACED_NOTICE }]);
+  await old.s.load();
+  assert.equal((await old.save()).ok, true);
+  await other.patch((w) => w.addCol(1)); // 一般存檔不算換掉
+  await old.s.load();
+  assert.equal(old.calls.length, 1);
+});
+
+test('在通知裡 load()：不重複通知、不繞圈，之後可以寫', async () => {
+  for (const first of ['load', 'patch', 'message']) {
+    const a = memoryAdapter(), ch = bus(), done = [];
+    const channel = first === 'message' ? ch() : null;
+    const s = at(30, a, { channel, onReplaced: () => { done.push(s.load()); return done.at(-1); } });
+    await s.load();
+    await s.patch((w) => w.addCol(910));
+    await at(15, a, { channel: first === 'message' ? ch() : null }).replace(null, YES);
+    if (first === 'load') await s.load();
+    if (first === 'patch') refused(await s.patch((w) => w.addCol(1)));
+    assert.equal(done.length, 1, first);
+    assert.equal((await done[0]).doc.player.col, 0);
+    assert.equal((await s.patch((w) => w.addCol(2))).ok, true);
+    await s.load();
+    assert.deepEqual([done.length, stored(a).player.col], [1, 2], first);
+  }
+});
+
+test('主檔被清掉後 load() 讀到空的，不算換掉', async () => {
+  const a = memoryAdapter(), other = at(15, a);
+  await other.replace(null, YES);
+  const old = await oldTab(a);
+  a.map.delete(SLOT);
+  assert.equal((await old.s.load()).status, 'empty');
+  assert.equal(old.calls.length, 0);
+});
+
 test('匯入：收到通知就停寫並馬上通知樓層；檔案有沒有 restarted_at 都一樣', async () => {
   for (const restarted of [false, true]) {
     const file = await backup(77, restarted), a = memoryAdapter(), ch = bus();
@@ -131,10 +170,11 @@ test('從沒讀過的 session 直接寫：以當時的主檔為準，之後才�
   refused(await s.patch((w) => w.addCol(1)));
 });
 
-test('isUnlocked() 只是查詢，不會讓舊分頁又可以寫', async () => {
+test('isUnlocked() 只是查詢，不通知，也不會讓舊分頁又可以寫', async () => {
   const a = memoryAdapter(), old = await oldTab(a);
   await at(15, a).replace(null, YES);
   assert.equal(await old.s.isUnlocked(1), true);
+  assert.equal(old.calls.length, 0);
   refused(await old.save());
 });
 

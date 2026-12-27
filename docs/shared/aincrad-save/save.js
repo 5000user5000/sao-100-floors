@@ -873,7 +873,13 @@ export function openSave(options = {}) {
     load: moded(async (how) => {
       const n = swaps;
       const raw = await readMain();
-      const read = (r, t) => { if (how !== PEEK && (r.status === 'ok' || r.status === 'empty')) rebase(r.doc, n); return view(r, t); };
+      const read = (r, t) => {
+        if (how !== PEEK && (r.status === 'ok' || r.status === 'empty')) {
+          if (r.doc && replaced(r.doc)) tellReplaced(); // 讀到的已經是換過的進度：之後可以寫，但樓層要知道
+          rebase(r.doc, n);
+        }
+        return view(r, t);
+      };
       if (degraded && !tempMode && raw == null) return { ...view({ status: 'unavailable', reason: 'storage' }), notice: STORAGE_NOTICE };
       const r = pick(raw);
       // 確認主檔是空的、舊鍵可以匯入：這次就寫成主檔（同一個交易裡再確認一次主檔還是空的）。dev／唯讀不寫
