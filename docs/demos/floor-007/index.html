@@ -678,7 +678,37 @@ document.querySelector('#app').append(renderer.domElement);
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x8fc9de);
-scene.fog = new THREE.Fog(0xc4e2ea, 150, 420); // 地圖加大 r84->113，霧同步推遠
+scene.fog = new THREE.Fog(0xc4e2ea, 150, 420); /* 穿模高3：?clipfix=0 全回滾 */
+const clipFix = new URLSearchParams(location.search).get('clipfix') !== '0'; 
+function clipPushOutOfCrowns(p) {
+   if (!clipFix) return;
+  for (const [px, pz, ps = 1] of PALM_LAYOUT) {
+    if (p.y < 4 * ps || p.y > 8.5 * ps) continue;
+    const dx = p.x - px, dz = p.z - pz, r = 3.4 * ps + 0.3, d2 = dx * dx + dz * dz;
+    if (d2 >= r * r) continue;
+    const d = Math.sqrt(d2) || 0.001;
+    p.x = px + dx / d * r;
+    p.z = pz + dz / d * r;
+  }
+}
+function findFreeLanding(x, z) {
+  if (!clipFix || !exploreBlocked(x, z)) return [x, z];
+  for (let r = 0.4; r <= 6; r += 0.4) {
+    for (let i = 0; i < 24; i++) {
+      const a = i / 24 * Math.PI * 2 + r, nx = x + Math.cos(a) * r, nz = z + Math.sin(a) * r;
+      if (!exploreBlocked(nx, nz)) return [nx, nz];
+    }
+  }
+  return [x, z];
+}
+let clipBase = null;
+if (clipFix) {
+  clipBase = mesh(new THREE.CircleGeometry(460, 64), new THREE.MeshBasicMaterial({ color: scene.fog.color.clone() }), 0, -0.55, 0);
+    clipBase.rotation.x = -Math.PI / 2;
+  clipBase.castShadow = false;
+  clipBase.receiveShadow = false;
+  clipBase.name = 'clipfix-base';
+} // 地圖加大 r84->113，霧同步推遠
 
 const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.8, 1100); // 電影鏡頭：基礎 FOV 55（衝刺64／龍戰68動態拉廣）；near 0.8 深度精度，far 1100 容納外圈遠景 r460
 camera.position.set(28, 9, 86); // 開場低空海面仰角：前景海浪木棧道→鬥技場→賭場圓頂，不用沙盤俯視
@@ -847,7 +877,7 @@ scene.add(mainPortal);
 }
 function teleportTo(x, z, yaw, msg) {
   bootQueue.drain(); secondCity.ensureBuilt(); // 未建區傳送前同步補完，碰撞先行＋幾何不缺席
-  explore.pos.set(x, 1.7 + Math.max(0, secondCityHeightAt(x, z)), z);
+  const land = findFreeLanding(x, z); explore.pos.set(land[0], 1.7 + Math.max(0, secondCityHeightAt(land[0], land[1])), land[1]);
   explore.yaw = yaw; explore.vy = 0; explore.jumpY = 0; explore.grounded = true; camSnap = true;
   setStatus(msg); beep(660, .18);
 }
@@ -1483,7 +1513,7 @@ function updateExplore(dt) {
     explore.pos.y + (back ? 1.1 : 0), explore.pos.z + Math.cos(explore.yaw) * back);
   if (camSnap) { camera.position.copy(camDesired); camSnap = false; }
   else camera.position.lerp(camDesired, 1 - Math.exp(-10 * dt)); // 平滑跟拍阻尼，轉向急停有慣性
-  if (!chamberOpen && !inTower && !inCasinoHall) camera.position.y = Math.max(camera.position.y, .7);
+  if (!chamberOpen && !inTower && !inCasinoHall) camera.position.y = Math.max(camera.position.y, .7); clipPushOutOfCrowns(camera.position);
   camera.rotation.order = 'YXZ';
   camera.rotation.set(explore.pitch, explore.yaw, 0);
 }
@@ -1712,7 +1742,7 @@ function applySkyTime(mode, opts = {}) {
   } else { clearInterval(skyLiveTimer); skyLiveTimer = null; }
   const p = SKY_TIMES[key]; if (!p) return;
   state.skyTime = mode; state.night = p.night; state.skySunFactor = p.sunFactor;
-  scene.background.set(p.bg); scene.fog.color.set(p.fog); distant.setHaze(scene.fog.color); // 遠景霾色跟天空時間
+  scene.background.set(p.bg); scene.fog.color.set(p.fog); if (clipBase) clipBase.material.color.copy(scene.fog.color); distant.setHaze(scene.fog.color); // 遠景霾色跟天空時間
   state.skySunOffset = p.sunPos; sun.position.set(sun.target.position.x + p.sunPos[0], sun.target.position.y + p.sunPos[1], sun.target.position.z + p.sunPos[2]); sun.color.set(p.sunColor);
   applySunIntensity();
   spot.intensity = p.spot;
@@ -1864,7 +1894,7 @@ async function hallTeleport(pos, yaw, msg, inside) {
     if (inside) { if (!casinoHall) { setStatus('載入賭場大廳…'); await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); } await ensureHall(); if (casinoHall.group.parent !== scene) scene.add(casinoHall.group); casinoHall.group.visible = true; setOutdoorHidden(true); }
     else { hallInside = false; hallWanted = false; try { casinoSys?.closePanel?.(); } catch {} setOutdoorHidden(false); }
     hallInside = Boolean(inside); document.body.classList.toggle('hall-inside', hallInside);
-    explore.pos.set(...pos); explore.yaw = yaw; explore.pitch = -.05; camSnap = true;
+    const land = findFreeLanding(pos[0], pos[2]); explore.pos.set(land[0], pos[1], land[1]); explore.yaw = yaw; explore.pitch = -.05; camSnap = true;
     setStatus(msg);
     if (!inside && casinoHall) { hallWanted = false; casinoHall.group.visible = false; scene.remove(casinoHall.group); if (!outdoorVariantWarmed) { await prewarmShaders(); outdoorVariantWarmed = true; } } // 離廳仍在黑幕下：補編室外變體，不把重編譯留給離廳首幀
   } catch (err) {
@@ -3406,7 +3436,7 @@ function animate() {
   if (flight) {
     flight.t = Math.min(1, flight.t + .016);
     const e = flight.t * flight.t * (3 - 2 * flight.t);
-    camera.position.lerpVectors(flight.fromPos, flight.toPos, e);
+    camera.position.lerpVectors(flight.fromPos, flight.toPos, e); clipPushOutOfCrowns(camera.position);
     controls.target.lerpVectors(flight.fromTarget, flight.toTarget, e);
     controls.syncFromCamera(); // 同步球座標，flight 後 controls 不拉回舊角度（看台前景遮擋根因）
     if (flight.t >= 1) flight = null;
@@ -3420,7 +3450,7 @@ function animate() {
   if (!introActive) updateExplore(dt); // 登場運鏡接管時暫停跟拍與移動
   if (!explore.on && !introActive) { controls.update();
     if (!chamberOpen) { // 軌道鏡頭不鑽地、不穿賭場主體
-      camera.position.y = Math.max(camera.position.y, .7);
+      camera.position.y = Math.max(camera.position.y, .7); clipPushOutOfCrowns(camera.position);
       const cd = Math.hypot(camera.position.x, camera.position.z + 58);
       if (cd < 13.4) { // 不限高度：圓頂上方同樣不可鑽進外殼空腔（內部無建模，進去只見空白）
         const push = 13.4 / (cd || .001);

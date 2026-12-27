@@ -1,0 +1,74 @@
+{
+  "schema_version": "1.0",
+  "policy_doc": "AI_COLLABORATION.md",
+  "rfc_issue": 936,
+  "defaults": {
+    "max_open_ready_prs": 5,
+    "max_open_large_ready_prs": 2,
+    "large_pr_line_threshold": 300,
+    "shared_module_globs": [
+      "docs/shared/**"
+    ],
+    "trial_expiry_mode": "warn"
+  },
+  "denied_paths": [
+    ".github/**",
+    "scripts/validate_*.py",
+    "scripts/test_validate_*.py",
+    "scripts/check_autonomous_agent_pr.py",
+    "scripts/test_check_autonomous_agent_pr.py",
+    "tools/ledger/**",
+    "tools/discord/**",
+    "scripts/check_floor_claims.py",
+    "scripts/test_check_floor_claims.py",
+    "scripts/asset_backup.mjs",
+    "scripts/asset_manifest.mjs",
+    "scripts/asset_index.mjs",
+    "scripts/build_site_data.py",
+    "scripts/build_sky_dome_heights.py",
+    "scripts/sync_builders.py",
+    "scripts/test_sync_builders.py",
+    "scripts/generate_player_cards.py",
+    "scripts/enrich_demos_seo.py",
+    "scripts/build_encyclopedia_and_weekly.py",
+    "scripts/build_seo_files.py",
+    "scripts/test_build_seo_files.py",
+    "scripts/ping_indexnow.py",
+    "scripts/demo_size_budget.py",
+    "scripts/test_demo_size_budget.py",
+    "scripts/test_demo_acceptance.py",
+    "scripts/test_item_index.py",
+    "scripts/check_import_exports.py",
+    "scripts/test_check_import_exports.py",
+    "scripts/inventory_totals.py",
+    "scripts/test_inventory_totals.py",
+    "**/LICENSE",
+    "**/LICENSE-*",
+    "**/LICENSE.*",
+    "CONTRIBUTING.md",
+    "CONTRIBUTING.*.md",
+    "AI_COLLABORATION.md",
+    "**/AGENTS.md",
+    "**/CLAUDE.md",
+    "GOVERNANCE.md",
+    "MAINTAINERS.md",
+    "rfcs/**",
+    "lore/world-charter.md",
+    "lore/CONFLICT_AND_EDIT_POLICY.md"
+  ],
+  "agents": [
+    {
+      "account": "Cardinal-git",
+      "operator": "HentaiP",
+      "status": "trial",
+      "registered_at": "2026-12-26",
+      "trial_expires_at": "2027-01-25",
+      "operator_declaration_urls": [
+        "https://github.com/waterdolphinkiller/sao-100-floors/issues/936#issuecomment-8089600850",
+        "https://github.com/waterdolphinkiller/sao-100-floors/issues/936#issuecomment-8089736749"
+      ],
+      "self_check_kill_switch": true,
+      "notes": "依 Issue #936 v2 試行 30 天；任一 admin 或 2 位 Active 維護者可隨時將 status 改為 suspended 即時停機。"
+    }
+  ]
+}

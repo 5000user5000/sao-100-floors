@@ -1,13 +1,15 @@
 #!/usr/bin/env node
 // 全塔素材索引：掃描 docs/ 的模型、圖片與音檔，加上各處 asset-manifest.json 的外置檔案。
 //
-//   node scripts/asset_index.mjs --build          產生 docs/shared/assets/index.json（網站部署時自動執行，不提交）
-//   node scripts/asset_index.mjs --find 螃蟹       在終端機搜尋，可用中文、英文、路徑或作者
+//   node scripts/asset_index.mjs --build                產生 docs/shared/assets/index.json（網站部署時自動執行，不提交）
+//   node scripts/asset_index.mjs --find 螃蟹             在終端機搜尋，可用中文、英文、路徑或作者
+//   node scripts/asset_index.mjs --check-deleted HEAD^1 檢查本次刪除的素材是否仍被其他樓層引用（只提示、不阻擋）
 //
 // 名稱、作者與授權取自既有登記，不另外手寫。「誰在用」是比對程式裡的檔名與路徑，
 // 執行時才組出來的路徑可能漏列，因此沒有列出不代表沒有人用。
 // ai_assisted: true · human_reviewed: false
 
+import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -113,10 +115,77 @@ function markUsers(items, files, short) {
   }
 }
 
+export function checkDeletedAssets(folder, deletedPaths) {
+  const root = resolve(folder);
+  const docs = join(root, 'docs'), short = path => assetPath(path.slice(root.length).replace(/^[\\/]/, ''));
+  const files = ['demos', 'shared', 'creature-library'].flatMap(name => walk(join(docs, name)));
+  const targets = new Set();
+  const items = new Map();
+  // 先收錄現存檔案與清單，避免其他樓層有同名檔時誤判為唯一檔名引用。
+  for (const file of files) {
+    const path = short(file);
+    if (!NOT_ASSET.test(path) && !path.includes('/previews/')) items.set(path, { path, kind: KIND_OF[extension(path)] ?? 'data' });
+  }
+  for (const folderPath of findManifests(docs)) {
+    const { prefix = '', files: listed } = json(join(folderPath, NAME));
+    for (const [name, entry] of Object.entries(listed)) {
+      const path = prefix + name;
+      items.set(path, { path, kind: KIND_OF[extension(path)] ?? 'data', external: mirrorUrl(ASSET_BASE_URL[0], { ...entry, prefix, path: name }) });
+    }
+  }
+  for (const raw of deletedPaths) {
+    const normalized = raw.replaceAll('\\', '/');
+    if (!/^docs\/(?:demos|shared|creature-library)\//.test(normalized)) continue;
+    const path = assetPath(normalized);
+    if (NOT_ASSET.test(path) || path.includes('/previews/')) continue;
+    targets.add(path);
+    if (!items.has(path)) items.set(path, { path, kind: KIND_OF[extension(path)] ?? 'data' });
+  }
+  if (!targets.size) return [];
+  markUsers(items, files, short);
+  return [...targets]
+    .map(path => items.get(path))
+    .filter(item => item && (item.used?.length || item.maybe?.length))
+    .map(({ path, external, used = [], maybe = [] }) => ({ path, external: Boolean(external), used, maybe }))
+    .sort((a, b) => (a.path < b.path ? -1 : 1));
+}
+
+export function formatDeletedReport(warnings) {
+  if (!warnings.length) return '### 跨層素材借用檢查\n\n本次刪除的素材未發現其他樓層靜態引用（動態組出的路徑仍請人工確認）。\n';
+  const lines = [
+    '### ⚠️ 跨層素材借用警示（不阻擋合併）',
+    '',
+    `本次刪除的素材中，有 **${warnings.length}** 個仍被其他樓層引用。請確認借用方是否已改用 \`createAssets\` 指向原樓層清單，或先保留於主倉。`,
+    '',
+    '| 刪除的素材 | 狀態 | 確定引用（used） | 可能引用（maybe） |',
+    '|---|---|---|---|',
+  ];
+  for (const item of warnings.slice(0, 100)) {
+    const status = item.external ? '已外置（須確認借用方走載入器）' : '未外置（其他樓層將 404）';
+    lines.push(`| \`${item.path}\` | ${status} | ${item.used.join('、') || '—'} | ${item.maybe.join('、') || '—'} |`);
+  }
+  if (warnings.length > 100) lines.push('', `（共 ${warnings.length} 筆，僅列前 100 筆。）`);
+  return lines.join('\n') + '\n';
+}
+
+function deletedFromGit(root, base) {
+  const out = execFileSync('git', ['diff', '--name-only', '--diff-filter=D', base, '--', 'docs/demos', 'docs/shared', 'docs/creature-library'], {
+    cwd: root,
+    encoding: 'utf8',
+    maxBuffer: 10 * 1024 * 1024,
+  });
+  return out.split(/\r?\n/).filter(Boolean);
+}
+
 function main() {
   const root = resolve(fileURLToPath(new URL('..', import.meta.url)));
-  const { values } = parseArgs({ options: { build: { type: 'boolean' }, find: { type: 'string' } } });
-  if (!values.build && !values.find) throw new Error('請指定 --build 或 --find <關鍵字>');
+  const { values } = parseArgs({ options: { build: { type: 'boolean' }, find: { type: 'string' }, 'check-deleted': { type: 'string' } } });
+  if (!values.build && !values.find && !values['check-deleted']) throw new Error('請指定 --build、--find <關鍵字> 或 --check-deleted <base>');
+  if (values['check-deleted']) {
+    const warnings = checkDeletedAssets(root, deletedFromGit(root, values['check-deleted']));
+    process.stdout.write(formatDeletedReport(warnings));
+    if (!values.build && !values.find) return;
+  }
   const index = buildIndex(root);
   if (values.build) {
     writeFileSync(join(root, 'docs/shared/assets/index.json'), JSON.stringify(index));

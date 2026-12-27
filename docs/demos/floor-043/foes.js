@@ -7,6 +7,37 @@ import { LAYER } from './critters.js';
 import { createFigure, tilt } from './figure.js';
 import { bind, crown, pose } from './puppet-rig.js';
 import { kinds } from './duel-plan.js';
+import { bindCanggu, poseCanggu } from './canggu-rig.js';
+import { bindKael, poseKael } from './kael-rig.js';
+import { bindStag, poseStag } from './stag-rig.js';
+import { bindFawn, poseFawn } from './fawn-rig.js';
+import { bindGengjun, poseGengjun } from './gengjun-rig.js';
+import { bindHornet, poseHornet } from './hornet-rig.js';
+import { bindVialbug, poseVialbug } from './vialbug-rig.js';
+import { bindChick, poseChick } from './chick-rig.js';
+import { bindGallows, poseGallows } from './gallows-rig.js';
+import { bindSerentis, poseSerentis } from './serentis-rig.js';
+import { bindHound, poseHound } from './hound-rig.js';
+import { bindLancer, poseLancer } from './lancer-rig.js';
+import { bindTargon, poseTargon } from './targon-rig.js';
+import { createGrove } from './root-scene.js';
+import { createEmbers } from './embers.js';
+import { createCinders, flight, hidden } from './cinders.js';
+import { createKiln } from './kiln-scene.js';
+import { createAlloy, soaring } from './alloy.js';
+import { createRail } from './rail-scene.js';
+import { createSurf, createWake } from './spray.js';
+import { createTideScene } from './tide-scene.js';
+import { buoyant, createTideMoves, sunken } from './tide-moves.js';
+import { createQuarryScene } from './quarry-scene.js';
+import { createSpireScene } from './spire-scene.js';
+import { bindBonesword, bindBulwark, bindGargoyle, poseBonesword, poseBulwark, poseGargoyle } from './keep-rig.js';
+import { bindAzrael, bindGorgon, bindSeraphina, poseAzrael, poseGorgon, poseSeraphina } from './crown-rig.js';
+import { indoors, state as tower } from './spire-plan.js';
+import { center } from './layout.js';
+import { createTremor, lofty } from './tremor.js';
+import { aloft, createRaidScene, veiled } from './raid-scene.js';
+import { moonlit } from './sky.js';
 
 const { sin, cos, min, max, random, hypot, PI } = Math;
 // 晃動、碎片這些東西放在走動的圖層，不寫入靜態的陰影和間接光。
@@ -20,11 +51,40 @@ export function onStage(o) {
   return o;
 }
 
+// 每種身體怎麼綁、怎麼擺。chest 是砍得到的地方離軀幹骨多高，stride 是走一公尺腳步動多少，wide 是身體多寬。
+// 兵器型的照招式名稱擺姿勢，其餘照動作名稱和起手的長短。
+const doll = { bind: (o, kind) => bind(kind, o), pose, chest: 0.13, stride: (v, kind) => (kind === 'puppet' ? 3.1 : 1.9), wide: 0.62 };
+const armed = (bind, pose, stride, more) => ({ bind, pose, chest: -0.02, stride: () => stride, wide: 0.62, armed: true, ...more });
+const rigs = {
+  canggu: armed(bindCanggu, poseCanggu, 1.25),
+  kael: armed(bindKael, poseKael, 1.1, { wide: 0.95 }),
+  stag: armed(bindStag, poseStag, 1.8),
+  fawn: { bind: bindFawn, pose: poseFawn, chest: 0.02, stride: (v) => (v > 4.5 ? 2 : v > 1.6 ? 4.6 : min(8, 7.4 / v)), wide: 0.8 },
+  gengjun: armed(bindGengjun, poseGengjun, 0.62, { wide: 0.7, chest: 0.02, sheen: 0.35 }),
+  hornet: armed(bindHornet, poseHornet, 1.5, { wide: 0.7, chest: 0.04, sheen: 0.4 }),
+  vialbug: { bind: bindVialbug, pose: poseVialbug, chest: 0.05, stride: () => 2.6, wide: 0.8 },
+  chick: { bind: bindChick, pose: poseChick, chest: 0.3, stride: () => 4.2, wide: 0.9, flush: 0.35 },
+  gallows: armed(bindGallows, poseGallows, 1.7, { wide: 0.95, chest: 0.06 }),
+  serentis: armed(bindSerentis, poseSerentis, 1, { wide: 0.95, chest: 0.05, sheen: 0.35 }),
+  hound: { bind: bindHound, pose: poseHound, chest: 0.05, stride: (v) => (v > 3 ? 2.1 : v > 0.1 ? min(9, 5.2 / v ** 0.5) : 0), wide: 1.1, flush: 0.35, sheen: 0.4 },
+  lancer: armed(bindLancer, poseLancer, 1.15, { wide: 0.75, chest: 0.05, sheen: 0.7 }),
+  targon: armed(bindTargon, poseTargon, 0.95, { wide: 0.95, chest: 0.12 }),
+  bulwark: armed(bindBulwark, poseBulwark, 1.7, { wide: 0.8, chest: 0.14 }),
+  bonesword: armed(bindBonesword, poseBonesword, 2, { chest: 0.14 }),
+  gargoyle: armed(bindGargoyle, poseGargoyle, 1.8, { wide: 1.1, chest: 0.16, sheen: 0.6 }),
+  gorgon: armed(bindGorgon, poseGorgon, 1.05, { wide: 1.2, chest: 0.14 }),
+  seraphina: armed(bindSeraphina, poseSeraphina, 1.3, { wide: 1, chest: 0.1, sheen: 0.4 }),
+  azrael: armed(bindAzrael, poseAzrael, 1.2, { wide: 1.2, chest: 0.1, sheen: 0.6 }),
+};
+const rigOf = (plan) => rigs[plan.rig ?? (plan.boss ? 'canggu' : '')] ?? doll;
 // 碎成多邊形。從身體表面取點，每點一片發亮的三角形，先往外迸開再往上飄散。
 export function createShards(scene, count = 420) {
   const tri = new T.BufferGeometry();
   tri.setAttribute('position', new T.Float32BufferAttribute([-0.5, -0.32, 0, 0.55, -0.24, 0, 0.02, 0.6, 0], 3));
-  const mesh = onStage(new T.InstancedMesh(tri, new T.MeshBasicMaterial({ transparent: true, opacity: 0.9, side: T.DoubleSide, depthWrite: false, toneMapped: false }), count)),
+  const film = new T.MeshBasicMaterial({ transparent: true, opacity: 0.9, side: T.DoubleSide, depthWrite: false, toneMapped: false });
+  // 礦車衝過自己濺起的火星時，貼到鏡頭前的碎片要縮掉，不然會遮住半個畫面。
+  film.onBeforeCompile = (s) => (s.vertexShader = s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed*=smoothstep(.8,3.2,-(modelViewMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).z);'));
+  const mesh = onStage(new T.InstancedMesh(tri, film, count)),
     bits = Array.from({ length: count }, () => ({ p: new T.Vector3(), v: new T.Vector3(), spin: new T.Vector3(), q: new T.Euler(), age: 9, life: 1, size: 0 })),
     pen = new T.Object3D(),
     spot = new T.Vector3(),
@@ -116,6 +176,9 @@ function cursor(tint) {
   m.renderOrder = 3;
   return m;
 }
+// 地面預警：平常是橘色，擋不住的是紅色。鳴汽谷的地本來就是橘紅色，改用淺藍和暗紅才看得清楚。
+// 鳴鉚嶺滿地金黃，也一樣。
+const tints = (kind, lord) => (kind === 'gorgon' ? ['#d9d2c9', '#ff2a00'] : kind === 'seraphina' ? ['#d6e4f5', '#ff2a3a'] : kind === 'azrael' ? ['#ffd700', '#c8102e'] : kind === 'gengjun' ? ['#bfe9ff', '#e3123c'] : kind === 'kael' ? ['#bfe9ff', '#5c0014'] : ['#ff7a2c', lord ? '#b82929' : '#ff2a3a']);
 // 傷口：被劃開的地方留下一道發紅光的切面，過幾秒才消失。
 const slit = new T.BufferGeometry();
 {
@@ -161,8 +224,12 @@ function web(r) {
 }
 
 // 預警離地的高度。營地是踩平的空地，太高會蓋到腿。
-const LIFT = 0.24;
-export function createFoes({ scene, sun, ground, admit, calm = false }) {
+const LIFT = 0.24,
+  spare = new T.Color();
+// 塔裡的怪物隔著樓層。不在同一層附近就不載入也不顯示。
+const level43 = (q, eye) => !q.deck || (indoors(eye) && Math.abs((q.y ?? 0) - eye.y) < (q.deck === 'hall' ? 40 : 75));
+// noise 是主角在水裡弄出來的聲響。
+export function createFoes({ scene, sun, ground, admit, calm = false, noise = () => {} }) {
   const root = new T.Group();
   root.name = 'floor43_foes';
   scene.add(root);
@@ -170,10 +237,20 @@ export function createFoes({ scene, sun, ground, admit, calm = false }) {
     bodies = new Map(),
     props = new Map(),
     moulds = {},
-    warns = [];
-  let state = 'away',
-    tried = 0;
+    warns = [],
+    // 花海和軸木林各自走近才下載。
+    camps = new Map();
   const heightAt = (p) => ground.heightAt(p) ?? 0;
+  const grove = createGrove({ scene, ground, admit, shards }),
+    embers = createEmbers({ scene, admit, heightAt }),
+    kiln = createKiln({ scene, ground, admit, shards, embers }),
+    rail = createRail({ scene, ground, admit, shards, embers }),
+    surf = createSurf({ scene, admit }),
+    mirror = createTideScene({ scene, ground, admit, shards, embers, surf }),
+    quarry = createQuarryScene({ scene, ground, admit, shards, embers }),
+    keep = createSpireScene({ scene, admit, shards, embers }),
+    // 沒有身體的目標：樹瘤、藤牆、分流管、洩壓口。
+    scenic = (id) => (grove.has(id) ? grove : kiln.has(id) ? kiln : null);
   const paint = (m) => {
     const c = m.clone();
     c.emissive = new T.Color(0x000000);
@@ -181,41 +258,49 @@ export function createFoes({ scene, sun, ground, admit, calm = false }) {
     c.envMapIntensity = 1.1;
     return c;
   };
-  async function load(camp) {
-    state = 'coming';
-    tried = performance.now();
+  // 塔裡的怪物用全塔共用的模型，檔案就在站上，不經本層的下載清單。
+  const shared = (path) => fetch(new URL(path, import.meta.url)).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(Error(r.status + ' ' + path))));
+  async function load(tent, camp) {
+    tent.state = 'coming';
+    tent.tried = performance.now();
     try {
       const store = createAssets({ base: import.meta.url, manifest: './asset-manifest.json' });
       await Promise.all(
-        [...new Set(camp.map((q) => q.kind))].map(async (kind) => {
-          moulds[kind] ??= bind(kind, (await getSmartGltfLoader().parseAsync(await store.bytes(kinds[kind].model), '')).scene);
+        camp.map(async ({ kind, plan }) => {
+          moulds[kind] ??= (plan.model.startsWith('../') ? shared(plan.model) : store.bytes(plan.model)).then(async (data) => rigOf(plan).bind((await getSmartGltfLoader().parseAsync(data, '')).scene, kind));
+          // 下載失敗的下次要重新來過。
+          await moulds[kind].catch((e) => ((moulds[kind] = null), Promise.reject(e)));
         }),
       );
       for (const q of camp) {
         if (bodies.has(q.id)) continue;
-        const rig = moulds[q.kind].raise(q.plan.tall, paint),
+        const mould = await moulds[q.kind],
+          rig = mould.raise(q.plan.tall, paint),
           group = new T.Group(),
           mark = cursor('#ff3a3f');
         group.name = 'floor43_' + q.id;
         group.add(rig.root);
-        const body = createFigure(group, { wide: q.plan.tall * 0.62, tall: q.plan.tall * 1.25 });
+        const body = createFigure(group, { wide: q.plan.tall * rigOf(q.plan).wide, tall: q.plan.tall * 1.25 });
         body.dress();
         const cuts = Array.from({ length: 4 }, gash);
-        for (const c of cuts) rig.bone.torso.add(c);
+        rig.core = rig.bone.torso ?? rig.bone.body;
+        rig.quirk = random() * 6;
+        for (const c of cuts) rig.core.add(c);
         mark.position.y = crown(rig) + 0.34;
+        if (q.plan.boss) mark.scale.setScalar(2.1);
         group.add(mark);
         group.visible = false;
         root.add(group);
-        const b = { rig, group, body, mark, cuts, age: random() * 9, phase: 0, flash: 0, gone: 0, ready: false, shown: false, cut: 0, at: new T.Vector3() };
+        const b = { rig, mould, group, body, mark, cuts, age: random() * 9, phase: 0, flash: 0, gone: 0, ready: false, shown: false, cut: 0, at: new T.Vector3(), omens: new Map(), how: rigOf(q.plan) };
         bodies.set(q.id, b);
         group.updateMatrixWorld(true);
         admit(group, () => (b.ready = true));
       }
-      state = 'here';
+      tent.state = 'here';
     } catch (e) {
       // 下載失敗時花海照常走動，只是沒有怪物。走遠再回來會重試。
       console.warn('[floor-043] foes', e);
-      state = 'missing';
+      tent.state = 'missing';
     }
   }
   // 同時最多幾個預警。
@@ -228,26 +313,61 @@ export function createFoes({ scene, sun, ground, admit, calm = false }) {
     }
     return w;
   }
-  const chest = (b) => b.rig.bone.torso.getWorldPosition(new T.Vector3()).add({ x: 0, y: b.rig.tall * 0.13, z: 0 });
+  // 首領太高，劍砍得到的是腰腹。
+  const chest = (b) => b.rig.core.getWorldPosition(new T.Vector3()).add({ x: 0, y: b.rig.tall * b.how.chest, z: 0 });
+  const heartOf = (id) => (bodies.has(id) ? chest(bodies.get(id)) : new T.Vector3()),
+    cinders = createCinders({ embers, shards, heightAt, body: heartOf }),
+    alloy = createAlloy({ scene, embers, shards, heightAt, admit, body: heartOf }),
+    // 水境的招式。先問它，它不管的才輪到金境和火境。
+    swells = createTideMoves({ scene, embers, shards, surf, heightAt, admit, body: heartOf, rigOf: (id) => bodies.get(id)?.rig }),
+    // 土境的招式。塔爾貢和槍騎的先問它。
+    tremor = createTremor({ scene, embers, shards, heightAt, admit, body: heartOf, rigOf: (id) => bodies.get(id)?.rig }),
+    // 圓廳的守層戰，連同攻略組。
+    arena = createRaidScene({ scene, sun, embers, shards, heightAt, admit, body: heartOf, rigOf: (id) => bodies.get(id)?.rig }),
+    air = new T.Color(),
+    spot = new T.Vector3();
+  // 橫過整個場地的細線貼著地形走，不用平面的預警。
+  function wire(area, time) {
+    let state = 1;
+    const o = embers.line(area, (t) => (state ? 0.18 + 0.75 * min(1, t / time) ** 2 : -1), { lift: 0.2 });
+    const end = () => ((state = 0), embers.drop(o));
+    return { follow() {}, progress() {}, cancel: end, land: end, hide: end };
+  }
+  alloy.look((id) => bodies.get(id)?.yaw ?? 0);
+  const wake = createWake(surf, noise);
   return {
     root,
     shards,
+    grove,
+    kiln,
+    rail,
+    surf,
+    mirror,
+    quarry,
+    keep,
+    embers,
+    arena,
+    cast: (e) => (arena.owns(e) ? arena : tremor.owns(e) ? tremor : swells.owns(e) ? swells : alloy.owns(e) ? alloy : cinders).cast(e),
+    sever: (id) => scenic(id).sever(id),
     get ready() {
-      return state === 'here' && [...bodies.values()].every((b) => b.ready);
+      return camps.get('meadow')?.state === 'here' && [...bodies.values()].every((b) => b.ready);
     },
-    heart: (id) => chest(bodies.get(id)),
+    // 不是怪物打的，例如荊棘，就沒有身體。
+    heart: (id) => (scenic(id) ? scenic(id).heart(id) : bodies.has(id) ? chest(bodies.get(id)) : null),
     // 頭頂，血條跟著它。
     top(id, out) {
+      if (scenic(id)) return scenic(id).top(id, out);
       const b = bodies.get(id);
       return b?.shown ? out.copy(b.group.position).add({ x: 0, y: crown(b.rig) + 0.34, z: 0 }) : null;
     },
     // 挨了一刀。along 是刀走的方向。
     wound(id, along, from, heavy) {
+      if (scenic(id)) return scenic(id).struck(id, from);
       const b = bodies.get(id);
       if (!b) return;
       b.flash = 1;
       const c = b.cuts[b.cut++ % b.cuts.length],
-        bone = b.rig.bone.torso,
+        bone = b.rig.core,
         tall = b.rig.tall,
         // 傷口貼在朝向玩家的那一面。
         out = new T.Vector3(from.x - b.group.position.x, 0, from.z - b.group.position.z).normalize(),
@@ -267,16 +387,46 @@ export function createFoes({ scene, sun, ground, admit, calm = false }) {
       if (!b) return;
       b.warn?.cancel();
       b.warn = warner();
-      b.warn.show({ ...area, y: heightAt(area), color: crush ? '#ff2a3a' : '#ff7a2c' });
+      b.warn.show({ ...area, y: heightAt(area), color: tints(q.kind)[+!!crush] });
       b.time = time;
     },
-    drop: (id) => void (bodies.get(id)?.warn?.cancel(), bodies.get(id) && (bodies.get(id).warn = null)),
+    drop(id) {
+      const b = bodies.get(id);
+      if (!b) return;
+      b.warn?.cancel();
+      b.warn = null;
+      for (const o of b.omens.values()) o.warn.cancel();
+      b.omens.clear();
+    },
+    // 首領一招裡有好幾塊預警，各自倒數。
+    omen({ id, key, area, time, crush, thread }) {
+      const b = bodies.get(id);
+      if (!b) return;
+      const warn = thread ? wire(area, time) : warner();
+      if (!thread) warn.show({ ...area, y: heightAt(area), color: tints(id, true)[+!!crush] });
+      b.omens.set(key, { warn, time, t: 0 });
+    },
+    shift({ id, key, area }) {
+      const o = bodies.get(id)?.omens.get(key);
+      o?.warn.follow({ ...area, y: heightAt(area) });
+    },
+    smash({ id, key }) {
+      const o = bodies.get(id)?.omens.get(key);
+      o?.warn.land();
+      bodies.get(id)?.omens.delete(key);
+    },
     land(id) {
       const b = bodies.get(id);
       b?.warn?.land();
       if (b) b.warn = null;
     },
     trap(t) {
+      if (t.kind === 'pillar' || t.kind === 'thorns') return grove.trap(t);
+      if (arena.takes(t)) return arena.trap(t);
+      if (tremor.takes(t)) return tremor.trap(t);
+      if (swells.takes(t)) return swells.trap(t);
+      if (alloy.takes(t)) return alloy.trap(t);
+      if (t.kind === 'blaze' || t.kind === 'well') return cinders.cast({ type: t.kind, trap: t });
       const y = heightAt(t);
       if (t.kind === 'net') {
         const m = web(t.r);
@@ -286,8 +436,9 @@ export function createFoes({ scene, sun, ground, admit, calm = false }) {
         return;
       }
       // 替身：同一副身體，褪成暗紅色，垂著頭等引線燒完。
-      const rig = moulds.shears?.raise(kinds.shears.tall, (m) => Object.assign(paint(m), { color: new T.Color(0x8c3038), emissive: new T.Color(0x5a0410) }));
-      if (!rig) return;
+      const twin = [...bodies.values()].find((b) => b.rig.kind === 'shears');
+      if (!twin) return;
+      const rig = twin.mould.raise(kinds.shears.tall, (m) => Object.assign(paint(m), { color: new T.Color(0x8c3038), emissive: new T.Color(0x5a0410) }));
       const m = onStage(new T.Group().add(rig.root)),
         warn = warner();
       m.position.set(t.x, y, t.z);
@@ -298,6 +449,12 @@ export function createFoes({ scene, sun, ground, admit, calm = false }) {
       props.set(t.id, { t, m, rig, warn });
     },
     clear(t) {
+      if (grove.holds(t)) return grove.clear(t);
+      if (arena.takes(t)) return arena.clear(t);
+      if (tremor.takes(t)) return tremor.clear(t);
+      if (swells.takes(t)) return swells.clear(t);
+      if (alloy.takes(t)) return alloy.clear(t);
+      if (t.kind === 'blaze' || t.kind === 'well') return cinders.clear(t);
       const o = props.get(t.id);
       if (!o) return;
       props.delete(t.id);
@@ -305,13 +462,41 @@ export function createFoes({ scene, sun, ground, admit, calm = false }) {
       if (o.rig) shards.burst(o.rig.skins, o.m.position.clone().add({ x: 0, y: 1, z: 0 }), 130);
       o.m.removeFromParent();
     },
-    // 每幀呼叫。list 是規則裡的怪物，level 是玩家等級。傳回畫面有沒有在動。
-    update(dt, list, eye, level, camera) {
-      if (state === 'away' || (state === 'missing' && performance.now() - tried > 20000)) {
-        if (list.some((q) => hypot(q.x - eye.x, q.z - eye.z) < 170)) load(list);
-        return shards.update(dt);
+    // 每幀呼叫。list 是規則裡的怪物，level 是玩家等級，vents 是峽道的噴氣，clear 是護目鏡看穿蒸汽。傳回畫面有沒有在動。
+    // ride 是礦車的狀態，water 是主角在水裡的樣子。
+    update(dt, { foes: list, traps, kiln: vents, rail: track, tide, quarry: crags, spire: works, raid }, eye, level, camera, clear = false, ride = undefined, water = null) {
+      for (const q of list) {
+        if (!q.plan.model || hypot(q.x - eye.x, q.z - eye.z) > 170 || !level43(q, eye)) continue;
+        if (!camps.has(q.zone)) camps.set(q.zone, { state: 'away', tried: 0 });
+        const tent = camps.get(q.zone);
+        if (tent.state === 'away' || (tent.state === 'missing' && performance.now() - tent.tried > 20000)) load(tent, list.filter((o) => o.zone === q.zone && o.plan.model));
       }
       let astir = shards.update(dt);
+      astir = grove.update(dt, eye, list) || astir;
+      astir = kiln.update(dt, eye, vents, list) || astir;
+      astir = rail.update(dt, eye, { ...ride, asleep: !track.open }) || astir;
+      astir = alloy.update(dt) || astir;
+      alloy.heat(traps.some((t) => t.kind === 'stake') && list.some((q) => q.kind === 'gengjun' && q.move?.plan.id === 'rain') ? max(0, list.find((q) => q.kind === 'gengjun').t - 61 / 60) / 0.55 : 0);
+      cinders.feed(traps.filter((t) => !swells.takes(t) && !arena.takes(t)));
+      swells.feed(traps.filter((t) => !arena.takes(t)));
+      air.setRGB(1, 1, 1).lerp(spare.setRGB(0.3, 0.36, 0.5), moonlit.value);
+      astir = embers.update(dt, air, clear ? 0.42 : 1) || astir;
+      if (water && dt) wake(dt, water);
+      astir = mirror.update(dt, eye, tide.floes, moonlit.value) || astir;
+      astir = swells.update(dt, air) || astir;
+      astir = tremor.update(dt, air) || astir;
+      quarry.bind(crags);
+      keep.bind(works);
+      // 塔門開了，走近海灣就先把塔裡備妥。
+      const inland = hypot(eye.x - center[0], eye.z - center[2]);
+      if (tower.open && inland < 420) keep.summon();
+      keep.visible(tower.open && inland < 230);
+      astir = keep.update(dt, eye) || astir;
+      // 半路上就先把營地和圓廳的人請來。
+      if (tower.open && indoors(eye) && eye.y > 110) arena.summon();
+      astir = arena.update(dt, eye, raid, { camera, goggles: clear }) || astir;
+      astir = quarry.update(dt, eye) || astir;
+      astir = surf.update(dt, air) || astir;
       for (const w of warns) w.update(dt);
       for (const q of list) {
         const b = bodies.get(q.id);
@@ -322,39 +507,64 @@ export function createFoes({ scene, sun, ground, admit, calm = false }) {
           // 先整個泛白停住，再碎開。
           b.gone += dt;
           if (b.shown && b.gone > 0.2) {
-            shards.burst(b.rig.skins, chest(b), q.plan.named ? 260 : 150);
+            shards.burst(b.rig.skins, chest(b), q.plan.boss ? 420 : q.plan.named ? 260 : 150);
             b.shown = false;
           }
         } else {
           b.gone = 0;
-          b.shown = away < 120;
+          b.shown = away < (q.state === 'bound' ? 190 : 120) && level43(q, eye) && !hidden(q) && !sunken(q) && !(q.plan.wakes === 'gate' && !track.open) && !(q.plan.crowned && (raid.lord() !== q || veiled(q)));
         }
-        b.group.visible = b.shown && (b.group.position.set(q.x, heightAt(q), q.z), !!b.body.patch(camera));
+        // 飛行時畫面上的位置和規則裡的不同。
+        spot.set(q.x, q.y ?? 0, q.z);
+        b.yaw = q.facing;
+        const lift = b.gone ? (b.lift ?? 0) : (b.lift = flight(q, b, spot) + soaring(q, spot) + buoyant(q, b, spot) + lofty(q) + aloft(q) + (q.height ?? 0));
+        spot.y = q.deck ? q.y : heightAt(spot);
+        b.rig.flying = lift > 0.3;
+        b.rig.empty = q.kind === 'chick' && !!q.helped;
+        // 盾被挑飛以後，手上就只剩劍。
+        if (b.rig.shield) b.rig.shield.visible = b.rig.rim.visible = !q.bare;
+        b.group.visible = b.shown && (b.group.position.copy(spot).setY(spot.y + lift), !!b.body.patch(camera));
         if (!b.group.visible) continue;
         astir = true;
-        b.at.copy(b.group.position);
-        b.phase += q.gait * dt * (q.kind === 'puppet' ? 3.1 : 1.9);
+        b.at.copy(spot);
+        b.phase += q.gait * dt * b.how.stride(q.gait || 1, q.kind);
         if (!b.gone) {
           const m = q.move;
-          pose(b.rig, m ? { name: 'attack', t: q.t, wind: m.plan.wind, clip: m.plan.clip, age: b.age } : { name: q.state, t: q.t, hold: q.hold, pace: q.gait, phase: b.phase, age: b.age });
+          // 卡住齒盾以後坐在原地，到這一場結束。
+          const name = q.helped === 'sat' ? 'sat' : q.nap && q.state === 'idle' ? 'nap' : q.kind === 'hound' && q.mended && q.t < q.voice ? 'call' : q.state;
+          if (name === 'sat') b.sat ??= b.age;
+          else b.sat = null;
+          if (b.how.armed) b.how.pose(b.rig, { name: m ? 'attack' : q.state, t: q.t, clip: m?.plan.id, seized: !!m?.seized, pace: q.gait, phase: b.phase, age: b.age, hold: q.hold, vials: q.vials, fury: q.fury });
+          else b.how.pose(b.rig, m ? { name: 'attack', t: q.t, wind: m.plan.wind, clip: m.plan.clip, age: b.age } : { name, t: b.sat ? b.age - b.sat : q.t, hold: name === 'call' && q.mended ? q.voice : q.hold, pace: q.gait, phase: b.phase, age: b.age });
+          for (const o of b.omens.values()) o.warn.progress((o.t += dt) / o.time);
           if (m && b.warn) {
             b.warn.follow({ x: m.area.x, y: heightAt(m.area), z: m.area.z, facing: m.area.facing });
             b.warn.progress(q.t / m.plan.wind);
           }
         }
         tilt(b.body.slope, heightAt, b.at);
-        b.body.plant(b.at, q.facing, sun);
+        b.body.plant(b.at, b.yaw, sun, lift);
         b.body.cast(away < 40);
+        if (b.how.armed) cinders.vapour(q, chest(b), dt);
+        if (q.kind === 'gengjun') alloy.shell(b.at, b.yaw, q.move?.plan.bulwark ? q.t : -1);
         b.flash = max(0, b.flash - dt * 7);
         const pop = q.state === 'pop' ? 1 - q.t / 1.2 : 0,
           white = b.gone ? min(1, b.gone * 7) : pop,
           // 蓄力重擊前身上泛紅。
-          hot = q.move?.plan.crush && q.t < q.move.plan.wind ? 0.5 * min(1, q.t / q.move.plan.wind) : 0;
-        for (const s of b.rig.skins) s.material.emissive.setRGB(1.1 * white + 0.3 * b.flash + hot, 1.9 * white + 0.12 * b.flash, 2.4 * white + 0.12 * b.flash);
-        b.mark.visible = !b.gone;
+          hot = q.move?.plan.crush && !b.how.armed && q.t < q.move.plan.wind ? 0.5 * (b.how.flush ?? 1) * min(1, q.t / q.move.plan.wind) : 0;
+        // 刀光一閃：再十格就要落下來。
+        b.glint = max(0, (b.glint ?? 0) - dt * 5);
+        // 一身白瓷的身體本來就亮，閃光要收一些。
+        const g = b.glint * (b.how.sheen ?? 1),
+          // 判罪鴉羽的爐子過載時一身暗紅，被澆熄以後罩一層霜。
+          oven = q.kind === 'gallows' && q.fury > 0 ? 0.16 + 0.05 * sin(b.age * 9) : 0,
+          rime = q.numb > 0 ? 0.16 * min(1, q.numb) : 0;
+        for (const s of b.rig.skins) s.material.emissive.setRGB(1.1 * white + 0.3 * b.flash + hot + 0.3 * g + oven, 1.9 * white + 0.12 * b.flash + 0.33 * g + rime * 0.8, 2.4 * white + 0.12 * b.flash + 0.36 * g + rime);
+        b.mark.visible = !b.gone && !((q.plan.wakes || q.plan.crowned) && ['bound', 'rise'].includes(q.state));
         b.mark.position.y = crown(b.rig) + 0.34 + 0.03 * sin(b.age * 2.1);
-        b.mark.rotation.y = b.age * 1.5 - q.facing;
-        b.mark.material.color.set(threat(q.level, level));
+        b.mark.rotation.y = b.age * 1.5 - b.yaw;
+        // 修好的木傀和城裡的人一樣是綠色光標。
+        b.mark.material.color.set(q.mended ? '#4fdc78' : threat(q.level, level));
         b.mark.material.emissive.copy(b.mark.material.color);
         for (const c of b.cuts)
           if (c.visible) {
@@ -375,8 +585,18 @@ export function createFoes({ scene, sun, ground, admit, calm = false }) {
       }
       return astir;
     },
+    glint: (id) => bodies.has(id) && (bodies.get(id).glint = 1),
     reset() {
+      grove.reset();
+      swells.reset();
+      tremor.reset();
+      arena.reset();
+      quarry.reseat();
+      alloy.reset();
+      cinders.reset();
       for (const b of bodies.values()) {
+        for (const o of b.omens.values()) o.warn.hide();
+        b.omens.clear();
         b.warn?.hide();
         b.warn = null;
         for (const c of b.cuts) c.visible = false;
@@ -385,14 +605,37 @@ export function createFoes({ scene, sun, ground, admit, calm = false }) {
       props.clear();
     },
     hide() {
-      root.visible = false;
+      root.visible = grove.root.visible = false;
+      kiln.hide();
+      rail.hide();
+      mirror.hide();
+      quarry.hide();
+      keep.hide();
+      arena.hide();
+      surf.clear();
+      swells.reset();
+      tremor.reset();
+      alloy.reset();
+      cinders.reset();
       shards.clear();
     },
     show() {
       root.visible = true;
     },
-    patches: (view) => [...bodies.values()].filter((b) => b.group.visible).map((b) => b.body.patch(view)),
+    patches: (view) => [...[...bodies.values()].filter((b) => b.group.visible).map((b) => b.body.patch(view)), ...arena.patches(view)],
     dispose() {
+      grove.dispose();
+      kiln.dispose();
+      rail.dispose();
+      mirror.dispose();
+      quarry.dispose();
+      keep.dispose();
+      arena.dispose();
+      swells.dispose();
+      tremor.dispose();
+      surf.dispose();
+      alloy.dispose();
+      embers.dispose();
       for (const b of bodies.values()) b.body.dispose();
       for (const w of warns) w.dispose();
       root.removeFromParent();

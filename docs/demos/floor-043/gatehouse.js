@@ -105,6 +105,8 @@ function leaf(parent, s) {
   }
   gateRelief(b, s, forge);
   b.finish(g);
+  // 門會轉動，實例不能併進固定的名單。
+  g.traverse((o) => (o.userData.live = true));
   return g;
 }
 export function gatehouse(root) {

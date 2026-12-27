@@ -17,7 +17,7 @@ import { MOUTH } from './danac-outside.js';
 import { createBeetle, createHawk } from './canyon-beasts.js';
 
 const $ = (id) => document.getElementById(id), V = (x, y, z) => new THREE.Vector3(x, y, z), clamp = THREE.MathUtils.clamp, ease = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
-const AREA = { x0: -345, x1: -84, z0: 12, z1: 178 }, FLAGS = 'sao_f059_world_flags_v2';
+const AREA = { x0: -345, x1: -84, z0: 172, z1: 338 }, FLAGS = 'sao_f059_world_flags_v2';
 const NOTES = [
   { s: 9, side: -4.6, name: '看索倫的木牌', text: '索倫：「進去是逆風。風停才走，風來就躲到岩石東側。甲蟲堵路時，敲岩壁，牠會抬起身子聽；陣風灌進殼底，就把牠掀翻。」' },
   { s: 193, side: 3.4, name: '看索倫的木牌', text: '索倫：「出去反過來。鷹在風停時才敢俯衝。風停就躲在岩簷下，風起再順著風跑。」' }

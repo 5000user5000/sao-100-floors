@@ -1,12 +1,13 @@
 // 城裡的人和任務用的物件，只在步行時出現。模型用共用 NPC，走近才下載，走遠就不畫。
 import { loadModelFromUrl } from '../../shared/models/rig-loader.js';
-import { T, Batch, canvas, group, metal, wood } from './kit.js';
+import { T, Batch, ball, canvas, group, matte, metal, ring, round, wood } from './kit.js';
 import { bronze, brass } from './artisan.js';
 import { forged } from './crew.js';
 import { restore } from './plaza-props.js';
 import { createFigure } from './figure.js';
 import { wheel } from './yard.js';
 import { people, things } from './story.js';
+import { createCarter } from './carter.js';
 
 const { sin, cos, hypot, atan2, PI } = Math;
 const wrap = (a) => a - 2 * PI * Math.floor((a + PI) / (2 * PI));
@@ -152,6 +153,200 @@ function table(root) {
   gifts.add(paper);
   flask(gifts, 0.66, 0.88, -0.24);
 }
+// 染坊的貨台：垂著三塊靛藍布，台面上排著幾瓶桐油。
+function dyeing(root) {
+  const b = new Batch(),
+    oak = 0x9a6a3e;
+  b.b(wood, oak, 0, 0.84, 0, 1.9, 0.07, 0.9);
+  for (const s of [-1, 1]) for (const d of [-1, 1]) b.b(wood, 0x6b431f, s * 0.86, 0.41, d * 0.36, 0.08, 0.82, 0.08);
+  b.b(wood, 0x6b431f, 0, 0.2, 0, 1.7, 0.05, 0.7);
+  for (const s of [-1, 1]) b.b(wood, 0x6b431f, s * 0.86, 1.5, -0.36, 0.06, 1.3, 0.06);
+  b.b(wood, 0x6b431f, 0, 2.13, -0.36, 1.86, 0.06, 0.06);
+  b.finish(root, false);
+  const bolt = (color, x, w, drop) => {
+      // 布搭在橫桿上，下襬有一點波。
+      const g = new T.PlaneGeometry(w, drop, 10, 8),
+        p = g.attributes.position;
+      for (let i = 0; i < p.count; i++) p.setZ(i, 0.035 * sin(p.getX(i) * 17) * (0.5 - p.getY(i) / drop));
+      g.computeVertexNormals();
+      const m = new T.Mesh(g, new T.MeshStandardMaterial({ color, roughness: 0.94, side: T.DoubleSide }));
+      m.position.set(x, 2.13 - drop / 2, -0.33);
+      root.add(m);
+    },
+    glass = new T.MeshStandardMaterial({ color: 0x9c4a22, roughness: 0.2, metalness: 0.1 }),
+    cork = new T.MeshStandardMaterial({ color: 0xb58a5a, roughness: 0.9 }),
+    silk = new T.MeshStandardMaterial({ color: 0xb01c2c, roughness: 0.6 }),
+    body = new T.LatheGeometry([[0, 0], [0.05, 0], [0.056, 0.02], [0.054, 0.12], [0.022, 0.16], [0.02, 0.2]].map((q) => new T.Vector2(...q)), 14);
+  bolt(0x22386f, -0.56, 0.52, 1.02);
+  bolt(0x2f5596, 0, 0.5, 0.9);
+  bolt(0x17284f, 0.56, 0.52, 1.1);
+  for (let i = 0; i < 5; i++) {
+    const at = group(root, i, -0.5 + i * 0.2, 0.876, 0.18 + 0.05 * (i % 2));
+    at.add(new T.Mesh(body, glass));
+    const top = new T.Mesh(new T.CylinderGeometry(0.018, 0.018, 0.03, 8), cork);
+    top.position.y = 0.212;
+    // 瓶頸纏一圈紅絲。
+    const tie = new T.Mesh(new T.TorusGeometry(0.024, 0.006, 5, 14).rotateX(PI / 2), silk);
+    tie.position.y = 0.176;
+    at.add(top, tie);
+  }
+  for (let i = 0; i < 3; i++) {
+    const roll = new T.Mesh(new T.CylinderGeometry(0.07, 0.07, 0.62, 14).rotateX(PI / 2), new T.MeshStandardMaterial({ color: [0x22386f, 0x41669f, 0x8d2a3a][i], roughness: 0.95 }));
+    roll.position.set(0.56 + (i % 2) * 0.15 + (i === 2 ? -0.07 : 0), 0.95 + (i === 2 ? 0.12 : 0), 0);
+    root.add(roll);
+  }
+}
+// 漁具鋪的攤台：後面一架釣竿和一排冷銀小鈴，台上是線軸、浮標和一盤麻繩。
+function tackling(root) {
+  const b = new Batch(),
+    oak = 0x8d6a48,
+    dark = 0x54402c,
+    silver = new T.MeshStandardMaterial({ color: 0xd6e4ea, roughness: 0.2, metalness: 0.85 });
+  for (let k = 0; k < 6; k++) b.b(wood, k % 2 ? oak : 0x97734f, 0, 0.84, -0.375 + k * 0.15, 1.9, 0.06, 0.142);
+  for (const s of [-1, 1]) {
+    for (const d of [-1, 1]) b.b(wood, dark, s * 0.86, 0.4, d * 0.36, 0.08, 0.8, 0.08);
+    b.b(wood, dark, s * 0.86, 1.52, -0.36, 0.06, 1.32, 0.06);
+  }
+  b.b(wood, dark, 0, 0.22, 0, 1.7, 0.05, 0.7);
+  b.b(wood, dark, 0, 2.15, -0.36, 1.86, 0.06, 0.06);
+  b.b(wood, dark, 0, 1.5, -0.36, 1.7, 0.045, 0.045);
+  // 斜靠在架上的六根竿子，尾端包著軟木。
+  for (let k = 0; k < 6; k++) {
+    const x = -0.72 + k * 0.13;
+    b.beam(wood, [0xb58a4e, 0x7d4f2c, 0xc49a58][k % 3], [x, 0.24, 0.02], [x + 0.1, 2.72 + (k % 3) * 0.12, -0.44], 0.014);
+    b.beam(matte, 0xc9a06a, [x + 0.004, 0.3, 0.01], [x + 0.018, 0.68, -0.06], 0.034);
+  }
+  // 線軸、紅白浮標和一盤麻繩。
+  for (let k = 0; k < 4; k++) {
+    const x = -0.68 + k * 0.17;
+    b.add(round, wood, 0xb08250, x, 0.885, 0.26, 0.055, 0.015, 0.055);
+    b.add(round, matte, [0xe6e0cf, 0x3f7f9a, 0xb5402f, 0x2f4a5c][k], x, 0.925, 0.26, 0.042, 0.07, 0.042);
+    b.add(round, wood, 0xb08250, x, 0.965, 0.26, 0.055, 0.015, 0.055);
+  }
+  for (let k = 0; k < 5; k++) {
+    const x = 0.02 + k * 0.1;
+    b.add(ball, matte, k % 2 ? 0xc23b2c : 0xf0eadc, x, 0.9, 0.3 - (k % 2) * 0.08, 0.034, 0.04, 0.034);
+    b.add(round, matte, 0x5c3a22, x, 0.95, 0.3 - (k % 2) * 0.08, 0.006, 0.07, 0.006);
+  }
+  for (let k = 0; k < 4; k++) b.add(ring, matte, 0xb99a63, 0.7, 0.885 + k * 0.032, 0.14, 0.15, 0.15, 0.32, 0, PI / 2);
+  // 掛在架上的網，搭著兩片軟木。
+  for (let k = 0; k < 7; k++) b.beam(matte, 0x7f8f86, [0.34 + k * 0.075, 1.48, -0.33], [0.42 + k * 0.06, 0.98, -0.3], 0.008);
+  for (let k = 0; k < 5; k++) b.beam(matte, 0x7f8f86, [0.35 + k * 0.012, 1.4 - k * 0.095, -0.325], [0.8 - k * 0.006, 1.4 - k * 0.095, -0.325], 0.008);
+  b.finish(root, false);
+  const bell = new T.LatheGeometry([[0.001, 0.075], [0.016, 0.073], [0.024, 0.05], [0.029, 0.02], [0.042, 0], [0.039, 0], [0.026, 0.018], [0.02, 0.05]].map((q) => new T.Vector2(...q)), 20);
+  for (let k = 0; k < 7; k++) {
+    const g = group(root, k, -0.2 + k * 0.15, 1.86 - 0.05 * (k % 2), -0.32),
+      cord = new T.Mesh(new T.CylinderGeometry(0.003, 0.003, 0.24 + 0.05 * (k % 2), 5), new T.MeshStandardMaterial({ color: 0x39708f, roughness: 0.9 })),
+      tongue = new T.Mesh(new T.SphereGeometry(0.009, 10, 8), silver);
+    cord.position.y = 0.2;
+    tongue.position.y = -0.004;
+    g.add(new T.Mesh(bell, silver), cord, tongue);
+  }
+}
+// 噴泉邊的五管銅鐘。架子靠左那根柱子上掛著音叉。
+function chiming(root) {
+  const b = new Batch(),
+    oak = 0x6b4c30,
+    copper = new T.MeshStandardMaterial({ color: 0xc98a4e, roughness: 0.24, metalness: 0.9 });
+  for (const s of [-1, 1]) {
+    b.b(wood, oak, s * 0.72, 0.86, 0, 0.075, 1.72, 0.075);
+    b.b(wood, oak, s * 0.72, 0.04, 0, 0.1, 0.08, 0.52);
+    for (const d of [-1, 1]) b.beam(wood, oak, [s * 0.72, 0.07, d * 0.24], [s * 0.72, 0.5, 0], 0.04);
+  }
+  b.b(wood, 0x7f5c3c, 0, 1.75, 0, 1.68, 0.09, 0.12);
+  b.b(wood, oak, 0, 0.42, 0, 1.4, 0.05, 0.05);
+  for (let k = 0; k < 5; k++) {
+    const x = -0.5 + k * 0.25,
+      long = 1 - k * 0.13;
+    b.add(round, copper, 0xffffff, x, 1.62 - long / 2, 0, 0.03, long, 0.03);
+    b.add(ring, metal, 0x8a6a3a, x, 1.6, 0, 0.034, 0.034, 0.5, 0, PI / 2);
+    b.beam(matte, 0xd9cba6, [x, 1.62, 0], [x, 1.72, 0], 0.006);
+  }
+  // 木牌和兩根包了布頭的小槌。
+  b.b(wood, 0xb08a58, 0.93, 1.12, 0.02, 0.32, 0.24, 0.02, 0, 0, -0.03);
+  for (const [i, x] of [-0.2, -0.08].entries()) {
+    b.beam(wood, 0x9c7446, [x, 0.462, -0.02], [x + 0.03, 0.462, 0.34], 0.012);
+    b.add(ball, matte, i ? 0xb5402f : 0x2f4a5c, x + 0.03, 0.47, 0.36, 0.03, 0.03, 0.03);
+  }
+  // 音叉：兩根齒一根柄。拿走以後就空著。
+  const fork = group(root, -0.8, 1.2, 0.05);
+  fork.name = 'gifts';
+  const steel = new T.MeshStandardMaterial({ color: 0xdfe6ea, roughness: 0.16, metalness: 0.95 });
+  for (const [x, y, h] of [[-0.02, 0.07, 0.16], [0.02, 0.07, 0.16], [0, -0.09, 0.12]]) {
+    const m = new T.Mesh(new T.CylinderGeometry(0.0055, 0.0055, h, 10), steel);
+    m.position.set(x, y, 0);
+    fork.add(m);
+  }
+  const bend = new T.Mesh(new T.TorusGeometry(0.02, 0.0055, 8, 16, PI), steel);
+  bend.position.y = -0.01;
+  bend.rotation.z = PI;
+  fork.add(bend);
+  b.finish(root, false);
+}
+// 銀器店的攤台：深藍絨布上擺護手扣和銀盤，旁邊一排封蠟的小瓷罐。
+function silverware(root) {
+  const b = new Batch(),
+    oak = 0x5e3f28,
+    silver = new T.MeshStandardMaterial({ color: 0xdfe3e6, roughness: 0.16, metalness: 0.92 }),
+    china = new T.MeshStandardMaterial({ color: 0xf4f1ea, roughness: 0.18, metalness: 0 }),
+    velvet = new T.MeshStandardMaterial({ color: 0x24365e, roughness: 1 });
+  b.b(wood, oak, 0, 0.42, 0, 1.8, 0.8, 0.7);
+  for (let k = 0; k < 4; k++) b.b(wood, 0x744f33, -0.66 + k * 0.44, 0.42, 0.355, 0.36, 0.62, 0.02);
+  b.b(velvet, 0xffffff, 0, 0.84, 0, 1.92, 0.04, 0.82);
+  b.b(velvet, 0xffffff, 0, 0.76, 0.415, 1.92, 0.16, 0.012);
+  b.b(metal, 0xb89a5a, 0, 0.69, 0.42, 1.92, 0.014, 0.014);
+  // 後排的階梯架，立著三只銀盤。
+  b.b(wood, oak, -0.3, 0.95, -0.27, 1.1, 0.18, 0.2);
+  for (let k = 0; k < 3; k++) {
+    const x = -0.66 + k * 0.36;
+    b.add(round, silver, 0xffffff, x, 1.17, -0.28, 0.14 - 0.012 * k, 0.012, 0.14 - 0.012 * k, 0, PI / 2 - 0.22);
+    b.add(ring, silver, 0xffffff, x, 1.17, -0.268, 0.115 - 0.01 * k, 0.115 - 0.01 * k, 0.1, 0, -0.22);
+  }
+  // 前排的護手扣，兩兩成對。
+  for (let k = 0; k < 6; k++) {
+    const x = -0.78 + k * 0.15,
+      z = 0.1 + 0.13 * (k % 2);
+    b.add(ring, silver, 0xffffff, x, 0.872, z, 0.044, 0.03, 0.16, 0.3 * k, PI / 2);
+    b.b(silver, 0xffffff, x, 0.872, z, 0.012, 0.01, 0.06, 0.3 * k);
+  }
+  // 白瓷補釉膏：矮胖小罐，紅蠟封口，繫一圈細繩。
+  for (let k = 0; k < 7; k++) {
+    const x = 0.3 + (k % 4) * 0.155 + (k > 3 ? 0.075 : 0),
+      z = k > 3 ? 0.2 : 0.02;
+    b.add(ball, china, 0xffffff, x, 0.918, z, 0.056, 0.056, 0.056);
+    b.add(round, china, 0xffffff, x, 0.972, z, 0.034, 0.024, 0.034);
+    b.add(round, matte, 0xa8372c, x, 0.988, z, 0.038, 0.016, 0.038);
+    b.add(round, matte, 0xc9a96a, x, 0.96, z, 0.037, 0.006, 0.037);
+  }
+  b.finish(root, false);
+}
+// 洛安的鐵輪貨車：空車斗、一對鐵箍大輪、纏著紅油布的推柄。前面是局部的 +z。
+function handcart(root) {
+  const b = new Batch(),
+    oak = 0x94673a,
+    dark = 0x5f4022,
+    steel = 0x565a60;
+  for (let k = 0; k < 7; k++) b.b(wood, k % 2 ? oak : 0x8a5f34, -0.45 + k * 0.15, 0.7, 0, 0.14, 0.045, 1.5);
+  for (const s of [-1, 1]) {
+    b.b(wood, dark, s * 0.53, 0.86, 0, 0.05, 0.28, 1.5);
+    b.beam(wood, dark, [s * 0.4, 0.66, -0.7], [s * 0.34, 1.02, -1.55], 0.065);
+    b.b(metal, steel, s * 0.565, 0.72, 0, 0.02, 0.05, 1.52);
+    for (const d of [-0.6, 0.6]) b.b(metal, steel, s * 0.565, 0.86, d, 0.02, 0.3, 0.05);
+    wheel(b, s * 0.68, 0.46, 0.05, 0.46, PI / 2, 10);
+    b.b(wood, dark, s * 0.42, 0.33, -0.62, 0.06, 0.66, 0.06);
+  }
+  b.b(wood, dark, 0, 0.86, 0.74, 1.06, 0.28, 0.05);
+  b.b(metal, steel, 0, 0.46, 0.05, 1.4, 0.06, 0.06);
+  b.b(wood, dark, 0, 1.02, -1.55, 0.86, 0.06, 0.06);
+  // 紅油布和貨運清單。
+  for (const x of [-0.2, 0.2]) b.b(matte, 0xb3261e, x, 1.02, -1.55, 0.2, 0.078, 0.078);
+  for (let k = 0; k < 4; k++) b.b(matte, k % 2 ? 0xe8dcc0 : 0xd9caa6, 0.42, 0.9 - k * 0.004, -1.51 - k * 0.006, 0.13, 0.19, 0.006, 0, 0.06);
+  // 車斗裡只有一捲麻繩和兩塊墊木。
+  for (let k = 0; k < 3; k++) b.add(ring, matte, 0xb99a63, -0.24, 0.74 + k * 0.035, 0.42, 0.17, 0.17, 0.3, 0, PI / 2);
+  b.b(wood, 0x7a5430, 0.2, 0.755, 0.35, 0.36, 0.08, 0.1, 0.3);
+  b.b(wood, 0x7a5430, 0.16, 0.755, 0.05, 0.34, 0.08, 0.1, -0.2);
+  b.finish(root, false);
+}
 async function lookout(root) {
   const { whole, parts, instanced } = await restore('telescope', await forged('telescope'));
   const one = (geo, mat) => {
@@ -173,12 +368,15 @@ export function createFolk({ scene, sun, ground, admit }) {
   crowd.name = 'floor43_folk';
   const cast = [...people, ...things].map((spec) => ({
     spec,
-    at: { x: spec.x, y: ground.heightAt(spec) ?? 0, z: spec.z },
+    at: { x: spec.x, y: spec.y ?? ground.heightAt(spec) ?? 0, z: spec.z },
     yaw: spec.yaw,
     state: 'away',
     away: Infinity,
     // 說話的對象。
     heed: null,
+    // 要換去的地方，以及坐在車上時由誰決定位置。
+    move: null,
+    ride: null,
     age: spec.x % 7,
   }));
   const find = (id) => cast.find((c) => c.spec.id === id);
@@ -195,6 +393,7 @@ export function createFolk({ scene, sun, ground, admit }) {
         if (!made) throw Error('model unavailable');
         root.add(made.group);
         if (spec.shield && made.backSocket) shield(made.backSocket);
+        if (spec.id === 'rowan') c.gear = createCarter(made);
         c.pose = made.updatePose;
         c.bones = made.bones;
         if (!c.pose && made.animations.length) {
@@ -204,6 +403,11 @@ export function createFolk({ scene, sun, ground, admit }) {
           c.talk = clip('Talk') && c.mixer.clipAction(clip('Talk'));
         }
       } else if (spec.id === 'telescope') await lookout(root);
+      else if (spec.id === 'dyer') dyeing(root);
+      else if (spec.id === 'tackle') tackling(root);
+      else if (spec.id === 'silver') silverware(root);
+      else if (spec.id === 'wagon') handcart(root);
+      else if (spec.id === 'chimes') chiming(root);
       else table(root);
       c.body = createFigure(root, spec.model ? { wide: 0.7, tall: 1.9 } : { wide: 1.6, tall: 1.6 });
       c.body.dress();
@@ -238,6 +442,21 @@ export function createFolk({ scene, sun, ground, admit }) {
       veil = id;
     },
     state: (id) => find(id).state,
+    // 換一個地方站。正被看著的時候不動，等對方走開或轉過身去。
+    station(id, spot, now = false) {
+      const c = find(id);
+      c.move = c.spec.x === spot.x && c.spec.z === spot.z ? null : spot;
+      c.rush = now;
+    },
+    // 坐上車。at() 傳回位置、朝向和身體壓低多少，傳 null 就下車。
+    seat(id, at) {
+      find(id).ride = at;
+    },
+    // 音叉拿走了沒有。
+    unhook(gone) {
+      const fork = find('chimes').body?.root.getObjectByName('gifts');
+      if (fork) fork.visible = !gone;
+    },
     // 工圖和油壺收下以後桌上就不再有。
     take(gone) {
       const gifts = find('desk').body?.root.getObjectByName('gifts');
@@ -254,10 +473,26 @@ export function createFolk({ scene, sun, ground, admit }) {
     advance(dt, eye, lively, camera) {
       let changed = false;
       for (const c of cast) {
-        c.away = hypot(c.at.x - eye.x, c.at.z - eye.z);
+        const ride = c.ride?.(),
+          spot = ride ?? c.at;
+        c.away = hypot(spot.x - eye.x, spot.z - eye.z, spot.y > 20 || eye.y > 60 ? spot.y - eye.y : 0);
+        if (c.move && !c.heed && !c.ride) {
+          const seen = (p) => (p.x - eye.x) * -sin(camera.rotation.y) + (p.z - eye.z) * -cos(camera.rotation.y) > -1;
+          if (c.rush || c.state !== 'here' || c.away > SEEN || (c.away > 5 && !seen(c.at) && !seen(c.move))) {
+            Object.assign(c.spec, { x: c.move.x, y: c.move.y, z: c.move.z, yaw: c.move.yaw });
+            Object.assign(c.at, { x: c.move.x, y: c.move.y ?? ground.heightAt(c.move) ?? 0, z: c.move.z });
+            c.yaw = c.move.yaw;
+            c.move = null;
+            ground.shift(c.spec.id, c.spec);
+            c.away = hypot(c.at.x - eye.x, c.at.z - eye.z, c.at.y > 20 || eye.y > 60 ? c.at.y - eye.y : 0);
+            changed = true;
+          }
+        }
         if (c.state === 'away' && c.away < NEAR) summon(c);
         if (c.state === 'missing' && c.away > NEAR + 40) c.state = 'away';
         if (c.state !== 'here') continue;
+        // 車會一下子換到遠處，先放到新的位置，再看有沒有在畫面裡。
+        if (ride) c.body.plant(ride, ride.yaw, sun);
         const { root } = c.body,
           show = c.away < SEEN && veil !== c.spec.id && !!c.body.patch(camera);
         if (root.visible !== show) {
@@ -283,8 +518,10 @@ export function createFolk({ scene, sun, ground, admit }) {
               c.bones.head.rotation.x += 0.05 * sin(c.age * 3.7);
             }
           }
+          c.gear?.(c.age, ride, !!c.heed);
         }
-        c.body.plant(c.at, c.yaw, sun);
+        if (ride) changed = true;
+        else c.body.plant(c.at, c.yaw, sun);
       }
       return changed;
     },

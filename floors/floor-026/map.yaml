@@ -1,0 +1,245 @@
+# 第 26 層空間拓撲與座標規格（Floor 26 Spatial Map Spec v0.2）
+# 座標系：原點 = 大樹樹幹中心，x 向東、y 向北、z 向上（單位：公尺）
+# 地點座標與 README.md 第 1 節、environment.yaml 的 zones 相同，只把 km 換成 m；兩邊不一致時以 README.md 為準
+# 標 [暫定] 的高度、半徑與路線是本層的規劃值，待 3D 場景校準
+floor: 26
+map_version: "0.2"
+name_zh: "第 26 層：大樹之丘與領頭羊鎮"
+name_en: "Floor 26: The Great Tree and Bellwether"
+strata_act: 3
+ai_assisted: true
+ai_role: "地點與距離依 README.md；路線、高度、村內地標與空洞帶範圍由 AI 補上，層主已讀完英文版說明，中文註解待雙語核對"
+human_curator: "@justatipfromthedeadsequoiatree"
+human_reviewed: false
+
+coordinate_system:
+  origin: "大樹樹幹中心"
+  axes: "x 向東、y 向北、z 向上（公尺）"
+  z_zero: "領頭羊鎮轉移門廣場的地面"
+  gltf_axes: "X = 東、Y = 上、-Z = 北"
+
+dimensions:
+  diameter_m: 7500.0                    # README.md：7.5 km
+  radius_m: 3750.0
+  ceiling_z_m: 360.0                    # 對齊 environment.yaml sky_dome_ceiling_height_m
+  hilltop_z_m: 110.0                    # README.md：山頂比領頭羊鎮高 110 m
+  steel_deck_depth_m: [5.0, 9.0]        # 空洞帶草皮底下到鉚接鋼板的深度，等於坑深
+
+zones:
+  - id: "f026-stairs-from-f025"
+    name_zh: "樓梯口"
+    name_en: "The Stairhead"
+    type: "entrance"
+    safe_zone: false
+    center: { x: 0.0, y: 2200.0 }
+    radius_m: 20.0                      # [暫定]
+    floor_z: 28.0                       # [暫定]
+    landmarks:
+      - { id: "f025-pillar-top", name_zh: "鉚接鋼柱頂端", pos: { x: 6.0, y: 2204.0 }, note: "玩家在本層看見的第一塊鋼鐵" }
+
+  - id: "f026-great-tree"
+    name_zh: "大樹"
+    name_en: "The Great Tree"
+    type: "landmark"
+    safe_zone: true                     # 不刷怪、不塌陷、不出現任務提示
+    center: { x: 0.0, y: 0.0 }
+    radius_m: 60.0                      # 樹冠半徑
+    floor_z: 110.0
+    top_z: 196.0                        # 樹高 86 m
+    landmarks:
+      - { id: "trunk", name_zh: "樹幹", pos: { x: 0.0, y: 0.0 }, radius_m: 7.0 }
+      - { id: "stripped-bark", name_zh: "被啃光的樹皮", pos: { x: 7.0, y: 0.0 }, note: "樹幹東側；寫入 flag_f026_stripped_bark_seen" }
+      - { id: "goat-branches", name_zh: "山羊站的低枝", pos: { x: 28.0, y: 8.0 } }
+      - { id: "nesting-branches", name_zh: "鳥築巢的枝", pos: { x: -30.0, y: 5.0 }, note: "只有西側還活著的枝上有巢" }
+      - { id: "meeting-spot", name_zh: "三座村開會的草地", pos: { x: 0.0, y: -30.0 } }
+
+  - id: "f026-bellwether"
+    name_zh: "領頭羊鎮"
+    name_en: "Bellwether"
+    type: "main_town"
+    safe_zone: true
+    center: { x: 0.0, y: -1000.0 }
+    radius_m: 130.0                     # [暫定]
+    floor_z: 0.0
+    landmarks:
+      - { id: "gate-plaza", name_zh: "轉移門廣場", pos: { x: 0.0, y: -1000.0 }, facing: "北，正對大樹" }
+      - { id: "inn", name_zh: "旅店", pos: { x: -28.0, y: -992.0 }, note: "芮恩坐在門口" }
+      - { id: "wall-crack-first", name_zh: "石牆第一道裂縫", pos: { x: 105.0, y: -915.0 }, note: "離最近的屋子 40 m [暫定]，隨主線一次比一次靠近" }
+
+  - id: "f026-longfold"
+    name_zh: "牧鈴村"
+    name_en: "Longfold"
+    type: "village"
+    safe_zone: true
+    center: { x: -1900.0, y: -400.0 }
+    radius_m: 90.0                      # [暫定]
+    floor_z: 12.0                       # [暫定]
+    landmarks:
+      - { id: "longfold-gate", name_zh: "村口", pos: { x: -1812.0, y: -382.0 } }
+      - { id: "halden-house", name_zh: "霍登家", pos: { x: -1925.0, y: -430.0 }, note: "夜裡霍登睡著後，刺果在門邊" }
+      - { id: "sheepfold", name_zh: "羊圈", pos: { x: -1960.0, y: -360.0 } }
+
+  - id: "f026-eastfallow"
+    name_zh: "東麥村"
+    name_en: "Eastfallow"
+    type: "village"
+    safe_zone: true
+    center: { x: 1800.0, y: -500.0 }
+    radius_m: 90.0                      # [暫定]
+    floor_z: 15.0                       # [暫定]
+    landmarks:
+      - { id: "eastfallow-west-gate", name_zh: "村子西口", pos: { x: 1712.0, y: -482.0 }, note: "日落時艾妲站在這裡" }
+      - { id: "edda-house", name_zh: "艾妲家", pos: { x: 1770.0, y: -530.0 } }
+      - { id: "barn", name_zh: "穀倉", pos: { x: 1690.0, y: -545.0 }, note: "樹下會議前的夜裡沉了一半" }
+
+  - id: "f026-beamwright"
+    name_zh: "梁木村"
+    name_en: "Beamwright"
+    type: "village"
+    safe_zone: true
+    center: { x: 500.0, y: -2000.0 }
+    radius_m: 80.0                      # [暫定]
+    floor_z: -6.0                       # [暫定]
+    landmarks:
+      - { id: "hole-board", name_zh: "寫著坑數的木板", pos: { x: 470.0, y: -1922.0 }, note: "每天清晨更新" }
+      - { id: "bram-cart", name_zh: "布蘭姆的板車", pos: { x: 462.0, y: -1930.0 } }
+      - { id: "new-hall", name_zh: "快蓋好的會館", pos: { x: 530.0, y: -2030.0 }, note: "各讓一步時拆來做圍欄" }
+
+  - id: "f026-north-ridge"
+    name_zh: "北緣石脊"
+    name_en: "Northern Ridge"
+    type: "wild_area"
+    safe_zone: false
+    center: { x: -600.0, y: 3400.0 }
+    radius_m: 150.0                     # [暫定]
+    floor_z: 40.0                       # [暫定]
+    note: "光禿的石頭，大樹的根伸不到。羊群遷走時搬到這裡，離牧鈴村約 4 km"
+
+  - id: "f026-hollow-tower"
+    name_zh: "空響塔"
+    name_en: "The Hollow Tower"
+    type: "labyrinth"
+    safe_zone: false
+    center: { x: 800.0, y: -2800.0 }
+    radius_m: 32.0                      # [暫定] 容得下直徑 54 m 的塔頂草場
+    floor_z: -12.0                      # [暫定]
+    landmarks:
+      - { id: "tower-door", name_zh: "塔門", pos: { x: 800.0, y: -2768.0 }, note: "芮恩在這裡說「跟我來」" }
+      - { id: "rooftop-meadow", name_zh: "塔頂草場（Boss 房）", pos: { x: 800.0, y: -2800.0 }, floor_z: 335.0, radius_m: 27.0, headroom_m: 20.0, note: "見 boss.md；z 為 [暫定]" }
+
+fields:                                 # 東麥村外的田；都在空洞帶內
+  - { id: "field-grandparents", name_zh: "艾妲祖父母開的田", center: { x: 1560.0, y: -470.0 }, size_m: { x: 110.0, y: 80.0 }, note: "支線《會下沉的田》；中央有石屋與種子櫃" }
+  - { id: "field-patch-1", name_zh: "圓形暗影一", center: { x: 1480.0, y: -560.0 }, radius_m: 12.0, note: "從山頂看像池塘；填過又沉下去的坑" }
+  - { id: "field-patch-2", name_zh: "圓形暗影二", center: { x: 1600.0, y: -390.0 }, radius_m: 9.0 }
+  - { id: "field-patch-3", name_zh: "圓形暗影三", center: { x: 1430.0, y: -430.0 }, radius_m: 14.0 }
+
+hollow_zones:                           # 草皮底下可能是空的範圍；安全圈與羊走的路除外
+  - { id: "hollow-east-slope", name_zh: "東坡", center: { x: 400.0, y: 60.0 }, radius_m: 320.0, density: "highest" }
+  - { id: "hollow-eastfallow", name_zh: "東麥村外的麥田", center: { x: 1520.0, y: -480.0 }, radius_m: 190.0, density: "high" }
+  - { id: "hollow-south-basin", name_zh: "大樹與梁木村之間的窪地", center: { x: 420.0, y: -1380.0 }, radius_m: 250.0, density: "medium" }
+  - { id: "hollow-west-pasture", name_zh: "牧鈴村草場", center: { x: -1500.0, y: -250.0 }, radius_m: 150.0, density: "lowest", note: "西側最少，偶爾才有" }
+
+hollow_changes:                         # 樹下會議以後，空洞帶怎麼變；細節見 README.md 第 3 節
+  flag_f026_goats_moved: "塌陷一天比一天少，每一片空洞帶都慢慢縮小"
+  flag_f026_goats_kept: "東麥村的空洞帶往東擴大；另外在鎮的東北側長出一片新的"
+  flag_f026_hill_shared: "東坡維持最危險，很久以後才慢慢減少；山羊示警的範圍只剩一半"
+
+fence:                                  # 各讓一步時才出現
+  requires_flag: "flag_f026_hill_shared"
+  name_zh: "露根圍欄"
+  center: { x: 0.0, y: 0.0 }
+  radius_m: 140.0
+  bearing_deg: [30.0, 150.0]            # 從正北順時針量，圍住東側的露根
+  note: "會館的木料做的；玩家每天要去修"
+
+flock_trail:                            # 羊走的路：永遠是實地，不會塌
+  safe_half_width_m: 3.0
+  loop: true
+  waypoints:
+    - { x: -1812.0, y: -382.0, name_zh: "牧鈴村村口" }
+    - { x: -1000.0, y: 250.0 }
+    - { x: -400.0, y: 650.0 }
+    - { x: 0.0, y: 420.0, name_zh: "北坡步道交會處" }
+    - { x: 250.0, y: 330.0, name_zh: "山頂外圍" }
+    - { x: 450.0, y: 50.0, name_zh: "東坡" }
+    - { x: 380.0, y: -250.0 }
+    - { x: 0.0, y: -560.0, name_zh: "南坡步道交會處" }
+    - { x: -160.0, y: -880.0, name_zh: "鎮外石牆" }
+    - { x: -900.0, y: -650.0 }
+
+lantern_route:                          # 芮恩夜裡走的路，每晚一樣；方向和羊相反
+  start: { x: -28.0, y: -992.0, name_zh: "旅店" }
+  follows: "flock_trail，從南坡步道交會處開始，依序經過東坡、山頂外圍、北坡步道交會處"
+  end_near_dawn: { x: -1812.0, y: -382.0, name_zh: "牧鈴村村口外" }
+  returns_by: "road-longfold"
+  pace_m_s: 2.7                         # [暫定] 斥候的快步；遠看走得很慢
+
+roads:
+  - id: "trail-north-slope"
+    name_zh: "北坡步道"
+    from: "f026-stairs-from-f025"
+    to: "f026-great-tree"
+    walk_min: 18
+    waypoints: [{ x: 0.0, y: 2200.0 }, { x: 30.0, y: 1600.0 }, { x: -20.0, y: 1000.0 }, { x: 0.0, y: 420.0 }, { x: 0.0, y: 60.0 }]
+    note: "一路看得見大樹，看不見樹後面有什麼"
+  - id: "trail-south-slope"
+    name_zh: "南坡步道"
+    from: "f026-bellwether"
+    to: "f026-great-tree"
+    walk_min: 8
+    waypoints: [{ x: 0.0, y: -1000.0 }, { x: 20.0, y: -780.0 }, { x: 0.0, y: -560.0 }, { x: 0.0, y: -60.0 }]
+  - id: "road-longfold"
+    name_zh: "往牧鈴村的路"
+    from: "f026-bellwether"
+    to: "f026-longfold"
+    waypoints: [{ x: -130.0, y: -1000.0 }, { x: -800.0, y: -760.0 }, { x: -1500.0, y: -480.0 }, { x: -1812.0, y: -382.0 }]
+  - id: "road-eastfallow"
+    name_zh: "往東麥村的路"
+    from: "f026-bellwether"
+    to: "f026-eastfallow"
+    waypoints: [{ x: 130.0, y: -990.0 }, { x: 800.0, y: -760.0 }, { x: 1300.0, y: -720.0 }, { x: 1712.0, y: -482.0 }]
+  - id: "road-beamwright"
+    name_zh: "往梁木村的路"
+    from: "f026-bellwether"
+    to: "f026-beamwright"
+    waypoints: [{ x: 0.0, y: -1130.0 }, { x: 120.0, y: -1500.0 }, { x: 470.0, y: -1922.0 }]
+  - id: "road-tower"
+    name_zh: "往空響塔的路"
+    from: "f026-beamwright"
+    to: "f026-hollow-tower"
+    waypoints: [{ x: 500.0, y: -2080.0 }, { x: 640.0, y: -2400.0 }, { x: 800.0, y: -2768.0 }]
+
+npc_anchors:                            # 依本層兩小時循環（清晨／午後／日落／夜晚），見各人物卡
+  char-f026-halden:
+    morning: { x: -1812.0, y: -382.0, note: "帶羊出門，沿羊走的路上北坡" }
+    afternoon: { x: 50.0, y: -55.0, note: "樹冠外的東南側，看著東坡；刺果趴在旁邊，不往東坡走" }
+    evening: { x: -160.0, y: -880.0, note: "繞過鎮外石牆回村" }
+    night: { x: -1925.0, y: -430.0, note: "睡覺；刺果可以出門" }
+  char-f026-wren:
+    morning: { x: -28.0, y: -992.0, note: "旅店門口" }
+    afternoon: { x: -28.0, y: -992.0, note: "旅店門口；偶爾一個人坐在大樹底下" }
+    evening: { x: -28.0, y: -992.0, note: "把提燈掛在門邊" }
+    night: { route: "lantern_route" }
+  char-f026-edda:
+    morning: { x: 1560.0, y: -470.0, note: "量田" }
+    afternoon: { x: 1560.0, y: -470.0, note: "下田" }
+    evening: { x: 1712.0, y: -482.0, note: "村子西口" }
+    night: { x: 1770.0, y: -530.0, note: "在家記帳" }
+  bram:
+    morning: { x: 462.0, y: -1930.0, note: "站在板車上報數字，然後帶隊出發" }
+    afternoon: { x: 530.0, y: -2030.0, note: "蓋會館" }
+
+quest_points:
+  - { id: "first-meeting-halden", quest: "quest-f026-walk-where-they-walk", rule: "玩家第一次上山時，在所走的坡上、離樹冠 80–150 m 處" }
+  - { id: "lamb-hole", quest: "quest-f026-walk-where-they-walk", pos: { x: 560.0, y: 160.0 }, radius_m: 8.0, note: "第一次塌陷；羊群在 60 m 內吃草" }
+  - { id: "halden-shown-root", quest: "quest-f026-walk-where-they-walk", rule: "任何一個還沒填的坑邊" }
+  - { id: "seat-first", quest: "quest-f026-walk-where-they-walk", rule: "記住玩家第一次坐下的位置，尾聲用同一個位置；沒坐過就用玩家當時坐的地方" }
+  - { id: "sinking-field", quest: "quest-f026-the-sinking-field", ref: "field-grandparents" }
+  - { id: "holes-of-the-day", quest: "quest-f026-the-holes-every-morning", rule: "每天從空洞帶隨機開坑；支線當天的兩個候選坑，一個在 road-beamwright 旁，一個在 hollow-west-pasture" }
+  - { id: "lantern", quest: "quest-f026-the-lantern-at-night", ref: "lantern_route" }
+
+steel_anchors:                          # 看得見鋼鐵之城的地方（environment.yaml：可見度約 25%）
+  - { id: "pillar-top", where: "f025-pillar-top" }
+  - { id: "pit-deck", where: "每個坑底的鉚接鋼板" }
+  - { id: "rim-railing", radius_m: 3750.0, note: "外緣護欄；日落時亮成一條細線" }
+  - { id: "ceiling-shadow", z_m: 360.0, note: "頭頂上層底盤的陰影" }

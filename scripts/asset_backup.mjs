@@ -256,13 +256,15 @@ const NOTES = `外置資產的自動備份（#684）。素材平常放在 [Huggi
 
 const lines = text => text.split('\n').filter(Boolean).map(line => JSON.parse(line));
 
+const created = new Map(); // 這次執行新建的 Release：標籤 -> 編號
+
 /** 上傳並核對 GitHub 回報的雜湊。內容不符就移除，避免被當成已備份。 */
-export function upload(files, tag, run = gh) {
+export function upload(files, tag, run = gh, ids = created) {
   const releaseId = () => lines(run('api', '--paginate', 'repos/{owner}/{repo}/releases?per_page=100', '--jq', '.[] | {id, tag: .tag_name} | tojson')).find(release => release.tag === tag)?.id;
-  let id = releaseId();
-  if (id === undefined) {
-    run('release', 'create', tag, '--title', `外置資產備份 ${tag.slice(TAG.length)}`, '--notes', NOTES, '--prerelease', '--latest=false');
-    id = releaseId();
+  let id = ids.get(tag) ?? releaseId();
+  if (id === undefined) { // 剛建好的 Release 不一定馬上出現在列表裡，所以直接用建立時回傳的編號
+    id = JSON.parse(run('api', 'repos/{owner}/{repo}/releases', '-f', `tag_name=${tag}`, '-f', `name=外置資產備份 ${tag.slice(TAG.length)}`, '-f', `body=${NOTES}`, '-F', 'prerelease=true', '-f', 'make_latest=false', '--jq', '.id'));
+    ids.set(tag, id);
   }
   for (const file of files) { // zip 在前，索引在後：有索引就代表 zip 已經核對過
     run('release', 'upload', tag, file, '--clobber'); // 只會蓋掉先前上傳到一半的同名檔案

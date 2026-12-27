@@ -1,0 +1,4128 @@
+{
+  "schema_version": 1,
+  "prefix": "floor-090/",
+  "files": {
+    "audio/sfx/ambient/aurora_night_drone_01.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 150940,
+      "sha256": "ec185cb3a594542dbfbbf7a1c5c1c21a5855242ef8178cf0a099229672911c88",
+      "blob": "e04690daf8c4d1a2a130644fe8ff6b2f961a5ed2",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/ambient/aurora_night_drone_02.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 205951,
+      "sha256": "2c7f4a4c05a062294f19716571bd28753c9ef775b304718b5e2ce54491472a54",
+      "blob": "3296f52c4d3ed160d69fe7737177789192af7c81",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/ambient/aurora_night_drone_03.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 153594,
+      "sha256": "ba9b3437e11d3f8bec30724233ea654aed9fadc0708f9ee173eeb8fc78f1a367",
+      "blob": "4658ffb5e226a06bbc3f1d848d805745ec3da59a",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/ambient/mega_cable_hum_01.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 73126,
+      "sha256": "2bdec4c9e4c62e593827b449d0c7035ec43220bdfa5a53a1ddb770ace911933a",
+      "blob": "2696ee38c9ebc2d406b0267ce57f2a1599af56c0",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/ambient/mega_cable_hum_02.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 71046,
+      "sha256": "58bc9b394fa7d2734fb09de6a6a02ae23553a8c16fdd3368b82f2461b2087ec6",
+      "blob": "3bea4eb825616f33a9ed44958a678b5c31f34df0",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/ambient/mega_cable_hum_03.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 109469,
+      "sha256": "1b0c2b071343a9f5e01e222ad8e74b8db1fb2604b9e1525cbfac827136e6704f",
+      "blob": "5ae35b5bf12e11961491f5e10acb307be5d22893",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/ambient/mega_cable_hum_04.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 69547,
+      "sha256": "bf03e30146b0001c02562091a5f0eb7493fba2393ddc8563a3c543172cf39f2c",
+      "blob": "06a960b69083fceead1953a5d2ca785f95a29d2a",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/ambient/mega_gear_grind_01.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 141183,
+      "sha256": "a043b80d561bf3e9504acad02bc38e9d1e8fb10a342a9b0d6720ba85894f15c1",
+      "blob": "0a567331cfb6d7581a8f610f2fde3652a78e3d66",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/ambient/mega_gear_grind_02.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 114654,
+      "sha256": "4533f949af42b72bed0a8f0ba42541cfb167f7edaa9a588c31c97444137718b8",
+      "blob": "f56d51911e991f255f8e25579fc18acdc410fa97",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/ambient/mega_gear_grind_03.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 128351,
+      "sha256": "cbdae706d194d173da4e46a0530bc2f7eaa75670a829d05100ff309498c75ec0",
+      "blob": "e1865ad03ee18131a64f4a69de03e92a48ab92b6",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/ambient/mega_gear_grind_04.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 121141,
+      "sha256": "80a74c4328b4ff40689a404f761c4017ee9cd0b8939e01af3e40c2c4b62751b0",
+      "blob": "a7659e2d7f589451d129d517026b7fae98aee1ba",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/ambient/mega_pendulum_beat_01.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 23990,
+      "sha256": "b867d3f0663d241edd1743761b2afa5791f61f203ed7f8820ba564d01400f47e",
+      "blob": "78857e20fd66b65fa8bc0d3c770b2e253314281c",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/ambient/mega_pendulum_beat_02.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 25041,
+      "sha256": "43b10fbcfd954939c923b78c77773e0ecfcf3af89e143882991cf052713aab7e",
+      "blob": "185ab14dd8843350307ad2e6ffc80c71c7cee1fd",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/ambient/mega_pendulum_beat_03.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 24360,
+      "sha256": "58cf484178445bd4a4464fc3109c24cd29924de4c664614d02784fce099009c5",
+      "blob": "23519b1561d5306a417741f9ddb7e7278c351059",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/ambient/mega_pendulum_beat_04.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 24242,
+      "sha256": "adf598892b21691ca47acb485454e2d513bfa97525b92c955983ebdec61954c1",
+      "blob": "4ccc582a72c8314e783ec41ed4f71d8b4795b08d",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/ambient/mega_pendulum_whoosh_01.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 35635,
+      "sha256": "1c9d946f7d549d4119f93e5a7da95515515d65fb1506c814ee7d0ffcaa61a290",
+      "blob": "0c9ab9adbb203404a2f8730b6cf02bc5de5d5064",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/ambient/mega_pendulum_whoosh_02.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 36133,
+      "sha256": "93235b3225a8849ff8eff9238cb16d8e446bf8779d4eeae07d527b5963ff5aed",
+      "blob": "55efe778f1d39730e1088a10e5b84a6eedb6cefa",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/ambient/mega_pendulum_whoosh_03.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 48930,
+      "sha256": "77718b5905104e403f5a7b7b765e18e9883a4a51d9679da8bad994a8ee9a8f45",
+      "blob": "a0129c0a86f262295beea042e299165eff576d20",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/ambient/mega_pendulum_whoosh_04.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 33825,
+      "sha256": "ad92cdf31e4e7ffc51be38016f62a2faa34cd24c517ece4d88e315f6bf7e9ec8",
+      "blob": "03075f28129f7899172b1df8865b3fd94e2e274f",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/ambient/micro_ice_calve_01.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 30535,
+      "sha256": "d8ef5d8c6cbfbd658af21febae32d870e776487454e28e2ba8ee61545d637bb5",
+      "blob": "d9ba46006d604cddc92b8194068003e92babc0e7",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/ambient/micro_icicle_drip_01.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 19600,
+      "sha256": "3ca28b9b6cde12152914c1e6067c8e2376e48540d098c8d074f0ce05c54d85f4",
+      "blob": "0c8e6524d63c6ed8f9a25645b523d55957349634",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/ambient/micro_icicle_drip_02.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 20676,
+      "sha256": "2efad83ac4522453c0f898c6826bf5ff56dd33f47643c7cbd93c89deee896089",
+      "blob": "174f171f1a51b4c9ac128d0b653f983046c9b158",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/ambient/micro_sign_creak_01.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 20058,
+      "sha256": "0248aefe56a0e6aec9431b65965462d1e2212dd834642ceaf4fe57aad4ebf0b5",
+      "blob": "69e925dd5b7fcd99d858b68980ee06832ca54227",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/ambient/micro_sign_creak_02.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 20330,
+      "sha256": "67840cf42b954be8c6be57cbbe02b3f96e7abc3b9fea1305876c33b6813d00a1",
+      "blob": "01617a83d1e5389b2d447d37791954d235176d86",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/ambient/micro_snow_dog_01.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 17882,
+      "sha256": "32fa0cb7d567ef253fb6c425ea9cfed32cf8047e7542cab4f6350fd51f5b5cc3",
+      "blob": "5536a0993e1e361c3523293411196b8283b51d39",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/ambient/micro_snow_pine_drop_01.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 22167,
+      "sha256": "3c9aca6eb754e5711e44b17adc0904e458a57018b2ad625d40fe7a54edbe7a8b",
+      "blob": "68c3a6fff8e350bceb84ec5b2367d9cded909fe8",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/ambient/micro_snow_pine_drop_02.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 21148,
+      "sha256": "37709a3da91a4eb09a93af0ae5e6d637296faaa70d20a9e2589e9487b58581b7",
+      "blob": "8ff2711f9c0e65829ec04d12d64e549a5fc83bec",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/ambient/wind_chasm_01.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 126108,
+      "sha256": "988f529d30a17028b27b1c013ad0e19a003661a26bb272f79c9a6afb86ba9628",
+      "blob": "771819ac8ba6bac99eb57bd84024be95d4f45fa8",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/ambient/wind_chasm_02.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 113521,
+      "sha256": "3b3572dcde93ab4e74c36fef137be7a1d777fc4c418730234aa686b2e356b8a3",
+      "blob": "412cbcfa706ff9ee5f9684f18f608700f75116a5",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/ambient/wind_chasm_03.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 104986,
+      "sha256": "1792f382db95352b04fdb888fb21d90f8068b58aaecb22f884ead04904b55b84",
+      "blob": "6a4766c05e01c9b6a726c1bfddba2b9fc79a2673",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/ambient/wind_high_gale_01.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 119570,
+      "sha256": "8afc90564878cc831b5935b1cd24933669c7fc297ded44bb6d3205e72f347bdd",
+      "blob": "4072666cc1118c640b7b8c18aa455f42910a7b3a",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/ambient/wind_high_gale_02.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 209638,
+      "sha256": "02c37525f110100365aff933ffbf9be76cbc9a3c3b9f0953dd1ff167dfe3aee9",
+      "blob": "3ebf3f57ed966b564c8a005b472c07b94d3d7262",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/ambient/wind_high_gale_03.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 204654,
+      "sha256": "c420e59116bab5236d56be4ae7d879ee43f1cde38dbc8897c31dd7067ac7514d",
+      "blob": "a2b596a5a2357ca90f9cb52723f2260908806a63",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/ambient/wind_high_gale_04.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 222369,
+      "sha256": "df9994db68234f6685c4e86940def85091e9a489285b4c216a0f9b642ab3acb3",
+      "blob": "51ad6a808ef0880537257e60b3718b9ffd9f23f2",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/ambient/wind_high_gale_05.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 216037,
+      "sha256": "23a562f5c61a14eedba57ad93d664f64e36db1c5f5f8a8aa000c1aa14519f881",
+      "blob": "c838d29058fb0683e1e5e884a3e14e88cac74d0f",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/ambient/wind_high_gale_06.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 153575,
+      "sha256": "a685156dffab89799df0dd1eed13694b514b98729e4ec6207190cbc793c24452",
+      "blob": "de17506dcfe062161647e70ed570aedaa607bfbe",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/ambient/wind_town_calm_01.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 210558,
+      "sha256": "a2a9b15646ad4ede6e0472ff70907740ea904877bb2a6e3d4ab4b7d9e3970e11",
+      "blob": "01001ebae0ec030982126ab69235fcb1dbd74718",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/ambient/wind_town_calm_02.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 225709,
+      "sha256": "1e07bea05b0d90c0927244aad290d7d9680cb82c5e6240768d86b97c6273a034",
+      "blob": "4081db8f30fc382a87386173050ee5b5c6c6a2a3",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/ambient/wind_town_calm_03.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 223429,
+      "sha256": "156b10c0545f9f7c657e8ceac7e5785c828c41a5d8aeb25584946a30d0f1aa1d",
+      "blob": "6adc2f97e866138ed8855e67ffd8d7517f85de24",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/ambient/wind_town_calm_04.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 205093,
+      "sha256": "7ffc1ffbaeafc09500e5e0328f673d0219a26846c03a1066c934d44a9748e687",
+      "blob": "66ce2b9da1af10824f2f2f44fcaf588e8e6da5a1",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/ambient/wind_town_calm_05.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 230203,
+      "sha256": "a6e00982d801e99ce9dc5d4b1c6e5c8ebead817a8b2ddcf82232b73708974448",
+      "blob": "80feb8d908febcef5935c2413b8290e57d9d05cd",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/ambient/wind_town_calm_06.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 216054,
+      "sha256": "5e5c2ac9e4e9c803e940d8ed7decec1d8043f86e99f65f66bfc47031306a8f9d",
+      "blob": "c67d501f7ca401a70e906901478dfb147fe354d7",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/foley/foley_gear_rustle_01.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 7352,
+      "sha256": "9751ab6230840bd983746b99e205c50c2f4fa169530112d91ba05a7e484f65d5",
+      "blob": "aacc9c81deb90658c7de20ef04f975f1b8650154",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/foley/foley_gear_rustle_02.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 7247,
+      "sha256": "9bfbc10704ebb81c37186b9a269234d0c37d358ba93470a5d0959864fc679f49",
+      "blob": "b2d4e9e32199c6ee4e6f0e9864fdb4ead175d800",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/foley/foley_gear_rustle_03.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 7154,
+      "sha256": "1db608d3485b4dc22f0e730683ababea908d140c934979bad2184a88c76604c2",
+      "blob": "4ae1c6eef9d7eb4639f2c01f8cf0e2dc87b96457",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/foley/foley_gear_rustle_04.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 7524,
+      "sha256": "f89c4943376e0554f03b7e940df5af8ecde39e957d2d30a623fe1c2b4a071fd8",
+      "blob": "1133793c7a71f2ae329fc3a17542e12500f33575",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/foley/foley_gear_rustle_05.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 7198,
+      "sha256": "9097cde687bde44d1d233397b2a6becac0636c1d78b9df3b872a42e261964fe6",
+      "blob": "4b3b60c93cb10238d879a266f380c35d0d841b2f",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/foley/foley_gear_rustle_06.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 7501,
+      "sha256": "015da5315cc26538c4886e5c0e9f3398cc20ca7fbbab9bc6e7f292b4d30da1ff",
+      "blob": "a6977e6184487fcc807a614422e30919f93a95ec",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/foley/jump_cloth_whoosh_01.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 7857,
+      "sha256": "faadc14f4068e5b40bb0c4d10492271b0994ed7badf3e82f11bf73c527123401",
+      "blob": "3710d51ac721ef1fa1edf4a34b3f63a82b36c8bd",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/foley/jump_cloth_whoosh_02.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 8262,
+      "sha256": "1d900e49b2ade0a9cb025b77c2ec2e96c276652224191cb3d8a28d4449866b73",
+      "blob": "0b0085db752a7535ff5ca7d2f0e71ff7ca9e13fa",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/foley/jump_cloth_whoosh_03.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 8505,
+      "sha256": "fd935ac79c9a833b8218bfa5d943340909fe5c7246a07bda4b41ef5fc11dc27b",
+      "blob": "866a6af0efe5b88daa04b3b20981e3a56098d476",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/foley/land_snow_01.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 9358,
+      "sha256": "a5c2ddb59248984b7bd8474b43912957ca7baadfe13fdc445a1e2048859c89a1",
+      "blob": "aa6a28ad090935b975f4053c1e5d7738e03d643b",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/foley/land_snow_02.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 10197,
+      "sha256": "1ac821c02275829d94bc7cf9310757541d9dec8728c5be364738ce2fa2b32002",
+      "blob": "f7aa2233caa4865a5273e08ba5e899e6048033c3",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/foley/land_stone_01.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 8861,
+      "sha256": "04c93d028155a37fde290d974a24d04a77e2e8a6265c6efa2f2c6130422c5ee8",
+      "blob": "e7e7f9f75c881db492fd7f13099a2db562adea2b",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/foley/land_stone_02.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 9783,
+      "sha256": "ab2ae3646cd9435a87bc74be21b749372dc25408cdcabc3132e578f1cf335f90",
+      "blob": "7195289f4fc84df162eedae715233f6c61b7c0e2",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/foley/land_wood_01.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 8733,
+      "sha256": "cf4b2dc7d49decf6dfd2ca566a40b2a963bbd3d511b1ab67fc992592ae4f692c",
+      "blob": "d1973f2fb1ba7999fd774051a80004dd533373e4",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/foley/land_wood_02.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 8746,
+      "sha256": "52bef2cc71153daf35b540099a3684db9c9d10bcb655fb72e3fa3ed3e0c2e75c",
+      "blob": "e6905675179a2eab67559143a9f2dd20cce48a5b",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/foley/step_ice_01.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 10381,
+      "sha256": "db01cd3508cb65814591c90eb1a9a3713781c03dccf575edd457b2baa0e433a5",
+      "blob": "90d7ce7fc843b0875555a2da79e4952de8a3ad4b",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/foley/step_ice_02.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 9412,
+      "sha256": "abdd8ec08c09c2a54bb7305d6e2e31a62020fcb93245391acf38c96978f5263f",
+      "blob": "f22d552eb4f42d98a9d664ce252e70ed1bab28f7",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/foley/step_ice_03.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 9113,
+      "sha256": "a24d7bf49844d4b61d8ffb0fc067067da415b1fee72568c06ecb10ac9212679c",
+      "blob": "7ce99ff7db1e091466fc69402c10934b0ac01eaa",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/foley/step_ice_04.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 9795,
+      "sha256": "714223328e68c01c3f8de1d55c9e1d87c4584d0220d16d7bc152c40403f20dd8",
+      "blob": "866f52ad528eb8ded92ed38761193568581b6af3",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/foley/step_ice_05.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 10891,
+      "sha256": "e39310641135c1eba8b76f910ba70f515eecaaf199af8bad813ea3f1d1ef681c",
+      "blob": "2216a5b8e2fee1fd34805eab71d2eecae0cd262e",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/foley/step_ice_06.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 9577,
+      "sha256": "5d7ef1fff85b4cdb13724a2e84e985fd3fa5a5bd0a8849a5f795650ab02b4239",
+      "blob": "80ffeb87dd90cbdc0535336835ec0c05645f2864",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/foley/step_marble_01.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 8082,
+      "sha256": "5fbb826ef2ad8f5f60266b119fcdd5802442256db2fe424ea7ec7785b7037999",
+      "blob": "88309996cc25dfbce731e45e75cbf38ae4440956",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/foley/step_marble_02.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 8196,
+      "sha256": "0e7ce2b17b826d286134461a510f5fff7cffc726cf5547de92dd37dbe5992991",
+      "blob": "04b8088235f7597fee71a34d2fef232e6ed7b457",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/foley/step_marble_03.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 7926,
+      "sha256": "26b4b769e0f6bba8da74fdd9836f816e32dbaa135174644260b69f0da38126ea",
+      "blob": "a6768891e7f371e084b0b755a0bca96df1add0b8",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/foley/step_marble_04.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 8400,
+      "sha256": "9ee883c9c664b353495a01dadc685cd26eb87c1d46fdf88f7fe26581bf423c56",
+      "blob": "2299b1b40bdb548caac227763552ad88eec1dc86",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/foley/step_marble_05.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 7930,
+      "sha256": "9fc6eff15e44ded3deb264ba3f9dd102051b28669728c3c098c3730a2a871b78",
+      "blob": "f10bc38c549404308ba6726f13dc219e0d9106f3",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/foley/step_metal_01.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 8087,
+      "sha256": "98836d92792aa040629f306a7459dc05bd99f8598469e8e6d8af14e2ba518801",
+      "blob": "f00c1b8a2e5ac66df9de4ea61e4f3c6735ece026",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/foley/step_metal_02.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 7644,
+      "sha256": "6361d1e7c3efeda8784299cb5ec150760510ba6e0e0fbeec18ff8f4c678502dd",
+      "blob": "87bb4e71c428d1170e5701079b02ab0bdff1e915",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/foley/step_metal_03.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 8233,
+      "sha256": "0f768460d584124494498639643d6dce4228ed915ad1a62f3510ddde110a91fb",
+      "blob": "091571a17e80342fe7cbba59d7789062f77ba2b3",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/foley/step_metal_04.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 7923,
+      "sha256": "9cc536c4e9069503612a49bc6b9bfbf6074332b11ab7ed781bc7955da056ef34",
+      "blob": "2944ff38ea744ad3429812ab48d11037c03d9701",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/foley/step_snow_deep_01.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 9491,
+      "sha256": "aadf2785d7861d9c78d80158c7f0b6c49d7ab05c923548bf2307944a53723203",
+      "blob": "0357214ee5eea54cd87beaca69b056bda0b22561",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/foley/step_snow_deep_02.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 10726,
+      "sha256": "52bc9070344d65c79c22322e78c7ebb524c2fe70e09da56255c5b805528c26b0",
+      "blob": "44c64e02ccdb3a8fa9068a4f90707c4d8f4f3c04",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/foley/step_snow_deep_03.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 9767,
+      "sha256": "4016b622258bb42ec9f7755fe3d7d0058d7cad3aab229ecf9ff2627570ef02cb",
+      "blob": "320c25f2254e14990b6de254e023befe8365179c",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/foley/step_snow_deep_04.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 10212,
+      "sha256": "e307dde5c2045ed0f715c11dd8fe31bdd8a3fc73fb9a34d4c0a66aa0156996b1",
+      "blob": "3563b27c9f04ce2a25134984b6116585dc0b8a8c",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/foley/step_snow_deep_05.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 11202,
+      "sha256": "a22225c3740791de07f71e01229feca4bce45665a93f98e716bfb2edcb61f310",
+      "blob": "4bc79a0a6192cdbc5b20aaf635c94f48934b904f",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/foley/step_snow_deep_06.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 10471,
+      "sha256": "650edcd7915805465e2e84a1175882a9276c5c40e69505e33ab73a8572cbb613",
+      "blob": "ab26a581d54455672a35acb84edc9e9bfb89b4aa",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/foley/step_snow_packed_01.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 9940,
+      "sha256": "c1a7e59d67c16117932e78b4f83ba27806851e0a617ae8630a5f3f67fc59d0da",
+      "blob": "d107637200f7e943a4248bd15a3901234331145c",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/foley/step_snow_packed_02.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 9218,
+      "sha256": "413c29481ce7cd4599aa78f76f7694b139d39c6370958caa40f6de600cc1f7a0",
+      "blob": "08b556ea10c0a5df501fe478e6f3cf6b3be25b04",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/foley/step_snow_packed_03.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 10710,
+      "sha256": "0b0e0c7514966e233cac35b9ac2e8216d3716d917f9dbab225bf136fb5aa35dd",
+      "blob": "e9fd1f4a20281d0dad070cce7b3e75bc06cd2d25",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/foley/step_snow_packed_04.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 9943,
+      "sha256": "a338c7ae9cb5c2bf732434c24dd0c68551a74253568cf3b2be0ee5e70faad7ea",
+      "blob": "f10db9a298450743b359532ece8c530af1c3cacb",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/foley/step_snow_packed_05.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 9415,
+      "sha256": "a2095bad94e6e922b6c56685d500410a46bf589ec134271d4ad3cdf7eea8351a",
+      "blob": "5ed7c7ca42fc3a7ce63fc71d77556c0d98eb634c",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/foley/step_snow_packed_06.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 11162,
+      "sha256": "bf08d5de37a6b156f3ffb73ae6f0840ebab11dd0ab648433b0f1c7e76e91679b",
+      "blob": "6a4c55fd316e7f0f18c2564839df6d5e56509209",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/foley/step_snow_packed_07.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 10809,
+      "sha256": "bcc19c0907868feb6ce010bfd6642ab8a87c682b31b9603e323cfe442e2e3e26",
+      "blob": "90d14f26776a4db763ffa4fac1d1dd1f638f5526",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/foley/step_snow_packed_08.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 9320,
+      "sha256": "14f2dfb0099138c3c931a78f991be70bf77d1c6d7b62dab139317bfb33af63d4",
+      "blob": "679e7ff6b3ac63e64f1a316fbae07880b740e622",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/foley/step_snow_scuff_01.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 9410,
+      "sha256": "6e5218e610f011ad6f2d3baf4cb2956009d6bdddf5daa9dfb3fb45fc58d7a6a7",
+      "blob": "58285b9a4ce26c317ce7fe58a1c01a2a654c25c2",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/foley/step_snow_scuff_02.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 9471,
+      "sha256": "c8fc79415cafed52f35d5bdb21394a5db22a0358d7005016ec3a07150b96cb0a",
+      "blob": "5d4ded53dd4036e400e0a130721a14af169a3d7a",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/foley/step_snow_scuff_03.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 9408,
+      "sha256": "b0d3cb3affb0a717315d717758c2c98c3f29da4931219ef9082c33f5afec0033",
+      "blob": "edba213a3619e6d1cfda00fab737e73c0fbe750f",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/foley/step_snow_scuff_04.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 9188,
+      "sha256": "5f365e6d2e7e8908d42a5737f285f07415aba17b5055a41799e9f3a44f9ffe41",
+      "blob": "3f77613f6a8a1317ca2633a93d4d31da6d98ccf3",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/foley/step_stair_scrape_01.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 7813,
+      "sha256": "c8899800b623b0cf5f99ed1522f85fbfe80abbaf8b42839fe87ad3c0330fd135",
+      "blob": "76b1d966090686e83ecd09fa8b7d0da931875ec4",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/foley/step_stair_scrape_02.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 7841,
+      "sha256": "a6deb1c199f77f69ea1484daa06f867557b8765f0e9776e8431c56aecd63e627",
+      "blob": "270f3a6d9c47352cb888131d8d8c19c6bcd92d09",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/foley/step_stair_scrape_03.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 7905,
+      "sha256": "07cc69a154b8f6ebea7414e40db53cfa9fb948c008a46cdc85fb0c50d4c622cb",
+      "blob": "ea936835f949753f1e9eb3e15ce5036b6b4a17cb",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/foley/step_stone_01.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 8361,
+      "sha256": "447f69a8fb4962dcbc00306d05bb35f772a20255b676f19811e9c4a6946ea38f",
+      "blob": "5097182c0b62bc56e07ea921b678653a38f610d9",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/foley/step_stone_02.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 7599,
+      "sha256": "2b852294265427116a4371095a67b832bfc81b4300aa024b1531893c3135e799",
+      "blob": "2d16136158115e284cdd2b0faaec69a352097a81",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/foley/step_stone_03.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 7895,
+      "sha256": "ebd99fc0a0100e59c2f37721e21985c82fc5831fe8a1974d7483e1db6acdab81",
+      "blob": "0d6a928ed9f0831c0a8352ced53712860b53c578",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/foley/step_stone_04.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 8172,
+      "sha256": "512a5301128dd9860bd2c3c5b461e658d399374663966750b2fd5412d5e80be9",
+      "blob": "107afc546b8d944cca2118e42327df58a233978a",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/foley/step_stone_05.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 8660,
+      "sha256": "88701d6a1bcb8f4c353c84db6cfe15bef69f14b0c34ae735a0ee865615819256",
+      "blob": "09b9c3de756c3a2000d78c4a89546c5021f775f2",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/foley/step_stone_06.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 7213,
+      "sha256": "6e85292cefa272a2be481a984798c5a09c056a7df8a3918598d5b1a3b50410c4",
+      "blob": "7f70428974c9eb0e6eb60bce33c19faf3d61dd5a",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/foley/step_stone_07.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 8858,
+      "sha256": "0a29995b7ed49a1b8007188a62708c4f1c5fd2e32634c55bb69eac662cc23e61",
+      "blob": "a4cbbd346a4388b44bf6b64abd1959138ade2a1e",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/foley/step_stone_08.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 8128,
+      "sha256": "60218038b7583729f3e2f68077b712557c22e1b66f95ef84996200e68bfa0b06",
+      "blob": "72e5f67fca92a455c589882b77ab377fa5f61af4",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/foley/step_wood_01.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 9353,
+      "sha256": "aece186ec7b1585f5797e8ed032fc9f9766b5666714f55b7cbac0e1f97351f72",
+      "blob": "337bbb9afa631ef9a4b6224ef950ed116b13f35e",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/foley/step_wood_02.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 8187,
+      "sha256": "3dff32c7f6596f5419ec6b8be017c4fbb6ffecaead089b25d56f5ccfd933cb20",
+      "blob": "fc51b66765bee517c0a02289d70efb36ada6496e",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/foley/step_wood_03.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 8300,
+      "sha256": "a7f1e5df8561a8763fd3ab13b3ca2a4535159d94847fb2ee077e56db923e31e9",
+      "blob": "b54a22349a1c78522b7687eccc57611c9e17c33c",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/foley/step_wood_04.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 7860,
+      "sha256": "a7045594943910e67685ef77bd20015d7ac0be0c2de4bf84d85c7329028b1c92",
+      "blob": "aeebc82c01d6787983ee74eaf9acbbd2eadff71c",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/foley/step_wood_05.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 7611,
+      "sha256": "ed90d4de052c6b395f97c5ae0fa2a08064e58578adf96d1edb3538742e54890f",
+      "blob": "f903119898444ba694716d93f35584fc2c607b76",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/outskirts/astrolabe_ring_wind_01.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 92198,
+      "sha256": "559b1aee89945fb42390bdce637858aa02444608452e8fe2cfdf03e273b3f344",
+      "blob": "8f36d1b1c234ddaa089f3d5b44b16108c854de8d",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/outskirts/astrolabe_ring_wind_02.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 105196,
+      "sha256": "9007a23f1cfbd78fa282d532a791c4e1dd61cc3811198d33ed45678e5913baa6",
+      "blob": "8facaf92b3dbc49f3989a2d5ddd86e85060b27cd",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/outskirts/astrolabe_ring_wind_03.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 70204,
+      "sha256": "51850055eba6657b784b1ce4de58dc89fc3bd39fab1ca51e7aeac633b1592d1c",
+      "blob": "e64c2b50ccac676f8eb5188a00565268f15d2445",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/outskirts/cairn_sword_wind_01.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 59411,
+      "sha256": "1647edc4ecd11982d90de61afd3414a9d15ee2399786c5146410ad34ff163bf2",
+      "blob": "d6262b11a6546e0932aec1af0647448cad5b9934",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/outskirts/cairn_sword_wind_02.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 103841,
+      "sha256": "56ce5e92b51c3c3edf24ea55488e54c801b56a8e1c764092b9fcefa240d1af3c",
+      "blob": "c297a22ee221274b30574e71da8a642289ddaee4",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/outskirts/cairn_sword_wind_03.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 112027,
+      "sha256": "5211fad6a2a1215e5f73050c742ab820610835ff9f5e5ef21016dc4de99e3913",
+      "blob": "c2776918c1d39a120024f16239a1e5790cd04afd",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/outskirts/camp_dying_embers_01.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 86528,
+      "sha256": "dabb4152781a438145f2bf8b6fd121246b90f1ca2b7a9cc4c80aa136b97f49ec",
+      "blob": "7b54b176195e1c8f19307dbf78e0f2bef9ccd9a3",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/outskirts/camp_dying_embers_02.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 101108,
+      "sha256": "3aa81610cc8ebb9c761b134532aeff00bc7158efda67ebdacfb35e0f820e955a",
+      "blob": "206004aa9e1bd1543c73cbc82f393b7244667c2d",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/outskirts/camp_tent_flap_01.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 116672,
+      "sha256": "dfb62ddcfea9d8f3313fb2cf854110f6d5868b44ad7169f2986d19d021b0f0a5",
+      "blob": "b441f3da0c38e92a0b140afe88e6fd9cf898ff86",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/outskirts/camp_tent_flap_02.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 110343,
+      "sha256": "ea626eecc3e3833282410fee5f07e4903a0fe5f4cdd116db2a2e8782038c9e57",
+      "blob": "a21ef2b0e16b4dd76a4c4b1605d848c830478d58",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/outskirts/camp_tent_flap_03.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 122651,
+      "sha256": "5277a20424be3b1c8b2f24d8b90a5cdef5b84f089858fdbb97f50c2021d3e4ec",
+      "blob": "fc9690166056141e7bfd41ff7aa5ed698d36dd0c",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/outskirts/camp_tent_flap_04.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 124412,
+      "sha256": "29f756ab7730bd4258a71cc5504a7fe5ebce2683841a539b320836a3a27279db",
+      "blob": "4c9ea61e8f36ad0b320f74fae0d98e2343280e50",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/outskirts/crystal_seam_pulse_01.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 81995,
+      "sha256": "aebed4b6d682a1db835a719c6db3f25350aac9868361593e6c6f35ba8658fc48",
+      "blob": "1f274c731aab9b35fcbbf7165720c3f5ad8dc5af",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/outskirts/crystal_seam_pulse_02.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 92756,
+      "sha256": "9f094f94ee87a556300df46328a8c47f6c410fc2fff0b4281557b50bc46f3d7f",
+      "blob": "c4097508b2617ec1a3ed7fc201d26b40f9bda689",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/outskirts/crystal_seam_pulse_03.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 60825,
+      "sha256": "d03825de8cd164b05b4e7678805cd2ce33bce7b2e850509acfa750f2b5b2d76c",
+      "blob": "abdb8369b8e48755dea5400626f470e679cf4539",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/outskirts/crystal_seam_pulse_04.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 79388,
+      "sha256": "886c84968872e1348c71bd983d7ed3358ee2a48b3d26ae563877b7b24d975718",
+      "blob": "236f3cbc3eff345f13bbf89dc1ff1f031268ae78",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/outskirts/gear_relic_thermal_01.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 20630,
+      "sha256": "f747c0153c3e4b480c78996572646dc2310228eeeb6fbc5fd093959b641df2c3",
+      "blob": "c28166987f6d45f12cf0a4a70827f0ea249d7088",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/outskirts/gear_relic_thermal_02.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 20708,
+      "sha256": "566c63818c4238ca4623bca30806ba3f0e31f9f20d9c3fc7ef79868132dc9d25",
+      "blob": "2f09ea3bfff00c8f4863c265214c5c9bffa72ace",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/outskirts/gear_relic_thermal_03.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 30425,
+      "sha256": "5dcb00d06374ffac1641633fb445188ffe781bcdaabdafe7791802be161b1df4",
+      "blob": "7629bc063c4a352493e2e4aecea74c62afdc8a51",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/outskirts/pulley_shaft_chains_01.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 72397,
+      "sha256": "bf9e0d3185536dfb55aff4e953464b14ca9ceeabd777b80488868b105061b44b",
+      "blob": "7724206579424fe4399e76078ed46097548cdf71",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/outskirts/pulley_shaft_chains_02.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 77138,
+      "sha256": "ac74e173f28cd4b05fa2707aba096f6d042635d0c44a297dc8581b9ee3babfd1",
+      "blob": "57a7e7182bccf9453af5822c9836fa62c60fa098",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/outskirts/pulley_shaft_chains_03.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 73489,
+      "sha256": "38ba651bc3f2baa08f2ee83e10596cb2b69d7660bd44e91c043dc80126351e4a",
+      "blob": "1d070dbb747c37f74edc7270bcb5260ca69f5fcd",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/outskirts/quarry_pickaxe_01.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 21859,
+      "sha256": "da4d9bf6d4855411f96c443727a75ee507b0f7feb990d5890abdf8c7ec1849e4",
+      "blob": "7f7f054fe1d26ecd6c1d070c4ebdb08374f2cdbc",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/outskirts/quarry_pickaxe_02.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 16317,
+      "sha256": "861aa887e12d23aee277f1a9697b88d603dd148ea27f6e9558482c5983e10148",
+      "blob": "c0b934eee976ad62f9ed1517d999d55573ceee35",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/outskirts/quarry_pickaxe_03.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 17763,
+      "sha256": "69520b6722e4ffb695ee61ebd030419921bd6b2af53162140b59e676ded152b5",
+      "blob": "f2cfcd575c1def6bd4436f856f0896093ef21c17",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/outskirts/quarry_pickaxe_04.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 19591,
+      "sha256": "2b188793c4ca79deaace0a354f7c17c94f96cfe26eb959118dbfb5edfb942295",
+      "blob": "cc40f57681fc9415bb5526ea4e4372bf5a22d9cd",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/outskirts/quarry_pickaxe_05.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 17032,
+      "sha256": "2bb7c0cbdbc9a31235edfec11e93cade4f9da70778c5df7e542137fac9fc4265",
+      "blob": "38b1d5560b59de36fb3b94f24c111c4d301f19cb",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/outskirts/resonance_gate_hum_01.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 66272,
+      "sha256": "75d53fdb02dcde74ea953321132e297fdd3267d5e42632c015d7d0a6aa374276",
+      "blob": "164f91c8aa54218eff56aa9e58c8c473d0bb5ab9",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/outskirts/resonance_gate_hum_02.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 59859,
+      "sha256": "e0a90ad924ed8076d2c86d349afff3ca9c0628dfe7669c2413c4463e60e495c0",
+      "blob": "8314739e3d6852782d38228e32b1f52e629c2673",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/outskirts/resonance_gate_hum_03.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 63802,
+      "sha256": "88af191b67e14b941c57d0d453501ddbf2855688f4decc3f8fafe21cae587580",
+      "blob": "d7295b4be8988c3464cf54c0fb648cdffb5b0430",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/outskirts/resonance_gate_hum_04.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 89145,
+      "sha256": "fba2b6958b6607a930d8ff569b28b9b4bd8a218b44deef1661e1136555649c23",
+      "blob": "19d0bfcca47ce4bbc91928aa822ad182b2926d32",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/outskirts/rope_strain_creak_01.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 33273,
+      "sha256": "858f61bbad54fbdc260c41e8fb9b09d87794adf68a8ea6b28f2f1bd937076cb2",
+      "blob": "167fdc4296faf2b632f7fce616327e08790e3067",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/outskirts/rope_strain_creak_02.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 25593,
+      "sha256": "18a0e79ca5e528148eb11d31687bc84b3caab36ef6a665cf47933f045b0ba903",
+      "blob": "341b393226ca900dfd2baee9fe7a29195723ec33",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/outskirts/rope_strain_creak_03.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 29367,
+      "sha256": "387a0f71a93e13ea9072ea871ad4382fdcddf2bedb728a2d209afbf0a6972f69",
+      "blob": "38ae1eb5fb16c0e680883968a1adeb06ffc22ad2",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/outskirts/waystation_pulley_stew_01.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 60966,
+      "sha256": "d369ec8b7472658ac6f5a9529755866611bcda64ca10ba9a9a497901a1b5ff20",
+      "blob": "fbc8ff7cb48ecfb95bbc32e3cdd53db7b1e8299c",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/outskirts/waystation_pulley_stew_02.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 101454,
+      "sha256": "1e46767cc38fac0da8f9498f3f68706dcbbdb08b3791232dbf59181e6568d53f",
+      "blob": "0a4ee6f594ca75d8bcef9f08cbb6143da0b545c6",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/outskirts/waystation_pulley_stew_03.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 84484,
+      "sha256": "45b754674ffed0e34b56afbf0748ccda46caefc4a9ffb1262cf4c99de11af334",
+      "blob": "457f67f7bc5047f75cda5287d5f693a5d5e0eb28",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/outskirts/waystation_pulley_stew_04.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 63986,
+      "sha256": "c275eb44814e11f7be768be394c8f12b67b5a04d0fec16a82891c8d49180861d",
+      "blob": "7a0cf72ab3c91e198acf0f2bfd21c4dff606ee84",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/outskirts/winch_ratchet_01.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 30754,
+      "sha256": "4db5a4676f9b7920abf62722a7eb9109aa361a0e4a0946169fdd2fe585a6fe5a",
+      "blob": "48e4817c3357030b661e19655d8d2780f8f0a114",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/outskirts/winch_ratchet_02.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 25947,
+      "sha256": "7b58ef0f86eccfdc83cd2e5ed7b51416b65a355ecb178ec7a2fa7f00660cd3c3",
+      "blob": "b11b0ed81a41b2e0a1ab6cb9a6f53df761740f2e",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/outskirts/winch_ratchet_03.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 26581,
+      "sha256": "1ebfc06a3397f25f766d71c8546ee0bef1c0b2344d328e0a965bca796cba8c3e",
+      "blob": "b7e5ff26325c4573f9c8f764a84ef0499105f1f2",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/outskirts/winch_ratchet_04.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 27465,
+      "sha256": "f8156f5fb6b177172eb42c23f809cc88bd9edd0d16a190dff25372b4bbe05cd7",
+      "blob": "8bcac6a494fb8180caff18fae8f82da9250387b9",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/town/bakery_oven_01.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 66212,
+      "sha256": "c2fbe36688a65066214f22e2809ee76f3c547860f504b909acc2349410cae376",
+      "blob": "8d6257469120aeab08becca0df79828e8c90f82d",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/town/bakery_oven_02.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 85576,
+      "sha256": "106093f251220af79c3514df99dbcacd6f3222d90f0ecf877a49a3040d9cd256",
+      "blob": "7677501c6a87d03301803ad2a52762c741327504",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/town/bakery_oven_03.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 95349,
+      "sha256": "1950c710052ddc0667e1630dc147e3e79bf2154696a772f17c5f79718c975cfd",
+      "blob": "a45f1df4718f6a9534176d400dc59ae44eead2ef",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/town/bathhouse_steam_01.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 106318,
+      "sha256": "d337a60a41d8639bcbc244648ea0e913542bd0d50878fc706ab431916d8a3f4e",
+      "blob": "5ac84212d793625dd045961b00d90d46fdb3cadf",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/town/bathhouse_steam_02.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 108508,
+      "sha256": "6f364d923ad68665230da6b6288d670657754873a83a646f670de1ae02dc03c5",
+      "blob": "d9857d3f95fe608a35e1a79eb8f0d02067f5d92d",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/town/bathhouse_steam_03.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 104431,
+      "sha256": "eabc8223dd32bec44bb970b69113c8088b477357a204fdd2736c74823dc4dc11",
+      "blob": "ec55966f07061cf6ea96f20e2bdad8b0cb493788",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/town/bathhouse_steam_04.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 100188,
+      "sha256": "977f9b5d44835ec9286de6ec5ffcf9fdd4668d82af7149263b126b24e721ab40",
+      "blob": "583f9b053044b441de8decb12acb3381d72054b5",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/town/brazier_fire_01.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 99445,
+      "sha256": "032d716444c03ca17389c63c8e6c755c7133535eaf85862768e6b81bde45b32e",
+      "blob": "7a6540b0cd817d42b0fcd94c65b8a2a3ef8e0b48",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/town/brazier_fire_02.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 110475,
+      "sha256": "c2a1714dff94a7358951868e1c136aebcd038a30d3354d00c80fb2f3fc178fc1",
+      "blob": "fd038948735cb1d1d54979a2882515ffe6178c31",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/town/brazier_fire_03.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 102328,
+      "sha256": "d277e6de13650c66357afe0da84a8e7a18142372ad7a6385b7eda2ddebbfc511",
+      "blob": "f285759e4ad2db979108933fa5abc8a7dcfadb16",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/town/brazier_fire_04.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 85794,
+      "sha256": "8d9b011faa0da26eefd23bfa621bfe8647153cd80d9a84341eb2c8e9566281d7",
+      "blob": "ca8b97327ff3bead1c8c32b3e47e687c569310f8",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/town/brazier_fire_05.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 85716,
+      "sha256": "7ea9df0227189a71002c4282ac03ee620f3a961611fa1ff81d76ecbe38eb5f7e",
+      "blob": "70d5ddb043214b7a50d6f033276a2d0eeb4c1596",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/town/brazier_fire_06.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 86722,
+      "sha256": "307849cb6acb5a7d74bb7ed3d11f128a500be5aa4d14673e9707f7e9b4bd2879",
+      "blob": "3d3b531a13c6e7b1f9f31391c836c8dd77e00ef9",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/town/clocktower_chime_01.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 39294,
+      "sha256": "ada2f615070ee0abf50c6fe8aa4c8e5fa539e07ab4e7fdf3a81733a736317387",
+      "blob": "6348e1a4267a9022d79927d96a8570d783fb970f",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/town/clocktower_chime_02.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 41190,
+      "sha256": "2d5be6dfdc60fdd995166284e1e6afb1de29b1272afcd136a39b4ed6378fcc85",
+      "blob": "c6f2ebff2388552c1ecb7a2b0a1a446110718d99",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/town/clocktower_chime_03.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 38815,
+      "sha256": "fb920e6349811f64fdf3b4f11121268a730e2da7cef0fd8c2eadaca37539794c",
+      "blob": "06b37f2ad4a3a817650cec9f78c81a3534687905",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/town/conclave_hall_hearth_01.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 99516,
+      "sha256": "15de700bee555c69e61256a54138bc7c655a69e4b14869a1b2c875baf5d5e08d",
+      "blob": "40c6545aaad61ee2d5846bbc6f046efa2f6ae3ed",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/town/conclave_hall_hearth_02.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 79506,
+      "sha256": "3f258616cb75ff907bcba3dd07e5f902cbc2a21df30c5ae01ee87ca0cd609512",
+      "blob": "98b1ecec88fbe32e26f32f8e7c2a3f2e4708f749",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/town/foundry_anvil_01.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 20097,
+      "sha256": "3b5900fdfd29e3b05e6ed456e648653a34c73813c1af2f33995f5bd4538a3e85",
+      "blob": "2a899038cb369f5d5cfee5d320e8d6a9f485a589",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/town/foundry_anvil_02.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 18840,
+      "sha256": "944050c0c9563ece97c5506d9b14ee5fce715314257eb7a5c5d9bf08f74ac75b",
+      "blob": "41c4bfb6666309cea2bb856d1f31f319ce5555b0",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/town/foundry_anvil_03.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 18607,
+      "sha256": "a4fe3b286147502762b927d0d2e0956bedfcc4a66a47907be93d5c49b88e9e9d",
+      "blob": "d2cc9adecb7f33fd44c33128321659a96eff391f",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/town/foundry_anvil_04.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 19014,
+      "sha256": "6646643db0b763e3d90d758a76907b5debadc28385bd84f2f45f8bc761796cfe",
+      "blob": "f5814606ae1a447aa847c37e0c57126b40152b1d",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/town/foundry_anvil_05.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 19697,
+      "sha256": "285e07008720d5fc3f2e6847c5e4a3defad2f3d79889b38e127e4bde47bae6b6",
+      "blob": "6dab5fecd766fad956889de12086336d21f1a409",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/town/foundry_anvil_06.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 18764,
+      "sha256": "25badbdd496776613f7cb13f0891c4093cefe0b31ce8c7e32043befee8585a83",
+      "blob": "44fd5bb0bfbb6ae1c59ae2b71c0a0888aa51fbfe",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/town/foundry_anvil_far_01.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 22173,
+      "sha256": "d44f2a45bea8ec165f8031567cc07bb2381b25046109145c48bd43bf326a425b",
+      "blob": "6c4061d9bf5b12262e7715f24cffac4edbba071f",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/town/foundry_anvil_far_02.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 24317,
+      "sha256": "d28927b0719d4a1a280297fc8d800e63164b2de2ce370a39b0384228d2c90149",
+      "blob": "f680a157b293307404a34dad7fe32f497774af39",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/town/foundry_anvil_far_03.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 22478,
+      "sha256": "12cab2b9a84005b712046ed510a07b640ec876bd4f3174aa56ada29d733379b9",
+      "blob": "d8d6bca7f4043e2ef07f995f812646636ceb463b",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/town/foundry_bellows_01.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 25139,
+      "sha256": "ac3a553f011c83fdbd0ac33505b275c95a5e0a62edf4c233351820cf288c92d8",
+      "blob": "5542c02f7a11606a3df63574c2f3af79282d563b",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/town/foundry_bellows_02.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 22669,
+      "sha256": "13167bc9ade1c3b8c9c4a4eae5279885981af257d936cba2217dd8ded7835c89",
+      "blob": "81ceb4b73c8e6f5b501d96be7526b222886ec766",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/town/foundry_bellows_03.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 26167,
+      "sha256": "7a3e47874cfe9836d6f6e1de07b70d0997ef145a8f9ae862831d474274d8dcba",
+      "blob": "57970894936bcbadd85e7707ca0945f157a0da9f",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/town/foundry_bellows_04.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 24421,
+      "sha256": "016217e2e90b9979c82e32fb5e602c40bfd6e0e28027307ac9b22fe554d7b51b",
+      "blob": "96452d54c6c22f827851a36705954ce44b9976e8",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/town/foundry_quench_01.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 25087,
+      "sha256": "64f5da871b951d729f9b9a0e53c6ba15534ec2f20897e253e04d692afbd323dc",
+      "blob": "7d62a665d584580d73b0c4bf37d0a24996c8940b",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/town/foundry_quench_02.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 23206,
+      "sha256": "e9fbc0848a52d312544a6ba42aa43667fca034efb92cde03956cf21dc0b0452c",
+      "blob": "653242bf08cad707b2c3f8890d16f0abf7fd1dd1",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/town/foundry_quench_03.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 24663,
+      "sha256": "78a5fa8963c03085d608aa73a208a74d3d09a97055678c6e0694b94bbdc23f13",
+      "blob": "22715b9c657b5baa0f907d02d857c7f0f376aa14",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/town/foundry_quench_04.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 19946,
+      "sha256": "2af744722af327fcf50a50619857856d530a66427af40abf65ec22fc2338f0f0",
+      "blob": "e3edd682009970a0be7d785f988ea146ec585250",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/town/greenhouse_warm_01.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 102688,
+      "sha256": "f828640f4e2481f49712d05730a36495dcc71172f69391ddba731e0388c7f121",
+      "blob": "0a67d090bdee67f8befbc780f664be0a75c414e7",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/town/greenhouse_warm_02.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 95140,
+      "sha256": "3c94f0f4b169a6974a9a3d953969389bc56ecccf3064359792bfb2ce91aeddd0",
+      "blob": "a4e9cb0ebde1b3e1552b61c930a81bb09e9a0d70",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/town/greenhouse_warm_03.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 108836,
+      "sha256": "a55946dae9ae7540f1a8807984e6709b02cdf766e9da6d61d76269f0ccf4bdcc",
+      "blob": "4781c8ab9621df307e95afaf80fe052135886db8",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/town/notice_board_paper_01.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 15983,
+      "sha256": "e9a8030ec15da632b16ca9dbc2d6022df8a236e70d247ecb3465b2871eda1cd5",
+      "blob": "6080096ee00843782bf6607ffddf0bcc59254e56",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/town/notice_board_paper_02.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 18538,
+      "sha256": "f81c869872816e551d05ba5df6c2ad0a918b02e3eed5e37f8a0eca5dc444ca6d",
+      "blob": "3c1ebfb84d3b7de3e5faa09702aef70eb4695321",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/town/notice_board_paper_03.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 19847,
+      "sha256": "09fee0138357f88df9b5e3adb27269acd81726301206c4e68e3d3f6e0624bcc8",
+      "blob": "9d0b27df7411e644dd44694dd6816fc94a283dba",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/town/outfitter_shop_cue_01.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 17573,
+      "sha256": "43d6f973bb5ac101fb6c05408ea491ab5fe2e40e13c42f20007381e77c73a570",
+      "blob": "9c20126a402a9b1710808c475663ea15b9c131d1",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/town/outfitter_shop_cue_02.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 17013,
+      "sha256": "4d6825d277d781b83fc7130f579255939f67f2ef72c04831ff6b1a00a2784f65",
+      "blob": "2b668bf7eb5f0b2e1d9fc3f327db19e6eb9b32dd",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/town/outfitter_shop_cue_03.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 16798,
+      "sha256": "3a1ab82ebc3dbfb9fbd67deb9f8c5d6cba2b97946a30065f2e3cf8536cad6d47",
+      "blob": "a7cf9d67e44b664e638365f49eb384c20eec0195",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/town/tavern_muffled_01.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 74693,
+      "sha256": "01c8653b0c96008f58f156f369875d094ee377ed6e56bfbb81734e0618b8a98f",
+      "blob": "0d30791d462a85023795c4933d01a51117129efd",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/town/tavern_muffled_02.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 86814,
+      "sha256": "41a4dcabeb03ee4f066ec3882ef6fdb119b14dae824c72f7650be4be2129170d",
+      "blob": "cc96393ff9885357855ec0252f78575f12c72d98",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/town/tavern_muffled_03.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 99975,
+      "sha256": "1b18a9085ce0941bc5ebf9fa9668eb40fc90f3ca5bf197542b6d12b23b4b6bcb",
+      "blob": "4081deb5d30f69a1a105f3b9b66cea8e7e565181",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/town/tavern_muffled_04.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 112717,
+      "sha256": "d91967d2ba6a0f64f8cdea7ee6763b6bc2205747974131971cc1f840e5a545cd",
+      "blob": "323b7be82aa6966bdaa47a7df0c897eecb01ae29",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/town/transfer_gate_hum_01.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 71803,
+      "sha256": "dd2339fa8d580625b88b4a187fe00199b356d55610ca37e3729785863ea9d5c9",
+      "blob": "1cfab8481fb837ebfeb3f8da72477b2003be636a",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/town/transfer_gate_hum_02.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 79279,
+      "sha256": "dc6d0c9617398ccf4b7e9a7b0c2f64404182e1c0f530ef7f4d5218caf6bf1a5e",
+      "blob": "aabf86f4a7e99ab21c9b703cc0b21802862b4448",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/town/transfer_gate_hum_03.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 75142,
+      "sha256": "e6dbfa26f31d1ab4a25ca91a7ab6dedbe8579a104b7d5b2cf46ff1b4f341c59c",
+      "blob": "9612271986d1cee53c700d55c8cfb1ec365d7fdd",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/town/warehouse_crate_pulley_01.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 23905,
+      "sha256": "ee3373aaeb719afe71d413bc92c4f645be6c560b1d4c360d9282c3aae36cac46",
+      "blob": "08992305019ece87e2ea7e4d48ea3d50d018bdc4",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/town/warehouse_crate_pulley_02.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 24343,
+      "sha256": "ea61275e7ff78af65ba1e68ed75490dfb771ea72702dcb36d3a27e4995ca5fb1",
+      "blob": "95f9245681564a8dc68d6064b89853f65a4846b9",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/town/warehouse_crate_pulley_03.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 23096,
+      "sha256": "dc0a53777c7357d532a9fce969762be8bfe7a431c321e4109c2176cca88d56dc",
+      "blob": "4d1e3c070382fe770ad0ad689d296b5e041c53f7",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/ui/prop_banner_flap_01.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 19460,
+      "sha256": "94964c65b0fb2c917b2fcdb01f35c806a0b1c5e798c23a270907aa981f220aa1",
+      "blob": "c17fe390488bcc0796367e9a1b686b7877ebc3b2",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/ui/prop_banner_flap_02.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 20269,
+      "sha256": "1a4ddd8e09cdc6873592f2a6f0d6db7a31d980168474d1a8a3ee6de1a83f1be8",
+      "blob": "bf97d847d60de8aeb986833955e070f8a5fe286b",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/ui/prop_banner_flap_03.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 16694,
+      "sha256": "ecb9b5fd49e306b56b2ebaa51415211a41beb599174ce615b6f6775219e07e1a",
+      "blob": "9211de36b8cb4936cde0f310a3cc8b2f08a64dc2",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/ui/prop_banner_flap_04.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 20072,
+      "sha256": "3710f6d19ff315b4cbba00533da0c09fc1662c7b60572221a36ccf17fc4b35f6",
+      "blob": "03865b2bd4c1a4b51055d2e07cc49232b9d85101",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/ui/prop_lantern_clink_01.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 15426,
+      "sha256": "429c3983cc7a3b4554fb77544535402a3b7e36e9c56fb75888e65af5ca34c70c",
+      "blob": "d269e440d9cb4c503933a810ca4698d03ad6d724",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/ui/prop_lantern_clink_02.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 17275,
+      "sha256": "4263e79c448f8bf1802c5a49b881f2a489cd9ddbd35b8b1bed9fa1ac383b5df3",
+      "blob": "80c6ee54300ecd40e4512fb2dc0c2ba1bb4f2655",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/ui/prop_lantern_clink_03.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 18557,
+      "sha256": "8e1fd11d471b4ae94ac4caaf9507b7de73b4b9dc91fe8de8a2590dd10bfb812d",
+      "blob": "085ff4a01af104484dfb91125f3b493f9089ad03",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/ui/prop_lantern_clink_04.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 18083,
+      "sha256": "59db9ebb18637cfb8dc523b9b1fc951a08ca9b408709b873dd1a33d8fd4c24e3",
+      "blob": "86c3171620c272be0f1e2302ce6516c0f11c5d58",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/ui/sys_mode_toggle_01.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 10895,
+      "sha256": "345660209c856260aacba0020c52c635d0f3600353a533abd834042215e7fd13",
+      "blob": "3ace934943bca60333cbbed14c69c74af44f2713",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/ui/sys_mode_toggle_02.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 10406,
+      "sha256": "dc34e19e9479b659bce509133b1fe6c3419eccd23c626c245f9e7a41a275e7eb",
+      "blob": "6bcfc247e305d3a7a9d9b238c4b2bc5f75eb04ee",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/ui/sys_mode_toggle_03.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 10707,
+      "sha256": "0f95155bd65461722ca6d3d6ba19f47a69aabf39603c1f963f78e118c05a2426",
+      "blob": "244743e2d89194498a64df4e3cb2406cc55be8b5",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/ui/sys_mode_toggle_04.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 9442,
+      "sha256": "5b4bb1966dd23ab953e62a22bcb94b8c07bbaeb0ddf69d0426654a9e843422b9",
+      "blob": "e71983dee107f7998d387777d8d0add631e14a44",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/ui/sys_teleport_01.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 17130,
+      "sha256": "1b64d47f93192c40e3f0916c899e387d2af4de88b56535af9ef33ef7215f702a",
+      "blob": "f15abb71f221a87ff1c2940e078c95bd51b93562",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/ui/sys_teleport_02.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 18632,
+      "sha256": "58235c4dfcf7c08beefa8f2d50020a47462c359ebb3b28192eb708dbf478485d",
+      "blob": "b2ef4073358563647aad06bbac917c5b8a749c93",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/ui/sys_teleport_03.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 18208,
+      "sha256": "2f29fed3a37ffd99d61480f8a147ceab16ab9e3b79e10f81322b60e78b902056",
+      "blob": "45ae208606277c0cdf0f24c88df31a9defab406d",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/ui/sys_teleport_04.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 18045,
+      "sha256": "850836aaf83f7980fcb40eae640121953c207d6c7e47127114e0a477efa6c315",
+      "blob": "b92679e9813463f40868357910bcac11779a1e3b",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/ui/ui_click_01.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 6595,
+      "sha256": "cdb93d1be8808080aee85cb117a281d0a101658ace8fe7aec4a9ab8ad117a354",
+      "blob": "861c9e5a1860ff04143ba53270b888d0800cd8b5",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/ui/ui_click_02.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 7468,
+      "sha256": "ce72664cb6a237fdfde6a5a47a7694a7d96c3185e38751857c47c11b1442ca37",
+      "blob": "2eafe54d4c2e8d3ce004bcdfacbceafae5384b63",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/ui/ui_click_03.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 7340,
+      "sha256": "2c855627c52a41c9be891388a8020083bb3101e3ace88a7f24c03fef0d702c1c",
+      "blob": "4479f1ee3062fa4b4b7816f77dcd42ad7052c721",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/ui/ui_click_04.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 7757,
+      "sha256": "30e90fa6781e1278e58d90cf5cbdc4c5b9bb86ce7f833f4d4b3fe906abaae022",
+      "blob": "f6fff47e1360358433b5dd5b40248a41e12dce71",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/ui/ui_hover_01.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 7671,
+      "sha256": "c9c553904af983cee9b934763879a42f6e34c6ad65e9c27454e0d4d0cfb5bfc5",
+      "blob": "aa2b1a368f540c3f0010d393f89235de0fc47ca4",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "audio/sfx/ui/ui_hover_02.ogg": {
+      "revision": "05cb803c5a7abe6c6f9638c476c24384c7e43feb",
+      "bytes": 8003,
+      "sha256": "6f1f97a525ddca8bc361a3199e5c011b866ba6e031d41eb53919b7e943703868",
+      "blob": "fab1474b4086d53e4d126cf4995e9308a6de7af6",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層音效（ElevenLabs 生成，見 floors/floor-090/audio.md）"
+    },
+    "models/abyss/f090_v3_curtain_bastion_wall.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 1905192,
+      "sha256": "4b0015856febd33df0821b4c027e0a4378ed948bf2aca96349615a220a98affe",
+      "blob": "3b0c3c6ed6746dc4b24ced7f86631576d9dfda6b",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/abyss/f090_v3_gothic_trunk_wall.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 873412,
+      "sha256": "86d427cb449543f02ab800a901abac92935289531212ae3c248562ae38702512",
+      "blob": "1dd1cacc9d0dc3dc173841e998cb7659a8623af0",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/abyss/f090_v3_town_block_slate.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 1907772,
+      "sha256": "40c42fb0d66a4dfc70aad50b0e97bf598cb000738afec7d50390e32a91f92f88",
+      "blob": "c37515a7d0ff7921d897d5a47b1e468ebbe60c10",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/abyss/f090_v3_town_block_snow.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 1864636,
+      "sha256": "382c8a38d2624527582901fc81c32ef0da41b3106b91448aee7752928a10aaf9",
+      "blob": "e1411562e2e0d77f240b3cea48f0c2b9cf81e302",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/arch/f090_keeper_monument_tripo.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 1656080,
+      "sha256": "89a048e085134e9506f1323dd5e3f6d063259f6cddc9ef401dc1e3f1de7456f2",
+      "blob": "2e6b8f8898d746ecc022fbb1918b15de64d52f46",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/arch/f090_vestibule_arch_bay_tripo.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 1941288,
+      "sha256": "d54bfa17fcb334c355d85ec1fb2b1cf569b60885e50a57625bf437f429a74f85",
+      "blob": "f75acfa7da7447490f8783fb03132f726da086a5",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/arch/f090_west_split_ramp_3b.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 127084,
+      "sha256": "f676d140648edcaf50787524d3f48f6def9ac000bc36398e4947eefb52c61335",
+      "blob": "19ef00faa71f890b7fa66c2e7a7afa0d55d28e8f",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/colliders/f090_alpine_house_a_col.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 38260,
+      "sha256": "e58d84f1ed1470a78a7979ca7abd05392c147fd1ea9a29ee097d1d6cbba7f24f",
+      "blob": "00f9b32bbc32ddb5a286a75c62756a459ffd4ab1",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/colliders/f090_alpine_house_b_col.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 38984,
+      "sha256": "9ce31c4883f0ca94562fde046ffb9ca46a2fd61311abc02d07ad24e80ba3d10a",
+      "blob": "872d4ae029925014f8d7a0d9b9340b4f808ee74b",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/colliders/f090_alpine_house_c_col.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 38864,
+      "sha256": "27a0532b16a1e1086857250b3563724a636295dd08e49b248a0b42f3a7fbb62b",
+      "blob": "d528a8507950d3cc058f72b6ea7d54112863ba08",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/colliders/f090_alpine_house_d_col.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 38764,
+      "sha256": "a72f1304aab60434530d0203317f6ddaddf2c9b84a9f84b0e96a436b314087ac",
+      "blob": "3d291b8da7de014685204c79d89d84529a48d340",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/colliders/f090_alpine_house_f_col.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 33632,
+      "sha256": "d9116f927c3e23629373020d54c17ba6075123d46c08c222017eb1b092c4bd67",
+      "blob": "cdada853124c0b1d01869e8772168f1744bf060a",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/colliders/f090_alpine_house_g_col.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 38816,
+      "sha256": "08fdbd4e200deb41e5a1d70a87ed6d04bec23a83b02b4026225a71a6c61c49a7",
+      "blob": "8d69e37d84b2f539e8dd22dbbf8f3ba7ae8473b9",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/colliders/f090_alpine_house_h_col.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 39152,
+      "sha256": "0bf6e231daa89b24b1be20d98f9b9e96b44241ccc31c64aece90d2cf06e423a0",
+      "blob": "ccb9acf963aeb4d508526676abc869a8d29dbd3b",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/colliders/f090_armillary_monument_col.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 61488,
+      "sha256": "7489155b3f1035ec34c409991047fecd286df29860cec02e7114053ee823a8e0",
+      "blob": "1426ac9c859a17008e716f7d55cfd34705c63fa2",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/colliders/f090_bakery_teahouse_col.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 50984,
+      "sha256": "4638292e560e23e9922757bd182e779d176caeaf64eb135d38eb95c6a62693b1",
+      "blob": "62f5295088d0a6590a41b3f183a7205f6d0b58d1",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/colliders/f090_cableway_tower_col.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 22136,
+      "sha256": "9c5b122fcfae02d2e6c305d602fa61bb296d382130b2c37b2e07a9eced1317cc",
+      "blob": "cabfccd2f1d47714999ce08b7cc002053c3e555b",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/colliders/f090_city_wall_tower_col.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 69556,
+      "sha256": "ad16cedbebcbefa4cfc3ed60dd9e7ceddc560955d17e0043724e2e43de80df48",
+      "blob": "bb5de076104c77da635633af6ead13ce4d0b4ca8",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/colliders/f090_cliff_winch_crane_col.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 122400,
+      "sha256": "6e32d766fb6e9c287440dfca5fb3d9d3fd501eedca24cb12af7fc01ea7ce67e4",
+      "blob": "7c9232cb078e9501c6c1f3ea38c61933175c1534",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/colliders/f090_clocktower_col.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 53576,
+      "sha256": "2fa2c48159d4ce9674c2be59382404bf2a060ecb4022a68086f8faa9156c2b39",
+      "blob": "73092414e5120cacf60bab92beeaf8e2960cc1f8",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/colliders/f090_cloudmist_bathhouse_col.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 58192,
+      "sha256": "2fe2fb51faf1d8f0038a9e2f098d279a41d86252b1ea7ca8d41de3b211f72879",
+      "blob": "4f05ec463fcb9319e005e8f0e7a678c0a3cdd5b2",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/colliders/f090_cloudsail_terminal_col.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 59676,
+      "sha256": "6e81938e93fb88611795f810383650cb591b24d3cc6f0e6ae9a0b081dbb09809",
+      "blob": "82722fdb31a7b9fe1b0de493615e7835c2cfd7ba",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/colliders/f090_communal_oven_col.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 31196,
+      "sha256": "c07b8981012b641970c5053ccf15d83f0a6599c9ea08ff1f3a3a48ba704e165f",
+      "blob": "d65491d141ec6e78e94cb2c102b3513674c172c4",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/colliders/f090_conclave_hall_col.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 60008,
+      "sha256": "7d4cbaf06ac4d14d67743f6bfa1d6224469e115765fdd35ef4311e93ef7fb1b4",
+      "blob": "ec66f70f644a3ca78d4f31dc6ca7873303da9b8d",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/colliders/f090_curved_planter_a_col.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 93672,
+      "sha256": "35455e8e7196388365ef0708803c710bfed99b6b416f25514037aad317aab0ea",
+      "blob": "1e0d331b0510ab1b4a32c80ce88e5d950dff9ca4",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/colliders/f090_curved_planter_b_col.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 61536,
+      "sha256": "7858de30f7b56e226bf9e8416f366b2662fd9578fb3c54ac1f72bfc2b3db6fb5",
+      "blob": "f9cf05a44ee84e82b95a1a1fc96d44a57961e8de",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/colliders/f090_greenhouse_col.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 51004,
+      "sha256": "570339f7c528d51bd46f3ac2e29a135f0fce474c62f7a13371f8ff146fec711e",
+      "blob": "4535a474077e4976d5ac3152d78063b8c1450ca1",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/colliders/f090_guard_booth_a_col.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 22152,
+      "sha256": "9e7498d4806c0ebcaae30d0d55df776a506bf64e5f861053b2670714ab377bcb",
+      "blob": "eb26224bf0fd5d7b98f489ef2e3a8d7188500faf",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/colliders/f090_guard_booth_b_col.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 22320,
+      "sha256": "11ac4b5ac6d1abed8b573aa80ff9b6aa3ca7e800d59ceb50ed1414aca04bffbc",
+      "blob": "a89d518e60ac39a9f2b9853332822c4ead0e664b",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/colliders/f090_guardian_statue_col.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 23116,
+      "sha256": "da8011475c0c0e66cd7811fb8f9acd51bf5aba1185ab5f681f0a2b63183e6d3d",
+      "blob": "8c25f68318525a991cbaafc5abd3094fb4122207",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/colliders/f090_hero_statue_col.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 27068,
+      "sha256": "88fc080b631415a0193a803e1293f971afe6cd0ba454803c1ab6c852740e050c",
+      "blob": "89efa57b88088ff953626f0c5ff9babedeefd821",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/colliders/f090_keeper_monument_tripo_col.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 138916,
+      "sha256": "bdcfbd9274d2b06631e96675b8fd3305e1ce832b8f021b0fa8ee01dfc085d7c5",
+      "blob": "31e4c917e8eed9e6c1a9e67e6cd4c9abdbda7f99",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/colliders/f090_north_apothecary_col.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 50828,
+      "sha256": "db8b97683707f56d63eb680714a54d49f2254571432cb1bb4a741041d04702a0",
+      "blob": "ecc3c61365ede0f29028afe545afcbf5184eadc0",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/colliders/f090_north_gatehouse_col.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 62628,
+      "sha256": "b802e2569edfcf2e4fb4e3d3ad76287e0987d35e9e4e9acfecba44583fc0444f",
+      "blob": "3d12b906ab54425535268263f949de4b78982d79",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/colliders/f090_outfitter_shop_col.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 50600,
+      "sha256": "a53db865b4a935905fd79ccf9cec73337c204f3f3988f02da25768e12ce9bc83",
+      "blob": "1fd77f8fb89ecc60f27576c39a5864dec97e33e2",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/colliders/f090_post_office_kiosk_col.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 38616,
+      "sha256": "84db13d9787d154da3c7a4068db827391e7e57716273690b936bfd4353c54289",
+      "blob": "e887a6f278d6ff720d8100dd690dd59fe9ce347d",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/colliders/f090_recruitment_hall_board_col.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 36592,
+      "sha256": "6bd5d7d85e580dc553415a7e7878cf4b8df30d2031e893045eefc8a429d41255",
+      "blob": "13734937ff6a7c7caf7018b58ab988f2fbcd138b",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/colliders/f090_resonance_gate_col.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 28336,
+      "sha256": "c627d1a637ecff7a0c8dda1e766fa15b3d0bdd051e3db91aff227d01e3e55c52",
+      "blob": "77e6ac75b8ab1bc8555f427de3124aa600da98cd",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/colliders/f090_ruined_temple_arch_col.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 26176,
+      "sha256": "e8c90d5e95ae76eb2e7665edde5ba6d57f57fadd081fef78713523ecd28ce519",
+      "blob": "965e7c06db235548ad25bdb7129e38d726f8c648",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/colliders/f090_skybridge_teahouse_col.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 50652,
+      "sha256": "8a8b0a4d9fb59e4bc093f5838f302716c55030dc988040db313e0228a3c7a8e2",
+      "blob": "849c74dd59756950a0db7a42f630a4da6b7b6806",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/colliders/f090_south_vestibule_gate_col.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 62704,
+      "sha256": "55f8208e54209918e79bec93e358b670c02d539d7e1a161253d14e77dde3a91b",
+      "blob": "72783d525b54d4fd38abd57bec138d91e646de2a",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/colliders/f090_starfire_tavern_col.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 202448,
+      "sha256": "796dc12028814129371d10d7cd8920cf5c41cdccc09b3f881eec77694c952c4f",
+      "blob": "c97bd3b7afa760adf209f3c3399ad18ad2757caa",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/colliders/f090_stone_fountain_col.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 34368,
+      "sha256": "ac38cbfc61ecab5293e93e9630a8680e26686e54475c52a5bbcc80054c3b8828",
+      "blob": "a77442377addb5419655ff3c74b512450a77e911",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/colliders/f090_stone_well_col.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 72404,
+      "sha256": "908772c093076ea51c8d84c6c3e220fc69fb7d3608b241a4f3fc8156b0131ba2",
+      "blob": "bb52b0c97ca170327b5223ccaaac00cb42a56e38",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/colliders/f090_transfer_gate_monument_col.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 160500,
+      "sha256": "700104bc520f9e94e40bc8c96a6edfb583d5e659107a599d32573924d1818725",
+      "blob": "da22bb5e6a82899bc15db408395a41cf9c2aa35e",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/colliders/f090_vestibule_arch_bay_tripo_col.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 152480,
+      "sha256": "7a9b2814617faad8cd106eaeff17785644e4e855d02c3ebe53c3b9c7d1757744",
+      "blob": "99bf9648707d1472aa27e45ba272e746f50b381d",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/colliders/f090_whitesteel_foundry_col.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 58068,
+      "sha256": "692624397050dcfe6f985584110fad2f4aa96d6289e5d7732f1d1e88a7b1c6de",
+      "blob": "a8c7809939406ce95d1fd76b16d61b4511e8ed89",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/foliage/f090_alpine_pine_a.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 28236,
+      "sha256": "897ab4d282ad4984ddfe7bd860cc05b6e9ac27efd1f33472814a9c9a4683ac36",
+      "blob": "b2799b68e70d1b50b237d7744b2730071cc91214",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/foliage/f090_alpine_pine_b.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 23948,
+      "sha256": "d7ac2d259c81d3cb5d01cde0a711f5e3386cbbd5ec0756edd93a09e5b0e349ff",
+      "blob": "0f29fef829ec92e36247da18a66a0ed6bc019a61",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/houses/f090_alpine_house_a.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 1781656,
+      "sha256": "a93ff3dca95c545f520abe830e9617267e055e866221dff348c9947d9c52137d",
+      "blob": "efb98f7c58c56f4265a7e69de03873f014e1d5da",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/houses/f090_alpine_house_a_lod.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 530020,
+      "sha256": "de4c8353755eb042b8c230023e3da3a696d0b1b1aebdfebb61dab6d74f6965e1",
+      "blob": "b302a14d07db8445b98299162603853ffa0eb35d",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/houses/f090_alpine_house_b.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 1831368,
+      "sha256": "e35bd7061fb0322b84735b9c2f698bab9643d675b21c64343ee3baa960fcf508",
+      "blob": "3a6c64f8141b9418ec5a00ea36daa69e5b3bb2ff",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/houses/f090_alpine_house_b_lod.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 554980,
+      "sha256": "880d104848286a82280a36bb68389c093641c08f2d851dc4d70bb756fec0160c",
+      "blob": "9b85ab5848e1bc278cc2bec949ed18bedda7b1fc",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/houses/f090_alpine_house_c.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 1971124,
+      "sha256": "f3aed811cbee6e98903dfe70e60d78a3ad223092cecf1e746de9693d3d4b622a",
+      "blob": "a9afcda3c7ec3e9d09b6106f272228ecffa1c481",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/houses/f090_alpine_house_c_lod.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 581008,
+      "sha256": "2049b4ce25cce9db5dd058f132f39f55e7b3f90f47d8f4a75feaaa07d10704a7",
+      "blob": "d330fad8e3d7e95eeb6d7eb69b87187e6fc3414e",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/houses/f090_alpine_house_d.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 1750428,
+      "sha256": "aec1be37f4546d12d383d69a9113cc9df5e1ff2a9589da2eeb03fef48ffe034a",
+      "blob": "60eab2ea5ba3947c22253597efc68ee0e4e8a5f0",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/houses/f090_alpine_house_d_lod.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 533788,
+      "sha256": "ea6b3e849bea98f97be10cb5209809a724959a90364f0f83c5a6ac2e5be11484",
+      "blob": "6234098c7895f203dfa98cb03324f31017fa6f97",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/houses/f090_alpine_house_f.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 1836996,
+      "sha256": "75c9e80f20db9dbe7edcfeaa80d81ab5614aa5a33761e394cfc4099e7a7c1fb6",
+      "blob": "e5612df4643b65f1f1f51a8f28b6a6674d169576",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/houses/f090_alpine_house_f_lod.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 562320,
+      "sha256": "440723bc48679cb5c3ff87f94b98ef9bb40a093fe8b90ce946a42d8300d2f697",
+      "blob": "f0ad8977700b402d87653605989722fca2933561",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/houses/f090_alpine_house_g.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 2010444,
+      "sha256": "f914278aa447c6e08393a7374b542c5d31b13c7e7d6dee007f038772f08a9487",
+      "blob": "6d1cf091207afb75418c4b1fdd8684cf050df412",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/houses/f090_alpine_house_g_lod.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 561016,
+      "sha256": "4c4e939b670ec4f1a02179fb1f8a8f032cd060350a8b2c25c235f801651d04a9",
+      "blob": "216432f98e71cfeb9311a0b151d65f3f8db5ea50",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/houses/f090_alpine_house_h.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 1979296,
+      "sha256": "b45871a21ab29ebf86113418080142f1e7512f44e1898277d4cda82d3e221a1a",
+      "blob": "a0e14ef3396c4164c806c51deed35eb1ce1708be",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/houses/f090_alpine_house_h_lod.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 573620,
+      "sha256": "69aee5b6c30606f9051ca287c73671e6b19368576e1d2328ec8f49167768417c",
+      "blob": "8315be454cbcf60366dec4b788bec1f830158450",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/landmarks/f090_bakery_teahouse.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 1764776,
+      "sha256": "463f5d6a877c91653f297a037690e47ce5d402a40a7ecbad65ca7d8b78811163",
+      "blob": "c9b43a3335f130b62f95aefbf9180f5a33065bab",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/landmarks/f090_clocktower.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 2029228,
+      "sha256": "edb75ea267c381b3bbe98703ef1038ab32c4d7fcdac42f156d43f76846a7a0d2",
+      "blob": "787063030f78fd9e6b46a8fc74ccb1059012984b",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/landmarks/f090_cloudmist_bathhouse.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 1805672,
+      "sha256": "fb33c86498039d3b68388445aefff072d729b200d8ef4f527eba27a0c8415733",
+      "blob": "d365f4a1190714a98e6c6c83a6060b9113d187ad",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/landmarks/f090_cloudsail_terminal.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 1817604,
+      "sha256": "8f2fb58949b9fa7108b1c5e88a2c121c621faf699ed13629b0ca24e663fce4e6",
+      "blob": "e56a0c7af359e065ca78d537eeaaaa76927983e6",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/landmarks/f090_conclave_hall.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 1999588,
+      "sha256": "b4d039b026761c428ec56594cbea8653cc0f2da1d5e47fca32da9b1867232ea9",
+      "blob": "7302e6c26417e4d9262cc77d836fea508851bb83",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/landmarks/f090_greenhouse.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 2030156,
+      "sha256": "e19526a4d21ac228e4bed8f56149a07cd1a6374968de74bcfd634138d1408b86",
+      "blob": "ced9498e3007d56809bb3939ecd7e3458aea7af3",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/landmarks/f090_north_apothecary.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 1911280,
+      "sha256": "7534babc757d18fb01e0a55a13a29240ae7b67e633a387bf1ff8546756a0381d",
+      "blob": "062a68d79ab7af345279792e7a6e0c58cacb9694",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/landmarks/f090_north_gatehouse.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 2228764,
+      "sha256": "89bdc6ebf9a1143d1696490e2be49cafeeb1a50b3c2da0b8bce705482af222e5",
+      "blob": "05da90cd3ac5958fb6216df51e800a61b5fa05b5",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/landmarks/f090_outfitter_shop.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 1844816,
+      "sha256": "4159e62109633fcaca53ab2839dd9313683ac0c81132104adb74091a7b3c868e",
+      "blob": "3440b2a53ea909a10ad015f5d733688553e58fcc",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/landmarks/f090_recruitment_hall_board.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 1630652,
+      "sha256": "dcc371b91e2cbc000ccb1c2b8ae95a0cf166382516a0d53f5f23485d18488d89",
+      "blob": "ffbeb0c6ae8d778491e7a264e4481a9e99591df7",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/landmarks/f090_resonance_gate.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 1862140,
+      "sha256": "9fc5062acc33863b97e6fbc1c537a144b1ead7a879c7c05e03798cebdc9ce7d4",
+      "blob": "01fe7a726529d557d2e901685279fd712072e0c5",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/landmarks/f090_skybridge_teahouse.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 1790392,
+      "sha256": "ff3572a55a7a1c5dbe23c26fa63480bd9f6bf25e0d0868d3751b94b87ced47ee",
+      "blob": "2ddf1cda23a8ec5e4facf35f390be3c0cf4a2727",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/landmarks/f090_south_vestibule_gate.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 2002064,
+      "sha256": "4be2393854b504ec4814abe13cd3eab26b9e45ab3cf6b057654ca48ed7969543",
+      "blob": "376a575034f12b1d08b35be85617816f45f777f6",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/landmarks/f090_starfire_tavern.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 2226256,
+      "sha256": "d3bc8d597366e83ad38b3bcbe679f6588a360c799abc1b935ac070827079d65e",
+      "blob": "c2f68be7c56761e7a4672bdb87baf2ecbcb7d077",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/landmarks/f090_whitesteel_foundry.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 1972712,
+      "sha256": "daae81e78fe6697819e8f355d93013e926f4ac649182df19feb4a832ad69f083",
+      "blob": "d75a19d24e213f39bc26af4523ff66720a73ac29",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/megaclock/f090_anchor_chain_seg.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 1583788,
+      "sha256": "c26a9b3ef9b6e71390f271495ca189499f67cc0f52618f708f5f38c9464bb637",
+      "blob": "f3ca05091e2730a103bd27a4e3d05a2c9f631633",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/megaclock/f090_ceiling_rib_pillar.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 2936792,
+      "sha256": "0934e1bd4d8a70ca1c60c60991b52c1cee5a96041c4d174dca166ddea488e0f3",
+      "blob": "3bad872fab8391a92c057a9958b89270ba5dcee4",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/megaclock/f090_megaclock_gear_master.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 1797416,
+      "sha256": "5cffcd1b1b81918123109436fd3c0ac2c2d240ef084c277ac832632b16974f8e",
+      "blob": "bd0bfe3046e45ffee0bbd48ad4d9ad8e74bde73d",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/megaclock/f090_megaclock_pendulum.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 1640912,
+      "sha256": "2761c681af17049e94d6122512c8c22fa469267eb1ec04ee0697f57c353cbbd0",
+      "blob": "73bed60bc3fe1ca686985faa81a18b62dbb6a4d6",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/megaclock/f090_tension_anchor_base.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 2966260,
+      "sha256": "814d1e5c089aa928a4278479ac3161ccbf7f98c0437809e95a450dc6e061cc3b",
+      "blob": "fc207b8cf2dcc57d3b2295623a7007f53e218818",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/megaclock/f090_twisted_steel_cable.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 1610836,
+      "sha256": "a7386b726380f7458085ca3819361cdf478ed24337357d9a38fb847c77eec2d7",
+      "blob": "72c19f6140226819f70ebeef65ec9813f652a2cf",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/outskirts/f090_cableway_tower.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 1794624,
+      "sha256": "e0838fae8fbbc4302e3632fba16f61db2ca92f714da74eb03d3fc80f711e7b39",
+      "blob": "24cc60478ad9b87ea1dcd65fe1d5c202368f68ab",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/outskirts/f090_cliff_winch_crane.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 1543572,
+      "sha256": "f1472f0c6db4e693963677c96435943b8cde345235da0c9e74cfb6e4a3eb1ef0",
+      "blob": "708e734ac6ec033bb4307c687806c970824cea36",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/outskirts/f090_guardian_statue.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 1865052,
+      "sha256": "df932cf2abfd786beb732f4a383a6b1d862014a29aeec3f952efad9b73f047b6",
+      "blob": "cd30b5c4f8102e1663dd3058d53d432e3843d36a",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/outskirts/f090_ore_gondola.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 1839372,
+      "sha256": "87feddb94f393cc319c99c387adcec94b280324c4a58dba1591fb2a48056113d",
+      "blob": "d09ccfa5e96a7bf3091cb7636048664180ce64b9",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/outskirts/f090_ruined_temple_arch.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 1704480,
+      "sha256": "4754f710a3661fc3d4e7013f7ffe64a1ff816f7a24a0061accb3ba5de243ef1f",
+      "blob": "f5d384561565416313a5bfde41c576a32bd87bcb",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/props/f090_anvil_rack.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 574220,
+      "sha256": "d5e46badafa16277827e309c3d1b5960d1c1e469b866d90b1e279134fb9482a9",
+      "blob": "d7cfe3b20e4864aa027842f425955725c1f2667f",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/props/f090_armillary_monument.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 589624,
+      "sha256": "876a80fcbd6d37fec482fa47d041ceca4fe572c650074c0f3cc05a83ff1b2368",
+      "blob": "68ba24b8d6a15c00893fddaafa4c9bb0821513ab",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/props/f090_barometer_pillar.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 547136,
+      "sha256": "61938a8b17559c05cb046532191f6ab98a67126b530633fd97e111f8c10bf815",
+      "blob": "b494483283c589a59d5796a1c6a66a18a235d538",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/props/f090_barrel_rack.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 535536,
+      "sha256": "0aa79811d6db8fb3521e877bf4e581ccac656fa7668b52bb8c2e58e0ef937948",
+      "blob": "0f65ff7b8dc13a541b938a41f60f25e0fca85b10",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/props/f090_barrel_single.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 554700,
+      "sha256": "a84d21ca796055aa0cc28a9fb3055e38ca2d8ed178a7d488d53d338d4580d8ce",
+      "blob": "d6fab98fad5d9e758cde159697cff18eff572c93",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/props/f090_barrel_stack.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 559560,
+      "sha256": "0dbff513af7c4070c3210cad90bd47c924f6ab9c4b58939e50b3ea3f41452d77",
+      "blob": "9c13134274f55c53000bd93c1ff1f221c223ec96",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/props/f090_barrel_table_set.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 568548,
+      "sha256": "6d9694ea9bb8bdb642c1a4bee3dd8a6792dcccf18791cf38862391f83be3c6e4",
+      "blob": "142d8078f95d6ec106f80e0596ec945473c52fad",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/props/f090_bench_rustic.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 493788,
+      "sha256": "45900fd665cb0042d150b9bcab7a28dd9605c993383331a2b041c5797ce8780f",
+      "blob": "708f362c92e113cfb4cdc2aea6594713bccf0d90",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/props/f090_bollard_a.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 511740,
+      "sha256": "c84a4e57a13167c3b8b62b7a8e6218c57c7537ba4187bc45bb942782b31d0f57",
+      "blob": "88bc5a7153b438c7a7dc0f990b4268803b39dea2",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/props/f090_bollard_b.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 530656,
+      "sha256": "3c1f8ff3bf5fdcd3ef365b5fe949a33c983b752e18326f2ab7223974919f5d27",
+      "blob": "0fe85fff3c2c898055d294ffabcf2359c3ad405d",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/props/f090_cafe_round_set.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 524552,
+      "sha256": "d40d1e221f9a14d9cf4381243693605268a382d92e0b8191f29b0ed5fb673862",
+      "blob": "536fdcafd88e4357ed92d83eb6c5e01e7382ecf0",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/props/f090_cafe_table_set.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 545468,
+      "sha256": "c66716e7f88d5e8a2d5d814ce84239e0a2f7cc4145405cbe79a9625762a90e1d",
+      "blob": "6db5f12b043fe2d948aee339c37f2e5bd34bfc1d",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/props/f090_cage_bollard.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 24660,
+      "sha256": "4bf9aa55587b16ff84ddfac997dd3f225f6bf88ce2591301a06117ecc318ebb1",
+      "blob": "99ef3b6fe7733d1753a299688df86d03d57fad5f",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/props/f090_cage_double.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 28532,
+      "sha256": "d933e0a8dcb0004106af7c4d3e54ebd4b17a5681b61833e4d96c4936bef0169c",
+      "blob": "0657994bb40fd02262ddc7c96ba74edfe8f24dc7",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/props/f090_cage_single_a.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 24496,
+      "sha256": "5dae2dcb358a364cb843d6b67c8b11129c42cba55e20b9b7cd788ed730196db0",
+      "blob": "066bb34f9afc515da6db04fccc63f5d8ba6fd2bc",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/props/f090_cage_single_b.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 24468,
+      "sha256": "15c77ae22f57390964b808fd979176329fcfc16b096a9f70a9c9f8d71082b612",
+      "blob": "9819f51a395a25ceb45349af87ac7fdaf73e5a07",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/props/f090_canvas_canopy.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 462004,
+      "sha256": "d05331f050717ce13e23fa554bca60a24659daa4855f2e3c1739bb0f81aab3eb",
+      "blob": "ad59eb10fc9a1e8984368eec40bb86ca14e1ce79",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/props/f090_canvas_canopy_b.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 450900,
+      "sha256": "5311bb830f302e72f8434141571112a26bc8a685c47e34d99eafc3a86ef6e0f4",
+      "blob": "e9902e75fd6bb224effe6eacfb3af3c29d82eaf2",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/props/f090_canvas_wagon.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 524160,
+      "sha256": "ce2454f87cad10a66e9f9b006128d73f6cabd25ed9d64cf9be1a6702ff450e91",
+      "blob": "19fd57cf958bda542c16986c9746c53d6d816115",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/props/f090_cargo_shed.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 10104,
+      "sha256": "3f713552c76ec743d4b5d86a0f9bbdf5c91dc1baabab78f3a18c4c73df119dfc",
+      "blob": "1bcfbf140fc7f0a898e9a49eee0a19507f45213b",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/props/f090_cart_crates.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 566380,
+      "sha256": "15164794d85019ebdcecd63dd42dd85e12abb815a5537bb0436b4b4e024b6469",
+      "blob": "a85e1f74686aad77fecf8675d52f9f76be0f7932",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/props/f090_cart_sacks.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 573908,
+      "sha256": "c9540e8bf3fc0544ad89022e16135292aaea7de6c6259f1d199fe81e3431ee54",
+      "blob": "bc9df863091c4ff7594ed0ee70e46e4bf74e5455",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/props/f090_carved_curb_unit.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 425100,
+      "sha256": "080fd5a2af5ab144695e081d99f7e51553fe62402f924eed5e87c0d01cb37815",
+      "blob": "51e204c9e1c4382cdb00f560cd746ef762cd769e",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/props/f090_city_wall_segment.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 633200,
+      "sha256": "9fca8dfc0e6fdf1640da6989ed48d904d3c4e096ca03c6db13a5ab3fe81bb1be",
+      "blob": "cb797414c08dfa2903e607bebdc745b4f88548c3",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/props/f090_city_wall_tower.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 620284,
+      "sha256": "c573717b0b58b8d3986518f7f0088e8afa3a4a9856d00452c5aa8b85ad0745dd",
+      "blob": "369624426d0a3e4c680533b6f89e86fc1120aef6",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/props/f090_communal_oven.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 558912,
+      "sha256": "4bb4878fb7bbac481b8e741d0c63a7d22573efb3b7c07ec6e4f1e7d4cdcfecec",
+      "blob": "5ae0d2a555e67d31ec3a816257944f2440243906",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/props/f090_cozy_chimney_woodpile_rack.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 223524,
+      "sha256": "6ee15bedfa0a0055ec1b0321aa65746bde3f69c538a07501bc98c3259e2bd830",
+      "blob": "fb34384055a8baa3bee1279eac6544669500a81e",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/props/f090_cozy_cloth_fur_stall.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 231952,
+      "sha256": "eae7ad4ae0d6e6ede737996545d80eec08b8a4771882cf2817251c791495c7a4",
+      "blob": "440f7bf89b1c9787a324406a3201acc7c9892342",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/props/f090_cozy_covered_bench_shelter.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 526736,
+      "sha256": "be4d2293ca21cfdf7b018bea57e94c299602d0fa986ef776e007a6894ba95d44",
+      "blob": "6aff2661abf935d73bf9aa5dd096b1955f16aa59",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/props/f090_cozy_doghouse_kennel.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 461896,
+      "sha256": "9552a1e8fce549d18a73eaee22b06ad358c029f7986adf8105f1770df3d3a38c",
+      "blob": "219f5e8e4828f3fd6837a85c67f4fd43c4ee3aa9",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/props/f090_cozy_festive_arch.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 596176,
+      "sha256": "1b2578c8ad2604f8b17afeb581bbaed4d3e41082b0ea5c64fea2a3a13aa51900",
+      "blob": "0ac6a13d039b95f91ab7edb95358d15ab1aac523",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/props/f090_cozy_flower_herb_stall.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 238424,
+      "sha256": "8ac64da667275ca92f0097d4c177a91c2f2047173895c535abb678ca4ba60f0f",
+      "blob": "52e85698bfc64f85c17a2588232ece97b8aac57d",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/props/f090_cozy_garland_pillar.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 636372,
+      "sha256": "fa6f411aa6de4fa982c566e867ebf7e6c7a7298da44bf002102f41931c26b209",
+      "blob": "bd2c4bd39a855284a89acad1862d4abcaabbb5b6",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/props/f090_cozy_hanging_lamp_post.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 223444,
+      "sha256": "74878e6ea3b5545ab76c6f7a441434c72ed956c5f98f608ddc3a2064e431aca4",
+      "blob": "72ed076f101bc6c9d1ed893dde9888b9d312bf70",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/props/f090_cozy_horse_sleigh.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 549272,
+      "sha256": "d3046f13bf8d047700357b668ce0df91104733d687a7d8df26e9c15209d71ef1",
+      "blob": "773c4f670c92f3e1d8259b01c39cb1ac83ad35f2",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/props/f090_cozy_milk_cans_crates.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 526816,
+      "sha256": "f1390999792294e6b88642b0617859196cb0f237f68d5717d42fb3f5b5e37709",
+      "blob": "86672616447e0080773ff3f8dd4d6c4078ff67be",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/props/f090_cozy_notice_kiosk_warm.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 237568,
+      "sha256": "ff53b3caba27877b839c9acf6339dd8e9368e2777661146bf5cba1d2b94d4d5e",
+      "blob": "e598d83569badba19eb6a1b4b15b21390afa4921",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/props/f090_cozy_snow_mound_soft_l.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 344440,
+      "sha256": "1b90e77ac7c1bf060883f8c30195fb531bcbdcfea6c52ce7439936e82487c793",
+      "blob": "115354eeca7d0a77696aaa1a626e00083f80b7ee",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/props/f090_cozy_snow_mound_soft_s.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 352556,
+      "sha256": "23b23c59cd17baaae66c5cbd99b7596bf8f1b3ceb979d359e7cc43fff41ecee9",
+      "blob": "852736f0aa75be1a2577af06a98c1ad565f41d14",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/props/f090_cozy_soup_cauldron_hearth.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 218728,
+      "sha256": "2474a6fdc64be10f3df7aea6167c56d79c12943b0f6e22320effa4709f201e7c",
+      "blob": "277e6add2f0033fc855f64374c4ad885717a156f",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/props/f090_cozy_stone_trough_fountain.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 218228,
+      "sha256": "f36c3303affa3a52b934c672f52625137f9dde0a53725cbe34081386025621cf",
+      "blob": "6ce62f3e5863a98df877e204252f298d8990273a",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/props/f090_cozy_timber_fence_seg.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 555316,
+      "sha256": "f5784a33b70b59b57800c9fd53efb052d8c347ff048d88d474e885d104da51c7",
+      "blob": "c1a7e3cbd65a47f9c37f0a278565942dcf5ea4c2",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/props/f090_cozy_warm_rest_nook.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 223180,
+      "sha256": "3a3e7995b50b6d5bf5d02d7fd60d73f7b58d78277d899622aaf099c8a3a971a8",
+      "blob": "1eeec14f942ae2d8a1328bc8ef6753ee5525868c",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/props/f090_cozy_window_planter_box.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 435764,
+      "sha256": "593b6f6cbf79f08b128fe618c87a908c14ade1433faaae6ead51a53b2c1467ef",
+      "blob": "7731a193485ef98f8e5b9b010e8588066521a116",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/props/f090_cozy_wood_signpost_lantern.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 576608,
+      "sha256": "39827f96cd42f2f74ce6ce3e66356325c7b90178d50234bbd64ad900bc07a97a",
+      "blob": "746171b60daf25aac57301f24d75ca1243741584",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/props/f090_crate_open.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 545436,
+      "sha256": "ca3cbc3b118666314ce7ff868188bcc96ce0f3b783ccf0301a41021da3283a07",
+      "blob": "d4135f01300bea8027f346de97e9d8839dba6a1c",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/props/f090_crate_open_b.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 541744,
+      "sha256": "519a3f2c06954ca5fa5a040f21ed756c61a55d4f5f0286912e90f7e0a8bdd85f",
+      "blob": "9e2bd297a3c249436d0f54fdbf19b3d6c54f499d",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/props/f090_crate_stack.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 600664,
+      "sha256": "4343d7d53cfc487f113b6fa854bf49ecfefb496116e4da24587a7c8c38090423",
+      "blob": "f28f3feee6ddced8146669ec7132d26dbcf7c614",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/props/f090_curved_planter_a.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 586780,
+      "sha256": "b30f08d2d6e6698cf9b671d887d9faecba7696d22d144131459206f8a878ac43",
+      "blob": "c78d4d5e3fb9f22119f849aae0345d7573b2e1a0",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/props/f090_curved_planter_b.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 541600,
+      "sha256": "047612c0eba478a5f9f18e069674b41eaf42a6fa95aac32a942ccd4707190739",
+      "blob": "4adc00fee8c49dbb4ed9f61710b4de27552e3418",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/props/f090_doghouse.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 461896,
+      "sha256": "9552a1e8fce549d18a73eaee22b06ad358c029f7986adf8105f1770df3d3a38c",
+      "blob": "219f5e8e4828f3fd6837a85c67f4fd43c4ee3aa9",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/props/f090_drain_grate.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 5552,
+      "sha256": "b49761ea13cff349f6cb3e06c018c00c033d60e0c6dc45ca24fa23139279072b",
+      "blob": "cf5ec098d46efcb43b12b31bb5695a937eaa2f1a",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/props/f090_firewood_pile.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 508404,
+      "sha256": "9296a16d85e059263b90fedf436e7e70d5a1aa8ce9e5573eac1a93bcd4b867f0",
+      "blob": "3a6e49bb8163847ae943013fb985d85b669c74b3",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/props/f090_firewood_pile_b.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 508404,
+      "sha256": "9296a16d85e059263b90fedf436e7e70d5a1aa8ce9e5573eac1a93bcd4b867f0",
+      "blob": "3a6e49bb8163847ae943013fb985d85b669c74b3",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/props/f090_firewood_rack_a.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 507544,
+      "sha256": "a0bbb140f01ecae2251a134bc3e4433c5c363956cac2bb23f24c51bf67e9b2df",
+      "blob": "30e07b890701422d0abe4a73afa71935b57268a1",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/props/f090_forge_hearth.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 535084,
+      "sha256": "3954668af162e3abc912051150fe07af5c487ba9cb9f1d2026c5c0df0b012576",
+      "blob": "1f7a4075684d7447f3608f8db2a4e13aa74488cf",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/props/f090_guard_booth_a.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 556960,
+      "sha256": "38ea4cd207a1ebfc836d63bc3458605be9ed5b14b3f7696f4a75b99df92d76ad",
+      "blob": "6d59f4a25673c312b87bd02b79f7aae91ca302ed",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/props/f090_guard_booth_b.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 584856,
+      "sha256": "fb742b3cd676b86f3e3fa6b613ad2010240a09b2b202ac8e9a729609de62ece0",
+      "blob": "7138cfec5b3d292b1e971d8111231e4664b4648f",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/props/f090_guild_banner.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 561868,
+      "sha256": "187538853ec719334737793fead968365e0d199271f76d0ccb5c1d17df6fbf56",
+      "blob": "5e71e3cf39c1e26c2a13d1654c59d931076a95d2",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/props/f090_guild_banner_pole.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 586296,
+      "sha256": "df225b3129c9f9fb72077fa235d8f6e586b5f000e5292b4eea46832e4f673e53",
+      "blob": "248745af5510a6469f1b4006b3a8918d4de00ac0",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/props/f090_hearth_stove.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 496564,
+      "sha256": "d8f342300e5030ba23798579c68badcd257cfe644d09816e9cb9a927a2564c23",
+      "blob": "bc5da337501be8810ce8ed1db3c9a78374fa4688",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/props/f090_hero_statue.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 561704,
+      "sha256": "f7498e5f0b55c0a9ec666f1b77018eaf0214c0f1c96dbf6b9fd936c228c62e4c",
+      "blob": "62ef78061051003287d8e5e7b9d22227f16d4e93",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/props/f090_hurricane_lantern.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 48892,
+      "sha256": "1236686759ff8e2b2474d05337f5876a973f6d10395a97f9f6d542874ccc702f",
+      "blob": "66408b7ba3ad6b8d14f792ad939d27ca645c1047",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/props/f090_lamp_single.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 596720,
+      "sha256": "7eb440399ae07e0f711be76d8602bbca7335e209b3b1fd6f03491715b18717d7",
+      "blob": "393a4343c532bf069468df367900959d12a76d8a",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/props/f090_low_wall_a.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 436928,
+      "sha256": "6e05207525af7c6a1c05dab0f0e24785993195cdbbd0a7d7d19e1ebf339da1ae",
+      "blob": "837fc7c4a9a8d8eac130e2e3db28053ad72a12dd",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/props/f090_low_wall_b.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 440852,
+      "sha256": "a52ceef6c86ac0dc299e2289bb6420a6938eeb371adab18fc152162311d11b65",
+      "blob": "24573f2a47ed6b928b58075cc7bf45824ec2d733",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/props/f090_low_wall_c.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 513180,
+      "sha256": "8c7301491495d8a7a19281093e381174776c367751344f2d7632a96997b855e1",
+      "blob": "febeda371c50f50eb399db504c1c81c35e934be6",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/props/f090_notice_board.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 574044,
+      "sha256": "bda38f1098dcec0537912c9983e900229f9405af8fa459ed2145c25afb7d069b",
+      "blob": "6374f5c05dc30c551146dc69ac94874f58e44927",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/props/f090_notice_board_a.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 574044,
+      "sha256": "bda38f1098dcec0537912c9983e900229f9405af8fa459ed2145c25afb7d069b",
+      "blob": "6374f5c05dc30c551146dc69ac94874f58e44927",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/props/f090_notice_pillar.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 525596,
+      "sha256": "0cdfce1038e885581ebe32a6b7d7513b636fecf559f1da9f3bc5bcba241cc7da",
+      "blob": "5db8197e26b46a4b6e2c38a43a228358b78d3698",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/props/f090_plaza_hero_kit.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 605380,
+      "sha256": "9e689b5fedda42ed3a2233eb0b4a12fb1b5e240ba42d2057c2f3366f595b87d0",
+      "blob": "ab0afaf91df31ac95805085d33a09ce8eb04ac25",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/props/f090_post_office_kiosk.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 541900,
+      "sha256": "e0f271ef8f57df4a046f3ef74623cc9f0714513bb48794a9f667e8e3e18f80a6",
+      "blob": "9bbe999905b092efb2834b4e797138584d76edb2",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/props/f090_sack_pile_a.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 521048,
+      "sha256": "13fc6300b7ffdf7755ef04d1f4f6526437e94184254de2285eb7c9f213a4eee8",
+      "blob": "026cea389eec893d406505ea23ae33d5cce6377d",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/props/f090_sack_pile_b.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 511504,
+      "sha256": "bf1f808a667e18a0ddae67bd7e66ae279b9aaac9ebbb4d8f76c8919b530af022",
+      "blob": "64228ebe61dde09edee74ec888ec4216413dcf6a",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/props/f090_shop_sign_wall.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 5724,
+      "sha256": "b39617fce5bbe8cb0504260b92ef6dffe9d4b851dd3355fde59b5283f21ba86c",
+      "blob": "dfbd440874f6b07ddabf16a0cb517e450ebe9713",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/props/f090_signpost.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 540384,
+      "sha256": "98ff2d626d7d47b9438ce77cf5645c47b9cf79fe99b24dda1f30227eafdfdfca",
+      "blob": "4ef123934f88f44596d597db69d62e198b8f7140",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/props/f090_signpost_a.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 540384,
+      "sha256": "98ff2d626d7d47b9438ce77cf5645c47b9cf79fe99b24dda1f30227eafdfdfca",
+      "blob": "4ef123934f88f44596d597db69d62e198b8f7140",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/props/f090_snow_bush.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 605152,
+      "sha256": "80fe315d69e4eeda95dede9316369904de5bb179a8e1b16816c8d03f8abe10e8",
+      "blob": "4aafe7f6b8d1a40acbe9717c1116e00095e27481",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/props/f090_snow_rock_a.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 442688,
+      "sha256": "7ed37af11e25b2233bf1a580c9056e2dd75d711e73645d341ec94c04d203c9e6",
+      "blob": "922e2d0e34ddbf3d0e11ceb585aadc9e15ae74f0",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/props/f090_snow_rock_b.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 451096,
+      "sha256": "3cac71647d22af66ac4de44ef2ae36d5c6a4ae7d2ffe9420a786c734149dbd09",
+      "blob": "71a12e2f2e6315c57be8698018d80200d6411816",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/props/f090_stone_fountain.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 545032,
+      "sha256": "f17863c4fcf2bf62ee311f9878ace5dfb88d9d2426169b51929c1ef4152e4335",
+      "blob": "3ee850ede7ccda44f477f3a9b4abe6c91ee84014",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/props/f090_stone_well.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 512412,
+      "sha256": "fca2dc0bc10f7629cd24f2a02599d47198bc6595e187ce114d1f059bf4438dd2",
+      "blob": "27182d32865ccda81f61f8dc1c7b44adc2412eab",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/props/f090_timber_fence_a.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 555316,
+      "sha256": "f5784a33b70b59b57800c9fd53efb052d8c347ff048d88d474e885d104da51c7",
+      "blob": "c1a7e3cbd65a47f9c37f0a278565942dcf5ea4c2",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/props/f090_timber_fence_b.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 518044,
+      "sha256": "448f2cd87b6637d2944ddc0f64c65e97b65c1fbbcc3061eab40afdf5f338bf5e",
+      "blob": "ef7c31c52da26dd96e67eb45bb40ad073ed6748b",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/props/f090_transfer_gate_monument.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 878808,
+      "sha256": "327bfe290a4716fc2b514214ac7498adf67f83ec042177a6409e8f028177ad94",
+      "blob": "502e5436429590a530953359bd9c389944132b4e",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/props/f090_wall_pillar_lamp.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 548180,
+      "sha256": "8334021f9b0879e5ed035fda2a637c43407e4eab6deb0aa0d9660f670b22b8b6",
+      "blob": "f2371e55066a4e6eddd834153e2e51b94e107256",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/props/f090_water_trough.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 510988,
+      "sha256": "7fea93ea949ed83446187b1c7bec8e3f815e382838f73e4bd1f7a44c797f06b8",
+      "blob": "2abd8f570f854517375320359b1301b2695ee1d2",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/props/f090_woodshed_a.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 555504,
+      "sha256": "02164f4a08838e6d5e3070722c33ae2c4e7bbe650f291fc71317fcfa31d3b8cb",
+      "blob": "41fab926931f371ad5085c2335ff24e881f312c8",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "models/props/f090_woodshed_b.glb": {
+      "revision": "c06611b979aed3aacee03792d3bfd101c55f6fa9",
+      "bytes": 539328,
+      "sha256": "a3e4617c6bd474f089ce8e81228787ce23ac8ec61098fb6a7e796322f7e30aec",
+      "blob": "50ea912f8ce4c746c42c33fa990a566ca977a0e7",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層模型（建築、道具、碰撞殼、巨鐘、深淵）"
+    },
+    "textures/abyss/f090_v3_cloud_wisps_2k_mask.webp": {
+      "revision": "2f53c85326d6b38bd0639e0bf71a5dee49e43f90",
+      "bytes": 88338,
+      "sha256": "7648ee65bfbf54c2e114ca5bac30b0e2de9e05254c853267d2e27a37cf7ba5f9",
+      "blob": "ea88678b960f53f06b4b96aa2da5b55e936923fd",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層巨鐘、深淵與松枝貼圖"
+    },
+    "textures/abyss/f090_v3_dark_basalt_arch_2k_diff.webp": {
+      "revision": "2f53c85326d6b38bd0639e0bf71a5dee49e43f90",
+      "bytes": 53730,
+      "sha256": "8bfe030de0ce80d21fac58e32bd70a95a9116bcbb8781affe256bc0c3e3ca8a8",
+      "blob": "b0c5ecca2c27f4e7d3a535bc5a538f0c6270f587",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層巨鐘、深淵與松枝貼圖"
+    },
+    "textures/abyss/f090_v3_dark_basalt_arch_2k_nor.webp": {
+      "revision": "2f53c85326d6b38bd0639e0bf71a5dee49e43f90",
+      "bytes": 98324,
+      "sha256": "68d39aed8ce2b9b808d9e0fdc60d31aee1c70a34b9cceff6086c3d3056267009",
+      "blob": "e10bbdb4c5522a3a93afa6f82adf83eeed87642b",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層巨鐘、深淵與松枝貼圖"
+    },
+    "textures/abyss/f090_v3_dark_basalt_arch_2k_rough.webp": {
+      "revision": "2f53c85326d6b38bd0639e0bf71a5dee49e43f90",
+      "bytes": 31652,
+      "sha256": "c7bcbd10f5ede91da0ec2357141256ea421521230715f660137a607bc07d2edf",
+      "blob": "bd2aa6dea81043109f4363494ebbb5ee31f2fc76",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層巨鐘、深淵與松枝貼圖"
+    },
+    "textures/abyss/f090_v3_shadow_snow_roof_2k_diff.webp": {
+      "revision": "2f53c85326d6b38bd0639e0bf71a5dee49e43f90",
+      "bytes": 65840,
+      "sha256": "df3670c8e0a51a330384278ba3720a941cc40124c07ddc6fe1c1c2ea3c0c2356",
+      "blob": "ae30b6264a8deca6b87e62ed78c9a0ff3f632b21",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層巨鐘、深淵與松枝貼圖"
+    },
+    "textures/abyss/f090_v3_shadow_snow_roof_2k_nor.webp": {
+      "revision": "2f53c85326d6b38bd0639e0bf71a5dee49e43f90",
+      "bytes": 92242,
+      "sha256": "0fb21229518ebced513a99efa0df0b9ef110bc22df8eea03934748ddff038c60",
+      "blob": "b6ddeae6b955c9029f5143fa34b1b4e32e88d2f3",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層巨鐘、深淵與松枝貼圖"
+    },
+    "textures/abyss/f090_v3_shadow_snow_roof_2k_rough.webp": {
+      "revision": "2f53c85326d6b38bd0639e0bf71a5dee49e43f90",
+      "bytes": 18188,
+      "sha256": "556cfd70509f2f847fdb3b810f7477ca09237ed9d01d42f31987a2a185c82dec",
+      "blob": "aa4ba2109c51f58031c8ddde80107033ca281583",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層巨鐘、深淵與松枝貼圖"
+    },
+    "textures/abyss/f090_v3_terrace_ground_2k_diff.webp": {
+      "revision": "2f53c85326d6b38bd0639e0bf71a5dee49e43f90",
+      "bytes": 61534,
+      "sha256": "ff71a6fa5efaee4e71b98e33a8c2931d04128b584a89c95880a9d34348bc8b30",
+      "blob": "135fefe96858f1028c4e7f8d3984709b9a63e6d2",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層巨鐘、深淵與松枝貼圖"
+    },
+    "textures/abyss/f090_v3_terrace_ground_2k_nor.webp": {
+      "revision": "2f53c85326d6b38bd0639e0bf71a5dee49e43f90",
+      "bytes": 31334,
+      "sha256": "e3300ea06c0a689d481a6dddec2594d177b2e556463c5bca6b10bdace733827b",
+      "blob": "ec5f29e5402e24f782f514ba8037cfccccf7f73d",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層巨鐘、深淵與松枝貼圖"
+    },
+    "textures/abyss/f090_v3_terrace_ground_2k_rough.webp": {
+      "revision": "2f53c85326d6b38bd0639e0bf71a5dee49e43f90",
+      "bytes": 28266,
+      "sha256": "810bf8545d658f80838257c65388819febb853abd181d0daa01bbbfe37d55d24",
+      "blob": "44e7adb0697e6da87a684c3bbf6af073507dc9ce",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層巨鐘、深淵與松枝貼圖"
+    },
+    "textures/abyss/f090_v3_town_wall_2k_diff.webp": {
+      "revision": "2f53c85326d6b38bd0639e0bf71a5dee49e43f90",
+      "bytes": 93912,
+      "sha256": "bf246342c970c49e053b873c48df25fc165db493ddd029cb3ed1ac8b13ab3259",
+      "blob": "3c161ae51b6477cfa34a48269f4a0bb1f6f49d8b",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層巨鐘、深淵與松枝貼圖"
+    },
+    "textures/abyss/f090_v3_town_wall_2k_emit.webp": {
+      "revision": "2f53c85326d6b38bd0639e0bf71a5dee49e43f90",
+      "bytes": 29438,
+      "sha256": "4937ba073e926f18989dd4061e2ffe515901b1e750dd0d280166791706be2af0",
+      "blob": "93c629e551b54156120d82cec0c9274fd4f74bd7",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層巨鐘、深淵與松枝貼圖"
+    },
+    "textures/abyss/f090_v3_town_wall_2k_nor.webp": {
+      "revision": "2f53c85326d6b38bd0639e0bf71a5dee49e43f90",
+      "bytes": 177178,
+      "sha256": "0d85b70e8185c492b461f92cd66c8a4e7e3f03d0429686adb2f6f3bea4b6a182",
+      "blob": "2f3be8c7031f4cc7bdc101b12e43021851c3cfc3",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層巨鐘、深淵與松枝貼圖"
+    },
+    "textures/abyss/f090_v3_town_wall_2k_rough.webp": {
+      "revision": "2f53c85326d6b38bd0639e0bf71a5dee49e43f90",
+      "bytes": 26852,
+      "sha256": "10e5d865bc67196610f417edf9fffe9e992476df433f847a81c0e45c0de20ce9",
+      "blob": "80f2727fa6ddd674c95ca759f503f55b454b30c0",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層巨鐘、深淵與松枝貼圖"
+    },
+    "textures/cobble_2k_diff.webp": {
+      "revision": "9a880fdf032ff2756d472b0a289496b840ab9093",
+      "bytes": 449222,
+      "sha256": "04b10f13486a0c91513ac86a042fc6d6390a17035e89039203d47813a8aa9c7c",
+      "blob": "b74dcc1a448a25584c7dc18c9296f4e30aadbe60",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "2K 實拍貼圖，對照見主倉同目錄 CREDITS_CC0.json"
+    },
+    "textures/cobble_2k_hra.webp": {
+      "revision": "9a880fdf032ff2756d472b0a289496b840ab9093",
+      "bytes": 307570,
+      "sha256": "d1068add94698217f3c8d0eb928fa4a577e34785888f3d8814790e7ba0ef656e",
+      "blob": "b330da6305c90175f311e3b3cda5ea5d1460cfad",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "2K 實拍貼圖，對照見主倉同目錄 CREDITS_CC0.json"
+    },
+    "textures/cobble_2k_nor.webp": {
+      "revision": "9a880fdf032ff2756d472b0a289496b840ab9093",
+      "bytes": 397904,
+      "sha256": "338910f936f2d45c95a0c71c9b21c57ea73c53f3e684e273d735f6ef0bc55521",
+      "blob": "5585b0f3f5d1b68f9dfa23bfad3aa080e0031bb0",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "2K 實拍貼圖，對照見主倉同目錄 CREDITS_CC0.json"
+    },
+    "textures/f090_pine_branch_alpha.webp": {
+      "revision": "2f53c85326d6b38bd0639e0bf71a5dee49e43f90",
+      "bytes": 430226,
+      "sha256": "a40bbb81c0fbd13e535ecdbae153f0838ab3f683a986cb84b731e0bcab3d45f9",
+      "blob": "275dd238e3e2c12813e3b49c77cc6c0173cbab6d",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層巨鐘、深淵與松枝貼圖"
+    },
+    "textures/megaclock/f090_astrolabe_rim_2k_diff.webp": {
+      "revision": "2f53c85326d6b38bd0639e0bf71a5dee49e43f90",
+      "bytes": 337156,
+      "sha256": "6001bc3e32eb3acd3db7b26a0b571556b7a77711d9ff09fc8b6bfe08278abcf5",
+      "blob": "92a9bc67394ac2606286090e927f92ad5e908649",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層巨鐘、深淵與松枝貼圖"
+    },
+    "textures/megaclock/f090_astrolabe_rim_2k_emit.webp": {
+      "revision": "2f53c85326d6b38bd0639e0bf71a5dee49e43f90",
+      "bytes": 80494,
+      "sha256": "9a33e83aeca4c738bab62e619d1f012465587ef9e26259fe27f5c232b35ae185",
+      "blob": "eaa6b477971234400193c26f081590f9c4301375",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層巨鐘、深淵與松枝貼圖"
+    },
+    "textures/megaclock/f090_astrolabe_rim_2k_nor.webp": {
+      "revision": "2f53c85326d6b38bd0639e0bf71a5dee49e43f90",
+      "bytes": 445226,
+      "sha256": "c5385b305478741afcc0df594005dfd65b97ed00ad65179ce7bead401d64e503",
+      "blob": "4d45f4bcf513f24f2306bd15d7060c76ed4c1649",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層巨鐘、深淵與松枝貼圖"
+    },
+    "textures/megaclock/f090_astrolabe_rim_2k_rough.webp": {
+      "revision": "2f53c85326d6b38bd0639e0bf71a5dee49e43f90",
+      "bytes": 90430,
+      "sha256": "5fb5daecddc5c0bb0f020d9619fd152b4ca9a022c759f321b6be470318aba5ad",
+      "blob": "4b165498baa500102f3553bc26ad1c83b97fb263",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層巨鐘、深淵與松枝貼圖"
+    },
+    "textures/megaclock/f090_temple_relief_2k_diff.webp": {
+      "revision": "2f53c85326d6b38bd0639e0bf71a5dee49e43f90",
+      "bytes": 106534,
+      "sha256": "7ab5de2de9b44d77f81b9a4515953c16bbf7d39821e5d7a2ea720eb4abaaa986",
+      "blob": "6681ecf0ee259858cbe0149fddc0efc677abecbf",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層巨鐘、深淵與松枝貼圖"
+    },
+    "textures/megaclock/f090_temple_relief_2k_emit.webp": {
+      "revision": "2f53c85326d6b38bd0639e0bf71a5dee49e43f90",
+      "bytes": 18760,
+      "sha256": "c745950699fb73a549b17c0dec064618dce388693d6769ced74144fd6113e3b5",
+      "blob": "2e00e35b08b4963fefc26a1584f2304e64626245",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層巨鐘、深淵與松枝貼圖"
+    },
+    "textures/megaclock/f090_temple_relief_2k_nor.webp": {
+      "revision": "2f53c85326d6b38bd0639e0bf71a5dee49e43f90",
+      "bytes": 245800,
+      "sha256": "b3224fd73811c50e1c67e260ef73c6315372ff5908e7d1e8c446b1f057cbf576",
+      "blob": "3e4549dfd4d902af668f00dabf1c5b1fc8a30355",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層巨鐘、深淵與松枝貼圖"
+    },
+    "textures/megaclock/f090_temple_relief_2k_rough.webp": {
+      "revision": "2f53c85326d6b38bd0639e0bf71a5dee49e43f90",
+      "bytes": 37788,
+      "sha256": "c5d3602ff8ac86c007b7f9fdb2873eae34b28a963461c0fa09cf5ba4d47e42f8",
+      "blob": "a71e903533193918a193dac4498b1c933d6944c0",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層巨鐘、深淵與松枝貼圖"
+    },
+    "textures/megaclock/f090_vault_starchart_2k_diff.webp": {
+      "revision": "2f53c85326d6b38bd0639e0bf71a5dee49e43f90",
+      "bytes": 197278,
+      "sha256": "c762a28fa85205bdc366e3b6d72329367ea6edf453693c85bbe03e20b611791a",
+      "blob": "c6df7778d905ceb0e6b2c507acee16f528f2332c",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層巨鐘、深淵與松枝貼圖"
+    },
+    "textures/megaclock/f090_vault_starchart_2k_emit.webp": {
+      "revision": "2f53c85326d6b38bd0639e0bf71a5dee49e43f90",
+      "bytes": 159896,
+      "sha256": "a5df74175f81999b47c10f28a25e7ea5512a6cc0cc8f283900fa3fc8939f0d55",
+      "blob": "538a1610dd5bd14d3a53fb228ded81cd686edf71",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層巨鐘、深淵與松枝貼圖"
+    },
+    "textures/megaclock/f090_vault_starchart_2k_nor.webp": {
+      "revision": "2f53c85326d6b38bd0639e0bf71a5dee49e43f90",
+      "bytes": 424272,
+      "sha256": "b9ed5024b5393055e9190565f253beffe1d7ae2b6c4fb13dbcd252b3d5b389b6",
+      "blob": "56af35177a1fce4a93f2cf7c8fd130844b9e4515",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層巨鐘、深淵與松枝貼圖"
+    },
+    "textures/megaclock/f090_vault_starchart_2k_rough.webp": {
+      "revision": "2f53c85326d6b38bd0639e0bf71a5dee49e43f90",
+      "bytes": 100496,
+      "sha256": "f148a11c757007d66ca3bb2491c60d596cbee926d4e2cff6794edaf6e74526af",
+      "blob": "0b46c6b41ff3612da9a727445f7186532a3f9da7",
+      "license": "CC-BY-SA-4.0",
+      "author": "tommykm",
+      "note": "第 90 層巨鐘、深淵與松枝貼圖"
+    },
+    "textures/mud_2k_diff.webp": {
+      "revision": "9a880fdf032ff2756d472b0a289496b840ab9093",
+      "bytes": 459088,
+      "sha256": "23fbc0c5379e0e1841599e91fc0f4bee6eb0a08d1db41c15a3288c84337e3fa5",
+      "blob": "9daf370a4cd6ab46b59cab357cee9e7f50fb64c6",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "2K 實拍貼圖，對照見主倉同目錄 CREDITS_CC0.json"
+    },
+    "textures/mud_2k_hra.webp": {
+      "revision": "9a880fdf032ff2756d472b0a289496b840ab9093",
+      "bytes": 425284,
+      "sha256": "d20b7f374c1ffa4c77992b460da888c40d4f445419488c4d533c7bd64330248a",
+      "blob": "55f245aebbf23597fa53c5b6b53f10644be1005c",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "2K 實拍貼圖，對照見主倉同目錄 CREDITS_CC0.json"
+    },
+    "textures/mud_2k_nor.webp": {
+      "revision": "9a880fdf032ff2756d472b0a289496b840ab9093",
+      "bytes": 390976,
+      "sha256": "7aaeed7fcbeac15e36965e1f886b135248ca1000f82fe20c433f12f7c5842ffb",
+      "blob": "41d5ff22cb47cfae0e04e49b823b4f4c8d05224e",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "2K 實拍貼圖，對照見主倉同目錄 CREDITS_CC0.json"
+    },
+    "textures/pbr_2k/castle_stone_diff.webp": {
+      "revision": "9a880fdf032ff2756d472b0a289496b840ab9093",
+      "bytes": 460384,
+      "sha256": "2a1299d71573ab038ced3f8106c68506db1830ed7e45aba66a7e789d7336d96f",
+      "blob": "de1cbb011f5f736dbf15961659f2aac1867de383",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "2K 實拍貼圖，對照見主倉同目錄 CREDITS_CC0.json"
+    },
+    "textures/pbr_2k/castle_stone_nor.webp": {
+      "revision": "9a880fdf032ff2756d472b0a289496b840ab9093",
+      "bytes": 441296,
+      "sha256": "0b886f461926946efb497aedabefc406084d026dfd813a9be7f3e64e97cd243d",
+      "blob": "faa3ec1675f1cae7dd7c764bd9dac1b88d436402",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "2K 實拍貼圖，對照見主倉同目錄 CREDITS_CC0.json"
+    },
+    "textures/pbr_2k/castle_stone_rough.webp": {
+      "revision": "9a880fdf032ff2756d472b0a289496b840ab9093",
+      "bytes": 299302,
+      "sha256": "4243d064b0e7c67d089d90639b7fb4169c346f67f24701fa515d4850c4614142",
+      "blob": "24c0d3f6eb35d2de8ec9a33eccc07187ac4b1971",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "2K 實拍貼圖，對照見主倉同目錄 CREDITS_CC0.json"
+    },
+    "textures/pbr_2k/dark_iron_diff.webp": {
+      "revision": "9a880fdf032ff2756d472b0a289496b840ab9093",
+      "bytes": 384812,
+      "sha256": "970845286b423a0602db4fac968958a8235c0a746558d1387bed4e02dba67dd9",
+      "blob": "97195797b75b03efa93205feb753863bca1c278f",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "2K 實拍貼圖，對照見主倉同目錄 CREDITS_CC0.json"
+    },
+    "textures/pbr_2k/dark_iron_nor.webp": {
+      "revision": "9a880fdf032ff2756d472b0a289496b840ab9093",
+      "bytes": 440814,
+      "sha256": "d967dcd68872ea50d0eb66b387444b4c1fa2a54998c2c184f4aa67dc64940fef",
+      "blob": "a7271ec48f85dc959612bdc70b091d5220e62371",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "2K 實拍貼圖，對照見主倉同目錄 CREDITS_CC0.json"
+    },
+    "textures/pbr_2k/dark_iron_rough.webp": {
+      "revision": "9a880fdf032ff2756d472b0a289496b840ab9093",
+      "bytes": 7518,
+      "sha256": "78865a872abaf6c9f9d3728a979cc1b91af588c83df67ec736f6f3f17f008fc1",
+      "blob": "2fd367d17c36dfb8819cafc6d71aa9f5237e244a",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "2K 實拍貼圖，對照見主倉同目錄 CREDITS_CC0.json"
+    },
+    "textures/pbr_2k/fortress_slate_diff.webp": {
+      "revision": "9a880fdf032ff2756d472b0a289496b840ab9093",
+      "bytes": 432504,
+      "sha256": "08ec000afe09b7e1fb5b77091e497f51681005f0a867e367c1c75900e683611a",
+      "blob": "e4ceb0742abcd04c24259c47ce44dc1e86fa1c32",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "2K 實拍貼圖，對照見主倉同目錄 CREDITS_CC0.json"
+    },
+    "textures/pbr_2k/fortress_stone_diff.webp": {
+      "revision": "9a880fdf032ff2756d472b0a289496b840ab9093",
+      "bytes": 438004,
+      "sha256": "136d00038f81b39ba5894525527bc4bd2e1f4684483635e22ffb759fee85d81b",
+      "blob": "9743fb4f8a6ab5e0490c614653e40fe4f4beaebb",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "2K 實拍貼圖，對照見主倉同目錄 CREDITS_CC0.json"
+    },
+    "textures/pbr_2k/fortress_timber_diff.webp": {
+      "revision": "9a880fdf032ff2756d472b0a289496b840ab9093",
+      "bytes": 431868,
+      "sha256": "1fedb4d9c7776630c166f0f836954afc3aee8e9d0a33235aa86ad063ae189311",
+      "blob": "12787a848cdce80036354d7713eb90ec7ad9a898",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "2K 實拍貼圖，對照見主倉同目錄 CREDITS_CC0.json"
+    },
+    "textures/pbr_2k/oak_wood_diff.webp": {
+      "revision": "9a880fdf032ff2756d472b0a289496b840ab9093",
+      "bytes": 381214,
+      "sha256": "31c1bc00b20891ddd4694056c7ce9b54ca3f05eea51247a97c43d94755d3a3c7",
+      "blob": "b2c070517db34ea00a8fcd39fb86c7ff2cc38573",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "2K 實拍貼圖，對照見主倉同目錄 CREDITS_CC0.json"
+    },
+    "textures/pbr_2k/oak_wood_nor.webp": {
+      "revision": "9a880fdf032ff2756d472b0a289496b840ab9093",
+      "bytes": 65838,
+      "sha256": "917ea570ce2b82588c48dcc92c96c693079ff67db077196ea584c9a394b5c2a0",
+      "blob": "e04c743166870e48caa3690a758c0aa142406a2f",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "2K 實拍貼圖，對照見主倉同目錄 CREDITS_CC0.json"
+    },
+    "textures/pbr_2k/oak_wood_rough.webp": {
+      "revision": "9a880fdf032ff2756d472b0a289496b840ab9093",
+      "bytes": 450956,
+      "sha256": "73f5583984de8984c58812c24eadf2df9c4f77f485d7a652c58e1e0a3c63dd3c",
+      "blob": "105a1bb38cf5e4428c7c8cdeb32340534640dcca",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "2K 實拍貼圖，對照見主倉同目錄 CREDITS_CC0.json"
+    },
+    "textures/pbr_2k/plaster_diff.webp": {
+      "revision": "9a880fdf032ff2756d472b0a289496b840ab9093",
+      "bytes": 27254,
+      "sha256": "ff0ab3319b34dd9762735c4d1adb278ab191b21bece0479c54fc2d1a40f38d2a",
+      "blob": "e0da9eecc1a69b496833e4fb613901c9d0f942e5",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "2K 實拍貼圖，對照見主倉同目錄 CREDITS_CC0.json"
+    },
+    "textures/pbr_2k/plaster_nor.webp": {
+      "revision": "9a880fdf032ff2756d472b0a289496b840ab9093",
+      "bytes": 446926,
+      "sha256": "c484d2092b3a6c4bc9a85b17af37e68af417b843950a2f84e80ca982ecdffc1d",
+      "blob": "71eb9f127369f73ab0b668df283c578a95f894d7",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "2K 實拍貼圖，對照見主倉同目錄 CREDITS_CC0.json"
+    },
+    "textures/pbr_2k/plaster_rough.webp": {
+      "revision": "9a880fdf032ff2756d472b0a289496b840ab9093",
+      "bytes": 418244,
+      "sha256": "2892b6da9890ea8ca1a4e9c06c6dd406bcefb1483f4f4415d3390dab24f050b6",
+      "blob": "01a2eebb0722302fd5397797d4b08f93eb96fdeb",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "2K 實拍貼圖，對照見主倉同目錄 CREDITS_CC0.json"
+    },
+    "textures/pbr_2k/roof_diff.webp": {
+      "revision": "9a880fdf032ff2756d472b0a289496b840ab9093",
+      "bytes": 438848,
+      "sha256": "12dad2fbc074bc7e6e5de8921da10ac18e87a66b3ac9385d233ab16e49306ba6",
+      "blob": "0dfbb2b42045fc836a0cb1823d62778b3f35402c",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "2K 實拍貼圖，對照見主倉同目錄 CREDITS_CC0.json"
+    },
+    "textures/pbr_2k/roof_nor.webp": {
+      "revision": "9a880fdf032ff2756d472b0a289496b840ab9093",
+      "bytes": 450600,
+      "sha256": "3904c5beb546219f7a7e841415f96c405eb8018b2e71264431c88fe0557ab8f6",
+      "blob": "dc4f82138aaaa2667057c7502161d6b59942197a",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "2K 實拍貼圖，對照見主倉同目錄 CREDITS_CC0.json"
+    },
+    "textures/pbr_2k/roof_rough.webp": {
+      "revision": "9a880fdf032ff2756d472b0a289496b840ab9093",
+      "bytes": 7518,
+      "sha256": "78865a872abaf6c9f9d3728a979cc1b91af588c83df67ec736f6f3f17f008fc1",
+      "blob": "2fd367d17c36dfb8819cafc6d71aa9f5237e244a",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "2K 實拍貼圖，對照見主倉同目錄 CREDITS_CC0.json"
+    },
+    "textures/snow_2k_diff.webp": {
+      "revision": "9a880fdf032ff2756d472b0a289496b840ab9093",
+      "bytes": 370208,
+      "sha256": "f0d348b2c0c685e48b4badb70655a65f2bcdbcfecaf3f84cf5a241b8edee9a38",
+      "blob": "dc7fe6b36dadba354775b451589ab67fe1c83390",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "2K 實拍貼圖，對照見主倉同目錄 CREDITS_CC0.json"
+    },
+    "textures/snow_2k_hra.webp": {
+      "revision": "9a880fdf032ff2756d472b0a289496b840ab9093",
+      "bytes": 123816,
+      "sha256": "4d7610ffe22259c1ba43b23ca30febdd8e77afafa1228f4f0b36bd44f1efc681",
+      "blob": "96e835e02021c2a22ad21186d5496b34346c8a38",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "2K 實拍貼圖，對照見主倉同目錄 CREDITS_CC0.json"
+    },
+    "textures/snow_2k_nor.webp": {
+      "revision": "9a880fdf032ff2756d472b0a289496b840ab9093",
+      "bytes": 449484,
+      "sha256": "57a94b2c846fc6a1f12bacd00862ac751ca2e239329edbcfbab7afa7d0466668",
+      "blob": "d851f7ee5893114789d4cf09d9d4c478be60c978",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "2K 實拍貼圖，對照見主倉同目錄 CREDITS_CC0.json"
+    },
+    "textures/stone_detail_2k_diff.webp": {
+      "revision": "9a880fdf032ff2756d472b0a289496b840ab9093",
+      "bytes": 435818,
+      "sha256": "c0a1dc7e27c2e7b8d8c9cf32318645ebeead857159b6d08cbd9482ca0d40a3d8",
+      "blob": "a51ec599344f28a8d65bd1940d230d3d05225997",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "2K 實拍貼圖，對照見主倉同目錄 CREDITS_CC0.json"
+    },
+    "textures/stone_detail_2k_nor.webp": {
+      "revision": "9a880fdf032ff2756d472b0a289496b840ab9093",
+      "bytes": 436340,
+      "sha256": "a8ee0106cae35200064fcf18cdaad467fb698e2c41e68286675adffeec514d50",
+      "blob": "65d17f67ed82ec9b4bb29dcae5450c2f960f6483",
+      "license": "CC0-1.0",
+      "author": "Poly Haven",
+      "note": "2K 實拍貼圖，對照見主倉同目錄 CREDITS_CC0.json"
+    }
+  }
+}

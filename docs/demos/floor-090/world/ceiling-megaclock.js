@@ -13,7 +13,7 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { getSmartGltfLoader } from '../../floor-001/glb-rig-loader.js';
+import { loadGlb, loadTexture } from '../engine/files.js';
 import { FLOOR_META, METRICS } from '../config/world-data.js';
 import { getTerrainHeight } from '../engine/terrain-collision.js';
 
@@ -65,9 +65,8 @@ function computeTiltedGearVerticalRise(radius, tubeH, tiltX, tiltZ) {
 }
 
 function createSharedAstrolabeMaterials() {
-  const texLoader = new THREE.TextureLoader();
   const load2k = (rel, isColor, repeatX = 1, repeatY = 1) => {
-    const t = texLoader.load(new URL(rel, MEGACLOCK_TEX_BASE).href);
+    const t = loadTexture(new URL(rel, MEGACLOCK_TEX_BASE).href);
     t.wrapS = THREE.RepeatWrapping;
     t.wrapT = THREE.RepeatWrapping;
     t.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
@@ -203,10 +202,9 @@ export function buildCeilingAndMegaclock(scene, slotRegistry) {
   scene.add(root);
 
   const suite = createSharedAstrolabeMaterials();
-  const loader = getSmartGltfLoader();
   const loadMasterGlb = (filename) =>
     new Promise((resolve, reject) => {
-      loader.load(
+      loadGlb(
         new URL(filename, MEGACLOCK_GLB_BASE).href,
         (gltf) => {
           swapToShared2kSuite(gltf.scene, suite);

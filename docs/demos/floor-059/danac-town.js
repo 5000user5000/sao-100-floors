@@ -5,7 +5,9 @@
  * Warmstone Tavern, and Medieval Stonework Corbel-Arch Overlook.
  */
 
-import { WEST_GATE } from './danac-outside.js';
+import { MILL_FACING, WEST_GATE, outsideBoxes, outsideCircles } from './danac-outside.js';
+import { groundHeight } from './danac-land.js';
+import { buildCountry } from './danac-country.js';
 import * as THREE from 'three';
 import {
   buildStreetLamp,
@@ -208,33 +210,41 @@ export function buildDanacTown(scene, mats, pbr, plan) {
     colliders.push({ x: 24, z: -24, r: 2.3 });
   }
 
-  // 7. 8 Signature 22m Coldsteel Windmills (Stone Tower + Cloth Sails + Exposed Forged-Iron Gearbox)
+  // 7. The windmills, after the anime: stout towers of pale grey stone with a ledge round a nearly flat top, and six long sails of
+  // bare wooden lattice, no cloth, and gears of cold steel behind. The third stands in the town, the others on the hills outside.
+  const grain = (material, color, low, more) => { const m = material.clone(); m.color.set(0xffffff); const c = new THREE.Color(color); // only the grain of the photograph
+    m.onBeforeCompile = (q) => { q.fragmentShader = q.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>\n diffuseColor.rgb = vec3(${c.r.toFixed(3)}, ${c.g.toFixed(3)}, ${c.b.toFixed(3)}) * (${low} + ${more} * dot(diffuseColor.rgb, vec3(.3, .59, .11)));`); };
+    m.customProgramCacheKey = () => `mill-${color}`; return m; };
+  const matMill = grain(matStone, 0x9c9282, '.55', '.8'), matCap = grain(matWood, 0x75664f, '.7', '1.2'), matLattice = grain(matWood, 0x725f47, '.75', '1.');
+  // H: height of the tower; BASE, TOP: its radii; HUB: how far before its middle the sails turn; size: of the sails
+  const THREE_BIG = { H: 27, BASE: 5.9, TOP: 4.5, HUB: 6.2, size: 1.6 }, OUTSIDE = { H: 13.5, BASE: 4.35, TOP: 3.35, HUB: 4.5, size: 1 };
   function buildColdsteelWindmill(x, z, isNo3 = false) {
-    const g = new THREE.Group();
-    g.position.set(x, 0, z);
-    const towerH = isNo3 ? 20.5 : 18.0;
+    const field = !isNo3, { H: towerH, BASE, TOP, HUB, size } = isNo3 ? THREE_BIG : OUTSIDE;
+    const g = new THREE.Group(), y0 = field ? groundHeight(x, z) - 0.1 : 0;
+    g.position.set(x, y0, z);
+    const facing = field ? MILL_FACING : 0; // out in the country into the wind, west-south-west; in town along the street
+    g.rotation.y = facing;
 
-    const tower = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 4.3, towerH, 12), matStone);
-    tower.position.y = towerH / 2;
-    tower.castShadow = true;
-    tower.receiveShadow = true;
-    g.add(tower);
-
-    const cap = new THREE.Mesh(new THREE.ConeGeometry(3.2, 3.8, 12), matRoof);
-    cap.position.y = towerH + 1.7;
-    cap.castShadow = true;
-    g.add(cap);
+    const round = (r0, r1, h, y, m) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, h, 20), m); o.position.y = y; o.castShadow = o.receiveShadow = true; g.add(o); };
+    round(BASE, TOP, towerH, towerH / 2, matMill);
+    round(TOP + 0.1, TOP + 0.4, 0.4, towerH - 0.1, matCap); round(TOP + 0.4, TOP + 0.4, 0.3, towerH + 0.25, matCap); // ledge
+    round(TOP + 0.1, 0.5, 0.95, towerH + 0.85, matCap);
+    const part = (w, h, d, px, py, pz, m, tilt = 0) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(px, py, pz); o.rotation.x = tilt; g.add(o); };
+    const face = (y) => BASE + (TOP - BASE) * y / towerH, slope = -Math.atan2(BASE - TOP, towerH);
+    part(0.5 * size, 0.5 * size, 2.4, 0, towerH - 1.5 * size, HUB - 1, matCap); // the axle
+    part(1.7, 2.7, 0.3, 0, 1.35, face(1.35), matCap, slope); part(1.35, 2.5, 0.34, 0, 1.25, face(1.25) + 0.06, matWood, slope); // door
+    for (const y of field ? [5.6, 9.4] : [6.5, 12, 17.5, 22]) { part(0.95, 1.25, 0.3, 0, y, face(y), matCap, slope); part(0.6, 0.9, 0.34, 0, y, face(y) + 0.05, matColdsteel, slope); }
 
     // Exposed dark forged-iron gearbox & vertical shaft on the rear
-    const gearbox = new THREE.Mesh(new THREE.BoxGeometry(2.6, 3.0, 2.8), matColdsteel);
-    gearbox.position.set(0, towerH - 2.2, -2.5);
+    const gearbox = new THREE.Mesh(new THREE.BoxGeometry(2.6 * size, 3.0 * size, 2.8), matColdsteel);
+    gearbox.position.set(0, towerH - 2.4 * size, 0.25 - TOP);
     gearbox.castShadow = true;
     const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.38, towerH - 2, 10), matColdsteel);
-    shaft.position.set(0, (towerH - 2) / 2, -3.2);
+    shaft.position.set(0, (towerH - 2) / 2, 0.15 - BASE);
     g.add(gearbox, shaft);
 
-    for (const ry of [5, 11, 15.8]) {
-      const band = new THREE.Mesh(new THREE.TorusGeometry(4.3 - (ry / towerH) * 1.6, 0.14, 8, 24), matColdsteel);
+    for (const ry of field ? [] : [6, 13, 20]) {
+      const band = new THREE.Mesh(new THREE.TorusGeometry(face(ry) + 0.02, 0.14, 8, 24), matColdsteel);
       band.rotation.x = Math.PI / 2;
       band.position.y = ry;
       g.add(band);
@@ -242,41 +252,42 @@ export function buildDanacTown(scene, mats, pbr, plan) {
 
     // Only a place that turns: the sails themselves are the instanced meshes below
     const rotor = new THREE.Object3D();
-    rotor.position.set(x, towerH - 1.5, z + 3.2);
-    rotor.scale.setScalar(isNo3 ? 1.15 : 1);
-    windmillRotors.push({ rotor, speedMul: isNo3 ? 1.15 : 0.85 + Math.random() * 0.3 });
+    rotor.position.set(x + HUB * Math.sin(facing), y0 + towerH - 1.5 * size, z + HUB * Math.cos(facing));
+    rotor.rotation.y = facing;
+    rotor.scale.setScalar(size);
+    windmillRotors.push({ rotor, speedMul: isNo3 ? 0.8 : 0.85 + Math.random() * 0.3 });
 
     // Andy's Workshop Annex beside Windmill #3
     if (isNo3) {
       const shed = new THREE.Mesh(new THREE.BoxGeometry(7.6, 4.4, 6.2), matPlaster);
-      shed.position.set(5.8, 2.2, 1.2);
+      shed.position.set(6.6, 2.2, 3.7);
       shed.castShadow = true;
       shed.receiveShadow = true;
       const shedRoof = new THREE.Mesh(new THREE.ConeGeometry(5.8, 2.6, 4), matRoof);
       shedRoof.rotation.y = Math.PI / 4;
-      shedRoof.position.set(5.8, 5.6, 1.2);
+      shedRoof.position.set(6.6, 5.6, 3.7);
       shedRoof.castShadow = true;
       const lamp = new THREE.PointLight(0xffb86c, 8, 18);
-      lamp.position.set(5.8, 3.5, 4.8);
+      lamp.position.set(6.6, 3.5, 7.3);
       g.add(shed, shedRoof, lamp);
     }
     townGroup.add(g);
-    colliders.push({ x, z, r: 4.4 });
+    if (!field) colliders.push({ x, z, r: BASE + 0.1 }); // the others: danac-outside.js
   }
 
   MILLS.forEach(([wx, wz, is3]) => buildColdsteelWindmill(wx, wz, is3));
 
-  // All sails in three draw calls: one instanced mesh per material, moved with the rotors
+  // All sails in two draw calls: one instanced mesh per material, moved with the rotors
   const sails = [];
   {
-    const bladeLen = 9.2, parts = [new THREE.CylinderGeometry(0.68, 0.68, 1.4, 12).rotateX(Math.PI / 2)], spars = [], cloths = [];
-    for (let i = 0; i < 4; i++) {
-      const turn = (g) => g.rotateZ((i * Math.PI) / 2);
-      spars.push(turn(new THREE.BoxGeometry(0.28, bladeLen, 0.24).translate(0, bladeLen / 2, 0)));
-      for (let k = 1; k < 8; k++) spars.push(turn(new THREE.BoxGeometry(2, 0.08, 0.08).translate(1, 1 + k * 1.05, 0.02)));
-      cloths.push(turn(new THREE.PlaneGeometry(1.95, bladeLen - 1.3).translate(1.08, bladeLen / 2 + 0.5, 0.05)));
+    const LONG = 9.3, FROM = 1.7, parts = [new THREE.CylinderGeometry(0.62, 0.62, 1.2, 12).rotateX(Math.PI / 2)], spars = [], half = (y) => 0.62 + 0.4 * (y - FROM) / (LONG - FROM); // the lattice widens outwards
+    for (let i = 0; i < 6; i++) {
+      const turn = (g) => g.rotateZ(i * Math.PI / 3), lean = Math.atan2(half(LONG) - half(FROM), LONG - FROM);
+      spars.push(turn(new THREE.BoxGeometry(0.24, LONG, 0.22).translate(0, LONG / 2, -0.06)));
+      for (let k = 0; k <= 15; k++) { const y = FROM + (LONG - FROM - 0.05) * k / 15; spars.push(turn(new THREE.BoxGeometry(2 * half(y), 0.1, 0.07).translate(0, y, 0.06))); }
+      for (const u of [-1, -0.5, 0.5, 1]) { const r = (half(FROM) + half(LONG)) / 2; spars.push(turn(new THREE.BoxGeometry(Math.abs(u) === 1 ? 0.12 : 0.09, LONG - FROM, 0.07).rotateZ(-u * lean).translate(u * r, (FROM + LONG) / 2, 0.02))); }
     }
-    for (const [list, material] of [[parts, matColdsteel], [spars, matWood], [cloths, matSail]]) {
+    for (const [list, material] of [[parts, matColdsteel], [spars, matLattice]]) {
       const mesh = new THREE.InstancedMesh(mergeGeometries(list), material, windmillRotors.length);
       mesh.castShadow = list !== parts;
       mesh.frustumCulled = false;
@@ -418,7 +429,8 @@ export function buildDanacTown(scene, mats, pbr, plan) {
   scene.add(townGroup);
   bakeStatic(townGroup);
   const kit = createKit(pbr);
-  townGroup.add(buildCity(plan, kit));
+  townGroup.add(buildCity(plan, kit), buildCountry(kit, groundHeight));
+  boxes.push(...outsideBoxes()); colliders.push(...outsideCircles());
   const fData = townGroup.userData.fountain;
   return {
     windmillRotors,
