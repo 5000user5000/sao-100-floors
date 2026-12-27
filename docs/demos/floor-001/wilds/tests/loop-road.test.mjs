@@ -150,6 +150,56 @@ test('第二課：刨地才說；沒閃到，下一次刨地說「再看一次�
   assert.ok(p.sent.includes('dodge') && p.praise.includes(LESSONS[1].done), '說滿兩次以後閃開，還是算');
 });
 
+// 惹牠，等牠衝到面前往旁邊閃。回傳那句話出來的時候牠在做什麼
+function dodgeAside(p, boar) {
+  let said = null;
+  p.run(12, () => {
+    boar.anger = 20;
+    said ??= p.praise.length ? { mood: boar.mood, life: p.player.life, left: boar.moodSeconds, ahead: (p.player.x - boar.x) * Math.cos(boar.heading) + (p.player.y - boar.y) * Math.sin(boar.heading) } : null;
+    if (said || boar.mood !== 'charge' || boar.hasHit || Math.hypot(boar.x - p.player.x, boar.y - p.player.y) > 2.6) return;
+    p.player.heading = Math.atan2(p.player.y - boar.y, p.player.x - boar.x) + Math.PI / 2;
+    p.fight.do('dodge');
+  });
+  return said;
+}
+test('第二課：牠從旁邊衝過去的那一刻就說「跟上去打」，不等牠停', () => {
+  assert.equal(LESSONS[1].done, '牠停不下來。跟上去打。');
+  const p = walk({ knows: ['swing'] });
+  const [boar] = p.at(150).run(DT).of('dodge');
+  p.beside(boar, 5).run(0.1);
+  Object.assign(boar, { anger: 20, isStruck: true });
+  const said = dodgeAside(p, boar);
+  assert.deepEqual([said.mood, p.praise, said.life], ['charge', [LESSONS[1].done], 100]);
+  assert.ok(said.left > 0.5, `離牠停下來還有 ${said.left} 秒`);
+  assert.ok(said.ahead < 0 && said.ahead > -0.6, `剛過去 ${said.ahead}`);
+});
+
+test('第二課那一頭，第一次的破綻 2 秒，第二次起 1.4；別的野豬一直是 1.4；撞到人的那次不算用掉', () => {
+  const lasts = (p, boar) => {
+    for (let i = 0; i < 1200 && !boar.isOpen; i++) p.run(DT, () => (boar.anger = 20));
+    assert.ok(boar.isOpen);
+    let seconds = 0;
+    while (boar.isOpen) p.run(DT / 2, () => ((boar.anger = 20), (seconds += DT)));
+    return seconds;
+  };
+  const near = (a, b) => assert.ok(Math.abs(a - b) < 3 * DT, `${a} 應該是 ${b}`);
+  const p = walk({ knows: ['swing'] });
+  const [boar] = p.at(150).run(DT).of('dodge');
+  p.beside(boar, 3).run(0.1);
+  Object.assign(boar, { anger: 20, isStruck: true });
+  for (let i = 0; i < 600 && !boar.isHalted; i++) p.run(DT, () => (boar.anger = 20)); // 先挨一下
+  assert.ok(boar.isHalted);
+  p.fight.takes = () => false; // 之後都沒打到
+  near(lasts(p, boar), 2);
+  near(lasts(p, boar), 1.4);
+  const q = walk({ knows: ['swing'] });
+  const [other] = q.at(300).run(DT).of('sweep');
+  q.beside(other, 3).run(0.1);
+  Object.assign(other, { anger: 20, isStruck: true });
+  q.fight.takes = () => false;
+  near(lasts(q, other), 1.4);
+});
+
 test('第二課：斜著閃，牠擦過身邊但沒受傷，也算閃開', () => {
   const p = walk({ knows: ['swing'] });
   const [boar] = p.at(150).run(DT).of('dodge');
@@ -348,8 +398,8 @@ test('換了一把劍才讓鏡頭看一眼：第一次知道手上是什麼、�
   assert.deepEqual(seen, ['bronze', 'starter']);
 });
 
-test('先打倒的是狼：沒有皮，不算第一課，也不說「皮留著」；野豬、老野豬才算', () => {
-  for (const [foe, passes] of [[{ kind: 'wolf' }, false], [{ kind: 'boar' }, true], [{ kind: 'old-boar', alike: 'boar' }, true]]) {
+test('先打倒的是狼、獨牙：沒有野豬皮，不算第一課，也不說「皮留著」；野豬、老野豬都算，不必是路邊那一頭', () => {
+  for (const [foe, passes] of [[{ kind: 'wolf' }, false], [{ kind: 'tusk' }, false], [{ kind: 'boar' }, true], [{ kind: 'old-boar', alike: 'boar' }, true]]) {
     const p = walk().at(40).run(DT);
     p.fight.onHit('basic', [{ ...foe, isGone: true }]);
     assert.deepEqual([p.sent, p.praise], passes ? [['swing'], [LESSONS[0].done]] : [[], []], foe.kind);
@@ -360,4 +410,40 @@ test('城裡、村子裡，拔著劍也不擺劍技的鈕；「跟誰說話」�
   const main = readFileSync(new URL('../main.js', import.meta.url), 'utf8');
   assert.match(main, /const showsFight = \(\) => !player\.inTown && /);
   assert.match(main, /skillRow\.update\([^;]*!player\.inTown/);
+});
+
+test('羅夫：有皮才停手看腰袋，走開再來才重看，交皮接回翻面', () => {
+  const counter = new Counter({ scene: { add() {} }, sound: { at() {} } });
+  const rolf = { ...COUNTER, pose: 'whet', isSettled: true };
+  const approach = (away, ready, shown = false) => {
+    counter.update(0.1, { ...COUNTER, x: COUNTER.x + away, heading: 0 }, rolf, shown, 'starter', ready);
+    if (rolf.gesture === 'atpouch') assert.ok(Math.abs(rolf.looksAt.y - COUNTER.y + 0.13) < 1e-6);
+    else assert.ok(!rolf.looksAt);
+    return rolf.gesture ?? null;
+  };
+  assert.equal(approach(2, false), null);
+  assert.equal(approach(6, true), null);
+  const gestures = Array.from({ length: 40 }, () => approach(3, true));
+  assert.deepEqual([...new Set(gestures)], ['pausewhet', 'atpouch', null]);
+  assert.ok(gestures.slice(16).every(g => g === null));
+  approach(6, true);
+  assert.equal(approach(2, true), 'pausewhet');
+  assert.equal(approach(2, false, true), 'sittakes');
+  for (let i = 0; i < 100; i++) approach(2, true, true);
+  approach(6, true, true);
+  assert.equal(approach(2, true, true), null);
+});
+
+test('坐起的後一句跟著角色，不算一課；還不知道就不猜', async () => {
+  const { sittingUp, FALLS } = await import('../play/rest-words.js');
+  const host = { learned: null, keepLearned(code) { this.learned.push(code); } };
+  const one = new Learned(host);
+  assert.equal(sittingUp(true, one), FALLS.isWatched);
+  host.learned = ['lessons'];
+  assert.equal(sittingUp(true, one), FALLS.isWatched + '再倒一次，會有人來抬你。');
+  assert.equal(sittingUp(false, one), FALLS.isAlone);
+  assert.equal(sittingUp(true, new Learned(host)), FALLS.isWatched);
+  assert.deepEqual(host.learned, ['lessons', 'sat-up']);
+  host.learned = [];
+  assert.equal(sittingUp(false, new Learned(host)), FALLS.isAlone + '再倒一次，會有人來抬你。');
 });

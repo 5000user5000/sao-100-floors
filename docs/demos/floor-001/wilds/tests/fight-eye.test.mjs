@@ -206,6 +206,192 @@ test('停頓中按 R 換一隻：不會因為剛打到原來那隻，又切回�
   assert.equal(eye.target, a);
 });
 
+// 按「看牠」以後跑 seconds 秒。回傳最後朝哪
+const bearingTo = (me, foe) => Math.atan2(foe.y - me.y, foe.x - me.x);
+test('看牠：只有一隻，按一下 0.25 秒轉過去；關掉自動看著對手的人也一樣，只轉這一次', () => {
+  for (const isOn of [true, false])
+    for (const [rig, half] of [[EYE.wide, 0.6], [EYE.tall, 0.27]])
+      for (const at of [[-4, 0.3], [0.5, 4], [3, -4]]) {
+        const eye = new FightEye({ isOn });
+        const foe = boar(...at);
+        const still = { isDrawn: false, sinceSwing: Infinity }; // 還沒拔劍，背後的本來不會轉
+        eye.isOn = false;
+        let yaw = run(eye, { foes: [foe], fight: still, rig, half });
+        assert.equal(yaw, 0, '沒按以前不動');
+        eye.isOn = isOn;
+        assert.ok(eye.look(player()));
+        yaw = run(eye, { foes: [foe], yaw, fight: still, rig, half, seconds: EYE.looks + DT });
+        assert.ok(Math.abs(shownAt(player(), foe, yaw, rig, half)) < 0.75, `${at} 在畫面裡：${shownAt(player(), foe, yaw, rig, half)}`);
+        assert.ok(Math.abs(wrapAngle(yaw - yawFor(player(), foe, rig, half))) < 0.02);
+        if (isOn) continue;
+        Object.assign(foe, { x: -foe.x, y: -foe.y });
+        assert.equal(run(eye, { foes: [foe], yaw, fight: still, rig, half }), yaw, '之後牠跑到背後，不跟');
+      }
+});
+
+test('看牠：十五公尺內才挑得到，挑了以後二十公尺才放；牠還在動也看得到；自己動手轉鏡頭就停', () => {
+  const eye = new FightEye({ isOn: false });
+  const foe = boar(-(EYE.within + 1), 0);
+  run(eye, { foes: [foe], seconds: DT });
+  assert.equal(eye.look(player()), false);
+  foe.x = -(EYE.within - 1);
+  run(eye, { foes: [foe], seconds: DT });
+  assert.ok(eye.look(player()));
+  foe.x = -(EYE.lets - 1);
+  let yaw = run(eye, { foes: [foe], seconds: 0.3 });
+  assert.equal(eye.picked, foe);
+  assert.ok(Math.abs(shownAt(player(), foe, yaw, EYE.wide, 0.6)) < 0.75);
+  foe.x = -(EYE.lets + 1);
+  run(eye, { foes: [foe], yaw, seconds: DT });
+  assert.equal(eye.picked, null);
+  Object.assign(foe, { x: 0, y: 5 });
+  run(eye, { foes: [foe], yaw: 0, seconds: DT });
+  eye.look(player());
+  yaw = run(eye, { foes: [foe], each: () => { foe.x -= 6 * DT; }, seconds: EYE.looks });
+  assert.ok(Math.abs(shownAt(player(), foe, yaw, EYE.wide, 0.6)) < 0.75, '一邊轉牠一邊跑');
+  eye.look(player());
+  yaw = run(eye, { foes: [foe], seconds: 0.1 });
+  eye.turned(0.2, DT);
+  assert.equal(eye.update(DT, { player: player(), foes: [foe], yaw, half: 0.6, rig: EYE.wide, fight: drawn, mayPlay: true }), 0);
+});
+
+test('逃跑時按：鏡頭回頭看一眼，按著的方向不變；放開再按，或自己把鏡頭轉回前面，才照鏡頭的方向', () => {
+  const forward = { forward: 1, right: 0 };
+  for (const isOn of [true, false])
+    for (const others of [[], [boar(-6, 2)]]) {
+      const eye = new FightEye({ isOn });
+      const me = player({ speed: 6 });
+      const foes = [boar(-5, 0), ...others];
+      const flees = { me, foes, fight: { isDrawn: true, sinceSwing: 3, slide: null } };
+      eye.steer(DT, forward, me, 0);
+      assert.equal(run(eye, { ...flees, each: (i, at) => eye.steer(DT, forward, me, at) }), 0, '本來就不把人轉回去');
+      assert.ok(others.length ? eye.next(me, flees.fight) : eye.look(me));
+      const feet = [];
+      let yaw = run(eye, { ...flees, each: (i, at) => feet.push(eye.steer(DT, forward, me, at)) });
+      assert.ok(Math.abs(wrapAngle(yaw - bearingTo(me, eye.target))) < 0.6, '看得到牠');
+      assert.deepEqual(new Set(feet), new Set([0]), '腳照樣往前');
+      eye.turned(0.5, DT);
+      assert.equal(eye.steer(DT, forward, me, 1.5), 0, '鏡頭轉到一半，不掉頭往牠那裡跑');
+      eye.turned(0.5, DT);
+      assert.equal(eye.steer(DT, forward, me, 0.2), 0.2, '轉回前面了，照鏡頭');
+      eye.look(me);
+      yaw = run(eye, { ...flees, yaw: 0.2 });
+      eye.steer(DT, { forward: 0, right: 0 }, me, yaw);
+      assert.ok(Math.abs(wrapAngle(eye.steer(DT, forward, me, yaw) - yaw)) < 0.01, '放開再按');
+    }
+});
+
+test('一邊逃一邊回頭看：看 1.5 秒，花 0.35 秒自己轉回跑的方向，腳不歪；再按就再看一次', () => {
+  const forward = { forward: 1, right: 0 };
+  for (const isOn of [true, false])
+    for (const what of ['foe', 'sight']) {
+      const eye = new FightEye({ isOn });
+      const me = player({ speed: 6 });
+      const foes = what === 'foe' ? [boar(-6, 1)] : [];
+      const flees = { me, foes, fight: { isDrawn: true, sinceSwing: 3, slide: null } };
+      eye.steer(DT, forward, me, 0);
+      run(eye, { ...flees, seconds: DT });
+      const feet = [];
+      const each = (i, at) => feet.push(eye.steer(DT, forward, me, at));
+      for (let again = 0; again < 2; again++) {
+        assert.ok(eye.look(me, { x: -9, y: 2 }));
+        let yaw = run(eye, { ...flees, each, seconds: EYE.looks + EYE.returns.after - 0.1 });
+        assert.ok(Math.abs(yaw) > 2, '還在看');
+        yaw = run(eye, { ...flees, each, yaw, seconds: 0.1 + EYE.returns.seconds + 4 * DT });
+        assert.ok(Math.abs(wrapAngle(yaw)) < 0.01, `轉回來了，差 ${wrapAngle(yaw).toFixed(2)}`);
+        assert.equal(run(eye, { ...flees, each, yaw, seconds: 1 }), yaw, '不再自己轉過去');
+      }
+      assert.ok(feet.every(way => Math.abs(wrapAngle(way)) < 0.01), '腳照樣往前');
+    }
+});
+
+test('站著、正在打、自己拖了鏡頭：不自動轉回來', () => {
+  const forward = { forward: 1, right: 0 };
+  for (const why of ['站著', '在打', '拖了']) {
+    const eye = new FightEye({ isOn: false });
+    const me = player({ speed: why === '站著' ? 0 : 6 });
+    const scene = { me, foes: [boar(-6, 1)], fight: { isDrawn: true, sinceSwing: why === '在打' ? 0.5 : 3, slide: null } };
+    const push = why === '站著' ? { forward: 0, right: 0 } : forward;
+    eye.steer(DT, push, me, 0);
+    run(eye, { ...scene, seconds: DT });
+    eye.look(me);
+    let yaw = run(eye, { ...scene, each: (i, at) => eye.steer(DT, push, me, at), seconds: 0.5 });
+    if (why === '拖了') eye.turned(0.2, DT);
+    const was = yaw;
+    yaw = run(eye, { ...scene, yaw, each: (i, at) => eye.steer(DT, push, me, at), seconds: 3 });
+    assert.equal(yaw, was, why);
+  }
+});
+
+test('劍還沒拔出來時按「換一隻」：自己按的一定轉過去，不像自動的那樣先不轉', () => {
+  const eye = new FightEye();
+  const foes = [boar(4, 0), boar(-5, 1)];
+  const calm = { isDrawn: false, sinceSwing: Infinity, slide: null };
+  assert.equal(run(eye, { foes, fight: calm }), 0);
+  assert.ok(eye.next(player(), calm));
+  const yaw = run(eye, { foes, fight: calm, seconds: EYE.looks + DT });
+  assert.equal(eye.target, foes[1]);
+  assert.ok(Math.abs(shownAt(player(), foes[1], yaw, EYE.wide, 0.6)) < 0.75);
+});
+
+test('挑的那一隻：按換一隻、看牠都算；打到別隻、牠倒下、自己轉去看別隻，就不算了', () => {
+  const eye = new FightEye();
+  const [near, side] = [boar(3, 0), boar(0, 3.5)];
+  const foes = [near, side];
+  run(eye, { foes, seconds: 0.2 });
+  assert.equal(eye.picked, null, '自動看的不算');
+  assert.ok(eye.next(player()));
+  assert.equal(eye.picked, side);
+  side.sinceHit = near.sinceHit = 0; // 一刀掃到兩隻
+  run(eye, { foes, seconds: DT });
+  assert.equal(eye.picked, side);
+  side.sinceHit = near.sinceHit = 1;
+  run(eye, { foes, seconds: DT });
+  near.sinceHit = 0;
+  run(eye, { foes, seconds: DT });
+  assert.deepEqual([eye.target, eye.picked], [near, null]);
+  near.sinceHit = 1;
+  eye.next(player());
+  side.isGone = true;
+  run(eye, { foes, seconds: DT });
+  assert.equal(eye.picked, null);
+});
+
+test('鈕上寫什麼：一隻「看牠」、兩隻以上「換一隻」、沒在打就沒有；鍵盤 R 也是這一顆', async () => {
+  const keys = {};
+  const node = () => ({ style: {}, append() {}, setAttribute() {} });
+  const kept = { addEventListener: globalThis.addEventListener, document: globalThis.document, matchMedia: globalThis.matchMedia };
+  Object.assign(globalThis, { addEventListener: (name, fn) => { keys[name] = fn; }, matchMedia: () => ({ matches: true }), document: { createElement: node, body: { append() {}, classList: { toggle() {} } } } });
+  try {
+    const { FightWatch } = await import('../play/fight-watch.js');
+    const eye = new FightEye();
+    let mayPlay = true;
+    const watch = new FightWatch({ eye, player: player(), fight: drawn, canvas: { addEventListener() {} }, isTouch: true, canPlay: () => mayPlay, say() {} });
+    assert.equal(eye.isOn, false, '容易暈的人先關著');
+    const foes = [boar(0, 4)];
+    assert.equal(watch.pill, null);
+    run(eye, { foes, seconds: DT });
+    assert.equal(watch.pill.text, '看牠');
+    const press = () => keys.keydown({ code: 'KeyR' });
+    mayPlay = false;
+    press();
+    assert.equal(run(eye, { foes }), 0, '不能動的時候不理');
+    mayPlay = true;
+    press();
+    const yaw = run(eye, { foes });
+    assert.ok(yaw > 1);
+    watch.pill.go();
+    foes.push(boar(0, -4));
+    run(eye, { foes, yaw, seconds: DT });
+    assert.equal(watch.pill.text, '換一隻');
+    press();
+    assert.equal(eye.picked, foes[1]);
+    assert.ok(run(eye, { foes, yaw }) !== yaw, '關掉的人按「換一隻」也轉這一次');
+  } finally {
+    Object.assign(globalThis, kept);
+  }
+});
+
 test('不惹牠的野獸、不能打的時候、太遠的，都不管', () => {
   const eye = new FightEye();
   assert.equal(run(eye, { foes: [boar(0, 3, { isAngry: false })] }), 0);
@@ -243,6 +429,8 @@ test('邊緣的光：看不到又要撲來的才亮，在牠那一邊；看得�
   assert.deepEqual(lit(boar(6, 0, comes)), []);
   assert.deepEqual(lit(boar(0, 5)), [], '在喘氣');
   assert.deepEqual(lit(boar(0, 5, { mood: 'charge' })), ['left']);
+  assert.deepEqual(lit(boar(0, 5, { bite: {} })), ['left']);
+  assert.deepEqual(lit(boar(0, 5, { bite: {}, isOpen: true })), [], '撲空了，露出破綻');
 });
 
 test('按著的方向：鏡頭自己轉到背後時不跟著掉頭，放開再按才照新的；沒在打就和原來一樣', () => {
@@ -288,4 +476,29 @@ test('打倒過幾隻，就不必再寫驚嘆號', () => {
     run(eye, { foes: [foe], seconds: DT * 2 });
   }
   assert.equal(eye.knowsThem, true);
+});
+
+test('剛打倒一隻、鏡頭還停著的時候按「換一隻」：馬上看最近的那隻', () => {
+  const eye = new FightEye();
+  const [dead, near, far] = [boar(2, 0), boar(0, 4), boar(-7, 0)];
+  const foes = [dead, near, far];
+  run(eye, { foes, seconds: 0.3 });
+  assert.equal(eye.target, dead);
+  dead.isGone = true;
+  run(eye, { foes, seconds: 0.1 });
+  assert.equal(eye.target, null, '先停一下');
+  assert.ok(eye.next(player(), drawn));
+  assert.equal(eye.picked, near);
+  assert.ok(run(eye, { foes, seconds: 0.4 }) > 1);
+});
+
+test('兩隻都貼在身上：換了一隻，鏡頭就轉到那一隻', () => {
+  const eye = new FightEye();
+  const foes = [boar(0.8, 0), boar(-0.9, 0)];
+  const calm = { isDrawn: false, sinceSwing: Infinity, slide: null };
+  let yaw = run(eye, { foes, fight: calm, seconds: 1 });
+  assert.ok(eye.next(player(), calm));
+  yaw = run(eye, { foes, yaw, fight: calm, seconds: 1 });
+  assert.equal(eye.target, foes[1]);
+  assert.ok(Math.cos(yaw - bearingTo(player(), foes[1])) > 0.3, `朝 ${yaw.toFixed(2)}`);
 });

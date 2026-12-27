@@ -35,6 +35,7 @@ registerHooks({
 });
 const LEG = process.env.LEG ?? 'meadow';
 await import('./load-map.js');
+const { isBehindWall, isOutsideWall } = await import('../terrain/city-wall.js');
 const { hash, distance, clamp, wrapAngle, TAU } = await import('../lib/math.js');
 const { MAP } = await import('../legs/current.js');
 const land = await import('../terrain/land.js');
@@ -69,7 +70,7 @@ const onBridge = at => crossing && distance(at, crossing) < 14 && distanceToRoad
 export function canStandAt(x, y) {
   if (!insideBox(x, y, EDGE)) return false;
   const edge = cityEdge(x, y);
-  if (MAP.isInsideCity ? edge > 1.012 : edge < 0.988) return false;
+  if (MAP.isInsideCity ? edge > 1.012 || isOutsideWall(x, y) : edge < 0.988 || isBehindWall(x, y, { hasGap: LEG !== 'north-road' })) return false;
   if (onBridge({ x, y }) || isOnDeck(x, y)) return true;
   if (distanceToStream(x, y) < 3.1 || isInLake(x, y) || isBuiltOn(x, y, 0.3)) return false;
   return !trunksNear(x, y).some(trunk => Math.hypot(trunk.x - x, trunk.y - y) < trunk.radius + 0.3);

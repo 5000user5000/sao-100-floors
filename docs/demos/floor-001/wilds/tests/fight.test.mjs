@@ -158,6 +158,106 @@ test('退開兩步喝完藥水，身體背對著牠：站著按攻擊，朝鏡�
   assert.ok(!facing({ yaw: Math.PI }));
 });
 
+test('邊退邊打：正在跟自己打、構得到的，轉過去砍；太遠的、沒在打的不轉，腳照樣往後走', () => {
+  const swing = ({ away = 1.8, isAngry = true, key = 'basic' } = {}) => {
+    const p = open({ away });
+    Object.assign(p, { isStill: true, intent: { forward: -1, right: 0 } });
+    p.player.heading = Math.PI;
+    p.boar.anger = isAngry ? 9 : 0;
+    p.run(DT);
+    p.fight.do(key);
+    const { heading } = p.player;
+    p.run(0.5);
+    return { hits: p.boar.life < 160, turned: Math.abs(heading) < 0.01, step: p.fight.move?.step };
+  };
+  assert.deepEqual([swing().hits, swing().turned], [true, true]);
+  assert.ok(swing({ key: 1 }).hits, '劍技也一樣');
+  assert.ok(!swing({ away: 4 }).turned, '砍不到就照人跑的方向，不會把逃走的人轉回去');
+  assert.ok(!swing({ isAngry: false }).turned, '沒在打的不碰');
+});
+
+test('被前後夾住還退著打：先砍構得到、正在打的，不轉去看前面構不到的，或在吃草的', () => {
+  const swing = (other, forward = -1) => {
+    const p = open();
+    Object.assign(p, { isStill: true, intent: { forward, right: 0 } });
+    p.player.heading = Math.PI;
+    p.boar.anger = 9;
+    const far = { x: p.player.x - 4, y: p.player.y, height: 0, tall: 1.2, isGone: false, isComing: false, chargesIn: null, isAngry: true, strike() { far.isStruck = true; }, ...other };
+    p.fight.fauna.loners = { targets: [far] };
+    p.run(DT);
+    p.fight.do('basic');
+    p.run(0.5);
+    return [p.boar.life < 160, Boolean(far.isStruck)];
+  };
+  assert.deepEqual(swing({}), [true, false], '前面四公尺還有一隻狼');
+  assert.deepEqual(swing({ isAngry: false }), [true, false], '前面在吃草的');
+  assert.deepEqual(swing({}, 0), [false, false], '站著不變：照舊先看前方');
+});
+
+test('一下一下點著退打：兩刀之間一直面向牠，腳照樣往後；停手、用跑的、牠倒了就照平常轉身', () => {
+  const p = open();
+  Object.assign(p, { isStill: true, intent: { forward: -1, right: 0, runs: false } });
+  p.boar.anger = 9;
+  const walk = seconds => {
+    let turned = 0;
+    let isHeld = true;
+    p.run(seconds, () => {
+      const before = p.player.heading;
+      if (!p.player.stance?.isFixed) p.player.heading = Math.PI; // play/player.js：沒固定就轉去面向走的方向
+      isHeld &&= Boolean(p.player.stance?.isFixed);
+      turned += Math.abs(p.player.heading - before);
+      p.boar.x = p.player.x + 1.8; // 一路追著
+    });
+    return { turned, isHeld };
+  };
+  p.run(DT);
+  for (let i = 0; i < 5; i++) {
+    p.fight.do('basic');
+    const { turned, isHeld } = walk(0.75);
+    assert.ok(isHeld && turned < 0.01, `第 ${i} 刀轉了 ${turned}`);
+  }
+  p.fight.do('basic');
+  assert.ok(!walk(1.3).isHeld, '停手 0.6 秒以後');
+  p.fight.do('basic');
+  p.intent.runs = true;
+  assert.ok(!walk(0.6).isHeld, '用跑的是在逃');
+  p.intent.runs = false;
+  p.fight.do('basic');
+  walk(0.45);
+  p.boar.isGone = true;
+  assert.ok(!walk(0.1).isHeld, '牠倒了');
+});
+
+test('自己挑的那一隻搆得到又在前方：先砍牠；搆不到、在背後，照原本的', () => {
+  // 野豬 A 在正前方 1.5 公尺。B 由玩家挑，擺在 (x, y)
+  const swing = ({ x, y, isPicked = true, forward = 0, heading = 0, yaw = 0, key = 'basic', aIsAt = 1.5, ...other }) => {
+    const p = open({ away: aIsAt });
+    Object.assign(p, { isStill: true, yaw, intent: { forward, right: 0 } });
+    p.player.heading = heading;
+    p.boar.anger = 9;
+    const b = { x: p.player.x + x, y: p.player.y + y, height: 0, tall: 1.2, isGone: false, isComing: false, chargesIn: null, isAngry: true, strike() { b.isStruck = true; }, ...other };
+    p.fight.fauna.loners = { targets: [b] };
+    p.fight.view.eye = { picked: isPicked ? b : null };
+    p.run(DT);
+    p.fight.do(key);
+    const faces = Math.round((p.player.heading * 180) / Math.PI);
+    p.run(0.5);
+    return [faces, Boolean(b.isStruck)];
+  };
+  assert.deepEqual(swing({ x: 0, y: 2.5, isPicked: false }), [0, false], '沒挑：砍最近的 A');
+  assert.deepEqual(swing({ x: 0, y: 2.5 }), [90, true], '挑了 B：砍 B');
+  assert.deepEqual(swing({ x: 0, y: 2.5, key: 1 }), [90, true], '劍技也一樣');
+  assert.deepEqual(swing({ x: 0, y: 4 }), [0, false], 'B 搆不到：不為了牠放掉眼前的');
+  assert.deepEqual(swing({ x: -2.5, y: 0 }), [0, false], 'B 在背後：照原本的');
+  assert.deepEqual(swing({ x: -2.5, y: 0, yaw: Math.PI }), [180, true], '按了「換一隻」，鏡頭看著 B、身體還朝著 A：砍 B');
+  assert.deepEqual(swing({ x: 0, y: 2.5, isGone: true }), [0, false], 'B 倒了');
+  // 退著打：兩隻都在背後追，身體背對著、鏡頭看著牠們。挑了 B 就砍 B，沒挑照退打的規則砍近的
+  const back = { forward: -1, heading: Math.PI, x: 2.4, y: 1.2 };
+  assert.deepEqual(swing({ ...back, isPicked: false })[0], 0);
+  assert.deepEqual(swing(back), [27, true]);
+  assert.deepEqual(swing({ ...back, x: -4, y: 0 })[0], 0, '挑的在另一頭又搆不到：照退打的規則');
+});
+
 test('閃避：照鏡頭的方向滑四公尺半；沒按方向往後跳；取消揮劍；開頭打不到，後面打得到', () => {
   const p = open({ away: 20 });
   p.isStill = true;
@@ -892,5 +992,58 @@ test('慢一格跨過判定時，定住的是刀口，動作時間沒有倒退',
     }
     assert.ok(Math.abs(player.stance.arm.swing.share - .45) < 1e-9);
     assert.ok(Math.abs(fight.move.share - time / MOVES[key].lasts) < 1e-9);
+  }
+});
+
+test('照 main.js 的順序：往前跑、按「換一隻」回頭看著 B，腳還往前，出刀砍 B 不砍 A；自動看著對手開或關都一樣', async () => {
+  const { EYE, FightEye } = await import('../play/fight-eye.js');
+  for (const isOn of [true, false]) {
+    const p = open({ away: 1.4 });
+    Object.assign(p, { isStill: true, yaw: 0, intent: { forward: 1, right: 0, runs: true } });
+    Object.assign(p.player, { heading: 0, speed: 5.6 });
+    Object.assign(p.boar, { anger: 9 });
+    const b = { x: p.player.x - 1.6, y: p.player.y, height: 0, tall: 1.2, isGone: false, isComing: false, chargesIn: null, isAngry: true, sinceHit: Infinity, kind: 'boar', heading: 0, speed: 0, strike() { b.isStruck = true; } };
+    p.fight.fauna.loners = { targets: [b] };
+    const eye = new FightEye({ isOn });
+    p.fight.view = { eye, yaw: 0 };
+    const frame = dt => {
+      const steering = eye.steer(dt, p.intent, p.player, p.fight.view.yaw);
+      p.yaw = steering;
+      p.run(dt);
+      p.fight.view.yaw += eye.update(dt, { player: p.player, foes: [p.boar, b], yaw: p.fight.view.yaw, half: 0.27, rig: EYE.tall, fight: p.fight, mayPlay: true });
+    };
+    frame(1 / 60);
+    eye.target = p.boar;
+    assert.ok(eye.next(p.player, p.fight));
+    for (let i = 0; i < 17; i++) frame(1 / 60);
+    assert.equal(eye.picked, b);
+    assert.ok(Math.cos(p.fight.view.yaw) < -0.5 && Math.cos(p.yaw) > 0.9, '鏡頭看著後面，腳往前');
+    Object.assign(b, { x: p.player.x - 2.3, y: p.player.y });
+    p.fight.do('basic');
+    assert.equal(p.fight.faced, b, isOn ? '開' : '關');
+  }
+});
+
+test('一刀同時打倒一隻、砍中另一隻的破綻：停頓照打倒的，先後不影響', async () => {
+  const { FEEL } = await import('../fight/feel.js');
+  for (const isDeadFirst of [true, false]) {
+    const p = open({ away: 2 });
+    const made = (y, dies) => ({ x: p.player.x + 2, y: p.player.y + y, height: 0, tall: 0.9, kind: 'boar', isGone: false, isOpen: !dies, isComing: false, chargesIn: null, isAngry: true, body: null, strike: () => dies });
+    const pair = [made(0, true), made(0.25, false)];
+    if (!isDeadFirst) pair.reverse();
+    const stops = [];
+    const { fight } = p;
+    fight.effects.shatter = () => {};
+    p.boar.isGone = true;
+    fight.fauna.loners = { targets: pair };
+    p.player.heading = 0;
+    p.yaw = 0;
+    p.run(DT);
+    fight.do('basic');
+    for (let i = 0; i < 30; i++) {
+      p.run(DT);
+      stops.push(fight.stopFor ?? 0);
+    }
+    assert.ok(Math.max(...stops) > FEEL.stops.open + 0.02, `${isDeadFirst}：${Math.max(...stops)}`);
   }
 });

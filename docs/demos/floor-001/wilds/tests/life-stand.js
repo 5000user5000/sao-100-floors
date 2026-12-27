@@ -5,9 +5,9 @@ import './load-map.js';
 
 const FAKES = {
   'people/person.js': `export const HELD_IN = {}; export const blanketFor = () => ({ rotation: {}, position: { set() {} } });
-    export class Person { constructor() { this.mesh = { position: { set() {} }, rotation: { set() {} } }; this.steps = 0; } update(dt, speed, pose) { this.shown = pose; } hold() {} drawSword() {} wearSword() {} }`,
+    export class Person { constructor() { this.mesh = { position: { set() {} }, rotation: { set() {} } }; this.steps = 0; } update(dt, speed, pose, about) { this.shown = pose; this.about = about; } hold() {} drawSword() {} wearSword() {} }`,
   'beasts/footing.js': 'export const groundUnder = () => null;',
-  'places/seats.js': 'export const seatNear = () => null;',
+  'places/seats.js': 'export const seatNear = () => null; export const registerSeats = () => {};',
   'legs/marsh/fauna.js': 'export const alongWay = () => ({ x: 0, y: 0, heading: 0 }); export const herdProgress = () => null;',
 };
 registerHooks({

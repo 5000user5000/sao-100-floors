@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { WALK, near, open } from './life-stand.js';
+import { DT, WALK, near, open } from './life-stand.js';
 
 const { shownLife } = await import('../fight/moves.js');
 const { FALL, FIRES: FIRE, MENDS, POTION, sendsBack } = await import('../play/life-table.js');
@@ -242,6 +242,10 @@ test('倒下：原地坐起來，剩三成；躺著和剛起來的時候打不�
   assert.equal(later.falls[1][0], null, '隔了五分鐘');
 });
 
+test('倒下的樣子看得完：躺平以後至少再一秒，才坐起來或轉黑', () => {
+  for (const seconds of [FALL.lies, FALL.taken]) assert.ok(seconds >= FALL.drops + 1 && seconds > FALL.dims);
+});
+
 test('塔前的夜裡，倒一次就送回去', () => {
   assert.deepEqual([sendsBack('tower-road', 1), sendsBack('tower-road', 0), sendsBack('meadow', 1)], ['mender', null, null]);
   assert.equal(open({ fallsHard: () => 'kiln' }).hit(200).falls[0][0].id, 'kiln');
@@ -404,4 +408,18 @@ test('還沒擺好的東西（沒有座標）推不動人，也不會誤報撞�
   const { player } = open({ solids: [{ radius: 0.85 }], walls: [{ x: 0, y: 0, tx: 1, ty: 0, length: 9, says: '從倒下的欄杆走過去。' }], onBlocked: text => said.push(text) });
   assert.ok(Number.isFinite(player.x) && Number.isFinite(player.y));
   assert.deepEqual(said, []);
+});
+
+test('面向前面、人往後走：步子倒著踏；往前走、平常轉身走都不是', () => {
+  const steps = (forward, isFixed) => {
+    const p = open();
+    const { player } = p;
+    const yaw = player.heading;
+    for (let i = 0; i < 30; i++) {
+      player.stance = isFixed ? { isFixed: true } : null;
+      player.update(DT, { forward, right: 0 }, yaw);
+    }
+    return player.figure.about.backs;
+  };
+  assert.deepEqual([steps(-1, true), steps(1, true), steps(-1, false)], [true, false, false]);
 });
