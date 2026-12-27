@@ -25,19 +25,28 @@ export class World {
     this.ray = new THREE.Ray();
     this.seg = new THREE.Line3();
     this.box = new THREE.Box3();
+    this.reach = new THREE.Box3();
+    this.end = new THREE.Vector3();
     this.a = new THREE.Vector3();
     this.b = new THREE.Vector3();
     this.d = new THREE.Vector3();
   }
 
-  /** 加入碰撞面：場景本體，或進場後才載入的物件。 */
-  add(geometry) { this.parts.push(new MeshBVH(geometry, { indirect: false })); }
+  /** 加入碰撞面：場景本體，或進場後才載入的物件。回傳的物件設 off = true 就暫時不擋（會動的機關）。 */
+  add(geometry) {
+    const bvh = new MeshBVH(geometry, { indirect: false });
+    bvh.bounds = bvh.getBoundingBox(new THREE.Box3());
+    this.parts.push(bvh);
+    return bvh;
+  }
 
   cast(origin, dir, far = Infinity) {
     this.ray.origin.copy(origin);
     this.ray.direction.copy(dir);
     let hit = null;
-    for (const bvh of this.parts) hit = bvh.raycastFirst(this.ray, THREE.DoubleSide, 0, hit?.distance ?? far) ?? hit;
+    const reach = this.reach.makeEmpty();                          // 視線經過的範圍；碰不到的物件直接略過
+    if (far < 1e6) reach.expandByPoint(origin).expandByPoint(this.end.copy(dir).multiplyScalar(far).add(origin));
+    for (const bvh of this.parts) if (!bvh.off && (far >= 1e6 || reach.intersectsBox(bvh.bounds))) hit = bvh.raycastFirst(this.ray, THREE.DoubleSide, 0, hit?.distance ?? far) ?? hit;
     return hit;
   }
 
@@ -103,7 +112,7 @@ export class World {
           return false;
         }
       };
-      for (const bvh of this.parts) bvh.shapecast(probe);
+      for (const bvh of this.parts) if (!bvh.off && box.intersectsBox(bvh.bounds)) bvh.shapecast(probe);
       if (!hit) break;
     }
     return { wall, ceil };
@@ -129,6 +138,7 @@ export class Walker {
     this.friction = .55;
     this.onLand = null;
     this.onJump = null;
+    this.bodies = [];                                              // 會動的圓柱障礙（守衛、守層者）：{ pos, r, h }
   }
 
   place(x, y, z) {
@@ -203,6 +213,13 @@ export class Walker {
     if (!was) {
       p.y += v.y * h - .5 * BODY.gravity * h * h;
       v.y -= BODY.gravity * h;
+    }
+    for (const o of this.bodies) {
+      const dx = p.x - o.pos.x, dz = p.z - o.pos.z, d = Math.hypot(dx, dz), r = o.r + BODY.radius;
+      if (d >= r || d < 1e-4 || p.y > o.pos.y + o.h || p.y + BODY.height < o.pos.y) continue;
+      p.x += dx / d * (r - d); p.z += dz / d * (r - d);
+      const into = (v.x * dx + v.z * dz) / d;
+      if (into < 0) { v.x -= dx / d * into; v.z -= dz / d * into; }
     }
     w.walls(p, BODY.height, v, was ? BODY.step : BODY.catch);       // 騰空時只留接住台緣的高度，身體不會穿過搆不到的檯面
     if (v.y <= 0) {

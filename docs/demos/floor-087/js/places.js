@@ -1,8 +1,10 @@
-// 地點、取景與可查看物件。文字依 floors/floor-087/README.md；座標為 three.js（x 東、y 上、z 南，公尺）。
+// 地點、取景與可查看物件。迷宮內的文字在 maze-text.js。文字依 floors/floor-087/README.md；座標為 three.js（x 東、y 上、z 南，公尺）。
 // MIT（程式）／CC BY-SA 4.0（文字）. ai_assisted: true, human_reviewed: true
 const b = (x, y, z = 0) => [x, z, -y];
 const face = ([ax, , az], [bx, , bz]) => Math.atan2(-(bx - ax), -(bz - az));
-const spot = (id, zh, en, at, look, noteZh, noteEn, pitch = 0) => ({ id, name: { zh, en }, at, yaw: face(at, look), pitch, note: { zh: noteZh, en: noteEn } });
+const spot = (id, zh, en, at, look, noteZh, noteEn, pitch = 0, more = {}) => ({ id, name: { zh, en }, at, yaw: face(at, look), pitch, note: { zh: noteZh, en: noteEn }, ...more });
+/** 迷宮裡的地點：座標由 labyrinth.js 決定。lock 是開放條件，見 progress.js */
+const room = (id, zh, en, lock, noteZh, noteEn, lockZh, lockEn) => ({ id, room: id, lock, name: { zh, en }, note: { zh: noteZh, en: noteEn }, locked: { zh: lockZh, en: lockEn } });
 
 export const PLACES = [
   spot('gate', '銀棲鎮・轉移門', 'Silver Roost · Teleport Gate', b(-57, -687), b(-20, -672), '背風面的石屋與爐火。所有路線從這裡開始。', 'Stone houses on the lee side of a steel plate. Every route starts here.', .04),
@@ -10,10 +12,16 @@ export const PLACES = [
   spot('bridge', '石橋・觀景平台', 'Viaduct · Lookout', b(8, -566, 1), b(0, 0), '委託《最遠的屋簷》修復的平台，正對整片折鋼地景。', 'The platform restored in “The Farthest Eave”, facing the whole folded land.', .04),
   spot('plain', '銀蝕平原', 'Silver Erosion Plain', b(-9, -285, 1), b(0, 110), '鋼板接縫、排水槽與風蝕痕指向聖殿。', 'Plate seams, drains and wind scars all point to the sanctum.', .06),
   spot('stairs', '摺鋼聖殿・階前', 'Folded Sanctum · Steps', b(-3, -95, 2), b(0, 110), '折板由支撐與接點承重，不靠魔法懸浮。', 'The petals are carried by struts and joints, not by magic.', .30),
-  spot('door', '初折門庭', 'First-Fold Forecourt', b(0, 2, 9), b(0, 60), '迷宮入口。本展示只到門前。', 'The labyrinth entrance. This showcase ends at the door.', .16),
+  spot('door', '摺鋼聖殿・大門', 'Folded Sanctum · Main Door', b(0, 2, 9), b(0, 60), '迷宮入口。推開聖殿大門，就進到初折門庭。', 'The labyrinth entrance. Push the sanctum door open to enter the First-Fold Forecourt.', .16),
+  room('cloister', '承力迴廊', 'Load-Bearing Cloister', 'gate', '三圈環廊，折牆會跟著承力桿轉向，折衛和楔蛛在裡面把守。', 'Three rings of corridor whose walls turn with the load levers. Sentinels and crawlers guard them.', '打開門庭內的門後開放', 'Opens once you unlock the gate in the forecourt'),
+  room('core', '承力核心', 'The Load Core', 'heart', '聖殿中央的主柱。升降台從這裡往上、往下。', 'The column at the heart of the sanctum. The lift goes up and down from here.', '扳下迴廊的兩根承力桿後開放', 'Opens once you pull both load levers in the cloister'),
+  room('low', '沉脊層', 'The Sunken Ridge', 'low', '地下的六角石室。轉動折鏡，把光引到門上的鎖。', 'Hexagonal chambers below. Turn the mirrors to bring light to the locks.', '搭升降台去過一次後開放', 'Opens after your first visit by lift'),
+  room('high', '懸脊層', 'The Hanging Ridge', 'high', '挑空的平台與輪流收放的折橋。', 'Platforms over the void, joined by bridges that take turns.', '搭升降台去過一次後開放', 'Opens after your first visit by lift'),
+  room('trial', '雙脊試煉室', 'Twin-Ridge Trial', 'core', '兩道脊輪流受力，看準折板展開的時機通過。', 'Two ridges take the load in turn. Cross while the plates are unfolded.', '解開承力核心後開放', 'Opens once you solve the Load Core'),
   spot('gallery', '折光長廊', 'Prism Gallery', b(586, -88, 2), b(566, 40), '光影沿廊道折返，指出方向。', 'Folded light runs along the gallery and shows the way.', .02),
   spot('ruins', '天工遺庭', 'Artificer’s Lost Court', b(-578, 149, 2), b(-604, 181), '留有舊時的工藝紀錄。', 'Old craft records remain here.', .08),
-  spot('court', '無垢之庭', 'Immaculate Court', b(0, 415, 2), b(0, 480), '守層者「千折之刃・維爾坎」的場地。本展示沒有戰鬥。', 'Arena of the guardian Vulkan, the Thousandfold Blade. No combat in this showcase.', .02),
+  spot('court', '無垢之庭', 'Immaculate Court', b(0, 415, 2.4), b(0, 490), '走進庭院，守層者「千折之鯨・維爾坎」就會從天而降。用四座絞盤的鉤鎖把牠拖下來。', 'Step inside and Vulkan, the Thousandfold Whale, falls from the sky. Drag it down with the four hook winches.', .14,
+    { lock: 'trial', locked: { zh: '走過雙脊試煉室後開放', en: 'Opens once you cross the Twin-Ridge Trial' } }),
   spot('rim', '外緣鋼骨', 'Castle Rim', b(-566, -566, 2), b(-660, -560), '護欄外是雲海，頭上是上層樓板的鋼骨。', 'A sea of clouds beyond the rail; the next floor’s trusses above.', .20)
 ];
 
@@ -41,14 +49,16 @@ export const THINGS = [
     text: { zh: ['城外的觀景平台。從這裡可以回望整片折鋼地景。', '下方是千層斷谷。通往天工遺庭的谷底支路還沒有製作，請從地點選單前往。'],
       en: ['A lookout outside the town, open to the whole folded landscape.', 'Below lies the Thousand-Layer Canyon. The side route along its floor to the Lost Court is not built yet; use the Places menu.'] } },
   { id: 'inscription', at: b(0, 14, 9), range: 7, name: { zh: '門前銘文', en: 'Inscription at the door' }, act: { zh: '閱讀', en: 'Read' },
-    text: { zh: ['「鋼鐵並非因永不彎折而堅強，而是因為懂得如何承受力量。」', '門後是承力迴廊與雙脊試煉室，最深處通往無垢之庭。迷宮內部尚未製作，無垢之庭可以從聖殿外側繞過去看。'],
-      en: ['“Steel is not strong because it never bends, but because it knows how to bear the load.”', 'Beyond the door lie the Load-Bearing Cloister and the Twin-Ridge Trial, and at the far end the Immaculate Court. The labyrinth inside is not built yet; you can see the court by walking round the outside.'] } },
+    text: { zh: ['「鋼鐵並非因永不彎折而堅強，而是因為懂得如何承受力量。」', '門後的聖殿有三層：中央的承力迴廊、地下的沉脊層、頭上的懸脊層。穿過雙脊試煉室，才是無垢之庭。'],
+      en: ['“Steel is not strong because it never bends, but because it knows how to bear the load.”', 'The sanctum behind the door has three storeys: the Load-Bearing Cloister, the Sunken Ridge below it and the Hanging Ridge above. The Immaculate Court waits past the Twin-Ridge Trial.'] } },
+  { id: 'enter', to: 'fore', at: b(0, 48.6, 9), range: 7.5, name: { zh: '摺鋼聖殿', en: 'the Folded Sanctum' }, act: { zh: '進入', en: 'Enter' } },
+  { id: 'north', to: 'end', at: b(0, 392, 3), range: 5.4, name: { zh: '雙脊試煉室', en: 'the Twin-Ridge Trial' }, act: { zh: '返回', en: 'Back to' } },
   { id: 'gallery', at: b(578, -30, 2), range: 9, name: { zh: '折光長廊', en: 'Prism Gallery' }, act: { zh: '查看', en: 'Look at' },
     text: { zh: ['長廊的光影用來認路，不必等特定時辰才能通過。進到廊內，風聲變弱，腳步聲變得清楚。'], en: ['Light and shadow mark the way at any hour. Inside, the wind drops and footsteps ring clearer.'] } },
   { id: 'ruins', at: b(-597, 172, 2), range: 10, name: { zh: '天工遺庭', en: 'Artificer’s Lost Court' }, act: { zh: '查看', en: 'Look at' },
     text: { zh: ['工匠的舊作靠厚重鋼材硬撐，反而容易裂；現存的聖殿把力分到不同折面。這裡留下了那段工藝紀錄。'], en: ['Early works relied on sheer thickness and cracked. The sanctum that still stands spreads its load across many folds. The records of that change remain here.'] } },
-  { id: 'court', at: b(0, 440, 2), range: 9, name: { zh: '無垢之庭', en: 'Immaculate Court' }, act: { zh: '查看', en: 'Look at' },
-    text: { zh: ['千折之刃・維爾坎守在這裡。它依姿勢改變折面裝甲的朝向，隊伍要辨認前兆，輪替換位，才有窗口攻擊暴露的側面。', '戰鬥尚未製作，這裡只展示場地。'], en: ['Vulkan, the Thousandfold Blade, guards this court. Its armour folds turn with its stance; a party must read the signs and rotate to reach the exposed side.', 'The fight is not built yet. Only the arena is shown.'] } },
+  { id: 'court', at: b(0, 417, 2.4), range: 6, name: { zh: '無垢之庭', en: 'Immaculate Court' }, act: { zh: '查看', en: 'Look at' },
+    text: { zh: ['千折之鯨・維爾坎守在這裡。牠的鋼骨裡藏著浮艙，整座身體因此能浮在空中，劍碰不到。', '庭院四角的絞盤裝著鉤鎖與配重。鉤住牠、砍斷鎖栓，配重落下就會把牠往下拖。'], en: ['Vulkan, the Thousandfold Whale, guards this court. Float cells inside its steel ribs hold it aloft, out of reach of any sword.', 'Hook winches with counterweights stand in the four corners. Hook it, cut the latch, and the falling weight drags it down.'] } },
   { id: 'rim', at: b(-590, -590, 2), range: 16, name: { zh: '鋼鐵城堡外緣', en: 'Rim of the Steel Castle' }, act: { zh: '查看', en: 'Look at' },
     text: { zh: ['護欄外就是雲海。鉚接立柱撐起第 88 層的底板，遠處的鋼骨由人工天幕遮去。'], en: ['Clouds begin beyond the rail. Riveted columns carry the slab of Floor 88; the artificial sky hides the distant steel.'] } }
 ];
@@ -71,7 +81,8 @@ const D2 = (x, z, X, Y) => Math.hypot(x - X, -z - Y);
 export function zoneAt(x, y, z) {
   const n = -z;
   if (y < -5) return 'canyon';
-  if (D2(x, z, 0, 470) < 62) return 'court';
+  if (D2(x, z, 0, 490) < 79) return 'court';
+  if (Math.abs(x) < 9 && n > 389 && n < 413) return 'approach';
   if (D2(x, z, 0, 110) < 152 || (Math.abs(x) < 14 && n > -112 && n < 0)) return 'sanctum';
   if (D2(x, z, -600, 175) < 46) return 'ruins';
   if (n > -110 && n < 92 && Math.abs(x - (590 + (n + 98) * -.1977)) < 13) return 'gallery';
@@ -88,6 +99,13 @@ export const ZONES = {
   sanctum: { zh: '摺鋼聖殿', en: 'The Folded Sanctum', surface: 'metal', friction: .60, shelter: .35, edge: 1, music: 'plain' },
   gallery: { zh: '折光長廊', en: 'Prism Gallery', surface: 'metal', friction: .60, shelter: .75, edge: .3, music: 'plain' },
   ruins: { zh: '天工遺庭', en: 'Artificer’s Lost Court', surface: 'stone', friction: .55, shelter: .4, edge: .4, music: 'plain' },
+  fore: { zh: '初折門庭', en: 'First-Fold Forecourt', surface: 'metal', friction: .60, shelter: 1, edge: 0, music: 'maze' },
+  cloister: { zh: '承力迴廊', en: 'Load-Bearing Cloister', surface: 'metal', friction: .60, shelter: 1, edge: 0, music: 'maze' },
+  core: { zh: '承力核心', en: 'The Load Core', surface: 'metal', friction: .60, shelter: 1, edge: 0, music: 'maze' },
+  low: { zh: '沉脊層', en: 'The Sunken Ridge', surface: 'metal', friction: .60, shelter: 1, edge: 0, music: 'maze' },
+  high: { zh: '懸脊層', en: 'The Hanging Ridge', surface: 'metal', friction: .60, shelter: .9, edge: 0, music: 'maze' },
+  trial: { zh: '雙脊試煉室', en: 'Twin-Ridge Trial', surface: 'metal', friction: .60, shelter: .9, edge: 0, music: 'maze' },
+  approach: { zh: '無垢之庭・步道', en: 'Court Approach', surface: 'metal', friction: .60, shelter: .1, edge: .7, music: 'plain' },
   court: { zh: '無垢之庭', en: 'Immaculate Court', surface: 'metal', friction: .60, shelter: .2, edge: .7, music: 'plain' },
   rim: { zh: '鋼鐵城堡外緣', en: 'Castle Rim', surface: 'metal', friction: .55, shelter: 0, edge: 1, music: 'plain' }
 };

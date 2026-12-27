@@ -30,11 +30,11 @@ export function createBlob(scene, world) {
   scene.add(o);
   let lit = 0, wait = 0;
   return {
-    update(dt, p, ground, visible) {
+    update(dt, p, ground, visible, inside) {
       o.visible = visible;
       if (!visible) return;
       wait -= dt;
-      if (wait <= 0) { wait = .2; lit = world.cast(eye.copy(p).setY(p.y + 1), SUN_DIR, 260) ? 0 : 1; }       // 在建築陰影裡就只留淡淡一圈
+      if (wait <= 0) { wait = .2; lit = inside || world.cast(eye.copy(p).setY(p.y + 1), SUN_DIR, 260) ? 0 : 1; }       // 在建築陰影裡就只留淡淡一圈
       const want = (.16 + .66 * lit) * BLOB.strength * Math.max(0, 1 - (p.y - ground) / 2.5);
       m.opacity += (want - m.opacity) * Math.min(1, dt * 8);
       o.position.set(p.x, ground + .025, p.z);
