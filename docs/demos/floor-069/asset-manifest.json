@@ -1,0 +1,278 @@
+{
+  "schema_version": 1,
+  "prefix": "floor-069/",
+  "files": {
+    "models/burst_axe.glb": {
+      "revision": "9b663f356a934fee0d28d4eafea21700497869b8",
+      "bytes": 757816,
+      "sha256": "f5a3b6e818a96aed81cc46e90fe684e7172fb3bc8b154dff2de1de85ecb0fe4b",
+      "blob": "419f40e8e006915edbaa26471072935f1fbb0be4",
+      "license": "CC-BY-SA-4.0",
+      "author": "@luckystar7810"
+    },
+    "models/burst_blade.glb": {
+      "revision": "9b663f356a934fee0d28d4eafea21700497869b8",
+      "bytes": 757816,
+      "sha256": "4b7a08a85ed16e91407e89c27092b88f7a8d726fa16006bbb66f4b3750cc449a",
+      "blob": "78bd69e97f18bfca1e9fc7650e052b90dbdff689",
+      "license": "CC-BY-SA-4.0",
+      "author": "@luckystar7810"
+    },
+    "models/burst_spear.glb": {
+      "revision": "9b663f356a934fee0d28d4eafea21700497869b8",
+      "bytes": 757816,
+      "sha256": "61386a04b6d94c359218a2f2e9285220d198ae2fe2aeb3638cb9c90d250307a7",
+      "blob": "963fbb90b6b929701505b16db70d95bb7fdf567d",
+      "license": "CC-BY-SA-4.0",
+      "author": "@luckystar7810"
+    },
+    "models/burst_sword.glb": {
+      "revision": "9b663f356a934fee0d28d4eafea21700497869b8",
+      "bytes": 757812,
+      "sha256": "d381afe267ecf8fecec6bda91bf79c21a7e6bf4b74486f0a21aef383e9bfc4b8",
+      "blob": "001aeb13fa4da4c0590ed14d59535bf762007ace",
+      "license": "CC-BY-SA-4.0",
+      "author": "@luckystar7810"
+    },
+    "models/f069_arch_depot.glb": {
+      "revision": "9b663f356a934fee0d28d4eafea21700497869b8",
+      "bytes": 2928480,
+      "sha256": "4266d02e98abb398ac6ea9c911942f19574f7c028c663df1d8913a668fd77b55",
+      "blob": "2e869f0736dc996c209b8c62354120de9f9cfde7",
+      "license": "CC-BY-SA-4.0",
+      "author": "@luckystar7810"
+    },
+    "models/f069_arch_depot_col.glb": {
+      "revision": "9b663f356a934fee0d28d4eafea21700497869b8",
+      "bytes": 17524,
+      "sha256": "dc08553e8906f20aeed4835f65ca46f2edafdd504d9e1e2b30c449f22170e753",
+      "blob": "e5b544dfe2f1fba50ed14a0502fd04e593064d3a",
+      "license": "CC-BY-SA-4.0",
+      "author": "@luckystar7810"
+    },
+    "models/f069_arch_guild.glb": {
+      "revision": "9b663f356a934fee0d28d4eafea21700497869b8",
+      "bytes": 2489132,
+      "sha256": "0b451ab47f5c8b9d1ae068061ba9bc62730637d34c30a350f2077edce3d315ae",
+      "blob": "b07932c60bbe9e59ec05c5266ce0f4428ffebcbe",
+      "license": "CC-BY-SA-4.0",
+      "author": "@luckystar7810"
+    },
+    "models/f069_arch_guild_col.glb": {
+      "revision": "9b663f356a934fee0d28d4eafea21700497869b8",
+      "bytes": 26924,
+      "sha256": "404a3cae1baa1d7f8ebc9f6f9dc9a4b27e1e3de22d5f004a620a9ed6f975f29f",
+      "blob": "1da3afe1ba431c4241a635f781351751abc4eb1c",
+      "license": "CC-BY-SA-4.0",
+      "author": "@luckystar7810"
+    },
+    "models/f069_arch_hearth_hall.glb": {
+      "revision": "9b663f356a934fee0d28d4eafea21700497869b8",
+      "bytes": 2937528,
+      "sha256": "8d7542eb2e754b8bd5560fbb50412d2c7e894837eb55720de15bc08ae92024c9",
+      "blob": "a0c408d2494a72871161e0b48907da7f170afa3a",
+      "license": "CC-BY-SA-4.0",
+      "author": "@luckystar7810"
+    },
+    "models/f069_arch_hearth_tower.glb": {
+      "revision": "9b663f356a934fee0d28d4eafea21700497869b8",
+      "bytes": 2879084,
+      "sha256": "7fe6fb941f1e870f07b3977bc722c3bc956a64b416e0513d3667b3a3f3be4d56",
+      "blob": "13fe34cc9efdff2f7da675705432c4340efd3211",
+      "license": "CC-BY-SA-4.0",
+      "author": "@luckystar7810"
+    },
+    "models/f069_arch_hearth_tower_col.glb": {
+      "revision": "9b663f356a934fee0d28d4eafea21700497869b8",
+      "bytes": 88020,
+      "sha256": "434bed07a94437ae3da68aea9894f6518d806376b6460b1ab01b7fdc9aa253a4",
+      "blob": "a0d29880b18a10729fe01b1f4caa382a0d3987f2",
+      "license": "CC-BY-SA-4.0",
+      "author": "@luckystar7810"
+    },
+    "models/f069_arch_houses.glb": {
+      "revision": "9b663f356a934fee0d28d4eafea21700497869b8",
+      "bytes": 1982556,
+      "sha256": "db2839c11b7d17f2d005325cbe4d8dc1854de773c8fa3af2fac2a7dccf3159b3",
+      "blob": "2ab241c6c2b560040d6e1ea972b383841b2edae8",
+      "license": "CC-BY-SA-4.0",
+      "author": "@luckystar7810"
+    },
+    "models/f069_arch_inn.glb": {
+      "revision": "9b663f356a934fee0d28d4eafea21700497869b8",
+      "bytes": 2210516,
+      "sha256": "0cbd24ea233572e615012333cd2368a42d9c40365bfbd321a63a20516f46180c",
+      "blob": "1032fe5d5da6de39e1c3ef566caf81019e51b171",
+      "license": "CC-BY-SA-4.0",
+      "author": "@luckystar7810"
+    },
+    "models/f069_arch_inn_col.glb": {
+      "revision": "9b663f356a934fee0d28d4eafea21700497869b8",
+      "bytes": 29520,
+      "sha256": "89154b8c27c048f21b867993af7b91e2a1616caf914137660ee6335897c159ac",
+      "blob": "70508dcc224ae9ff31c8ab832ad8219e2bb62e7d",
+      "license": "CC-BY-SA-4.0",
+      "author": "@luckystar7810"
+    },
+    "models/f069_arch_memorial.glb": {
+      "revision": "9b663f356a934fee0d28d4eafea21700497869b8",
+      "bytes": 2259184,
+      "sha256": "33de6dd72d5ec294cbf3722322ce82d03e3216a7aaf56ab15d9cff4d49c20c24",
+      "blob": "46e26e354544d24d1e2b7c720f2a10e8bc9c4270",
+      "license": "CC-BY-SA-4.0",
+      "author": "@luckystar7810"
+    },
+    "models/f069_arch_memorial_col.glb": {
+      "revision": "9b663f356a934fee0d28d4eafea21700497869b8",
+      "bytes": 19708,
+      "sha256": "964106fab079fc1f546cbe98eef7a6a0461cbedf2ba24dd20c510ef998986e44",
+      "blob": "764496832ec22c5e26aba40484441361bfbda409",
+      "license": "CC-BY-SA-4.0",
+      "author": "@luckystar7810"
+    },
+    "models/f069_arch_shop.glb": {
+      "revision": "9b663f356a934fee0d28d4eafea21700497869b8",
+      "bytes": 1902144,
+      "sha256": "4f6c824003d7dca9c3b7427d2a49a05cc8d021b5d6a6cb67b236a9ea3898b2e5",
+      "blob": "d27229f66a2bedfbe9578890500e9099312ae8b8",
+      "license": "CC-BY-SA-4.0",
+      "author": "@luckystar7810"
+    },
+    "models/f069_arch_shop_col.glb": {
+      "revision": "9b663f356a934fee0d28d4eafea21700497869b8",
+      "bytes": 17164,
+      "sha256": "d0fad1d7448a9925ce0eecfad83b378c8591ead79fee3c356184d94f7ce5feb5",
+      "blob": "7187dc9f21767d62e228567b5587a803e87068c8",
+      "license": "CC-BY-SA-4.0",
+      "author": "@luckystar7810"
+    },
+    "models/f069_arch_tailor.glb": {
+      "revision": "9b663f356a934fee0d28d4eafea21700497869b8",
+      "bytes": 2057816,
+      "sha256": "270a2d4f40a5974c6c4cc9832e67d744d47e456ad7b7e646e5876ad36e739ec5",
+      "blob": "82cada74b9d5b738e67b5b5bad17119f3a4b3d9f",
+      "license": "CC-BY-SA-4.0",
+      "author": "@luckystar7810"
+    },
+    "models/f069_arch_tailor_col.glb": {
+      "revision": "9b663f356a934fee0d28d4eafea21700497869b8",
+      "bytes": 14988,
+      "sha256": "aa86d8f634156b803840b1c0dbacde6367dffeccd5daa68d9cce1ef11e428a61",
+      "blob": "c899e5d49d9f0f3cbdeaae7c22cb77df3c8db88a",
+      "license": "CC-BY-SA-4.0",
+      "author": "@luckystar7810"
+    },
+    "models/f069_arch_tavern.glb": {
+      "revision": "9b663f356a934fee0d28d4eafea21700497869b8",
+      "bytes": 2461704,
+      "sha256": "ca9ac01dc68238f6b54251203535363440d8828aea0053554a0acb736c92425d",
+      "blob": "67da4d98cacebf43e178630add33efaeafa18c67",
+      "license": "CC-BY-SA-4.0",
+      "author": "@luckystar7810"
+    },
+    "models/f069_arch_tavern_col.glb": {
+      "revision": "9b663f356a934fee0d28d4eafea21700497869b8",
+      "bytes": 25204,
+      "sha256": "579ccb51c6495bf0533b29686ac6ef95742fdf63ccd068ec14f79ff684aa49d7",
+      "blob": "16637bd2f5eb622168b667fb59cb45aed498266d",
+      "license": "CC-BY-SA-4.0",
+      "author": "@luckystar7810"
+    },
+    "models/f069_arch_town_wall.glb": {
+      "revision": "9b663f356a934fee0d28d4eafea21700497869b8",
+      "bytes": 2073256,
+      "sha256": "a7c3613d2577dde8225f9b02c813975d3f4674aaee77b95b2707bb401c587557",
+      "blob": "69f5ca350964f422c0058466e6e8fecf69a41b30",
+      "license": "CC-BY-SA-4.0",
+      "author": "@luckystar7810"
+    },
+    "models/f069_arch_wolfden.glb": {
+      "revision": "9b663f356a934fee0d28d4eafea21700497869b8",
+      "bytes": 2929276,
+      "sha256": "5afb53c93cd632bae3fc5f0898bd2ec25fb1ce1a30b791a2209d69e9b2cbee05",
+      "blob": "7f2fef89dfd500a125bf260263d38e77ef0862fa",
+      "license": "CC-BY-SA-4.0",
+      "author": "@luckystar7810"
+    },
+    "models/f069_arch_wolfden_col.glb": {
+      "revision": "9b663f356a934fee0d28d4eafea21700497869b8",
+      "bytes": 82820,
+      "sha256": "d94d3ee72613347108839f8756fde5f542dfb000f98c7ba2891cd871a885bd7f",
+      "blob": "ecc17fe8f9d028e581760031f546d33e69c306ea",
+      "license": "CC-BY-SA-4.0",
+      "author": "@luckystar7810"
+    },
+    "models/f069_char_sorin.glb": {
+      "revision": "9b663f356a934fee0d28d4eafea21700497869b8",
+      "bytes": 1497956,
+      "sha256": "941aa6cd08f8946cce6c0cbf136bf08f5387c758639e67cce23da29d98048205",
+      "blob": "2ff52b65298c0f74458bbefcec5a916125e8b537",
+      "license": "CC-BY-SA-4.0",
+      "author": "@luckystar7810"
+    },
+    "models/f069_monster_bear.glb": {
+      "revision": "9b663f356a934fee0d28d4eafea21700497869b8",
+      "bytes": 599660,
+      "sha256": "f00eea413927ca31990df965d6a8600d3981532d0fed892b7d47d8b519d9eb10",
+      "blob": "581557d360dae340165497ac9810783639bcfed1",
+      "license": "CC-BY-SA-4.0",
+      "author": "@luckystar7810"
+    },
+    "models/f069_prop_gate_stones.glb": {
+      "revision": "9b663f356a934fee0d28d4eafea21700497869b8",
+      "bytes": 1836772,
+      "sha256": "3b4ab81be79250e2aeb51d8393eb340650f132809a66116b536bf556a9440066",
+      "blob": "121729af7d0d8d1dfceeca62df9193d79f6c3236",
+      "license": "CC-BY-SA-4.0",
+      "author": "@luckystar7810"
+    },
+    "models/f069_prop_hearth_heart.glb": {
+      "revision": "9b663f356a934fee0d28d4eafea21700497869b8",
+      "bytes": 1116884,
+      "sha256": "8c0aca0a4e4ee1aba94163174961a1f84c24800ea39702d24b9b36000d9fa6c7",
+      "blob": "d2ebd8156a9c93b10d9f5ffad2097c7204dc5a8c",
+      "license": "CC-BY-SA-4.0",
+      "author": "@luckystar7810"
+    },
+    "models/f069_prop_maze_statues.glb": {
+      "revision": "9b663f356a934fee0d28d4eafea21700497869b8",
+      "bytes": 2306964,
+      "sha256": "5ba06fdb4ec162a50c7f36ee83dce16c7619515538bfc6b09951c6ef7b95ca9d",
+      "blob": "2823315ab38dc0f5d331aa521abe966fdff8c6cc",
+      "license": "CC-BY-SA-4.0",
+      "author": "@luckystar7810"
+    },
+    "models/f069_prop_maze_steles.glb": {
+      "revision": "9b663f356a934fee0d28d4eafea21700497869b8",
+      "bytes": 1301936,
+      "sha256": "1b56be025faf177ea2bdb31c79a1a24a48d26af315b083fcaa8305323cdf6960",
+      "blob": "26a95d812ae1f62029b9b7835b72e06dd09b753a",
+      "license": "CC-BY-SA-4.0",
+      "author": "@luckystar7810"
+    },
+    "models/f069_prop_transfer_gate.glb": {
+      "revision": "9b663f356a934fee0d28d4eafea21700497869b8",
+      "bytes": 764708,
+      "sha256": "1c8c2d238a2aafc7f24f645391ba938b7a81c4aeff2702b2b2cc6436000dc5d2",
+      "blob": "58a6c85f3775c0096cec97b31e9ac427239cf47d",
+      "license": "CC-BY-SA-4.0",
+      "author": "@luckystar7810"
+    },
+    "models/f069_prop_weapons.glb": {
+      "revision": "9b663f356a934fee0d28d4eafea21700497869b8",
+      "bytes": 1141748,
+      "sha256": "18dc42bfedb93bac7481e1b0555034536936de70e7bbfffe7ceef8f5101f526f",
+      "blob": "e019c6c8ba87bd5157d8b0af3947d21ed738b06f",
+      "license": "CC-BY-SA-4.0",
+      "author": "@luckystar7810"
+    },
+    "models/weapons_lod.glb": {
+      "revision": "9b663f356a934fee0d28d4eafea21700497869b8",
+      "bytes": 1790228,
+      "sha256": "429b7b0eacc8da659fa5fa6686aaf5590d2874c67554b7d7662d9277c7fe8de6",
+      "blob": "306f287950ae0770fca882060ee4bb654004437a",
+      "license": "CC-BY-SA-4.0",
+      "author": "@luckystar7810"
+    }
+  }
+}
