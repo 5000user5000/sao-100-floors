@@ -12,6 +12,8 @@ human_reviewed: false
 
 在[首批送審範圍](https://github.com/waterdolphinkiller/sao-100-floors/pull/534)之外，補查的 12 筆已納入這份[資產登記](registry/registry.json)。合計 76 筆實作，包含 20 款 GLB、55 筆樓層程式與 1 份試接包。26 個 GLB 檔案包含主檔、遠距版及試接包模型。設計稿、場景替身與已核准版本需分開統計。
 
+2026-12-26 由第 059 層補登 4 筆程式造型（風蝕鐵骨狼、灰羽剪風鷹、黑曜甲蟲、斷風鐵翼・風脊調律者），均為 L3，登記清單現為 80 筆。下表與後文保留補登前的統計。
+
 | [證據分級](../../systems/creatures/registry/README.md) | 筆數 | 範圍 |
 | --- | ---: | --- |
 | L1 | 12 | 已找到造型，未驗證可用動作 |

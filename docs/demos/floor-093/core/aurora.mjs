@@ -21,13 +21,12 @@ export const VEIL = phone => `
 export const MIST = `
   float mh(vec2 p){ return fract(sin(dot(p, vec2(41.3, 289.1))) * 43758.5453); }
   float mn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * f * (f * (f * 6. - 15.) + 10.); return mix(mix(mh(i), mh(i + vec2(1., 0.)), f.x), mix(mh(i + vec2(0., 1.)), mh(i + vec2(1., 1.)), f.x), f.y); }
+  vec3 mistColor(float m){ vec3 c = mix(vec3(.06, .74, .44), vec3(.07, .5, .62), smoothstep(-.02, .3, m)); c = mix(c, vec3(.36, .2, .78), smoothstep(.16, .56, m)); return mix(c, vec3(.62, .3, .56), smoothstep(.5, .9, m) * .5); }
   vec4 mist(float s, float y, float id, float t){
     float big = mn(vec2(s * .34 + id * 9.7 - t * .1, id * 3.1 + t * .07)) * .68 + mn(vec2(s * .8 + id * 4.3 + t * .13, id * 7.7 + y * .9)) * .32;     // 一團一團的亮暗
     float low = .12 + .26 * mn(vec2(s * .42 - t * .12, id * 2.3 + 11.)), tall = .34 + .3 * mn(vec2(s * .3 + t * .08, id * 4.7 + 31.)), h = y - low;    // 下緣高高低低，上緣淡到不同的高度
     float a = smoothstep(-.2, .12, h) * exp(-max(0., h) * max(0., h) / (tall * tall)) * smoothstep(.26, .78, big) * smoothstep(1., .72, y) * smoothstep(0., .1, y);
-    float mixer = h + (big - .5) * .5;
-    vec3 c = mix(vec3(.06, .74, .44), vec3(.07, .5, .62), smoothstep(-.02, .3, mixer)); c = mix(c, vec3(.36, .2, .78), smoothstep(.16, .56, mixer)); c = mix(c, vec3(.62, .3, .56), smoothstep(.5, .9, mixer) * .5);
-    return vec4(c, a);
+    return vec4(mistColor(h + (big - .5) * .5), a);
   }`;
 
 // 天空：繞庭院一圈的光幕，近的一層亮、遠的一層高。uniforms 沿用正式 Demo 的（uGather 收走、uFall 墜下、uDawn 天亮）

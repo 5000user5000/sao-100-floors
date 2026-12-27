@@ -13,6 +13,7 @@ recommended_level: "26-30"
 biome: "Deep inland saltwater fjord, crystalline salt flats, cliffside timber-stone harbor town, high-altitude cable-cage network, and Sunken Sluice Labyrinth"
 claim_issue: "#26"
 ai_assisted: true
+human_reviewed: true
 ai_role: "Co-authored by Floor Keeper @Lun8211 and AI collaborator following STRATA_BIBLE Act II and progression-curve.yaml; human-curated and reviewed"
 human_curator: "@Lun8211"
 ---
@@ -34,7 +35,7 @@ human_curator: "@Lun8211"
 | **Core Quartet** | [`README.md`](./README.md) · [`README.en.md`](./README.en.md) · [`boss.md`](./boss.md) · [`environment.yaml`](./environment.yaml) · [`audio.md`](./audio.md) | Spatial topology, 5-bar tidal sluice Boss, full-sensory & 3D physical parameters, dynamic adaptive soundtrack |
 | **State-Machine Quests (5)** | [`Main: Before the Bell Tolls`](./quests/quest-f015-before-the-bell.md) · [`Side: First Cage Across the Salt Fjord`](./quests/quest-f015-salt-convoy.md) · [`Side: The Tide Listener`](./quests/quest-f015-bell-listener.md) · [`Hidden: Forgemaster's Quench Seal`](./quests/quest-f015-quench-seal.md) · [`Community Side (@bruceko): Fix the Ladders Before the Bell Rings`](./quests/quest-tide-niche-keeper.md) | 5 branching interactive scripts linked via `world_flags` with irreversible trade-offs (including Tier 2 community co-creation) |
 | **Outer Disc Gazetteer & Side Quests (17)** | [`Outer Disc Gazetteer: 53 places (Chinese)`](./outer-disc.md), which also indexes the quests | What the 3D demo builds across the 8.6 km disc: settlement coordinates, resident representatives, signature buildings and 17 outer side quests. AI-drafted and reviewed by the floor keeper (`human_reviewed: true`) |
-| **AI NPC Persona Cards (5)** | [`Heinz the Tide-Listener`](./npcs/npc-heinz-tide-listener.md) · [`Marta the Cable-Master`](./npcs/npc-marta-cable-master.md) · [`Tobias the Salt Factor`](./npcs/npc-tobias-salt-factor.md) · [`Klaus the Brine-Smith`](./npcs/npc-klaus-brine-smith.md) · [`Lotti the Niche-Keeper (@bruceko)`](./npcs/npc-lotti-niche-keeper.md) | 2 trapped players × 3 native system NPCs; all 5 pass Link Start engine loading, knowledge boundaries & full daily routines |
+| **AI NPC Persona Cards (7)** | [`Heinz the Tide-Listener`](./npcs/npc-heinz-tide-listener.md) · [`Marta the Cable-Master`](./npcs/npc-marta-cable-master.md) · [`Tobias the Salt Factor`](./npcs/npc-tobias-salt-factor.md) · [`Klaus the Brine-Smith`](./npcs/npc-klaus-brine-smith.md) · [`Lotti the Niche-Keeper (@bruceko)`](./npcs/npc-lotti-niche-keeper.md) · [`Ivo the Rope-Runner`](./npcs/npc-ivo-rope-runner.md) · [`Nerys the Bell-Keeper`](./npcs/npc-nerys-bell-keeper.md) | 2 trapped players × 5 native system NPCs (Ivo and Nerys are AI-drafted and reviewed by the floor keeper); the first 5 pass Link Start engine loading, knowledge boundaries & full daily routines |
 | **Signature Items (6)** | [`Tide-Cleaver Falchion (LA)`](./items/item-f015-tide-cleaver-falchion.md) · [`Hemp-Cleat Salt Boots`](./items/item-f015-hemp-cleat-boots.md) · [`Brine-Mist Slicker Coat`](./items/item-f015-brine-mist-coat.md) · [`Salt-Bath Anti-Rust Oil`](./items/item-f015-salt-bath-oil.md) · [`Smoked Fjord-Salt Fillet`](./items/item-f015-smoked-fjord-fillet.md) · [`Calibrated Tide-Gauge Pocket Dial`](./items/item-f015-tide-gauge-dial.md) | Aligned with Act II high-carbon weathered steel progression & economy; pure physical environmental specialization |
 | **Engine Deepening Pack (v1.1)** | [`design-spec.yaml`](./design-spec.yaml) · [`skills/frame-data.json`](./skills/frame-data.json) | 1:1 meter coordinates + `demo_scale` map, Lv.26–30 HP/EXP table, Boss %HP matrix, 60fps frame data & mutually-exclusive trade-off Mods (aligned with Issue #36) |
 | **Canon, Rumors & Blueprints** | [`Canon Tiering & Verification`](./rumors/canon-and-rumors.md) · [`Tidemark Inn Tavern Rumors`](./rumors/tavern-rumors-tidemark-inn.md) · [`Floor Map`](./assets/floor-015-map.svg) · [`Tide Cross-Section`](./assets/floor-015-tide-cross-section.svg) · [`Boss Arena Plan`](./assets/floor-015-boss-arena.svg) | 3-tier canon verification + 3 tavern rumors + 3 original architectural blueprint SVGs |
@@ -109,13 +110,15 @@ All 5 quests are structured as interactive state machines whose `world_flags` co
 
 ---
 
-## 3. Resident NPCs (5 Link Start Persona Cards)
+## 3. Resident NPCs (7 Link Start Persona Cards)
 
 - **[`Heinz the Tide-Listener`](./npcs/npc-heinz-tide-listener.md)** — Trapped life-skill player (`@Lun8211` avatar). Retired marine engineer who reads the `68 Hz → 132 Hz` hollow steel-pillar resonance by ear at the bell tower steps and Tidemark Inn.
 - **[`Marta the Cable-Master`](./npcs/npc-marta-cable-master.md)** — Native system engineer guarding the West Cableway station with three non-negotiable safety rules: no overload, halt in high crosswinds, inspect frayed strands immediately.
 - **[`Tobias the Salt Factor`](./npcs/npc-tobias-salt-factor.md)** — Trapped player & Cloud-Sail Caravan merchant at Saltledge managing cross-floor flour/salt trade and the livelihoods of east-cliff salt workers.
 - **[`Klaus the Brine-Smith`](./npcs/npc-klaus-brine-smith.md)** — Native system blacksmith on Brine-Smithy Row specializing in weathered steel and the lost dual-tank salt-bath anti-rust tempering craft.
 - **[`Lotti the Niche-Keeper`](./npcs/npc-lotti-niche-keeper.md)** — Native system inspector (*Tier 2 community contribution by `@bruceko`*). Maintains every `+20 m` shelter niche via numbered brass tags from her southern cliffside hut; known alongside Marta as "the canyon's two ways back."
+- **[`Ivo the Rope-Runner`](./npcs/npc-ivo-rope-runner.md)** — Native cable courier and cliff rescuer at the West Station. He crosses on the side ropes with his Ebbhook, carries Marta's urgent parcels, and brings back people the bell left behind.
+- **[`Nerys the Bell-Keeper`](./npcs/npc-nerys-bell-keeper.md)** — Native night keeper of the tide bell. She checks the steel pillars against her 68 Hz tuning-fork halberd, Sixty-Eight, and keeps one rule: ring early, never late.
 
 ---
 
@@ -132,7 +135,7 @@ All monsters rely purely on physical carapace, friction, wind, and hydraulic mec
 | Hidden Quench-Vault | **Quench-Vault Lobster · Red-Salt Warden** | 29 (Named Field Elite) | Oversized red-oxide guardian before the ancient salt-bath forge; slaying drops extra ore but cracks the lower stele, whereas smashing dry salt crust lures it away cleanly | Weathered Steel Ore ×3, Red-Salt Pincer |
 | Sunken Sluice Labyrinth | **Sluice Armored Guard** | 30 (Elite) | Blocks frontal slashes with twin shield claws; requires flanking `Switch` or west pressure-valve flush | Weathered Steel Ingot, Bronze Gear Core |
 
-- **Floor Boss — Crassus the Tide-Breaker** ([`boss.md`](./boss.md) · [Boss Arena Plan](./assets/floor-015-boss-arena.svg)): 5-HP-bar crustacean colossus inside the Ø 48 m Sunken Sluice Chamber (recommended raid: 30) across three rising water phases (`0.2 m` Low-Tide Salt Crust → `0.9 m` Knee-Deep Surge → `4.2 m` High-Tide Suspended `+5.5 m` Platforms). Features the release-version **Beta-vs-Release Twist (*Pillar-Smash*)**: Crassus shatters intact salt pillars in Phase 3, trapping its crusher claw in rubble for a **3.2-second `×1.95` Break window**. Last Attack Bonus: [`Tide-Cleaver Falchion`](./items/item-f015-tide-cleaver-falchion.md).
+- **Floor Boss — Crassus the Tide-Breaker** ([`boss.md`](./boss.md) · [Boss Arena Plan](./assets/floor-015-boss-arena.svg)): 5-HP-bar crustacean colossus inside the Ø 48 m Sunken Sluice Chamber (recommended raid: 30) across three rising water phases (`0.2 m` Low-Tide Salt Crust → `0.9 m` Knee-Deep Surge → `4.2 m` High-Tide Suspended `+5.5 m` Platforms). Features the release-version **Beta-vs-Release Twist (*Pillar-Smash*)**: Crassus shatters intact salt pillars in Phase 3, trapping its crusher claw in rubble for a **3.2-second `×1.95` Break window**. Last Attack Bonus: [`Tide-Cleaver Falchion`](./items/item-f015-tide-cleaver-falchion.md). In the playable 3D Boss demo, Crassus expands to 17 moves—adding 5 demo-specific attacks (*Second Slam*, *Salt Fling*, *Chain Return*, *Backhand Sweep*, and *Diving Ambush*) and lower-HP combo strings whose difficulty has not yet been human-playtested (documented in [`boss.md`](./boss.md)).
 
 ---
 

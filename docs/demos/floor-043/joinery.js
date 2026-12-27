@@ -1,10 +1,10 @@
+import { shared } from './chance.js';
 import {
   T,
   cos,
   sin,
   pi,
   tau,
-  random,
   canvas,
   wood,
   metal,
@@ -18,7 +18,8 @@ import {
 } from './kit.js';
 import { limestone, brass, bronze, ebony, azur } from './artisan.js';
 import { cascade } from './garden.js';
-const seed = random(43029);
+import { lampLit, kindle } from './glow.js';
+const seed = shared('joinery', 43029);
 const grain = canvas(512, (c, n) => {
   c.fillStyle = '#d9c5ac';
   c.fillRect(0, 0, n, n);
@@ -81,12 +82,15 @@ const glassMap = canvas(256, (c, n) => {
     c.fill();
   }
 });
-export const glass = new T.MeshStandardMaterial({
-  map: glassMap,
-  roughness: 0.22,
-  metalness: 0.16,
-  envMapIntensity: 0.71,
-});
+export const glass = lampLit(
+  new T.MeshStandardMaterial({
+    map: glassMap,
+    roughness: 0.22,
+    metalness: 0.16,
+    envMapIntensity: 0.71,
+  }),
+  { strength: 3.1 },
+);
 const amber = canvas(256, (c, n) => {
   const g = c.createLinearGradient(0, 0, n, 0);
   for (const [pos, v] of [
@@ -127,6 +131,7 @@ export const lantern = new T.MeshStandardMaterial({
   color: 0xffb341,
   roughness: 0.34,
 });
+kindle(lantern, 1.35);
 const jar = new T.LatheGeometry(
   [
     [0, 0],

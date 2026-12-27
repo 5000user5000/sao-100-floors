@@ -67,6 +67,11 @@ export function buildHouse(sink, b, o){
     sink.box(col, p[0], p[1], p[2], zn ? la : lt, ly, zn ? lt : la, rx, ry, rz);
   };
   const tilt = (f, ang) => f.n[1] !== 0 ? [0, 0, ang * f.d[0]] : [-ang * f.d[1], 0, 0];   // Euler angles that lean a face-aligned box by `ang` in the (along, up) plane
+  // Low-relief joinery shares the wall mesh. Keep its variation off the household RNG
+  // so adding a stile never moves a lamp, stove or collision box downstream.
+  const trim = (f, a0, a1, bottom, top, off, color, k = 1) =>
+    sink.quad(f.pt(a0, bottom, off), f.pt(a1, bottom, off), f.pt(a1, top, off), f.pt(a0, top, off), shade(color, k));
+  const beam = ['#493020', '#564134', '#392922', '#593923'][D.boards];
 
   // ---- footing and the dark core the boards are nailed to
   if (!o.open){
@@ -120,6 +125,18 @@ export function buildHouse(sink, b, o){
   const doorFace = F[o.doorFace || b.door || 'n'], dW = o.doorW || 1.0, doorA = o.kind === 'inn' ? doorFace.len / 2 : D.doorAt;
   for (const f of Object.values(F)){
     if (o.open && o.open.includes(f.name)) continue;
+    if (!o.open){
+      // One corner post per face, seated on the stone plinth and capped with a wall plate.
+      const post = f.pt(0, y0 + h / 2 + 0.1);
+      sink.box(beam, ...post, 0.25, h - 0.16, 0.25);
+      fbox(f, f.len / 2, yb - 0.06, 0.095, f.len + 0.29, 0.17, 0.19, beam);
+      const stones = Math.ceil(f.len / 0.85);
+      for (let i = 0; i < stones; i++){
+        const a = f.len * i / stones;
+        trim(f, a + 0.012, a + f.len / stones - 0.012, y0 - 0.29, y0 + 0.235, 0.156,
+          ['#79716a','#5e5956','#686362','#8a7e70'][(i + D.boards) % 4]);
+      }
+    }
     const isDoor = f === doorFace, wins = [];
     if ((!isDoor && !o.noDoor) || o.kind === 'inn') for (let k = 0; k < (o.kind === 'inn' ? 3 : D.windows); k++) wins.push(lerp(0.18, 0.82, (k + 0.5 + (r() - 0.5) * 0.4) / (o.kind === 'inn' ? 3 : D.windows)) * f.len);
     const holes = wins.map(a => ({a0: a - 0.4, a1: a + 0.4, kind: 'win'}));
@@ -147,6 +164,11 @@ export function buildHouse(sink, b, o){
         courses(f, q.a0, q.a1, y0, ya, off); courses(f, q.a0, q.a1, yt, y0 + h - 0.02, off);
         courses(f, q.a0, ac - 0.33, ya, yt, off); courses(f, ac + 0.33, q.a1, ya, yt, off);
         sink.quad(f.pt(ac - 0.33, ya, 0.0), f.pt(ac + 0.33, ya, 0.0), f.pt(ac + 0.33, yt, 0.0), f.pt(ac - 0.33, yt, 0.0), shade(COL.dark, 1));
+        // Recessed glass, with a cool reflection only in the upper lights.
+        const rail = ya + 0.44;
+        trim(f, ac - 0.32, ac + 0.32, rail, yt, 0.012, D.fadedCloth ? '#576068' : '#39434f');
+        trim(f, ac - 0.024, ac + 0.024, ya, yt, 0.028, '#806347');
+        trim(f, ac - 0.32, ac + 0.32, rail - 0.022, rail + 0.022, 0.036, '#806347');
         fbox(f, ac, ya - 0.03, 0.09, 0.8, 0.06, 0.2, '#5a4a38');                                  // sill
         fbox(f, ac, yt + 0.04, 0.06, 0.8, 0.07, 0.1, '#4a3c2e');
         fbox(f, ac - 0.35, (ya + yt) / 2, 0.05, 0.06, yt - ya, 0.08, '#4a3c2e'); fbox(f, ac + 0.35, (ya + yt) / 2, 0.05, 0.06, yt - ya, 0.08, '#4a3c2e');
@@ -160,6 +182,18 @@ export function buildHouse(sink, b, o){
         fbox(f, ac, y0 + 0.05, 0.22, dW + 0.5, 0.1, 0.5, pick(r, COL.grey));                                         // doorstep board
         const phi = 1.15, hinge = f.pt(ac - dW / 2, y0 + 1.02, 0.06), sx = f.d[0] * Math.cos(phi) + f.n[0] * Math.sin(phi), sz = f.d[1] * Math.cos(phi) + f.n[1] * Math.sin(phi);
         sink.box(pick(r, BS), hinge[0] + sx * dW * 0.5, hinge[1], hinge[2] + sz * dW * 0.5, dW, 2.0, 0.05, 0, -Math.atan2(sz, sx), 0);   // the door, ajar
+        // Cladding follows the open leaf rather than the wall plane. The short iron
+        // straps sit on both faces so the hinges read from either direction in the lane.
+        for (const side of [-1, 1]){
+          const leaf = {pt: (u, y, off) => [hinge[0] + sx * u - side * sz * off, y0 + y, hinge[2] + sz * u + side * sx * off]};
+          for (let i = 0; i < 5; i++)
+            trim(leaf, dW * i / 5 + 0.008, dW * (i + 1) / 5 - 0.008, 0.03, 2.01, 0.032, BS[i], 1.12);
+          for (const y of [0.45, 1.73]){
+            trim(leaf, 0, dW, y - 0.07, y + 0.07, 0.04, beam);
+            trim(leaf, 0, dW * 0.42, y - 0.035, y + 0.035, 0.05, COL.iron);
+          }
+          trim(leaf, dW - 0.17, dW - 0.09, 0.96, 1.15, 0.046, '#bd9055');
+        }
         if (D.curtain && o.kind !== 'inn') hung(f, ac + dW * 0.05, ac + dW / 2, y0 + 2.05, y0 + 0.9, 0.09, pick(r, COL.cloth));   // a strip of cloth across half the opening
         // lantern: the frame stays, the colour slot is empty (README:48), the shade is plain rough glass (npc-oren-carn.md:35)
         const la = ac + dW / 2 + 0.55, lp = f.pt(la, y0 + 2.15, 0.42), bp = f.pt(la, y0 + 2.3, 0.05);
@@ -243,6 +277,16 @@ export function buildHouse(sink, b, o){
     }
   }
   // lashings, stones and the eave
+  // Exposed bargeboards follow the actual pitch on both axes, including flipped
+  // shed roofs. Recess them just under the uneven roof skin.
+  for (const v of [-V / 2 + 0.06, V / 2 - 0.06]){
+    for (const u of gable ? [-L / 4, L / 4] : [0]){
+      const ang = Math.atan(dH(u)), len = (gable ? L / 2 : L) / Math.cos(ang);
+      const p = P(u, v, H(u) - 0.055);
+      if (ax === 'x') sink.box(beam, ...p, len, 0.17, 0.13, 0, 0, ang);
+      else sink.box(beam, ...p, 0.13, 0.17, len, -ang, 0, 0);
+    }
+  }
   const ropes = gable ? [-L * 0.28, L * 0.28] : [-L * 0.2, L * 0.2];
   for (const u of ropes){
     const a = P(u, -V / 2 + 0.2, H(u) + 0.14), c = P(u, V / 2 - 0.2, H(u) + 0.14); sink.rod(a, c, 0.022, COL.rope);
@@ -270,6 +314,14 @@ export function buildHouse(sink, b, o){
   for (const f of Object.values(F)){
     if (o.open && o.open.includes(f.name)) continue;
     const gableEnd = (f.d[0] !== 0) === (ax === 'x'), n = Math.max(3, Math.round(f.len / 0.4));
+    if (gable && gableEnd){
+      const mid = f.len / 2, apex = H(0) - 0.025;
+      fbox(f, mid, (apex + yb) / 2, 0.08, 0.15, apex - yb, 0.13, beam);
+      for (const sign of [-1, 1]){
+        const heel = mid + sign * mid * 0.71, top = yb + rise * 0.73;
+        sink.quad(f.pt(heel, yb, 0.075), f.pt(mid, top, 0.075), f.pt(mid, top + 0.13, 0.075), f.pt(heel, yb + 0.13, 0.075), shade(beam, 1.12));
+      }
+    }
     for (let i = 0; i < n; i++){
       const a0 = f.len * i / n, a1 = f.len * (i + 1) / n, am = (a0 + a1) / 2, pm = f.pt(am, 0, 0);
       const u = gableEnd ? (ax === 'x' ? pm[0] - cx : pm[2] - cz) : (ax === 'x' ? (f.n[0] > 0 ? span / 2 : -span / 2) : (f.n[1] > 0 ? span / 2 : -span / 2)), top = H(u) - 0.03 - yb;
@@ -287,7 +339,18 @@ export function buildHouse(sink, b, o){
       for (let j = 0; j <= nv; j++){ const tu = i / nu, tv = j / nv, sag = 0.1 * Math.sin(Math.PI * tu) * Math.sin(Math.PI * Math.min(1, tv * 1.1)); row.push(f0.pt(lerp(a0, a1, tu), lerp(ya, yo, tv) - sag, 0.12 + dep * tv)); }
       rows.push(row);
     }
-    for (let i = 0; i < nu; i++) for (let j = 0; j < nv; j++) sink.quad(rows[i][j], rows[i + 1][j], rows[i + 1][j + 1], rows[i][j + 1], shade(col, 0.88 + 0.12 * (i % 2)));
+    // Sun-bleached canvas repairs and a stitched, scalloped valance over the crossbar.
+    sink.rod(rows[0][nv], rows[nu][nv], 0.036, COL.pole);
+    const patch = ['#b4a282', '#92958e', '#b69b77', '#a2a5a0'][D.boards];
+    for (let i = 0; i < nu; i++){
+      const cloth = (i + D.seed) % 3 === 0 ? patch : D.fadedCloth ? COL.faded[1] : col;
+      for (let j = 0; j < nv; j++) sink.quad(rows[i][j], rows[i + 1][j], rows[i + 1][j + 1], rows[i][j + 1], shade(cloth, 0.88 + 0.12 * (i % 2)));
+      const left = rows[i][nv], right = rows[i + 1][nv], off = 0.18 + dep;
+      const hem = t => f0.pt(lerp(a0, a1, (i + t) / nu), yo - 0.12 - 0.065 * Math.sin(t * Math.PI), off);
+      const mid = f0.pt(lerp(a0, a1, (i + 0.5) / nu), yo, 0.12 + dep);
+      sink.quad(left, mid, hem(0.5), hem(0), shade(cloth, 0.87));
+      sink.quad(mid, right, hem(1), hem(0.5), shade(cloth, 0.96));
+    }
     for (const a of [a0, a1]){ const bp = f0.pt(a, y0, 0.12 + dep), tp = f0.pt(a, yo, 0.12 + dep); sink.rod(bp, tp, 0.05, COL.pole); o.block(bp[0] - 0.15, bp[0] + 0.15, bp[2] - 0.15, bp[2] + 0.15); }
   }
   if (D.crates && o.kind === 'house'){   // empty crates beside the door, iron-banded

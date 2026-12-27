@@ -1,0 +1,1260 @@
+/* 步行和戰鬥時的介面，樣子取自刀劍神域：白色半透明的系統面板、橘色重點、斜切的長血條。
+   間距以四像素為一格，外緣留白 --rim。動效分三段：出現 .32 秒、停留、離開 .2 秒。 */
+#duel {
+  --ui: 'Segoe UI', 'Microsoft JhengHei UI', 'Microsoft JhengHei', system-ui, sans-serif;
+  --ink: #3b4249;
+  --sheet: #f7f9fbe8;
+  --amber: #f5a623;
+  --rim: clamp(16px, 2.4vw, 36px);
+  --out: cubic-bezier(0.16, 1, 0.3, 1);
+  position: fixed;
+  inset: 0;
+  z-index: 41;
+  pointer-events: none;
+  font: 400 13px/1.3 var(--ui);
+  color: #fff;
+  display: none;
+}
+#duel.on {
+  display: block;
+}
+#duel > * {
+  position: absolute;
+}
+#duel :is(b, small, h3, dt, dd, p) {
+  font-family: var(--ui);
+  letter-spacing: 0;
+  color: inherit;
+  margin: 0;
+}
+#duel svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#duel kbd {
+  font: 600 11px/1 var(--ui);
+  color: var(--ink);
+  background: #f7f9fbd9;
+  border: 0;
+  border-radius: 3px;
+  padding: 4px 6px;
+  min-width: 20px;
+  text-align: center;
+}
+
+/* ---- 自己的血條 ---- */
+#vital {
+  left: calc(var(--rim) + env(safe-area-inset-left));
+  top: calc(var(--rim) + env(safe-area-inset-top));
+  width: min(460px, 43vw);
+  display: block;
+  line-height: 1;
+  filter: drop-shadow(0 2px 6px #06121c66);
+}
+#vital .plate {
+  display: flex;
+  align-items: stretch;
+  height: 34px;
+  padding: 4px;
+  gap: 4px;
+  background: linear-gradient(90deg, #f4f7f9d6, #f4f7f980 34%, #f4f7f952);
+  clip-path: polygon(0 0, 100% 0, 100% 52%, calc(100% - 12px) 76%, 55% 76%, calc(55% - 9px) 100%, 0 100%);
+}
+#vital .who {
+  flex: 0 0 auto;
+  max-width: 38%;
+  padding: 0 14px 0 12px;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 26px;
+  color: var(--ink);
+  border-right: 2px solid #ffffffb0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#vital .beam {
+  --shape: polygon(0 0, 100% 0, 100% 48%, calc(100% - 8px) 66%, 47% 66%, calc(47% - 9px) 100%, 0 100%);
+  position: relative;
+  flex: 1;
+  clip-path: var(--shape);
+  background: linear-gradient(#0f171ecc, #26313ab3);
+}
+#vital .beam i {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 50%;
+}
+#vital .late {
+  background: linear-gradient(#ffd9cf, #ff5a4a);
+  transform: scaleX(var(--late));
+}
+#vital .rise {
+  background: linear-gradient(90deg, #d8ffc0, #f4ffe9);
+  opacity: 0.45;
+  transform: scaleX(var(--rise));
+}
+#vital .now {
+  z-index: 1;
+  background:
+    linear-gradient(#ffffff8c, #ffffff14 38%, #0000 40%, #00000026),
+    linear-gradient(90deg, var(--from), var(--to));
+  transform: scaleX(var(--now));
+  transition: background 0.4s;
+  box-shadow: 1px 0 0 #ffffffcc;
+}
+#vital {
+  --from: #7cc51f;
+  --to: #b9ea4c;
+}
+#vital[data-tone='hurt'] {
+  --from: #e2a40e;
+  --to: #ffdc4d;
+}
+#vital[data-tone='dire'] {
+  --from: #c21f22;
+  --to: #ff5b4a;
+}
+#vital .sum {
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+  margin: -6px 12px 0 0;
+}
+#vital .sum > div {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  height: 24px;
+  padding: 0 12px;
+  line-height: 24px;
+  background: #1a242ccc;
+  font-variant-numeric: tabular-nums;
+}
+#vital .hp b {
+  font-size: 15px;
+  font-weight: 600;
+}
+#vital .hp :is(span, small) {
+  font-size: 11px;
+  opacity: 0.75;
+}
+#vital .lv {
+  position: relative;
+}
+#vital .lv b {
+  font-size: 13px;
+  font-weight: 600;
+}
+/* 經驗條：等級底下的一條細線。 */
+#vital .lv i {
+  position: absolute;
+  inset: auto 0 0;
+  height: 2px;
+  background: linear-gradient(var(--amber), var(--amber)) 0 / calc(var(--left, 0) * 100%) 100% no-repeat #ffffff2e;
+  transition: background-size 0.8s var(--out);
+}
+#vital .lv small {
+  display: none;
+}
+#vital .spirit {
+  width: 45%;
+  height: 4px;
+  margin: -17px 0 0 4px;
+  background: #101a2299;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 4px) 100%, 0 100%);
+}
+#vital .spirit i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #7cc8ff, #dcf4ff);
+  transform-origin: 0 50%;
+}
+#vital.spent .spirit i {
+  background: #ff9a3c;
+}
+#vital .ills {
+  display: flex;
+  gap: 8px;
+  margin: 8px 0 0 4px;
+  height: 30px;
+}
+#vital .ills span {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  font-size: 14px;
+  font-weight: 600;
+  border-radius: 50%;
+  color: #fff;
+  background:
+    radial-gradient(closest-side, #8d1420 80%, #0000 82%),
+    conic-gradient(#ffd0c4 calc(var(--left) * 360deg), #ffffff26 0);
+  animation: f43-pop 0.32s var(--out);
+}
+#vital.jolt .plate {
+  animation: f43-jolt 0.3s;
+}
+#vital.tug .ills span {
+  animation: f43-jolt 0.3s;
+}
+#vital.gasp .spirit {
+  animation: f43-gasp 0.5s;
+}
+#vital.heal .beam {
+  animation: f43-heal 0.7s var(--out);
+}
+@keyframes f43-pop {
+  from {
+    scale: 0.4;
+    opacity: 0;
+  }
+}
+@keyframes f43-jolt {
+  20% {
+    translate: -4px 1px;
+  }
+  45% {
+    translate: 4px -1px;
+  }
+  70% {
+    translate: -2px 0;
+  }
+}
+@keyframes f43-gasp {
+  30% {
+    filter: brightness(2.4);
+    scale: 1 2;
+  }
+}
+@keyframes f43-heal {
+  25% {
+    filter: brightness(1.8) saturate(0.6);
+  }
+}
+
+/* ---- 怪物的弧形血條 ---- */
+#foes,
+#marks {
+  inset: 0;
+}
+.foe {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 128px;
+  margin: -58px 0 0 -64px;
+  transform-origin: 50% 100%;
+  opacity: 0;
+  transition: opacity 0.2s;
+  will-change: translate;
+}
+.foe.on {
+  opacity: 0.9;
+}
+.foe.named {
+  width: 176px;
+  margin: -84px 0 0 -88px;
+}
+.foe p {
+  display: flex;
+  justify-content: center;
+  align-items: baseline;
+  gap: 6px;
+  margin-bottom: -7px !important;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 600;
+  text-shadow: 0 0 4px #000c, 0 1px 2px #000;
+}
+.foe small {
+  font-size: 11px;
+  opacity: 0.85;
+}
+#duel .foe svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 1px 2px #0009);
+}
+#duel .foe path {
+  stroke-linecap: butt;
+}
+.foe .bed {
+  stroke: #0e161de0;
+  stroke-width: 8px;
+}
+.foe .late {
+  stroke: #ffb3a3;
+  stroke-width: 5px;
+}
+.foe .now {
+  stroke: #9ade33;
+  stroke-width: 5px;
+  transition: stroke 0.3s;
+}
+.foe [data-tone='hurt'] .now {
+  stroke: #ffc928;
+}
+.foe [data-tone='dire'] .now {
+  stroke: #ff4336;
+}
+.foe.jolt svg {
+  animation: f43-jolt 0.24s;
+}
+.foe.on.lock {
+  opacity: 1;
+}
+/* 鎖定：兩側的括號收攏。 */
+.foe::before,
+.foe::after {
+  content: '';
+  position: absolute;
+  bottom: -2px;
+  width: 8px;
+  height: 26px;
+  border: 2px solid var(--amber);
+  opacity: 0;
+  transition: all 0.32s var(--out);
+}
+.foe::before {
+  left: -28px;
+  border-right: 0;
+}
+.foe::after {
+  right: -28px;
+  border-left: 0;
+}
+.foe.lock::before {
+  left: -12px;
+  opacity: 1;
+}
+.foe.lock::after {
+  right: -12px;
+  opacity: 1;
+}
+/* 有任務的人頭上的金色記號。 */
+#marks i {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 30px;
+  height: 40px;
+  margin: -46px 0 0 -15px;
+  display: grid;
+  place-items: center;
+  font: 800 34px/1 var(--ui);
+  color: #ffd34d;
+  -webkit-text-stroke: 1px #7a4b00;
+  filter: drop-shadow(0 0 8px #ffb30099);
+  opacity: 0;
+  transition: opacity 0.2s;
+  animation: f43-bob 1.8s ease-in-out infinite;
+}
+#marks i.on {
+  opacity: 1;
+}
+@keyframes f43-bob {
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+/* ---- 架勢盤 ---- */
+#rose {
+  right: calc(var(--rim) + env(safe-area-inset-right));
+  bottom: calc(var(--rim) + env(safe-area-inset-bottom));
+  display: grid;
+  grid-template-columns: auto 48px 148px;
+  align-items: center;
+  gap: 16px;
+  opacity: 0;
+  translate: 16px 0;
+  transition: opacity 0.2s, translate 0.2s;
+}
+.hot #rose {
+  opacity: 1;
+  translate: 0 0;
+  transition: opacity 0.32s var(--out), translate 0.32s var(--out);
+}
+#rose p {
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-items: end;
+  align-items: center;
+  gap: 2px 10px;
+  text-shadow: 0 1px 4px #000a;
+}
+#rose p b {
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: 0.04em !important;
+}
+#rose p small {
+  grid-row: 2;
+  font-size: 12px;
+  opacity: 0.8;
+}
+#rose p kbd {
+  grid-row: 1 / 3;
+  grid-column: 2;
+}
+#rose .dial {
+  position: relative;
+  width: 148px;
+  height: 148px;
+}
+#rose .ring {
+  position: absolute;
+  inset: 0;
+  rotate: -90deg;
+}
+#rose .ring circle {
+  stroke: #ff5a4a;
+  stroke-width: 3;
+  stroke-dasharray: 446;
+  opacity: 0;
+}
+#rose .dial::before {
+  content: '';
+  position: absolute;
+  inset: 22px;
+  rotate: 45deg;
+  border: 1px solid #ffffff59;
+  background: #0e171f66;
+}
+#rose :is(.dial span, .burst) {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: #ffffffb8;
+  background: #18232ccc;
+  box-shadow: inset 0 0 0 1px #ffffff52;
+  transition: all 0.2s var(--out);
+}
+#rose .dial [data-id='slant'] {
+  left: 52px;
+  top: 52px;
+}
+#rose .dial [data-id='rage_spike'] {
+  left: 52px;
+  top: 2px;
+}
+#rose .dial [data-id='horizontal'] {
+  left: 102px;
+  top: 52px;
+}
+#rose .dial [data-id='vertical_arc'] {
+  left: 52px;
+  top: 102px;
+}
+#rose svg {
+  width: 24px;
+}
+#rose .ring {
+  width: 148px;
+}
+#duel #rose .burst {
+  position: relative;
+  width: 48px;
+  height: 48px;
+  color: #cfe4ff;
+  background: #1d3c66d9;
+}
+#rose .burst kbd {
+  position: absolute;
+  bottom: -10px;
+}
+#rose .dial .on {
+  color: #fff;
+  background: var(--look, #2a6fd0);
+  box-shadow: 0 0 0 2px #fff, 0 0 18px var(--look, #2a6fd0);
+  scale: 1.12;
+}
+[data-look='silver'] {
+  --look: #7f9fbd;
+}
+[data-look='cyan'] {
+  --look: #14a9c9;
+}
+[data-look='blue'] {
+  --look: #2a68dd;
+}
+
+/* ---- 補給 ---- */
+#belt {
+  left: calc(var(--rim) + env(safe-area-inset-left));
+  bottom: calc(var(--rim) + env(safe-area-inset-bottom));
+  display: flex;
+  gap: 8px;
+}
+#duel #belt button {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 44px;
+  padding: 0 16px 0 6px;
+  border: 0;
+  border-radius: 22px;
+  font: 600 13px/1 var(--ui);
+  color: var(--ink);
+  background: var(--sheet);
+  box-shadow: 0 2px 8px #06121c4d;
+  transition: scale 0.12s, opacity 0.2s;
+}
+#duel #belt button:active {
+  scale: 0.95;
+}
+#duel #belt em {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  color: #fff;
+  background: #d5445f;
+}
+#duel #belt [data-item='crystal'] em {
+  background: #d65fa8;
+}
+#duel #belt em svg {
+  width: 20px;
+}
+#duel #belt button.wait {
+  opacity: 0.6;
+}
+#ward {
+  display: none;
+}
+
+/* ---- 浮字 ---- */
+#cry {
+  left: 0;
+  right: 0;
+  bottom: 25%;
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  opacity: 0;
+}
+#duel #cry b {
+  font-size: 30px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-indent: 0.16em;
+  text-shadow: 0 0 18px var(--look), 0 0 4px var(--look), 0 1px 3px #000a;
+}
+#duel #cry small {
+  font-size: 13px;
+  letter-spacing: 0.24em;
+  text-indent: 0.24em;
+  text-shadow: 0 1px 4px #000c;
+}
+#cry::before {
+  content: '';
+  position: absolute;
+  bottom: -10px;
+  width: 300px;
+  height: 2px;
+  background: linear-gradient(90deg, #0000, #fff, var(--look), #0000);
+}
+#cry.on {
+  animation: f43-cry 1.15s var(--out);
+}
+#cry.on::before {
+  animation: f43-line 0.5s var(--out);
+}
+@keyframes f43-cry {
+  0% {
+    opacity: 0;
+    translate: -26px 0;
+  }
+  22%,
+  72% {
+    opacity: 1;
+    translate: 0 0;
+  }
+  100% {
+    opacity: 0;
+    translate: 14px 0;
+  }
+}
+@keyframes f43-line {
+  from {
+    scale: 0 1;
+  }
+}
+#word {
+  left: 0;
+  right: 0;
+  top: 33%;
+  text-align: center;
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-indent: 0.2em;
+  opacity: 0;
+  text-shadow: 0 0 14px var(--tint, #58b8ff), 0 1px 3px #000c;
+}
+#word:is([data-kind='crushed'], [data-kind='doom']) {
+  --tint: #ff2a2a;
+}
+#word[data-kind='broken'] {
+  --tint: #ffb02e;
+}
+#word[data-kind='heal'] {
+  --tint: #ff6fc0;
+}
+#word[data-kind='code'] {
+  --tint: #8b4dff;
+  font-size: 17px;
+}
+#word.on {
+  animation: f43-word 0.95s var(--out);
+}
+@keyframes f43-word {
+  0% {
+    opacity: 0;
+    scale: 1.5;
+  }
+  18%,
+  65% {
+    opacity: 1;
+    scale: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* ---- 進出圈外 ---- */
+#zone {
+  left: 0;
+  right: 0;
+  top: 17%;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  opacity: 0;
+  text-shadow: 0 1px 8px #000b;
+}
+#duel #zone b {
+  font-size: 34px;
+  font-weight: 300;
+  letter-spacing: 0.3em;
+  text-indent: 0.3em;
+}
+#zone span {
+  padding: 5px 20px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-indent: 0.2em;
+  background: #c4303ce0;
+  clip-path: polygon(8px 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+}
+#zone[data-kind='safe'] span {
+  background: #2f8fcde0;
+}
+#duel #zone small {
+  font-size: 11px;
+  letter-spacing: 0.4em;
+  text-indent: 0.4em;
+  opacity: 0.75;
+}
+#zone.on {
+  animation: f43-zone 3.4s;
+}
+@keyframes f43-zone {
+  0% {
+    opacity: 0;
+    letter-spacing: 0.4em;
+  }
+  14%,
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* ---- 受傷和瀕死 ---- */
+#pain {
+  inset: 0;
+  opacity: 0;
+}
+#pain i {
+  position: absolute;
+  inset: calc(50% - 34vmin);
+  rotate: var(--way);
+  border-radius: 50%;
+  background: radial-gradient(closest-side, #0000 82%, #ff2f26 84%, #ff2f2600 99%);
+  -webkit-mask: conic-gradient(from -26deg, #0000, #000 26deg, #0000 52deg);
+  mask: conic-gradient(from -26deg, #0000, #000 26deg, #0000 52deg);
+}
+#pain.on {
+  animation: f43-fade 0.8s ease-out;
+}
+#pain[data-heavy='1'] {
+  background: radial-gradient(ellipse, #0000 55%, #d0101a70);
+}
+@keyframes f43-fade {
+  from {
+    opacity: 1;
+  }
+}
+#duel.low::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse, #0000 48%, #c40d16a6 118%);
+  animation: f43-heart 1.6s infinite;
+}
+@keyframes f43-heart {
+  0%,
+  60%,
+  100% {
+    opacity: 0.45;
+  }
+  12%,
+  34% {
+    opacity: 1;
+  }
+  22% {
+    opacity: 0.6;
+  }
+}
+
+/* ---- 戰鬥結果 ---- */
+#spoils {
+  display: block;
+  left: 50%;
+  top: 24%;
+  width: min(340px, 88vw);
+  margin-left: calc(min(340px, 88vw) / -2);
+  color: var(--ink);
+  background: var(--sheet);
+  box-shadow: 0 12px 40px #06121c59;
+  line-height: 1.3;
+  white-space: normal;
+}
+#duel #spoils h3 {
+  height: 44px;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 44px;
+  text-align: center;
+  letter-spacing: 0.24em;
+  text-indent: 0.24em;
+  border-bottom: 1px solid #c9d1d8;
+  box-shadow: 0 1px 0 #fff;
+}
+#spoils > div {
+  padding: 16px 24px 20px;
+}
+#spoils dl {
+  margin: 0;
+  display: grid;
+  gap: 10px;
+}
+#spoils dl > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 15px;
+  opacity: 0;
+  animation: f43-row 0.36s var(--out) forwards;
+  animation-delay: calc(0.22s + var(--i) * 0.08s);
+}
+#duel #spoils dt {
+  font-size: 13px;
+  color: #6c7680;
+}
+#spoils dd {
+  font-size: 20px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+#duel #spoils .item dt {
+  font-size: 15px;
+  color: inherit;
+}
+#spoils .item dd {
+  font-size: 15px;
+}
+#duel #spoils p {
+  margin-top: 16px;
+  height: 32px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 32px;
+  text-align: center;
+  color: #fff;
+  background: linear-gradient(90deg, #f5a62300, var(--amber) 18% 82%, #f5a62300);
+}
+#spoils.open {
+  animation: f43-open 0.42s var(--out);
+}
+#spoils.shut {
+  animation: f43-shut 0.32s ease-in forwards;
+}
+@keyframes f43-open {
+  0% {
+    clip-path: inset(49.6% 0 49.6%);
+    opacity: 0;
+  }
+  35% {
+    clip-path: inset(49.4% 0 49.4%);
+    opacity: 1;
+  }
+  100% {
+    clip-path: inset(0);
+  }
+}
+@keyframes f43-shut {
+  to {
+    clip-path: inset(49.6% 0 49.6%);
+    opacity: 0;
+  }
+}
+@keyframes f43-row {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+  to {
+    opacity: 1;
+  }
+}
+#rank {
+  left: 0;
+  right: 0;
+  top: 13%;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+}
+#duel #rank b {
+  font-size: 40px;
+  font-weight: 300;
+  letter-spacing: 0.3em;
+  text-indent: 0.3em;
+  color: #fff6d9;
+  text-shadow: 0 0 22px #ffb52e, 0 1px 4px #000a;
+}
+#rank span {
+  font-size: 17px;
+  font-weight: 600;
+  text-shadow: 0 1px 4px #000c;
+}
+#rank.on {
+  animation: f43-word 2.6s var(--out);
+}
+
+/* ---- 倒下 ---- */
+#fall {
+  width: 100vw;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+#fall[open] {
+  display: grid;
+  place-items: center;
+}
+#fall::backdrop {
+  background: radial-gradient(ellipse, #2a060acc, #050203f2);
+  animation: f43-dusk 1.4s ease-out;
+}
+#fall > div {
+  display: grid;
+  gap: 24px;
+  justify-items: center;
+  justify-content: center;
+  width: min(560px, 90vw);
+  margin: 0;
+  padding: 40px 32px 32px;
+  background: #14090cd9;
+  border: solid #e23c3c;
+  border-width: 1px 0;
+  font-family: 'Segoe UI', 'Microsoft JhengHei UI', sans-serif;
+  text-align: center;
+  animation: f43-open 0.6s 0.5s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+#fall h2 {
+  font: 300 clamp(26px, 5.6vw, 44px) / 1.1 'Segoe UI', sans-serif;
+  letter-spacing: 0.16em;
+  text-indent: 0.16em;
+  color: #ff5650;
+  text-shadow: 0 0 24px #ff2a2a99;
+}
+#fall p {
+  max-width: 30em;
+  text-wrap: balance;
+  margin: 0;
+  line-height: 1.7;
+  color: #eadfe0;
+}
+#fall button {
+  height: 44px;
+  padding: 0 28px;
+  border: 1px solid #ff8d86;
+  border-radius: 22px;
+  background: #ffffff12;
+  color: #fff;
+}
+#fall button:is(:hover, :focus-visible) {
+  background: #e23c3c;
+}
+@keyframes f43-dusk {
+  from {
+    opacity: 0;
+  }
+}
+
+/* ---- 按鍵說明 ---- */
+#keys {
+  left: 0;
+  right: 0;
+  bottom: calc(var(--rim) + 64px);
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  padding: 0 10vw;
+  font-size: 13px;
+  text-shadow: 0 1px 4px #000d;
+  opacity: 0;
+}
+#keys span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+#keys.on {
+  animation: f43-zone 11s;
+}
+
+/* 開打以後讓位給架勢盤。 */
+.hot #keys {
+  visibility: hidden;
+}
+
+/* ---- 步行時收起地圖瀏覽的介面 ---- */
+body.afoot :is(header, footer, aside, #modes, #compass, #info, #coord, #home, #sun, #clock, #names, #lens, #lang) {
+  /* 直式版面另有顯示說明列的規則。 */
+  display: none !important;
+}
+body.afoot > nav {
+  top: calc(clamp(16px, 2.4vw, 36px) + env(safe-area-inset-top));
+  right: calc(clamp(16px, 2.4vw, 36px) + env(safe-area-inset-right));
+  left: auto;
+  gap: 8px;
+  z-index: 42;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+body.afoot > nav button {
+  min-width: 40px;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: 50%;
+  color: #3b4249;
+  background: #f7f9fbd9;
+  box-shadow: 0 2px 8px #06121c4d;
+  transition: scale 0.12s, background 0.2s;
+}
+body.afoot > nav button:is(:hover, :focus-visible, [aria-pressed='true']) {
+  color: #fff;
+  background: #f5a623;
+}
+body.afoot > nav button:active {
+  scale: 0.92;
+}
+body.afoot #edge {
+  background: linear-gradient(#07141e66, transparent 16%, transparent 84%, #07141e66);
+}
+body.clean #duel,
+body.scoped #duel {
+  visibility: hidden;
+}
+/* 說話時只留血條，畫面讓給對話。 */
+#duel > * {
+  transition: opacity 0.2s;
+}
+body:has(#talk[open]) #duel > :not(#vital),
+body:has(#talk[open]) #goal {
+  opacity: 0;
+}
+
+/* 目標：血條下面的小面板。 */
+body.afoot #goal {
+  left: calc(clamp(16px, 2.4vw, 36px) + env(safe-area-inset-left));
+  top: calc(clamp(16px, 2.4vw, 36px) + 116px + env(safe-area-inset-top));
+  max-width: min(360px, 60vw);
+  padding: 10px 16px 12px 14px;
+  font-family: 'Segoe UI', 'Microsoft JhengHei UI', 'Microsoft JhengHei', sans-serif;
+  text-shadow: none;
+  color: #3b4249;
+  background: #f7f9fbd9;
+  border-left: 3px solid #f5a623;
+  box-shadow: 0 2px 10px #06121c33;
+}
+#goal b {
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0;
+  color: #a86a00;
+}
+#goal i {
+  border-bottom-color: #f5a623;
+}
+#goal em {
+  color: #6c7680;
+  font-variant-numeric: tabular-nums;
+}
+body.afoot #notice {
+  bottom: 21%;
+  padding: 11px 24px;
+  color: #3b4249;
+  background: #f7f9fbeb;
+  border: 0;
+  border-bottom: 2px solid #f5a623;
+  border-radius: 0;
+  box-shadow: 0 6px 24px #06121c40;
+  animation: f43-pop 0.32s cubic-bezier(0.16, 1, 0.3, 1);
+}
+#prompt {
+  height: 44px;
+  padding: 0 20px 0 8px;
+  gap: 12px;
+  border: 0;
+  border-radius: 22px;
+  font-family: 'Segoe UI', 'Microsoft JhengHei UI', sans-serif;
+  font-weight: 600;
+  color: #3b4249;
+  background: #f7f9fbeb;
+  box-shadow: 0 4px 16px #06121c4d;
+  animation: f43-pop 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+}
+#prompt:is(:hover, :focus-visible) {
+  color: #3b4249;
+  background: #fff;
+}
+#prompt kbd,
+#talk kbd {
+  display: grid;
+  place-items: center;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 6px;
+  font: 600 13px 'Segoe UI', sans-serif;
+  color: #fff;
+  background: #f5a623;
+  border: 0;
+  border-radius: 14px;
+}
+/* 對話：白色系統視窗。 */
+#talk {
+  padding: 0;
+  overflow: visible;
+  font-family: 'Segoe UI', 'Microsoft JhengHei UI', 'Microsoft JhengHei', sans-serif;
+  color: #3b4249;
+  background: #f7f9fbf2;
+  border: 0;
+  border-radius: 0;
+  box-shadow: 0 16px 48px #06121c66;
+  backdrop-filter: blur(12px);
+}
+#talk[open] {
+  animation: f43-open 0.42s cubic-bezier(0.16, 1, 0.3, 1);
+}
+#talk h2 {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  padding: 14px 28px 12px;
+  font: 600 18px/1.3 'Segoe UI', 'Microsoft JhengHei UI', sans-serif;
+  color: #3b4249;
+  border-bottom: 1px solid #c9d1d8;
+}
+#talk h2 small {
+  margin: 0;
+  font: 400 13px 'Segoe UI', 'Microsoft JhengHei UI', sans-serif;
+  letter-spacing: 0;
+  color: #7a848d;
+}
+#talk p {
+  margin: 0;
+  padding: 20px 28px 16px;
+  min-height: 92px;
+  font-size: 17px;
+  line-height: 1.7;
+}
+#talk > div {
+  padding: 0 20px 20px;
+  gap: 4px;
+}
+#talk button {
+  gap: 14px;
+  padding: 6px 12px 6px 8px;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-radius: 24px;
+  transition: background 0.16s, translate 0.16s;
+}
+#talk button:is(:hover, :focus-visible) {
+  color: #3b4249;
+  background: #f5a6232e;
+  outline: 0;
+  translate: 4px 0;
+}
+
+/* ---- 觸控 ---- */
+body.pad .th-root :is(.th-attack, .th-skill) {
+  display: block;
+}
+body.pad :is(#rose, #keys) {
+  display: none;
+}
+body.pad #duel {
+  --rim: 12px;
+}
+body.pad #vital {
+  width: min(330px, calc(100vw - 168px));
+}
+body.pad #vital .who {
+  padding: 0 8px;
+  font-size: 13px;
+}
+body.pad #belt {
+  left: auto;
+  bottom: auto;
+  right: calc(12px + env(safe-area-inset-right));
+  top: calc(72px + env(safe-area-inset-top));
+  flex-direction: column;
+  align-items: flex-end;
+}
+body.pad #duel #belt button {
+  gap: 6px;
+  padding-right: 12px;
+}
+.th-root small {
+  font: 600 11px/1.2 'Segoe UI', 'Microsoft JhengHei UI', sans-serif;
+  letter-spacing: 0;
+  color: #fff;
+  text-shadow: 0 1px 3px #000c;
+}
+body.pad #zone {
+  top: 30%;
+}
+body.pad #duel #zone b {
+  font-size: 24px;
+}
+body.pad #ward {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  pointer-events: auto;
+  touch-action: none;
+  right: calc(12px + env(safe-area-inset-right));
+  top: calc(176px + env(safe-area-inset-top));
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  color: #eef4fb;
+  background: #0c142075;
+  border: 2px solid #e2ecf68c;
+}
+body.pad #ward:active {
+  background: #f5ab326b;
+  border-color: #f5ab32;
+}
+body.pad #goal {
+  left: calc(12px + env(safe-area-inset-left));
+  top: calc(114px + env(safe-area-inset-top));
+}
+body.pad > nav {
+  top: calc(12px + env(safe-area-inset-top));
+  right: calc(12px + env(safe-area-inset-right));
+}
+body.pad #cry {
+  bottom: 38%;
+}
+@media (max-width: 660px) {
+  #vital {
+    width: calc(100vw - 172px);
+  }
+  #vital .who {
+    padding: 0 8px;
+    font-size: 13px;
+  }
+  #vital .sum > div {
+    padding: 0 8px;
+  }
+  #vital .hp small,
+  #vital .hp span {
+    display: none;
+  }
+  #duel #zone b {
+    font-size: 25px;
+  }
+  body.afoot #goal {
+    max-width: calc(100vw - 130px);
+  }
+}
+@media (max-height: 540px) {
+  body.afoot #goal {
+    top: calc(96px + env(safe-area-inset-top));
+    max-width: 260px;
+    padding: 6px 12px 8px;
+  }
+  #zone {
+    top: 26%;
+  }
+  #spoils {
+    top: 8%;
+  }
+  #talk h2 {
+    padding: 8px 20px;
+  }
+  #talk p {
+    padding: 8px 20px;
+    min-height: 0;
+  }
+  #talk > div {
+    padding: 0 12px 10px;
+  }
+}
+
+/* 減少動態：保留淡入淡出，拿掉位移、晃動和脈動。 */
+#duel.calm *,
+#duel.calm::before {
+  translate: none;
+}
+#duel.calm :is(.jolt svg, .jolt .plate, .tug span),
+#duel.calm.jolt,
+#duel.calm.low::before,
+#duel.calm #marks i {
+  animation: none;
+}

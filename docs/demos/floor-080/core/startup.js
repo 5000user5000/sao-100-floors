@@ -21,6 +21,45 @@ export function withDeadline(work, ms, onTimeout) {
   return Promise.race([work, timeout]).finally(() => clearTimeout(timer));
 }
 
+// 揭幕前等 program 數連續兩幀不再增加。慢的裝置一幀可能要好幾秒，所以不限制總時間：
+// 超過 settleMs 還沒穩定，收到手上這次動畫回呼就先進場。分頁可見、卻約 stallMs 等不到下一次才算失敗。
+// 兩種計時都只算分頁可見的時間。切走再回來，等不到回呼的時間重新起算；背景收到的回呼不列入。
+// 回傳 program 數是否已穩定。
+export async function waitForWarmup(nextFrame, programCount, {
+  settleMs, stallMs, doc = document, now = () => performance.now(), tickMs = 250, maxFrames = 60,
+}) {
+  let visibleMs = 0, since = doc.hidden ? null : now(), ticks = 0, timer;
+  const onVisibility = () => {
+    ticks = 0;
+    if (since !== null) visibleMs += now() - since;
+    since = doc.hidden ? null : now();
+  };
+  const stalled = new Promise((_, reject) => {
+    timer = setInterval(() => {
+      if (doc.hidden) ticks = 0;
+      else if (++ticks * tickMs >= stallMs) reject(new StartupError("graphics", "warmup-timeout"));
+    }, tickMs);
+  });
+  doc.addEventListener("visibilitychange", onVisibility);
+  try {
+    for (let i = 0, same = 0, last = -1; i < maxFrames;) {
+      ticks = 0;
+      await Promise.race([nextFrame(), stalled]);
+      if (doc.hidden) continue;
+      i++;
+      const count = programCount();
+      same = count <= last ? same + 1 : 0;
+      last = count;
+      if (same >= 2) return true;
+      if (visibleMs + (since === null ? 0 : now() - since) >= settleMs) return false;
+    }
+    return false;
+  } finally {
+    clearInterval(timer);
+    doc.removeEventListener("visibilitychange", onVisibility);
+  }
+}
+
 export async function loadRequiredModel(url, parse, { timeoutMs = 15000, fetchModel = fetch } = {}) {
   const controller = new AbortController();
   try {
@@ -113,7 +152,10 @@ export function createLoadScreen(doc, reload) {
       status = "failed";
       mask.classList.add("failed");
       for (const item of doc.querySelectorAll(".sao-ls-overlay, #toggleUi, #toggleHud, #ui, #hud")) item.inert = true;
-      text.textContent = MESSAGES[error?.stage] ?? MESSAGES.graphics;
+      const stage = Object.hasOwn(MESSAGES, error?.stage ?? "") ? error.stage : "graphics";
+      // 只顯示本層自己定的短代碼，其他例外的內容不放上畫面。
+      const code = error instanceof StartupError && /^[a-z0-9-]{1,40}$/.test(error.status) ? error.status : "exception";
+      text.textContent = `${MESSAGES[stage]}（錯誤代碼：${stage}/${code}）`;
       retry.hidden = false;
       retry.focus({ preventScroll: true });
       return true;

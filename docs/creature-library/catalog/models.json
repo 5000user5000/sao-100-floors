@@ -501,12 +501,12 @@
     "sources": [
       {
         "path": "demos/floor-007/scenery.js",
-        "line": 532,
+        "line": 535,
         "anchor": "function buildGulls("
       },
       {
         "path": "demos/floor-007/scenery.js",
-        "line": 559,
+        "line": 562,
         "anchor": "update(t, raining)"
       }
     ],
@@ -523,12 +523,12 @@
     "sources": [
       {
         "path": "demos/floor-007/scenery.js",
-        "line": 837,
+        "line": 843,
         "anchor": "const crab = new THREE.Group()"
       },
       {
         "path": "demos/floor-007/scenery.js",
-        "line": 914,
+        "line": 920,
         "anchor": "update(t, state, anomaly)"
       }
     ],
@@ -545,12 +545,12 @@
     "sources": [
       {
         "path": "demos/floor-007/scenery.js",
-        "line": 875,
+        "line": 881,
         "anchor": "const hound = new THREE.Group()"
       },
       {
         "path": "demos/floor-007/scenery.js",
-        "line": 914,
+        "line": 920,
         "anchor": "update(t, state, anomaly)"
       }
     ],
@@ -589,12 +589,12 @@
     "sources": [
       {
         "path": "demos/floor-015/world-assets.js",
-        "line": 3663,
+        "line": 3906,
         "anchor": "if (typeId === 'brine_hermit')"
       },
       {
         "path": "demos/floor-015/world-engine.js",
-        "line": 3164,
+        "line": 4866,
         "anchor": "_updateMonstersAndWorld(dt) {"
       }
     ],
@@ -611,12 +611,12 @@
     "sources": [
       {
         "path": "demos/floor-015/world-assets.js",
-        "line": 3717,
+        "line": 3958,
         "anchor": "if (typeId === 'reef_monitor')"
       },
       {
         "path": "demos/floor-015/world-engine.js",
-        "line": 3164,
+        "line": 4866,
         "anchor": "_updateMonstersAndWorld(dt) {"
       }
     ],
@@ -633,12 +633,12 @@
     "sources": [
       {
         "path": "demos/floor-015/world-assets.js",
-        "line": 3739,
+        "line": 3980,
         "anchor": "if (typeId === 'cable_osprey')"
       },
       {
         "path": "demos/floor-015/world-engine.js",
-        "line": 3164,
+        "line": 4866,
         "anchor": "_updateMonstersAndWorld(dt) {"
       }
     ],
@@ -655,12 +655,12 @@
     "sources": [
       {
         "path": "demos/floor-015/world-assets.js",
-        "line": 3760,
+        "line": 4001,
         "anchor": "if (typeId === 'hollow_lobster')"
       },
       {
         "path": "demos/floor-015/world-engine.js",
-        "line": 3164,
+        "line": 4866,
         "anchor": "_updateMonstersAndWorld(dt) {"
       }
     ],
@@ -677,12 +677,12 @@
     "sources": [
       {
         "path": "demos/floor-015/world-assets.js",
-        "line": 3640,
+        "line": 3873,
         "anchor": "function buildMonsterRig("
       },
       {
         "path": "demos/floor-015/world-engine.js",
-        "line": 3164,
+        "line": 4866,
         "anchor": "_updateMonstersAndWorld(dt) {"
       }
     ],
@@ -699,12 +699,12 @@
     "sources": [
       {
         "path": "demos/floor-015/world-ecology.js",
-        "line": 430,
+        "line": 304,
         "anchor": "function buildSeabirdGeo()"
       },
       {
         "path": "demos/floor-015/world-ecology.js",
-        "line": 1024,
+        "line": 833,
         "anchor": "const a = elapsed * birdSpd[i]"
       }
     ],
@@ -721,12 +721,12 @@
     "sources": [
       {
         "path": "demos/floor-015/game.js",
-        "line": 499,
+        "line": 538,
         "anchor": "function buildCrassusBossRig("
       },
       {
         "path": "demos/floor-015/game.js",
-        "line": 2852,
+        "line": 3064,
         "anchor": "_updateBoss(dt) {"
       }
     ],
@@ -761,17 +761,17 @@
       "027"
     ],
     "stage": "程式動作",
-    "note": "獨眼石體，招式提示與浮動",
+    "note": "石鱗巨獸的程式造型，含豎瞳、頸鈴與招式提示。樓層另以 GLB 覆蓋外觀",
     "sources": [
       {
-        "path": "demos/floor-027/index.html",
-        "line": 1052,
-        "anchor": "const bossGeo=new T.DodecahedronGeometry"
+        "path": "demos/floor-027/js/content/boss-pantong.js",
+        "line": 146,
+        "anchor": "boss.name = \"pantong\""
       },
       {
-        "path": "demos/floor-027/index.html",
-        "line": 1195,
-        "anchor": "bossEye.material.emissiveIntensity="
+        "path": "demos/floor-027/js/content/boss-pantong.js",
+        "line": 1021,
+        "anchor": "_syncVisuals(dt) {"
       }
     ],
     "license": "跨層使用待核對"
@@ -792,7 +792,7 @@
       },
       {
         "path": "demos/floor-028/wolves.js",
-        "line": 90,
+        "line": 105,
         "anchor": "function update(ctx)"
       }
     ],
@@ -990,7 +990,7 @@
       },
       {
         "path": "demos/floor-047/js/systems/boss.js",
-        "line": 1200,
+        "line": 1488,
         "anchor": "function updateBoss("
       }
     ],
@@ -1078,7 +1078,7 @@
       },
       {
         "path": "demos/floor-055/js/systems/boss.js",
-        "line": 885,
+        "line": 994,
         "anchor": "function updateBossAI("
       }
     ],
@@ -1100,7 +1100,7 @@
       },
       {
         "path": "demos/floor-055/js/systems/boss.js",
-        "line": 1117,
+        "line": 1240,
         "anchor": "function updateMinions("
       }
     ],
@@ -1232,7 +1232,7 @@
       },
       {
         "path": "demos/floor-056/js/systems/boss.js",
-        "line": 718,
+        "line": 926,
         "anchor": "function updateBoss("
       }
     ],
@@ -1249,12 +1249,12 @@
     "sources": [
       {
         "path": "demos/floor-056/js/characters/boss-colossus.js",
-        "line": 286,
+        "line": 337,
         "anchor": "function buildMinion("
       },
       {
         "path": "demos/floor-056/js/systems/boss.js",
-        "line": 861,
+        "line": 1094,
         "anchor": "function updateMinions("
       }
     ],
@@ -1315,12 +1315,12 @@
     "sources": [
       {
         "path": "demos/floor-084/runtime/kitbash-zones.js",
-        "line": 391,
+        "line": 409,
         "anchor": "if (kind === 'beast')"
       },
       {
         "path": "demos/floor-084/runtime/combat-ai.js",
-        "line": 187,
+        "line": 199,
         "anchor": "function ai(mob,"
       }
     ],
@@ -1337,12 +1337,12 @@
     "sources": [
       {
         "path": "demos/floor-084/runtime/kitbash-zones.js",
-        "line": 343,
+        "line": 361,
         "anchor": "function createRig("
       },
       {
         "path": "demos/floor-084/runtime/combat-ai.js",
-        "line": 187,
+        "line": 199,
         "anchor": "function ai(mob,"
       }
     ],
@@ -1359,12 +1359,12 @@
     "sources": [
       {
         "path": "demos/floor-084/runtime/kitbash-zones.js",
-        "line": 359,
+        "line": 377,
         "anchor": "if (kind === 'boss')"
       },
       {
         "path": "demos/floor-084/runtime/combat-ai.js",
-        "line": 187,
+        "line": 199,
         "anchor": "function ai(mob,"
       }
     ],
@@ -1381,12 +1381,12 @@
     "sources": [
       {
         "path": "demos/floor-001/town-world.js",
-        "line": 1983,
+        "line": 1916,
         "anchor": "const doveMat ="
       },
       {
         "path": "demos/floor-001/town-world.js",
-        "line": 2676,
+        "line": 2684,
         "anchor": "for (const d of this._doves)"
       }
     ],
@@ -1425,12 +1425,12 @@
     "sources": [
       {
         "path": "demos/floor-020/3d.html",
-        "line": 1369,
+        "line": 1438,
         "anchor": "bossGroup=new THREE.Group()"
       },
       {
         "path": "demos/floor-020/3d.html",
-        "line": 2913,
+        "line": 2988,
         "anchor": "function updateBoss(dt)"
       }
     ],
@@ -1452,7 +1452,7 @@
       },
       {
         "path": "demos/floor-041/cats.js",
-        "line": 1024,
+        "line": 1055,
         "anchor": "function animateCats("
       }
     ],
@@ -1469,12 +1469,12 @@
     "sources": [
       {
         "path": "demos/floor-041/air.js",
-        "line": 60,
+        "line": 61,
         "anchor": "const gullBody ="
       },
       {
         "path": "demos/floor-041/air.js",
-        "line": 266,
+        "line": 278,
         "anchor": "const g = gulls[i]"
       }
     ],
@@ -1491,12 +1491,12 @@
     "sources": [
       {
         "path": "demos/floor-041/air.js",
-        "line": 122,
+        "line": 123,
         "anchor": "const swiftShape ="
       },
       {
         "path": "demos/floor-041/air.js",
-        "line": 307,
+        "line": 319,
         "anchor": "const s = swifts[i]"
       }
     ],
@@ -1601,13 +1601,101 @@
     "sources": [
       {
         "path": "demos/floor-059/danac-nature.js",
-        "line": 404,
+        "line": 425,
         "anchor": "const hawks = []"
       },
       {
         "path": "demos/floor-059/danac-nature.js",
-        "line": 452,
+        "line": 474,
         "anchor": "for (const h of hawks)"
+      }
+    ],
+    "license": "跨層使用待核對"
+  },
+  {
+    "id": "proc_059_ironwolf",
+    "name": "風蝕鐵骨狼",
+    "ranges": [
+      "059"
+    ],
+    "stage": "程式行為",
+    "note": "灰黑長毛與鏽鐵背甲，狼群巡邏、嗅風、追獵與撲倒。沒有受擊與死亡動作",
+    "sources": [
+      {
+        "path": "demos/floor-059/wolf-body.js",
+        "line": 186,
+        "anchor": "export function createWolfBody("
+      },
+      {
+        "path": "demos/floor-059/wolf-rules.js",
+        "line": 51,
+        "anchor": "export function createPack"
+      }
+    ],
+    "license": "跨層使用待核對"
+  },
+  {
+    "id": "proc_059_galehawk",
+    "name": "灰羽剪風鷹",
+    "ranges": [
+      "059"
+    ],
+    "stage": "程式行為",
+    "note": "峽谷俯衝的灰鷹，與城鎮上空的盤旋鷹分列",
+    "sources": [
+      {
+        "path": "demos/floor-059/canyon-beasts.js",
+        "line": 37,
+        "anchor": "export function createHawk("
+      },
+      {
+        "path": "demos/floor-059/canyon-rules.js",
+        "line": 51,
+        "anchor": "export function createCanyon()"
+      }
+    ],
+    "license": "跨層使用待核對"
+  },
+  {
+    "id": "proc_059_beetle",
+    "name": "黑曜甲蟲",
+    "ranges": [
+      "059"
+    ],
+    "stage": "程式行為",
+    "note": "伏地堵住窄道，聽見敲擊會立起，被陣風掀翻後鑽入地下",
+    "sources": [
+      {
+        "path": "demos/floor-059/canyon-beasts.js",
+        "line": 10,
+        "anchor": "export function createBeetle("
+      },
+      {
+        "path": "demos/floor-059/canyon-rules.js",
+        "line": 51,
+        "anchor": "export function createCanyon()"
+      }
+    ],
+    "license": "跨層使用待核對"
+  },
+  {
+    "id": "proc_059_galeknight",
+    "name": "斷風鐵翼・風脊調律者",
+    "ranges": [
+      "059"
+    ],
+    "stage": "程式行為",
+    "note": "守層 Boss，僅有第一階段的單人原型，未驗證平衡",
+    "sources": [
+      {
+        "path": "demos/floor-059/gale-knight.js",
+        "line": 74,
+        "anchor": "export function createGaleKnight("
+      },
+      {
+        "path": "demos/floor-059/gale-fight.js",
+        "line": 24,
+        "anchor": "export function createFight"
       }
     ],
     "license": "跨層使用待核對"

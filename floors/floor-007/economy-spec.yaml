@@ -1,4 +1,4 @@
-# Floor 007 賭場經濟數值閉環（M2 方案 a 修訂草案，本地未推送）
+# Floor 007 賭場經濟數值閉環（M2 方案 a 修訂）
 # 修訂點：籌碼不可兌回 Col（刪 chip_redeem_fee_rate）；數字拆件對齊；目錄補抗火裝與確定收入。
 # 標示：canon_anchor = 正史錨點；provisional = 推論可調；unverified = 未查證
 floor: 7
@@ -25,10 +25,10 @@ pool_rules:
 monster_ranks:
   range: [1, 12]
   mapping_provisional:
-    - { rank: "1-3", wild_level: "13-14", note: "暖場，草原甲蟲級" }
-    - { rank: "4-6", wild_level: "14-15", note: "毒針蜂群／熱浪鬣犬級" }
-    - { rank: "7-9", wild_level: "15-16", note: "沙灘巨蟹級" }
-    - { rank: "10-12", wild_level: "16-17", note: "藤蔓猿菁英級，稀有場次" }
+    - { rank: "1-3", wild_level: "15-16", note: "暖場，草原甲蟲級" }
+    - { rank: "4-6", wild_level: "16-17", note: "毒針蜂群／熱浪鬣犬級" }
+    - { rank: "7-9", wild_level: "17-18", note: "沙灘巨蟹級" }
+    - { rank: "10-12", wild_level: "18", note: "藤蔓猿菁英級，稀有場次" }
   capture_quota_per_day: 10
   quota_overrun_effect: "越界捕捉觸發 flag_f007_elf_patrol_alerted"
 # 確定收入（不賭的籌碼來源，I5）：與 Demo casino.js DETERMINISTIC 同源

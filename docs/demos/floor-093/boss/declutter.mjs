@@ -19,6 +19,8 @@ export function createDeclutter({ root, wild, bark, game }) {
         (near_(q.width, 1) && near_(q.height, 0.9) && m.uC.value.getHexString() === '7df0e0'))
     )
       old.hide.push(o); // 落櫻斬的橫槓、掠翼突刺的拖影
+    // 水平四方斬的四條橫槓：換成劍光圍成的方形（core/skill-trace.mjs）
+    else if (type === 'PlaneGeometry' && near_(q.width, 3.4) && near_(q.height, 0.34)) old.hide.push(o);
     // 音速衝擊的拖影：換成細的風痕
     else if (type === 'PlaneGeometry' && near_(q.width, 1) && near_(q.height, 0.9) && m?.uC?.value.getHexString() === '60c8ff')
       softTrail(o);

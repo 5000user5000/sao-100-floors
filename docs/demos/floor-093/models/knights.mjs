@@ -1,7 +1,7 @@
 // 六具空甲。造型一具一檔，在 models/knights/；共用零件在 knight-parts.mjs。姿勢、招式與判定在 avenue/armour.mjs、moves.mjs，跟造型無關。
 // 順序同 avenue/duel.mjs 的 FOES：0 夜櫻劍主（劍）、1 凋華刑姬（劍）、2 霜鷺槍鬼（槍）、3 根冠霸主（盾）、4 極光翼將（槍）、5 黑月城衛（盾）。
 import * as THREE from 'three';
-import { Soup, V, material, reseed } from './armour-kit.mjs';
+import { Soup, V, material, reseed, withDetail } from './armour-kit.mjs';
 import { toned, veilMat } from './knight-parts.mjs';
 import * as cherry from './knights/cherry.mjs';
 import * as petal from './knights/petal.mjs';
@@ -11,7 +11,8 @@ import * as wing from './knights/wing.mjs';
 import * as moon from './knights/moon.mjs';
 export const LIST = [cherry, petal, heron, crown, wing, moon];
 
-export function buildKnight({ i, env, rig }) {
+// low：手機。曲面與捲邊的格數打折，做法和居民、團長一樣
+export function buildKnight({ i, env, rig, low = false }) {
   const K = LIST[i],
     t0 = performance.now();
   reseed(931 + i * 57);
@@ -38,7 +39,7 @@ export function buildKnight({ i, env, rig }) {
       made.push(o);
       return o;
     };
-  const out = toned(K.tones || {}, () => {
+  const make = () => {
     const A = new Soup();
     K.body(A);
     const body = skin(A.merge(index), mat),
@@ -60,7 +61,8 @@ export function buildKnight({ i, env, rig }) {
         )
       : null;
     return { body, weapon, shield, veil };
-  });
+  };
+  const out = withDetail(low ? 0.62 : 1, () => toned(K.tones || {}, make));
   if (globalThis.location?.search.includes('dev')) console.log('空甲', i, K.name, (performance.now() - t0).toFixed(0) + ' ms');
   return {
     ...out,

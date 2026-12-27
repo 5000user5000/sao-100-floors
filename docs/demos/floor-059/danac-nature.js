@@ -10,8 +10,10 @@ import {
   buildMossyBoulder,
   makePetalFlowerTexture
 } from '../floor-001/town-assets.js';
+import { bakeStatic, joinInstanced } from './danac-batch.js';
+import { KITE, OUTPOST, PATHS, ROAD_HALF, onPath } from './danac-outside.js';
 
-export function buildDanacNature(scene, mats, pbr, terrainHeight, initialMood) {
+export function buildDanacNature(scene, mats, pbr, terrainHeight, initialMood, plan, walkHeight) {
   const { matStone, matWood, matRoof, matColdsteel, matSail } = pbr;
 
   // =========================================================================
@@ -47,15 +49,16 @@ export function buildDanacNature(scene, mats, pbr, terrainHeight, initialMood) {
     let x, z;
     if (Math.random() < 0.82) {
       z = 34.0 + Math.pow(Math.random(), 0.88) * 102.0;
-      x = (Math.random() - 0.5) * 164.0;
+      x = (Math.random() - 0.5) * 184.0;
       // Keep clear of the south walking path leading out of South Gate
       if (Math.abs(x) < 3.6 && z < 46) continue;
     } else {
       z = -24 + Math.random() * 62;
       x = (Math.random() < 0.5 ? -1 : 1) * (46 + Math.random() * 44);
       // Keep clear of west canyon road
-      if (x < 0 && Math.abs(z - 4) < 5.2) continue;
+      if (x < 0 && Math.abs(z - 4) < 5.2 && x > -76) continue;
     }
+    if (plan.covered(x, z) || onPath(x, z) || Math.hypot(x - OUTPOST.x, z - OUTPOST.z) < 5.5) continue;
     const y = terrainHeight(x, z);
     offsets[placed * 3] = x;
     offsets[placed * 3 + 1] = y - 0.02;
@@ -83,7 +86,8 @@ export function buildDanacNature(scene, mats, pbr, terrainHeight, initialMood) {
     uSunDir: { value: new THREE.Vector3(...initialMood.sunPos).normalize() },
     uFogColor: { value: new THREE.Color(initialMood.fog) },
     uFogDensity: { value: initialMood.fogDensity },
-    uSssColor: { value: new THREE.Color(0x9be868) }
+    uSssColor: { value: new THREE.Color(0x9be868) },
+    uDay: { value: 1 } // the grass is not lit by the scene: 1 = daylight, near 0 = night
   };
 
   const grassMat = new THREE.ShaderMaterial({
@@ -143,6 +147,7 @@ export function buildDanacNature(scene, mats, pbr, terrainHeight, initialMood) {
       uniform vec3 uFogColor;
       uniform float uFogDensity;
       uniform vec3 uSssColor;
+      uniform float uDay;
       varying float vHeight;
       varying float vWave;
       varying float vTint;
@@ -163,6 +168,8 @@ export function buildDanacNature(scene, mats, pbr, terrainHeight, initialMood) {
         vec3 V = normalize(cameraPosition - vWorldPos);
         float backLight = pow(max(dot(-V, normalize(uSunDir)), 0.0), 3.0);
         col += uSssColor * backLight * vHeight * 0.44;
+
+        col *= uDay;
 
         float fogFactor = 1.0 - exp(-pow(vDist * uFogDensity, 2.0));
         col = mix(col, uFogColor, clamp(fogFactor * 0.82, 0.0, 0.82));
@@ -225,7 +232,7 @@ export function buildDanacNature(scene, mats, pbr, terrainHeight, initialMood) {
     for (let i = 0; i < count * 2 && p < count; i++) {
       const z = zMin + Math.random() * (zMax - zMin);
       const x = (Math.random() - 0.5) * xSpread;
-      if (Math.abs(x) < 3.8 && z < 46) continue;
+      if ((Math.abs(x) < 3.8 && z < 46) || onPath(x, z)) continue;
       const y = terrainHeight(x, z) + yLift + Math.random() * 0.22;
       pos[p * 3] = x; pos[p * 3 + 1] = y; pos[p * 3 + 2] = z;
       const c = colors[p % colors.length];
@@ -238,6 +245,7 @@ export function buildDanacNature(scene, mats, pbr, terrainHeight, initialMood) {
     const m = new THREE.PointsMaterial({
       map: tex, size, vertexColors: true, transparent: true, alphaTest: 0.42, opacity: 0.96
     });
+    m.userData.daylit = true; // unlit: danac-world.js dims it at night
     scene.add(new THREE.Points(g, m));
   }
 
@@ -256,8 +264,8 @@ export function buildDanacNature(scene, mats, pbr, terrainHeight, initialMood) {
   const ryeTints = new Float32Array(RYE_COUNT);
   let rp = 0;
   const ryePlots = [
-    { cx: 52,  cz: -56, wx: 28, wz: 22 },
-    { cx: -56, cz: -58, wx: 26, wz: 22 }
+    { cx: 160, cz: -30, wx: 42, wz: 70 },
+    { cx: -86, cz: -60, wx: 16, wz: 44 }
   ];
   while (rp < RYE_COUNT) {
     const plot = ryePlots[rp % ryePlots.length];
@@ -293,6 +301,8 @@ export function buildDanacNature(scene, mats, pbr, terrainHeight, initialMood) {
   ryeMesh.frustumCulled = false;
   scene.add(ryeMesh);
 
+  // Everything here stands still and is baked below into one mesh per material
+  const still = new THREE.Group();
   // =========================================================================
   // 3. GIANT QUIET ELM TREE (Canon Anchor) + 22 ORGANIC TREES & BOULDERS
   // =========================================================================
@@ -302,14 +312,14 @@ export function buildDanacNature(scene, mats, pbr, terrainHeight, initialMood) {
     const elm = buildOrganicOakTree(mats, 59);
     elm.position.set(ex, ey - 0.15, ez);
     elm.scale.setScalar(1.52);
-    scene.add(elm);
+    still.add(elm);
 
     // Leeward Stone Bench & Tea Kettle beside the Quiet Elm Tree
     const bench = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.55, 0.85), matStone);
     bench.position.set(ex + 2.8, ey + 0.28, ez - 2.0);
     bench.rotation.y = -0.35;
     bench.castShadow = true;
-    scene.add(bench);
+    still.add(bench);
   }
 
   const treeSpots = [
@@ -320,23 +330,26 @@ export function buildDanacNature(scene, mats, pbr, terrainHeight, initialMood) {
     [-46, 26, 0.88], [48, 28, 0.92], [-60, -14, 1.0], [56, -12, 1.05],
     [-34, -76, 0.9], [36, -74, 0.95]
   ];
-  treeSpots.forEach(([tx, tz, sc], idx) => {
+  // Trees in yards and at corners of the new quarters
+  [[44, -8], [80, 21], [104, 8.5], [62, -47], [99, -47], [36, -68], [64, -78], [140, 10], [146, -20], [-34, -74], [-22, -60], [-52, -78], [30, 40], [70, 42], [104, 40]]
+    .forEach(([x, z]) => treeSpots.push([x, z, 0.8]));
+  treeSpots.filter(([x, z]) => !plan.covered(x, z, 1.2)).forEach(([tx, tz, sc], idx) => {
     const tr = buildOrganicOakTree(mats, idx + 11);
     tr.position.set(tx, terrainHeight(tx, tz) - 0.1, tz);
     tr.scale.setScalar(sc);
-    scene.add(tr);
+    still.add(tr);
   });
 
   const boulderSpots = [
     [-10, 48, 1.1], [12, 54, 0.9], [-24, 68, 1.4], [20, 74, 1.2],
-    [-8, 92, 0.85], [16, 98, 1.3], [-48, 42, 1.5], [46, 40, 1.2],
-    [-64, 16, 1.8], [-68, -6, 2.0], [-74, 24, 2.2], [-82, -12, 2.4]
+    [-13, 103, 0.85], [16, 98, 1.3], [-48, 42, 1.5], [46, 40, 1.2],
+    [-64, 84, 1.8], [-88, 50, 2.0], [-92, 30, 2.2], [-82, -12, 2.4]
   ];
   boulderSpots.forEach(([bx, bz, sc], idx) => {
     const b = buildMossyBoulder(mats, idx + 5);
     b.position.set(bx, terrainHeight(bx, bz) - 0.15, bz);
     b.scale.setScalar(sc);
-    scene.add(b);
+    still.add(b);
   });
 
   // Rustic wooden fence lining the edge of the South Gate path
@@ -347,20 +360,20 @@ export function buildDanacNature(scene, mats, pbr, terrainHeight, initialMood) {
       const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 1.15, 6), matWood);
       post.position.set(fx, fy + 0.55, fz);
       post.castShadow = true;
-      scene.add(post);
+      still.add(post);
       if (fz < 52) {
         const rail = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.12, 3.6), matWood);
         rail.position.set(fx, fy + 0.85, fz + 1.75);
-        scene.add(rail);
+        still.add(rail);
       }
     }
   }
 
   // =========================================================================
-  // 4. WESTERN SHEAR-WIND CANYON CLIFFS & SOREN'S KITEWATCH OUTPOST + KITE
+  // 4. SOREN'S KITEWATCH OUTPOST + KITE, FOOTPATHS (the canyon's mouth: danac-world.js)
   // =========================================================================
   const outpostGroup = new THREE.Group();
-  outpostGroup.position.set(-72, 0, 4);
+  outpostGroup.position.set(OUTPOST.x, terrainHeight(OUTPOST.x, OUTPOST.z) - 0.3, OUTPOST.z);
   const opBase = new THREE.Mesh(new THREE.BoxGeometry(6.5, 4.2, 6.5), matStone);
   opBase.position.y = 2.1;
   opBase.castShadow = true;
@@ -378,20 +391,28 @@ export function buildDanacNature(scene, mats, pbr, terrainHeight, initialMood) {
     }
   }
   outpostGroup.add(opBase, opDeck, opRoof);
-  scene.add(outpostGroup);
+  still.add(outpostGroup);
 
-  // Shear-Wind Canyon dramatic obsidian-tinted rock spires behind the outpost
-  const rockMat = new THREE.MeshStandardMaterial({ color: 0x3b4048, roughness: 0.78, metalness: 0.18 });
-  for (const [rx, rz, rh, rr] of [[-96, -16, 28, 12], [-104, 10, 34, 14], [-94, 30, 24, 10], [-112, -2, 40, 16]]) {
-    const spire = new THREE.Mesh(new THREE.ConeGeometry(rr, rh, 7), rockMat);
-    spire.position.set(rx, rh * 0.45, rz);
-    spire.castShadow = true;
-    scene.add(spire);
-  }
+  // Roads of trodden yellow earth, soft at the edges
+  const earth = new THREE.MeshStandardMaterial({ vertexColors: true, transparent: true, roughness: 1, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+  PATHS.forEach((course, n) => {
+    const p = [], c = [], index = [], line = course.flatMap((a, i) => { const b = course[i + 1]; if (!b) return [a]; const m = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 0.8)); return Array.from({ length: m }, (_, k) => [a[0] + (b[0] - a[0]) * k / m, a[1] + (b[1] - a[1]) * k / m]); }); // short pieces, so that it follows the ground
+    line.forEach(([x, z], i) => {
+      const a = line[Math.max(0, i - 1)], b = line[Math.min(line.length - 1, i + 1)], d = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = -(b[1] - a[1]) / d, nz = (b[0] - a[0]) / d, end = i === 0 || i === line.length - 1 ? 0 : 1;
+      [-1.35, -0.8, 0, 0.8, 1.35].forEach((o, k) => { const w = o * ROAD_HALF[n] * (1 + 0.14 * Math.sin(i * 1.7 + n)), px = x + nx * w, pz = z + nz * w; p.push(px, walkHeight(px, pz), pz); const worn = 0.88 + 0.2 * Math.abs(Math.sin(i * 2.3 + k * 1.9)); c.push(0.4 * worn, 0.245 * worn, 0.075 * worn, k % 4 ? 0.96 * end : 0); });
+      if (i) for (let k = 0; k < 4; k++) { const o = (i - 1) * 5 + k; index.push(o, o + 1, o + 5, o + 1, o + 6, o + 5); }
+    });
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 4)); g.setIndex(index); g.computeVertexNormals();
+    const path = new THREE.Mesh(g, earth); path.receiveShadow = true; scene.add(path);
+  });
+
+  scene.add(still);
+  bakeStatic(still);
+  joinInstanced(still);
 
   // Soren's Wind-Kite tethered above Kitewatch Outpost
   const kiteGroup = new THREE.Group();
-  kiteGroup.position.set(-64, 16, 1);
+  kiteGroup.position.set(KITE.x, 18, KITE.z);
   const kiteBody = new THREE.Mesh(new THREE.OctahedronGeometry(1.1, 0), matSail);
   kiteBody.scale.set(1.2, 0.12, 1.6);
   kiteBody.rotation.z = -0.35;
@@ -433,6 +454,7 @@ export function buildDanacNature(scene, mats, pbr, terrainHeight, initialMood) {
   pGeo.setAttribute('position', new THREE.BufferAttribute(pArr, 3));
   // Drifting April Dandelion Fluff (蒲公英白色絨毛隨 WSW 春風飄散)
   const pMat = new THREE.PointsMaterial({ color: 0xfafbf5, size: 0.30, transparent: true, opacity: 0.78 });
+  pMat.userData.daylit = true;
   const windParticles = new THREE.Points(pGeo, pMat);
   scene.add(windParticles);
 
@@ -444,8 +466,8 @@ export function buildDanacNature(scene, mats, pbr, terrainHeight, initialMood) {
       grassUniforms.uPlayerPos.value.copy(playerPos);
 
       // Animate kite bobbing in the WSW wind
-      kiteGroup.position.y = 16 + Math.sin(t * 2.1) * 1.1;
-      kiteGroup.position.x = -64 + Math.cos(t * 1.3) * 0.9 * windFactor;
+      kiteGroup.position.y = 18 + Math.sin(t * 2.1) * 1.1;
+      kiteGroup.position.x = KITE.x + Math.cos(t * 1.3) * 0.9 * windFactor;
       kiteGroup.rotation.z = -0.35 + Math.sin(t * 3.2) * 0.14;
 
       // Animate circling Shear-Wing Hawks

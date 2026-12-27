@@ -1,3 +1,4 @@
+import { shared } from './chance.js';
 import { gate, step, point } from './layout.js';
 import { lot, blocked, shopLots, streets } from './lots.js';
 
@@ -266,7 +267,7 @@ for (let i = 0; i < 5; i++)
       last = q;
     }
   }
-const layout = random(4343),
+const layout = shared('plan', 4343),
   slope = Math.tan(Math.PI / 5);
 for (let i = 0; i < 5; i++)
   for (let row = 0, r = 133; r < 863; r += 27, row++) {
@@ -451,4 +452,29 @@ export function streetsOfWard() {
       }
     }
   return result;
+}
+
+// 按 96 米分格，只有進入市區才建立。候選仍按原有的各類距離精確判定。
+export function nearbyLots() {
+  const width = 96, reach = 168, blocks = new Map();
+  const cell = (v) => Math.floor(v / width);
+  for (let i = 0; i < town.length; i++) {
+    const q = town[i], key = cell(q.east) * 256 + cell(q.south);
+    const limit = q.type === 5 ? reach : q.type !== 4 ? 112 : q.id.startsWith('P') ? 152 : 52;
+    if (!blocks.has(key)) blocks.set(key, []);
+    blocks.get(key).push({ i, limit });
+  }
+  return (x, z, visit) => {
+    for (let u = cell(x - reach); u <= cell(x + reach); u++)
+      for (let v = cell(z - reach); v <= cell(z + reach); v++) {
+        const block = blocks.get(u * 256 + v);
+        if (!block) continue;
+        for (const { i, limit } of block) {
+          const dx = town[i].east - x, dz = town[i].south - z;
+          if (Math.abs(dx) > limit || Math.abs(dz) > limit) continue;
+          const d = Math.hypot(dx, dz);
+          if (d <= limit) visit(i, d);
+        }
+      }
+  };
 }

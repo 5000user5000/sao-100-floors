@@ -24,6 +24,7 @@ function save(){
     const st = kernel.expState, ex = kernel.explore;
     localStorage.setItem(SAVE_KEY, JSON.stringify({
       coins:st.coins, inventory:st.inventory, escortDone:st.escortDone,
+      ownedWeapons:st.ownedWeapons||["watch-sword"], equippedWeapon:st.equippedWeapon||"watch-sword",
       clueLullaby:st.clueLullaby, statueStage:st.statueStage,
       chests:ex.chests.filter(c=>c.opened).map(c=>c.id),
       stelae:ex.stelae.filter(s=>s.done).map(s=>s.id),
@@ -614,6 +615,7 @@ export function register(context) {
     return ch;
   };
   kernel.resetExpansionSave = resetExpansionSave;
+  kernel.saveExpansion = save;
 }
 
 export async function init(context) {
@@ -627,6 +629,8 @@ export async function init(context) {
     statueStage: (saved && saved.statueStage) || 0,
     carrying:false, crateActive:false, crateCount:0,
     questText:"自由探索帕尼村（M 開地圖）",
+    ownedWeapons:(saved && Array.isArray(saved.ownedWeapons)) ? saved.ownedWeapons : ["watch-sword"],
+    equippedWeapon:(saved && saved.equippedWeapon) || "watch-sword",
   };
   if(saved){
     kernel.explore.chests.forEach(c=>{ if((saved.chests||[]).includes(c.id)){ c.opened = true; c.open = 1; } });

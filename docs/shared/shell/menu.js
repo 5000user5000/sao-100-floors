@@ -64,6 +64,51 @@ const HELP = [
   ]],
 ];
 
+// 曆書（天氣、季節、節日）的顯示：給開發和驗收看的，正式的選單沒有
+const WEATHER_KIND = { clear: '晴', overcast: '陰', rain: '雨', storm: '雷雨', snow: '雪', fog: '霧' };
+const WEATHER_SOURCE = { schedule: '排程', cycle: '樓層清單', holiday: '節日', floor: '樓層固定', story: '劇情', event: '全塔事件' };
+const SEASON = { spring: '春', plum: '梅雨', summer: '盛夏', autumn: '秋', winter: '冬' };
+const label = (table, key) => (Object.hasOwn(table, key) ? table[key] : String(key)); // 不認得的照原文
+const JST_OFFSET_MS = 9 * 3_600_000;
+const pad2 = (n) => String(n).padStart(2, '0');
+
+// 毫秒數換成塔內時間（UTC+9），格式 2026-12-24 12:00。
+// 自己加 9 小時再用 UTC 的方法取，所以不看這台電腦的時區
+export function jstText(ms) {
+  if (typeof ms !== 'number' || !Number.isFinite(ms)) return '—';
+  const d = new Date(ms + JST_OFFSET_MS);
+  if (Number.isNaN(d.getTime())) return '—';
+  return `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())} ${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}`;
+}
+const clockText = (ms) => jstText(ms).slice(11) || '—';
+
+// 天氣的種類加上層主寫的名稱。照樓層清單抽到、沒有對應種類的項目，kind 是 null：寫「沒有對應」，不能當成晴
+function weatherName(kind, shown) {
+  const base = kind === null || kind === undefined ? '沒有對應' : label(WEATHER_KIND, kind);
+  return typeof shown === 'string' && shown !== '' ? `${base}（${shown}）` : base;
+}
+
+// 曆書快照和預報（凍結的物件，見 INTERFACE.md）轉成一行一行的文字。空字串代表空一行
+export function almanacLines(snapshot, forecast) {
+  if (!snapshot || typeof snapshot !== 'object') return ['這一層沒有接曆書，或還沒進場'];
+  const w = snapshot.weather ?? {};
+  const percent = Number.isFinite(w.intensity) ? `${Math.round(w.intensity * 100)}%` : '—';
+  const out = [
+    `艾恩葛朗特標準時間　${jstText(snapshot.ms)}（UTC+9）`,
+    `天氣　${weatherName(w.kind, w.shown)}　強度 ${percent}　來源 ${label(WEATHER_SOURCE, w.source)}${w.visibilityM != null ? `　能見度 ${w.visibilityM} 公尺` : ''}`,
+    `下次改變　${w.untilMs == null ? '不會自己改變' : jstText(w.untilMs)}`,
+    `季節　${label(SEASON, snapshot.season)}`,
+  ];
+  const holidays = Array.isArray(snapshot.holidays) ? snapshot.holidays : [];
+  if (!holidays.length) out.push('節日　今天沒有節日');
+  for (const h of holidays) out.push(`節日　${h.id}　${jstText(h.startMs)} – ${jstText(h.endMs)}`);
+  out.push('', '接下來 6 小時');
+  const periods = Array.isArray(forecast) ? forecast : [];
+  if (!periods.length) out.push('（沒有預報）');
+  for (const p of periods) out.push(`${clockText(p.startMs)}–${clockText(p.endMs)}　${weatherName(p.kind, p.shown)}（${label(WEATHER_SOURCE, p.source)}）`);
+  return out;
+}
+
 // 元素有沒有真的顯示出來。共用選單在畫面很矮時會把頁尾藏起來，門檻是它的事，這裡只看結果：
 // display:none（含祖先）時 offsetParent 是 null；沒有 offsetParent 的環境改看計算後的 display
 export function isRendered(el) {
@@ -268,12 +313,20 @@ const escLogSection = ({ escMode, escLog }, userAgent) => [
   button('esc-log-clear', '清除紀錄'),
 ].join('');
 
+const almanacSection = (almanac) => [
+  note('天氣和節日（艾恩葛朗特標準時間）'),
+  `<pre class="shell-log" data-almanac-text>${esc(almanacLines(almanac?.snapshot, almanac?.forecast).join('\n'))}</pre>`,
+  button('almanac-refresh', '重新讀取'),
+  '<p class="shell-hint">要看別的日子，網址加 <code>towerTime</code>，例如 <code>&amp;towerTime=2026-12-24T12:00:00%2B09:00</code>（要有 <code>dev=1</code>）</p>',
+].join('');
+
 const devPage = ({ destinations, ...dev }, userAgent) => section('開發',
   note('轉移門（試驗用）'),
   ...destinations.map((d, i) => button('travel', esc(d.title), ` data-index="${i}"${d.current ? ' disabled' : ''}`)),
   dev.canGrant === true ? note('存檔（試驗用）') + button('grant-test-items', '加入測試物品') : '',
   note('Esc 規則（對照試驗）'),
   ...ESC_RULES.map(([id, label]) => button('esc-rule', label, ` data-rule="${id}" aria-pressed="${dev.escMode === id}"`)),
+  almanacSection(dev.almanac),
   escLogSection(dev, userAgent));
 
 function toPrefs(settings = {}) {
@@ -316,6 +369,7 @@ export function createShellMenu({
   let inventoryLoads = 0; // 每讀一次加一，晚到或過時的回應用它認出來
   let backupLoads = 0;
   let contentLoads = 0;
+  let almanacLoads = 0;
   let opens = 0;          // 打開過幾次，上一次打開時留下的訊息不算
   let noticeTimer = null;
   let lastBackup = null; // 最近一次讀到的備份狀態；存檔狀態變了要馬上改設定頁那一行，要靠它把備份資訊接在後面
@@ -471,6 +525,19 @@ export function createShellMenu({
     }
   };
 
+  // 「重新讀取」只更新那一塊文字，不重畫整頁。讀不到顯示「現在讀不到」
+  const validAlmanac = (d) => d && typeof d === 'object' && (d.snapshot === null || (d.snapshot && typeof d.snapshot === 'object')) && Array.isArray(d.forecast);
+  const refreshAlmanac = async () => {
+    const mine = ++almanacLoads;
+    const data = await ask('loadAlmanac');
+    if (stale(mine, almanacLoads, 'dev')) return;
+    const text = dialog.querySelector('[data-almanac-text]');
+    if (validAlmanac(data)) {
+      state = { ...state, dev: { ...state.dev, almanac: data } }; // 切分頁再回來時要是新的
+      if (text) text.textContent = almanacLines(data.snapshot, data.forecast).join('\n');
+    } else if (text) text.textContent = '現在讀不到';
+  };
+
   const selectCategory = (id) => {
     if (!CATEGORIES.some(([key]) => key === id) || (inventory.status !== 'ok' && inventory.status !== 'empty')) return;
     category = id;
@@ -531,6 +598,7 @@ export function createShellMenu({
     else if (TAB_PAGES.includes(action) && (action !== 'dev' || state.dev)) show(action);
     else if (action === 'inv-cat' && page === 'storage') selectCategory(target.dataset.cat);
     else if (action === 'backup-export') exportBackup();
+    else if (action === 'almanac-refresh' && state.dev) refreshAlmanac();
     else if (action === 'grant-test-items' && state.dev?.canGrant === true) say('onGrantTestItems');
     else if (action === 'home-yes' && page === 'home') {
       // 離開前再查一次：確認頁還沒顯示警告、但現在其實沒保存，就先換成警告，焦點留在離開鈕，要再按一次才離開

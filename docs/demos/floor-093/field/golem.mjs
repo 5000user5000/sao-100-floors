@@ -7,7 +7,7 @@ const dist = (a, b) => hypot(a.x - b.x, a.z - b.z),
   toward = (a, b) => atan2(b.x - a.x, b.z - a.z),
   rad = Math.PI / 180;
 export const GOLEM = {
-  hp: 560, slide: 1.9, turn: 1.1, near: 13, touch: 3.4, shelter: 5.2, heat: 13, crack: 12, refill: 9,
+  hp: 560, slide: 1.9, turn: 1.1, near: 13, close: 6, touch: 3.4, shelter: 5.2, heat: 13, crack: 12, refill: 9,
   rocks: { every: 10, warn: 2.2, r: 2.8, dmg: 28, need: 3 }, gust: { every: 7.5, warn: 1.2, blow: 2 }, gap: 1.6, kneel: 0.45,
   mend: 9,
 };
@@ -58,6 +58,8 @@ export function createGolem(memory) {
     G.wait = 6;
   };
   G.near = g => !G.open() && dist(g.player, e) < GOLEM.near;
+  // 推返打得到的距離再多一點：手機在這裡面停住手指就是格擋
+  G.close = g => !G.open() && dist(g.player, e) < GOLEM.close;
   // 砍到渣車：熱渣倒在盾前的地上，人偶站在那裡就會燒紅
   G.tip = (g, say) => {
     if (!G.cart.full || G.open()) return false;

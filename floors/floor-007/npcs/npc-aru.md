@@ -3,7 +3,7 @@ floor: 7
 npc_id: "npc_f007_aru"
 name_zh: "獸醫組學徒・阿爐"
 name_en: "Aru, Veterinary Apprentice"
-role: "怪物驗傷／籠門聲辨位／支線《籠門的聲音》發布者"
+role: "怪物驗傷／籠門聲辨位／支線《籠門的聲音》教學者（發布者為朵拉）"
 home_location: "鬥技場後勤帶・獸醫站"
 ai_assisted: true
 human_curator: "@kttcat"

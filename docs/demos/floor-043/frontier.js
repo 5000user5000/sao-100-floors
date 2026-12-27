@@ -1,4 +1,5 @@
 import { limb, spreadRoots, fern } from './understory.js';
+import { stand } from './realm-plan.js';
 import {
   T,
   pi,
@@ -19,7 +20,7 @@ import {
 } from './kit.js';
 import { bronze, brass } from './artisan.js';
 import { step, gate, R } from './layout.js';
-import { noise } from './sky.js';
+import { swiftNoise } from './sky.js';
 import { crown, green, spray, barkMap } from './grove.js';
 
 // 石層由世界座標取樣，陡坡不依賴展平 UV。
@@ -30,6 +31,8 @@ export function strata(i, instanced = false) {
     metalness: i === 0 ? 0.4 : 0,
     side: T.DoubleSide,
   });
+  m.userData.layered = instanced;
+  m.userData.local = instanced;
   if (i === 2 && instanced) {
     m.bumpMap = barkMap;
     m.bumpScale = 0.23;
@@ -54,7 +57,7 @@ export function strata(i, instanced = false) {
       );
     s.fragmentShader =
       'varying vec3 strataPos;\n' +
-      noise +
+      swiftNoise +
       s.fragmentShader
         .replace(
           '#include <color_fragment>',
@@ -180,6 +183,7 @@ export function ancient(g, height) {
     const y = height(2, false, x, r) - 1.4;
     const h = 22 + rng() * 28;
     b.add(bough, bark, 0x825733, x, y + h * 0.46, -r, 2.48, h, 2.8, rng(), 0.077, rng() * 0.18 - 0.09);
+    stand(2, x, r, 2.9, y + h);
     spreadRoots(b, bark, x, y + 1.33, -r, 1.1, j);
     for (let k = 0; k < 13; k++) {
       const a = (k * tau) / 13;
@@ -208,6 +212,7 @@ export function ancient(g, height) {
     const r = 975 + rng() * 27,
       x = 32 * sin(0.012 * (r - gate)) + rng() * 36 - 18,
       y = height(2, false, x, r);
+    stand(2, x, r, 1.5, y + 18);
     b.add(
       bough,
       bark,

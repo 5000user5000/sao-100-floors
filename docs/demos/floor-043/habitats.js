@@ -1,3 +1,5 @@
+import { basins } from './relief.js';
+import { stand } from './realm-plan.js';
 import { limb, spreadRoots, fern } from './understory.js';
 import { spray, green } from './grove.js';
 import {
@@ -20,15 +22,16 @@ import { tower, step, point } from './layout.js';
 
 import { clock } from './field-events.js';
 import { strata } from './frontier.js';
-import { noise, time } from './sky.js';
+import { apart } from './apart.js';
+import { noise, time, underMoon } from './sky.js';
 
 // 每個三角區的形心與塔心等距。水面留空，波峰只在塔基之外生成。
 export const biomes = [
-  ['金 · 斷金礦脈', 'Ore seam', '晶簇崩裂', 'Fracture', 57],
-  ['水 · 斜岸潮湧', 'Tidal surge', '湧潮斷木', 'Surf & flotsam', -2],
-  ['木 · 巨木林隙', 'Canopy break', '折木壓草', 'Windthrow', 14],
-  ['火 · 熔殼裂隙', 'Lava fissure', '熔殼開裂', 'Rupture', 3],
-  ['土 · 風蝕階地', 'Terraces', '階壁坍塌', 'Collapse', 39],
+  ['金 · 斷金礦脈', 'Ore seam', '晶簇崩裂', 'Fracture', basins[0]],
+  ['水 · 斜岸潮湧', 'Tidal surge', '湧潮斷木', 'Surf & flotsam', basins[1]],
+  ['木 · 巨木林隙', 'Canopy break', '折木壓草', 'Windthrow', basins[2]],
+  ['火 · 熔殼裂隙', 'Lava fissure', '熔殼開裂', 'Rupture', basins[3]],
+  ['土 · 風蝕階地', 'Terraces', '階壁坍塌', 'Collapse', basins[4]],
 ];
 export const habitatIds = biomes.map((_, i) => 'W0' + (i + 1));
 export const state = biomes.map(() => ({
@@ -175,6 +178,8 @@ function tree(b, h, width, rand) {
     }
   }
 }
+// 主景以塔的距離為中心，換成該境的位置再登記。
+const block = (i, x, z, r, top) => stand(i, x, tower - z, r, biomes[i][4] + top);
 function livingGround(root, rand, callbacks) {
   const b = new Batch(),
     staticTrees = new Batch();
@@ -184,11 +189,13 @@ function livingGround(root, rand, callbacks) {
       z = rand() * 47 - 32;
     if (Math.abs(x - 4 * sin(z * 0.24)) < 9 || (Math.abs(x) < 10 && z > 0)) continue;
     const transform = new T.Matrix4().makeRotationY(a).setPosition(x, -0.36, z);
-    tree(b, 17 + rand() * 22, 1.43 + rand() * 1.9, rand);
-    for (const [key, data] of b.data) {
-      if (!staticTrees.data.has(key)) staticTrees.data.set(key, { ...data, items: [] });
-      const list = staticTrees.data.get(key).items;
-      for (const item of data.items) {
+    const tall = 17 + rand() * 22,
+      wide = 1.43 + rand() * 1.9;
+    tree(b, tall, wide, rand);
+    block(2, x, z, wide * 1.45, tall);
+    for (const { geo, mat, items } of b.data.values()) {
+      const list = staticTrees.rows(geo, mat);
+      for (const item of items) {
         item[0].premultiply(transform);
         list.push(item);
       }
@@ -205,6 +212,7 @@ function livingGround(root, rand, callbacks) {
       hinge = group(foot, 0, 0, 0.78, 0),
       grass = group(foot);
     const width = 0.52 + 0.49 * rand();
+    block(2, x, z, width * 1.4, 4);
     b.add(bole, bark, 0x6e482d, 0, 0.33, 0, width * 1.3, 1.04, width * 1.3);
     b.add(round, matte, 0xc09460, 0, 0.862, 0, width * 0.78, 0.061, width * 0.78);
     spreadRoots(b, bark, 0, 0, 0, width * 0.56, j);
@@ -249,6 +257,7 @@ function livingGround(root, rand, callbacks) {
       z = -19 - rand() * 14;
     const width = 0.32 + 1.42 * rand();
     b.add(bole, bark, 0x8c6245, x, 10.8, z, width, 25, width, j, 0.093 * sin(j), 0.064 * cos(j));
+    block(2, x, z, width * 1.4 + 0.6, 24);
     for (let k = 0; k < 17; k++) {
       const t = rand() * tau,
         r = rand() * 2.4;
@@ -335,7 +344,7 @@ function driftwood(root, callbacks) {
 }
 function tide(root, rand, callbacks) {
   driftwood(root, callbacks);
-  const crest = new T.ShaderMaterial({
+  const crest = underMoon({
     side: T.DoubleSide,
     transparent: true,
     depthWrite: false,
@@ -419,6 +428,7 @@ function mineral(root, i, rand, callbacks) {
         rx = rand() * 0.24,
         sz = rand() * 0.23;
       b.add(butte, material, color(), cx, h * 0.12 - 1, cz, w, h, w * 0.85, a, rx, sz);
+      if (h * 1.1 > 1.5) block(i, cx, cz, w * 0.95, h * 1.1 - 1);
     }
   }
   const talus = random(195 + i);
@@ -454,6 +464,7 @@ function mineral(root, i, rand, callbacks) {
           : s * (rand() * 3 + 5.51) + z * 0.18 + 2.2 * cos(0.39 * z)
         : s * (5.4 + rand() * 3.71) + 3.81 * sin(z * 0.17);
     const a = hot ? 0.37 + rand() * 0.5 : 1.26 + 0.31 * rand();
+    block(i, x, z, hot ? 2.6 : isOre ? 2.2 : 2.7, hot ? 1.2 : 4);
     const g = group(root, a, x, 0, z),
       fallen = group(g),
       upright = group(g);
@@ -601,6 +612,7 @@ export function habitats(scene) {
         if (i === 1) tide(root, rand, callbacks);
         else if (i === 2) livingGround(root, rand, callbacks);
         else mineral(root, i, rand, callbacks);
+        apart(root);
         sites.set(i, { root, callbacks });
       }
       const site = sites.get(i);

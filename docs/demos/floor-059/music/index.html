@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>第 59 層音樂試聽</title>
+<style>body{margin:0;background:#141b22;color:#e6edf2;font:16px/1.7 system-ui,sans-serif}main{max-width:640px;margin:auto;padding:32px 20px}h1{font-size:24px}button{display:block;width:100%;margin:10px 0;padding:14px 18px;text-align:left;font:inherit;color:inherit;background:#22303c;border:1px solid #3d5161;border-radius:8px;cursor:pointer}button[aria-pressed=true]{background:#2f5a63;border-color:#7fc4cc}button small{display:block;color:#a9bac6}label{display:block;margin:14px 0}input{width:100%}a{color:#8fd0d8}</style></head>
+<body><main><h1>第 59 層音樂試聽</h1><p>AI 輔助作曲，已由層主 @andyy0216 審聽。樂譜由瀏覽器即時合成，按一下播放，再按一下停止。</p>
+<button data-p="town">丹納克風車街<small>城內</small></button><button data-p="plateau">靜憩古樹坡<small>城外高原與大榆樹</small></button><button data-p="canyon">剪風峽谷<small>西南郊峽谷</small></button><button data-p="spire">風脊迷宮塔<small>拉動下方滑桿，聽有風與無風的差別</small></button><button data-p="boss">斷風之律・順風調律<small>守層 Boss 第一階段</small></button>
+<label>迷宮塔的風力<input id="wind" type="range" min="0" max="1" step="0.05" value="0"></label><p><a href="../index.html">回丹納克</a></p></main>
+<script type="module">
+import { createMusic } from '../danac-music.js';
+const music = createMusic(['town', 'plateau', 'canyon', 'spire', 'boss']), buttons = [...document.querySelectorAll('button')], wind = document.getElementById('wind');
+let on = null;
+for (const b of buttons) b.onclick = () => { on = on === b.dataset.p ? null : b.dataset.p; if (on) { music.unlock(); music.play(on); } music.setMuted(!on); for (const x of buttons) x.setAttribute('aria-pressed', x.dataset.p === on); };
+wind.oninput = () => music.mix(+wind.value);
+</script></body></html>

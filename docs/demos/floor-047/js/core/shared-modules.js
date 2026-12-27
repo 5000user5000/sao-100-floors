@@ -12,10 +12,53 @@ export async function loadSharedModules(kernel, { floorNumber, floorTitle, light
   const q = new URLSearchParams(location.search);
   if (!lightingOnly) {
     if (!q.has('nolinkstart') && !q.has('shot')) {
+      /* 實玩回報：登入遮罩蓋住開始鈕、ID 輸入框自動聚焦吃掉任意鍵，
+         只有 Tab+Enter 進得去。本層橋接：遮罩期間點擊（輸入框外）或
+         任意鍵（輸入框內只認 Enter/Space/Esc，保留打字）都觸發登入/跳過，
+         完成後直接走同一 startGame，不再疊第二張開始卡。 */
+      const advanceLogin = () => {
+        const btn = document.querySelector('.sao-ls-login.show #sao-ls-submit') ||
+          document.querySelector('.sao-ls-overlay.active .sao-ls-skip');
+        if (btn) btn.click();
+      };
+      const onKey = e => {
+        if (!document.querySelector('.sao-ls-overlay.active')) return;
+        const t = e.target;
+        const typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
+        if (typing && !['Enter', 'Space', 'Escape', 'Tab'].includes(e.code)) return;
+        if (['ShiftLeft', 'ShiftRight', 'ControlLeft', 'ControlRight', 'AltLeft', 'AltRight', 'MetaLeft', 'MetaRight'].includes(e.code)) return;
+        /* capture 攔截必須 stopPropagation，否則遊戲 keydown 同步收到：
+           按 W 跳過登入的同時 startGame 在遮罩後先開始、角色先移動 */
+        e.preventDefault(); e.stopPropagation();
+        if (e.code === 'Escape') { /* Esc 是跳過，不是送出登入 */
+          const skip = document.querySelector('.sao-ls-overlay.active .sao-ls-skip');
+          if (skip) { skip.click(); return; }
+        }
+        advanceLogin();
+      };
+      const onPointer = e => {
+        if (!document.querySelector('.sao-ls-overlay.active')) return;
+        if (e.target && e.target.closest && e.target.closest('input,textarea')) return; /* 點輸入框是打字 */
+        if (e.target && e.target.closest && e.target.closest('.sao-ls-skip,#sao-ls-submit')) return; /* SKIP/送出鈕走原生 click，別被橋接改成送出 */
+        e.stopPropagation();
+        advanceLogin();
+      };
+      const detach = () => {
+        removeEventListener('keydown', onKey, true);
+        removeEventListener('pointerdown', onPointer, true);
+      };
+      addEventListener('keydown', onKey, true);
+      addEventListener('pointerdown', onPointer, true);
       try {
         const { launchLinkStartLogin } = await import('../../../../shared/link-start-login.js');
-        launchLinkStartLogin({ floorNumber, floorTitle, allowCustomId: true });
-      } catch (e) { console.info('[shared] link-start-login 未就緒，略過登入過場', e); }
+        launchLinkStartLogin({ floorNumber, floorTitle, allowCustomId: true, onComplete: () => {
+          detach();
+          if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+          /* 模組尚未 init 完就跳過時先掛 pending，loop init 後補啟動（防 started 被覆寫） */
+          if (kernel.startGame && kernel.started === false) kernel.startGame();
+          else kernel.pendingStart = true;
+        } });
+      } catch (e) { detach(); console.info('[shared] link-start-login 未就緒，略過登入過場', e); }
     }
     if (!q.has('novfx')) {
       try {

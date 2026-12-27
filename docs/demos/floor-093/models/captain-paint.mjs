@@ -7,15 +7,17 @@ export const PAINT = {
   open: new URL('../textures/captain/face-open.webp', import.meta.url).href,
   steel: new URL('../textures/captain/steel.webp', import.meta.url).href,
   cloth: new URL('../textures/captain/cloth.webp', import.meta.url).href,
+  ornament: new URL('../textures/captain/ornament.webp', import.meta.url).href, // 紋飾：離線條多遠（tools/captain-tex/ornament.py）
 };
-export function picture(url, { half = false, fill = '#767676', repeat = false } = {}) {
+// data：存的是數字不是顏色，不要做顏色換算
+export function picture(url, { half = false, fill = '#767676', repeat = false, data = false } = {}) {
   const c = document.createElement('canvas');
   c.width = c.height = 4;
   const g = c.getContext('2d');
   g.fillStyle = fill;
   g.fillRect(0, 0, 4, 4);
   const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
+  t.colorSpace = data ? THREE.NoColorSpace : THREE.SRGBColorSpace;
   t.anisotropy = half ? 4 : 8;
   if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
   const im = new Image();

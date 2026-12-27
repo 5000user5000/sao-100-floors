@@ -558,14 +558,16 @@ function bossApplyHit(orig) {
     const hitAny = orig();
     const p = kernel.player;
     if (!inArena()) return hitAny;
-    const base = [1500, 1650, 2400][p.combo] * (P.buffT > 0 ? C.arenaProps.emberBuff.dmgMul : 1);
+    const ws = kernel.weaponStats || {};
+    const safeMul = anvils.some(an => dist2(p.pos.x, p.pos.z, an.x, an.z) < C.moves.vent.safeR) ? (ws.safeZoneMul || 1) : 1;
+    const base = [1500, 1650, 2400][p.combo] * (P.buffT > 0 ? C.arenaProps.emberBuff.dmgMul : 1) * (p.atkMul || 1) * (ws.dmgMul || 1) * safeMul;
     const inArc = (x, z, r) => {
       const dx = x - p.pos.x, dz = z - p.pos.z, d = Math.hypot(dx, dz);
-      return d < 3.1 + r && Math.abs(kernel.angDiff(p.yaw, Math.atan2(dx, dz))) < 1.25;
+      return d < 3.1 * (ws.rangeMul || 1) + r && Math.abs(kernel.angDiff(p.yaw, Math.atan2(dx, dz))) < 1.25;
     };
     if (B.active && inArc(B.x, B.z, C.reach)) {
       const crit = Math.random() < 0.16;
-      hurtBoss(base * kernel.rr(0.88, 1.14) * (crit ? 1.65 : 1), crit,
+      hurtBoss(base * kernel.rr(0.88, 1.14) * (crit ? 1.65 : 1) * (ws.bonus?.lord || 1), crit,
         p.pos.x + Math.sin(p.yaw) * 2.6, p.pos.z + Math.cos(p.yaw) * 2.6,
         { stagger: p.combo === 2 && B.state === "windup" && Math.random() < 0.4 ? 0.8 : 0 });
       return true;
@@ -573,8 +575,8 @@ function bossApplyHit(orig) {
     for (const m of minions) {
       if (m.dead || !inArc(m.x, m.z, 0.9)) continue;
       const crit = Math.random() < 0.18;
-      const dmg = base * kernel.rr(0.88, 1.14) * (crit ? 1.65 : 1);
-      m.hp -= dmg; m.stagger = 0.7;
+      const dmg = base * kernel.rr(0.88, 1.14) * (crit ? 1.65 : 1) * (ws.bonus?.construct || 1);
+      m.hp -= dmg; m.stagger = 0.7 * (ws.staggerMul || 1);
       kernel.dmgNumber(m.x, A.y + 2.2, m.z, dmg, crit);
       kernel.burst(m.x, A.y + 1.2, m.z, 16, 0xffc46a, 4.5, 2);
       kernel.sfx(crit ? "crit" : "hit");
@@ -839,6 +841,7 @@ function startVictory() {
   const secs = Math.round(B.fightT);
   const first = record.clears === 0;
   record.clears += 1;
+  const droppedWeapon = kernel.grantWeapon?.("ironlord-hammer", "boss"); // Boss 掉落（商店亦可購買）
   record.best = record.best === null ? secs : Math.min(record.best, secs);
   if (first) record.la = true;
   try { localStorage.setItem(C.recordKey, JSON.stringify(record)); } catch (e) { /* 忽略 */ }
@@ -854,7 +857,7 @@ function startVictory() {
     ui.congrats.querySelector("#bcDetail").textContent =
       `討伐時間 ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")} · ` +
       `${col.toLocaleString("en-US")} 柯爾${first ? ` · 水晶錠 ×${C.reward.ingot}` : ""} · ` +
-      `累計討伐 ${record.clears} 次 · 最佳 ${record.best} 秒`;
+      `累計討伐 ${record.clears} 次 · 最佳 ${record.best} 秒` + (droppedWeapon ? " · 獲得武器「鑄鐵君主之錘」" : "");
     ui.congrats.classList.add("on");
     kernel.sfx("chime"); // 勝利 stinger（既有介面）
     kernel.bossPolish.celebrate(B);

@@ -18,8 +18,14 @@
 // layby [x...] (centres of the three passing bays), platforms [{x0,x1,z0,z1,y, y1?}] (walkable decks;
 // y1 makes a ramp along x), blockers [{x0,x1,z0,z1}], pillars [{x,z,radius?}].
 
+import {trailMap} from "./wilds.js"
+import {lowlandHeight,deepWater,crossingHeight} from './lowlands.js'
+import {court} from './north.js'
+import {lake,basinHeight,onJetty,basinBlock} from './basin.js'
+import {training, LAYOUT, ridgeZ, crossing} from '../scenes/hollow-layout.js'
 const DEPTH_M = 480 // environment.yaml vertical_bands: ridge_crest elevation_m_above_valley
 const MID_SLOPE_M = 190 // vertical_bands: mid_slope (north-side shelf, lamp-register station)
+import {bed,channel,fade,hitsGrove,stepHeight,canopyShade,bankOffset} from './ravine.js'
 const FLOOR_N = 42 // z of the north wall foot is -FLOOR_N
 const FLOOR_S = 290 // z of the south wall foot (open scree floor between)
 const ROAD_W = 11 // README: road is 11 m wide
@@ -99,6 +105,10 @@ export function towerSite(spec) {
 /** Furthest x anyone can stand on: just short of the tower's front face (the caravans' route ends here too). */
 export const walkEnd = (spec) => towerSite(spec).face - TOWER_STOP
 
+/** x where the east cargo ramp has climbed to ridge height. README "東端接脊上貨運坡道（貨從轉移門下來的地方）":
+ *  Myujen's transfer gate stands here, at the east end of the ridge street (scenes/hollow-layout.js ridgeLots). */
+export const rampHeadX = () => -RAMP_LEN
+
 /** Road centre line z: hugs the north wall foot with a slight wobble. */
 export function roadZ(x) {
   return -(FLOOR_N - ROAD_GAP - ROAD_W / 2) + 1.4 * Math.sin(x / 90)
@@ -128,13 +138,18 @@ export function terrainBounds(spec) {
 
 // Wall height as a fraction of depth. North has a shelf at the mid-slope band; south is one steep face
 // (the west-cliff scree slope, friction 0.34, is on this side).
-function wallProfile(z) {
+function wallProfile(x,z) {
   if (z >= -FLOOR_N && z <= FLOOR_S) return 0
   if (z < 0) {
-    const u = (-z - FLOOR_N) / NORTH_RUN
+    // The foot and the spring stay put. Beyond them, shorten and lengthen
+    // the upper climb to make headlands with deep saddles in between.
+    const bend = 64*Math.sin(x/235)+39*Math.sin(x/103+.6)+18*Math.cos(x/48)
+    const u = (-z - FLOOR_N + 94*Math.tanh(bend/85)*smoothstep(137,420,-z)) / NORTH_RUN
     return smoothstep(0, 0.4, u) * (MID_SLOPE_M / DEPTH_M) + smoothstep(0.55, 1, u) * (1 - MID_SLOPE_M / DEPTH_M)
   }
-  return Math.pow(smoothstep(0, 1, (z - FLOOR_S) / SOUTH_RUN), 0.85)
+  const bend=51*Math.cos(x/166)+31*Math.sin(x/84)+14*Math.cos(x/38)
+  const foot=smoothstep(341,553,z)
+  return Math.pow(smoothstep(0, 1, (z - FLOOR_S + bend*foot) / SOUTH_RUN), 0.85)
 }
 
 // Pillar centres: x at 1/8 inside stones 4 and 5, z from just off the road side to near the south wall foot.
@@ -169,6 +184,38 @@ function settlementMask(x, z, spec) {
   return 1 - smoothstep(0, 30, Math.max(Math.abs(x - cx) - hx, Math.abs(z - cz) - hz))
 }
 
+// The gallery, market and two hillside districts share the same paved mesh.
+// These breaks are on the 8 x 4 m terrain lattice. Keep the hall frontage,
+// gate mouth, market stalls, oil press and loading shed on level ground.
+function townRise(x,z){
+  const u=x-rampHeadX()-LAYOUT.townLen/2
+  const apron=1-smoothstep(664,750,Math.abs(u))
+  const gate=smoothstep(-620,-590,u)
+  const square=6*gate*Math.min(1,Math.max(0,(z-660)/12))
+  const wings=smoothstep(76,214,Math.abs(u))
+  const bench=(15+4*Math.sin(u/63))*smoothstep(704,763,z)
+    + (9+3*Math.cos(u/47))*smoothstep(762,798,z)
+  const crest=16*smoothstep(800,848,z)
+  const rise=apron*(square+bench*wings+crest)*(1-smoothstep(866,1010,z))
+  const practice=(1-smoothstep(31,63,Math.abs(x-training.x)))*(1-smoothstep(24,46,Math.abs(z-training.z)))
+  return rise+(34-rise)*practice
+}
+
+// Interpolate on the same diagonal as the renderer, including between terraces.
+export function ridgeRise(x,z){
+  if(z<=660) return 0
+  const a=8*Math.floor(x/8), b=4*Math.floor(z/4)
+  const u=(x-a)/8, v=(z-b)/4
+  const left=townRise(a,b+4), right=townRise(a+8,b)
+  return u+v<=1 ? (1-u-v)*townRise(a,b)+u*right+v*left
+    : (u+v-1)*townRise(a+8,b+4)+(1-u)*left+(1-v)*right
+}
+
+export function terraceInset(x) {
+  const u=x-rampHeadX()-LAYOUT.townLen/2
+  return 11*Math.sin(u/77)+5*Math.sin(u/31)+2*Math.sin(u/16)
+}
+
 /**
  * Terrain height in metres at (x, z). Pure and deterministic.
  * detail=false leaves out the fbm noise (scree lumps, crag roughness, terrace steps), leaving only the
@@ -177,7 +224,7 @@ function settlementMask(x, z, spec) {
 export function valleyHeight(x, z, spec, detail = true) {
   const seed = seedOf(spec)
   const depth = depthOf(spec)
-  const prof = wallProfile(z)
+  const prof = wallProfile(x,z)
   const road = roadMask(x, z, spec, 6)
   const flat = Math.max(road, settlementMask(x, z, spec))
 
@@ -189,6 +236,12 @@ export function valleyHeight(x, z, spec, detail = true) {
   // Walls: broken crag, rougher mid-face than at foot or crest.
   const rough = prof * (1 - prof) * 4
   h += depth * prof + (detail ? 26 * rough * (fbm(x / 55, z / 55, seed + 7) - 0.5) : 0) + (detail ? 6 * rough * (fbm(x / 13, z / 13, seed + 11) - 0.5) : 0)
+  if(detail && rough>0){
+    const flank=z<0?smoothstep(145,244,-z):smoothstep(345,438,z)
+    const seam=fbm((x+.23*z)/138,z/151,seed+21)
+    const ridge=1-Math.abs(2*seam-1)
+    h+=flank*rough*(142*(ridge-.68)+55*Math.sin(x/106+z/79))
+  }
 
   // Ridge: terraced flax fields.
   const crest = smoothstep(0.9, 1, prof)
@@ -197,18 +250,100 @@ export function valleyHeight(x, z, spec, detail = true) {
   if (detail) h += crest * (4 * (step + smoothstep(0.7, 1, t - step)) - 10)
 
   // East end: cargo ramp climbs to the ridge. West end: the valley narrows to the 140 m gate, then closes.
-  h = Math.max(h, depth * smoothstep(0, RAMP_LEN, -x))
+  const side=Math.abs(z-roadZ(x))
+  const spur=smoothstep(45,365,side)*(98*Math.sin(z/95)+58*Math.cos(x/106+z/71))
+  h = Math.max(h, depth * smoothstep(0, RAMP_LEN, -x+spur))
   const L = valleyLength(spec)
-  const closed = smoothstep(L + 90, towerSite(spec).face, x) * smoothstep(GATE_W / 2, GATE_W / 2 + 60, Math.abs(z - GATE_C))
-  return Math.max(h, depth * closed)
+  const pass=Math.abs(z-GATE_C)
+  const closed = smoothstep(L+90-smoothstep(70,300,pass)*(130+104*Math.sin(z/83)), towerSite(spec).face, x) * smoothstep(GATE_W / 2, GATE_W / 2 + 60, pass)
+  h=Math.max(h,depth*closed)
+  // Fold the valley shut behind the tower, leaving the pass itself at 140 m.
+  const back=smoothstep(L+310,L+432,x)
+  h=Math.max(h,depth*back)
+  if(z>50 && z<290 && x>0 && x<L){
+    const bank=smoothstep(50,170,z)*(1-smoothstep(198,290,z))
+    const glade=(1-flat)*smoothstep(0,180,x)*(1-smoothstep(L-275,L,x))
+    h+=bank*glade*(17+11*Math.sin(x/123+z/99)+7*Math.cos(x/71-z/97))
+  }
+  // The town sits on a wide shoulder. Blend both ends into the natural
+  // contour, keeping the gallery, apron and all existing building lots level.
+  const east=rampHeadX(), west=east+LAYOUT.townLen
+  const town=smoothstep(east-172,east-32,x)*(1-smoothstep(west+32,west+204,x))
+    *smoothstep(374,463,z)*(1-smoothstep(ridgeZ.deckEnd+20,ridgeZ.deckEnd+148,z))
+  if(town){
+    // Keep the cargo climb, then cut a consistent face for the nineteen benches.
+    const inset=terraceInset(x)*(1-smoothstep(574,ridgeZ.edge-8,z))
+    const shoulder=depth*smoothstep(308,ridgeZ.edge-8,z-inset)
+    const ramp=depth*smoothstep(0,RAMP_LEN,-x)
+    h+=(Math.max(shoulder,ramp)-h)*town
+  }
+  // A single north headland faces the town across the gorge.
+  const dx=Math.abs(x-crossing.west)
+  if(dx<122 && z<crossing.z+57){
+    const dz=crossing.z-z
+    const mass=(1-smoothstep(13,115,dx))*Math.min(1,smoothstep(-57,8,dz)/smoothstep(-57,8,0))*(1-smoothstep(86,169,dz))
+    h=Math.max(h,mass*(crossing.y-1+38*smoothstep(9,115,dz)))
+    const pad=1-smoothstep(1,1.66,Math.hypot(dx/59,(dz-26)/44))
+    h+=(crossing.y-.5-h)*pad
+  }
+  // Broken ridges beyond the playable route. Their bases fade out before
+  // reaching the cultivated shelf, the north station or the wall foot.
+  const edge=Math.max(-z-508,z-700,-x-980,x-L-420)
+  if(edge>0){
+    const rim=smoothstep(0,300,edge)*(1-town)
+    const peak=1-Math.abs(fbm(x/286,z/243,seed+101)-.5)*2
+    const mass=vnoise(x/418,z/356,seed+73)
+    h+=rim*(mass*204+peak*peak*167-156)
+  }
+  // The north road runs along the shoulder from the station to Mirror Pine Lake.
+  if(z< -320 && x<335){
+    const plateau=smoothstep(-820,-720,x)*(1-smoothstep(240,335,x))
+      *smoothstep(-720,-642,z)*(1-smoothstep(-369,-320,z))
+    const upland=smoothstep(-175,120,x)*(11+8*Math.sin(x/55+z/32)+4*Math.cos(z/23))
+    const ground=lake.base+5+2.1*Math.sin(x/42)*Math.sin(z/37)+upland
+    const outsideStation=smoothstep(24,64,Math.hypot(dx,z-crossing.z+26))
+    h+=(ground-h)*plateau*outsideStation
+    const pad=(1-smoothstep(41,79,dx))*smoothstep(-427,-390,z)*(1-smoothstep(-338,-318,z))
+    h+=(crossing.y-.5-h)*pad
+    const radius=Math.hypot(x-court.x,z-court.z)
+    h+=(court.y-.2-h)*(1-smoothstep(39,73,radius))
+  }
+  return bed(x,z,lowlandHeight(x,z,basinHeight(x,z,h)))
 }
+
+// Between the stream and the south wall, the 8 m grid spans several
+// noise samples. Resolve feet on its actual triangles instead of that noise.
+const meadowStart=zLines(terrainBounds({}).z0,FLOOR_S).find(z=>z>54)
+function meadowHeight(x,z,spec){
+  const a=8*Math.floor(x/8), b=meadowStart+8*Math.floor((z-meadowStart)/8)
+  const u=(x-a)/8, v=(z-b)/8
+  const left=valleyHeight(a,b+8,spec), right=valleyHeight(a+8,b,spec)
+  return u+v<=1 ? (1-u-v)*valleyHeight(a,b,spec)+u*right+v*left
+    : (u+v-1)*valleyHeight(a+8,b+8,spec)+(1-u)*left+(1-v)*right
+}
+
+// Both scenes share the same lowland grid. Follow its rendered triangles
+// below the ridge, then apply the ford, timber decks and scene platforms.
+const lowlandGrid = new WeakMap()
 
 /** Height a player stands at: terrain, or a platform from spec.platforms when (x, z) is on one. */
 export function surfaceY(x, z, spec) {
-  let y = valleyHeight(x, z, spec)
+  if(onJetty(x,z))return lake.base+6
+  const radius=Math.hypot(x-court.x,z-court.z)
+  if(radius<=32)return court.y+(radius<8?.22:radius<18?.16:radius<25?.1:0)
+  let y = stepHeight(x,z,valleyHeight(x, z, spec))
+  if(z>meadowStart && z<FLOOR_S){
+    const mix=smoothstep(meadowStart,meadowStart+12,z)*(1-smoothstep(FLOOR_S-8,FLOOR_S,z))
+    y+=mix*(meadowHeight(x,z,spec)-y)
+  }
+  const grid=lowlandGrid.get(spec)
+  if(grid && x>=-650 && x<=20 && z>=-40 && z<=320)
+    y=stepHeight(x,z,grid(x,z))
+  if(x<0)y=Math.max(y,crossingHeight(x,z))
   for (const p of spec.platforms ?? []) {
+    if(p.viaduct && p.disabled)continue
     if (x < p.x0 || x > p.x1 || z < p.z0 || z > p.z1) continue
-    const py = p.y1 === undefined ? p.y : p.y + (p.y1 - p.y) * ((x - p.x0) / (p.x1 - p.x0))
+    const py = p.heightAt ? p.heightAt(x,z) : p.y1 === undefined ? p.y : p.y + (p.y1 - p.y) * ((x - p.x0) / (p.x1 - p.x0))
     if (py > y) y = py
   }
   return y
@@ -224,11 +359,14 @@ export function stoneSites(spec) {
 
 /** True when the 2D point cannot be walked: outside the map, on a stone, pillar or blocker, or on a cliff face. */
 export function blocked(x, z, spec) {
+  if(spec.platforms?.some(p=>p.viaduct && !p.disabled && x>=p.x0 && x<=p.x1 && z>=p.z0 && z<=p.z1))
+    return spec.blockers?.some(r=>x>=r.x0 && x<=r.x1 && z>=r.z0 && z<=r.z1) ?? false
+  if (deepWater(x,z) || basinBlock(x,z) || hitsGrove(x,z)) return true
   const b = terrainBounds(spec)
   if (x < b.x0 || x > b.x1 || z < b.z0 || z > b.z1) return true
   for (const s of stoneSites(spec)) if (Math.abs(x - s.x) < 0.7 && Math.abs(z - s.z) < 0.7) return true
   for (const p of pillarSites(spec)) if (Math.hypot(x - p.x, z - p.z) < p.radius) return true
-  for (const r of spec.blockers ?? []) if (x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1) return true
+  for (const r of spec.blockers ?? []) if (!r.disabled && x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1) return true
   const e = 2
   const gx = (valleyHeight(x + e, z, spec, false) - valleyHeight(x - e, z, spec, false)) / (2 * e)
   const gz = (valleyHeight(x, z + e, spec, false) - valleyHeight(x, z - e, spec, false)) / (2 * e)
@@ -260,33 +398,71 @@ function zLines(z0, z1) {
  * instance colours, which a vertex-coloured material cannot share); the clone keeps the shared uniforms.
  */
 export function buildTerrain(THREE, spec, material, opts = {}) {
+  const seed=seedOf(spec)
   const b = terrainBounds(spec)
   const depth = depthOf(spec)
   const xs = []
   for (let x = b.x0; x < b.x1 + 8; x += 8) xs.push(x)
-  const zs = zLines(b.z0, b.z1)
+  const zs = zLines(b.z0, b.z1).filter(z=>z< -14 || z>54)
+  for(let z=lake.z-128;z<=lake.z+168;z+=8) if(!zs.includes(z))zs.push(z)
+  zs.push(crossing.z,crossing.z-7,crossing.z+6,ridgeZ.edge-8,ridgeZ.deckEnd+12)
+  if(opts.ridgeLift){
+    for(let i=zs.length-1;i>=0;i--) if(zs[i]>=ridgeZ.edge && zs[i]<=ridgeZ.deckEnd) zs.splice(i,1)
+    for(let z=ridgeZ.edge;z<=ridgeZ.deckEnd;z+=4) zs.push(z)
+  }
+  zs.sort((a,b)=>a-b)
+  // Follow each bend with explicit rows at the bed, waterline and bank.
+  const banks=[-20,-15,-10,-7,-5.5,-4,-2,0,2,4,5.5,7,10,15,20]
+  const first=zs.findIndex(z=>z>54)
+  zs.splice(first,0,...banks.map(d=>20+d*1.5))
   const nx = xs.length
   const nz = zs.length
   const pos = new Float32Array(nx * nz * 3)
   const col = new Float32Array(nx * nz * 3)
-  const c = new THREE.Color()
-  const slate = new THREE.Color(0.2, 0.22, 0.27)
+  const c = new THREE.Color(), cliffTone=new THREE.Color()
+  const slate = new THREE.Color(0.24, 0.24, 0.29)
   const earth = new THREE.Color(0.22, 0.23, 0.18)
   const scree = new THREE.Color(0.24, 0.24, 0.26)
   const packed = new THREE.Color(0.17, 0.15, 0.15)
+  const grass = new THREE.Color('#829450'), gravel = new THREE.Color('#415f5b')
+  const pine = new THREE.Color('#365b47'), meadow = new THREE.Color('#a19f60')
+  const granite = new THREE.Color('#858491'), snow = new THREE.Color('#e3ebf2')
+  function cover(x,z,y){
+    const wood=fbm(x/135,z/103,seed+48)
+    const rock=fbm(x/83,z/62,seed+93)
+    const light=smoothstep(.24,.71,wood)
+    c.copy(pine).lerp(grass,light).lerp(meadow,smoothstep(.53,.79,wood))
+    c.lerp(granite,smoothstep(.55,.74,rock)*.76)
+    c.lerp(snow,smoothstep(579,684,y+(rock-.5)*104))
+    c.multiplyScalar(.82+rock*.36)
+  }
   for (let j = 0; j < nz; j++) {
     for (let i = 0; i < nx; i++) {
       const x = xs[i]
-      const z = zs[j]
+      const offset=banks[j-first]
+      const z=offset===undefined?zs[j]:zs[j]+fade(x)*(channel(x)+bankOffset(x,offset)-zs[j])
       const y = valleyHeight(x, z, spec)
       const k = (j * nx + i) * 3
       pos[k] = x
-      pos[k + 1] = y
+      // In the town scene, carry the turf up to the walkable platform.
+      // Taper outside the last lot so the plateau has no rectangular seam.
+      const dx=Math.abs(x-rampHeadX()-LAYOUT.townLen/2)-LAYOUT.townLen/2
+      const apron=opts.ridgeLift && z>=ridgeZ.edge-8
+        ? (1-smoothstep(18,64,dx))*(1-smoothstep(ridgeZ.deckEnd+12,ridgeZ.deckEnd+32,z)) : 0
+      pos[k + 1] = y + (opts.ridgeLift ? opts.ridgeLift*apron+townRise(x,z) : 0)
       pos[k + 2] = z
       const road = roadMask(x, z, spec, 3)
       const floor = 1 - smoothstep(0, 1, Math.abs(y) / 30)
       // cold slate on the walls, flax-tinged dark earth on the ridge, pale scree on the open floor, packed earth on the road
       c.copy(slate).lerp(earth, smoothstep(depth * 0.88, depth, y)).lerp(scree, floor * 0.7).lerp(packed, road)
+      const layer=cliffTone.copy(c)
+      cover(x,z,y)
+      const slope=Math.abs(valleyHeight(x,z+4,spec,false)-valleyHeight(x,z-4,spec,false))/8
+      const cliff=smoothstep(.3,1.45,slope+.72*(fbm(x/74,z/64,seed+382)-.5))
+      const shoulder=smoothstep(8,46,Math.abs(z-roadZ(x)))
+      c.lerp(layer,Math.max(cliff*.78,1-shoulder,road))
+      const wet=fade(x)*(1-smoothstep(4,18,Math.abs(z-channel(x))))
+      if(wet) c.lerp(grass,.42*wet).lerp(gravel,wet*(1-smoothstep(3,5,Math.abs(z-channel(x)))))
       col.set([c.r, c.g, c.b], k)
     }
   }
@@ -321,9 +497,22 @@ export function buildTerrain(THREE, spec, material, opts = {}) {
     const base = material.onBeforeCompile
     mat.onBeforeCompile = function (shader, r) {
       base.call(this, shader, r)
+      shader.uniforms.uRunoff=opts.runoffTime ?? {value:0}
+      shader.fragmentShader='uniform float uRunoff;\n'+shader.fragmentShader
       shader.fragmentShader = shader.fragmentShader.replace(
         'diffuseColor.rgb *= vec3(0.86, 0.93, 1.05) * (0.9 + 0.1 * uNoon);',
         `diffuseColor.rgb *= vec3(0.86, 0.93, 1.05) * (0.9 + 0.1 * uNoon);
+        if(vWorld.z< -42. && vWorld.z> -190.){
+          vec2 faceUV=vec2(vWorld.x*.023,(vWorld.y-vWorld.z)*.033);
+          vec3 strata=texture2D(uNoise,faceUV).rgb;
+          float slope=smoothstep(42.,52.,-vWorld.z)*(1.-smoothstep(134.,190.,-vWorld.z));
+          float wash=exp(-abs(vWorld.x-400.)*.075);
+          float moss=smoothstep(.44,.63,strata.g+.46*mid.r+.31*grain+.15*wash);
+          float layer=fract((vWorld.y-vWorld.z*.37)*.38+.07*vWorld.x+strata.r*1.8+grain*.25);
+          vec3 rock=diffuseColor.rgb*(.59+strata.b*.85)*(.72+.28*smoothstep(.02,.16,layer));
+          vec3 turf=vec3(.118,.184,.049)*(.69+1.7*grain+.83*strata.r);
+          diffuseColor.rgb=mix(diffuseColor.rgb,mix(rock,turf,moss*.89),slope);
+        }
         if (abs(vWorld.y) < 3.0) {
           float rd = vWorld.z - (${roadZ(0).toFixed(3)} + 1.4 * sin(vWorld.x / 90.0));
           float lx[3] = float[3](${lx});
@@ -354,14 +543,147 @@ export function buildTerrain(THREE, spec, material, opts = {}) {
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.46, 0.45, 0.44) * (0.75 + 0.4 * flag) * (1.0 - 0.6 * joint), inBay * 0.9);
           }
         }
+        // The upper rill sinks into the scree above the road. A second seep
+        // emerges behind the ford. Paint on the actual slope to avoid a lip.
+        if(vWorld.x>393. && vWorld.x<423.){
+          float z=vWorld.z;
+          bool upper=z<0.;
+          float t=upper?(z+69.)/24.:(z-13.)/11.;
+          if(t>0. && t<1.){
+            float line=upper?400.+sin(8.*t)*t*3.:416.+sin(6.*t)*1.15;
+            float w=upper?2.3-1.8*t:.35+1.35*t;
+            float d=abs(vWorld.x-line+grain*.5)/w;
+            float wet=smoothstep(0.,.12,t)*(1.-smoothstep(upper?.79:.97,1.,t));
+            float current=texture2D(uNoise,vec2(vWorld.x*.93,z*.25-uRunoff*.46)).b;
+            vec3 flow=mix(vec3(.038,.19,.21),vec3(.67,.86,.82),smoothstep(.40,.74,current+.07*grain));
+            diffuseColor.rgb*=1.-.46*wet*(1.-smoothstep(1.,1.9,d));
+            diffuseColor.rgb=mix(diffuseColor.rgb,flow,wet*(1.-smoothstep(.45,1.12,d)));
+          }
+        }
 `,
       )
     }
     mat.customProgramCacheKey = () => 'valley049-terrain-roadmarks'
   }
   mat.userData = material.userData
+  const shade=canopyShade(THREE)
+  mat.addEventListener('dispose',()=>shade.dispose())
+  const trails=trailMap(THREE)
+  mat.addEventListener('dispose',()=>trails.dispose())
+  const decorate=mat.onBeforeCompile, key=mat.customProgramCacheKey()
+  mat.customProgramCacheKey=()=>key+'-highlands'
+  mat.onBeforeCompile=function(shader,renderer){
+    decorate.call(this,shader,renderer)
+    shader.uniforms.uCanopyShade={value:shade}
+    shader.uniforms.uTrails={value:trails}
+    shader.fragmentShader='uniform sampler2D uCanopyShade; uniform sampler2D uTrails;\n'+shader.fragmentShader
+    shader.fragmentShader=shader.fragmentShader.replace('#include <alphatest_fragment>',`
+      #include <alphatest_fragment>
+      if(vWorld.z>-40. && vWorld.z<319. && vWorld.x>-640. && vWorld.x<2799.){
+        float wear=texture2D(uTrails,(vWorld.xz+vec2(640.5,40.5))/vec2(3440.,360.)).r;
+        float grainPath=texture2D(uNoise,vWorld.xz*.127).r-.5;
+        float fadePath=smoothstep(.12,.62,wear+grainPath*.22);
+        vec3 dust=mix(vec3(.20,.129,.062),vec3(.43,.325,.19),wear);
+        diffuseColor.rgb=mix(diffuseColor.rgb,dust*(.91+grainPath*.56+mid.r*.48),fadePath*.9);
+      }
+        float occlusion = texture2D(uCanopyShade,vec2(vWorld.x/3000.,(vWorld.z+32.)/320.)).r;
+        diffuseColor.rgb *= mix(vec3(.88,.99,.82),vec3(1.),occlusion)*(.18+.82*occlusion);
+      // Broken slate and scree in the upper gorge, visible from the ridge.
+      float upper=smoothstep(45.,146.,vWorld.y);
+      if(upper>0.){
+        vec3 slopeN=normalize(cross(dFdx(vWorld),dFdy(vWorld)));
+        float slopeRock=1.-smoothstep(.38,.86,abs(slopeN.y));
+        vec2 contour=vec2(vWorld.x+.26*vWorld.z,vWorld.y+.21*vWorld.z);
+        vec3 fractures=texture2D(uNoise,contour*.014).rgb-.5;
+        float rift=fract(vWorld.y*.083+.016*vWorld.x+.64*fractures.r+.18*mid.g);
+        float gravel=smoothstep(.025,.14,rift);
+        float ledge=smoothstep(.42,.59,fractures.g+.34*fractures.r+.39);
+        vec3 rock=mix(vec3(.094,.106,.142),vec3(.37,.36,.39),ledge);
+        rock*=.64+.38*gravel+.38*fractures.b+.28*mid.g;
+        diffuseColor.rgb=mix(diffuseColor.rgb,rock,upper*slopeRock*.79);
+        diffuseColor.rgb*=1.+upper*(.64*fractures.g+.57*fractures.b);
+      }
+    `)
+  }
   mat.vertexColors = true
   const mesh = new THREE.Mesh(geo, mat)
+  // Continue each boundary vertex out into coarser mountain belts. These
+  // skirts are scenery only and do not enlarge the walker or minimap limits.
+  // Progressively coarser rectangular rings. Join neighbouring rings by
+  // advancing the shorter projected edge first, including all four corners.
+  const outer=[], tint=[], faces=[]
+  const x0=xs[0], x1=xs[nx-1], z0=zs[0], z1=zs[nz-1]
+  const ringPoint=(x,z,k)=>{
+    const id=outer.length/3
+    if(k!==undefined){
+      outer.push(x,pos[k+1],z)
+      tint.push(col[k],col[k+1],col[k+2])
+    }else{
+      const y=valleyHeight(x,z,spec)
+      cover(x,z,y)
+      outer.push(x,y+(opts.ridgeLift ? townRise(x,z) : 0),z)
+      tint.push(c.r,c.g,c.b)
+    }
+    return id
+  }
+  let prev=[
+    xs.map((x,i)=>ringPoint(x,z0,i*3)),
+    zs.map((z,j)=>ringPoint(x1,z,((j+1)*nx-1)*3)),
+    xs.map((x,i)=>ringPoint(x,z1,((nz-1)*nx+i)*3)).reverse(),
+    zs.map((z,j)=>ringPoint(x0,z,j*nx*3)).reverse()
+  ]
+  for(let d=0;d<4500;){
+    const spacing=Math.min(186,21+d*.082)
+    d+=spacing
+    const corners=[[x0-d,z0-d],[x1+d,z0-d],[x1+d,z1+d],[x0-d,z1+d]]
+    prev=prev.map((a,side)=>{
+      const [x,z]=corners[side], [u,v]=corners[(side+1)%4]
+      const n=Math.ceil(Math.hypot(u-x,v-z)/spacing), b=[]
+      for(let k=0;k<=n;k++) b.push(ringPoint(x+(u-x)*k/n,z+(v-z)*k/n))
+      let i=0,j=0
+      const axis=side%2?2:0, dir=side<2?1:-1
+      while(i<a.length-1||j<n){
+        if(j===n || (i<a.length-1 && dir*(outer[a[i+1]*3+axis]-outer[b[j+1]*3+axis])<0)){
+          faces.push(a[i],a[i+1],b[j]);i++
+        }else{
+          faces.push(a[i],b[j+1],b[j]);j++
+        }
+      }
+      return b
+    })
+  }
+  const surround=new THREE.BufferGeometry()
+  surround.setAttribute('position',new THREE.Float32BufferAttribute(outer,3))
+  surround.setAttribute('color',new THREE.Float32BufferAttribute(tint,3))
+  surround.setIndex(faces)
+  surround.computeVertexNormals()
+  const horizon=new THREE.Mesh(surround,mat)
+  horizon.name="Ridge horizon"
+  mesh.add(horizon)
+  // Ground small details exactly on the north apron. The collision function
+  // samples continuous noise, while the visible slope interpolates triangles.
+  mesh.userData.apronY=(x,z)=>{
+    const i=Math.max(0,Math.min(nx-2,Math.floor((x-xs[0])/8)))
+    // The bank rows bend with the river. Find the actual mesh cell, including
+    // the -14..54 m strip previously skipped by the north-apron lookup.
+    const a=clamp01((x-xs[i])/8), stride=nx*3
+    let j=0, hi=nz-1
+    while(hi-j>1){
+      const m=(hi+j)>>1, p=m*stride+i*3+2
+      if(pos[p]*(1-a)+pos[p+3]*a<=z) j=m
+      else hi=m
+    }
+    const k=j*stride+i*3+1
+    // Split along the same diagonal as the index buffer (cc to bb).
+    const diagonal=(1-a)*pos[k+stride+1]+a*pos[k+4]
+    if(z<=diagonal){
+      const d=Math.max(0,Math.min(1-a,(z-pos[k+1]*(1-a)-pos[k+4]*a)/(pos[k+stride+1]-pos[k+1])))
+      return pos[k]*(1-a-d)+pos[k+3]*a+pos[k+stride]*d
+    }
+    const d=Math.min(a,(z-diagonal)/(pos[k+stride+4]-pos[k+4]))
+    return pos[k+3]*(a-d)+pos[k+stride]*(1-a)+pos[k+stride+3]*d
+  }
+  lowlandGrid.set(spec,mesh.userData.apronY)
   mesh.receiveShadow = true
   mesh.matrixAutoUpdate = false
   return mesh

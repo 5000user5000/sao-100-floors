@@ -5,16 +5,28 @@
  * Warmstone Tavern, and Medieval Stonework Corbel-Arch Overlook.
  */
 
+import { WEST_GATE } from './danac-outside.js';
 import * as THREE from 'three';
 import {
-  buildMedievalTownHouse,
   buildStreetLamp,
   buildSouthGatehouse,
   buildStonePlanterAndBench,
   buildPlazaBuntingGarlands
 } from '../floor-001/town-assets.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { MILLS } from './danac-city.js';
+import { bakeStatic } from './danac-batch.js';
+import { buildCity, createKit } from './danac-houses.js';
 
-export function buildDanacTown(scene, mats, pbr) {
+/** White in the middle, black at the rim: the valley mist has no border. */
+function softEdge() {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d'), fade = g.createRadialGradient(64, 64, 14, 64, 64, 63);
+  fade.addColorStop(0, '#fff'); fade.addColorStop(1, '#000'); g.fillStyle = fade; g.fillRect(0, 0, 128, 128);
+  return new THREE.CanvasTexture(c);
+}
+
+export function buildDanacTown(scene, mats, pbr, plan) {
   const { matCobble, matDeckStone, matStone, matPlaster, matRoof, matColdsteel, matWood, matSail, matGold } = pbr;
   const windmillRotors = [];
   const forgeLights = [];
@@ -26,26 +38,6 @@ export function buildDanacTown(scene, mats, pbr) {
   plazaDisc.position.set(0, 0.0, 0);
   plazaDisc.receiveShadow = true;
   townGroup.add(plazaDisc);
-
-  const millRoad = new THREE.Mesh(new THREE.BoxGeometry(126, 0.22, 15), matCobble);
-  millRoad.position.set(0, 0.01, -28);
-  millRoad.receiveShadow = true;
-  townGroup.add(millRoad);
-
-  const northRoad = new THREE.Mesh(new THREE.BoxGeometry(10, 0.22, 82), matCobble);
-  northRoad.position.set(0, 0.01, -41);
-  northRoad.receiveShadow = true;
-  townGroup.add(northRoad);
-
-  const southPath = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.16, 44), matCobble);
-  southPath.position.set(0, 0.04, 22);
-  southPath.receiveShadow = true;
-  townGroup.add(southPath);
-
-  const westRoad = new THREE.Mesh(new THREE.BoxGeometry(64, 0.18, 7.6), matCobble);
-  westRoad.position.set(-44, 0.03, 4);
-  westRoad.receiveShadow = true;
-  townGroup.add(westRoad);
 
   // 2. Teleport Gate Arch + Central Plaza Wind-Vane Fountain & Buntings
   {
@@ -76,14 +68,18 @@ export function buildDanacTown(scene, mats, pbr) {
       new THREE.MeshStandardMaterial({ color: 0x3b8fb8, roughness: 0.12, metalness: 0.22, transparent: true, opacity: 0.9 })
     );
     water.position.set(0, 0.88, 6);
+    water.userData.moves = true;
     const upperBowl = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 0.75, 0.45, 16), matStone);
     upperBowl.position.set(0, 2.35, 6);
     upperBowl.castShadow = true;
     const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.52, 4.6, 12), matColdsteel);
     spire.position.set(0, 2.6, 6);
-    const vane = new THREE.Mesh(new THREE.ConeGeometry(0.42, 1.5, 6), matGold);
-    vane.rotation.z = -Math.PI / 2;
-    vane.position.set(0.4, 5.05, 6);
+    // The arrow points to where the wind comes from: west-south-west, as the grass and the HUD have it
+    const vane = new THREE.Group(), head = new THREE.Mesh(new THREE.ConeGeometry(0.34, 1.0, 8), matGold), rod = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 2.2, 8), matGold), tail = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.8, 0.06), matGold);
+    head.rotation.z = rod.rotation.z = Math.PI / 2; head.position.x = -1.4; tail.position.x = 1.05;
+    vane.add(head, rod, tail);
+    vane.rotation.y = Math.PI / 8; // from west towards south
+    vane.position.set(0, 5.05, 6);
     townGroup.add(basin, basinRim, water, upperBowl, spire, vane);
     colliders.push({ x: 0, z: 6, r: 4.05 });
     colliders.push({ x: -4.6, z: -7, r: 1.05 }, { x: 4.6, z: -7, r: 1.05 }); // Teleport Gate pillars
@@ -108,6 +104,7 @@ export function buildDanacTown(scene, mats, pbr) {
     const fMat = new THREE.PointsMaterial({
       color: 0xdff6ff, size: 0.22, transparent: true, opacity: 0.85, depthWrite: false
     });
+    fMat.userData.daylit = true;
     const fountainSpray = new THREE.Points(fGeo, fMat);
     townGroup.add(fountainSpray);
     townGroup.userData.fountain = { fPos, fMeta, fGeo, water };
@@ -127,36 +124,6 @@ export function buildDanacTown(scene, mats, pbr) {
     townGroup.add(southGate);
   } catch { /* optional */ }
 
-  // 4. Dense Medieval Half-Timbered Town Houses (14 varied cottages, inns & shops)
-  const houseSpecs = [
-    // East Plaza & Inn Quarter
-    { x: 24,  z: 14,  rot: -Math.PI * 0.62, w: 10.5, h: 9.8,  d: 8.8, useSlate: false, hasAwning: true },
-    { x: 32,  z: 2,   rot: -Math.PI * 0.5,  w: 9.2,  h: 8.6,  d: 8.0, useSlate: true,  hasAwning: true },
-    { x: 28,  z: -12, rot: -Math.PI * 0.42, w: 10.0, h: 9.4,  d: 8.5, useSlate: false, hasAwning: true },
-    { x: 42,  z: 10,  rot: -Math.PI * 0.55, w: 8.8,  h: 8.2,  d: 7.8, useSlate: true,  hasAwning: false },
-    { x: 18,  z: 26,  rot: -Math.PI * 0.78, w: 9.6,  h: 9.0,  d: 8.2, useSlate: false, hasAwning: true },
-    { x: 35,  z: 24,  rot: -Math.PI * 0.68, w: 8.5,  h: 7.8,  d: 7.4, useSlate: false, hasAwning: false },
-    // West Plaza & Warmstone Quarter
-    { x: -25, z: -10, rot: Math.PI * 0.45,  w: 9.8,  h: 9.2,  d: 8.4, useSlate: true,  hasAwning: true },
-    { x: -34, z: 16,  rot: Math.PI * 0.52,  w: 9.0,  h: 8.4,  d: 7.8, useSlate: false, hasAwning: true },
-    { x: -18, z: 26,  rot: Math.PI * 0.80,  w: 11.2, h: 10.2, d: 9.2, useSlate: false, hasAwning: true }, // Warmstone Tavern Annex
-    { x: -42, z: -6,  rot: Math.PI * 0.48,  w: 8.6,  h: 8.0,  d: 7.6, useSlate: true,  hasAwning: false },
-    // Mill Row Flanking Cottages (North-East & North-West)
-    { x: 48,  z: -26, rot: Math.PI,         w: 9.4,  h: 8.8,  d: 8.0, useSlate: true,  hasAwning: true },
-    { x: -50, z: -20, rot: Math.PI * 0.15,  w: 9.2,  h: 8.4,  d: 7.8, useSlate: false, hasAwning: true },
-    { x: 18,  z: -54, rot: 0,               w: 8.8,  h: 8.2,  d: 7.6, useSlate: true,  hasAwning: false },
-    { x: -18, z: -56, rot: 0,               w: 9.0,  h: 8.6,  d: 7.8, useSlate: false, hasAwning: false }
-  ];
-  for (const hs of houseSpecs) {
-    const house = buildMedievalTownHouse(mats, {
-      w: hs.w, h: hs.h, d: hs.d, useSlate: hs.useSlate, hasAwning: hs.hasAwning
-    });
-    house.position.set(hs.x, 0, hs.z);
-    house.rotation.y = hs.rot;
-    townGroup.add(house);
-    colliders.push({ x: hs.x, z: hs.z, r: Math.max(hs.w, hs.d) * 0.46 });
-  }
-
   // 5. Plaza Street Props: Stone Planter Benches, Street Lamps, Market Stalls & Barrels
   const benchSpots = [
     [-12, 8, Math.PI * 0.35], [12, 8, -Math.PI * 0.35],
@@ -174,9 +141,10 @@ export function buildDanacTown(scene, mats, pbr) {
     [-9, 2], [9, 2], [-16, -20], [16, -20], [-28, -22], [28, -22],
     [-6, 26], [6, 26], [-20, 14], [19, 14], [-6, -54], [6, -54], [-6, -74], [6, -74]
   ];
-  for (const [lx, lz] of lampSpots) {
+  for (const [lx, lz, rot = 0] of [...lampSpots, ...plan.lamps.map((l) => [l.x, l.z, l.rot])]) {
     const lamp = buildStreetLamp(mats);
     lamp.position.set(lx, 0, lz);
+    lamp.rotation.y = rot;
     townGroup.add(lamp);
   }
 
@@ -272,26 +240,10 @@ export function buildDanacTown(scene, mats, pbr) {
       g.add(band);
     }
 
-    const rotor = new THREE.Group();
-    rotor.position.set(0, towerH - 1.5, 3.2);
-    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.68, 1.4, 12), matColdsteel);
-    hub.rotation.x = Math.PI / 2;
-    rotor.add(hub);
-
-    const bladeLen = isNo3 ? 10.6 : 9.2;
-    for (let i = 0; i < 4; i++) {
-      const arm = new THREE.Group();
-      arm.rotation.z = (i * Math.PI) / 2;
-      const spar = new THREE.Mesh(new THREE.BoxGeometry(0.28, bladeLen, 0.24), matWood);
-      spar.position.y = bladeLen / 2;
-      spar.castShadow = true;
-      const sail = new THREE.Mesh(new THREE.PlaneGeometry(1.95, bladeLen - 1.3), matSail);
-      sail.position.set(1.08, bladeLen / 2 + 0.5, 0.05);
-      sail.castShadow = true;
-      arm.add(spar, sail);
-      rotor.add(arm);
-    }
-    g.add(rotor);
+    // Only a place that turns: the sails themselves are the instanced meshes below
+    const rotor = new THREE.Object3D();
+    rotor.position.set(x, towerH - 1.5, z + 3.2);
+    rotor.scale.setScalar(isNo3 ? 1.15 : 1);
     windmillRotors.push({ rotor, speedMul: isNo3 ? 1.15 : 0.85 + Math.random() * 0.3 });
 
     // Andy's Workshop Annex beside Windmill #3
@@ -312,16 +264,34 @@ export function buildDanacTown(scene, mats, pbr) {
     colliders.push({ x, z, r: 4.4 });
   }
 
-  [
-    [-56, -38, false],
-    [-26, -38, true],   // Windmill #3 (Andy's Workshop)
-    [4,   -38, false],
-    [34,  -38, false],
-    [60,  -38, false],
-    [-40, -64, false],
-    [24,  -64, false],
-    [-10, -72, false]
-  ].forEach(([wx, wz, is3]) => buildColdsteelWindmill(wx, wz, is3));
+  MILLS.forEach(([wx, wz, is3]) => buildColdsteelWindmill(wx, wz, is3));
+
+  // All sails in three draw calls: one instanced mesh per material, moved with the rotors
+  const sails = [];
+  {
+    const bladeLen = 9.2, parts = [new THREE.CylinderGeometry(0.68, 0.68, 1.4, 12).rotateX(Math.PI / 2)], spars = [], cloths = [];
+    for (let i = 0; i < 4; i++) {
+      const turn = (g) => g.rotateZ((i * Math.PI) / 2);
+      spars.push(turn(new THREE.BoxGeometry(0.28, bladeLen, 0.24).translate(0, bladeLen / 2, 0)));
+      for (let k = 1; k < 8; k++) spars.push(turn(new THREE.BoxGeometry(2, 0.08, 0.08).translate(1, 1 + k * 1.05, 0.02)));
+      cloths.push(turn(new THREE.PlaneGeometry(1.95, bladeLen - 1.3).translate(1.08, bladeLen / 2 + 0.5, 0.05)));
+    }
+    for (const [list, material] of [[parts, matColdsteel], [spars, matWood], [cloths, matSail]]) {
+      const mesh = new THREE.InstancedMesh(mergeGeometries(list), material, windmillRotors.length);
+      mesh.castShadow = list !== parts;
+      mesh.frustumCulled = false;
+      townGroup.add(mesh);
+      sails.push(mesh);
+    }
+  }
+  const updateSails = () => {
+    windmillRotors.forEach(({ rotor }, i) => {
+      rotor.updateMatrix();
+      for (const mesh of sails) mesh.setMatrixAt(i, rotor.matrix);
+    });
+    for (const mesh of sails) mesh.instanceMatrix.needsUpdate = true;
+  };
+  updateSails();
 
   // 8. Northern Medieval Stonework & Corbel-Arch Overlook (y = 3.2, z = -96..-118)
   {
@@ -413,22 +383,51 @@ export function buildDanacTown(scene, mats, pbr) {
     }
 
     const cloudSea = new THREE.Mesh(
-      new THREE.PlaneGeometry(460, 200),
-      new THREE.MeshBasicMaterial({ color: 0xcbdbe8, transparent: true, opacity: 0.48, depthWrite: false })
+      new THREE.PlaneGeometry(760, 330),
+      new THREE.MeshBasicMaterial({ color: 0xcbdbe8, transparent: true, opacity: 0.55, depthWrite: false, alphaMap: softEdge() })
     );
     cloudSea.rotation.x = -Math.PI / 2;
-    cloudSea.position.set(0, -18, -175);
+    cloudSea.material.userData.daylit = true; // unlit: danac-world.js dims it at night
+    cloudSea.position.set(0, -20, -275);
     og.add(cloudSea);
 
     townGroup.add(og);
   }
 
+  // Solid things for the player and the camera: houses and walls as boxes, the rest as circles
+  const boxes = [...plan.houses, ...plan.fixed].map((h) => ({ x: h.x, z: h.z, rot: h.rot, w: h.w, d: h.d, top: 10 }));
+  boxes.push(...plan.props);
+  for (const [x, z, rot] of [[15, 2, -0.45], [14, -8, -0.58], [-15, 1, 0.45]]) boxes.push({ x, z, rot: rot * Math.PI, w: 3.6, d: 1.5, top: 1.1 }); // stalls of the plaza
+  for (const wall of plan.walls) boxes.push({ ...wall, top: 10 });
+  for (const sx of [-1, 1]) boxes.push({ x: sx * 22.5, z: 32, rot: 0, w: 35.6, d: 5.4, top: 10 }); // gatehouse and its walls
+
+  // The north-east gate, from which one sets out for the spire (road.html)
+  {
+    const x = 134, z = -83, part = (w, h, d, dx, y, dz, m) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x + dx, y, z + dz); o.castShadow = o.receiveShadow = true; townGroup.add(o); };
+    for (const s of [-1, 1]) { part(5.6, 12.8, 2.4, -0.4, 6.4, s * 5.6, matStone); part(6.2, 0.5, 3, -0.4, 13, s * 5.6, matColdsteel); }
+    part(3.6, 3.4, 8.8, 0, 8.4, 0, matStone); part(0.4, 6.7, 8.8, -0.9, 3.35, 0, matWood); for (const y of [1.2, 3.4, 5.6]) part(0.14, 0.3, 8.8, -1.15, y, 0, matColdsteel);
+    boxes.push({ x, z, rot: 0, w: 5.6, d: 14, top: 10 });
+  }
+  // The west gate stands open: outside begin the meadow of the Quiet Elm, the outpost and the canyon
+  {
+    const { x, z } = WEST_GATE, part = (w, h, d, dx, y, dz, m) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x + dx, y, z + dz); o.castShadow = o.receiveShadow = true; townGroup.add(o); };
+    for (const s of [-1, 1]) { part(5.6, 12.8, 2.4, 0, 6.4, s * 5.6, matStone); part(6.2, 0.5, 3, 0, 13, s * 5.6, matColdsteel); part(4.2, 5.8, 0.3, -3.6, 2.95, s * 4.5, matWood); for (const y of [1.2, 4.6]) part(4.2, 0.26, 0.4, -3.6, y, s * 4.5, matColdsteel); boxes.push({ x, z: z + s * 5.6, rot: 0, w: 5.6, d: 2.4, top: 10 }, { x: x - 3.6, z: z + s * 4.5, rot: 0, w: 4.2, d: 0.4, top: 6 }); }
+    part(3.6, 3.4, 8.8, 0, 8.4, 0, matStone);
+  }
+
   scene.add(townGroup);
+  bakeStatic(townGroup);
+  const kit = createKit(pbr);
+  townGroup.add(buildCity(plan, kit));
   const fData = townGroup.userData.fountain;
   return {
     windmillRotors,
     forgeLights,
     colliders,
+    boxes,
+    updateSails,
+    /** day: 1 = noon, 0 = night */
+    setDaylight(day) { kit.glass.material.emissiveIntensity = 0.03 + 2.2 * (1 - day) ** 2; },
     updateFountain(t) {
       if (!fData) return;
       const { fPos, fMeta, fGeo, water } = fData;

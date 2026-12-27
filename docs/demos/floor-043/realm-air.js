@@ -1,7 +1,12 @@
+import { writeRing } from './interaction.js';
+import { breeze, flow } from './field-wind.js';
+import { apart } from './apart.js';
+import { beacon } from './beacon.js';
 import { T, group, Batch, random, leaf, ball, matte, sin, cos } from './kit.js';
 import { clock, showers } from './field-events.js';
-import { profiles, planting } from './realm-plan.js';
+import { profiles, planting, stand } from './realm-plan.js';
 import { realmFloor } from './wild.js';
+import { basins } from './relief.js';
 import { tower } from './layout.js';
 import { noise } from './sky.js';
 import { limb, fern } from './understory.js';
@@ -30,6 +35,7 @@ function particles(root, impact) {
   geo.instanceCount = 0;
   const uniforms = {
     t: clock,
+    breeze, flow,
     kind: { value: 0 },
     force: { value: 1 },
     eye: { value: new T.Vector3() },
@@ -37,13 +43,14 @@ function particles(root, impact) {
   };
   const mat = new T.ShaderMaterial({
     side: T.DoubleSide,
+    forceSinglePass: true,
     depthWrite: false,
     transparent: true,
     uniforms,
     vertexShader: `
  attribute vec4 seed,site;
  uniform vec3 eye,tone;
- uniform float t,kind,force;
+ uniform float t,kind,force,breeze,flow;
  varying vec4 tint;
  void main(){
  float a=seed.x*6.28318;
@@ -70,6 +77,9 @@ function particles(root, impact) {
      : `
  vec3 path=vec3(seed.x,seed.y,seed.z)*vec3(36.,12.,36.);
  float time=t*(.5+seed.w);
+ // 使用積分後的風程，陣風減弱時微粒不會倒飛。
+ path.xz+=vec2(.89,-.456)*flow*(.31+seed.w*.52);
+ spin+=flow*(.52+.46*seed.z);
  if(kind<.5){
  path+=vec3(time*1.16,-time*.81,time*.27);
  size*=.6; color+=vec3(2.4,1.28,.34)*pow(max(0.,sin(spin*1.84)),16.);
@@ -83,6 +93,8 @@ function particles(root, impact) {
  }else if(kind<3.5){
  path+=vec3(.59*cos(spin)+.69*time,2.25*time,sin(spin*.61));
  color=vec3(3.6,.36+.82*seed.w,.027);
+ // 四成是冷卻的火山灰，慢慢飄落。
+ if(seed.y>.6){path.y-=2.9*time;color=vec3(.31,.26,.25)*(.7+.6*seed.z);size*=.8;}
  }else{
  path+=vec3(4.73*time,.52*sin(spin),time*1.56);
  size*=.71;
@@ -92,6 +104,7 @@ function particles(root, impact) {
  if(kind==1.)p.y=-1.97+path.y;
  opacity=(1.-smoothstep(12.,17.,length(cell.xz)))*(1.-smoothstep(4.4,5.9,abs(cell.y)))*min(force,1.);
  opacity*=smoothstep(1.1,3.2,length(cell))*(.38+.54*seed.w);
+ color*=1.+.24*smoothstep(1.,3.,breeze);
  `
  }
  vec3 v=position*size;
@@ -124,7 +137,7 @@ function particles(root, impact) {
       geo.instanceCount = Math.round(count * budget * Math.min(1, planting[i].weather * 0.74));
       return geo.instanceCount;
     }
-    let dirty = false;
+    const from = cursor;
     for (const h of showers) {
       if (
         h.i !== 5 + i ||
@@ -136,13 +149,12 @@ function particles(root, impact) {
       const height = realmFloor(i, h.x, h.r);
       for (let k = 0; k < (h.kind === 'blast' ? 3 : h.kind === 'step' ? 1 : 2); k++) {
         site.setXYZW(cursor++ % count, h.x, height, -h.r, h.start + k * 0.036);
-        dirty = true;
       }
       until = Math.max(until, h.start + 3);
     }
     showers.length = 0;
     if (clock.value > until) cursor = 0;
-    if (dirty) site.needsUpdate = true;
+    writeRing(site, from, cursor);
     return (geo.instanceCount = Math.min(count, cursor));
   };
 }
@@ -154,20 +166,23 @@ function veil(parent, i, rng) {
     transparent: true,
     depthWrite: false,
     side: T.DoubleSide,
-    vertexShader: `varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}`,
-    fragmentShader: `varying vec2 v; uniform float t,strength;
+    vertexShader: `varying vec2 v;varying float big;void main(){v=uv;big=step(12.,length(instanceMatrix[1].xyz));gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}`,
+    fragmentShader: `varying vec2 v; varying float big; uniform float t,strength;
  ${noise}
+ // 光束與沙幕本來就柔和，三層噪聲已足夠。
+ float soft(vec2 q){return .54*noise(q)+.27*noise(q*2.09+3.1)+.16*noise(q*4.31+7.7);}
  void main(){
  float edge=smoothstep(0.,.27,v.x)*(1.-smoothstep(.74,1.,v.x))*sin(3.14159*v.y);
+ if(edge<.012)discard;
  vec2 q=v*vec2(5.,3.);
- float n=fbm(q+vec2(${i === 4 ? '-t*.19' : '.05*t'},${i === 3 ? '-.28*t' : '-.05*t'}));
+ float n=${i === 1 ? 'fbm' : 'soft'}(q+vec2(${i === 4 ? '-t*.19' : '.05*t'},${i === 3 ? '-.28*t' : '-.05*t'}));
  ${
    [
-     'vec4 haze=vec4(1.,.67,.29,n*.17);',
+     'vec4 haze=vec4(1.6,1.16,.55,(.08+.26*n)*pow(max(.0,sin(3.14159*v.x)),1.6));',
      'vec4 haze=vec4(.58,.92,1.,n*.24);',
-     'vec4 haze=vec4(.81,1.,.66,(.10+.22*n)*pow(max(.0,sin(3.14159*v.x)),2.));',
+     'vec4 haze=vec4(1.75,1.62,.86,(.2+.5*n)*pow(max(.0,sin(3.14159*v.x)),1.7));',
      'vec4 haze=vec4(mix(vec3(1.3,.23,.016),vec3(.117,.053,.041),smoothstep(.01,.57,v.y)),.73*smoothstep(.14,.73,n));',
-     'vec4 haze=vec4(mix(vec3(.34,.134,.042),vec3(1.,.55,.22),n),smoothstep(.13,.65,n)*.89);',
+     'vec4 haze=vec4(mix(vec3(.34,.134,.042),vec3(1.,.55,.22),n),smoothstep(.13,.65,n)*mix(.2,.89,big));',
    ][i]
  }
  gl_FragColor=vec4(haze.rgb,clamp(haze.a*edge*strength,0.,.94));
@@ -179,7 +194,7 @@ function veil(parent, i, rng) {
     const x = rng() * 72 - 36,
       z = -tower + 8 - rng() * 51;
     if (i === 2)
-      b.add(plane, mat, 0xffffff, x * 0.5, 9, z + 6, 1.3 + rng() * 3, 29, 1, rng() * 0.33, 0, -0.36);
+      b.add(plane, mat, 0xffffff, x * 0.5, basins[2] + 13, z + 6, 1.3 + rng() * 3.6, 46, 1, rng() * 0.33, 0, -0.36);
     else if (i === 3)
       b.add(
         plane,
@@ -193,16 +208,23 @@ function veil(parent, i, rng) {
         1,
         rng() * 0.63,
       );
-    else if (i === 4)
-      b.add(plane, mat, 0xffffff, x * 3, 44 + rng() * 11, z - 77, 102, 24 + rng() * 34, 1, rng() * 0.62);
+    else if (i === 4) {
+      // 高處沙牆退到天門之後，貼地另有流沙掠過。
+      if (j % 3 === 1)
+        b.add(plane, mat, 0xffffff, (j - 7) * 74, 92 + rng() * 30, z - 290, 360, 96 + rng() * 90, 1, rng() * 0.12);
+      else if (j % 3 === 2)
+        b.add(plane, mat, 0xffffff, x * 1.3, basins[4] + 0.75, z - 4, 26 + rng() * 22, 1.5 + rng() * 1.4, 1, rng() * 0.5 - 0.25);
+    } else if (i === 0)
+      // 谷口斜射的金色塵光。
+      b.add(plane, mat, 0xffffff, x * 1.5, basins[0] + 21, z - 12, 3 + rng() * 6, 74, 1, rng() * 0.4, 0, 0.62);
     else
       b.add(
         plane,
         mat,
         0xffffff,
         x * 1.56,
-        i === 1 ? -0.45 : 58.6,
-        z + (i === 1 ? 116 : 0),
+        -0.45,
+        z + 116,
         16 + rng() * 24,
         2.4 + rng() * 3.6,
         1,
@@ -245,6 +267,8 @@ function scenery(root, i) {
       pos.setXYZ(j, p.x, p.y, p.z);
     }
     arch.computeVertexNormals();
+    stand(i, -6.4, tower - 0.2, 2, 16);
+    stand(i, 6.2, tower + 4.1, 2, 16);
     b.add(arch, wood, 0x714b2b, 0, 0, 0, 1, 1, 1);
     for (const side of [-1, 1]) {
       for (let j = 0; j <= 12; j++) {
@@ -293,6 +317,7 @@ function scenery(root, i) {
         r = tower + 34 + rng() * 19;
       if (Math.abs(x) < 8) continue;
       const height = 3 + 6 * rng();
+      stand(i, x + 0.4, r, 4, realmFloor(i, x, r) + height * 0.8);
       for (let k = 0; k < 5; k++)
         b.add(
           ball,
@@ -327,6 +352,8 @@ function scenery(root, i) {
     }
   }
   b.finish(root, false);
+  beacon(root, i);
+  apart(root);
   return veil(root, i, rng);
 }
 export function climateBand(root) {

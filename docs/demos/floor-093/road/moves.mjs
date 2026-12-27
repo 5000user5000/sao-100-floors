@@ -1,31 +1,31 @@
 // 六具空甲的十八招（本機試做，暫訂）。每具三招，全部不重複，其中至少一招位移（層主 2026-12-22 指定）。
-// 索引 0–5 是各具的招牌招，招名出處 floors/floor-093/boss.md 第四階段第 1–6 劍；6–17 是 AI 暫訂的新招。
+// 索引 0–5 是各具的起手式，名字和團長終招的第 1–6 劍相同（層主 2026-12-24 選定）；6–17 是 AI 暫訂的新招。
 // reach、half：扇形；inner：貼近到這個距離內掃不到；lane：直線的半寬。evade：any 都行、back 往後、side 往旁邊、gap 看花瓣。parried：彈反換到的破綻秒數，沒寫就不能彈反
 // hits：[出手後幾秒, 傷害]，沒寫就是出手當下一擊。step：出手時往前幾公尺。move：位移招的說明
 // shift：前兆途中的位移，以玩家為圓心。from、to 是前兆的比例；arc 轉幾度、r 移到多遠、add 比原本遠多少、air 跳多高、zig 左右折幾次、mark 落在鎖定的位置
 export const MOVES = [
   {
-    foe: 0, move: '低劍探步', tip: '劍尖壓低就要刺來了：格擋，或在最後一刻彈反', tele: 1.2, reach: 3.4, half: 35, evade: 'any',
+    foe: 0, move: '初雪', tip: '劍尖壓低就要刺來了：格擋，或在最後一刻彈反', tele: 1.2, reach: 3.4, half: 35, evade: 'any',
     guard: 0.2, parried: 1.8, step: 1.3, dmg: 16, recover: 1, start: 2.9,
   },
   {
-    foe: 1, move: '轉腰橫斬', tip: '身體往後扭就是橫掃：往後退，左右閃會被掃到', tele: 1.1, reach: 3.5, half: 100, evade: 'back',
+    foe: 1, move: '回眸', tip: '身體往後扭就是橫掃：往後退，左右閃會被掃到', tele: 1.1, reach: 3.5, half: 100, evade: 'back',
     guard: 0.35, step: 0.4, dmg: 18, recover: 1.1, start: 2.8,
   },
   {
-    foe: 2, move: '長步送劍', tip: '槍尖對準你：往左右閃，後退會被追上', tele: 1.2, reach: 7.5, lane: 0.75, evade: 'side',
-    guard: 0.4, step: 3.6, dmg: 24, recover: 1.3, start: 5, dash: true,
+    foe: 2, move: '流螢', tip: '槍尖對準你：往左右閃，後退會被追上', tele: 1.2, reach: 7.5, lane: 0.75, evade: 'side', guard: 0.4,
+    step: 3.6, dmg: 24, recover: 1.3, start: 5, dash: true,
   },
   {
-    foe: 3, move: '沉肩封線', tip: '正面砍不動：等它撞出來，繞到側面或背後', tele: 1, reach: 4.2, lane: 1.1, evade: 'any',
-    guard: 0.5, step: 2.6, dmg: 20, recover: 1.5, start: 3.2, dash: true,
+    foe: 3, move: '疊雪', tip: '正面砍不動：等它撞出來，繞到側面或背後', tele: 1, reach: 4.2, lane: 1.1, evade: 'any', guard: 0.5,
+    step: 2.6, dmg: 20, recover: 1.5, start: 3.2, dash: true,
   },
   {
-    foe: 4, move: '踏步上挑', tip: '槍尖垂到地面再往上挑：彈反能換到很長的破綻', tele: 1, reach: 3.7, half: 45, evade: 'any',
+    foe: 4, move: '曉星', tip: '槍尖垂到地面再往上挑：彈反能換到很長的破綻', tele: 1, reach: 3.7, half: 45, evade: 'any',
     guard: 0.45, parried: 2.8, step: 1, dmg: 24, recover: 0.8, start: 3.2,
   },
   {
-    foe: 5, move: '回身斜切', tip: '它轉身背對你：看花瓣讓開的縫，往空的一側閃', tele: 1, reach: 4.6, half: 180, evade: 'gap',
+    foe: 5, move: '空蟬', tip: '它轉身背對你：看花瓣讓開的縫，往空的一側閃', tele: 1, reach: 4.6, half: 180, evade: 'gap',
     guard: 0.5, step: 0.8, dmg: 20, recover: 1.3, start: 3,
   },
   // 第 1 具・劍

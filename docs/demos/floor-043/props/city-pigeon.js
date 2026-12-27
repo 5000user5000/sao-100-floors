@@ -4035,7 +4035,7 @@ window.createStudioAsset = function createCityPigeonAsset(options) {
   var targetTris = detail === 'low' ? 3200 : (detail === 'high' ? 18000 : 12500);
   var bodyMat = createBodyFeatherMaterial(texSize, seed);
 
-  var bodyMesh = K.buildOrganicSDFMesh({
+  var bodyMesh = (options.sculpt || K.buildOrganicSDFMesh)({
     bounds: [[-0.085, 0.034, -0.135], [0.085, 0.270, 0.130]],
     res: res,
     primitives: sdfParts,
@@ -4044,7 +4044,7 @@ window.createStudioAsset = function createCityPigeonAsset(options) {
     targetTris: targetTris,
     material: bodyMat,
     name: 'pigeon_plump_body'
-  });
+  }, K.buildOrganicSDFMesh);
 
   // Painterly body vertex colors (pearl-grey, bright pale dove rump, iridescent teal-green + plum neck)
   (function paintBodyPlumage(mesh) {

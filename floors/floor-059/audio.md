@@ -4,6 +4,7 @@ audio_pack_id: "audio-floor-059"
 composer_or_curator: "@andyy0216"
 license: "CC-BY-SA-4.0"
 ai_assisted: true
+human_curator: "@andyy0216"
 ---
 
 # 🎵 第 59 層音樂與聲景規格（Audio & Music Spec）
@@ -55,3 +56,23 @@ ai_assisted: true
   - **高潮配置**：轉入 **E 小調**，風噪漸退而純鋼鐵劍戟交鳴與高速管弦齊奏全面爆發，加入莊嚴無詞合唱，凸顯毫無花巧、純憑劍技與 Switch 決勝負的鋼鐵之城終局對決。
 - **AI / 編曲參考 Prompt**：
   `High-velocity orchestral boss battle music, driving string ostinato like slicing wind, sharp metallic anvil percussion, aggressive brass hits, dramatic choir in final climax, intense sword-duel momentum, 144 BPM, D minor to E minor`
+
+---
+
+## 5. Demo 目前使用的音樂與天氣參數
+
+本層專屬曲，依上面第 1～4 節寫成樂譜，由共用合成器（`docs/shared/audio/synth/`）在瀏覽器即時演奏，沒有音檔。AI 輔助作曲（ai_assisted），旋律為原創、未取樣，以 CC BY-SA 4.0 釋出；已由層主 @andyy0216 於 2026-12-26 審聽（human_reviewed: true）。
+
+| 場景 | 樂譜 | 曲名 | 速度 |
+| :--- | :--- | :--- | :--- |
+| 丹納克城內 | `danac-town` | 丹納克風車街 | 98，6/8 |
+| 城外高原、大榆樹 | `danac-plateau` | 靜憩古樹坡 | 68，4/4 |
+| 剪風峽谷 | `danac-canyon` | 剪風峽谷 | 84，4/4 |
+| 風脊迷宮塔 | `spire-low` ＋ `spire-bell` | 風洞／靜風，兩層同時播放：有風時低鳴變強、鐘琴隱去，無風處只剩鐘琴與微弱底音 | 60，4/4 |
+| 守層 Boss 房 | `gale-boss` | 順風調律 | 138，4/4 |
+
+- 樂譜在 `docs/demos/floor-059/music/`，由 `node floors/floor-059/tools/build_music.mjs` 產生，要改旋律請改這支程式；試聽頁是同目錄的 `index.html`。
+- 選曲、音量與殘響在 `docs/demos/floor-059/danac-music.js`。
+- 與規格不同處：合成器只有基本波形，木吉他、長笛、提琴是近似音色；Boss 第二、三階段的曲子等戰鬥實作時再寫；城鎮夜間近乎靜音、南坡完全靜默尚未做。
+- 天氣使用共用天空與近景天氣（`docs/shared/sky/`、`docs/shared/near-weather/`），參數在 `danac-sky.js`，對應 `environment.yaml` 的四種天氣，另有跟隨塔鐘的現在時刻。
+- 迷宮塔另有一道隨風力變化的程式風聲，用來提示強風。

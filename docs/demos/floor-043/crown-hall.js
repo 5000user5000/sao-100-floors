@@ -18,6 +18,7 @@ import {
 } from './kit.js';
 import { paint, disk, bronze, brass, limestone, azur, pipe } from './artisan.js';
 import { step, tower } from './layout.js';
+import { underMoon, moonPane } from './sky.js';
 import { floor } from './flight.js';
 import { makeShell } from './hatch-shell.js';
 
@@ -54,7 +55,7 @@ function arch(b, x, y, z, r, h, fill, color, depth) {
   }
 }
 function shaft(root, x, z, y, width) {
-  const mat = new T.ShaderMaterial({
+  const mat = underMoon({
     transparent: true,
     blending: T.AdditiveBlending,
     depthWrite: false,
@@ -158,6 +159,7 @@ export function crownHall(scene) {
   const marble = paint('hallTravertine', 9.2, 0.33, 0.14, { nx: 7, ny: 8, depth: 0.042 });
   const shine = marble.onBeforeCompile;
   const mood = { value: 0 };
+  marble.customProgramCacheKey = () => 'crown-marble';
   marble.onBeforeCompile = (s) => {
     shine(s);
     s.uniforms.stage = mood;
@@ -182,7 +184,7 @@ export function crownHall(scene) {
     #include <opaque_fragment>`,
       );
   };
-  const lamp = new T.MeshBasicMaterial({ color: new T.Color(3.5, 2.7, 1.6) });
+  const lamp = moonPane(new T.MeshBasicMaterial({ color: new T.Color(3.5, 2.7, 1.6) }));
   const lines = palette.map(
     (c) =>
       new T.MeshStandardMaterial({ color: 0xb47b42, emissive: c, metalness: 0.68, roughness: 0.43 }),

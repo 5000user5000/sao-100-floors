@@ -139,6 +139,44 @@ test('settling the boss twice grants nothing twice', async () => {
   assert.equal(strip(twice), strip(once));
 });
 
+test('the first boss clear keeps Col and EXP another floor paid into a placeholder save', async () => {
+  const map = new Map(), other = openSave({ floor: 24, adapter: memoryAdapter(map), legacy: null, channel: null }), pay = () => other.patch((w) => w.once('old-save', () => { w.addCol(7777); w.addExp(333); w.setWorld({ quest_paid: true }); }));
+  await other.load(); await pay();
+  assert.equal(at(map).save_meta.placeholder_player, true);
+  const arena = openSave({ floor: 15, adapter: memoryAdapter(map), legacy: null, channel: null });
+  await arena.load();
+  for (let i = 0; i < 2; i++) assert.equal((await arena.patch((w) => settleBossClear(w, { hp: 900, hpMax: 1200 }))).ok, true);
+  let again; await other.patch((w) => { again = w.once('old-save', () => { throw new Error('paid twice'); }); });
+  const d = at(map);
+  assert.deepEqual([d.player.col, d.player.exp, d.player.level, d.floor024_world.quest_paid, again], [7777, 333, 28, true, 'already']);
+  assert.ok(d.progression.cleared_bosses.includes(15));
+  assert.deepEqual(validate(d), []);
+});
+
+test('two tabs: this floor opened first never wipes money the other tab moved in, and spends only once', async () => {
+  const bag = new Proxy({}, { get: () => 0 }), start = { col: 2800, exp: 140, bag };
+  const snap = { lv: 27, hp: 1200, hpMax: 1200, weaponId: 'hammer', weaponPicked: false, owned: {}, flags: {}, world: {}, safePoint: null };
+  for (const seeded of [false, true]) { // the save starts out empty, or already holds a placeholder character
+    const map = new Map(), open = (floor) => openSave({ floor, adapter: memoryAdapter(map), legacy: null, channel: null });
+    if (seeded) { const s = open(3); await s.load(); await s.patch((w) => w.setFlag('flag_f003_seen', true)); }
+    const here = open(15), other = open(24), before = seeded ? { col: 0, exp: 0, bag } : start; // what the page read on opening
+    await here.load(); await other.load();
+    await other.patch((w) => w.once('old-save', () => { w.addCol(7777); w.addExp(333); w.setWorld({ quest_paid: true }); }));
+    const now = seeded ? { col: 50, exp: 10, bag } : { col: 2300, exp: 150, bag }; // earned 50, or spent 500; 10 EXP gained
+    assert.equal((await here.patch((w) => world.writeWorld(w, snap, now, before))).ok, true);
+    assert.equal((await here.patch((w) => world.writeWorld(w, snap, now, now))).ok, true);
+    const d = at(map);
+    assert.deepEqual([d.player.col, d.player.exp, d.floor024_world.quest_paid], [seeded ? 7827 : 7277, 343, true]);
+  }
+});
+
+test('a new player still starts with this floor\'s 2,800 Col', async () => {
+  const map = new Map(), s = openSave({ floor: 15, adapter: memoryAdapter(map), legacy: null, channel: null }), bag = new Proxy({}, { get: () => 0 });
+  await s.load();
+  await s.patch((w) => world.writeWorld(w, { lv: 27, hp: 1200, hpMax: 1200, weaponId: 'hammer', owned: {}, flags: {}, world: {}, safePoint: null }, { col: 2800, exp: 140, bag }, { col: 2800, exp: 140, bag }));
+  assert.deepEqual([at(map).player.col, at(map).player.exp], [2800, 140]);
+});
+
 test('a new player gets a schema-complete save from the arena', async () => {
   const { doc } = await cleared(null);
   assert.deepEqual(validate(doc), []);
@@ -182,4 +220,22 @@ test('dev mode keeps its own copy in the tab', async (t) => {
   const normal = (await page(t)).progress;
   assert.equal(normal.floorQuery('zh'), '');
   assert.equal(normal.floorQuery('en'), '?lang=en');
+});
+
+test('export, import and restart return closed before openProgress finishes', async (t) => {
+  const { progress } = await page(t);
+  assert.deepEqual(await progress.exportProgress(), { ok: false, reason: 'closed' });
+  assert.deepEqual(await progress.importProgress(null), { ok: false, reason: 'closed' });
+  assert.deepEqual(await progress.restartProgress(), { ok: false, reason: 'closed' });
+
+  // Also during devMode trial copy, before the session itself is opened
+  let releaseTrial;
+  const trialAdapter = { read: () => new Promise((resolve) => { releaseTrial = () => resolve(null); }) };
+  const devPage = await page(t, { search: '?dev=1' });
+  const pending = devPage.progress.openProgress({ trialFrom: { adapter: trialAdapter }, waitMs: 5000 });
+  assert.deepEqual(await devPage.progress.exportProgress(), { ok: false, reason: 'closed' });
+  assert.deepEqual(await devPage.progress.importProgress(null), { ok: false, reason: 'closed' });
+  assert.deepEqual(await devPage.progress.restartProgress(), { ok: false, reason: 'closed' });
+  releaseTrial();
+  await pending;
 });

@@ -8,23 +8,35 @@
 // 非代理房子 17 棟共用 9 個 instanced draw；零二進位資產，貼圖全為 CanvasTexture 程序生成。
 import { ZONE_DEFS, bandOf, bossRoute } from "./ecology.js";
 import { groundHeightAt, enhanceGroundMaterial } from "./ground.js";
+import { makePineGeo, makeBroadleafGeo, treeMaterial, TREE_CROWN_R } from "./trees.js";
 
 export const SCALE = 0.38;
 const P = (x, y) => ({ x: x * SCALE, z: -y * SCALE });
 export const LANDMARKS = {
   plaza:   { ...P(0, 0),       name: "轉移門廣場" },
   board:   { ...P(30, 40),     name: "獵場告示板" },
-  auction: { ...P(120, 80),    name: "競標所" },
-  scale:   { ...P(160, -60),   name: "獵獲秤重所" },
-  workshop:{ ...P(200, -110),  name: "皮革工坊" },
-  inn:     { ...P(-90, -70),   name: "旅店" },
+  // 道路淨空微調（2026-12-25 層主回報建築在路中間）：原 map 縮放座標落在後加的
+  // 環街（r57/87）與西南城門大道上，整棟壓路；以下座標為最小位移避路版
+  // （位移 2–11.5m、方位/拓撲不變），NPC/道路端點/場院皆引用 LANDMARKS 自動跟隨。
+  // 遷移版（2026-12-25 層主紅圈後改遷移不刪）：前緣對齊 r45.9 排屋退縮線 42.15，
+  // 目的地道路止於門前（見 DOOR_END），不再畫到建築中心下方壓路。
+  auction: { x: 39.4, z: -25.0, name: "競標所" },   // 原 (38.7,-24.6)，外移 0.81m
+  scale:   { x: 62.8, z: 23.1,  name: "獵獲秤重所" }, // 原 P(160,-60) 屋角侵環街 r57
+  workshop:{ x: 64.9, z: 38.8,  name: "皮革工坊" },   // 原 P(200,-110) r86.7 正壓環街 r87
+  inn:     { x: -39.6, z: 22.1, name: "旅店" },       // 原 P(-90,-70) 壓西南城門大道
   record:  { ...P(-180, 60),   name: "生態紀錄所" },
-  office:  { ...P(60, 130),    name: "獵場監辦公室" },
+  office:  { x: 21.3, z: -40.9, name: "獵場監辦公室" }, // 原 (21.3,-41.0)，前緣對齊退縮線 42.15
   tower:   { ...P(-350, 350),  name: "哨塔" },
   gateN:   { x: 0, z: -168,    name: "北獸道門（B 區）" },
   gateNW:  { x: -119, z: -119, name: "西北獸道門（A 區）" },
   gateSW:  { x: -119, z: 119,  name: "西南獸道門（D 區）" },
   market:  { x: -20, z: 18,    name: "市場" }
+};
+// 目的地道路門前端點距建築中心距離（進深/2＋0.8m 門前空地）：道路止於門前不壓建築
+export const DOOR_END = { auction: 5.3, office: 4.8 };
+export const doorPoint = (lm, dist) => {
+  const len = Math.hypot(lm.x, lm.z);
+  return { x: lm.x - lm.x / len * dist, z: lm.z - lm.z / len * dist };
 };
 export const FENCE_R = 171; // 城牆半徑（安全區判定與橫幅/切曲共用）
 export const CITY_GATES = [ // 三城門（對齊獸道出口）
@@ -32,11 +44,13 @@ export const CITY_GATES = [ // 三城門（對齊獸道出口）
   { key: "gateNW", name: "西北門", zone: "A 區・疏林", ang: -Math.PI * 3 / 4, color: 0x3f6e5a },
   { key: "gateSW", name: "西南門", zone: "D 區・岩脊", ang: Math.PI * 3 / 4, color: 0xa84a3a }
 ];
-export const CITY_SHOPS = [ // 分區招牌建築（規劃圖位置）
-  { name: "武器店", x: 88, z: 8, kind: "weapon" }, { name: "防具店", x: 95, z: 38, kind: "armor" },
+export const CITY_SHOPS = [ // 分區招牌建築（規劃圖位置；武器店/民宿/獸欄為道路淨空微調版，見下）
+  // 武器店原 (88,8) r88.4 正壓環街 r87 內移；民宿原 (-55,62) 壓環街＋西南大道東移；
+  // 獸欄原 (30,120) 屋角侵環街 r117 外移（2026-12-25 建築壓路修復）
+  { name: "武器店", x: 77, z: 9, kind: "weapon" }, { name: "防具店", x: 95, z: 38, kind: "armor" },
   { name: "道具店", x: 70, z: 72, kind: "item" }, { name: "雜貨店", x: 105, z: -8, kind: "general" },
-  { name: "酒吧", x: -88, z: 40, kind: "bar" }, { name: "民宿", x: -55, z: 62, kind: "inn2" },
-  { name: "獸欄・倉庫", x: 30, z: 120, kind: "stable" }
+  { name: "酒吧", x: -88, z: 40, kind: "bar" }, { name: "民宿", x: -45, z: 62.9, kind: "inn2" },
+  { name: "獸欄・倉庫", x: 30.9, z: 122.3, kind: "stable" }
 ];
 
 // art-prompts.md PBR 調色盤
@@ -57,9 +71,27 @@ function canvasTexture(THREE, w, h, draw) {
 function signTexture(THREE, text) {
   return canvasTexture(THREE, 512, 128, (g, w, h) => {
     g.fillStyle = "#4e3823"; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 4; i++) { // 木板條＋木紋
+      g.fillStyle = `rgb(${86 + i * 7},${60 + i * 5},${36 + i * 3})`;
+      g.fillRect(0, i * 32 + 2, w, 28);
+      g.strokeStyle = "rgba(46,30,16,.5)"; g.lineWidth = 1.6;
+      for (let k = 0; k < 3; k++) {
+        g.beginPath();
+        const gy = i * 32 + 8 + k * 8;
+        for (let gx = 0; gx <= w; gx += 64) g.lineTo(gx, gy + Math.sin(gx / 70 + i * 2 + k) * 2.2);
+        g.stroke();
+      }
+    }
     g.strokeStyle = "#d8c98a"; g.lineWidth = 5; g.strokeRect(8, 8, w - 16, h - 16);
-    g.fillStyle = "#f2efe4"; g.textAlign = "center"; g.textBaseline = "middle";
-    g.font = "700 56px 'Noto Sans TC',sans-serif";
+    g.strokeStyle = "rgba(216,201,138,.55)"; g.lineWidth = 2; g.strokeRect(17, 17, w - 34, h - 34);
+    g.fillStyle = "#c9a45c"; // 兩側菱形鉚飾
+    for (const cx of [42, w - 42]) {
+      g.save(); g.translate(cx, h / 2); g.rotate(Math.PI / 4); g.fillRect(-9, -9, 18, 18); g.restore();
+    }
+    g.fillStyle = "rgba(30,20,10,.65)"; g.textAlign = "center"; g.textBaseline = "middle";
+    g.font = "700 54px 'Noto Sans TC',sans-serif";
+    g.fillText(text, w / 2 + 2, h / 2 + 4); // 刻字陰影
+    g.fillStyle = "#f2efe4";
     g.fillText(text, w / 2, h / 2 + 2);
   }).tex;
 }
@@ -83,7 +115,7 @@ export function buildTown(THREE, scene, onNotice) {
     const c = new THREE.Color();
     for (const p of parts) {
       const g = p.geo.index ? p.geo.toNonIndexed() : p.geo.clone();
-      e.set(...(p.r || [0, 0, 0])); q.setFromEuler(e);
+      e.order = p.order || "XYZ"; e.set(...(p.r || [0, 0, 0])); q.setFromEuler(e);
       m4.compose(new THREE.Vector3(...(p.p || [0, 0, 0])), q,
         new THREE.Vector3(...(p.s || [1, 1, 1])));
       g.applyMatrix4(m4);
@@ -196,81 +228,287 @@ export function buildTown(THREE, scene, onNotice) {
   }
 
   /* ---------- 程序貼圖（CanvasTexture） ---------- */
-  const WIN_RECTS = [[64, 140, 92, 128], [356, 140, 92, 128], [229, 56, 54, 70]]; // 牆面窗位（emissive 共用）
-  function wallTexture(emissiveOnly) {
-    return canvasTexture(THREE, 512, 512, (g, w, h) => {
-      if (emissiveOnly) {
-        g.fillStyle = "#000"; g.fillRect(0, 0, w, h);
-        for (const [x, y, ww, hh] of WIN_RECTS) {
-          const grad = g.createLinearGradient(x, y, x, y + hh);
+  /* 牆面 atlas（1024²，2×2 象限）：左上=正面、右上=側面、左下=背面、右下=山牆面。
+     舊版同一張半木構貼圖貼滿四面（每面同窗同花箱）；新版正面/側面/背面窗位、窗簾、
+     百葉、常春藤、柴堆各異，兩型 atlas（一層＋閣樓窗／二層雙排窗）依屋高與雜湊分配。
+     emissive 版以同種子重跑同一規格，只畫亮窗（部分窗熄燈掛窗簾，夜間不整排同亮）。 */
+  function wallAtlas(variant, emissiveOnly) {
+    const faces = variant === 0 ? [
+      { q: [0, 0], kind: "front", wins: [
+        { x: 64, y: 150, w: 92, h: 128, lit: true, flower: true },
+        { x: 356, y: 150, w: 92, h: 128, lit: true, shutter: "#4a6e52" },
+        { x: 229, y: 50, w: 54, h: 68, lit: true }] },
+      { q: [512, 0], kind: "side", wins: [
+        { x: 200, y: 150, w: 110, h: 128, lit: true, flower: true },
+        { x: 66, y: 76, w: 56, h: 68, lit: false }] },
+      { q: [0, 512], kind: "back", wins: [
+        { x: 104, y: 122, w: 78, h: 106, lit: false },
+        { x: 332, y: 122, w: 78, h: 106, lit: true, shutter: "#7a4a3a" }] },
+      { q: [512, 512], kind: "gable", wins: [], round: { x: 256, y: 168, r: 44, lit: true } }
+    ] : [
+      { q: [0, 0], kind: "front", wins: [
+        { x: 52, y: 58, w: 82, h: 106, lit: true, shutter: "#5a4a6e" },
+        { x: 215, y: 58, w: 82, h: 106, lit: false },
+        { x: 378, y: 58, w: 82, h: 106, lit: true, flower: true },
+        { x: 76, y: 292, w: 96, h: 122, lit: true, flower: true },
+        { x: 340, y: 292, w: 96, h: 122, lit: true, shutter: "#4a6e52" }] },
+      { q: [512, 0], kind: "side", wins: [
+        { x: 92, y: 62, w: 84, h: 104, lit: true },
+        { x: 336, y: 62, w: 84, h: 104, lit: true, shutter: "#7a4a3a" },
+        { x: 214, y: 292, w: 96, h: 122, lit: false }] },
+      { q: [0, 512], kind: "back", wins: [
+        { x: 96, y: 66, w: 78, h: 100, lit: true },
+        { x: 338, y: 66, w: 78, h: 100, lit: false },
+        { x: 217, y: 296, w: 78, h: 112, lit: true, shutter: "#54604e" }] },
+      { q: [512, 512], kind: "gable", wins: [], round: { x: 256, y: 168, r: 44, lit: false } }
+    ];
+    return canvasTexture(THREE, 1024, 1024, (g) => {
+      let seed = 34034 + variant * 7919;
+      const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+      if (emissiveOnly) { g.fillStyle = "#000"; g.fillRect(0, 0, 1024, 1024); }
+      const drawWin = (ox, oy, wn) => {
+        const x = ox + wn.x, y = oy + wn.y;
+        if (emissiveOnly) {
+          if (!wn.lit) return;
+          const grad = g.createLinearGradient(x, y, x, y + wn.h);
           grad.addColorStop(0, "#ffd98a"); grad.addColorStop(1, "#ff9a3c");
-          g.fillStyle = grad; g.fillRect(x + 7, y + 7, ww - 14, hh - 14);
+          g.fillStyle = grad; g.fillRect(x + 7, y + 7, wn.w - 14, wn.h - 14);
           g.fillStyle = "#000";
-          g.fillRect(x + ww / 2 - 3, y + 7, 6, hh - 14);
-          g.fillRect(x + 7, y + hh / 2 - 3, ww - 14, 6);
+          g.fillRect(x + wn.w / 2 - 3, y + 7, 6, wn.h - 14);
+          g.fillRect(x + 7, y + wn.h / 2 - 3, wn.w - 14, 6);
+          return;
         }
-        return;
-      }
-      g.fillStyle = "#f3ead6"; g.fillRect(0, 0, w, h); // 近白灰泥，靠 instanceColor/材質色染色
-      for (let i = 0; i < 2600; i++) {
-        g.fillStyle = `rgba(${190 + Math.random() * 40},${175 + Math.random() * 35},${145 + Math.random() * 30},.35)`;
-        g.fillRect(Math.random() * w, Math.random() * h, 3, 3);
-      }
-      // 石砌基座帶（底部）
-      g.fillStyle = "#6e7276"; g.fillRect(0, 432, w, 80);
-      for (let row = 0; row < 2; row++) for (let i = 0; i < 5; i++) {
-        const v = 128 + ((i * 41 + row * 67) % 44);
-        g.fillStyle = `rgb(${v},${v + 3},${v + 6})`;
-        g.beginPath();
-        g.roundRect(i * 108 + (row ? -40 : 4), 436 + row * 39, 100, 34, 7); g.fill();
-      }
-      // 半木構樑柱
-      g.fillStyle = "#6b4a2f";
-      g.fillRect(0, 0, 26, 432); g.fillRect(w - 26, 0, 26, 432);          // 角柱
-      g.fillRect(168, 52, 17, 380); g.fillRect(327, 52, 17, 380);        // 立柱
-      g.fillRect(0, 34, w, 18); g.fillRect(0, 300, w, 17);               // 上樑/中樑
-      g.strokeStyle = "#6b4a2f"; g.lineWidth = 13;
-      g.beginPath(); g.moveTo(30, 428); g.lineTo(164, 322); g.stroke();  // 斜撐
-      g.beginPath(); g.moveTo(482, 428); g.lineTo(348, 322); g.stroke();
-      g.beginPath(); g.moveTo(189, 428); g.lineTo(323, 322); g.stroke();
-      // 窗：木框＋暖光玻璃＋窗櫺＋花箱
-      for (const [x, y, ww, hh] of WIN_RECTS) {
-        g.fillStyle = "#54381f"; g.fillRect(x, y, ww, hh);
-        const grad = g.createLinearGradient(x, y, x, y + hh);
-        grad.addColorStop(0, "#ffe3a3"); grad.addColorStop(1, "#ffb84d");
-        g.fillStyle = grad; g.fillRect(x + 7, y + 7, ww - 14, hh - 14);
+        if (wn.shutter) { // 百葉窗扇（斜紋）
+          for (const sx of [x - 34, x + wn.w + 4]) {
+            g.fillStyle = wn.shutter; g.fillRect(sx, y + 2, 30, wn.h - 4);
+            g.strokeStyle = "rgba(24,20,14,.55)"; g.lineWidth = 2.4;
+            for (let ly = y + 12; ly < y + wn.h - 6; ly += 11) {
+              g.beginPath(); g.moveTo(sx + 3, ly); g.lineTo(sx + 27, ly - 5); g.stroke();
+            }
+            g.strokeStyle = "rgba(24,20,14,.8)"; g.lineWidth = 3; g.strokeRect(sx, y + 2, 30, wn.h - 4);
+          }
+        }
+        g.fillStyle = "#54381f"; g.fillRect(x - 3, y - 6, wn.w + 6, 10); // 窗楣
+        g.fillStyle = "#54381f"; g.fillRect(x, y, wn.w, wn.h);
+        if (wn.lit) {
+          const grad = g.createLinearGradient(x, y, x, y + wn.h);
+          grad.addColorStop(0, "#ffe3a3"); grad.addColorStop(1, "#ffb84d");
+          g.fillStyle = grad; g.fillRect(x + 7, y + 7, wn.w - 14, wn.h - 14);
+          g.fillStyle = "rgba(255,255,255,.32)"; // 玻璃斜反光
+          g.beginPath(); g.moveTo(x + 12, y + wn.h - 12); g.lineTo(x + wn.w * 0.55, y + 10);
+          g.lineTo(x + wn.w * 0.75, y + 10); g.lineTo(x + 30, y + wn.h - 12); g.fill();
+        } else { // 熄燈窗：深藍灰玻璃＋半掩窗簾
+          const grad = g.createLinearGradient(x, y, x + wn.w, y + wn.h);
+          grad.addColorStop(0, "#46545e"); grad.addColorStop(1, "#2c363e");
+          g.fillStyle = grad; g.fillRect(x + 7, y + 7, wn.w - 14, wn.h - 14);
+          g.fillStyle = "rgba(232,220,196,.88)";
+          g.beginPath(); g.moveTo(x + 7, y + 7); g.lineTo(x + wn.w * 0.52, y + 7);
+          g.quadraticCurveTo(x + wn.w * 0.34, y + wn.h * 0.55, x + 7, y + wn.h - 7);
+          g.closePath(); g.fill();
+          g.fillStyle = "rgba(255,255,255,.18)";
+          g.beginPath(); g.moveTo(x + wn.w * 0.6, y + wn.h - 12); g.lineTo(x + wn.w - 14, y + 12);
+          g.lineTo(x + wn.w - 6, y + 12); g.lineTo(x + wn.w * 0.72, y + wn.h - 12); g.fill();
+        }
         g.fillStyle = "#54381f";
-        g.fillRect(x + ww / 2 - 3, y + 7, 6, hh - 14);
-        g.fillRect(x + 7, y + hh / 2 - 3, ww - 14, 6);
-        g.fillStyle = "rgba(255,255,255,.35)";
-        g.beginPath(); g.moveTo(x + 12, y + hh - 12); g.lineTo(x + ww * 0.55, y + 10);
-        g.lineTo(x + ww * 0.75, y + 10); g.lineTo(x + 30, y + hh - 12); g.fill();
-      }
-      for (const [x, y, ww, hh] of WIN_RECTS.slice(0, 2)) { // 花箱
-        g.fillStyle = "#5e4630"; g.fillRect(x - 4, y + hh + 3, ww + 8, 17);
-        for (let i = 0; i < 9; i++) {
-          g.fillStyle = ["#c45a4a", "#e0a458", "#7a9a52"][i % 3];
-          g.beginPath(); g.arc(x + 8 + i * (ww - 12) / 8, y + hh + 2, 6, 0, 7); g.fill();
+        g.fillRect(x + wn.w / 2 - 3, y + 7, 6, wn.h - 14);
+        g.fillRect(x + 7, y + wn.h / 2 - 3, wn.w - 14, 6);
+        g.fillStyle = "#6e5138"; g.fillRect(x - 6, y + wn.h, wn.w + 12, 9); // 窗台
+        g.fillStyle = "rgba(90,74,52,.35)"; // 窗下雨痕
+        g.fillRect(x + 8, y + wn.h + 9, 7, 34); g.fillRect(x + wn.w - 16, y + wn.h + 9, 6, 26);
+        if (wn.flower) {
+          g.fillStyle = "#5e4630"; g.fillRect(x - 4, y + wn.h + 10, wn.w + 8, 17);
+          for (let i = 0; i < 9; i++) {
+            g.fillStyle = ["#c45a4a", "#e0a458", "#7a9a52", "#b56a8a"][i % 4];
+            g.beginPath(); g.arc(x + 8 + i * (wn.w - 12) / 8, y + wn.h + 9, 6.5, 0, 7); g.fill();
+          }
+        }
+      };
+      for (const face of faces) {
+        const [ox, oy] = face.q;
+        if (!emissiveOnly) {
+          const tint = face.kind === "back" ? "#e9dfc9" : face.kind === "side" ? "#f0e6d0" : "#f3ead6";
+          g.fillStyle = tint; g.fillRect(ox, oy, 512, 512);
+          for (let i = 0; i < 1500; i++) { // 灰泥顆粒
+            g.fillStyle = `rgba(${190 + rnd() * 40},${175 + rnd() * 35},${145 + rnd() * 30},.32)`;
+            g.fillRect(ox + rnd() * 512, oy + rnd() * 432, 3, 3);
+          }
+          for (let i = 0; i < 7; i++) { // 灰泥水漬/修補色斑
+            const sx = ox + rnd() * 512, sy = oy + rnd() * 380, sr = 34 + rnd() * 86;
+            const grad = g.createRadialGradient(sx, sy, 2, sx, sy, sr);
+            grad.addColorStop(0, `rgba(168,148,112,${0.1 + rnd() * 0.14})`);
+            grad.addColorStop(1, "rgba(168,148,112,0)");
+            g.fillStyle = grad; g.beginPath(); g.arc(sx, sy, sr, 0, 7); g.fill();
+          }
+          // 石砌基座帶＋苔痕（與 3D 石基同高意象，牆腳不懸空）
+          g.fillStyle = "#62666a"; g.fillRect(ox, oy + 432, 512, 80);
+          for (let row = 0; row < 2; row++) for (let i = 0; i < 5; i++) {
+            const v = 122 + Math.floor(rnd() * 48);
+            g.fillStyle = `rgb(${v},${v + 3},${v + 6})`;
+            g.beginPath();
+            g.roundRect(ox + i * 108 + (row ? -40 : 4), oy + 436 + row * 39, 100, 34, 7); g.fill();
+            g.fillStyle = "rgba(255,255,255,.12)";
+            g.fillRect(ox + i * 108 + (row ? -34 : 10), oy + 440 + row * 39, 88, 5);
+          }
+          for (let i = 0; i < 130; i++) {
+            g.fillStyle = `rgba(84,110,58,${0.25 + rnd() * 0.4})`;
+            g.beginPath(); g.arc(ox + rnd() * 512, oy + 452 + rnd() * 56, 3 + rnd() * 7, 0, 7); g.fill();
+          }
+          // 半木構樑柱（木紋線）
+          const beam = (x, y, w, h) => {
+            g.fillStyle = "#6b4a2f"; g.fillRect(ox + x, oy + y, w, h);
+            g.strokeStyle = "rgba(46,30,16,.45)"; g.lineWidth = 1.6;
+            g.beginPath();
+            if (w > h) { g.moveTo(ox + x + 4, oy + y + h / 2); g.lineTo(ox + x + w - 4, oy + y + h / 2 + 2); }
+            else { g.moveTo(ox + x + w / 2, oy + y + 4); g.lineTo(ox + x + w / 2 + 2, oy + y + h - 4); }
+            g.stroke();
+            g.fillStyle = "rgba(255,230,190,.14)";
+            if (w > h) g.fillRect(ox + x, oy + y, w, 3); else g.fillRect(ox + x, oy + y, 3, h);
+          };
+          beam(0, 0, 26, 432); beam(486, 0, 26, 432);
+          beam(0, 30, 512, 19);
+          if (variant === 1 && face.kind !== "gable") beam(0, 222, 512, 17);
+          else if (face.kind !== "gable") beam(0, 302, 512, 17);
+          if (face.kind === "gable") { // 山牆 V 形斜撐＋中柱
+            g.strokeStyle = "#6b4a2f"; g.lineWidth = 15; g.lineCap = "round";
+            g.beginPath(); g.moveTo(ox + 256, oy + 60); g.lineTo(ox + 256, oy + 432); g.stroke();
+            g.beginPath(); g.moveTo(ox + 40, oy + 428); g.lineTo(ox + 250, oy + 250); g.stroke();
+            g.beginPath(); g.moveTo(ox + 472, oy + 428); g.lineTo(ox + 262, oy + 250); g.stroke();
+            beam(0, 300, 512, 16);
+          } else {
+            beam(168, 49, 17, 383); beam(327, 49, 17, 383);
+            g.strokeStyle = "#6b4a2f"; g.lineWidth = 13; g.lineCap = "round";
+            g.beginPath(); g.moveTo(ox + 34, oy + 426); g.lineTo(ox + 162, oy + (variant ? 246 : 326)); g.stroke();
+            g.beginPath(); g.moveTo(ox + 478, oy + 426); g.lineTo(ox + 350, oy + (variant ? 246 : 326)); g.stroke();
+          }
+          if (face.kind === "side") { // 牆角常春藤
+            for (let i = 0; i < 210; i++) {
+              const t = rnd(), ix = ox + 512 - Math.pow(rnd(), 1.7) * 120;
+              const iy = oy + 432 - t * 330 * (0.4 + rnd() * 0.6);
+              g.fillStyle = ["rgba(74,110,58,.85)", "rgba(96,134,66,.8)", "rgba(58,92,48,.85)"][i % 3];
+              g.beginPath(); g.ellipse(ix, iy, 7 + rnd() * 8, 5 + rnd() * 6, rnd() * 3, 0, 7); g.fill();
+            }
+          }
+          if (face.kind === "back") { // 屋後柴堆
+            for (let row = 0; row < 4; row++) for (let i = 0; i < 7 - (row > 2 ? 2 : 0); i++) {
+              const lx = ox + 330 + i * 25 + (row % 2) * 12, ly = oy + 404 - row * 23;
+              g.fillStyle = "#8a6a44"; g.beginPath(); g.arc(lx, ly, 12, 0, 7); g.fill();
+              g.fillStyle = "#c8a878"; g.beginPath(); g.arc(lx, ly, 8.5, 0, 7); g.fill();
+              g.strokeStyle = "rgba(110,82,50,.7)"; g.lineWidth = 1.6;
+              g.beginPath(); g.arc(lx, ly, 4.5, 0, 7); g.stroke();
+            }
+          }
+        }
+        for (const wn of face.wins) drawWin(ox, oy, wn);
+        if (face.round) { // 山牆圓窗
+          const cx = ox + face.round.x, cy = oy + face.round.y, r = face.round.r;
+          if (emissiveOnly) {
+            if (face.round.lit) {
+              const grad = g.createRadialGradient(cx, cy, 4, cx, cy, r);
+              grad.addColorStop(0, "#ffe3a3"); grad.addColorStop(1, "#ff9a3c");
+              g.fillStyle = grad; g.beginPath(); g.arc(cx, cy, r - 7, 0, 7); g.fill();
+              g.fillStyle = "#000"; g.fillRect(cx - 3, cy - r + 7, 6, (r - 7) * 2);
+              g.fillRect(cx - r + 7, cy - 3, (r - 7) * 2, 6);
+            }
+          } else {
+            g.fillStyle = "#54381f"; g.beginPath(); g.arc(cx, cy, r + 5, 0, 7); g.fill();
+            const grad = g.createRadialGradient(cx - 10, cy - 12, 4, cx, cy, r);
+            if (face.round.lit) { grad.addColorStop(0, "#ffe9b8"); grad.addColorStop(1, "#ffb84d"); }
+            else { grad.addColorStop(0, "#4c5a64"); grad.addColorStop(1, "#2c363e"); }
+            g.fillStyle = grad; g.beginPath(); g.arc(cx, cy, r - 2, 0, 7); g.fill();
+            g.strokeStyle = "#54381f"; g.lineWidth = 7;
+            g.beginPath(); g.moveTo(cx, cy - r + 4); g.lineTo(cx, cy + r - 4); g.stroke();
+            g.beginPath(); g.moveTo(cx - r + 4, cy); g.lineTo(cx + r - 4, cy); g.stroke();
+          }
         }
       }
     }).tex;
   }
-  const wallTex = wallTexture(false), wallGlowTex = wallTexture(true);
-  const roofTex = canvasTexture(THREE, 512, 512, (g, w, h) => { // 瓦紋（淺色，靠材質色染色）
-    g.fillStyle = "#8a7a6e"; g.fillRect(0, 0, w, h);
+  const wallTexA = wallAtlas(0, false), wallGlowA = wallAtlas(0, true);
+  const wallTexB = wallAtlas(1, false), wallGlowB = wallAtlas(1, true);
+  // 單位屋盒 UV 重映射：+z 正面/-z 背面/±x 側面/+y-y 山牆象限（屋頂覆蓋頂面）
+  function houseBoxGeo() {
+    const geo = new THREE.BoxGeometry(1, 1, 1); geo.translate(0, 0.5, 0);
+    const uv = geo.attributes.uv;
+    const quads = [[0.5, 0.5], [0.5, 0.5], [0.5, 0], [0.5, 0], [0, 0.5], [0, 0]];
+    for (let f = 0; f < 6; f++) for (let v = 0; v < 4; v++) {
+      const i = f * 4 + v;
+      uv.setXY(i, quads[f][0] + uv.getX(i) * 0.5, quads[f][1] + uv.getY(i) * 0.5);
+    }
+    uv.needsUpdate = true;
+    return geo;
+  }
+  const roofTex = canvasTexture(THREE, 512, 512, (g, w, h) => { // 瓦紋（淺色染色基底，逐瓦色差/苔斑/破瓦）
+    g.fillStyle = "#6e5c4e"; g.fillRect(0, 0, w, h);
+    let seed = 991; const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
     const rowH = 44, tileW = 64;
     for (let row = 0; row < h / rowH + 1; row++) {
       for (let i = -1; i < w / tileW + 1; i++) {
-        const v = 178 + ((i * 37 + row * 61) % 40);
-        g.fillStyle = `rgb(${v},${v - 12},${v - 26})`;
+        const r1 = rnd(), v = 158 + r1 * 62;
+        const warm = rnd() < 0.24, mossy = rnd() < 0.13;
+        g.fillStyle = mossy ? `rgb(${v * 0.72},${v * 0.82},${v * 0.58})`
+          : warm ? `rgb(${v + 16},${v - 14},${v - 40})` : `rgb(${v},${v - 12},${v - 26})`;
         const x = i * tileW + (row % 2) * tileW / 2, y = row * rowH;
         g.beginPath(); g.roundRect(x + 2, y, tileW - 4, rowH + 10, [0, 0, 14, 14]); g.fill();
-        g.fillStyle = "rgba(255,255,255,.16)"; g.fillRect(x + 4, y + 3, tileW - 8, 5);
-        g.fillStyle = "rgba(40,30,24,.45)"; g.fillRect(x + 2, y + rowH + 4, tileW - 4, 6);
+        // 瓦面弧形高光（筒瓦感）＋下緣投影
+        const grad = g.createLinearGradient(x, y, x + tileW, y);
+        grad.addColorStop(0, "rgba(40,30,24,.34)"); grad.addColorStop(0.42, "rgba(255,252,240,.2)");
+        grad.addColorStop(0.72, "rgba(255,252,240,.02)"); grad.addColorStop(1, "rgba(40,30,24,.4)");
+        g.fillStyle = grad;
+        g.beginPath(); g.roundRect(x + 2, y, tileW - 4, rowH + 10, [0, 0, 14, 14]); g.fill();
+        g.fillStyle = "rgba(255,255,255,.15)"; g.fillRect(x + 5, y + 3, tileW - 10, 5);
+        g.fillStyle = "rgba(40,30,24,.5)"; g.fillRect(x + 2, y + rowH + 4, tileW - 4, 6);
+        if (rnd() < 0.07) { // 破瓦咬口
+          g.fillStyle = "rgba(52,40,30,.9)";
+          g.beginPath(); g.arc(x + 10 + rnd() * 44, y + rowH + 6, 6 + rnd() * 7, 0, 7); g.fill();
+        }
+        for (let k = 0; k < 9; k++) {
+          g.fillStyle = rnd() < 0.5 ? "rgba(70,58,44,.3)" : "rgba(240,232,214,.22)";
+          g.fillRect(x + 6 + rnd() * (tileW - 12), y + 6 + rnd() * rowH, 3, 3);
+        }
       }
+    }
+    for (let i = 0; i < 26; i++) { // 跨瓦苔/塵色斑
+      const x = rnd() * w, y = rnd() * h, r = 26 + rnd() * 78;
+      const grad = g.createRadialGradient(x, y, 0, x, y, r);
+      grad.addColorStop(0, rnd() < 0.55 ? "rgba(92,116,62,.2)" : "rgba(120,100,74,.2)");
+      grad.addColorStop(1, "rgba(92,116,62,0)");
+      g.fillStyle = grad; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
     }
   }).tex;
   roofTex.wrapS = roofTex.wrapT = THREE.RepeatWrapping;
+  const roofShingleTex = canvasTexture(THREE, 512, 512, (g, w, h) => { // 木瓦片屋頂（第二材質，破全鎮同瓦）
+    g.fillStyle = "#4a3826"; g.fillRect(0, 0, w, h);
+    let seed = 7331; const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+    const rowH = 58, tileW = 52;
+    for (let row = 0; row < h / rowH + 1; row++) {
+      for (let i = -1; i < w / tileW + 1; i++) {
+        const v = 128 + rnd() * 58, grey = rnd() < 0.3;
+        g.fillStyle = grey ? `rgb(${v},${v - 6},${v - 16})` : `rgb(${v + 34},${v - 2},${v - 52})`;
+        const x = i * tileW + (row % 2) * tileW / 2 + (rnd() - 0.5) * 3, y = row * rowH;
+        g.beginPath();
+        g.moveTo(x + 2, y); g.lineTo(x + tileW - 2, y);
+        g.lineTo(x + tileW - 4, y + rowH + 12); g.lineTo(x + tileW / 2, y + rowH + 20);
+        g.lineTo(x + 4, y + rowH + 12); g.closePath(); g.fill();
+        g.strokeStyle = "rgba(66,46,28,.55)"; g.lineWidth = 1.7;
+        for (let k = 0; k < 4; k++) {
+          g.beginPath();
+          const gx = x + 9 + k * 11 + rnd() * 4;
+          g.moveTo(gx, y + 4); g.lineTo(gx + (rnd() - 0.5) * 5, y + rowH + 8); g.stroke();
+        }
+        g.fillStyle = "rgba(255,240,210,.14)"; g.fillRect(x + 4, y + 3, tileW - 8, 5);
+        g.fillStyle = "rgba(36,26,16,.55)"; g.fillRect(x + 2, y + rowH + 9, tileW - 4, 7);
+        g.fillStyle = "#2e3236"; // 釘頭
+        g.beginPath(); g.arc(x + tileW / 2, y + rowH - 4, 3.2, 0, 7); g.fill();
+      }
+    }
+    for (let i = 0; i < 20; i++) {
+      const x = rnd() * w, y = rnd() * h, r = 24 + rnd() * 70;
+      const grad = g.createRadialGradient(x, y, 0, x, y, r);
+      grad.addColorStop(0, "rgba(96,118,64,.18)"); grad.addColorStop(1, "rgba(96,118,64,0)");
+      g.fillStyle = grad; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+    }
+  }).tex;
+  roofShingleTex.wrapS = roofShingleTex.wrapT = THREE.RepeatWrapping;
   const stoneTex = canvasTexture(THREE, 512, 512, (g, w, h) => { // 石砌塊
     g.fillStyle = "#62666a"; g.fillRect(0, 0, w, h);
     for (let row = 0; row < 8; row++) for (let i = -1; i < 5; i++) {
@@ -308,6 +546,46 @@ export function buildTown(THREE, scene, onNotice) {
     g.fillStyle = "#54381f"; g.fillRect(124, 34, 7, 42);
     g.strokeStyle = "#c9cdd4"; g.lineWidth = 8; // 門環
     g.beginPath(); g.arc(206, 208, 20, 0, 7); g.stroke();
+  }).tex;
+  const doorTex2 = canvasTexture(THREE, 256, 384, (g, w, h) => { // 雙開拱門（第二型門）
+    g.fillStyle = "#3e2c1a"; g.fillRect(0, 0, w, h);
+    for (const side of [0, 1]) {
+      const ox = 14 + side * 114;
+      for (let i = 0; i < 2; i++) {
+        g.fillStyle = `rgb(${96 + side * 10 + i * 12},${66 + i * 8},${40 + i * 5})`;
+        g.fillRect(ox + i * 56, 54, 52, h - 68);
+      }
+      g.strokeStyle = "rgba(40,26,14,.65)"; g.lineWidth = 2.4;
+      for (let k = 0; k < 6; k++) {
+        g.beginPath();
+        const gx = ox + 12 + k * 18;
+        g.moveTo(gx, 60); g.lineTo(gx + (k % 2 ? 3 : -3), h - 20); g.stroke();
+      }
+    }
+    g.fillStyle = "#54381f"; // 拱形氣窗
+    g.beginPath(); g.arc(w / 2, 78, 72, Math.PI, 0); g.lineTo(w / 2 + 72, 92); g.lineTo(w / 2 - 72, 92);
+    g.closePath(); g.fill();
+    const grad = g.createLinearGradient(0, 10, 0, 92);
+    grad.addColorStop(0, "#ffe3a3"); grad.addColorStop(1, "#ffab4a");
+    g.fillStyle = grad;
+    g.beginPath(); g.arc(w / 2, 80, 60, Math.PI, 0); g.lineTo(w / 2 + 60, 88); g.lineTo(w / 2 - 60, 88);
+    g.closePath(); g.fill();
+    g.strokeStyle = "#54381f"; g.lineWidth = 7;
+    for (const a of [-0.9, -0.45, 0, 0.45, 0.9]) {
+      g.beginPath(); g.moveTo(w / 2, 86);
+      g.lineTo(w / 2 + Math.sin(a) * 60, 86 - Math.cos(a) * 60); g.stroke();
+    }
+    g.fillStyle = "#2e3236"; // 鐵帶＋門釘
+    g.fillRect(10, 150, w - 20, 17); g.fillRect(10, h - 92, w - 20, 17);
+    g.fillRect(w / 2 - 5, 92, 10, h - 106);
+    g.fillStyle = "#9aa2aa";
+    for (const y of [158, h - 84]) for (let i = 0; i < 6; i++) {
+      g.beginPath(); g.arc(30 + i * 40, y, 5.5, 0, 7); g.fill();
+    }
+    g.strokeStyle = "#c9cdd4"; g.lineWidth = 7; // 雙門環
+    g.beginPath(); g.arc(w / 2 - 30, 224, 17, 0, 7); g.stroke();
+    g.beginPath(); g.arc(w / 2 + 30, 224, 17, 0, 7); g.stroke();
+    g.fillStyle = "rgba(30,22,14,.5)"; g.fillRect(0, h - 26, w, 26); // 門腳踢痕
   }).tex;
   const crateTex = canvasTexture(THREE, 256, 256, (g, w, h) => {
     g.fillStyle = "#9a7a52"; g.fillRect(0, 0, w, h);
@@ -357,18 +635,24 @@ export function buildTown(THREE, scene, onNotice) {
     uv.needsUpdate = true; return geo;
   }
   const pavingTex = canvasTexture(THREE, 1024, 1024, (g, w, h) => { // 石板路：錯縫大石板
-    g.fillStyle = "#4c4a42"; g.fillRect(0, 0, w, h); // 深色苔縫
-    const rowH = 128, slabW = 256;
-    for (let row = 0; row < h / rowH; row++) {
-      const off = (row % 2) * slabW / 2;
-      for (let i = -1; i < w / slabW + 1; i++) {
-        const x = i * slabW + off, y = row * rowH, r1 = hash2(i + row * 7, row * 13);
-        const v = 112 + r1 * 62, warm = hash2(i * 3, row * 5) < 0.3;
-        const inset = 3 + hash2(i * 11, row * 17) * 7; // 縫寬逐塊不同
+    g.fillStyle = "#605a4e"; g.fillRect(0, 0, w, h); // 苔縫（第四輪再淺一階，磚格感減弱）
+    // 不規則旗石：列高/石寬逐列變化（總和=1024 無縫），取代等寬磚牆式排法
+    const rowHs = [168, 132, 188, 146, 172, 128, 90];
+    const rowSlabs = [[300, 232, 356, 136], [196, 318, 244, 266], [352, 208, 286, 178],
+      [238, 292, 188, 306], [322, 252, 210, 240], [214, 336, 262, 212], [286, 228, 310, 200]];
+    let yCursor = 0;
+    for (let row = 0; row < rowHs.length; row++) {
+      const rowH = rowHs[row], y = yCursor; yCursor += rowH;
+      let xCursor = -Math.floor(hash2(row, 811) * 160);
+      for (let i = 0; xCursor < w + 80; i++) {
+        const slabW = rowSlabs[row][i % 4], x = xCursor; xCursor += slabW;
+        const r1 = hash2(i + row * 7, row * 13);
+        const v = 112 + r1 * 52, warm = hash2(i * 3, row * 5) < 0.34; // 明暗差收窄，破棋盤格
+        const inset = 2.5 + hash2(i * 11, row * 17) * 5.5; // 縫寬逐塊不同
         g.fillStyle = warm ? `rgb(${v + 18},${v + 4},${v - 16})` : `rgb(${v},${v + 4},${v - 2})`;
         g.beginPath();
         g.roundRect(x + inset, y + inset, slabW - inset * 2, rowH - inset * 2,
-          6 + hash2(i * 13, row * 19) * 12); g.fill();
+          10 + hash2(i * 13, row * 19) * 18); g.fill();
         if (hash2(i * 23, row * 29) < 0.2) { // 邊角崩缺（暗色咬口）
           g.fillStyle = "rgba(52,50,42,.85)";
           const cx2 = x + (hash2(i, row) < 0.5 ? inset : slabW - inset);
@@ -377,12 +661,12 @@ export function buildTown(THREE, scene, onNotice) {
         }
         // 磨損亮面（中央偏上）＋下緣暗邊，做出石板厚度感
         const grad = g.createLinearGradient(x, y, x, y + rowH);
-        grad.addColorStop(0, "rgba(255,252,240,.20)");
+        grad.addColorStop(0, "rgba(255,252,240,.13)");
         grad.addColorStop(0.45, "rgba(255,252,240,.04)");
-        grad.addColorStop(1, "rgba(30,28,22,.28)");
+        grad.addColorStop(1, "rgba(30,28,22,.19)");
         g.fillStyle = grad;
         g.beginPath(); g.roundRect(x + 5, y + 5, slabW - 10, rowH - 10, 10); g.fill();
-        g.fillStyle = "rgba(255,255,255,.13)"; g.fillRect(x + 12, y + 9, slabW - 24, 5);
+        g.fillStyle = "rgba(255,255,255,.07)"; g.fillRect(x + 12, y + 9, slabW - 24, 5); // 上緣亮線減弱（原每塊一道=規律格線）
         for (let k = 0; k < 46; k++) { // 石面砂礫
           const sx = x + 10 + hash2(i * 91 + k, row * 57) * (slabW - 20);
           const sy = y + 8 + hash2(i * 37, row * 71 + k) * (rowH - 16);
@@ -415,7 +699,7 @@ export function buildTown(THREE, scene, onNotice) {
   }).tex;
   pavingTex.wrapS = pavingTex.wrapT = THREE.RepeatWrapping; pavingTex.anisotropy = 16;
   const plankTex = canvasTexture(THREE, 1024, 1024, (g, w, h) => { // 木板棧道：風化板條＋木紋＋釘
-    g.fillStyle = "#3d2c1c"; g.fillRect(0, 0, w, h);
+    g.fillStyle = "#4a3826"; g.fillRect(0, 0, w, h);
     const rowH = 64;
     for (let row = 0; row < h / rowH; row++) {
       const segOff = (row % 3) * 170;
@@ -424,7 +708,7 @@ export function buildTown(THREE, scene, onNotice) {
         const v = 118 + r1 * 36;
         g.fillStyle = `rgb(${v + 38},${v + 2},${v - 52})`;
         g.fillRect(x + 3, y + 3, 506, rowH - 6);
-        g.fillStyle = "rgba(255,240,210,.13)"; g.fillRect(x + 3, y + 5, 506, 6);
+        g.fillStyle = "rgba(255,240,210,.08)"; g.fillRect(x + 3, y + 5, 506, 6);
         g.fillStyle = "rgba(40,26,14,.4)"; g.fillRect(x + 3, y + rowH - 9, 506, 6);
         for (let k = 0; k < 7; k++) { // 木紋波線
           g.strokeStyle = `rgba(84,58,34,${0.22 + hash2(k, row * 9 + i) * 0.25})`;
@@ -478,7 +762,7 @@ export function buildTown(THREE, scene, onNotice) {
     for (let i = 0; i < 90; i++) { // 腳印壓痕（成對橢圓）
       const x = hash2(i, 61) * w, y = hash2(67, i) * h, a = hash2(i, 71) * 6.28;
       g.save(); g.translate(x, y); g.rotate(a);
-      g.fillStyle = "rgba(74,60,42,.4)";
+      g.fillStyle = "rgba(74,60,42,.24)";
       g.beginPath(); g.ellipse(0, 0, 7, 13, 0, 0, 7); g.fill();
       g.beginPath(); g.ellipse(15, 16, 7, 13, 0, 0, 7); g.fill();
       g.restore();
@@ -533,17 +817,17 @@ export function buildTown(THREE, scene, onNotice) {
   grassDetailTex.wrapS = grassDetailTex.wrapT = THREE.RepeatWrapping; grassDetailTex.anisotropy = 16;
   const grassBladeTex = canvasTexture(THREE, 256, 256, (g, w, h) => { // 交叉面片草叢（alphaTest）
     g.clearRect(0, 0, w, h);
-    for (let i = 0; i < 64; i++) {
-      const bx = 18 + hash2(i, 211) * (w - 36);
-      const bh = 105 + hash2(i, 223) * 138;
-      const lean = (hash2(i, 227) - 0.5) * 92;
+    for (let i = 0; i < 96; i++) {
+      const bx = 14 + hash2(i, 211) * (w - 28);
+      const bh = 68 + Math.pow(hash2(i, 223), 1.4) * 122;
+      const lean = (hash2(i, 227) - 0.5) * 104;
       const tone = hash2(i, 229);
-      const col = tone < 0.3 ? "#5c7a4a" : tone < 0.62 ? "#6d8a52" : tone < 0.86 ? "#819c5e" : "#a3b478";
+      const col = tone < 0.22 ? "#6d8756" : tone < 0.52 ? "#7f9a62" : tone < 0.8 ? "#93ac70" : "#b4c08a";
       g.fillStyle = col;
-      g.beginPath(); // 錐形葉片（底寬尖細、微彎）
-      g.moveTo(bx - 5.5, h);
-      g.quadraticCurveTo(bx - 2 + lean * 0.4, h - bh * 0.62, bx + lean, h - bh);
-      g.quadraticCurveTo(bx + 2 + lean * 0.4, h - bh * 0.62, bx + 5.5, h);
+      g.beginPath(); // 細葉片（多而細，取代深綠尖刺團）
+      g.moveTo(bx - 4.8, h);
+      g.quadraticCurveTo(bx - 1.2 + lean * 0.4, h - bh * 0.62, bx + lean, h - bh);
+      g.quadraticCurveTo(bx + 1.2 + lean * 0.4, h - bh * 0.62, bx + 4.8, h);
       g.closePath(); g.fill();
       g.strokeStyle = "rgba(230,240,200,.34)"; g.lineWidth = 1.6; // 葉脈高光
       g.beginPath(); g.moveTo(bx, h - 4);
@@ -557,10 +841,10 @@ export function buildTown(THREE, scene, onNotice) {
   grassBladeTex.anisotropy = 8;
   const leafTex = canvasTexture(THREE, 256, 256, (g, w, h) => { // 落葉貼花（alphaTest）
     g.clearRect(0, 0, w, h);
-    const cols = ["#b57a3e", "#c47b2b", "#9a6a3a", "#a84a3a", "#c9a45c", "#7d8a4c"];
-    for (let i = 0; i < 86; i++) {
+    const cols = ["#a8743c", "#9a6f3e", "#8f6538", "#96584a", "#b08d54", "#7d8452"]; // 第四輪去飽和（原橘紅貼花太跳）
+    for (let i = 0; i < 62; i++) {
       const x = 16 + hash2(i, 241) * (w - 32), y = 16 + hash2(251, i) * (h - 32);
-      const r = 7 + hash2(i, 257) * 10, a = hash2(i, 263) * 6.28;
+      const r = 5 + hash2(i, 257) * 7.5, a = hash2(i, 263) * 6.28;
       g.save(); g.translate(x, y); g.rotate(a);
       g.fillStyle = cols[i % cols.length];
       g.beginPath(); g.ellipse(0, 0, r, r * 0.52, 0, 0, 7); g.fill();
@@ -677,15 +961,34 @@ export function buildTown(THREE, scene, onNotice) {
       g.fillStyle = `rgb(${v},${v - 8},${v - 24})`;
       g.beginPath(); g.ellipse(x, y, r, r * 0.64, 0, 0, 7); g.fill();
     }
+    for (let i = 0; i < 26; i++) { // 內部乾濕色斑，破均勻填色
+      const x = hash2(i, 419) * w, y = hash2(421, i) * h, r = 22 + hash2(i, 431) * 58;
+      const grad = g.createRadialGradient(x, y, 0, x, y, r);
+      const tone = hash2(i, 433) < 0.5 ? "96,80,56" : "150,130,96";
+      grad.addColorStop(0, `rgba(${tone},.3)`); grad.addColorStop(1, `rgba(${tone},0)`);
+      g.fillStyle = grad; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+    }
     g.restore();
+    // 徑向羽化：邊緣 alpha 漸消（第四輪，屋腳裙邊不再是矩形土板）
+    g.globalCompositeOperation = "destination-out";
+    const fade = g.createRadialGradient(128, 128, 52, 128, 128, 128);
+    fade.addColorStop(0, "rgba(0,0,0,0)"); fade.addColorStop(0.72, "rgba(0,0,0,.28)");
+    fade.addColorStop(1, "rgba(0,0,0,1)");
+    g.fillStyle = fade; g.fillRect(0, 0, w, h);
+    g.globalCompositeOperation = "source-over";
   }).tex;
-  const aoTex = canvasTexture(THREE, 256, 256, (g, w, h) => { // 假 AO 漸層（牆腳/攤位/樹下）
+  const aoTex = canvasTexture(THREE, 256, 256, (g, w, h) => { // 假 AO：橢圓柔邊接觸影
     g.clearRect(0, 0, w, h);
-    const grad = g.createRadialGradient(128, 128, 18, 128, 128, 128);
-    grad.addColorStop(0, "rgba(24,19,13,.62)");
-    grad.addColorStop(0.62, "rgba(24,19,13,.34)");
-    grad.addColorStop(1, "rgba(24,19,13,0)");
-    g.fillStyle = grad; g.fillRect(0, 0, w, h);
+    // 第四輪：原矩形框在土院上讀成矩形土板邊界；改橢圓徑向漸層（牆腳暗、向外消散）
+    g.save(); g.translate(128, 128); g.scale(1, 0.86);
+    const grad = g.createRadialGradient(0, 0, 34, 0, 0, 126);
+    grad.addColorStop(0, "rgba(22,17,11,.34)");
+    grad.addColorStop(0.62, "rgba(22,17,11,.2)");
+    grad.addColorStop(0.86, "rgba(22,17,11,.07)");
+    grad.addColorStop(1, "rgba(22,17,11,0)");
+    g.fillStyle = grad;
+    g.beginPath(); g.arc(0, 0, 126, 0, 7); g.fill();
+    g.restore();
   }).tex;
   const fadeAlphaTex = canvasTexture(THREE, 256, 256, (g, w, h) => { // 場院貼花邊緣羽化（alphaMap, uv1）
     const grad = g.createRadialGradient(128, 128, 40, 128, 128, 128);
@@ -703,11 +1006,12 @@ export function buildTown(THREE, scene, onNotice) {
   const paveMatWarm = enhanceGroundMaterial(paveMat.clone(),
     { macroScale: 0.13, macroBlend: 0.42, detailBlend: 0.14, patchScale: 0.028,
       wetDrop: 0.18, roughVar: 0.2, seed: 8.1 });
-  paveMatWarm.color.set(0xead9bc);
+  paveMatWarm.color.set(0xece0c8); // 第四輪：三色階拉近，環街×放射路×廣場交界不再雙色硬接縫
   const paveMatCool = enhanceGroundMaterial(paveMat.clone(),
     { macroScale: 0.13, macroBlend: 0.42, detailBlend: 0.14, patchScale: 0.028,
       wetDrop: 0.22, roughVar: 0.2, seed: 11.7 });
-  paveMatCool.color.set(0xd6dee4);
+  paveMatCool.color.set(0xe0e2d6);
+  paveMat.color.set(0xe8dfcc);
 
   function awningTexture(colorHex) { // 條紋遮陽棚（奶油色＋攤位色）
     const c = "#" + colorHex.toString(16).padStart(6, "0");
@@ -724,9 +1028,14 @@ export function buildTown(THREE, scene, onNotice) {
     }).tex;
   }
   // 共用材質（instanced 房子用白色基底＋instanceColor 染色；代理建築 clone 後設 color）
-  const wallMat = new THREE.MeshStandardMaterial({
-    map: wallTex, emissiveMap: wallGlowTex, emissive: 0xffb84d, emissiveIntensity: 1.15, roughness: 0.95 });
-  const roofMat = new THREE.MeshStandardMaterial({ map: roofTex, roughness: 0.95 });
+  const wallMatA = new THREE.MeshStandardMaterial({
+    map: wallTexA, emissiveMap: wallGlowA, emissive: 0xffb84d, emissiveIntensity: 1.05, roughness: 0.95 });
+  const wallMatB = new THREE.MeshStandardMaterial({
+    map: wallTexB, emissiveMap: wallGlowB, emissive: 0xffb84d, emissiveIntensity: 1.05, roughness: 0.95 });
+  const roofMat = new THREE.MeshStandardMaterial({ map: roofTex, bumpMap: roofTex, bumpScale: 0.35, roughness: 0.95 });
+  const roofShingleMat = new THREE.MeshStandardMaterial({
+    map: roofShingleTex, bumpMap: roofShingleTex, bumpScale: 0.3, roughness: 0.97 });
+  const doorMat2 = new THREE.MeshStandardMaterial({ map: doorTex2, roughness: 0.9 });
   const stoneBaseMat = new THREE.MeshStandardMaterial({ map: stoneTexBase, roughness: 1 });
   const doorMat = new THREE.MeshStandardMaterial({ map: doorTex, roughness: 0.9 });
 
@@ -782,7 +1091,7 @@ export function buildTown(THREE, scene, onNotice) {
   /* ---------- 地面主貼圖（4096 分區底圖：草地色階/土斑花點、鎮內夯土、道路底襯、
      城外獸道雙車轍＋獸蹄印、牆內外過渡；近看細節由下方貼花層補） ---------- */
   const groundTex = canvasTexture(THREE, 4096, 4096, (g, w, h) => {
-    g.fillStyle = "#5e7a44"; g.fillRect(0, 0, w, h);
+    g.fillStyle = "#526b3a"; g.fillRect(0, 0, w, h);
     const cx = w / 2, cy = h / 2, s = w / 760; // 世界 ±380m → 貼圖（≈5.4px/m）
     const W = (x, z) => [cx + x * s, cy + z * s];
     // 草原大色塊（色階層次）＋乾草/土斑
@@ -791,7 +1100,7 @@ export function buildTown(THREE, scene, onNotice) {
       const grad = g.createRadialGradient(x, y, 0, x, y, r);
       const pick = Math.random();
       const tone = pick < 0.42 ? "86,112,58" : pick < 0.78 ? "70,96,52" : pick < 0.92 ? "128,138,78" : "116,98,68";
-      grad.addColorStop(0, `rgba(${tone},.18)`); grad.addColorStop(1, `rgba(${tone},0)`);
+      grad.addColorStop(0, `rgba(${tone},.24)`); grad.addColorStop(1, `rgba(${tone},0)`);
       g.fillStyle = grad; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
     }
     for (let i = 0; i < 76000; i++) { // 草紋細噪
@@ -829,8 +1138,8 @@ export function buildTown(THREE, scene, onNotice) {
         const fade = r0 < FENCE_R ? 1 : Math.max(0.12, 1 - (r0 - FENCE_R) / 215);
         seg(r0, r1, 0, width + 2.6, `rgba(88,74,52,${0.5 * fade})`);      // 土帶邊暈
         seg(r0, r1, 0, width, `rgba(126,106,76,${0.92 * fade})`);         // 踏實土面
-        seg(r0, r1, -width * 0.27, 1.55, `rgba(72,56,38,${0.85 * fade})`); // 左車轍
-        seg(r0, r1, width * 0.27, 1.55, `rgba(72,56,38,${0.85 * fade})`);  // 右車轍
+        seg(r0, r1, -width * 0.27, 1.35, `rgba(72,56,38,${0.58 * fade})`); // 左車轍（第四輪減淡，雙線不再像鐵軌）
+        seg(r0, r1, width * 0.27, 1.35, `rgba(72,56,38,${0.58 * fade})`);  // 右車轍
         seg(r0, r1, 0, width * 0.3, `rgba(104,126,70,${0.22 * fade})`);    // 中央草脊
       }
       // 獸蹄印：沿轍交錯的成對小蹄（出牆後漸疏漸淡）
@@ -865,7 +1174,7 @@ export function buildTown(THREE, scene, onNotice) {
     beastTrail(0, -372, 9); beastTrail(-264, -264, 7.6); beastTrail(-264, 264, 7);
     // 鎮內夯土（中心亮、邊緣暗）
     const dirtGrad = g.createRadialGradient(cx, cy, 0, cx, cy, FENCE_R * s);
-    dirtGrad.addColorStop(0, "#8a785c"); dirtGrad.addColorStop(0.72, "#7f6e52");
+    dirtGrad.addColorStop(0, "#857356"); dirtGrad.addColorStop(0.72, "#7c6a50");
     dirtGrad.addColorStop(1, "#6f6049");
     g.fillStyle = dirtGrad;
     g.beginPath(); g.arc(cx, cy, FENCE_R * s, 0, 7); g.fill();
@@ -875,12 +1184,25 @@ export function buildTown(THREE, scene, onNotice) {
       g.fillRect(cx + Math.cos(a) * r, cy + Math.sin(a) * r, 3, 3);
     }
     // 分區底色（商業東/酒吧民宿南/獵人東北/行政西北/民居西南，淡色扇形）
-    for (const [a0, a1, tone] of [[-0.75, 0.85, "rgba(214,150,80,.16)"], [0.85, 1.95, "rgba(200,120,90,.15)"],
-        [-1.55, -0.75, "rgba(170,130,90,.15)"], [-2.75, -1.55, "rgba(150,160,170,.16)"],
-        [1.95, 3.15, "rgba(190,175,130,.13)"], [-3.15, -2.75, "rgba(190,175,130,.13)"]]) {
+    for (const [a0, a1, tone] of [[-0.75, 0.85, "rgba(214,150,80,.09)"], [0.85, 1.95, "rgba(200,120,90,.085)"],
+        [-1.55, -0.75, "rgba(170,130,90,.085)"], [-2.75, -1.55, "rgba(150,160,170,.09)"],
+        [1.95, 3.15, "rgba(190,175,130,.075)"], [-3.15, -2.75, "rgba(190,175,130,.075)"]]) { // 第四輪：扇形分區降 alpha，邊界不再是直線色切
       g.fillStyle = tone;
       g.beginPath(); g.moveTo(cx, cy);
       g.arc(cx, cy, FENCE_R * s, a0, a1); g.closePath(); g.fill();
+    }
+    // 鎮內土院大色斑：乾土/濕土/苔意/踩實灰土交錯，打破整片平坦 tan 色塊（第四輪）
+    for (let i = 0; i < 260; i++) {
+      const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * (FENCE_R - 6) * s;
+      const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r;
+      const rad = (7 + Math.random() * 26) * s;
+      const grad = g.createRadialGradient(x, y, 0, x, y, rad);
+      const tone = ["150,128,92", "104,88,62", "110,118,78", "128,116,96", "92,78,56"][i % 5];
+      grad.addColorStop(0, `rgba(${tone},${0.13 + Math.random() * 0.17})`);
+      grad.addColorStop(1, `rgba(${tone},0)`);
+      g.fillStyle = grad;
+      g.save(); g.translate(x, y); g.rotate(Math.random() * 3); g.scale(1, 0.62 + Math.random() * 0.4);
+      g.beginPath(); g.arc(0, 0, rad, 0, 7); g.fill(); g.restore();
     }
     // 場院色塊底襯：市場/工坊/秤重所/旅店（上方另有木板/石板貼花）
     const yard = (x, z, rx, rz, tone) => {
@@ -902,11 +1224,13 @@ export function buildTown(THREE, scene, onNotice) {
       line(width + 2.4, "rgba(56,47,35,.62)");
       line(width + 0.9, "rgba(104,88,64,.9)");
     };
-    roadUnder(0, 0, LANDMARKS.auction.x, LANDMARKS.auction.z, 6.4);
+    const auctionDoor = doorPoint(LANDMARKS.auction, DOOR_END.auction);
+    const officeDoor = doorPoint(LANDMARKS.office, DOOR_END.office);
+    roadUnder(0, 0, auctionDoor.x, auctionDoor.z, 6.4);
     roadUnder(0, 0, LANDMARKS.inn.x, LANDMARKS.inn.z, 6.4);
-    roadUnder(0, 0, LANDMARKS.office.x, LANDMARKS.office.z, 5.6);
+    roadUnder(0, 0, officeDoor.x, officeDoor.z, 5.6);
     roadUnder(0, 0, LANDMARKS.market.x, LANDMARKS.market.z, 6);
-    roadUnder(LANDMARKS.auction.x, LANDMARKS.auction.z, LANDMARKS.scale.x, LANDMARKS.scale.z, 5);
+    roadUnder(auctionDoor.x, auctionDoor.z, LANDMARKS.scale.x, LANDMARKS.scale.z, 5);
     roadUnder(LANDMARKS.scale.x, LANDMARKS.scale.z, LANDMARKS.workshop.x, LANDMARKS.workshop.z, 5);
     roadUnder(0, 0, LANDMARKS.record.x, LANDMARKS.record.z, 4.6);
     roadUnder(0, 0, LANDMARKS.board.x, LANDMARKS.board.z, 4.6);
@@ -1042,50 +1366,66 @@ export function buildTown(THREE, scene, onNotice) {
   // 共 9 個 draw；窗與半木構畫在牆面貼圖（emissiveMap 保發光窗），不再用實體窗件。
   // 代理房子（inn/auction/workshop，GLB 熱替換要能整組隱藏）維持獨立群組。
   const houseSpecs = [];
+  // 建築佈局統一規則（2026-12-25 層主回報「有的在前有的在後、兩棟黏著、有的是斜的」）：
+  // 全鎮建築正面一律朝鎮心＝牆面平行環街切線（faceCenter），消除固定建築任意斜角
+  // （修前 18 棟偏差 >5°、最大 90°）；城區每排固定半徑＋固定進深＝統一前緣退縮線，
+  // 消除半徑抖動 ±1.5m 與進深差造成的前後參差；候選加 OBB 最小棟距 2m，
+  // 消除修前 42 對重疊、119 對間距 <2m 的黏著。buildingLayoutAudit() 可稽核。
+  const faceCenter = (x, z) => Math.atan2(-x, -z);
   function addHouse(x, z, w, d, hgt, wallColor, roofColor, ry = 0, sign = null, opts = {}) {
     const s = { x, z, w, d, h: hgt, wall: wallColor, roof: roofColor, ry, sign,
       roofStyle: opts.roofStyle || "gable", chimney: !!opts.chimney,
-      landmark: !!opts.landmark, proxy: opts.proxy || null };
+      landmark: !!opts.landmark, proxy: opts.proxy || null,
+      kind: opts.kind || "city", row: opts.row ?? null };
     houseSpecs.push(s);
     if (opts.box) boxColliders.push({ x, z, hw: w / 2, hd: d / 2, ry });
     else colliders.push({ x, z, r: Math.hypot(w, d) / 2 * 0.82 });
     return s;
   }
-  addHouse(LANDMARKS.inn.x, LANDMARKS.inn.z, 13, 10, 6.4, PAL.plaster, PAL.roof, 0.5, "旅店",
-    { proxy: "inn", landmark: true, chimney: true });
-  addHouse(LANDMARKS.auction.x, LANDMARKS.auction.z, 12, 9, 5.8, 0xdcc8a8, 0x5e4a6e, -0.6, "競標所",
-    { proxy: "auction", landmark: true });
-  addHouse(LANDMARKS.office.x, LANDMARKS.office.z, 10, 8, 5.2, PAL.plaster, 0x4a5a6e, 0.25, "獵場監辦公室",
-    { landmark: true, roofStyle: "pyramid", chimney: true });
-  addHouse(LANDMARKS.scale.x, LANDMARKS.scale.z, 11, 8, 4.6, 0xcbb894, PAL.roof, -0.35, "獵獲秤重所",
-    { landmark: true, chimney: true });
-  addHouse(LANDMARKS.workshop.x, LANDMARKS.workshop.z, 11, 9, 5.0, 0xb59a78, 0x5e4030, -0.9, "皮革工坊",
-    { proxy: "workshop", landmark: true, roofStyle: "pyramid", chimney: true });
-  addHouse(LANDMARKS.record.x, LANDMARKS.record.z, 10, 8, 4.8, 0xd8e0cc, 0x3f5a4a, 0.7, "生態紀錄所",
-    { landmark: true, chimney: true });
+  addHouse(LANDMARKS.inn.x, LANDMARKS.inn.z, 13, 10, 6.4, PAL.plaster, PAL.roof,
+    faceCenter(LANDMARKS.inn.x, LANDMARKS.inn.z), "旅店",
+    { proxy: "inn", landmark: true, chimney: true, kind: "landmark" });
+  // 遷移保留（2026-12-25）：競標所/獵場監辦公室還原，前緣對齊退縮線、道路止於門前
+  addHouse(LANDMARKS.auction.x, LANDMARKS.auction.z, 12, 9, 5.8, 0xdcc8a8, 0x5e4a6e,
+    faceCenter(LANDMARKS.auction.x, LANDMARKS.auction.z), "競標所",
+    { proxy: "auction", landmark: true, kind: "landmark" });
+  addHouse(LANDMARKS.office.x, LANDMARKS.office.z, 10, 8, 5.2, PAL.plaster, 0x4a5a6e,
+    faceCenter(LANDMARKS.office.x, LANDMARKS.office.z), "獵場監辦公室",
+    { landmark: true, roofStyle: "pyramid", chimney: true, kind: "landmark" });
+  addHouse(LANDMARKS.scale.x, LANDMARKS.scale.z, 11, 8, 4.6, 0xcbb894, PAL.roof,
+    faceCenter(LANDMARKS.scale.x, LANDMARKS.scale.z), "獵獲秤重所",
+    { landmark: true, chimney: true, kind: "landmark" });
+  addHouse(LANDMARKS.workshop.x, LANDMARKS.workshop.z, 11, 9, 5.0, 0xb59a78, 0x5e4030,
+    faceCenter(LANDMARKS.workshop.x, LANDMARKS.workshop.z), "皮革工坊",
+    { proxy: "workshop", landmark: true, roofStyle: "pyramid", chimney: true, kind: "landmark" });
+  addHouse(LANDMARKS.record.x, LANDMARKS.record.z, 10, 8, 4.8, 0xd8e0cc, 0x3f5a4a,
+    faceCenter(LANDMARKS.record.x, LANDMARKS.record.z), "生態紀錄所",
+    { landmark: true, chimney: true, kind: "landmark" });
   // 民居群（填充鎮容，避開主路；雙坡/錐頂交錯、半數有煙囪）
-  const homes = [
-    [-46, -34, 0.4], [-58, 6, 1.1], [-30, 48, -0.3], [8, 58, 0.15], [44, 34, -0.8],
-    [66, -6, 0.9], [34, -66, 0.2], [-16, -58, -0.5], [92, 18, 0.6], [-88, -44, 0.9],
-    [104, -44, -0.2], [-104, 34, 0.3], [58, 78, 0.5], [-52, 84, -0.6]
+  // 民居座標道路淨空版（2026-12-25）：原 14 棟有 9 棟落在後加環街 r57/87/117 上
+  // （中心 r55.6–60.2 等正壓路面），逐棟最小位移（1.5–9m）移至街區帶，朝向不變。
+  const homes = [ // 朝向統一 faceCenter（原任意角度 12 棟偏差 8–89°，2026-12-25 統一）
+    [-54.2, -37.8], [-65.7, 8.1], [-26, 41.1], [10.1, 63.6], [37.1, 30],
+    [66, -6], [34, -66], [-19.3, -63.6], [94.8, 19], [-88, -44],
+    [99.1, -40.6], [-102.5, 34], [58, 78], [-52, 84]
   ];
-  homes.forEach(([hx, hz, ry], i) =>
+  homes.forEach(([hx, hz], i) =>
     addHouse(hx, hz, 7 + (Math.abs(hx * 7) % 3), 6, 4.2 + (Math.abs(hz) % 3) * 0.5,
       [PAL.plaster, 0xdcc8a8, 0xcdbb9c][Math.abs(hx + hz) % 3],
-      [PAL.roof, 0x6e4a3a, 0x54604e][Math.abs(hx) % 3], ry, null,
-      { roofStyle: i % 2 ? "pyramid" : "gable", chimney: i % 2 === 0 }));
+      [PAL.roof, 0x6e4a3a, 0x54604e][Math.abs(hx) % 3], faceCenter(hx, hz), null,
+      { roofStyle: i % 2 ? "pyramid" : "gable", chimney: i % 2 === 0, kind: "home" }));
 
   /* ---------- 繁榮城市：分區招牌建築＋環形街區約 200 棟（規劃圖，種子亂數固定佈局） ---------- */
   let citySeed = 34034;
   const crnd = () => (citySeed = (citySeed * 1103515245 + 12345) % 2147483648) / 2147483648;
   const shopSpecs = [];
   for (const shop of CITY_SHOPS) {
-    const ry = Math.atan2(-shop.x, -shop.z); // 正面朝鎮心街道
+    const ry = faceCenter(shop.x, shop.z); // 正面朝鎮心街道（切線對齊）
     const s = addHouse(shop.x, shop.z, shop.kind === "stable" ? 15 : 12.5, 9.5,
       shop.kind === "bar" || shop.kind === "inn2" ? 6.8 : 5.8,
       [0xe6dcc4, 0xdcc8a8, 0xe2d2b2][shop.name.length % 3],
       [0x7a4a3a, 0x5e4a6e, 0x3f6e5a, 0x8a5a34][shop.name.charCodeAt(0) % 4],
-      ry, shop.name, { landmark: true, chimney: true, box: true,
+      ry, shop.name, { landmark: true, chimney: true, box: true, kind: "shop",
         roofStyle: shop.kind === "stable" ? "pyramid" : "gable" });
     s.shopKind = shop.kind; shopSpecs.push(s);
   }
@@ -1100,6 +1440,82 @@ export function buildTown(THREE, scene, onNotice) {
     const tt = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L2));
     return Math.hypot(x - (ax + dx * tt), z - (az + dz * tt));
   };
+  /* 建築—道路淨空（2026-12-25 層主回報「好幾棟建築物在路中間」後新增）：
+     道路幾何與地板貼花一致——環街 r57/87/117/144 石板寬 ±3.6、放射路/城門大道
+     段寬見下、廣場圓盤 r21.5。固定建築（地標/民居/招牌店）座標已逐棟避路；
+     城區生成候選加 OBB 檢查；buildingRoadAudit() 全鎮稽核應為空。
+     地標自身的目的地道路（路端止於門前）與競標→秤重→工坊鏈路端點不計侵入。 */
+  const RING_STREETS = [57, 87, 117, 144];
+  const ROAD_SEGS = [];
+  for (const [key, width] of [["auction", 6.4], ["inn", 6.4], ["office", 5.6],
+      ["market", 6], ["record", 4.6], ["board", 4.6]]) {
+    const lm = LANDMARKS[key], len = Math.hypot(lm.x, lm.z), ux = lm.x / len, uz = lm.z / len;
+    const endDist = DOOR_END[key] ?? 3; // 競標所/辦公室道路止於門前
+    ROAD_SEGS.push({ key, a: [ux * 19, uz * 19], b: [lm.x - ux * endDist, lm.z - uz * endDist], hw: width / 2 });
+  }
+  const auctionDoorPt = doorPoint(LANDMARKS.auction, DOOR_END.auction);
+  ROAD_SEGS.push({ key: "auction-scale", a: [auctionDoorPt.x, auctionDoorPt.z],
+    b: [LANDMARKS.scale.x, LANDMARKS.scale.z], hw: 2.5 });
+  ROAD_SEGS.push({ key: "scale-workshop", a: [LANDMARKS.scale.x, LANDMARKS.scale.z],
+    b: [LANDMARKS.workshop.x, LANDMARKS.workshop.z], hw: 2.5 });
+  for (const g of CITY_GATES) {
+    const dx = Math.cos(g.ang), dz = Math.sin(g.ang);
+    ROAD_SEGS.push({ key: g.key, a: [dx * 19, dz * 19], b: [dx * 197, dz * 197], hw: 4.75 });
+  }
+  const obbCorners = (x, z, w, d, ry) => {
+    const hw = w / 2, hd = d / 2, pts = [];
+    for (const [lx, lz] of [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]])
+      pts.push([x + lx * Math.cos(ry) + lz * Math.sin(ry),
+                z - lx * Math.sin(ry) + lz * Math.cos(ry)]);
+    return pts;
+  };
+  const segSegDist = (p1, p2, p3, p4) => {
+    const orient = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+    const d1 = orient(p3, p4, p1), d2 = orient(p3, p4, p2),
+          d3 = orient(p1, p2, p3), d4 = orient(p1, p2, p4);
+    if ((d1 > 0) !== (d2 > 0) && (d3 > 0) !== (d4 > 0)) return 0;
+    return Math.min(segDist(p1[0], p1[1], p3, p4), segDist(p2[0], p2[1], p3, p4),
+                    segDist(p3[0], p3[1], p1, p2), segDist(p4[0], p4[1], p1, p2));
+  };
+  const obbSegDist = (x, z, w, d, ry, a, b) => {
+    for (const [px, pz] of [a, b]) { // 段端點落在建築內 → 距離 0
+      const dx = px - x, dz = pz - z;
+      const lx = dx * Math.cos(ry) - dz * Math.sin(ry),
+            lz = dx * Math.sin(ry) + dz * Math.cos(ry);
+      if (Math.abs(lx) <= w / 2 && Math.abs(lz) <= d / 2) return 0;
+    }
+    const cs = obbCorners(x, z, w, d, ry);
+    return Math.min(...cs.map((c, i) => segSegDist(c, cs[(i + 1) % 4], a, b)));
+  };
+  // 兩建築 OBB 間距（重疊 = 0）；佈局統一最小棟距與稽核共用
+  const obbGap = (a, b) => {
+    const ca = obbCorners(a.x, a.z, a.w, a.d, a.ry), cb = obbCorners(b.x, b.z, b.w, b.d, b.ry);
+    let separated = false;
+    for (const s of [a, b])
+      for (const [ax, az] of [[Math.cos(s.ry), -Math.sin(s.ry)], [Math.sin(s.ry), Math.cos(s.ry)]]) {
+        const pa = ca.map(p => p[0] * ax + p[1] * az), pb = cb.map(p => p[0] * ax + p[1] * az);
+        if (Math.max(...pa) < Math.min(...pb) || Math.max(...pb) < Math.min(...pa)) separated = true;
+      }
+    if (!separated) return 0;
+    let m = Infinity;
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++)
+      m = Math.min(m, segSegDist(ca[i], ca[(i + 1) % 4], cb[j], cb[(j + 1) % 4]));
+    return m;
+  };
+  // 回傳侵入清單（空 = 淨空）；ownKeys 為該建築自身目的地道路，不計
+  const buildingRoadHits = (x, z, w, d, ry, ownKeys = []) => {
+    const hits = [], cs = obbCorners(x, z, w, d, ry);
+    const rs = cs.map(([cx, cz]) => Math.hypot(cx, cz));
+    const minR = Math.min(...rs, ...cs.map((c, i) => segDist(0, 0, c, cs[(i + 1) % 4])));
+    if (minR < 21.5) hits.push("plaza");
+    for (const rr of RING_STREETS)
+      if (minR < rr + 3.6 && Math.max(...rs) > rr - 3.6) hits.push("ring" + rr);
+    for (const seg of ROAD_SEGS) {
+      if (ownKeys.includes(seg.key)) continue;
+      if (obbSegDist(x, z, w, d, ry, seg.a, seg.b) < seg.hw) hits.push(seg.key);
+    }
+    return hits;
+  };
   const districtOf = a => a > -0.75 && a <= 0.85 ? "commercial" : a > 0.85 && a <= 1.95 ? "leisure"
     : a > -1.55 && a <= -0.75 ? "hunter" : a > -2.75 && a <= -1.55 ? "admin" : "residential";
   const districtPalette = {
@@ -1109,25 +1525,68 @@ export function buildTown(THREE, scene, onNotice) {
     admin: [[0xd8e0cc, 0x4a5a6e], [0xe0e2d4, 0x3f5a4a], [0xd4d8c8, 0x5a6a72]],
     residential: [[0xe6dcc4, 0x7a4a3a], [0xdcc8a8, 0x6e4a3a], [0xcdbb9c, 0x54604e], [0xe2d2b2, 0x8a6a4a]]
   };
+  // 市場攤位定義（生成建築前先定，攤位本體在下方市場段建立）：
+  // 2026-12-26 維護者回報廣場旁 (18,24) 攤位與攤販被新排屋蓋住——生成時未
+  // 避開攤位。全部 8 攤列入排除區：候選建築 OBB 與攤位 OBB（含攤旁木桶/
+  // 麻袋，5.6×3.4）間距 <0.6m 即跳過；stallBuildingAudit() 稽核交集應為 0。
+  const STALL_DEFS = [
+    [LANDMARKS.market.x, LANDMARKS.market.z, 0.7, 0xa84a3a, 0],
+    [-27, 8, 1.25, 0x3f6e5a, 1],
+    [-14, 27, 0.15, 0xc47b2b, 2],
+    [18, 24, -0.5, 0x5e4a6e, 3],
+    [56, 45.5, -0.9, 0xa84a3a, 1],    // 商業街口（2026-12-26 外移：原 (58,44) 與工坊屋牆間距僅 0.2m、與偏移的工坊 GLB 重疊）
+    [76, 58, -2.2, 0x3f6e5a, 2],
+    [-44, 52, 0.9, 0xc47b2b, 3],      // 酒吧民宿區
+    [8, -58, 0.1, 0x5e4a6e, 0]        // 北大街
+  ];
+  const STALL_OBBS = STALL_DEFS.map(([x, z, ry]) => ({ x, z, w: 5.6, d: 3.4, ry }));
   let cityBuildings = 0;
-  for (const [ringR, step] of [[34, 11], [42, 11], [72, 10.5], [102, 9.5], [132, 9], [156, 8.5]]) {
-    const n = Math.floor(2 * Math.PI * ringR / step);
-    for (let i = 0; i < n; i++) {
-      if (crnd() < 0.02) continue; // 巷口/空地
-      const a = i / n * Math.PI * 2 + (crnd() - 0.5) * 0.02;
-      const r = ringR + (crnd() - 0.5) * 3;
-      const x = Math.cos(a) * r, z = Math.sin(a) * r;
-      const w = 7.5 + crnd() * 3, d = 6.5 + crnd() * 2.5;
-      if (houseSpecs.some(s => Math.hypot(s.x - x, s.z - z) <
-          (Math.max(w, d) + Math.max(s.w, s.d)) / 2 - 0.4)) continue;
-      if (corridors.some(([p1, p2], ci) => segDist(x, z, p1, p2) < (ci < 3 ? 11 : 7.4))) continue; // 城門動線加寬淨空
-      if (Math.hypot(x + 20, z - 18) < 17) continue; // 市場淨空
-      const dist = districtOf(a);
-      const [wallC, roofC] = districtPalette[dist][Math.floor(crnd() * districtPalette[dist].length)];
-      const tall = dist === "commercial" || dist === "leisure" ? 5.2 + crnd() * 2.6 : 4.2 + crnd() * 2.2;
-      addHouse(x, z, w, d, tall, wallC, roofC, Math.atan2(-x, -z), null,
-        { box: true, chimney: crnd() < 0.55, roofStyle: crnd() < 0.45 ? "pyramid" : "gable" });
-      cityBuildings++;
+  // 統一排屋生成（2026-12-25）：每排固定半徑＋固定進深＝前緣退縮線一致
+  // （內圈雙排背靠背間距由修前約 0.5m 拉開至 8.4m 巷道）；角度等距格點無抖動；
+  // 寬 7.2–8.4、步距 11 → 同排側距 ≥2.6m；再以 OBB 最小棟距 2m 對全鎮建築把關
+  // （含地標/民居/招牌店），不重疊、不黏著。總數維持約 236 棟繁榮感。
+  const CITY_ROWS = [[29.75, 7.5], [45.9, 7.5], [72, 8], [102, 8], [132, 8], [156, 8]];
+  function tryCityHouse(ringR, dep, i, n, randomSkip) {
+    if (randomSkip && crnd() < 0.02) return false; // 巷口/空地
+    const a = (i + 0.5) / n * Math.PI * 2;
+    const x = Math.cos(a) * ringR, z = Math.sin(a) * ringR;
+    const w = 7.2 + crnd() * 1.2, d = dep;
+    const cand = { x, z, w, d, ry: faceCenter(x, z) };
+    if (houseSpecs.some(s2 => obbGap(s2, cand) < 2.0)) return false; // 最小棟距 2m
+    if (corridors.some(([p1, p2], ci) => segDist(x, z, p1, p2) < (ci < 3 ? 11 : 7.4))) return false; // 城門動線加寬淨空
+    if (buildingRoadHits(x, z, w, d, cand.ry).length) return false; // OBB 不壓環街/放射路/大道/廣場
+    if (Math.hypot(x + 20, z - 18) < 17) return false; // 市場淨空
+    if (STALL_OBBS.some(s2 => obbGap(s2, cand) < 0.6)) {
+      // 攤位排除區：本會被接受的候選改跳過；消耗與接受時相同的 4 次 crnd
+      // （色盤/高度/煙囪/屋頂），保持後續種子序列與原佈局完全一致，
+      // 只少蓋住攤位的那 1 棟（補位段再補回 236）。
+      crnd(); crnd(); crnd(); crnd();
+      return false;
+    }
+    const dist = districtOf(a);
+    const [wallC, roofC] = districtPalette[dist][Math.floor(crnd() * districtPalette[dist].length)];
+    const tall = dist === "commercial" || dist === "leisure" ? 5.2 + crnd() * 2.6 : 4.2 + crnd() * 2.2;
+    addHouse(x, z, w, d, tall, wallC, roofC, cand.ry, null,
+      { box: true, chimney: crnd() < 0.55, roofStyle: crnd() < 0.45 ? "pyramid" : "gable",
+        kind: "city", row: ringR });
+    cityBuildings++;
+    return true;
+  }
+  for (const [ringR, dep] of CITY_ROWS) {
+    const n = Math.floor(2 * Math.PI * ringR / 11);
+    for (let i = 0; i < n; i++) tryCityHouse(ringR, dep, i, n, true);
+  }
+  // 補位（2026-12-26）：攤位排除區移除蓋住 (18,24) 攤位的 1 棟後，以同格點
+  // 同規則（棟距/攤位/動線/道路全檢）補回至 236 棟，繁榮感不減；補位只用
+  // 原本隨機跳過的空槽，已有建築的槽位跳過。
+  for (const [ringR, dep] of CITY_ROWS) {
+    if (houseSpecs.length >= 236) break;
+    const n = Math.floor(2 * Math.PI * ringR / 11);
+    for (let i = 0; i < n && houseSpecs.length < 236; i++) {
+      const a = (i + 0.5) / n * Math.PI * 2;
+      const x = Math.cos(a) * ringR, z = Math.sin(a) * ringR;
+      if (houseSpecs.some(s2 => Math.hypot(s2.x - x, s2.z - z) < 5)) continue;
+      tryCityHouse(ringR, dep, i, n, false);
     }
   }
 
@@ -1135,75 +1594,219 @@ export function buildTown(THREE, scene, onNotice) {
     s.x + lx * Math.cos(s.ry) + lz * Math.sin(s.ry),
     s.z - lx * Math.sin(s.ry) + lz * Math.cos(s.ry)];
   const proxies = {};
+  const buildingStats = { wallA: 0, wallB: 0, roofTile: 0, roofShingle: 0, doorA: 0, doorB: 0,
+    chimneys: 0, signsMerged: 0, shutters: 0 };
+  let chimneySmoke = null, smokeGeo = null;
+  const smokeBase = [], smokePhase = [];
   {
-    const wallsL = [], baseL = [], gableL = [], pyramidL = [], doorL = [],
+    const wallsAL = [], wallsBL = [], baseL = [], gableTileL = [], gableShingleL = [],
+      pyrTileL = [], pyrShingleL = [], doorAL = [], doorBL = [],
       chimneyL = [], porchPostL = [], porchRoofL = [], doorLampL = [];
+    const trimParts = [];   // 屋脊/簷口/山牆封檐/尖頂飾/石基壓頂（全鎮合併 1 draw，實寸不被非等比縮放扭曲）
+    const doorTrimParts = []; // 門框/門楣/石階/燈臂燈罩/窗台百葉（合併 1 draw）
+    const signSpecs = [], signBackParts = [], gableFaceParts = [];
     const unitBox = new THREE.BoxGeometry(1, 1, 1); unitBox.translate(0, 0.5, 0);
-    const chimneyGeo = mergeGeo([ // 石煙囪＋蓋板＋陶管（單位高約 1.6）
-      { geo: new THREE.BoxGeometry(1, 1, 1), p: [0, 0.5, 0] },
-      { geo: new THREE.BoxGeometry(1.4, 0.16, 1.4), p: [0, 1.06, 0] },
-      { geo: new THREE.CylinderGeometry(0.3, 0.38, 0.55, 9), p: [0, 1.38, 0] }
+    const houseBox = houseBoxGeo();
+    const chimneyGeo = mergeGeo([ // 石煙囪＋泛水裙＋蓋板＋陶管＋管口暗面（vertex color 分色）
+      { geo: new THREE.CylinderGeometry(0.72, 0.95, 0.34, 4), p: [0, 0.14, 0], r: [0, Math.PI / 4, 0], c: 0x5c564c },
+      { geo: new THREE.BoxGeometry(1, 1, 1), p: [0, 0.5, 0], c: 0x8a8578 },
+      { geo: new THREE.BoxGeometry(1.06, 0.14, 1.06), p: [0, 0.86, 0], c: 0x6e6a60 },
+      { geo: new THREE.BoxGeometry(1.4, 0.16, 1.4), p: [0, 1.06, 0], c: 0x73777c },
+      { geo: new THREE.CylinderGeometry(0.3, 0.38, 0.55, 9), p: [0, 1.38, 0], c: 0xa8643e },
+      { geo: new THREE.CylinderGeometry(0.24, 0.24, 0.06, 9), p: [0, 1.66, 0], c: 0x2c2620 }
     ]);
     const porchPostGeo = new THREE.CylinderGeometry(0.5, 0.55, 1, 8); porchPostGeo.translate(0, 0.5, 0);
+    const houseHash = (s, k) => { // 無號移位＋imul，值域均勻 [0,1)（有號 xor 會偏低，實測均值 0.26）
+      let n = Math.round(s.x * 131 + s.z * 197 + k * 104729) | 0;
+      n = Math.imul(n ^ (n >>> 13), 1274126177);
+      n ^= n >>> 16;
+      return (n >>> 0) / 4294967295;
+    };
+    const tintVar = (hex, hv, dl = 0.045) => {
+      const c = new THREE.Color(hex);
+      c.offsetHSL((hv - 0.5) * 0.012, (hv - 0.5) * 0.05, (hv - 0.5) * dl * 2);
+      return c.getHex();
+    };
+    const darkWood = 0x4e3823;
     for (const s of houseSpecs) {
       const roofH = Math.min(s.w, s.d) * 0.52;
+      const hv = houseHash(s, 1), hv2 = houseHash(s, 2), hv3 = houseHash(s, 3);
+      const variantB = s.h >= 5.6 || hv < 0.34;      // 高屋二層窗型，矮屋混入部分二層
+      const shingle = hv2 < 0.38;                     // 木瓦屋頂約四成
+      const doorB = hv3 < 0.42;
+      if (variantB) buildingStats.wallB++; else buildingStats.wallA++;
+      if (shingle) buildingStats.roofShingle++; else buildingStats.roofTile++;
+      if (doorB) buildingStats.doorB++; else buildingStats.doorA++;
+      const wallC = tintVar(s.wall, hv), roofC = tintVar(s.roof, hv2, 0.06);
+      // 屋頂飾邊（代理/非代理共用，local 實寸）：屋脊筒瓦、簷口封板、山牆封檐板、尖頂飾
+      const roofTrimLocal = [];
+      if (s.roofStyle === "gable") {
+        roofTrimLocal.push(
+          { geo: new THREE.CylinderGeometry(0.17, 0.17, s.w + 1.25, 9),
+            p: [0, s.h + roofH - 0.02, 0], r: [0, 0, Math.PI / 2], c: roofC },
+          { geo: new THREE.BoxGeometry(s.w + 1.24, 0.2, 0.1), p: [0, s.h + 0.02, s.d / 2 + 0.55], c: darkWood },
+          { geo: new THREE.BoxGeometry(s.w + 1.24, 0.2, 0.1), p: [0, s.h + 0.02, -s.d / 2 - 0.55], c: darkWood });
+        const slopeLen = Math.hypot(roofH, s.d / 2 + 0.55) + 0.18;
+        const slopeAng = Math.atan2(s.d / 2 + 0.55, roofH);
+        for (const ex of [-1, 1]) for (const ez of [-1, 1])
+          roofTrimLocal.push({ geo: new THREE.BoxGeometry(0.1, slopeLen, 0.16),
+            p: [ex * (s.w / 2 + 0.56), s.h + roofH / 2, ez * (s.d / 4 + 0.27)],
+            r: [ez * slopeAng, 0, 0], order: "YXZ", c: darkWood });
+        // 山牆面（圓窗象限貼圖三角面，取代舊版瓦紋取樣山牆）
+        for (const ex of [-1, 1]) {
+          // UV 長寬比對齊屋深/屋高，圓窗不拉成橢圓；ex=-1 面翻 winding 使法線朝外
+          const tri = triGeo([ex > 0
+            ? [[-0.5, 0, 0.5, 0.51, 0.25], [-0.5, 0, -0.5, 0.99, 0.25], [-0.5, 1, 0, 0.75, 0.467]]
+            : [[-0.5, 0, -0.5, 0.99, 0.25], [-0.5, 0, 0.5, 0.51, 0.25], [-0.5, 1, 0, 0.75, 0.467]]]);
+          tri.scale(1, roofH, s.d + 0.06);
+          tri.translate(ex * (s.w / 2 + 0.02), s.h - 0.04, 0);
+          roofTrimLocal.push({ geo: tri, p: [0, 0, 0], c: wallC, gableFace: true });
+        }
+      } else {
+        roofTrimLocal.push(
+          { geo: new THREE.BoxGeometry(s.w + 1.24, 0.2, 0.1), p: [0, s.h + 0.02, s.d / 2 + 0.55], c: darkWood },
+          { geo: new THREE.BoxGeometry(s.w + 1.24, 0.2, 0.1), p: [0, s.h + 0.02, -s.d / 2 - 0.55], c: darkWood },
+          { geo: new THREE.BoxGeometry(0.1, 0.2, s.d + 1.24), p: [s.w / 2 + 0.55, s.h + 0.02, 0], c: darkWood },
+          { geo: new THREE.BoxGeometry(0.1, 0.2, s.d + 1.24), p: [-s.w / 2 - 0.55, s.h + 0.02, 0], c: darkWood },
+          { geo: new THREE.ConeGeometry(0.3, 0.62, 9), p: [0, s.h + roofH + 0.24, 0], c: roofC },
+          { geo: new THREE.SphereGeometry(0.15, 9, 7), p: [0, s.h + roofH + 0.62, 0], c: 0xc9a45c });
+      }
+      // 石基＋壓頂（2026-12-26 層主截圖：下圍牆擋住所有建築的門下半截）。
+      // 原石基為實心盒（前緣 d/2+0.25 凸出門面 d/2+0.14、高 0.8）＋壓頂實心板
+      // （前緣 d/2+0.36、y0.76–0.92），正面整段橫擋門。改周邊牆裙＋壓頂分段，
+      // 正面中央開 DOOR_GAP 缺口（門寬 1.25＋門框外緣 1.62 < 缺口 1.9），
+      // 門口石階銜接；doorClearanceAudit() 稽核門面淨空應為 0 交集。
+      const DOOR_GAP = 1.9, segW = (s.w + 0.5 - DOOR_GAP) / 2, segX = DOOR_GAP / 2 + segW / 2;
+      const baseLocal = [ // 牆裙：正面兩段（門口缺口）＋背面＋兩側
+        { geo: new THREE.BoxGeometry(segW, 0.8, 0.5), p: [-segX, 0.4, s.d / 2] },
+        { geo: new THREE.BoxGeometry(segW, 0.8, 0.5), p: [segX, 0.4, s.d / 2] },
+        { geo: new THREE.BoxGeometry(s.w + 0.5, 0.8, 0.5), p: [0, 0.4, -s.d / 2] },
+        { geo: new THREE.BoxGeometry(0.5, 0.8, s.d - 0.5), p: [-s.w / 2, 0.4, 0] },
+        { geo: new THREE.BoxGeometry(0.5, 0.8, s.d - 0.5), p: [s.w / 2, 0.4, 0] }
+      ];
+      const capSegW = (s.w + 0.72 - DOOR_GAP) / 2, capSegX = DOOR_GAP / 2 + capSegW / 2;
+      roofTrimLocal.push( // 壓頂分段（正面同開門口缺口）
+        { geo: new THREE.BoxGeometry(capSegW, 0.16, 0.72), p: [-capSegX, 0.84, s.d / 2], c: 0x84898e },
+        { geo: new THREE.BoxGeometry(capSegW, 0.16, 0.72), p: [capSegX, 0.84, s.d / 2], c: 0x84898e },
+        { geo: new THREE.BoxGeometry(s.w + 0.72, 0.16, 0.72), p: [0, 0.84, -s.d / 2], c: 0x84898e },
+        { geo: new THREE.BoxGeometry(0.72, 0.16, s.d - 0.72), p: [-s.w / 2, 0.84, 0], c: 0x84898e },
+        { geo: new THREE.BoxGeometry(0.72, 0.16, s.d - 0.72), p: [s.w / 2, 0.84, 0], c: 0x84898e });
       if (s.proxy) { // 代理建築：獨立群組，GLB 載入後整組隱藏
         const g = new THREE.Group();
         g.position.set(s.x, 0, s.z); g.rotation.y = s.ry;
-        const wm = wallMat.clone(); wm.color.set(s.wall);
-        const walls = new THREE.Mesh(new THREE.BoxGeometry(s.w, s.h, s.d), wm);
-        walls.position.y = s.h / 2; walls.castShadow = walls.receiveShadow = true;
-        const base = new THREE.Mesh(new THREE.BoxGeometry(s.w + 0.5, 0.8, s.d + 0.5), stoneBaseMat);
-        base.position.y = 0.4; base.receiveShadow = true;
-        const rm = roofMat.clone(); rm.color.set(s.roof);
+        const wm = (variantB ? wallMatB : wallMatA).clone(); wm.color.set(wallC);
+        const walls = new THREE.Mesh(houseBox, wm);
+        walls.scale.set(s.w, s.h, s.d);
+        walls.castShadow = walls.receiveShadow = true;
+        const base = new THREE.Mesh(mergeGeo(baseLocal), stoneBaseMat); // 牆裙正面開門口缺口
+        base.receiveShadow = true;
+        const rm = (shingle ? roofShingleMat : roofMat).clone(); rm.color.set(roofC);
         const roof = new THREE.Mesh(s.roofStyle === "gable" ? gableGeo() : pyramidGeo(), rm);
         roof.scale.set(s.w + 1.1, roofH, s.d + 1.1);
         roof.position.y = s.h - 0.05; roof.castShadow = true;
-        const door = new THREE.Mesh(new THREE.BoxGeometry(1.25, 2.35, 0.14), doorMat);
+        const door = new THREE.Mesh(new THREE.BoxGeometry(1.25, 2.35, 0.14), doorB ? doorMat2 : doorMat);
         door.position.set(0, 1.17, s.d / 2 + 0.07);
         const trimParts = [ // 門廊雙柱＋小簷＋石階＋燈籠吊臂（合併 1 件）
           { geo: new THREE.CylinderGeometry(0.1, 0.12, 2.6, 8), p: [-1.55, 1.3, s.d / 2 + 1.2], c: 0x5e4630 },
           { geo: new THREE.CylinderGeometry(0.1, 0.12, 2.6, 8), p: [1.55, 1.3, s.d / 2 + 1.2], c: 0x5e4630 },
-          { geo: new THREE.BoxGeometry(4.1, 0.15, 1.8), p: [0, 2.78, s.d / 2 + 0.85], r: [-0.22, 0, 0], c: s.roof },
+          { geo: new THREE.BoxGeometry(4.1, 0.15, 1.8), p: [0, 2.78, s.d / 2 + 0.85], r: [-0.22, 0, 0], c: roofC },
           { geo: new THREE.BoxGeometry(2.3, 0.24, 1.1), p: [0, 0.12, s.d / 2 + 0.6], c: PAL.stone },
-          { geo: new THREE.BoxGeometry(0.07, 0.07, 0.55), p: [1.1, 2.66, s.d / 2 + 0.28], c: 0x3a3f45 }
+          { geo: new THREE.BoxGeometry(0.07, 0.07, 0.55), p: [1.1, 2.66, s.d / 2 + 0.28], c: 0x3a3f45 },
+          { geo: new THREE.ConeGeometry(0.3, 0.22, 9), p: [1.1, 2.62, s.d / 2 + 0.5], c: 0x3a3f45 },
+          ...roofTrimLocal.filter(q => !q.gableFace)
         ];
         if (s.chimney) {
           const cy = s.h + roofH * (s.roofStyle === "gable" ? 0.68 : 0.5);
           trimParts.push(
-            { geo: new THREE.BoxGeometry(0.85, 2.1, 0.85), p: [s.w * 0.27, cy, -s.d * 0.08], c: 0x8a8d90 },
+            { geo: new THREE.CylinderGeometry(0.62, 0.82, 0.3, 4),
+              p: [s.w * 0.27, cy - 0.95, -s.d * 0.08], r: [0, Math.PI / 4, 0], c: 0x5c564c },
+            { geo: new THREE.BoxGeometry(0.85, 2.1, 0.85), p: [s.w * 0.27, cy, -s.d * 0.08], c: 0x8a8578 },
             { geo: new THREE.BoxGeometry(1.15, 0.18, 1.15), p: [s.w * 0.27, cy + 1.1, -s.d * 0.08], c: 0x73777c },
-            { geo: new THREE.CylinderGeometry(0.26, 0.33, 0.6, 9), p: [s.w * 0.27, cy + 1.45, -s.d * 0.08], c: 0xa8643e });
+            { geo: new THREE.CylinderGeometry(0.26, 0.33, 0.6, 9), p: [s.w * 0.27, cy + 1.45, -s.d * 0.08], c: 0xa8643e },
+            { geo: new THREE.CylinderGeometry(0.2, 0.2, 0.06, 9), p: [s.w * 0.27, cy + 1.76, -s.d * 0.08], c: 0x2c2620 });
+          const [smx, smz] = localXZ(s, s.w * 0.27, -s.d * 0.08);
+          smokeBase.push([smx, cy + 1.85, smz]); buildingStats.chimneys++;
         }
         const trim = new THREE.Mesh(mergeGeo(trimParts), vcMat);
         trim.castShadow = trim.receiveShadow = true;
+        const gableParts = roofTrimLocal.filter(q => q.gableFace);
+        if (gableParts.length) {
+          const gf = new THREE.Mesh(mergeGeo(gableParts),
+            new THREE.MeshStandardMaterial({ map: wallTexA, emissiveMap: wallGlowA,
+              emissive: 0xffb84d, emissiveIntensity: 1.05, vertexColors: true, roughness: 0.95,
+              side: THREE.DoubleSide }));
+          gf.receiveShadow = true;
+          g.add(gf);
+        }
         const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8), lanternMat);
         lamp.position.set(1.1, 2.38, s.d / 2 + 0.5);
         g.add(walls, base, roof, door, trim, lamp);
         if (s.sign) {
+          const signW = Math.min(6.4, s.w * 0.72);
+          const back = new THREE.Mesh(new THREE.BoxGeometry(signW + 0.24, 1.74, 0.12),
+            mat(0x3e2c1a, 0.95));
+          back.position.set(0, s.h - 0.45, s.d / 2 + 0.1);
           const sp = new THREE.Mesh(
-            new THREE.PlaneGeometry(Math.min(6.4, s.w * 0.72), 1.5),
-            new THREE.MeshStandardMaterial({ map: signTexture(THREE, s.sign), roughness: 0.9 }));
-          sp.position.set(0, s.h - 0.45, s.d / 2 + 0.14);
-          g.add(sp);
+            new THREE.PlaneGeometry(signW, 1.5),
+            new THREE.MeshStandardMaterial({ map: signTexture(THREE, s.sign), roughness: 0.9,
+              emissive: 0xffffff, emissiveIntensity: 0.14 }));
+          sp.material.emissiveMap = sp.material.map;
+          sp.position.set(0, s.h - 0.45, s.d / 2 + 0.18);
+          g.add(back, sp);
         }
         group.add(g);
         proxies[s.proxy] = g;
         continue;
       }
-      // 非代理：收集 instanced transform
-      wallsL.push({ p: [s.x, 0, s.z], r: [0, s.ry, 0], s: [s.w, s.h, s.d], c: s.wall });
-      baseL.push({ p: [s.x, 0, s.z], r: [0, s.ry, 0], s: [s.w + 0.5, 0.8, s.d + 0.5] });
-      (s.roofStyle === "gable" ? gableL : pyramidL).push(
-        { p: [s.x, s.h - 0.05, s.z], r: [0, s.ry, 0], s: [s.w + 1.1, roofH, s.d + 1.1], c: s.roof });
+      // 非代理：收集 instanced transform（牆/屋頂/門各分兩型）
+      (variantB ? wallsBL : wallsAL).push(
+        { p: [s.x, 0, s.z], r: [0, s.ry, 0], s: [s.w, s.h, s.d], c: wallC });
+      baseL.push(...placeParts(baseLocal, s.x, s.z, s.ry)); // 牆裙分段（門口缺口）合併 1 draw
+      (s.roofStyle === "gable" ? (shingle ? gableShingleL : gableTileL)
+        : (shingle ? pyrShingleL : pyrTileL)).push(
+        { p: [s.x, s.h - 0.05, s.z], r: [0, s.ry, 0], s: [s.w + 1.1, roofH, s.d + 1.1], c: roofC });
+      trimParts.push(...placeParts(roofTrimLocal.filter(q => !q.gableFace), s.x, s.z, s.ry));
+      // 山牆面獨立收集（牆面 atlas 材質、instanceColor 染牆色）
+      for (const q of roofTrimLocal.filter(q => q.gableFace)) {
+        const placed = placeParts([q], s.x, s.z, s.ry)[0];
+        gableFaceParts.push(placed);
+      }
       const [dx, dz] = localXZ(s, 0, s.d / 2 + 0.07);
-      doorL.push({ p: [dx, 0, dz], r: [0, s.ry, 0], s: [1.25, 2.35, 0.14] });
+      (doorB ? doorBL : doorAL).push({ p: [dx, 0, dz], r: [0, s.ry, 0], s: [1.25, 2.35, 0.14] });
       const [lx, lz] = localXZ(s, 1.1, s.d / 2 + 0.32);
       doorLampL.push({ p: [lx, 2.38, lz] });
+      // 門框/門楣/石階/燈臂燈罩（實寸合併；舊版門燈為懸空光球）
+      const front = s.d / 2;
+      const dtLocal = [
+        { geo: new THREE.BoxGeometry(0.18, 2.5, 0.2), p: [-0.72, 1.25, front + 0.1], c: darkWood },
+        { geo: new THREE.BoxGeometry(0.18, 2.5, 0.2), p: [0.72, 1.25, front + 0.1], c: darkWood },
+        { geo: new THREE.BoxGeometry(1.72, 0.22, 0.24), p: [0, 2.56, front + 0.1], c: darkWood },
+        { geo: new THREE.BoxGeometry(2.0, 0.14, 0.34), p: [0, 2.72, front + 0.14], r: [-0.18, 0, 0], c: roofC },
+        { geo: new THREE.BoxGeometry(1.9, 0.22, 0.95), p: [0, 0.11, front + 0.55], c: PAL.stone },
+        { geo: new THREE.BoxGeometry(1.5, 0.12, 0.6), p: [0, 0.26, front + 0.38], c: 0x84898e },
+        { geo: new THREE.BoxGeometry(0.07, 0.07, 0.62), p: [1.1, 2.68, front + 0.3], c: 0x3a3f45 },
+        { geo: new THREE.BoxGeometry(0.07, 0.34, 0.07), p: [1.1, 2.5, front + 0.06], c: 0x3a3f45 },
+        { geo: new THREE.ConeGeometry(0.32, 0.24, 9), p: [1.1, 2.64, front + 0.32], c: 0x3a3f45 }
+      ];
+      // 百葉窗扇＋窗台（約半數房子，正面左窗；與貼圖窗位對齊）
+      if (houseHash(s, 4) < 0.52) {
+        const winCx = -s.w * 0.29, winCy = variantB ? s.h * 0.31 : s.h * 0.58;
+        const winW = s.w * 0.18, winH = Math.min(1.5, s.h * 0.27);
+        const shutterC = [0x4a6e52, 0x7a4a3a, 0x54604e, 0x5a4a6e, 0x8a6a3a][Math.floor(houseHash(s, 5) * 5)];
+        for (const side of [-1, 1])
+          dtLocal.push({ geo: new THREE.BoxGeometry(0.44, winH, 0.07),
+            p: [winCx + side * (winW / 2 + 0.27), winCy, front + 0.06], c: shutterC });
+        dtLocal.push({ geo: new THREE.BoxGeometry(winW + 0.3, 0.12, 0.22),
+          p: [winCx, winCy - winH / 2 - 0.08, front + 0.1], c: darkWood });
+        buildingStats.shutters++;
+      }
+      doorTrimParts.push(...placeParts(dtLocal, s.x, s.z, s.ry));
       if (s.chimney) {
         const [chx, chz] = localXZ(s, s.w * 0.27, -s.d * 0.08);
-        chimneyL.push({ p: [chx, s.h + roofH * (s.roofStyle === "gable" ? 0.55 : 0.28), chz],
-          r: [0, s.ry, 0], s: [0.78, 1.3, 0.78] });
+        const chy = s.h + roofH * (s.roofStyle === "gable" ? 0.55 : 0.28);
+        chimneyL.push({ p: [chx, chy, chz], r: [0, s.ry, 0], s: [0.78, 1.3, 0.78] });
+        smokeBase.push([chx, chy + 1.3 * 1.69 + 0.08, chz]);
+        buildingStats.chimneys++;
       }
       if (s.landmark) { // 門廊僅地標建築
         for (const px of [-1.55, 1.55]) {
@@ -1212,27 +1815,108 @@ export function buildTown(THREE, scene, onNotice) {
         }
         const [prx, prz] = localXZ(s, 0, s.d / 2 + 0.85);
         porchRoofL.push({ p: [prx, 2.78, prz], r: [-0.22, s.ry, 0], order: "YXZ",
-          s: [4.1, 0.15, 1.8], c: s.roof });
+          s: [4.1, 0.15, 1.8], c: roofC });
       }
-      if (s.sign) {
-        const [sx, sz] = localXZ(s, 0, s.d / 2 + 0.14);
-        const sp = new THREE.Mesh(
-          new THREE.PlaneGeometry(Math.min(6.4, s.w * 0.72), 1.5),
-          new THREE.MeshStandardMaterial({ map: signTexture(THREE, s.sign), roughness: 0.9 }));
-        sp.position.set(sx, s.h - 0.45, sz); sp.rotation.y = s.ry;
-        group.add(sp);
+      if (s.sign) { // 招牌收集後合併 atlas（舊版每牌 1 draw＋浮貼無背板）
+        const signW = Math.min(6.4, s.w * 0.72);
+        signSpecs.push({ text: s.sign, x: s.x, z: s.z, ry: s.ry, y: s.h - 0.45,
+          front: front + 0.18, w: signW });
+        signBackParts.push(...placeParts([
+          { geo: new THREE.BoxGeometry(signW + 0.24, 1.74, 0.12), p: [0, s.h - 0.45, front + 0.1], c: 0x3e2c1a },
+          { geo: new THREE.BoxGeometry(0.09, 0.09, 0.34), p: [-signW / 2 + 0.4, s.h + 0.28, front + 0.08], c: 0x3a3f45 },
+          { geo: new THREE.BoxGeometry(0.09, 0.09, 0.34), p: [signW / 2 - 0.4, s.h + 0.28, front + 0.08], c: 0x3a3f45 }
+        ], s.x, s.z, s.ry));
       }
     }
-    instanced(unitBox, wallMat, wallsL);
-    instanced(unitBox, stoneBaseMat, baseL, false);
-    instanced(gableGeo(), roofMat, gableL);
-    instanced(pyramidGeo(), roofMat, pyramidL);
-    instanced(unitBox, doorMat, doorL, false);
-    instanced(chimneyGeo, stoneBaseMat, chimneyL);
+    instanced(houseBox, wallMatA, wallsAL);
+    instanced(houseBox, wallMatB, wallsBL);
+    mergedMesh(baseL, stoneBaseMat, false, true); // 石基牆裙（正面門口缺口）
+    instanced(gableGeo(), roofMat, gableTileL);
+    instanced(gableGeo(), roofShingleMat, gableShingleL);
+    instanced(pyramidGeo(), roofMat, pyrTileL);
+    instanced(pyramidGeo(), roofShingleMat, pyrShingleL);
+    instanced(unitBox, doorMat, doorAL, false);
+    instanced(unitBox, doorMat2, doorBL, false);
+    instanced(chimneyGeo, vcMat, chimneyL);
     instanced(porchPostGeo, mat(0x5e4630, 0.95), porchPostL);
     // 門廊簷：一般材質（白基底）＋instanceColor 染屋頂色
     instanced(unitBox, new THREE.MeshStandardMaterial({ roughness: 0.95 }), porchRoofL);
     instanced(new THREE.SphereGeometry(0.17, 10, 8), lanternMat, doorLampL, false, false);
+    mergedMesh(trimParts, vcMat, false, true);      // 屋頂飾邊＋石基壓頂
+    mergedMesh(doorTrimParts, vcMat, false, true);  // 門框/石階/燈臂/百葉
+    if (gableFaceParts.length) { // 山牆圓窗面（atlas 右下象限，vertex color 染牆色）
+      const gf = new THREE.Mesh(mergeGeo(gableFaceParts),
+        new THREE.MeshStandardMaterial({ map: wallTexA, emissiveMap: wallGlowA,
+          emissive: 0xffb84d, emissiveIntensity: 1.05, vertexColors: true, roughness: 0.95,
+          side: THREE.DoubleSide }));
+      gf.castShadow = false; gf.receiveShadow = true;
+      group.add(gf);
+      buildingStats.gableFaces = gableFaceParts.length;
+    }
+    if (signSpecs.length) { // 招牌 atlas 合併 1 draw（背板/支架另合併 1 draw）
+      const atlas = canvasTexture(THREE, 1024, 1024, (g) => {
+        signSpecs.forEach((sp, i) => {
+          const ox = (i % 2) * 512, oy = Math.floor(i / 2) * 128;
+          g.save(); g.translate(ox, oy);
+          g.fillStyle = "#4e3823"; g.fillRect(0, 0, 512, 128);
+          for (let r2 = 0; r2 < 4; r2++) {
+            g.fillStyle = `rgb(${86 + r2 * 7},${60 + r2 * 5},${36 + r2 * 3})`;
+            g.fillRect(0, r2 * 32 + 2, 512, 28);
+            g.strokeStyle = "rgba(46,30,16,.5)"; g.lineWidth = 1.6;
+            for (let k = 0; k < 3; k++) {
+              g.beginPath();
+              const gy = r2 * 32 + 8 + k * 8;
+              for (let gx = 0; gx <= 512; gx += 64) g.lineTo(gx, gy + Math.sin(gx / 70 + r2 * 2 + k) * 2.2);
+              g.stroke();
+            }
+          }
+          g.strokeStyle = "#d8c98a"; g.lineWidth = 5; g.strokeRect(8, 8, 496, 112);
+          g.strokeStyle = "rgba(216,201,138,.55)"; g.lineWidth = 2; g.strokeRect(17, 17, 478, 94);
+          g.fillStyle = "#c9a45c";
+          for (const cx of [42, 470]) {
+            g.save(); g.translate(cx, 64); g.rotate(Math.PI / 4); g.fillRect(-9, -9, 18, 18); g.restore();
+          }
+          g.textAlign = "center"; g.textBaseline = "middle";
+          g.font = "700 54px 'Noto Sans TC',sans-serif";
+          g.fillStyle = "rgba(30,20,10,.65)"; g.fillText(sp.text, 258, 68);
+          g.fillStyle = "#f2efe4"; g.fillText(sp.text, 256, 66);
+          g.restore();
+        });
+      }).tex;
+      const signParts = signSpecs.map((sp, i) => {
+        const geo = new THREE.PlaneGeometry(sp.w, 1.5);
+        const uv = geo.attributes.uv, cellX = (i % 2) * 0.5, cellY = 1 - (Math.floor(i / 2) + 1) * 0.125;
+        for (let v = 0; v < uv.count; v++)
+          uv.setXY(v, cellX + uv.getX(v) * 0.5, cellY + uv.getY(v) * 0.125);
+        geo.rotateY(sp.ry);
+        const [sx, sz] = localXZ(sp, 0, sp.front);
+        geo.translate(sx, sp.y, sz);
+        return { geo, p: [0, 0, 0] };
+      });
+      const signMesh = new THREE.Mesh(mergeGeo(signParts),
+        new THREE.MeshStandardMaterial({ map: atlas, roughness: 0.9,
+          emissive: 0xffffff, emissiveMap: atlas, emissiveIntensity: 0.14,
+          polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }));
+      signMesh.receiveShadow = true;
+      group.add(signMesh);
+      mergedMesh(signBackParts, vcMat, false, true);
+      buildingStats.signsMerged = signSpecs.length;
+    }
+    // 煙囪炊煙（Points 1 draw，update 中緩升＋風向漂移；流暢檔隱藏）
+    if (smokeBase.length) {
+      const per = 5, count = smokeBase.length * per;
+      const pos = new Float32Array(count * 3);
+      for (let i = 0; i < smokeBase.length; i++)
+        for (let k = 0; k < per; k++) smokePhase.push((i * 0.37 + k / per) % 1);
+      smokeGeo = new THREE.BufferGeometry();
+      smokeGeo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+      chimneySmoke = new THREE.Points(smokeGeo, new THREE.PointsMaterial({
+        size: 1.7, map: glowTex, color: 0xe2e8ec, transparent: true, opacity: 0.15,
+        depthWrite: false, sizeAttenuation: true }));
+      chimneySmoke.frustumCulled = false; chimneySmoke.renderOrder = 4;
+      group.add(chimneySmoke);
+      buildingStats.smokePoints = count;
+    }
   }
 
   /* ---------- 收容棚（紀錄所旁）＋曬皮架（工坊旁） ---------- */
@@ -1249,6 +1933,7 @@ export function buildTown(THREE, scene, onNotice) {
         c: [0x9a7a52, 0x7a5a3e, 0xb59a78, 0x8a6a44][i] });
     const shed = mergedMesh(shedParts);
     shed.position.set(LANDMARKS.record.x - 9, 0, LANDMARKS.record.z + 5);
+    shed.rotation.y = faceCenter(LANDMARKS.record.x, LANDMARKS.record.z); // 與紀錄所同向
     // 曬皮架兩座（合併 1 件）：雙柱＋橫桿＋垂掛獸皮
     const rackParts = [];
     const rack = (x, z, ry) => {
@@ -1263,8 +1948,8 @@ export function buildTown(THREE, scene, onNotice) {
           c: [0xb59a78, 0x9a7a52, 0xc4ab84][i] });
       rackParts.push(...placeParts(parts, x, z, ry));
     };
-    rack(LANDMARKS.workshop.x + 13, LANDMARKS.workshop.z + 9, 0.5);
-    rack(LANDMARKS.workshop.x + 17, LANDMARKS.workshop.z + 2, 1.15);
+    rack(LANDMARKS.workshop.x + 13, LANDMARKS.workshop.z + 9, faceCenter(LANDMARKS.workshop.x, LANDMARKS.workshop.z));
+    rack(LANDMARKS.workshop.x + 17, LANDMARKS.workshop.z + 2, faceCenter(LANDMARKS.workshop.x, LANDMARKS.workshop.z));
     mergedMesh(rackParts);
   }
 
@@ -1549,9 +2234,9 @@ export function buildTown(THREE, scene, onNotice) {
     }
   }
   const steelRings = new THREE.Mesh(mergeGeo(ringParts), vcMetal);
-  const cabinMat = wallMat.clone(); cabinMat.color.set(0xcbb894);
-  const cabin = new THREE.Mesh(new THREE.BoxGeometry(6.4, 3.6, 6.4), cabinMat);
-  cabin.position.y = 25.8; cabin.castShadow = true;
+  const cabinMat = wallMatB.clone(); cabinMat.color.set(0xcbb894);
+  const cabin = new THREE.Mesh(houseBoxGeo(), cabinMat); cabin.scale.set(6.4, 3.6, 6.4); cabin.position.y = 24.0;
+  cabin.castShadow = true;
   const balconyParts = [ // 木平台＋欄杆＋支撐托架＋旗杆（合併 1 件）
     { geo: new THREE.CylinderGeometry(4.75, 4.75, 0.35, 18), p: [0, 23.85, 0], c: 0x8a6f52 },
     { geo: new THREE.TorusGeometry(4.42, 0.07, 7, 36), p: [0, 25.05, 0], r: [Math.PI / 2, 0, 0], c: 0x6e5138 },
@@ -1641,14 +2326,10 @@ export function buildTown(THREE, scene, onNotice) {
     colliders.push({ x, z, r: 1.9 });
     return g;
   }
-  proxies.cart = stall(LANDMARKS.market.x, LANDMARKS.market.z, 0.7, 0xa84a3a, 0);
-  stall(-27, 8, 1.25, 0x3f6e5a, 1);
-  stall(-14, 27, 0.15, 0xc47b2b, 2);
-  stall(18, 24, -0.5, 0x5e4a6e, 3);
-  stall(58, 44, -0.9, 0xa84a3a, 1);      // 商業街口
-  stall(76, 58, -2.2, 0x3f6e5a, 2);
-  stall(-44, 52, 0.9, 0xc47b2b, 3);      // 酒吧民宿區
-  stall(8, -58, 0.1, 0x5e4a6e, 0);       // 北大街
+  STALL_DEFS.forEach(([x, z, ry, color, variant], i) => {
+    const g = stall(x, z, ry, color, variant);
+    if (i === 0) proxies.cart = g;
+  });
 
   /* ---------- 城牆環＋三城門（取代護欄；安全區＝城牆內，FENCE_R=171） ---------- */
   const exitAngles = CITY_GATES.map(g => g.ang);
@@ -1785,37 +2466,72 @@ export function buildTown(THREE, scene, onNotice) {
   }
   proxies.gate = null; // 城門 GLB 若載入成功，置於北門外側作獸道門樓
 
-  /* ---------- 植被與岩石（InstancedMesh） ---------- */
+  /* ---------- 植被與岩石（InstancedMesh） ----------
+     樹木精細化（2026-12-26）：針葉松/闊葉兩型共用合併幾何（trees.js），
+     取代單圓錐樹冠；鎮內樹位置以樹冠半徑對建築 OBB/攤位/環街淨空，
+     treeBuildingAudit() 稽核交集應為 0（原固定座標未避建築，樹冠插入牆面）。 */
+  const pineGeo = makePineGeo(THREE), broadGeo = makeBroadleafGeo(THREE);
+  const treeMat = treeMaterial(THREE);
   const treeCount = 340;
-  const trunkI = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.16, 0.26, 2.6, 7), mat(0x5e4630, 1), treeCount);
-  const crownI = new THREE.InstancedMesh(new THREE.ConeGeometry(1.9, 5.6, 8), mat(PAL.pineDark, 1), treeCount);
-  const crown2I = new THREE.InstancedMesh(new THREE.ConeGeometry(1.35, 4.2, 8), mat(0x3a5e3e, 1), treeCount);
-  let placed = 0, guard = 0;
-  while (placed < treeCount && guard++ < 6000) {
+  const pineI = new THREE.InstancedMesh(pineGeo, treeMat, treeCount);
+  const broadI = new THREE.InstancedMesh(broadGeo, treeMat, treeCount);
+  let pinePlaced = 0, broadPlaced = 0, guard = 0;
+  const treeTint = new THREE.Color();
+  while (pinePlaced + broadPlaced < treeCount && guard++ < 6000) {
     const a = Math.random() * Math.PI * 2;
     const r = 186 + Math.pow(Math.random(), 0.7) * 330;
     const x = Math.cos(a) * r, z = Math.sin(a) * r;
     if (gateCorridorHit(x, z, 9)) continue; // 三城門走廊淨空（樹）
-    const s = 0.8 + Math.random() * 1.15;
+    const s = 0.85 + Math.random() * 1.1;
     dummy.rotation.set(0, Math.random() * 6.28, 0);
-    dummy.position.set(x, 1.3 * s, z); dummy.scale.setScalar(s); dummy.updateMatrix();
-    trunkI.setMatrixAt(placed, dummy.matrix);
-    dummy.position.y = (2.6 + 2.6) * s; dummy.updateMatrix();
-    crownI.setMatrixAt(placed, dummy.matrix);
-    dummy.position.y = (2.6 + 4.6) * s; dummy.updateMatrix();
-    crown2I.setMatrixAt(placed, dummy.matrix);
-    placed++;
+    dummy.position.set(x, 0, z);
+    dummy.scale.set(s * (0.9 + Math.random() * 0.25), s, s * (0.9 + Math.random() * 0.25));
+    dummy.updateMatrix();
+    treeTint.setHSL(0.32 + Math.random() * 0.04, 0.32, 0.5 + Math.random() * 0.16);
+    if (Math.random() < 0.58) { pineI.setMatrixAt(pinePlaced, dummy.matrix); pineI.setColorAt(pinePlaced++, treeTint); }
+    else { broadI.setMatrixAt(broadPlaced, dummy.matrix); broadI.setColorAt(broadPlaced++, treeTint); }
   }
-  trunkI.count = crownI.count = crown2I.count = placed;
-  crownI.castShadow = crown2I.castShadow = true;
-  trunkI.frustumCulled = crownI.frustumCulled = crown2I.frustumCulled = false;
-  group.add(trunkI, crownI, crown2I);
-  // 鎮內零星樹（instanced 樹幹＋雙層樹冠）
-  const townTreePos = [[-38, -18], [28, 44], [-64, 40], [72, -38], [-24, -44], [52, 8], [-96, -8], [88, 58]];
-  const townTrunkI = instanced(new THREE.CylinderGeometry(0.2, 0.32, 3, 8), mat(0x5e4630, 1),
-    townTreePos.map(([tx, tz]) => ({ p: [tx, 1.5, tz] })));
-  const townCrownI = instanced(new THREE.ConeGeometry(2.3, 6.4, 9), mat(PAL.pineDark, 1),
-    townTreePos.map(([tx, tz], i) => ({ p: [tx, 6, tz], s: [1, 0.92 + (i % 3) * 0.14, 1] })));
+  pineI.count = pinePlaced; broadI.count = broadPlaced;
+  pineI.castShadow = broadI.castShadow = true;
+  pineI.frustumCulled = broadI.frustumCulled = false;
+  group.add(pineI, broadI);
+  const perimeterTrees = { pineI, broadI, pineFull: pinePlaced, broadFull: broadPlaced };
+  // 鎮內樹：針葉/闊葉交錯，種子搜尋淨空位置（原固定座標未避建築，
+  // 樹冠插入牆面屋簷——層主截圖）。候選落在排屋間隙帶，樹冠 OBB 對
+  // 建築/攤位間距 ≥0.6、避環街與放射動線才接受；treeBuildingAudit 驗證。
+  const townTrees = [];
+  {
+    let tSeed = 34026;
+    const trnd = () => (tSeed = (tSeed * 1103515245 + 12345) % 2147483648) / 2147483648;
+    const bands = [37.5, 64, 94, 124, 149];
+    let guard2 = 0;
+    while (townTrees.length < 14 && guard2++ < 4000) {
+      const type = townTrees.length % 2 ? "pine" : "broad";
+      const s = 0.92 + trnd() * 0.28;
+      const a = trnd() * Math.PI * 2;
+      const r = bands[Math.floor(trnd() * bands.length)] + (trnd() - 0.5) * 2.4;
+      const x = Math.cos(a) * r, z = Math.sin(a) * r;
+      const crownR = TREE_CROWN_R[type] * s;
+      const crown = { x, z, w: crownR * 2, d: crownR * 2, ry: 0 };
+      if (houseSpecs.some(h => obbGap(crown, h) < 0.6)) continue;
+      if (STALL_OBBS.some(st => obbGap(crown, st) < 0.6)) continue;
+      if (RING_STREETS.some(rr => Math.abs(r - rr) < 3.6 + crownR + 0.4)) continue;
+      if (corridors.some(([p1, p2]) => segDist(x, z, p1, p2) < crownR + 2.2)) continue;
+      if (townTrees.some(([tx, tz]) => Math.hypot(tx - x, tz - z) < 16)) continue;
+      townTrees.push([+x.toFixed(1), +z.toFixed(1), type, +s.toFixed(2)]);
+    }
+  }
+  const townTreePos = townTrees.map(([tx, tz]) => [tx, tz]);
+  const townTreeIms = [];
+  for (const type of ["pine", "broad"]) {
+    const list = townTrees.filter(t => t[2] === type).map(([tx, tz, , s], i) => ({
+      p: [tx, 0, tz], r: [0, i * 1.7 + (type === "pine" ? 0.4 : 1.1), 0],
+      s: [s, s * (0.94 + (i % 3) * 0.09), s],
+      c: [0xffffff, 0xe8f0dc, 0xd8e8c8][i % 3] }));
+    const im = instanced(type === "pine" ? pineGeo : broadGeo, treeMat, list);
+    im.castShadow = true;
+    townTreeIms.push(im);
+  }
   for (const [tx, tz] of townTreePos) colliders.push({ x: tx, z: tz, r: 0.55 });
   const rockI = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), mat(0x7d7f7c, 1), 130);
   for (let i = 0; i < 130; i++) {
@@ -1885,14 +2601,14 @@ export function buildTown(THREE, scene, onNotice) {
     // 細節覆蓋層：草紋（全域）＋土粒（鎮內），補主貼圖近看顆粒
     const grassDetail = new THREE.Mesh(flatGeo(new THREE.RingGeometry(FENCE_R - 2, 380, 64), 9),
       enhanceGroundMaterial(new THREE.MeshStandardMaterial({
-        map: grassDetailTex, transparent: true, opacity: 0.25, roughness: 1,
+        map: grassDetailTex, transparent: true, opacity: 0.3, roughness: 1,
         depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
         { macroScale: 0.15, macroBlend: 0.5, detailBlend: 0.2, patchScale: 0.026, seed: 2.2 }));
     grassDetail.position.y = 0.008; grassDetail.renderOrder = 1; grassDetail.receiveShadow = true;
     group.add(grassDetail);
     const dirtDetail = new THREE.Mesh(flatGeo(new THREE.CircleGeometry(FENCE_R - 1, 64), 8),
       enhanceGroundMaterial(new THREE.MeshStandardMaterial({
-        map: dirtDetailTex, transparent: true, opacity: 0.36, roughness: 1,
+        map: dirtDetailTex, transparent: true, opacity: 0.54, roughness: 1,
         depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
         { macroScale: 0.17, macroBlend: 0.46, detailBlend: 0.18, patchScale: 0.032, seed: 6.6 }));
     dirtDetail.position.y = 0.014; dirtDetail.renderOrder = 1; dirtDetail.receiveShadow = true;
@@ -1900,10 +2616,10 @@ export function buildTown(THREE, scene, onNotice) {
 
     // 場院：市場/工坊木板棧道、競標所石板場、秤重所木板、旅店土場（邊緣羽化）
     yardMesh(plankTex, 4, -20, 17, 37, 27, 0.18, 0.019);
-    yardMesh(plankTex, 4, LANDMARKS.workshop.x, LANDMARKS.workshop.z, 27, 19, -0.9, 0.019, 0xe2d2b8);
-    yardMesh(pavingTex, 3.6, LANDMARKS.auction.x, LANDMARKS.auction.z, 26, 19, -0.6, 0.019, 0xead9bc);
-    yardMesh(plankTex, 4, LANDMARKS.scale.x, LANDMARKS.scale.z, 21, 15, -0.35, 0.019, 0xd8c8ac);
-    yardMesh(dirtTex, 5, LANDMARKS.inn.x, LANDMARKS.inn.z, 24, 17, 0.5, 0.018, 0xcbb894);
+    yardMesh(plankTex, 4, LANDMARKS.workshop.x, LANDMARKS.workshop.z, 27, 19, faceCenter(LANDMARKS.workshop.x, LANDMARKS.workshop.z), 0.019, 0xe2d2b8);
+    yardMesh(pavingTex, 3.6, LANDMARKS.auction.x, LANDMARKS.auction.z, 26, 19, faceCenter(LANDMARKS.auction.x, LANDMARKS.auction.z), 0.019, 0xead9bc);
+    yardMesh(plankTex, 4, LANDMARKS.scale.x, LANDMARKS.scale.z, 21, 15, faceCenter(LANDMARKS.scale.x, LANDMARKS.scale.z), 0.019, 0xd8c8ac);
+    yardMesh(dirtTex, 5, LANDMARKS.inn.x, LANDMARKS.inn.z, 24, 17, faceCenter(LANDMARKS.inn.x, LANDMARKS.inn.z), 0.018, 0xcbb894);
     flushYards();
     floorStats.yards = 5;
 
@@ -1913,18 +2629,19 @@ export function buildTown(THREE, scene, onNotice) {
     for (const [r0, r1] of [[62, 82], [92, 112], [122, 139], [149, 164]]) {
       const cands = [];
       for (let a = 0; a < Math.PI * 2; a += 0.045) {
+        // OBB 精確距離（2026-12-26：原中心距近似會漏判建築角落，
+        // buildingRoadAudit 巷弄項出現 2 處侵入）；門檻 1.9 > 稽核 1.7
+        const pa = [Math.cos(a) * (r0 - 3), Math.sin(a) * (r0 - 3)];
+        const pb = [Math.cos(a) * (r1 + 3), Math.sin(a) * (r1 + 3)];
         let minD = 1e9;
-        for (let r = r0; r <= r1; r += 4) {
-          const x = Math.cos(a) * r, z = Math.sin(a) * r;
-          for (const s of houseSpecs)
-            minD = Math.min(minD, Math.hypot(s.x - x, s.z - z) - Math.max(s.w, s.d) / 2);
-        }
+        for (const s of houseSpecs)
+          minD = Math.min(minD, obbSegDist(s.x, s.z, s.w, s.d, s.ry, pa, pb));
         cands.push({ a, minD });
       }
       cands.sort((p1, p2) => p2.minD - p1.minD);
       let picked = 0;
       for (const c of cands) {
-        if (picked >= 3 || c.minD < 1.1) break;
+        if (picked >= 3 || c.minD < 1.9) break;
         const midR = (r0 + r1) / 2;
         if (nearCorridor(Math.cos(c.a) * midR, Math.sin(c.a) * midR, 8)) continue;
         if (alleySegments.some(sg => sg.r0 === r0 &&
@@ -1951,19 +2668,52 @@ export function buildTown(THREE, scene, onNotice) {
 
     // 環形街道石板（合併 1 draw）＋放射主路石板（合併 1 draw）
     const ringParts = RING_R.map(rr =>
-      ({ geo: flatGeo(new THREE.RingGeometry(rr - 3.6, rr + 3.6, 168), 3.6), p: [0, 0.024, 0] }));
+      ({ geo: flatGeo(new THREE.RingGeometry(rr - 3.6, rr + 3.6, 168), 3.6), p: [0, 0.03, 0] }));
+    // 第四輪：環街壓過放射路（原放射路直邊沿環街縱切出雙色接縫；改為環街連續、
+    // 放射路在路口被環帶截斷，交界是自然的弧形路口線）
     const ringMesh = mergedMesh(ringParts, paveMat, false, true);
     ringMesh.renderOrder = 1;
+    // 環街路肩土帶：石板圓環與街區夯土間的半透明過渡，消除完美圓環硬邊
+    const shoulderParts = [];
+    for (const rr of RING_R) for (const [rIn, rOut] of [[rr - 5.7, rr - 3.5], [rr + 3.5, rr + 5.7]])
+      shoulderParts.push({ geo: flatGeo(new THREE.RingGeometry(rIn, rOut, 140), 5),
+        p: [0, 0.02, 0], c: 0xdccdb2 });
+    // 第四輪：放射路/城門大道雙側土肩（同 merged mesh、零新增 draw），
+    // 石板邊不再直切土院/草地；城門段延伸出牆銜接獸道。
+    const shoulderStrip = (x1, z1, x2, z2, halfW) => {
+      const len = Math.hypot(x2 - x1, z2 - z1), ux = (x2 - x1) / len, uz = (z2 - z1) / len;
+      for (const side of [-1, 1]) {
+        const off = side * (halfW + 0.85);
+        const part = roadPart(x1 - uz * off, z1 + ux * off, x2 - uz * off, z2 + ux * off, 2.1, 0.02, 5);
+        part.c = 0xd8c8ac; shoulderParts.push(part);
+      }
+    };
+    for (const [lm, width, endDist] of [[LANDMARKS.auction, 6.4, DOOR_END.auction], [LANDMARKS.inn, 6.4, 3],
+        [LANDMARKS.office, 5.6, DOOR_END.office], [LANDMARKS.market, 6, 3], [LANDMARKS.record, 4.6, 3], [LANDMARKS.board, 4.6, 3]]) {
+      const len = Math.hypot(lm.x, lm.z), ux = lm.x / len, uz = lm.z / len;
+      shoulderStrip(ux * 20, uz * 20, lm.x - ux * endDist, lm.z - uz * endDist, width / 2);
+    }
+    for (const gateDef of CITY_GATES) {
+      const dx = Math.cos(gateDef.ang), dz = Math.sin(gateDef.ang);
+      shoulderStrip(dx * 20, dz * 20, dx * 214, dz * 214, 4.75);
+    }
+    const shoulder = mergedMesh(shoulderParts, new THREE.MeshStandardMaterial({
+      map: dirtTex, vertexColors: true, transparent: true, opacity: 0.36, roughness: 1,
+      depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
+      false, true);
+    shoulder.renderOrder = 1;
+    floorStats.streetShoulders = shoulderParts.length;
     const radialDefs = [
-      [LANDMARKS.auction, 6.4], [LANDMARKS.inn, 6.4], [LANDMARKS.office, 5.6],
-      [LANDMARKS.market, 6], [LANDMARKS.record, 4.6], [LANDMARKS.board, 4.6]
+      [LANDMARKS.auction, 6.4, DOOR_END.auction], [LANDMARKS.inn, 6.4, 3], [LANDMARKS.office, 5.6, DOOR_END.office],
+      [LANDMARKS.market, 6, 3], [LANDMARKS.record, 4.6, 3], [LANDMARKS.board, 4.6, 3]
     ];
     const radialParts = [];
-    for (const [lm, width] of radialDefs) {
+    for (const [lm, width, endDist] of radialDefs) {
       const len = Math.hypot(lm.x, lm.z), ux = lm.x / len, uz = lm.z / len;
-      radialParts.push(roadPart(ux * 19, uz * 19, lm.x - ux * 3, lm.z - uz * 3, width, 0.028));
+      radialParts.push(roadPart(ux * 19, uz * 19, lm.x - ux * endDist, lm.z - uz * endDist, width, 0.028));
     }
-    radialParts.push(roadPart(LANDMARKS.auction.x, LANDMARKS.auction.z,
+    const auctionDoor2 = doorPoint(LANDMARKS.auction, DOOR_END.auction);
+    radialParts.push(roadPart(auctionDoor2.x, auctionDoor2.z,
       LANDMARKS.scale.x, LANDMARKS.scale.z, 5, 0.028));
     radialParts.push(roadPart(LANDMARKS.scale.x, LANDMARKS.scale.z,
       LANDMARKS.workshop.x, LANDMARKS.workshop.z, 5, 0.028));
@@ -1984,9 +2734,9 @@ export function buildTown(THREE, scene, onNotice) {
        幾何分段貼合微地形；碎板下沉嵌入＋泥土覆邊盤＋色澤隨距離漸入泥土色。 */
     const gateFadeTex = canvasTexture(THREE, 256, 512, (g, w, h) => {
       const grad = g.createLinearGradient(0, 0, 0, h); // canvas 上=v1=城外端
-      grad.addColorStop(0, "#ffffff"); grad.addColorStop(0.3, "#d4d4d4");
-      grad.addColorStop(0.52, "#8c8c8c"); grad.addColorStop(0.72, "#484848");
-      grad.addColorStop(0.88, "#1c1c1c"); grad.addColorStop(1, "#000000");
+      grad.addColorStop(0, "#ffffff"); grad.addColorStop(0.18, "#c9c9c9");
+      grad.addColorStop(0.38, "#7a7a7a"); grad.addColorStop(0.58, "#3d3d3d");
+      grad.addColorStop(0.78, "#161616"); grad.addColorStop(1, "#000000"); // 第四輪：泥土侵蝕退到城外，門洞內石板不再糊成泥漿
       g.fillStyle = grad; g.fillRect(0, 0, w, h);
       g.globalCompositeOperation = "multiply"; // 兩側羽化
       const side = g.createLinearGradient(0, 0, w, 0);
@@ -2024,7 +2774,7 @@ export function buildTown(THREE, scene, onNotice) {
     const gateTrans = mergedMesh(gateTransParts, enhanceGroundMaterial(
       new THREE.MeshStandardMaterial({
         map: dirtTex, bumpMap: dirtTex, bumpScale: 0.4, alphaMap: gateFadeTex,
-        color: 0xcdb894, transparent: true, roughness: 0.96,
+        color: 0xc2b08e, transparent: true, opacity: 0.94, roughness: 0.96,
         depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }),
       { macroScale: 0.19, macroBlend: 0.4, detailBlend: 0.14, patchScale: 0.04,
         wetDrop: 0.2, seed: 12.9 }), false, true);
@@ -2072,29 +2822,36 @@ export function buildTown(THREE, scene, onNotice) {
     plaza.position.y = 0.032; plaza.receiveShadow = true; plaza.renderOrder = 1;
     group.add(plaza);
     const inlayParts = [];
-    for (const [rIn, rOut] of [[20.68, 20.96], [13.86, 14.04], [7.66, 7.84]])
-      inlayParts.push({ geo: flatGeo(new THREE.RingGeometry(rIn, rOut, 72), 3.6), p: [0, 0.04, 0], c: 0xb08d4f });
+    for (const [rIn, rOut] of [[20.72, 20.9], [13.89, 14.01], [7.69, 7.81]])
+      inlayParts.push({ geo: flatGeo(new THREE.RingGeometry(rIn, rOut, 72), 3.6), p: [0, 0.04, 0], c: 0x8f7340 }); // 做舊黃銅（原金線如球場標線）
     for (let i = 0; i < 12; i++) {
       const a = i / 12 * Math.PI * 2 + 0.13;
       inlayParts.push(roadPart(Math.cos(a) * 8.4, Math.sin(a) * 8.4,
-        Math.cos(a) * 20.4, Math.sin(a) * 20.4, 0.2, 0.04));
-      inlayParts[inlayParts.length - 1].c = 0xa8894f;
+        Math.cos(a) * 20.4, Math.sin(a) * 20.4, 0.13, 0.04));
+      inlayParts[inlayParts.length - 1].c = 0x7d6538;
+    }
+    for (let i = 0; i < 36; i++) { // 黃銅鉚釘環（鑲邊細節，併入 inlay 同一 draw）
+      const a = i / 36 * Math.PI * 2 + 0.09;
+      const stud = flatGeo(new THREE.CircleGeometry(0.12, 10), 3.6);
+      stud.translate(Math.cos(a) * 17.25, 0, Math.sin(a) * 17.25);
+      inlayParts.push({ geo: stud, p: [0, 0.046, 0], c: 0x9a7f4a });
     }
     const inlay = mergedMesh(inlayParts, new THREE.MeshStandardMaterial({
-      vertexColors: true, roughness: 0.42, metalness: 0.55,
+      vertexColors: true, roughness: 0.64, metalness: 0.32,
       polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), false, true);
     inlay.renderOrder = 2;
     const plazaRim = new THREE.Mesh(new THREE.RingGeometry(21.5, 22.35, 64),
-      new THREE.MeshStandardMaterial({ map: stoneTexBase, roughness: 1 }));
+      new THREE.MeshStandardMaterial({ map: stoneTexBase, color: 0xa79e90, roughness: 1 }));
     plazaRim.rotation.x = -Math.PI / 2; plazaRim.position.y = 0.045; plazaRim.receiveShadow = true;
     group.add(plazaRim);
 
     // 路緣石（instanced 1 draw）：環街雙側＋放射路雙側＋城門大道雙側＋廣場圈
-    const curbL = [], curbCols = [0x8a8d90, 0x7d7f84, 0x969aa0, 0x84868c];
-    const pushCurb = (x, z, ry) => curbL.push({
-      p: [x, 0.075, z], r: [0, ry, 0],
-      s: [0.94 + frnd() * 0.12, 0.9 + frnd() * 0.25, 1],
-      c: curbCols[Math.floor(frnd() * curbCols.length)] });
+    const curbL = [], curbCols = [0x7a766c, 0x6e6a62, 0x857e70, 0x757a7c, 0x8a8274];
+    const pushCurb = (x, z, ry) => { if (frnd() < 0.045) return; // 磨損缺口，破整齊灰條
+      curbL.push({
+      p: [x, 0.06, z], r: [0, ry, 0],
+      s: [0.94 + frnd() * 0.12, 0.72 + frnd() * 0.3, 1],
+      c: curbCols[Math.floor(frnd() * curbCols.length)] }); };
     for (const rr of RING_R) for (const edge of [rr - 3.95, rr + 3.95]) {
       const n = Math.floor(2 * Math.PI * edge / 2.35);
       for (let i = 0; i < n; i++) {
@@ -2118,13 +2875,13 @@ export function buildTown(THREE, scene, onNotice) {
         pushCurb(x, z, ry);
       }
     };
-    for (const [lm, width] of radialDefs) {
+    for (const [lm, width, endDist] of radialDefs) {
       const len = Math.hypot(lm.x, lm.z), ux = lm.x / len, uz = lm.z / len;
-      curbAlong(ux * 22, uz * 22, lm.x - ux * 4, lm.z - uz * 4, width / 2 + 0.35);
+      curbAlong(ux * 22, uz * 22, lm.x - ux * (endDist + 1), lm.z - uz * (endDist + 1), width / 2 + 0.35);
     }
     for (const gateDef of CITY_GATES) {
       const dx = Math.cos(gateDef.ang), dz = Math.sin(gateDef.ang);
-      curbAlong(dx * 22, dz * 22, dx * 216, dz * 216, 5.15, false, 178); // 貫通門洞至城外漸疏
+      curbAlong(dx * 22, dz * 22, dx * 212, dz * 212, 5.15, false, 170); // 貫通門洞至城外漸疏（第四輪提早溶解）
     }
     const curbGeo = (() => { // 無底面路緣石（8 三角形，省三角形預算）
       const A = [-1.125, -0.075, 0.17, 0, 0], B = [1.125, -0.075, 0.17, 1, 0];
@@ -2147,11 +2904,11 @@ export function buildTown(THREE, scene, onNotice) {
         const a = (i + 0.37) / n * Math.PI * 2;
         const x = Math.cos(a) * (rr - 2.9), z = Math.sin(a) * (rr - 2.9);
         if (nearCorridor(x, z, 6)) continue;
-        grateL.push({ p: [x, 0.04, z], r: [0, -a - Math.PI / 2, 0], s: [1.25, 1, 0.85] });
+        grateL.push({ p: [x, 0.04, z], r: [0, -a - Math.PI / 2, 0], s: [1.05, 1, 0.72] });
       }
     }
     const grateMesh = instanced(flatPlaneGeo,
-      new THREE.MeshStandardMaterial({ map: grateTex, roughness: 0.6, metalness: 0.55,
+      new THREE.MeshStandardMaterial({ map: grateTex, color: 0xb8b0a2, roughness: 0.72, metalness: 0.4,
         polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }),
       grateL, false, true);
     grateMesh.renderOrder = 2;
@@ -2162,17 +2919,17 @@ export function buildTown(THREE, scene, onNotice) {
       for (let i = 0; i < n; i++) {
         const a = (i + 0.71) / n * Math.PI * 2;
         manholeL.push({ p: [Math.cos(a) * rr, 0.04, Math.sin(a) * rr],
-          r: [0, frnd() * 6.28, 0], s: [1.15, 1, 1.15] });
+          r: [0, frnd() * 6.28, 0], s: [0.95, 1, 0.95] });
       }
     }
     for (let i = 0; i < 8; i++) {
       const a = i / 8 * Math.PI * 2 + 0.4;
       manholeL.push({ p: [Math.cos(a) * 17.4, 0.042, Math.sin(a) * 17.4],
-        r: [0, frnd() * 6.28, 0], s: [1.05, 1, 1.05] });
+        r: [0, frnd() * 6.28, 0], s: [0.88, 1, 0.88] });
     }
     const manholeMesh = instanced(flatPlaneGeo,
-      new THREE.MeshStandardMaterial({ map: manholeTex, alphaTest: 0.5, roughness: 0.55,
-        metalness: 0.6, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }),
+      new THREE.MeshStandardMaterial({ map: manholeTex, color: 0xb0a898, alphaTest: 0.5, roughness: 0.68,
+        metalness: 0.42, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }),
       manholeL, false, true);
     manholeMesh.renderOrder = 2;
     floorStats.manholes = manholeL.length;
@@ -2180,12 +2937,12 @@ export function buildTown(THREE, scene, onNotice) {
     for (let i = 0; i < 110; i++) {
       const rr = RING_R[Math.floor(frnd() * RING_R.length)];
       const a = frnd() * Math.PI * 2, r = rr + (frnd() - 0.5) * 5.6;
-      const sc = 1.1 + frnd() * 1.5;
+      const sc = 0.8 + frnd() * 0.95; // 補丁縮小（原如浮空碎磚貼紙）
       patchL.push({ p: [Math.cos(a) * r, 0.038, Math.sin(a) * r],
         r: [0, frnd() * 6.28, 0], s: [sc, 1, sc * (0.75 + frnd() * 0.4)] });
     }
     const patchMesh = instanced(flatPlaneGeo,
-      new THREE.MeshStandardMaterial({ map: patchTex, alphaTest: 0.45, roughness: 1,
+      new THREE.MeshStandardMaterial({ map: patchTex, color: 0xcac0ae, alphaTest: 0.45, roughness: 1,
         polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }),
       patchL, false, true);
     patchMesh.renderOrder = 2;
@@ -2193,19 +2950,19 @@ export function buildTown(THREE, scene, onNotice) {
     floorStats.patches = patchL.length;
 
     // 落葉貼花：鎮內樹下/廣場邊/巷弄/市場/牆邊
-    const leafL = [], leafCols = [0xffffff, 0xe8d8b8, 0xd8b88a, 0xc4a878];
+    const leafL = [], leafCols = [0xe8ddc8, 0xdccbb0, 0xcdb694, 0xbfab88];
     const leafSpots = [[-38, -18], [28, 44], [-64, 40], [72, -38], [-24, -44], [52, 8],
       [-96, -8], [88, 58], [-20, 17], [0, 0]];
     for (const [sx, sz] of leafSpots)
       for (let i = 0; i < 15; i++) {
         const a = frnd() * 6.28, r = 2 + frnd() * (sx === 0 && sz === 0 ? 17 : 7);
-        const sc = 0.9 + frnd() * 1.1;
+        const sc = 0.65 + frnd() * 0.8;
         leafL.push({ p: [sx + Math.cos(a) * r, 0.041, sz + Math.sin(a) * r],
           r: [0, frnd() * 6.28, 0], s: [sc, 1, sc], c: leafCols[Math.floor(frnd() * 4)] });
       }
     for (let i = 0; i < 110; i++) {
       const a = frnd() * 6.28, r = 148 + frnd() * 18;
-      const sc = 0.9 + frnd() * 1.2;
+      const sc = 0.65 + frnd() * 0.85;
       leafL.push({ p: [Math.cos(a) * r, 0.041, Math.sin(a) * r],
         r: [0, frnd() * 6.28, 0], s: [sc, 1, sc], c: leafCols[Math.floor(frnd() * 4)] });
     }
@@ -2265,7 +3022,8 @@ export function buildTown(THREE, scene, onNotice) {
         c: [0xffffff, 0xe6dcc4, 0xd8c8a8][Math.floor(frnd() * 3)] });
     }
     const dirtPatchMesh = instanced(flatPlaneGeo,
-      new THREE.MeshStandardMaterial({ map: dirtPatchTex, alphaTest: 0.4, roughness: 1,
+      new THREE.MeshStandardMaterial({ map: dirtPatchTex, transparent: true, opacity: 0.7,
+        depthWrite: false, roughness: 1, // 第四輪：羽化透明取代 alphaTest 硬邊色塊
         polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
       dirtPatchL, false, true);
     dirtPatchMesh.renderOrder = 1;
@@ -2285,6 +3043,18 @@ export function buildTown(THREE, scene, onNotice) {
       aoL, false, false);
     aoMesh.renderOrder = 3;
     floorStats.aoDecals = aoL.length;
+    // 建築場院裙邊：每棟屋腳一圈踩實土斑（不規則邊 alphaTest），屋子不再直接坐在平土上
+    const apronL = houseSpecs.map((hs, i) => ({
+      p: [hs.x, 0.016, hs.z], r: [0, hs.ry + (i % 5) * 0.06, 0],
+      s: [hs.w + 3.4, 1, hs.d + 3.4],
+      c: [0xffffff, 0xece0c8, 0xdfd0b2, 0xe4d8c0][i % 4] }));
+    const apronMesh = instanced(flatPlaneGeo,
+      new THREE.MeshStandardMaterial({ map: dirtPatchTex, transparent: true, opacity: 0.58,
+        depthWrite: false, roughness: 1, // 屋腳裙邊羽化（原 alphaTest 成矩形土板）
+        polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
+      apronL, false, true);
+    apronMesh.renderOrder = 1;
+    floorStats.buildingAprons = apronL.length;
     const wallAo = mergedMesh([
       { geo: flatGeo(new THREE.RingGeometry(FENCE_R - 6.4, FENCE_R - 1.1, 128), 6), p: [0, 0.018, 0] },
       { geo: flatGeo(new THREE.RingGeometry(FENCE_R + 1.4, FENCE_R + 6.8, 128), 6), p: [0, 0.018, 0] }
@@ -2312,7 +3082,7 @@ export function buildTown(THREE, scene, onNotice) {
       for (let i = 0; i < k && grassL.length < 1280; i++) {
         const x = cx + gaussT() * 3.4, z = cz + gaussT() * 3.4;
         if (trailLateral(x, z) < 5.4 && Math.hypot(x, z) < 330) continue;
-        pushGrass(x, z, 0.7 + frnd() * 0.95, col);
+        pushGrass(x, z, 0.52 + frnd() * 0.62, col);
       }
     }
     for (const gateDef of CITY_GATES) // 獸道邊緣漸密帶
@@ -2321,7 +3091,7 @@ export function buildTown(THREE, scene, onNotice) {
         if (Math.sin(r * 0.09 + gateDef.ang * 3) < -0.45) continue; // 沿程疏密成段
         const off = (5.2 + Math.pow(frnd(), 1.8) * 6.5) * (frnd() < 0.5 ? -1 : 1);
         pushGrass(Math.cos(gateDef.ang) * r - Math.sin(gateDef.ang) * off,
-          Math.sin(gateDef.ang) * r + Math.cos(gateDef.ang) * off, 0.8 + frnd() * 0.7);
+          Math.sin(gateDef.ang) * r + Math.cos(gateDef.ang) * off, 0.58 + frnd() * 0.5);
       }
     guard = 0;
     let innerGrass = 0;
@@ -2330,13 +3100,13 @@ export function buildTown(THREE, scene, onNotice) {
       const x = Math.cos(a) * r, z = Math.sin(a) * r;
       if (nearRingStreet(x, z, 4.5) || nearCorridor(x, z, 5.2) || nearBuilding(x, z, 1.4)) continue;
       if (Math.hypot(x + 20, z - 17) < 14) continue; // 市場棧道
-      pushGrass(x, z, 0.5 + frnd() * 0.42);
+      pushGrass(x, z, 0.4 + frnd() * 0.34);
       innerGrass++;
     }
     for (let i = 0; i < 150; i++) { // 廣場/街邊磚縫小草
       const a = frnd() * 6.28, r = 22.9 + frnd() * 3.4;
       if (nearCorridor(Math.cos(a) * r, Math.sin(a) * r, 5.4)) continue;
-      pushGrass(Math.cos(a) * r, Math.sin(a) * r, 0.34 + frnd() * 0.3);
+      pushGrass(Math.cos(a) * r, Math.sin(a) * r, 0.27 + frnd() * 0.24);
     }
     // 洗牌：流暢檔砍半時各區比例不變
     for (let i = grassL.length - 1; i > 0; i--) {
@@ -2347,7 +3117,7 @@ export function buildTown(THREE, scene, onNotice) {
       geo: new THREE.PlaneGeometry(1.05, 1), p: [0, 0.48, 0], r: [0, ry, 0] })));
     floorGrass = instanced(grassGeo, new THREE.MeshStandardMaterial({
       map: grassBladeTex, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 1,
-      emissive: 0x2e441f, emissiveIntensity: 0.32 }),
+      emissive: 0x3a5228, emissiveIntensity: 0.22 }),
       grassL, false, true);
     floorGrassFull = grassL.length;
     floorStats.grassClumps = grassL.length;
@@ -2463,8 +3233,8 @@ export function buildTown(THREE, scene, onNotice) {
     };
     flagPole(18, 14, 7.2, 0xc47b2b, 0.5);           // 廣場南側（避開道路與路燈）
     flagPole(-14, 18, 7.2, 0x3f6e5a, 2.4);
-    flagPole(46.3, -22.7, 6.6, 0xa84a3a, 1.1);      // 競標所前
-    flagPole(38.1, -28.3, 6.6, 0x5e4a6e, 3.6);
+    flagPole(47.0, -23.1, 6.6, 0xa84a3a, 1.1);      // 競標所前
+    flagPole(38.8, -28.7, 6.6, 0x5e4a6e, 3.6);
     mergedMesh(poleParts, vcMat, false); // 細旗杆不投陰影
   }
   /* ---------- 繁榮感：街道人流（instanced 程序小人）＋燈籠串/晾衣/水井裝飾 ---------- */
@@ -2474,53 +3244,149 @@ export function buildTown(THREE, scene, onNotice) {
   {
     let cSeed = 777;
     const cr = () => (cSeed = (cSeed * 1103515245 + 12345) % 2147483648) / 2147483648;
-    const clothes = [0xa84a3a, 0x3f6e5a, 0xc47b2b, 0x5e4a6e, 0x4a6a8a, 0x8a6a4a, 0x7a9a52, 0xb59a78];
-    const skins = [0xe8b48f, 0xd9a37e, 0xc98d64, 0xb57a4e, 0x9a6a48];
-    const hairs = [0x2a2018, 0x4a3a28, 0x6e3a2a, 0x8a8a86, 0x22201e, 0xc9a86a];
+    const clothes = [0xa84a3a, 0x3f6e5a, 0xc47b2b, 0x5e4a6e, 0x4a6a8a, 0x8a6a4a,
+      0x7a9a52, 0xb59a78, 0x74584a, 0x4a7a7e, 0x9a5a6e, 0x5a6e8c];
+    const accents = [0xd8c98a, 0xe8d8a8, 0xc0c8cc, 0xf0e6cc, 0xb56a4a, 0x7a9a52,
+      0x8a4a5e, 0x4a6a8a, 0xc47b2b, 0x6e8c7a];
+    const pantsCols = [0x3a3f45, 0x4a3c2e, 0x33383f, 0x4a4238, 0x3c4654, 0x54483a, 0x2e3a34, 0x5a4a3a];
+    const skins = [0xe8b48f, 0xd9a37e, 0xc98d64, 0xb57a4e, 0x9a6a48, 0xeec39e];
+    const hairs = [0x2a2018, 0x4a3a28, 0x6e3a2a, 0x8a8a86, 0x22201e, 0xc9a86a, 0x5a4632, 0x3a3a3e];
     for (let i = 0; i < CROWD_MAX; i++) {
       const ringR = [57, 87, 117, 144][i % 4] + (cr() - 0.5) * 3;
       crowdAgents.push({
-        ringR, ang: cr() * Math.PI * 2, dir: cr() < 0.5 ? 1 : -1,
-        speed: (0.9 + cr() * 0.9) / ringR, phase: cr() * 6.28,
-        scale: 0.92 + cr() * 0.16, color: clothes[i % clothes.length],
-        skin: skins[i % skins.length], hair: hairs[(i * 7) % hairs.length]
+        ringR, lane: (cr() - 0.5) * 2.4, ang: cr() * Math.PI * 2, dir: cr() < 0.5 ? 1 : -1,
+        baseSpeed: 0.85 + cr() * 0.75, curSpeed: 0, phase: cr() * 6.28,
+        scaleH: 0.90 + cr() * 0.18, scaleW: 0.86 + cr() * 0.32,
+        color: clothes[(i * 5 + Math.floor(cr() * 3)) % clothes.length],
+        accent: accents[(i * 7) % accents.length],
+        pants: pantsCols[(i * 3) % pantsCols.length],
+        skin: skins[(i * 5) % skins.length], hair: hairs[(i * 7 + 1) % hairs.length],
+        hairStyle: i % 3, state: "walk", stateT: 8 + cr() * 30,
+        yaw: 0, pauseFace: cr() < 0.55 ? 1 : -1, group: null, leader: null,
+        angOff: 0, sepX: 0, sepZ: 0, x: 0, z: 0, rx: 0, rz: 0, gestureSeed: cr() * 6.28
       });
     }
+    // 同行群組（2–3 人並肩走、定期停下交談）：成員同步領隊的環道/方向/速度，
+    // 以車道偏移並排；其餘為獨行者（定期停留看店面/攤位）
+    const groupSpecs = [[0, 23], [5, 31, 47], [9, 38], [14, 52, 71],
+      [18, 44], [27, 63], [35, 80, 88], [41, 69]];
+    groupSpecs.forEach((members, gi) => {
+      const leader = crowdAgents[members[0]];
+      members.forEach((idx, mi) => {
+        const ag = crowdAgents[idx];
+        ag.group = gi; ag.leader = leader;
+        ag.ringR = leader.ringR; ag.dir = leader.dir; ag.baseSpeed = leader.baseSpeed;
+        ag.lane = (mi - (members.length - 1) / 2) * 0.95;
+        ag.angOff = (mi - (members.length - 1) / 2) * 0.35 / leader.ringR;
+        ag.ang = leader.ang + ag.angOff;
+      });
+      leader.stateT = 6 + gi * 5; // 交談時機錯開
+    });
+    // 初始就有人停留/交談（進鎮即有生活感，非全員等速繞圈）
+    crowdAgents.forEach((ag, i) => {
+      if (ag.group !== null && ag.leader === ag && (ag.group === 1 || ag.group === 4)) {
+        ag.state = "chat"; ag.stateT = 9 + ag.group;
+      } else if (ag.group === null && i % 7 === 3) {
+        ag.state = "pause"; ag.stateT = 4 + (i % 5);
+      }
+    });
   }
-  // 人流人形分件 instanced：軀幹/頭/髮/雙臂/雙腿各 1 draw，矩陣動畫擺臂擺腿
-  const crowdTorsoGeo = mergeGeo([
-    { geo: new THREE.BoxGeometry(0.42, 0.72, 0.25), p: [0, 1.14, 0] },
-    { geo: new THREE.CylinderGeometry(0.25, 0.35, 0.5, 8), p: [0, 0.66, 0] },
-    { geo: new THREE.BoxGeometry(0.44, 0.09, 0.27), p: [0, 0.94, 0] }
+  /* 人流人形分件 instanced（每件 1 draw，頂點色明暗×instance 色分色）：
+     軀幹/飾邊圍巾腰包/頭/髮×3 款/上臂×2/前臂×2/大腿×2/小腿靴×2/細節（眼/手/交談點） */
+  const crowdBodyGeo = mergeGeo([
+    { geo: new THREE.CylinderGeometry(0.235, 0.29, 0.74, 8), p: [0, 1.14, 0], s: [1, 1, 0.62], c: 0xffffff },
+    { geo: new THREE.CylinderGeometry(0.27, 0.39, 0.56, 8), p: [0, 0.64, 0], s: [1, 1, 0.78], c: 0xd8d8d8 },
+    { geo: new THREE.SphereGeometry(0.105, 10, 8), p: [-0.27, 1.44, 0], s: [1, 0.82, 1], c: 0xffffff },
+    { geo: new THREE.SphereGeometry(0.105, 10, 8), p: [0.27, 1.44, 0], s: [1, 0.82, 1], c: 0xffffff },
+    { geo: new THREE.CylinderGeometry(0.30, 0.31, 0.10, 8), p: [0, 0.92, 0], s: [1, 1, 0.68], c: 0x4a4038 }
   ]);
-  const crowdLimbGeo = mergeGeo([
-    { geo: new THREE.BoxGeometry(0.115, 0.62, 0.135), p: [0, -0.31, 0] }
+  const crowdAccentGeo = mergeGeo([ // 圍巾＋前襟飾邊＋帶扣＋斜背腰包（accent 色）
+    { geo: new THREE.TorusGeometry(0.155, 0.055, 6, 12), p: [0, 1.50, 0], r: [Math.PI / 2.25, 0, 0], s: [1, 0.82, 1], c: 0xffffff },
+    { geo: new THREE.BoxGeometry(0.045, 0.58, 0.03), p: [-0.125, 1.16, 0.155], c: 0xffffff },
+    { geo: new THREE.BoxGeometry(0.045, 0.58, 0.03), p: [0.125, 1.16, 0.155], c: 0xffffff },
+    { geo: new THREE.BoxGeometry(0.11, 0.075, 0.03), p: [0, 0.92, 0.20], c: 0xffffff },
+    { geo: new THREE.BoxGeometry(0.20, 0.24, 0.10), p: [-0.32, 0.82, -0.08], r: [0, 0.3, 0.08], c: 0xb8b0a4 },
+    { geo: new THREE.BoxGeometry(0.05, 0.72, 0.025), p: [0.02, 1.22, 0.16], r: [0, 0, 0.62], c: 0x8a8278 }
   ]);
-  const crowdLegGeo = mergeGeo([
-    { geo: new THREE.BoxGeometry(0.15, 0.78, 0.17), p: [0, -0.39, 0] },
-    { geo: new THREE.BoxGeometry(0.15, 0.09, 0.28), p: [0, -0.80, 0.05] }
+  const crowdHeadGeo = mergeGeo([ // 頭＋下頜＋鼻＋耳（skin 色，鼻微暗）
+    { geo: new THREE.SphereGeometry(0.155, 13, 10), p: [0, 0, 0], s: [0.90, 1.08, 0.96], c: 0xffffff },
+    { geo: new THREE.SphereGeometry(0.105, 12, 9), p: [0, -0.125, 0.035], s: [0.82, 0.72, 0.82], c: 0xf2ece6 },
+    { geo: new THREE.ConeGeometry(0.021, 0.06, 8), p: [0, -0.035, 0.152], r: [Math.PI / 2.35, 0, 0], c: 0xe8ded4 },
+    { geo: new THREE.SphereGeometry(0.034, 8, 8), p: [-0.138, -0.01, 0], s: [0.45, 1, 0.7], c: 0xffffff },
+    { geo: new THREE.SphereGeometry(0.034, 8, 8), p: [0.138, -0.01, 0], s: [0.45, 1, 0.7], c: 0xffffff }
   ]);
-  const mkCrowdPart = (geo, rough = 0.95) => {
+  const hairCapGeo = (r, y, z) => ({
+    geo: new THREE.SphereGeometry(r, 13, 9, 0, Math.PI * 2, 0, Math.PI * 0.60),
+    p: [0, y, z], s: [0.94, 1.06, 0.99], c: 0xffffff });
+  const crowdHairGeos = [
+    mergeGeo([hairCapGeo(0.168, 0.04, -0.018), // 短髮＋瀏海
+      { geo: new THREE.BoxGeometry(0.23, 0.075, 0.06), p: [0.025, 0.122, 0.095], r: [0.34, 0, -0.10], c: 0xffffff },
+      { geo: new THREE.BoxGeometry(0.26, 0.20, 0.08), p: [0, -0.08, -0.13], c: 0xe2e2e2 }]),
+    mergeGeo([hairCapGeo(0.172, 0.045, -0.025), // 長髮垂肩
+      { geo: new THREE.BoxGeometry(0.30, 0.62, 0.10), p: [0, -0.30, -0.13], c: 0xe8e8e8 },
+      { geo: new THREE.BoxGeometry(0.09, 0.48, 0.14), p: [-0.155, -0.24, 0.01], c: 0xffffff },
+      { geo: new THREE.BoxGeometry(0.09, 0.48, 0.14), p: [0.155, -0.24, 0.01], c: 0xffffff }]),
+    mergeGeo([hairCapGeo(0.168, 0.04, -0.02), // 馬尾＋髮髻
+      { geo: new THREE.SphereGeometry(0.062, 10, 8), p: [0, 0.14, -0.12], c: 0xffffff },
+      { geo: new THREE.CylinderGeometry(0.045, 0.026, 0.5, 8), p: [0, -0.14, -0.20], r: [0.22, 0, 0], c: 0xe8e8e8 }])
+  ];
+  const crowdUpperArmGeo = mergeGeo([
+    { geo: new THREE.CylinderGeometry(0.062, 0.052, 0.34, 7), p: [0, -0.17, 0], s: [1, 1, 1.12], c: 0xffffff },
+    { geo: new THREE.SphereGeometry(0.056, 10, 8), p: [0, -0.345, 0], c: 0xececec }
+  ]);
+  const crowdForeArmGeo = mergeGeo([
+    { geo: new THREE.CylinderGeometry(0.050, 0.043, 0.27, 7), p: [0, -0.125, 0], s: [1, 1, 1.12], c: 0xffffff },
+    { geo: new THREE.CylinderGeometry(0.058, 0.058, 0.075, 7), p: [0, -0.265, 0], s: [1, 1, 1.12], c: 0x6a625a }
+  ]);
+  const crowdThighGeo = mergeGeo([
+    { geo: new THREE.CylinderGeometry(0.082, 0.064, 0.42, 7), p: [0, -0.20, 0], s: [1, 1, 1.15], c: 0xffffff },
+    { geo: new THREE.SphereGeometry(0.064, 10, 8), p: [0, -0.415, 0], c: 0xececec }
+  ]);
+  const crowdShinGeo = mergeGeo([
+    { geo: new THREE.CylinderGeometry(0.058, 0.048, 0.30, 7), p: [0, -0.14, 0], s: [1, 1, 1.12], c: 0xf0f0f0 },
+    { geo: new THREE.CylinderGeometry(0.062, 0.066, 0.13, 7), p: [0, -0.335, 0], s: [1, 1, 1.15], c: 0x4a4038 },
+    { geo: new THREE.BoxGeometry(0.115, 0.075, 0.27), p: [0, -0.40, 0.055], c: 0x3a322c }
+  ]);
+  const mkCrowdPart = (geo, count = CROWD_MAX, rough = 0.92) => {
     const im = new THREE.InstancedMesh(geo,
-      new THREE.MeshStandardMaterial({ roughness: rough }), CROWD_MAX);
+      new THREE.MeshStandardMaterial({ roughness: rough, vertexColors: true }), count);
     im.frustumCulled = false; im.castShadow = false;
     group.add(im); return im;
   };
-  const crowdBody = mkCrowdPart(crowdTorsoGeo);
-  const crowdHead = mkCrowdPart(new THREE.SphereGeometry(0.155, 12, 10), 0.8);
-  const crowdHair = mkCrowdPart(
-    new THREE.SphereGeometry(0.168, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.58), 0.95);
-  const crowdArmL = mkCrowdPart(crowdLimbGeo), crowdArmR = mkCrowdPart(crowdLimbGeo);
-  const crowdLegL = mkCrowdPart(crowdLegGeo), crowdLegR = mkCrowdPart(crowdLegGeo);
-  const crowdParts = [crowdBody, crowdHead, crowdHair, crowdArmL, crowdArmR, crowdLegL, crowdLegR];
+  const crowdBody = mkCrowdPart(crowdBodyGeo);
+  const crowdAccent = mkCrowdPart(crowdAccentGeo);
+  const crowdHead = mkCrowdPart(crowdHeadGeo, CROWD_MAX, 0.8);
+  const crowdHair = crowdHairGeos.map(g => mkCrowdPart(g, CROWD_MAX, 0.95));
+  const crowdArmL = mkCrowdPart(crowdUpperArmGeo), crowdArmR = mkCrowdPart(crowdUpperArmGeo);
+  const crowdForeL = mkCrowdPart(crowdForeArmGeo), crowdForeR = mkCrowdPart(crowdForeArmGeo);
+  const crowdThighL = mkCrowdPart(crowdThighGeo), crowdThighR = mkCrowdPart(crowdThighGeo);
+  const crowdShinL = mkCrowdPart(crowdShinGeo), crowdShinR = mkCrowdPart(crowdShinGeo);
+  // 細節件：每人 7 instance（眼×2/手×2/交談點×3）共用單位球、逐 instance 縮放上色
+  const detailGeo = new THREE.SphereGeometry(1, 7, 5);
+  detailGeo.setAttribute("color", new THREE.Float32BufferAttribute(
+    new Float32Array(detailGeo.attributes.position.count * 3).fill(1), 3)); // vertexColors 材質需 color 屬性，否則乘出黑色
+  const crowdDetail = mkCrowdPart(detailGeo, CROWD_MAX * 7, 0.75);
+  const crowdParts = [crowdBody, crowdAccent, crowdHead, ...crowdHair,
+    crowdArmL, crowdArmR, crowdForeL, crowdForeR,
+    crowdThighL, crowdThighR, crowdShinL, crowdShinR, crowdDetail];
   crowdAgents.forEach((ag, i) => {
     crowdBody.setColorAt(i, new THREE.Color(ag.color));
+    crowdAccent.setColorAt(i, new THREE.Color(ag.accent));
+    crowdHead.setColorAt(i, new THREE.Color(ag.skin));
     crowdArmL.setColorAt(i, new THREE.Color(ag.color));
     crowdArmR.setColorAt(i, new THREE.Color(ag.color));
-    crowdHead.setColorAt(i, new THREE.Color(ag.skin));
-    crowdHair.setColorAt(i, new THREE.Color(ag.hair));
-    crowdLegL.setColorAt(i, new THREE.Color(0x3a3f45));
-    crowdLegR.setColorAt(i, new THREE.Color(0x3a3f45));
+    crowdForeL.setColorAt(i, new THREE.Color(ag.color));
+    crowdForeR.setColorAt(i, new THREE.Color(ag.color));
+    crowdThighL.setColorAt(i, new THREE.Color(ag.pants));
+    crowdThighR.setColorAt(i, new THREE.Color(ag.pants));
+    crowdShinL.setColorAt(i, new THREE.Color(ag.pants));
+    crowdShinR.setColorAt(i, new THREE.Color(ag.pants));
+    crowdDetail.setColorAt(i * 7 + 0, new THREE.Color(0x241a14));
+    crowdDetail.setColorAt(i * 7 + 1, new THREE.Color(0x241a14));
+    crowdDetail.setColorAt(i * 7 + 2, new THREE.Color(ag.skin));
+    crowdDetail.setColorAt(i * 7 + 3, new THREE.Color(ag.skin));
+    for (let k = 0; k < 3; k++)
+      crowdDetail.setColorAt(i * 7 + 4 + k, new THREE.Color(0xffffff));
   });
   for (const part of crowdParts)
     if (part.instanceColor) part.instanceColor.needsUpdate = true;
@@ -2528,7 +3394,8 @@ export function buildTown(THREE, scene, onNotice) {
   const crowdDummy = new THREE.Object3D();
   /* 人流避障：環道只避開環形街區建築，民居/招牌店/攤位/路燈/水井/木樁等
      散佈碰撞體原未避開，人流會直接穿過（攤販穿模根因）。每幀把環道位置
-     推出全部碰撞體（圓形＋建築矩形，迭代 3 次收斂），沿障礙邊緣繞行。 */
+     推出全部碰撞體（圓形＋建築矩形，迭代 3 次收斂），沿障礙邊緣繞行。
+     分離/避讓玩家後的最終位置再跑一次避障，保證不穿模。 */
   const CROWD_R = 0.4; // 人流身體半徑（含擺臂）＋安全邊距
   let crowdObstacles = null, crowdObstacleKey = "";
   function refreshCrowdObstacles() {
@@ -2537,9 +3404,9 @@ export function buildTown(THREE, scene, onNotice) {
     crowdObstacleKey = key;
     crowdObstacles = crowdAgents.map(ag => ({
       circles: colliders.filter(c =>
-        Math.abs(Math.hypot(c.x, c.z) - ag.ringR) < c.r + 3.5),
+        Math.abs(Math.hypot(c.x, c.z) - ag.ringR) < c.r + 4.5),
       boxes: boxColliders.filter(b =>
-        Math.abs(Math.hypot(b.x, b.z) - ag.ringR) < Math.hypot(b.hw, b.hd) + 3.5)
+        Math.abs(Math.hypot(b.x, b.z) - ag.ringR) < Math.hypot(b.hw, b.hd) + 4.5)
     }));
   }
   function avoidObstacles(agIdx, x, z) {
@@ -2572,108 +3439,354 @@ export function buildTown(THREE, scene, onNotice) {
     }
     return [x, z];
   }
-  /* 攤販：每攤一名，站攤台後方（local -z，距櫃台後緣 0.75m 不重疊），
-     面朝顧客側（+z）；instanced 分件與人流共用幾何，待機微晃＋偶爾抬手招呼 */
+  /* 攤販：每攤一名，站櫃台前側角落招呼顧客（local z=+1.75；原站攤台後方會被
+     後架貨架板 y1.78＋陶罐完全遮住頭臉，目視驗證後改前側，左右交替不擋櫃台中央），
+     面朝顧客側（+z）；分件與人流共用幾何、圍裙 accent 分色、膚色/髮型/體型各異，
+     掃視街道、玩家靠近時轉向招呼揮手、偶爾雙手展示貨品 */
   const vendorSpots = stallSpots.map((s, i) => {
-    const lx = (i % 3 - 1) * 0.55, lz = -1.55;
+    const lx = (i % 2 ? -1.35 : 1.35), lz = 1.75;
     return {
       x: s.x + lx * Math.cos(s.ry) + lz * Math.sin(s.ry),
       z: s.z - lx * Math.sin(s.ry) + lz * Math.cos(s.ry),
-      yaw: s.ry, phase: i * 1.37, scale: 0.94 + (i % 4) * 0.04,
-      color: [0x8a5a34, 0x3f6e5a, 0xa84a3a, 0x4a6a8a][i % 4]
+      yaw: s.ry, baseYaw: s.ry, phase: i * 1.37,
+      scaleH: 0.94 + (i % 4) * 0.045, scaleW: 0.92 + (i % 3) * 0.11,
+      color: [0x8a5a34, 0x3f6e5a, 0xa84a3a, 0x4a6a8a, 0x7a5a6e, 0x5e6e3f][i % 6],
+      accent: [0xe8d8a8, 0xd8c98a, 0xf0e6cc, 0xc0c8cc][i % 4],
+      skin: [0xd9a37e, 0xc98d64, 0xe8b48f, 0xb57a4e, 0xeec39e][i % 5],
+      hair: [0x2a2018, 0x4a3a28, 0x6e3a2a, 0x8a8a86, 0xc9a86a][(i * 3) % 5],
+      hairStyle: i % 3, wave: 0
     };
   });
-  const mkVendorPart = geo => {
+  const vendorBodyGeo = mergeGeo([ // 軀幹＋雙腿合併（靜止站姿，省 draw；腿以暗色乘數分色）
+    { geo: new THREE.CylinderGeometry(0.235, 0.29, 0.74, 8), p: [0, 1.14, 0], s: [1, 1, 0.62], c: 0xffffff },
+    { geo: new THREE.CylinderGeometry(0.27, 0.39, 0.56, 8), p: [0, 0.64, 0], s: [1, 1, 0.78], c: 0xd8d8d8 },
+    { geo: new THREE.SphereGeometry(0.105, 10, 8), p: [-0.27, 1.44, 0], s: [1, 0.82, 1], c: 0xffffff },
+    { geo: new THREE.SphereGeometry(0.105, 10, 8), p: [0.27, 1.44, 0], s: [1, 0.82, 1], c: 0xffffff },
+    { geo: new THREE.CylinderGeometry(0.082, 0.064, 0.42, 7), p: [-0.13, 0.64, 0], s: [1, 1, 1.15], c: 0x5a524c },
+    { geo: new THREE.CylinderGeometry(0.082, 0.064, 0.42, 7), p: [0.13, 0.64, 0], s: [1, 1, 1.15], c: 0x5a524c },
+    { geo: new THREE.CylinderGeometry(0.058, 0.048, 0.42, 7), p: [-0.13, 0.24, 0], s: [1, 1, 1.12], c: 0x504842 },
+    { geo: new THREE.CylinderGeometry(0.058, 0.048, 0.42, 7), p: [0.13, 0.24, 0], s: [1, 1, 1.12], c: 0x504842 },
+    { geo: new THREE.BoxGeometry(0.115, 0.075, 0.27), p: [-0.13, 0.04, 0.055], c: 0x3a322c },
+    { geo: new THREE.BoxGeometry(0.115, 0.075, 0.27), p: [0.13, 0.04, 0.055], c: 0x3a322c }
+  ]);
+  const vendorAccentGeo = mergeGeo([ // 圍裙＋領巾（accent 色）
+    { geo: new THREE.BoxGeometry(0.40, 0.66, 0.035), p: [0, 1.02, 0.175], c: 0xffffff },
+    { geo: new THREE.BoxGeometry(0.40, 0.07, 0.04), p: [0, 1.32, 0.175], c: 0xd8d0c4 },
+    { geo: new THREE.BoxGeometry(0.16, 0.14, 0.045), p: [0.08, 0.84, 0.185], c: 0xe2dacd },
+    { geo: new THREE.TorusGeometry(0.155, 0.055, 6, 12), p: [0, 1.50, 0], r: [Math.PI / 2.25, 0, 0], s: [1, 0.82, 1], c: 0xffffff }
+  ]);
+  const mkVendorPart = (geo, count = vendorSpots.length) => {
     const im = new THREE.InstancedMesh(geo,
-      new THREE.MeshStandardMaterial({ roughness: 0.95 }), vendorSpots.length);
+      new THREE.MeshStandardMaterial({ roughness: 0.92, vertexColors: true }), count);
     im.frustumCulled = false; im.castShadow = false;
     group.add(im); return im;
   };
-  const vendorBodyGeo = mergeGeo([ // 軀幹＋雙腿合併（靜止站姿，省 draw）
-    { geo: new THREE.BoxGeometry(0.42, 0.72, 0.25), p: [0, 1.14, 0] },
-    { geo: new THREE.CylinderGeometry(0.25, 0.35, 0.5, 8), p: [0, 0.66, 0] },
-    { geo: new THREE.BoxGeometry(0.44, 0.09, 0.27), p: [0, 0.94, 0] },
-    { geo: new THREE.BoxGeometry(0.15, 0.78, 0.17), p: [-0.13, 0.45, 0] },
-    { geo: new THREE.BoxGeometry(0.15, 0.78, 0.17), p: [0.13, 0.45, 0] },
-    { geo: new THREE.BoxGeometry(0.15, 0.09, 0.28), p: [-0.13, 0.04, 0.05] },
-    { geo: new THREE.BoxGeometry(0.15, 0.09, 0.28), p: [0.13, 0.04, 0.05] }
-  ]);
   const vendorParts = {
-    body: mkVendorPart(vendorBodyGeo), head: mkVendorPart(crowdHead.geometry),
-    hair: mkVendorPart(crowdHair.geometry),
-    armL: mkVendorPart(crowdLimbGeo), armR: mkVendorPart(crowdLimbGeo)
+    body: mkVendorPart(vendorBodyGeo), accent: mkVendorPart(vendorAccentGeo),
+    head: mkVendorPart(crowdHeadGeo),
+    hair: crowdHairGeos.map(g => mkVendorPart(g)),
+    armL: mkVendorPart(crowdUpperArmGeo), armR: mkVendorPart(crowdUpperArmGeo),
+    foreL: mkVendorPart(crowdForeArmGeo), foreR: mkVendorPart(crowdForeArmGeo),
+    detail: mkVendorPart(detailGeo, vendorSpots.length * 4)
   };
   vendorSpots.forEach((v, i) => {
     vendorParts.body.setColorAt(i, new THREE.Color(v.color));
+    vendorParts.accent.setColorAt(i, new THREE.Color(v.accent));
+    vendorParts.head.setColorAt(i, new THREE.Color(v.skin));
     vendorParts.armL.setColorAt(i, new THREE.Color(v.color));
     vendorParts.armR.setColorAt(i, new THREE.Color(v.color));
-    vendorParts.head.setColorAt(i, new THREE.Color(0xd9a37e));
-    vendorParts.hair.setColorAt(i, new THREE.Color(0x2a2018));
+    vendorParts.foreL.setColorAt(i, new THREE.Color(v.color));
+    vendorParts.foreR.setColorAt(i, new THREE.Color(v.color));
+    vendorParts.detail.setColorAt(i * 4 + 0, new THREE.Color(0x241a14));
+    vendorParts.detail.setColorAt(i * 4 + 1, new THREE.Color(0x241a14));
+    vendorParts.detail.setColorAt(i * 4 + 2, new THREE.Color(v.skin));
+    vendorParts.detail.setColorAt(i * 4 + 3, new THREE.Color(v.skin));
   });
-  for (const part of Object.values(vendorParts))
+  for (const part of [vendorParts.body, vendorParts.accent, vendorParts.head,
+    vendorParts.armL, vendorParts.armR, vendorParts.foreL, vendorParts.foreR, vendorParts.detail])
     if (part.instanceColor) part.instanceColor.needsUpdate = true;
   let vendorT = 0;
-  function updateVendors(dt) {
-    vendorT += dt;
-    vendorSpots.forEach((v, i) => {
-      const sway = Math.sin(vendorT * 1.3 + v.phase) * 0.05;
-      const wave = Math.max(0, Math.sin(vendorT * 0.45 + v.phase * 2.1)) ** 6;
-      const cosY = Math.cos(v.yaw), sinY = Math.sin(v.yaw), s = v.scale;
-      const place = (im, lx, ly, swingX) => {
-        crowdDummy.position.set(v.x + (lx * cosY) * s, ly * s, v.z - (lx * sinY) * s);
-        crowdDummy.rotation.set(swingX, v.yaw, sway * 0.4, "YXZ");
-        crowdDummy.scale.setScalar(s);
-        crowdDummy.updateMatrix();
-        im.setMatrixAt(i, crowdDummy.matrix);
-      };
-      place(vendorParts.body, 0, 0, sway * 0.3);
-      place(vendorParts.head, 0, 1.74, sway * 0.3);
-      place(vendorParts.hair, 0, 1.78, sway * 0.3);
-      place(vendorParts.armL, -0.28, 1.44, -0.25 + sway); // 手扶櫃台意象
-      place(vendorParts.armR, 0.28, 1.44, -0.25 - wave * 2.2); // 偶爾抬手招呼
-    });
-    for (const part of Object.values(vendorParts)) part.instanceMatrix.needsUpdate = true;
+  const turnToward = (cur, target, maxStep) => {
+    let d = target - cur;
+    while (d > Math.PI) d -= Math.PI * 2;
+    while (d < -Math.PI) d += Math.PI * 2;
+    return cur + Math.max(-maxStep, Math.min(maxStep, d));
+  };
+  /* 分件擺放：local 偏移 (lx,ly,lz) 依 yaw 轉世界，swingX=俯仰、rollZ=側傾，
+     sx/sy/sz 為體型縮放（寬/高/寬） */
+  function placePart(im, idx, x, z, yaw, lx, ly, lz, swingX, rollZ, sx, sy) {
+    const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
+    crowdDummy.position.set(
+      x + (lx * cosY + lz * sinY) * sx, ly * sy,
+      z + (-lx * sinY + lz * cosY) * sx);
+    crowdDummy.rotation.set(swingX, yaw, rollZ, "YXZ");
+    crowdDummy.scale.set(sx, sy, sx);
+    crowdDummy.updateMatrix();
+    im.setMatrixAt(idx, crowdDummy.matrix);
   }
-  function updateCrowd(dt) {
+  function placeDetail(im, idx, x, z, yaw, lx, ly, lz, r, sx, sy, squashY = 1) {
+    const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
+    crowdDummy.position.set(
+      x + (lx * cosY + lz * sinY) * sx, ly * sy,
+      z + (-lx * sinY + lz * cosY) * sx);
+    crowdDummy.rotation.set(0, yaw, 0);
+    crowdDummy.scale.set(r * sx, r * sy * squashY, r * sx);
+    crowdDummy.updateMatrix();
+    im.setMatrixAt(idx, crowdDummy.matrix);
+  }
+  // 手臂鏈：肩→肘→手 local 座標（swing 俯仰、elbow 肘彎曲，負值向前）
+  function armChain(side, swing, elbow) {
+    const sh = [0.295 * side, 1.44, 0];
+    const el = [sh[0], sh[1] - Math.cos(swing) * 0.36, -Math.sin(swing) * 0.36];
+    const total = swing + elbow;
+    const hand = [el[0], el[1] - Math.cos(total) * 0.36, el[2] - Math.sin(total) * 0.36];
+    return { sh, el, hand };
+  }
+  function updateVendors(dt, playerPos) {
+    vendorT += dt;
+    const hairCount = [0, 0, 0];
+    vendorSpots.forEach((v, i) => {
+      // 玩家在 7m 內：轉向玩家招呼；否則掃視街道
+      let targetYaw = v.baseYaw + Math.sin(vendorT * 0.42 + v.phase) * 0.55;
+      let nearPlayer = false;
+      if (playerPos) {
+        const dx = playerPos.x - v.x, dz = playerPos.z - v.z;
+        if (dx * dx + dz * dz < 49) {
+          targetYaw = Math.atan2(dx, dz);
+          // 不轉超過面向顧客側 ±1.1 rad（不背對攤位）
+          let d = targetYaw - v.baseYaw;
+          while (d > Math.PI) d -= Math.PI * 2;
+          while (d < -Math.PI) d += Math.PI * 2;
+          targetYaw = v.baseYaw + Math.max(-1.1, Math.min(1.1, d));
+          nearPlayer = true;
+        }
+      }
+      v.yaw = turnToward(v.yaw, targetYaw, dt * 2.2);
+      const sway = Math.sin(vendorT * 1.25 + v.phase) * 0.045;
+      const waveCycle = Math.max(0, Math.sin(vendorT * (nearPlayer ? 0.9 : 0.45) + v.phase * 2.1)) ** 4;
+      v.wave = nearPlayer ? Math.max(waveCycle, 0.65) : waveCycle;
+      const present = Math.max(0, Math.sin(vendorT * 0.3 + v.phase * 3.7)) ** 8; // 雙手展示貨品
+      const nod = Math.sin(vendorT * 1.8 + v.phase) * 0.045 * (0.4 + v.wave);
+      const sx = v.scaleW, sy = v.scaleH;
+      const armSwingL = -0.38 - present * 0.55 + sway;
+      const armSwingR = -0.38 - v.wave * 2.15 - present * 0.55 - sway;
+      const elbowL = -0.55 - present * 0.3, elbowR = -0.35 - v.wave * 0.5;
+      const chainL = armChain(-1, armSwingL, elbowL);
+      const chainR = armChain(1, armSwingR, elbowR);
+      placePart(vendorParts.body, i, v.x, v.z, v.yaw, 0, 0, 0, sway * 0.25, sway * 0.5, sx, sy);
+      placePart(vendorParts.accent, i, v.x, v.z, v.yaw, 0, 0, 0, sway * 0.25, sway * 0.5, sx, sy);
+      placePart(vendorParts.head, i, v.x, v.z, v.yaw, 0, 1.74, 0, nod, sway * 0.5, sx, sy);
+      const hi = hairCount[v.hairStyle]++;
+      vendorParts.hair[v.hairStyle].setColorAt(hi, new THREE.Color(v.hair));
+      placePart(vendorParts.hair[v.hairStyle], hi, v.x, v.z, v.yaw, 0, 1.74, 0, nod, sway * 0.5, sx, sy);
+      placePart(vendorParts.armL, i, v.x, v.z, v.yaw, ...chainL.sh, armSwingL, 0.09, sx, sy);
+      placePart(vendorParts.armR, i, v.x, v.z, v.yaw, ...chainR.sh, armSwingR, -0.09, sx, sy);
+      placePart(vendorParts.foreL, i, v.x, v.z, v.yaw, ...chainL.el, armSwingL + elbowL, 0, sx, sy);
+      placePart(vendorParts.foreR, i, v.x, v.z, v.yaw, ...chainR.el, armSwingR + elbowR, 0, sx, sy);
+      placeDetail(vendorParts.detail, i * 4 + 0, v.x, v.z, v.yaw, -0.056, 1.755, 0.145, 0.017, sx, sy, 1.25);
+      placeDetail(vendorParts.detail, i * 4 + 1, v.x, v.z, v.yaw, 0.056, 1.755, 0.145, 0.017, sx, sy, 1.25);
+      placeDetail(vendorParts.detail, i * 4 + 2, v.x, v.z, v.yaw, ...chainL.hand, 0.054, sx, sy, 1.3);
+      placeDetail(vendorParts.detail, i * 4 + 3, v.x, v.z, v.yaw, ...chainR.hand, 0.054, sx, sy, 1.3);
+    });
+    vendorParts.hair.forEach((im, s) => {
+      im.count = hairCount[s];
+      im.instanceMatrix.needsUpdate = true;
+      if (im.instanceColor) im.instanceColor.needsUpdate = true;
+    });
+    for (const part of [vendorParts.body, vendorParts.accent, vendorParts.head,
+      vendorParts.armL, vendorParts.armR, vendorParts.foreL, vendorParts.foreR, vendorParts.detail])
+      part.instanceMatrix.needsUpdate = true;
+  }
+  let crowdT = 0;
+  function updateCrowd(dt, playerPos) {
+    crowdT += dt;
     refreshCrowdObstacles();
+    // ---- 行為狀態機（全員更新，含未顯示者，密度切換不跳位）----
+    for (let agIdx = 0; agIdx < crowdAgents.length; agIdx++) {
+      const ag = crowdAgents[agIdx];
+      const lead = ag.leader || ag;
+      if (lead === ag) {
+        ag.stateT -= dt;
+        if (ag.stateT <= 0) {
+          if (ag.state === "walk") {
+            if (ag.group !== null) { ag.state = "chat"; ag.stateT = 7 + Math.random() * 7; }
+            else if (Math.random() < 0.62) { ag.state = "pause"; ag.stateT = 3.5 + Math.random() * 4.5; }
+            else ag.stateT = 14 + Math.random() * 22;
+          } else {
+            ag.state = "walk";
+            ag.stateT = ag.group !== null ? 20 + Math.random() * 25 : 16 + Math.random() * 24;
+          }
+        }
+      } else {
+        ag.state = lead.state;
+        ag.ang = lead.ang + ag.angOff;
+      }
+      // 目標速度：停留/交談歸零；玩家擋在前方減速、貼身停步讓路
+      let target = ag.state === "walk" ? ag.baseSpeed : 0;
+      if (target > 0 && playerPos) {
+        const dx = playerPos.x - ag.rx, dz = playerPos.z - ag.rz;
+        const d2 = dx * dx + dz * dz;
+        if (d2 < 6.25) {
+          const fx = Math.sin(ag.yaw), fz = Math.cos(ag.yaw);
+          const ahead = (dx * fx + dz * fz) / (Math.sqrt(d2) || 1);
+          if (d2 < 0.9) target = 0;
+          else if (ahead > 0.35) target *= 0.32;
+        }
+      }
+      ag.curSpeed += (target - ag.curSpeed) * Math.min(1, dt * 2.4);
+      if (ag.curSpeed < 0.015 && target === 0) ag.curSpeed = 0;
+      if (lead === ag)
+        ag.ang += ag.dir * ag.curSpeed * dt / (ag.ringR + ag.lane);
+      ag.phase += dt * ag.curSpeed * 3.3;
+      const r = ag.ringR + ag.lane;
+      const [bx, bz] = avoidObstacles(agIdx,
+        Math.cos(ag.ang) * r, Math.sin(ag.ang) * r);
+      ag.x = bx; ag.z = bz;
+    }
+    // ---- 彼此分離（平滑偏移）＋避讓玩家，最終再避障保證 0 穿模 ----
+    for (let i = 0; i < crowdAgents.length; i++) {
+      const a = crowdAgents[i];
+      let pushX = 0, pushZ = 0;
+      for (let j = 0; j < crowdAgents.length; j++) {
+        if (i === j) continue;
+        const b = crowdAgents[j];
+        const dx = a.x - b.x, dz = a.z - b.z;
+        const d2 = dx * dx + dz * dz;
+        const minD = a.group !== null && a.group === b.group ? 0.62 : 0.78;
+        if (d2 > 0.0001 && d2 < minD * minD) {
+          const d = Math.sqrt(d2), f = (minD - d) / d * 0.5;
+          pushX += dx * f; pushZ += dz * f;
+        }
+      }
+      if (playerPos) {
+        const dx = a.x - playerPos.x, dz = a.z - playerPos.z;
+        const d2 = dx * dx + dz * dz;
+        if (d2 > 0.0001 && d2 < 2.3 * 2.3) {
+          const d = Math.sqrt(d2), want = 1.05;
+          if (d < want) { pushX += dx / d * (want - d); pushZ += dz / d * (want - d); }
+          else { // 提前側讓：垂直於行進方向推開
+            const side = (dx * Math.cos(a.yaw) - dz * Math.sin(a.yaw)) >= 0 ? 1 : -1;
+            const f = (2.3 - d) * 0.16 * side;
+            pushX += Math.cos(a.yaw) * f; pushZ += -Math.sin(a.yaw) * f;
+          }
+        }
+      }
+      a.sepX += (pushX - a.sepX) * Math.min(1, dt * 5 + 0.001);
+      a.sepZ += (pushZ - a.sepZ) * Math.min(1, dt * 5 + 0.001);
+      const [fx, fz] = avoidObstacles(i, a.x + a.sepX, a.z + a.sepZ);
+      a.rx = fx; a.rz = fz;
+    }
+    // ---- 朝向（平滑轉向）＋分件擺放 ----
+    const hairCount = [0, 0, 0];
     for (let i = 0; i < crowdVisible; i++) {
       const ag = crowdAgents[i];
-      ag.ang += ag.dir * ag.speed * dt;
-      ag.phase += dt * 7;
-      const rawX = Math.cos(ag.ang) * ag.ringR, rawZ = Math.sin(ag.ang) * ag.ringR;
-      const [x, z] = avoidObstacles(i, rawX, rawZ);
-      const bob = Math.abs(Math.sin(ag.phase)) * 0.06;
-      // 朝向依實際位移（繞障時轉向障礙邊緣），靜止/首幀用切線方向
-      let yaw = Math.atan2(-Math.sin(ag.ang) * ag.dir, Math.cos(ag.ang) * ag.dir);
-      if (ag.x !== undefined && dt > 0) {
-        const mvx = x - ag.x, mvz = z - ag.z;
-        if (mvx * mvx + mvz * mvz > 1e-6) yaw = Math.atan2(mvx, mvz);
+      let targetYaw;
+      if (ag.state === "chat" && ag.group !== null) {
+        // 面向同行者重心
+        let cx = 0, cz = 0, n = 0;
+        for (const o of crowdAgents)
+          if (o.group === ag.group && o !== ag) { cx += o.rx; cz += o.rz; n++; }
+        targetYaw = n ? Math.atan2(cx / n - ag.rx, cz / n - ag.rz) : ag.yaw;
+      } else if (ag.state === "pause") {
+        // 面向街外店面或街內廣場（看攤/看告示意象）＋緩慢張望
+        const radial = Math.atan2(ag.rx, ag.rz);
+        targetYaw = (ag.pauseFace > 0 ? radial : radial + Math.PI)
+          + Math.sin(crowdT * 0.45 + ag.gestureSeed) * 0.4;
+      } else {
+        targetYaw = Math.atan2(-Math.sin(ag.ang) * ag.dir, Math.cos(ag.ang) * ag.dir);
+        if (ag.px !== undefined && dt > 0) {
+          const mvx = ag.rx - ag.px, mvz = ag.rz - ag.pz;
+          if (mvx * mvx + mvz * mvz > 1e-7) targetYaw = Math.atan2(mvx, mvz);
+        }
       }
-      ag.x = x; ag.z = z; ag.yaw = yaw;
-      const s = ag.scale, swing = Math.sin(ag.phase) * 0.55;
-      const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
-      const place = (im, lx, ly, swingX) => {
-        crowdDummy.position.set(x + (lx * cosY) * s, ly * s + bob, z - (lx * sinY) * s);
-        crowdDummy.rotation.set(swingX, yaw, 0, "YXZ");
-        crowdDummy.scale.setScalar(s);
-        crowdDummy.updateMatrix();
-        im.setMatrixAt(i, crowdDummy.matrix);
-      };
-      place(crowdBody, 0, 0, 0);
-      place(crowdHead, 0, 1.74, 0);
-      place(crowdHair, 0, 1.78, 0);
-      place(crowdArmL, -0.28, 1.44, swing);
-      place(crowdArmR, 0.28, 1.44, -swing);
-      place(crowdLegL, -0.13, 0.84, -swing * 0.9);
-      place(crowdLegR, 0.13, 0.84, swing * 0.9);
+      ag.yaw = dt > 0 ? turnToward(ag.yaw, targetYaw, dt * 2.7) : targetYaw;
+      ag.px = ag.rx; ag.pz = ag.rz;
+      const speedF = Math.min(1, ag.curSpeed / 1.15);
+      const swingAmp = 0.58 * speedF;
+      const s = Math.sin(ag.phase), c = Math.cos(ag.phase);
+      const bob = Math.abs(c) * 0.055 * speedF;
+      const roll = s * 0.05 * speedF
+        + (ag.state === "pause" ? Math.sin(crowdT * 0.8 + ag.gestureSeed) * 0.025 : 0);
+      const lean = 0.07 * speedF;
+      // 手勢：交談輪流抬手、停留偶爾指向店面
+      let gestureR = 0, gestureL = 0;
+      if (ag.state === "chat") {
+        gestureR = Math.max(0, Math.sin(crowdT * 1.35 + ag.gestureSeed)) ** 2;
+        gestureL = Math.max(0, Math.sin(crowdT * 1.1 + ag.gestureSeed * 2.3)) ** 3;
+      } else if (ag.state === "pause") {
+        gestureR = Math.max(0, Math.sin(crowdT * 0.55 + ag.gestureSeed)) ** 6;
+      }
+      const armSwingL = s * swingAmp - gestureL * 0.8;
+      const armSwingR = -s * swingAmp - gestureR * 0.95;
+      const elbowL = -0.32 - Math.max(0, s) * swingAmp * 0.7 - gestureL * 0.5;
+      const elbowR = -0.32 - Math.max(0, -s) * swingAmp * 0.7 - gestureR * 0.55;
+      const legSwingL = -s * swingAmp * 0.92, legSwingR = s * swingAmp * 0.92;
+      const kneeL = Math.max(0, c) * swingAmp * 1.05 + 0.03;
+      const kneeR = Math.max(0, -c) * swingAmp * 1.05 + 0.03;
+      const sx = ag.scaleW, sy = ag.scaleH;
+      const x = ag.rx, z = ag.rz, yaw = ag.yaw;
+      const chainL = armChain(-1, armSwingL, elbowL);
+      const chainR = armChain(1, armSwingR, elbowR);
+      const kneePosL = [-0.13, 0.84 - Math.cos(legSwingL) * 0.43, -Math.sin(legSwingL) * 0.43];
+      const kneePosR = [0.13, 0.84 - Math.cos(legSwingR) * 0.43, -Math.sin(legSwingR) * 0.43];
+      const headPitch = ag.state === "chat"
+        ? Math.sin(crowdT * 2.0 + ag.gestureSeed) * 0.07
+        : ag.state === "pause" ? Math.sin(crowdT * 0.6 + ag.gestureSeed) * 0.06 : -lean * 0.6;
+      placePart(crowdBody, i, x, z, yaw, 0, bob / sy, 0, lean, roll, sx, sy);
+      placePart(crowdAccent, i, x, z, yaw, 0, bob / sy, 0, lean, roll, sx, sy);
+      placePart(crowdHead, i, x, z, yaw, 0, 1.74 + bob / sy, 0, headPitch, roll, sx, sy);
+      const hi = hairCount[ag.hairStyle]++;
+      crowdHair[ag.hairStyle].setColorAt(hi, new THREE.Color(ag.hair));
+      placePart(crowdHair[ag.hairStyle], hi, x, z, yaw, 0, 1.74 + bob / sy, 0, headPitch, roll, sx, sy);
+      placePart(crowdArmL, i, x, z, yaw, chainL.sh[0], chainL.sh[1] + bob / sy, chainL.sh[2], armSwingL, 0.09, sx, sy);
+      placePart(crowdArmR, i, x, z, yaw, chainR.sh[0], chainR.sh[1] + bob / sy, chainR.sh[2], armSwingR, -0.09, sx, sy);
+      placePart(crowdForeL, i, x, z, yaw, chainL.el[0], chainL.el[1] + bob / sy, chainL.el[2], armSwingL + elbowL, 0, sx, sy);
+      placePart(crowdForeR, i, x, z, yaw, chainR.el[0], chainR.el[1] + bob / sy, chainR.el[2], armSwingR + elbowR, 0, sx, sy);
+      placePart(crowdThighL, i, x, z, yaw, -0.13, 0.84, 0, legSwingL, 0, sx, sy);
+      placePart(crowdThighR, i, x, z, yaw, 0.13, 0.84, 0, legSwingR, 0, sx, sy);
+      placePart(crowdShinL, i, x, z, yaw, ...kneePosL, legSwingL + kneeL, 0, sx, sy);
+      placePart(crowdShinR, i, x, z, yaw, ...kneePosR, legSwingR + kneeR, 0, sx, sy);
+      const d0 = i * 7;
+      placeDetail(crowdDetail, d0 + 0, x, z, yaw, -0.056, 1.755 + bob / sy, 0.145, 0.017, sx, sy, 1.25);
+      placeDetail(crowdDetail, d0 + 1, x, z, yaw, 0.056, 1.755 + bob / sy, 0.145, 0.017, sx, sy, 1.25);
+      placeDetail(crowdDetail, d0 + 2, x, z, yaw, chainL.hand[0], chainL.hand[1] + bob / sy, chainL.hand[2], 0.054, sx, sy, 1.3);
+      placeDetail(crowdDetail, d0 + 3, x, z, yaw, chainR.hand[0], chainR.hand[1] + bob / sy, chainR.hand[2], 0.054, sx, sy, 1.3);
+      for (let k = 0; k < 3; k++) { // 交談點（聊天時浮現、依序跳動）
+        const on = ag.state === "chat" ? 1 : 0;
+        const hop = Math.max(0, Math.sin(crowdT * 3.2 + ag.gestureSeed + k * 1.05)) * 0.05;
+        placeDetail(crowdDetail, d0 + 4 + k, x, z, yaw,
+          (k - 1) * 0.13, 2.18 + hop / sy, 0, 0.038 * on, sx, sy, 1);
+      }
     }
+    crowdHair.forEach((im, sIdx) => {
+      im.count = hairCount[sIdx];
+      im.instanceMatrix.needsUpdate = true;
+      if (im.instanceColor) im.instanceColor.needsUpdate = true;
+    });
     for (const part of crowdParts) {
-      part.count = crowdVisible;
+      if (!crowdHair.includes(part))
+        part.count = part === crowdDetail ? crowdVisible * 7 : crowdVisible;
       part.instanceMatrix.needsUpdate = true;
     }
-    updateVendors(dt);
+    updateVendors(dt, playerPos);
   }
-  /* 人流稽核：全員環道全周取樣（避障後位置）與碰撞體交集，應為 0；
+  function crowdStats() {
+    const counts = { walk: 0, pause: 0, chat: 0 };
+    for (const ag of crowdAgents) counts[ag.state]++;
+    return {
+      total: crowdAgents.length, visible: crowdVisible, ...counts,
+      groups: new Set(crowdAgents.filter(a => a.group !== null).map(a => a.group)).size,
+      groupedAgents: crowdAgents.filter(a => a.group !== null).length,
+      vendors: vendorSpots.length,
+      vendorsWaving: vendorSpots.filter(v => v.wave > 0.5).length,
+      avgSpeed: +(crowdAgents.reduce((s, a) => s + a.curSpeed, 0) / crowdAgents.length).toFixed(3),
+      heightRange: [Math.min(...crowdAgents.map(a => a.scaleH)),
+        Math.max(...crowdAgents.map(a => a.scaleH))].map(v => +v.toFixed(2)),
+      widthRange: [Math.min(...crowdAgents.map(a => a.scaleW)),
+        Math.max(...crowdAgents.map(a => a.scaleW))].map(v => +v.toFixed(2))
+    };
+  }
+  /* 人流稽核：全員環道全周取樣（含車道偏移、避障後位置）與碰撞體交集，應為 0；
      攤販另查與攤台櫃體（local |x|<1.85,|z|<0.95）間距 */
   function crowdAudit(steps = 360) {
     refreshCrowdObstacles();
@@ -2681,7 +3794,8 @@ export function buildTown(THREE, scene, onNotice) {
     crowdAgents.forEach((ag, i) => {
       for (let k = 0; k < steps; k++) {
         const a = k / steps * Math.PI * 2;
-        const [x, z] = avoidObstacles(i, Math.cos(a) * ag.ringR, Math.sin(a) * ag.ringR);
+        const r = ag.ringR + ag.lane;
+        const [x, z] = avoidObstacles(i, Math.cos(a) * r, Math.sin(a) * r);
         for (const c of crowdObstacles[i].circles)
           if (Math.hypot(x - c.x, z - c.z) < c.r + 0.34)
             hits.push({ agent: i, kind: "circle", x: +x.toFixed(1), z: +z.toFixed(1) });
@@ -2830,10 +3944,14 @@ export function buildTown(THREE, scene, onNotice) {
       return glbStatus;
     }
     const jobs = [
-      ["inn", "env_tudor_tavern_blue.glb", LANDMARKS.inn, 10.5, 0.5],
-      ["auction", "env_tudor_shop_red.glb", LANDMARKS.auction, 9.5, -0.6],
+      ["inn", "env_tudor_tavern_blue.glb", LANDMARKS.inn, 10.5, faceCenter(LANDMARKS.inn.x, LANDMARKS.inn.z)],
+      ["auction", "env_tudor_shop_red.glb", LANDMARKS.auction, 9.5, faceCenter(LANDMARKS.auction.x, LANDMARKS.auction.z)],
       ["cart", "env_market_cart.glb", LANDMARKS.market, 3.4, 0.7],
-      ["workshop", "env_blacksmith_stall.glb", { x: LANDMARKS.workshop.x - 8, z: LANDMARKS.workshop.z + 4 }, 4.2, -0.9],
+      // 工坊 GLB 必須與地標中心重合（2026-12-26 層主實玩回報）：原偏移 (-8,+4)
+      // 使可見工坊距地標/碰撞/鍛造判定點 8.9m，正壓商業街攤位 (58,44)（中心距
+      // 僅 1.6m）且正面中/右超出鍛造 range 9 無法訂做。置於中心、放大至工坊
+      // 棚架尺度，視覺/碰撞/互動/地圖四者一致；stallBuildingAudit 涵蓋此代理。
+      ["workshop", "env_blacksmith_stall.glb", LANDMARKS.workshop, 6.0, faceCenter(LANDMARKS.workshop.x, LANDMARKS.workshop.z)],
       ["gate", "env_south_gatehouse.glb", { x: 17, z: -190 }, 13, -0.35] // 側置北門外，不擋城門走廊軸線
     ];
     for (const [key, file, pos, targetHeight, ry] of jobs) {
@@ -2869,22 +3987,152 @@ export function buildTown(THREE, scene, onNotice) {
       const hits = [];
       for (const c of colliders) if (gateCorridorHit(c.x, c.z, 4.75, c.r)) // 門柱 lateral 5.9-r1.15=4.75 不侵入
         hits.push({ kind: "collider", x: +c.x.toFixed(1), z: +c.z.toFixed(1), r: c.r });
-      for (const b of boxColliders) if (gateCorridorHit(b.x, b.z, 4.75, Math.hypot(b.hw, b.hd)))
-        hits.push({ kind: "building", x: +b.x.toFixed(1), z: +b.z.toFixed(1) });
+      // 建築改 OBB 精確判定（舊版以半對角圓近似，2026-12-25 佈局微調後誤報 1 棟：
+      // 中心 lateral 11.0、半對角 6.4 → 圓近似侵入，但 OBB 實際距大道 ≥4.75m）
+      for (const b of boxColliders) if (CITY_GATES.some(g => {
+        const dx = Math.cos(g.ang), dz = Math.sin(g.ang);
+        return obbSegDist(b.x, b.z, b.hw * 2, b.hd * 2, b.ry,
+          [dx * (FENCE_R - 30), dz * (FENCE_R - 30)],
+          [dx * (FENCE_R + 30), dz * (FENCE_R + 30)]) < 4.75;
+      })) hits.push({ kind: "building", x: +b.x.toFixed(1), z: +b.z.toFixed(1) });
       for (const tw of cornerTowers) if (gateCorridorHit(tw.x, tw.z, 4.75, 4.1))
         hits.push({ kind: "cornerTower", x: +tw.x.toFixed(1), z: +tw.z.toFixed(1), angDeg: tw.angDeg });
       return hits;
     },
-    crowdAgents, stallSpots, vendorSpots, crowdAudit,
+    // 建築—道路交集稽核：全鎮建築 OBB 對環街/放射路/城門大道/廣場/巷弄，應為空
+    buildingRoadAudit() {
+      const ownBySign = { "旅店": ["inn"], "競標所": ["auction", "auction-scale"],
+        "獵場監辦公室": ["office"], "獵獲秤重所": ["auction-scale", "scale-workshop"],
+        "皮革工坊": ["scale-workshop"], "生態紀錄所": ["record"] };
+      const hits = [];
+      for (const s of houseSpecs) {
+        const roads = buildingRoadHits(s.x, s.z, s.w, s.d, s.ry, ownBySign[s.sign] || []);
+        for (const sg of floorStats.alleySegments || []) { // 巷弄土路寬 3.4
+          const a = [Math.cos(sg.a) * (sg.r0 - 3), Math.sin(sg.a) * (sg.r0 - 3)],
+                b = [Math.cos(sg.a) * (sg.r1 + 3), Math.sin(sg.a) * (sg.r1 + 3)];
+          if (obbSegDist(s.x, s.z, s.w, s.d, s.ry, a, b) < 1.7) roads.push("alley");
+        }
+        if (roads.length) hits.push({ sign: s.sign, x: +s.x.toFixed(1), z: +s.z.toFixed(1), roads });
+      }
+      return hits;
+    },
+    // 建築佈局統一稽核：斜置（偏離環街切線 >5°）/棟距 <2m 對數/每排前緣半徑範圍
+    buildingLayoutAudit() {
+      const devDeg = s2 => {
+        let d = Math.abs(((s2.ry - faceCenter(s2.x, s2.z)) % (Math.PI * 2) + Math.PI * 3) % (Math.PI * 2) - Math.PI);
+        d = Math.min(d, Math.PI * 2 - d) * 180 / Math.PI;
+        return Math.min(d, Math.abs(180 - d));
+      };
+      let slanted = 0, maxDev = 0, gapLt2 = 0, overlap = 0, minGap = Infinity;
+      for (const s2 of houseSpecs) { const dv = devDeg(s2); if (dv > 5) slanted++; maxDev = Math.max(maxDev, dv); }
+      for (let i = 0; i < houseSpecs.length; i++)
+        for (let j = i + 1; j < houseSpecs.length; j++) {
+          const g = obbGap(houseSpecs[i], houseSpecs[j]);
+          if (g < minGap) minGap = g;
+          if (g === 0) overlap++;
+          if (g < 2) gapLt2++;
+        }
+      const rows = {};
+      for (const s2 of houseSpecs) if (s2.row) {
+        const front = Math.hypot(s2.x, s2.z) - s2.d / 2;
+        const r = rows[s2.row] || (rows[s2.row] = { n: 0, frontMin: front, frontMax: front });
+        r.n++; r.frontMin = Math.min(r.frontMin, front); r.frontMax = Math.max(r.frontMax, front);
+      }
+      for (const k in rows) { rows[k].frontMin = +rows[k].frontMin.toFixed(2); rows[k].frontMax = +rows[k].frontMax.toFixed(2); }
+      return { total: houseSpecs.length, slanted, maxDevDeg: +maxDev.toFixed(2),
+        overlapPairs: overlap, gapLt2Pairs: gapLt2, minGap: +minGap.toFixed(2), rows };
+    },
+    // 攤位—建築交集稽核（2026-12-26）：全部攤位 OBB 對全鎮建築 OBB，
+    // 交集（間距 0）與攤販站位落在建築內都應為 0；回報最小間距。
+    // 同日擴大：GLB 代理（旅店/競標所/工坊，宣告足跡＝代理屋規格；推車代理
+    // 即市場攤本身不計）與地標附屬設施（工坊曬皮架×2、紀錄所收容棚）一併
+    // 對攤位稽核——工坊 GLB 原偏移壓攤位正是舊稽核只查程序建築而漏抓。
+    stallBuildingAudit() {
+      const hits = [];
+      let minGap = Infinity;
+      const glbProxies = [
+        { name: "旅店GLB", x: LANDMARKS.inn.x, z: LANDMARKS.inn.z, w: 13, d: 10, ry: faceCenter(LANDMARKS.inn.x, LANDMARKS.inn.z) },
+        { name: "競標所GLB", x: LANDMARKS.auction.x, z: LANDMARKS.auction.z, w: 12, d: 9, ry: faceCenter(LANDMARKS.auction.x, LANDMARKS.auction.z) },
+        { name: "工坊GLB", x: LANDMARKS.workshop.x, z: LANDMARKS.workshop.z, w: 11, d: 9, ry: faceCenter(LANDMARKS.workshop.x, LANDMARKS.workshop.z) }
+      ];
+      const fixtures = [
+        { name: "曬皮架1", x: LANDMARKS.workshop.x + 13, z: LANDMARKS.workshop.z + 9, w: 5.2, d: 0.8, ry: faceCenter(LANDMARKS.workshop.x, LANDMARKS.workshop.z) },
+        { name: "曬皮架2", x: LANDMARKS.workshop.x + 17, z: LANDMARKS.workshop.z + 2, w: 5.2, d: 0.8, ry: faceCenter(LANDMARKS.workshop.x, LANDMARKS.workshop.z) },
+        { name: "收容棚", x: LANDMARKS.record.x - 9, z: LANDMARKS.record.z + 5, w: 7, d: 5, ry: faceCenter(LANDMARKS.record.x, LANDMARKS.record.z) }
+      ];
+      STALL_OBBS.forEach((s2, i) => {
+        for (const h of [...houseSpecs, ...glbProxies, ...fixtures]) {
+          const g = obbGap(s2, h);
+          if (g < minGap) minGap = g;
+          if (g === 0) hits.push({ stall: i, x: s2.x, z: s2.z,
+            building: { x: +h.x.toFixed(1), z: +h.z.toFixed(1), sign: h.sign || h.name } });
+        }
+      });
+      vendorSpots.forEach((v, i) => {
+        for (const h of houseSpecs) {
+          const dx = v.x - h.x, dz = v.z - h.z;
+          const lx = dx * Math.cos(h.ry) - dz * Math.sin(h.ry),
+                lz = dx * Math.sin(h.ry) + dz * Math.cos(h.ry);
+          if (Math.abs(lx) <= h.w / 2 && Math.abs(lz) <= h.d / 2)
+            hits.push({ vendor: i, x: +v.x.toFixed(1), z: +v.z.toFixed(1),
+              building: { x: +h.x.toFixed(1), z: +h.z.toFixed(1), sign: h.sign } });
+        }
+      });
+      return { stalls: STALL_OBBS.length, hits, minGap: +minGap.toFixed(2) };
+    },
+    // 門面淨空稽核（2026-12-26）：全鎮建築門（寬 1.25＋門框外緣 1.62）對
+    // 石基牆裙/壓頂正面分段的橫向交集應為 0（正面缺口 1.9 對齊門中心）。
+    doorClearanceAudit() {
+      const DOOR_GAP = 1.9, doorHalf = 0.81; // 門框柱外緣
+      const hits = [];
+      for (const s of houseSpecs) {
+        for (const [kind, totalW] of [["skirt", s.w + 0.5], ["cap", s.w + 0.72]]) {
+          const segW = (totalW - DOOR_GAP) / 2, segX = DOOR_GAP / 2 + segW / 2;
+          for (const cx of [-segX, segX]) {
+            const overlap = Math.min(doorHalf, cx + segW / 2) - Math.max(-doorHalf, cx - segW / 2);
+            if (overlap > 0) hits.push({ sign: s.sign, kind: s.kind, part: kind,
+              x: +s.x.toFixed(1), z: +s.z.toFixed(1), overlap: +overlap.toFixed(2) });
+          }
+        }
+      }
+      return { houses: houseSpecs.length, doorGap: DOOR_GAP, hits };
+    },
+    // 樹—建築交集稽核（2026-12-26）：鎮內樹以樹冠半徑（非只樹幹點）對
+    // 全鎮建築 OBB/攤位 OBB/環街，間距應 >0；外圍/獵區樹在城牆外無建築。
+    treeBuildingAudit() {
+      const hits = [];
+      let minGap = Infinity;
+      for (const [tx, tz, type, s] of townTrees) {
+        const crown = { x: tx, z: tz, w: TREE_CROWN_R[type] * s * 2, d: TREE_CROWN_R[type] * s * 2, ry: 0 };
+        for (const h of houseSpecs) {
+          const g = obbGap(crown, h);
+          if (g < minGap) minGap = g;
+          if (g === 0) hits.push({ tree: [tx, tz, type], building: { x: +h.x.toFixed(1), z: +h.z.toFixed(1), sign: h.sign } });
+        }
+        for (const st of STALL_OBBS)
+          if (obbGap(crown, st) === 0) hits.push({ tree: [tx, tz, type], stall: [st.x, st.z] });
+        const r = Math.hypot(tx, tz);
+        for (const rr of RING_STREETS)
+          if (Math.abs(r - rr) < 3.6 + TREE_CROWN_R[type] * s)
+            hits.push({ tree: [tx, tz, type], ringStreet: rr });
+      }
+      return { townTrees: townTrees.length, trees: townTrees, hits, minGap: +minGap.toFixed(2) };
+    },
+    crowdAgents, stallSpots, vendorSpots, crowdAudit, crowdStats, updateCrowd,
     setCityQuality(level) {
       crowdVisible = level === "low" ? 24 : level === "medium" ? 56 : CROWD_MAX;
       decorGroup.visible = level !== "low";
       if (floorGrass) floorGrass.count =
         level === "low" ? Math.floor(floorGrassFull * 0.45) : floorGrassFull;
       for (const m of floorScatter) m.visible = level !== "low";
+      if (chimneySmoke) chimneySmoke.visible = level !== "low";
+      // 外圍樹畫質減量（均衡 85%、流暢 55%）
+      const treeK = level === "low" ? 0.55 : level === "medium" ? 0.85 : 1;
+      perimeterTrees.pineI.count = Math.floor(perimeterTrees.pineFull * treeK);
+      perimeterTrees.broadI.count = Math.floor(perimeterTrees.broadFull * treeK);
       updateCrowd(0);
     },
-    floorStats,
+    floorStats, buildingStats,
     setZoneBands(state) {
       for (const z of ZONE_DEFS) {
         const band = bandOf(state.pop[z.id]);
@@ -2894,12 +4142,12 @@ export function buildTown(THREE, scene, onNotice) {
       }
     },
     setVegetationVisible(v) {
-      crownI.visible = crown2I.visible = trunkI.visible = v;
-      townCrownI.visible = townTrunkI.visible = v;
+      perimeterTrees.pineI.visible = perimeterTrees.broadI.visible = v;
+      for (const im of townTreeIms) im.visible = v;
     },
-    update(dt) {
+    update(dt, playerPos) {
       t += dt;
-      updateCrowd(dt);
+      updateCrowd(dt, playerPos);
       ring.rotation.z = t * 0.12;
       ring2.rotation.z = -t * 0.19; // 內環反向旋轉
       portal.material.opacity = 0.28 + Math.sin(t * 1.7) * 0.09;
@@ -2918,6 +4166,21 @@ export function buildTown(THREE, scene, onNotice) {
       safeRingMat.opacity = 0.27 + Math.sin(t * 1.6) * 0.09;
       runeTileMat.opacity = 0.42 + Math.sin(t * 2.1) * 0.16;
       lanternMat.emissiveIntensity = (1.28 + nightFactor * 1.5) + Math.sin(t * 7.3) * 0.05 + Math.sin(t * 13.7) * 0.03;
+      if (chimneySmoke && chimneySmoke.visible) { // 炊煙緩升＋東風漂移，頂部回收
+        const pos = smokeGeo.attributes.position, per = 5;
+        for (let i = 0; i < smokeBase.length; i++) {
+          const [bx, by, bz] = smokeBase[i];
+          for (let k = 0; k < per; k++) {
+            const idx = i * per + k;
+            const ph = (smokePhase[idx] + t * 0.055) % 1;
+            pos.setXYZ(idx,
+              bx + ph * 2.6 + Math.sin(t * 0.7 + idx) * 0.22 * ph,
+              by + ph * 3.4,
+              bz + ph * 0.9 + Math.cos(t * 0.55 + idx * 1.3) * 0.18 * ph);
+          }
+        }
+        pos.needsUpdate = true;
+      }
       for (const f of flags) { // 三角旗擺動（便宜 rotation）
         f.mesh.rotation.y = f.base + Math.sin(t * 2.2 + f.phase) * 0.3;
         f.mesh.rotation.z = Math.sin(t * 3.1 + f.phase) * 0.07;

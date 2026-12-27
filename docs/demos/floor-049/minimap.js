@@ -1,6 +1,8 @@
 // Always-on radar, top-right of the view: a 240 m square centred on you (north up, east on the right; the game's x grows west, so the picture is flipped only at draw time), the walkable ground baked once at start-up from the same blocked() the walker
 // uses, then the real things drawn over it from the same pure sites the 3D scene is built from. What is further than the square shows as a marker on its rim.
 // Graphics only, no words. The only per-frame work is one drawImage of the baked ground plus a few hundred small shapes; no 3D, no terrain maths.
+import {tracks,bridges,stream,falls} from './render/lowlands.js';
+import {shore,lake,cave} from './render/basin.js';
 import * as T from './render/terrain.js';
 import {roadsideSites} from './scenes/roadside.js';
 import {hollowLots} from './scenes/hollow-layout.js';
@@ -12,7 +14,7 @@ const IN = SIZE - 2 * INSET, K = IN / SPAN;                   // picture side in
 export const mapDx = dx => -dx * K;
 /** Pure. The angle the facing arrow is drawn at: heading runs from +x (west) toward +z (south), the picture has west on the left. */
 export const facingOnMap = h => Math.PI - h;
-const BAKE = {x0: -240, x1: 3300, z0: -170, z1: 410};          // walkable x / z range worth baking: the road with half a window of margin each end, the floor and the foot of both walls
+const BAKE = {x0: -950, x1: 3300, z0: -170, z1: 410};          // walkable x / z range worth baking: the road with half a window of margin each end, the floor and the foot of both walls
 
 /** Pure. The baked grid for a spec: cell size, origin and size in cells. */
 export const mapGrid = () => ({x0: BAKE.x0, z0: BAKE.z0, cell: CELL, w: Math.ceil((BAKE.x1 - BAKE.x0) / CELL), h: Math.ceil((BAKE.z1 - BAKE.z0) / CELL)});
@@ -119,7 +121,32 @@ export function mountMinimap(G, cam){
     if (ex > sx && ey > sy){ g.imageSmoothingEnabled = true; g.save(); g.translate(2 * CX, 0); g.scale(-1, 1); g.drawImage(cc, sx, sy, ex - sx, ey - sy, INSET + (sx - wx) * CELL * K, INSET + (sy - wz) * CELL * K, (ex - sx) * CELL * K, (ey - sy) * CELL * K); g.restore(); }   // the bake is in game x (west grows right): mirrored about the picture's middle
     g.strokeStyle = 'rgba(255,255,255,.1)'; g.lineWidth = 1;
     for (const r of [60, 120]){ g.beginPath(); g.arc(CX, CY, r * K, 0, 7); g.stroke(); }
-    // the night beams' shadow band: where the road is spider ground when the lantern is dark
+    if(cx<220){
+      const stroke=(path,color,w)=>{
+        g.beginPath();
+        for(const [x,z] of path)g.lineTo(px(x),py(z));
+        g.strokeStyle=color;g.lineWidth=w;g.stroke();
+      };
+      stroke(Array.from({length:91},(_,i)=>[-680+i*8,stream(-680+i*8)]),'#42abbe',12*K);
+      g.beginPath();g.ellipse(px(falls.x),py(falls.z),42*K,34*K,0,0,Math.PI*2);g.fillStyle='#268da4';g.fill();
+      for(const [i,path] of tracks.entries())stroke(path,i?'#b9a980':'#eab96b',i?1:2);
+      for(const a of bridges)stroke([[a,stream(a)-22],[a,stream(a)+22]],'#f4deab',3);
+    }
+    if(inWin(lake.x,lake.z,125)){
+      g.beginPath();
+      for(let i=0;i<=80;i++){
+        const [x,z]=shore(i*Math.PI/40);
+        g.lineTo(px(x),py(z));
+      }
+      g.closePath();g.fillStyle='#236781';g.fill();
+      g.strokeStyle='#61c7c8';g.stroke();
+      g.fillStyle='#d1a26e';g.fillRect(px(lake.x-20)-1.8,py(lake.z-82),3.6,33*K);
+    }
+    if(inWin(cave.x,cave.z,16)){
+      g.beginPath();g.arc(px(cave.x),py(cave.z),5,Math.PI,2*Math.PI);
+      g.closePath();g.fillStyle='#151923';g.fill();g.strokeStyle='#e4bf7d';g.stroke();
+    }
+    // the shaded road: where the road is spider ground when the lantern is dark
     const [b0, b1] = O.band;
     if (b1 > cx - SPAN / 2 && b0 < cx + SPAN / 2){
       g.save(); g.beginPath(); g.rect(px(b1), INSET, (b1 - b0) * K, IN); g.clip(); 
@@ -132,15 +159,11 @@ export function mountMinimap(G, cam){
     g.strokeStyle = 'rgba(255,210,122,.5)'; g.lineWidth = 11 * K; g.beginPath();
     for (let x = cx - SPAN / 2 - 10, first = true; x <= cx + SPAN / 2 + 10; x += 20, first = false){ const X = px(x), Y = py(T.roadZ(x)); first ? g.moveTo(X, Y) : g.lineTo(X, Y); }
     g.stroke();
-    // night beams between the pillars (overhead, so drawn as an open outline) and the pillars themselves
-    g.strokeStyle = 'rgba(255,255,255,.4)'; g.fillStyle = 'rgba(255,255,255,.06)'; g.lineWidth = 1; g.setLineDash([3, 2]);
-    for (const [p, q] of O.beams){
-      const d = Math.hypot(q.x - p.x, q.z - p.z), nx = -(q.z - p.z) / d * 14, nz = (q.x - p.x) / d * 14;
-      if (!inWin((p.x + q.x) / 2, (p.z + q.z) / 2, d / 2 + 20)) continue;
-      g.beginPath(); g.moveTo(px(p.x + nx), py(p.z + nz)); g.lineTo(px(q.x + nx), py(q.z + nz)); g.lineTo(px(q.x - nx), py(q.z - nz)); g.lineTo(px(p.x - nx), py(p.z - nz)); g.closePath(); g.fill(); g.stroke();
+    // Wooded banks around the settlement.
+    for(const p of O.pillars) if(inWin(p.x,p.z,p.radius)){
+      g.beginPath(); g.arc(px(p.x),py(p.z),p.radius*K,0,Math.PI*2);
+      g.fillStyle='#365440'; g.fill();
     }
-    g.setLineDash([]);
-    for (const p of O.pillars) if (inWin(p.x, p.z, p.radius)){ g.beginPath(); g.arc(px(p.x), py(p.z), p.radius * K, 0, 7); g.fillStyle = '#1b1f2a'; g.fill(); g.lineWidth = 1.5; g.strokeStyle = AMBER; g.stroke(); g.beginPath(); g.arc(px(p.x), py(p.z), 2, 0, 7); g.fillStyle = AMBER; g.fill(); }
     // Whitelamp Hollow: its households (the depot and the inn outlined), white like the lights the 3D scene gives them
     g.fillStyle = '#f4f6fb'; g.beginPath(); for (const h of O.houses) if (inWin((h.x0 + h.x1) / 2, (h.z0 + h.z1) / 2, 10)) rectAt(h, px, py, 2.2); g.fill();
     g.strokeStyle = '#f4f6fb'; g.lineWidth = 1.2; g.beginPath(); rectAt(O.depot, px, py); rectAt(O.inn, px, py); g.stroke();

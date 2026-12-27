@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>第 59 層守層 Boss：斷風鐵翼・風脊調律者（第一階段）| SAO 100 Floors</title>
+  <meta name="description" content="第 59 層高空環形風洞平台，挑戰守層 Boss「斷風鐵翼・風脊調律者」第一階段：砍斷腳踝、打擊飛輪、關上迎風閘。" />
+  <script type="importmap">
+  { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
+  </script>
+  <link rel="stylesheet" href="../../shared/status-hud/status-hud.css" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; overflow: hidden; background: #0a1019; color: #f5f1e8; font-family: 'Noto Serif TC', 'Microsoft JhengHei', Georgia, serif; user-select: none; -webkit-user-select: none; touch-action: none; }
+    canvas { position: fixed; inset: 0; width: 100%; height: 100%; outline: none; touch-action: none; }
+    button, a.key { min-height: 40px; padding: 8px 14px; color: #f5f1e8; background: rgba(11,18,28,.78); border: 1px solid rgba(148,163,184,.45); border-radius: 5px; font: 600 14px/1.4 inherit; font-family: inherit; text-decoration: none; cursor: pointer; }
+    button:hover, a.key:hover { border-color: #7deaff; } button[aria-pressed=true].pose { border-color: #d8b87e; color: #fde68a; } :focus-visible { outline: 2px solid #7deaff; outline-offset: 2px; }
+    #flash { position: fixed; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(transparent 40%, #b01818); z-index: 20; }
+    #boss { position: fixed; z-index: 31; top: calc(14px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); width: min(520px, calc(100vw - 520px)); min-width: 260px; text-align: center; pointer-events: none; text-shadow: 0 1px 3px #000; }
+    #boss b { font-size: 15px; letter-spacing: .06em; }
+    #bars { display: flex; flex-direction: row-reverse; gap: 3px; margin: 5px 0; } #bars i { flex: 1; height: 9px; background: #0009; border: 1px solid #0b1420; } #bars i::after { content: ''; display: block; height: 100%; background: linear-gradient(#f0a35a, #b8452c); transform-origin: left; transform: scaleX(var(--left, 1)); }
+    #weather { display: inline-flex; align-items: center; gap: 10px; padding: 2px 12px; font-size: 13px; background: rgba(11,18,28,.72); border-radius: 4px; } #wind { display: inline-block; font-size: 18px; line-height: 1; color: #7deaff; }
+    #top { position: fixed; z-index: 32; top: calc(14px + env(safe-area-inset-top)); right: calc(16px + env(safe-area-inset-right)); display: flex; gap: 7px; }
+    #prompt { position: fixed; z-index: 31; left: 50%; bottom: 24%; transform: translateX(-50%); padding: 8px 18px; background: linear-gradient(90deg, #2c7f93 calc(var(--left, 0) * 100%), rgba(11,18,28,.85) 0); border: 1px solid #7deaff; border-radius: 5px; pointer-events: none; } #prompt[hidden] { display: none; }
+    #poses { position: fixed; z-index: 31; bottom: 20px; left: 50%; transform: translateX(-50%); display: none; flex-wrap: wrap; justify-content: center; gap: 7px; width: max-content; max-width: calc(100vw - 24px); }
+    #touch { display: none; } #menu { width: min(440px, calc(100vw - 32px)); padding: 24px; color: inherit; background: rgba(11,18,28,.94); border: 1px solid rgba(216,184,126,.5); border-radius: 8px; } #menu::backdrop { background: rgba(5,9,15,.35); }
+    #menu small { color: #d8b87e; letter-spacing: .12em; } #menu h1 { margin: 6px 0 8px; font-size: 22px; } #menu p { margin: 0 0 16px; font-size: 15px; line-height: 1.7; color: #c9d3de; } #menu div { display: flex; flex-wrap: wrap; gap: 8px; } #go { background: #8a5a24; border-color: #d8b87e; }
+    body:not([data-mode=fight]) :is(#boss, #pause) { display: none; } body[data-mode=look] #poses { display: flex; } body:not([data-mode=fight]) #prompt { display: none; }
+    @media (pointer: coarse) {
+      body[data-mode=fight] #touch, body[data-mode=look] #touch { display: block; } body[data-mode=look] #acts { display: none; }
+      #stick { position: fixed; z-index: 33; left: calc(22px + env(safe-area-inset-left)); bottom: calc(26px + env(safe-area-inset-bottom)); width: 116px; height: 116px; border-radius: 50%; background: rgba(11,18,28,.4); border: 1px solid #8babae; } #stick i { position: absolute; left: 34px; top: 34px; width: 46px; height: 46px; border-radius: 50%; background: rgba(223,243,238,.65); }
+      #acts { position: fixed; z-index: 33; right: calc(16px + env(safe-area-inset-right)); bottom: calc(26px + env(safe-area-inset-bottom)); display: grid; grid-template-columns: 74px 74px; gap: 10px; } #acts button { height: 66px; padding: 0; border-radius: 33px; } #acts button:disabled { opacity: .35; }
+      .sh-objective { bottom: auto !important; top: calc(140px + env(safe-area-inset-top)); } .sh-message { bottom: calc(190px + env(safe-area-inset-bottom)) !important; }
+      body[data-mode=look] #poses { bottom: 160px; }
+    }
+    @media (max-width: 860px) and (min-height: 481px) { #boss { top: calc(62px + env(safe-area-inset-top)); width: calc(100vw - 32px); } .sh-hp { top: calc(136px + env(safe-area-inset-top)) !important; } .sh-objective { top: calc(170px + env(safe-area-inset-top)); } .sh-place { display: none; } }
+    @media (max-height: 480px) { #boss { left: calc(16px + env(safe-area-inset-left)); top: 8px; transform: none; width: 44vw; text-align: left; } #boss b { font-size: 13px; } .sh-place { display: none; } .sh-hp { top: 76px !important; } .sh-objective { top: 108px !important; padding: 3px 9px !important; font-size: 12px !important; } .sh-message { left: 50% !important; transform: translateX(-50%); bottom: 10px !important; max-width: 46vw !important; font-size: 13px !important; } body[data-mode=look] #poses { bottom: 8px; max-width: 60vw; } #poses button { min-height: 32px; padding: 4px 9px; font-size: 12px; } }
+  </style>
+</head>
+<body data-mode="menu">
+  <canvas id="ring" tabindex="-1" aria-label="第 59 層 Boss 房"></canvas>
+  <div id="flash"></div>
+  <div id="boss"><b>斷風鐵翼・風脊調律者</b><div id="bars" role="img" aria-label="Boss 血條，共 7 條"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><div id="weather"><span id="wind" aria-hidden="true">⬆</span><span id="wind-text"></span><span id="crystals"></span></div></div>
+  <div id="top"><button id="sound" aria-pressed="true">聲音：開</button><button id="pause">暫停</button><a class="key" href="./index.html">回丹納克</a></div>
+  <div id="prompt" hidden>長按 F 轉動絞盤，關上迎風閘</div>
+  <div id="poses" role="group" aria-label="姿態"></div>
+  <div id="touch"><div id="stick"><i></i></div><div id="acts"><button data-do="hold" id="winch">絞盤</button><button data-do="heal">結晶</button><button data-do="dodge">閃避</button><button data-do="attack">攻擊</button></div></div>
+  <dialog id="menu" aria-labelledby="menu-title"><small>FLOOR 059 · BOSS ROOM</small><h1 id="menu-title">載入中</h1><p id="menu-text"></p><div><button id="go">開始挑戰</button><button id="look">只看造型</button><a class="key" href="./index.html">回丹納克</a></div></dialog>
+  <script type="module">
+    import { startGaleRoom } from './gale-room.js';
+    const POSES = { statue: '沉睡', spread: '張翼', idle: '待機', cleave: '順風切斬', sweep: '鐵翼掃風', aloft: '風壓墜擊', counter: '飛輪反震', kneel: '跪倒', bare: '第三階段・棄翼' }, box = document.getElementById('poses');
+    const buttons = Object.entries(POSES).map(([id, name]) => { const b = document.createElement('button'); b.className = 'pose'; b.dataset.pose = id; b.textContent = name; return b; });
+    const leave = document.createElement('button'); leave.id = 'leave-look'; leave.textContent = '← 回選單'; const stair = document.createElement('button'); stair.id = 'stair'; stair.className = 'pose'; stair.textContent = '打開往第 60 層的樓梯'; box.append(...buttons, stair, leave);
+    const room = await startGaleRoom(document.getElementById('ring'));
+    for (const b of buttons) b.addEventListener('click', () => { room.pose(b.dataset.pose); for (const o of buttons) o.setAttribute('aria-pressed', o === b); });
+  </script>
+</body>
+</html>

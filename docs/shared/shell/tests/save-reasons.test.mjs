@@ -119,7 +119,7 @@ t('主程式自己檢查出來的錯（本來就是中文）：原因照用，�
 t('成功的結果形狀不變；撤銷、不支援的請求沒有原因也沒有 detail', async () => {
   const s = stubService({ ok: true, status: 'ok', persistent: true });
   assert.deepEqual(await s.request(), { ok: true, status: 'ok', persistent: true });
-  assert.deepEqual(await s.travel(), { ok: true });
+  assert.deepEqual(await s.travel(), { ok: true, persistent: true });
   const grant = s.save.forMount({ floor: 80, scene: 'town' });
   assert.deepEqual(await grant.api.request('no.such', {}), { ok: false, status: 'unsupported' });
   grant.revoke();

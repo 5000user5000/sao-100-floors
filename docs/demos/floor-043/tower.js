@@ -2,6 +2,7 @@ import { section } from './section.js';
 import { mirrorLayer } from './optics.js';
 import { gatehouse } from './gatehouse.js';
 import { quay } from './artisan.js';
+import { embrasure } from './glow.js';
 import {
   T,
   pi,
@@ -73,7 +74,7 @@ export function buildTower(scene) {
     }
     for (let y of [84, 138, 220, 303, 348]) {
       const t = a + pi / 32;
-      b.b(matte, 0x292128, 64 * sin(t), y, 64 * cos(t), 2.8, 15, 0.2, t);
+      b.b(embrasure, 0x292128, 64 * sin(t), y, 64 * cos(t), 2.8, 15, 0.2, t);
     }
   }
   const band = new T.CylinderGeometry(1, 1, 1, 96, 1, true);

@@ -191,6 +191,9 @@ export function createSoundscape({ eco = false } = {}) {
     },
     get bossPhase() { return bossPhase; },
     chain, cheer, footstep, tone,
+    // 供共用音效沿用同一個 context 與總音量；解鎖前為 null。
+    get audioBus() { return ctx && master ? { ctx, master } : null; },
+    get muted() { return muted; },
     // 每幀：listener 跟相機、loop 音量平滑趨近目標（歡呼衰減／異常寂靜／風場強度）。
     update(camera, dt, { crowd = .5, wind = .3 } = {}) {
       crowdLevel = crowd; windLevel = wind;

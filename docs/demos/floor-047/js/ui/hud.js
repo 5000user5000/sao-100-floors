@@ -79,6 +79,7 @@ function advanceDialogue(){
 
 function cancelDialogue(fade){ /* Esc/自動關閉：不執行 onDone；fade=淡出（旅館休息對話） */
   if(!kernel.dlgState)return;
+  if(kernel.dlgState.npc)kernel.dlgState.npc.talking=false; /* 不重置 NPC 會永遠卡 talking */
   kernel.dlgState=null;
   if(kernel.AudioSys)kernel.AudioSys.stopVoice();
   const el=kernel.$("dlg");
@@ -89,7 +90,14 @@ function cancelDialogue(fade){ /* Esc/自動關閉：不執行 onDone；fade=淡
 
 function toggleLore(force){ /* 考據分層面板：開啟時 movement/tryJump/tryAttack/doInteract 依 loreOpen 鎖輸入 */
   const el=kernel.$("lore47");if(!el)return;
-  kernel.loreOpen=force!==undefined?!!force:!kernel.loreOpen;
+  const next=force!==undefined?!!force:!kernel.loreOpen;
+  if(next&&(kernel.dlgState||kernel.choiceEl))return; /* 對話/選單中不疊考據（與手冊/共用選單一致） */
+  kernel.loreOpen=next;
+  if(!next&&el.contains(document.activeElement))document.activeElement.blur(); /* 防 Space 殘留焦點誤觸關閉鈕 */
+  if(kernel.loreOpen){ /* 單一面板狀態：開考據先關手冊/共用選單 */
+    if(kernel.exploreOpen&&kernel.toggleExplore)kernel.toggleExplore(false);
+    if(kernel.sharedMenuOpen&&kernel.closeSharedMenu)kernel.closeSharedMenu();
+  }
   el.classList.toggle("on",kernel.loreOpen);
   el.setAttribute("aria-hidden",kernel.loreOpen?"false":"true");
   if(kernel.loreOpen&&kernel.clearInputState)kernel.clearInputState(); /* 開面板清卡鍵 */

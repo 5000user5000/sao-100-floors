@@ -9,28 +9,28 @@ const P = o => base({ open: 0, ...o }),
 const GUARD = { ...READY, hy: -0.1, lean: 0.12, ry: 0.9 }; // 兩組之間：劍低低指著，隨時能出手
 // [起手, 蓄滿, 接觸, 劈過去, 收勢]
 const ART = [
-  /* 1 低劍探步 */ [
+  /* 1 初雪：低劍探步 */ [
     { ...TC, ...LOW, hz: -0.14, lean: 0.4, rx: -0.42, ry: 0.78, rz: -0.12, dx: 0.06, dy: -0.2, dz: 1 },
     { ...TC, ...LOW, hz: -0.22, lean: 0.44, twist: -0.86, rx: -0.46, ry: 0.76, rz: -0.26, dx: 0.05, dy: -0.12, dz: 1, rfz: -0.5 },
     { ...TE, hy: -0.36, ry: 0.92, rz: 0.5, dy: 0.02 },
     { ...TE, hy: -0.36, ry: 0.98, rz: 0.64, dy: 0.08 },
     { ...TE, hy: -0.3, lean: 0.44, ry: 1.02, rx: 0.1, rz: 0.5, dx: 0.35, dy: 0.02 },
   ],
-  /* 2 轉腰橫斬 */ [
+  /* 2 回眸：轉腰橫斬 */ [
     { ...CR, hy: -0.2 },
     { ...CR, hy: -0.24, hz: -0.13, twist: -1.16, hyaw: -0.6, dz: -0.78 },
     { ...CF, hy: -0.22 },
     { ...CL, hy: -0.22, twist: 1.1 },
     { ...CL, hy: -0.2, twist: 0.98, dz: -0.36, dy: 0.1 },
   ],
-  /* 3 長步送劍 */ [
+  /* 3 流螢：長步送劍 */ [
     { ...TC, hy: -0.22 },
     { ...TC, hy: -0.36, hz: -0.24, lean: 0.2, twist: -0.92, rz: -0.3, rfz: -0.52 },
     { ...TE, hz: 0.14, rz: 0.54 },
     { ...TE, hy: -0.36, hz: 0.24, lean: 0.64, lfz: 0.62, rfz: -0.5 },
     { ...TE, hy: -0.32, lean: 0.5, rx: -0.02, dy: -0.14 },
   ],
-  /* 4 沉肩封線（重）：左手抵住劍背，整個人撞過來 */ [
+  /* 4 疊雪：沉肩封線（重）：左手抵住劍背，整個人撞過來 */ [
     {
       hy: -0.3, hz: -0.14, hyaw: 0.3, lean: 0.26, side: 0.2, twist: 0.8, rx: 0.1, ry: 1.02, rz: 0.2, dx: 0.9, dy: 0.34, dz: -0.1,
       lx: 0.3, ly: 1.06, lz: 0.26, le: 0.2, lfz: 0.3, rfz: -0.36,
@@ -52,7 +52,7 @@ const ART = [
       lz: 0.46, lfz: 0.5, rfz: -0.42,
     },
   ],
-  /* 5 踏步上挑 */ [
+  /* 5 曉星：踏步上挑 */ [
     { ...CR, hy: -0.32, lean: 0.46, ry: 0.66, rx: -0.46, rz: 0.02, dx: -0.4, dy: -0.72, dz: 0.1 },
     {
       ...CR, hy: -0.4, hz: -0.12, lean: 0.54, twist: -0.9, ry: 0.56, rx: -0.48, rz: -0.08, dx: -0.4, dy: -0.8, dz: -0.34,
@@ -68,14 +68,14 @@ const ART = [
       ly: 1.06, lz: -0.1, lfz: 0.36, rfz: -0.28,
     },
   ],
-  /* 6 回身斜切：轉滿一圈 */ [
+  /* 6 空蟬：回身斜切：轉滿一圈 */ [
     { ...CL, hy: -0.24, hz: -0.06, hyaw: 0.5, twist: 0.8, ry: 1.3, dy: 0.5, dz: -0.3 },
     { ...CL, hy: -0.32, hz: -0.08, hyaw: 0.6, twist: 1.05, ry: 1.24, dy: 0.4, dz: -0.5, spin: -0.5, lfz: 0.24, rfz: -0.24 },
     { ...CF, hy: -0.26, ry: 1.1, dx: -0.2, dy: 0.1, spin: -PI * 1.9, lfz: 0.3, rfz: -0.24 },
     { ...ER, hy: -0.34, lean: 0.44, ry: 0.78, dy: -0.5, spin: -PI * 2, lfz: 0.42, rfz: -0.36 },
     { ...ER, hy: -0.3, lean: 0.34, ry: 0.84, dy: -0.34, dz: 0.3, spin: -PI * 2, lfz: 0.4, rfz: -0.36 },
   ],
-  /* 7 提燈垂劍 */ [
+  /* 7 燈花：提燈垂劍 */ [
     {
       hy: -0.02, hyaw: -0.1, lean: -0.08, twist: -0.1, nod: 0.16, rx: -0.24, ry: 1.7, rz: 0.26, dx: -0.1, dy: -0.9, dz: 0.3,
       lx: 0.1, ly: 1.5, lz: 0.3, lfz: 0.2, rfz: -0.2,
@@ -97,7 +97,7 @@ const ART = [
       lz: 0.36, lfz: 0.46, rfz: -0.4,
     },
   ],
-  /* 8 伏膝剪枝（重）：貼地一圈橫掃 */ [
+  /* 8 剪春：伏膝剪枝（重）：貼地一圈橫掃 */ [
     {
       ...CR, hy: -0.46, hz: -0.1, lean: 0.46, ry: 0.62, rz: -0.06, dy: -0.12, dz: -0.6, lx: 0.2, ly: 0.66, lz: 0.44, lfz: 0.34,
       rfz: -0.42,
@@ -112,14 +112,14 @@ const ART = [
       ...CL, hy: -0.42, lean: 0.4, twist: 0.94, ry: 0.66, dy: -0.06, dz: 0.1, lx: 0.44, ly: 0.7, lz: -0.12, lfz: 0.44, rfz: -0.42,
     },
   ],
-  /* 9 退步回割 */ [
+  /* 9 長念：退步回割 */ [
     { ...CL, hy: -0.24, hz: -0.14, lean: 0, twist: 0.8, ry: 1.1, dz: -0.4, lfz: 0.12, rfz: -0.46 },
     { ...CL, hy: -0.3, hz: -0.24, lean: -0.1, twist: 1.1, hyaw: 0.54, ry: 1.12, dz: -0.6, lfz: 0.08, rfz: -0.52 },
     { ...CF, hy: -0.24, hz: 0.02, lean: 0.24, twist: -0.06 },
     { ...ER, hy: -0.26, twist: -1.04, lean: 0.3 },
     { ...ER, hy: -0.22, twist: -0.9, dz: 0.3, ry: 1.08 },
   ],
-  /* 10 定腕刻線 */ [
+  /* 10 浮名：定腕刻線 */ [
     {
       hy: -0.1, hz: -0.08, hyaw: -0.24, lean: 0.02, twist: -0.26, nod: 0.14, rx: -0.1, ry: 1.46, rz: 0.3, dx: 0.04, dy: 0.74,
       dz: 0.6, lx: 0.06, ly: 1.34, lz: 0.4, lfz: 0.24, rfz: -0.28,
@@ -138,7 +138,7 @@ const ART = [
       rfz: -0.4,
     },
   ],
-  /* 11 舉肘落鎚：躍起，從頭頂砸下 */ [
+  /* 11 搖籃曲：舉肘落鎚：躍起，從頭頂砸下 */ [
     {
       ...LO, hy: -0.44, lean: 0.5, ry: 0.74, rx: -0.24, rz: 0.26, dx: -0.2, dy: -0.6, dz: 0.4, lx: 0.3, ly: 0.74, lz: 0.2,
       lfz: 0.28, rfz: -0.32,
@@ -157,7 +157,7 @@ const ART = [
     },
     { ...LO, hy: -0.46, lean: 0.54, ry: 0.64, rz: 0.5, dy: -0.8, dz: 0.56, lx: 0.1, ly: 0.62, lz: 0.42, lfz: 0.48, rfz: -0.42 },
   ],
-  /* 12 橫劍守門（重）：雙手橫推，關上最後一道門 */ [
+  /* 12 聽風：橫劍守門（重）：雙手橫推，關上最後一道門 */ [
     {
       hy: -0.2, hz: -0.12, lean: 0.04, nod: 0.1, rx: -0.26, ry: 1.24, rz: 0.22, dx: 1, dy: 0.04, dz: -0.04, lx: 0.3, ly: 1.24,
       lz: 0.24, lfx: 0.2, rfx: -0.2, lfz: 0.2, rfz: -0.3,
@@ -184,13 +184,14 @@ const HEAVY = i => i % 4 === 3,
   FIRST = i => i % 4 === 0;
 export const LEAD = 0.8,
   SWING = 0.34,
+  FULL = 0.12, // 接觸前幾秒蓄滿
   REST = 0.16; // 時間軸從 -LEAD 開始；最後 SWING 秒照實際時間播，前面依間隔拉長；接下一劍前先播 REST 秒的收勢
 const lineOf = ([a, b, c, d, e], i, from, key) =>
   timeline(
     [
       [-LEAD, P(from)],
       [-SWING, P(a)],
-      [-0.12, P(b)],
+      [-FULL, P(b)],
       [0, P(c)],
       [0.05, P(d)],
       ...(HEAVY(i)
@@ -244,6 +245,21 @@ const CATCH = ART.map(([, , c], i) =>
   ),
 );
 const AGAIN = ART.map((k, i) => (FIRST(i) ? LINE[i] : lineOf(k, i, BOUNCE[i - 1], 'y' + i)));
+// 被彈開之後，回到起手要轉的角度佔全部的幾成（其餘是從起手到蓄滿）。快劍照這個比例分時間
+const RETURN = ART.map(([a, b], i) => {
+  if (FIRST(i)) return 0;
+  const turn = (p, q) =>
+      Math.acos(
+        clamp(
+          p.reduce((s, v, k) => s + v * q[k], 0),
+          -1,
+          1,
+        ),
+      ),
+    back = turn(bladeOf(BOUNCE[i - 1]), bladeOf(a)),
+    wind = turn(bladeOf(a), bladeOf(b)) + abs((b.spin ?? 0) - (a.spin ?? 0));
+  return back / (back + wind + 0.01);
+});
 
 /* ---------- 第十三劍 ---------- */
 const LAST = {
@@ -346,10 +362,21 @@ export function thirteenPose(b) {
     // 上一劍收完的樣子
     past = (f.met ? CATCH : LINE)[n - 1];
   if (f.phase === 'swords') {
-    const from = FIRST(n) ? 0 : REST;
-    if (t < from) return [go(past(t), b, 0.6), 60]; // 先把上一劍收完
+    // 間隔短於 0.8 秒的快劍：收勢與揮劍等比例加快，中間還留得下一點蓄力。
+    // 被彈開的劍要多繞一段路才回得來：從起手到蓄滿的時間分一些給它，不然會猛地一甩
+    const quick = Math.min(1, D / 0.8),
+      from = FIRST(n) ? 0 : REST * quick,
+      cut = FULL * quick,
+      wind = (SWING - FULL) * quick * (f.met ? 1 - (1 - quick) * 1.6 * RETURN[n] : 1),
+      swing = cut + wind;
+    if (t < from) return [go(past(t / quick), b, 0.6), 60]; // 先把上一劍收完
     const left = D - t,
-      u = left > SWING ? -SWING - ((left - SWING) / Math.max(0.05, D - from - SWING)) * (LEAD - SWING) : -left;
+      u =
+        left > swing
+          ? -SWING - ((left - swing) / Math.max(0.05, D - from - swing)) * (LEAD - SWING)
+          : left > cut
+            ? -FULL - ((left - cut) / wind) * (SWING - FULL)
+            : -left / quick;
     return [go((f.met ? AGAIN : LINE)[n](u), b, left > 0.1 ? 1 : 0.5), 60];
   }
   if (f.phase === 'gap') {

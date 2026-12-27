@@ -49,6 +49,8 @@
   /* Esc 紀錄要能用滑鼠選起來複製 */
   dialog.shell-menu .shell-log { margin: 0; padding: 4px 10px 8px; font: 12px/1.6 Consolas, "Cascadia Mono", monospace; letter-spacing: 0;
     white-space: pre; overflow-x: auto; user-select: text; cursor: text; }
+  /* 開發分頁的天氣和節日：窄螢幕時日期可以換行，不用左右捲。Esc 紀錄還是不換行 */
+  dialog.shell-menu .shell-log[data-almanac-text] { white-space: pre-wrap; overflow-wrap: anywhere; }
   /* 物品頁：小分類一排放不下可以左右捲；清單是純文字列，不能按，所以沒有移上去會亮的效果 */
   dialog.shell-menu .shell-cats { display: flex; gap: 6px; padding: 8px 10px; overflow-x: auto; }
   dialog.shell-menu .shell-cat { flex: none; min-height: 36px; padding: 0 14px; border: 1px solid #9fb2c6; border-radius: 3px; background: #c4d1dc75;
@@ -81,6 +83,7 @@
   @media (max-width: 640px), (max-height: 510px) {
     dialog.shell-menu .shell-unused-note { padding-left: 27px; }
   }
+  dialog.shell-menu .shell-hint { margin: 0; padding: 4px 10px 10px; font-size: 12px; line-height: 1.6; color: #53677b; overflow-wrap: anywhere; user-select: text; }
   dialog.shell-menu .shell-list { margin: 0; padding: 0 10px 4px 28px; line-height: 1.7; }
   @media (hover: hover) { dialog.shell-menu button.shell-row:hover:not(:disabled), dialog.shell-menu a.shell-row:hover { background-color: #ffe3a96e; } }
   @media (max-width: 640px), (max-height: 510px) {

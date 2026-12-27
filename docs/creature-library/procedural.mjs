@@ -56,8 +56,8 @@ export function procedural() {
   group('016', 'game.js', null, 'const mobs = FLOOR16.monsters.map', [
     ['figure', '共用替身（016）', 'function figure(', '鹽殼跳蜥、濕木根蛙、鹽塵獵犬、濕木甲蟲、沼澤鱷群、鱷魚王琦利克、土蛟・雷萊納共用造型', '共用替身'],
   ])
-  group('027', 'index.html', null, 'bossEye.material.emissiveIntensity=', [
-    ['pantong', '龍眠守望者・磐瞳', 'const bossGeo=new T.DodecahedronGeometry', '獨眼石體，招式提示與浮動', '程式動作'],
+  group('027', 'js/content/boss-pantong.js', null, '_syncVisuals(dt) {', [
+    ['pantong', '龍眠守望者・磐瞳', 'boss.name = "pantong"', '石鱗巨獸的程式造型，含豎瞳、頸鈴與招式提示。樓層另以 GLB 覆蓋外觀', '程式動作'],
   ])
   group('028', 'wolf-body.js', 'wolves.js', 'function update(ctx)', [
     ['pack', '血狼', 'function createWolfBody(', '含血狼首領變體，狼群循跡、受擊與重生'],
@@ -153,6 +153,16 @@ export function procedural() {
   ])
   group('059', 'danac-nature.js', null, 'for (const h of hawks)', [
     ['hawk', '盤旋鷹', 'const hawks = []', '以兩片翼面呈現盤旋動作', '程式動作'],
+  ])
+  group('059', 'wolf-body.js', 'wolf-rules.js', 'export function createPack', [
+    ['ironwolf', '風蝕鐵骨狼', 'export function createWolfBody(', '灰黑長毛與鏽鐵背甲，狼群巡邏、嗅風、追獵與撲倒。沒有受擊與死亡動作'],
+  ])
+  group('059', 'canyon-beasts.js', 'canyon-rules.js', 'export function createCanyon()', [
+    ['galehawk', '灰羽剪風鷹', 'export function createHawk(', '峽谷俯衝的灰鷹，與城鎮上空的盤旋鷹分列'],
+    ['beetle', '黑曜甲蟲', 'export function createBeetle(', '伏地堵住窄道，聽見敲擊會立起，被陣風掀翻後鑽入地下'],
+  ])
+  group('059', 'gale-knight.js', 'gale-fight.js', 'export function createFight', [
+    ['galeknight', '斷風鐵翼・風脊調律者', 'export function createGaleKnight(', '守層 Boss，僅有第一階段的單人原型，未驗證平衡'],
   ])
   group('060', 'slipway.js', null, 'function riverBird(', [
     ['riverbird', '棧橋河鳥', 'mesh("bird",', '停棲、啟飛與收翅，與鳥后分列', '程式動作'],

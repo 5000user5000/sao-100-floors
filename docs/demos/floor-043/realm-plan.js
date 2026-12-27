@@ -107,3 +107,11 @@ export function plant(i, u, v, q, c = planting[i]) {
   q.tone = Math.max(0, Math.min(255, 67 + cluster * 85 + (((gene >>> 8) & 255) - 105) * 0.86));
   return true;
 }
+
+// 城外擋路的樹幹、岩塊和巨石，搭景物時順手登記，步行時繞開。那一區搭好才有內容。
+// turn 為第幾條街的方向，花海在兩街之間，填 i + 0.5。x、r 為該方向上的局部位置，top 為頂端高度。
+export const standing = [];
+export function stand(turn, x, r, size, top) {
+  const a = turn * step;
+  standing.push({ x: r * Math.sin(a) + x * Math.cos(a), z: -r * Math.cos(a) + x * Math.sin(a), r: size, top, base: 0, reach: size });
+}

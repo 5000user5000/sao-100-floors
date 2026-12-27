@@ -1,0 +1,57 @@
+/* 小地圖：電腦在右上角（幀數下面），手機在自己的血條下面。北方朝上。
+   畫布不接手指：手機的操作層（mobile/touch.js）會吃掉落在畫布上的點擊，要讓點擊落在按鈕上 */
+#mini { position: fixed; right: 20px; top: 46px; z-index: 6; width: 148px; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; cursor: pointer; pointer-events: auto; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+#mini[hidden] { display: none; }
+#mini canvas { position: static; pointer-events: none; display: block; box-sizing: border-box; width: 100%; height: auto; aspect-ratio: 1; border-radius: 50%; border: 1px solid rgba(164, 206, 255, .7); box-shadow: 0 0 0 3px rgba(7, 9, 33, .72), 0 0 0 4px rgba(164, 206, 255, .24), 0 3px 16px rgba(4, 6, 20, .7); }
+#mini::before { content: ''; position: absolute; left: 50%; top: -4px; border: 6px solid transparent; border-top: 0; border-bottom: 9px solid #a4ceff; transform: translateX(-50%); }
+#mini span { display: block; margin-top: 7px; text-align: center; font-size: 13px; line-height: 1.3; color: #c9d6e6; text-shadow: 0 1px 3px #000, 0 0 6px #000; } #mini b { font-weight: 500; }
+#mini:hover canvas, #mini:focus-visible canvas { border-color: #fff; } #mini:focus-visible { outline: 0; }
+.touch #mini { right: auto; left: calc(var(--l) + 14px); top: calc(var(--t) + 54px); width: 84px; } .touch #mini kbd { display: none; } .touch #mini span { font-size: 11px; margin-top: 5px; }
+@media (orientation: portrait) { .touch #mini { top: calc(var(--t) + 108px); width: 92px; } .touch.mapped #msg { top: calc(var(--t) + 226px); } }
+.film #mini { opacity: 0; }
+
+/* 大地圖：左邊是圖，右邊是地點；直式手機改成上下 */
+#atlas { display: none; margin: 0; max-width: none; padding: 18px 24px; width: min(1080px, 95vw); height: min(760px, 94vh); overflow: hidden; color: var(--ink); }
+#atlas[open] { display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) 296px; gap: 12px 18px; } #atlas::backdrop { background: rgba(5, 8, 13, .55); }
+#atlas header { grid-column: 1 / 3; display: flex; align-items: baseline; gap: 16px; } #atlas header h2, #atlas header p { margin: 0; white-space: nowrap; } #atlas header p { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#atlas .plan { position: relative; min-height: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 8px; background: #070921; } #atlas .plan canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+#atlas .area { position: absolute; transform: translate(-50%, -50%); font-family: 'Songti TC', 'Noto Serif TC', 'Hiragino Mincho ProN', PMingLiU, serif; font-size: 15px; letter-spacing: .3em; color: #b9a9dc; opacity: .8; white-space: nowrap; pointer-events: none; text-shadow: 0 0 6px #070921; }
+#atlas .roadName { writing-mode: vertical-rl; } :lang(en) #atlas .area { letter-spacing: .06em; }
+/* 轉移點：櫻花。按得到的範圍比花大 */
+#atlas .pin { position: absolute; width: 30px; height: 30px; min-height: 0; margin: -15px 0 0 -15px; padding: 0; border: 0; background: none; color: #e6ecf6; font: inherit; font-size: 13px; line-height: 1.2; cursor: pointer; }
+#atlas .pin i { position: absolute; left: 50%; top: 50%; width: 15px; height: 15px; margin: -7.5px 0 0 -7.5px; background: var(--petal); transition: transform .15s; filter: drop-shadow(0 0 3px #070921);
+  clip-path: path('M7.5 7.5C5 5 5 1.2 7.5 0 10 1.2 10 5 7.5 7.5 8.6 4.2 12.2 2.6 14.6 5.2 14 8 10.6 8.6 7.5 7.5 10.8 8.2 13 11 11.9 13.6 9 13.9 7.3 10.8 7.5 7.5 7.7 10.8 6 13.9 3.1 13.6 2 11 4.2 8.2 7.5 7.5 4.4 8.6 1 8 .4 5.2 2.8 2.6 6.4 4.2 7.5 7.5Z'); }
+#atlas .pin span { position: absolute; top: 50%; white-space: nowrap; transform: translateY(-50%); text-shadow: 0 0 3px #070921, 0 0 5px #070921, 0 1px 2px #070921; pointer-events: none; }
+#atlas .pin.right span { left: 28px; } #atlas .pin.left span { right: 28px; } #atlas .pin.below span { top: 26px; left: 50%; transform: translateX(-50%); }
+#atlas .pin:hover i { transform: scale(1.3); } #atlas .pin:hover span { color: #fff; }
+#atlas .pin.on i { transform: scale(1.55); background: #ffe3ec; } #atlas .pin.on::before { content: ''; position: absolute; inset: 1px; border-radius: 50%; border: 2px solid #9af3e6; } #atlas .pin.on span { color: #9af3e6; font-weight: 600; } #atlas .pin.right.on span { left: 33px; } #atlas .pin.left.on span { right: 33px; } #atlas .pin.below.on span { top: 31px; }
+#atlas .pin.sealed i, #atlas .pin.dark i { background: #a49bc4; } #atlas .pin.sealed span, #atlas .pin.dark span { color: #b4adcf; }
+/* 自己：箭頭朝面對的方向 */
+#atlas .me { position: absolute; width: 0; height: 0; pointer-events: none; } #atlas .me::before { content: ''; position: absolute; width: 16px; height: 18px; margin: -10px 0 0 -8px; background: #e9fbff; clip-path: polygon(50% 0, 100% 100%, 50% 74%, 0 100%); transform: rotate(var(--turn)); filter: drop-shadow(0 0 2px #070921); }
+#atlas .me::after { content: ''; position: absolute; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; border: 2px solid #9af3e6; animation: atlas-here 1.8s ease-out infinite; } @keyframes atlas-here { from { transform: scale(.3); opacity: 1; } to { transform: scale(1.5); opacity: 0; } }
+/* 四周留 3 px，焦點框才不會被裁掉。視窗高就每列高一點，矮就擠一點，盡量不用捲 */
+#atlas .stops { min-height: 0; overflow: auto; display: grid; grid-auto-rows: minmax(34px, 46px); gap: 5px; align-content: start; margin: -3px; padding: 3px; touch-action: pan-y; }
+#atlas .stops button { display: flex; justify-content: space-between; gap: 8px; min-height: 0; padding: 4px 14px; line-height: 1.4; align-items: center; text-align: left; } #atlas .stops strong { font-weight: 500; font-size: 15px; } #atlas .stops em { font-style: normal; font-size: 12.5px; color: var(--dim); white-space: nowrap; font-variant-numeric: tabular-nums; }
+#atlas .stops .on { border-color: var(--petal); background: rgba(233, 185, 198, .16); } #atlas .stops .sealed, #atlas .stops .dark { opacity: .72; } #atlas .stops .sealed { border-style: dashed; }
+#atlas > .row { grid-column: 1 / 3; position: static; margin: 0; padding: 0; background: none; display: flex; flex-wrap: nowrap; align-items: center; gap: 12px; } #atlas .why { flex: 1; margin: 0; font-size: 14px; line-height: 1.5; min-height: 3em; display: flex; align-items: center; color: var(--ink); } #atlas .why.bad { color: #ffb3a6; }
+#atlas .row button { white-space: nowrap; min-height: 46px; } #atlas .primary:disabled { opacity: .45; cursor: default; }
+.touch #atlas { padding: 10px 12px; width: calc(100vw - var(--l) - var(--r) - 12px); height: calc(100% - var(--t) - var(--b) - 12px); }
+@media (orientation: portrait) {
+  .touch #atlas[open] { grid-template: auto minmax(0, 1fr) auto auto / minmax(0, 1fr); gap: 8px; } .touch #atlas :is(header, .row) { grid-column: 1; }
+  .touch #atlas header { justify-content: space-between; } .touch #atlas header p { font-size: 13px; } .touch #atlas .area { font-size: 12px; } .touch #atlas .pin { font-size: 11.5px; } .touch #atlas .cityName { display: none; }
+  .touch #atlas .pin.right:not(.on) span { left: 26px; } .touch #atlas .pin.left:not(.on) span { right: 26px; } .touch #atlas .pin.below:not(.on) span { top: 24px; }
+  .touch #atlas .stops { grid-template-columns: repeat(3, 1fr); grid-auto-rows: auto; gap: 6px; } .touch #atlas .stops button { display: grid; gap: 0; justify-items: center; justify-content: center; align-content: center; min-height: 46px; padding: 4px 2px 5px; text-align: center; line-height: 1.25; } .touch #atlas .stops strong { font-size: 13.5px; } .touch #atlas .stops em { font-size: 11px; }
+  .touch #atlas > .row { flex-wrap: wrap; gap: 6px 8px; } .touch #atlas .why { flex: 1 0 100%; font-size: 12.5px; min-height: 3em; } .touch #atlas .row button { padding: 8px 18px; } .touch #atlas .primary { flex: 1; }
+}
+/* 直式的字數多，三行也要放得下，選地點時版面才不會跳 */
+@media (orientation: portrait) { .touch:lang(en) #atlas .why, :lang(en) .touch #atlas .why { min-height: 4.5em; } }
+/* 很矮的直式手機：地點改成一排四個、不寫距離，把高度留給地圖 */
+@media (orientation: portrait) and (max-height: 640px) { .touch #atlas .stops { grid-template-columns: repeat(4, 1fr); gap: 5px; } .touch #atlas .stops button { min-height: 40px; } .touch #atlas .stops em { display: none; } .touch #atlas .stops strong { font-size: 12.5px; } .touch #atlas header h2 { font-size: 17px; } .touch #atlas .row button { min-height: 42px; } .touch #atlas .pin, .touch #atlas .area { font-size: 11px; } }
+/* 橫式手機：左邊整塊是圖，右邊依序是地點（一排三個）、說明、按鈕 */
+@media (max-height: 460px) and (orientation: landscape) {
+  #atlas { padding: 8px 12px; height: calc(100% - 12px); } #atlas[open] { grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) minmax(0, 1.2fr); gap: 5px 12px; } #atlas header { grid-column: 2; } #atlas header h2 { font-size: 17px; } #atlas .plan { grid-row: 1 / 4; }
+  #atlas .stops { grid-column: 2; grid-template-columns: repeat(3, 1fr); grid-auto-rows: auto; gap: 5px; } #atlas .stops button { display: grid; gap: 0; justify-items: center; justify-content: center; align-content: center; min-height: 40px; padding: 2px 4px 3px; text-align: center; line-height: 1.2; } #atlas .stops strong { font-size: 13px; } #atlas .stops em { font-size: 10.5px; }
+  #atlas > .row { grid-column: 2; flex-wrap: wrap; gap: 4px 8px; } #atlas .why { flex: 1 0 100%; font-size: 12px; line-height: 1.4; min-height: 2.8em; } #atlas .row button { min-height: 38px; padding: 4px 16px; font-size: 13.5px; } #atlas .primary { flex: 1; } #atlas :is(.pin, .area) { font-size: 11px; } #atlas .cityName { display: none; }
+}
+@media (max-height: 335px) and (orientation: landscape) { #atlas .stops em { display: none; } #atlas .stops button { min-height: 34px; } #atlas .stops strong { font-size: 12.5px; } }
+@media (prefers-reduced-motion: reduce) { #atlas .me::after { animation: none; opacity: .7; transform: none; } #atlas .pin i { transition: none; } } .still #atlas .me::after { animation: none; opacity: .7; transform: none; }

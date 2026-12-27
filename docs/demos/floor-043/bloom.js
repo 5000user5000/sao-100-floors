@@ -18,7 +18,17 @@ import {
   recipes,
 } from './field-plan.js';
 import { clock, slots, patches, revision } from './field-events.js';
-import { breeze, flow, currentGLSL, currents } from './petal-drift.js';
+import {
+  breeze,
+  flow,
+  currentGLSL,
+  swellGLSL,
+  bands,
+  gusts,
+  vec,
+  tide,
+  currents,
+} from './petal-drift.js';
 export { fields };
 export const fieldEye = { value: new T.Vector3() };
 const palette = species.map((q) => q[1]);
@@ -31,7 +41,7 @@ export function footing(id, p) {
     ? Math.max(soil(i, x, r), 3.33 - 0.62 * ((x - 85 * sin(1225 * 0.009)) / 6.08) ** 2)
     : soil(i, x, r);
 }
-import { profiles } from './realm-plan.js';
+import { profiles, stand } from './realm-plan.js';
 import { nectar } from './nectar.js';
 import { flower } from './corolla.js';
 export function material(i, shadow = false, realm = -1) {
@@ -52,7 +62,9 @@ export function material(i, shadow = false, realm = -1) {
     });
     s.vertexShader =
       currentGLSL +
+      swellGLSL +
       `
+ float windAt(vec2 p){return current(p)${realm < 0 ? `+1.15*swell(p,${vec(gusts[i])})` : ''};}
  attribute vec4 plot,gene;
  attribute vec3 hurt,organ;
  uniform vec3 hue,fieldEye,baseHue,paleHue,deepHue;
@@ -66,7 +78,8 @@ export function material(i, shadow = false, realm = -1) {
           `
  #include <beginnormal_vertex>
  objectNormal.xz=turn(gene.x*6.283185)*objectNormal.xz;
- vec2 deflection=vec2(.89,-.456)*current(plot.xz)*(.105+.118*gene.z)+vec2((gene.z-.5)*.39,(gene.x-.5)*.33);
+ float blowing=windAt(plot.xz);
+ vec2 deflection=vec2(.89,-.456)*blowing*(.105+.118*gene.z)+vec2((gene.z-.5)*.39,(gene.x-.5)*.33);
  objectNormal.xz+=objectNormal.y*deflection*clamp(position.y*1.5,0.,1.);
  objectNormal.y-=dot(objectNormal.xz,deflection)*.46;
  `,
@@ -82,7 +95,7 @@ export function material(i, shadow = false, realm = -1) {
  float h0=${species[i][5].toFixed(3)};
  float head=step(.9,organ.z);
  float f=clamp(position.y/h0,0.,1.);
- float pressure=current(w);
+ float pressure=${shadow ? 'windAt(w)' : 'blowing'};
  float age=gardenTime-hurt.x;
  float ratio=age/max(.001,abs(hurt.y));
  float crush=0.,loss=0.,spring=0.;
@@ -137,7 +150,7 @@ export function material(i, shadow = false, realm = -1) {
  float tissue=1.-step(.1,abs(organ.z-1.));
  vec3 foliage=vec3(.71+.51*gene.w,.78+.32*gene.z,.7+.34*gene.y);
  vColor.rgb*=mix(mix(foliage,vec3(1.),head),pigment/max(baseHue,vec3(.016)),tissue);
- vColor.rgb*=.91+.107*pressure*head;
+ vColor.rgb*=.91+.107*${realm < 0 ? 'min(pressure,1.5)' : 'pressure'}*head;
  vColor.rgb=mix(vColor.rgb,vec3(.11,.082,.019),crush*.56);
  crown=vec2(f,pressure);
  `
@@ -150,22 +163,46 @@ export function material(i, shadow = false, realm = -1) {
         s.fragmentShader.replace(
           '#include <opaque_fragment>',
           `
- float rim=pow(max(0.,1.-abs(normal.z)),2.);
+ float rim=1.-min(1.,abs(normal.z));
+ rim*=rim;
  float closeUp=1.-smoothstep(1.8,5.,petal.w);
  float u=petal.x,v=petal.y;
  float tissue=1.-step(.1,abs(petal.z-1.));
  float line=(u*(.88+.12*v)+.027*sin(v*7.+u*11.))*${i === 2 ? '14.' : '25.'};
  float resolve=1.-smoothstep(.65,3.15,fwidth(line));
  if(tissue>.5){
-  float stripe=pow(.5+.5*cos(line),6.);
-  float side=pow(.5+.5*cos(line*2.33+v*13.),4.);
-  float edges=smoothstep(.84,1.,v)+smoothstep(.85,1.,abs(u));
-  outgoingLight*=.91+closeUp*resolve*(.047*sin(line)-.19*stripe-.073*side+.11*edges);
+  // 脈紋只在五米內看得到，遠處的花瓣不必算。
+  float vein=0.;
+  if(closeUp*resolve>0.){
+   float stripe=pow(.5+.5*cos(line),6.);
+   float side=pow(.5+.5*cos(line*2.33+v*13.),4.);
+   // 濕潤的薄邊接住天光，花脈向瓣尖分岔。細於一個像素時平滑淡出。
+   float edges=max(smoothstep(.86,1.,v),smoothstep(.88,1.,abs(u)));
+   float forks=.5+.5*cos(2.7*line-16.*v+3.*abs(u));
+   vein=closeUp*resolve*(.053*sin(line)-.23*stripe-.082*side+.21*edges
+     -.09*forks*forks*stripe*smoothstep(.2,.8,v));
+   float throat=(1.-smoothstep(.03,.51,v))*closeUp;
+   outgoingLight*=mix(vec3(1.),vec3(.74,.60,.63),throat);
+   outgoingLight+=vec3(.16,.071,.009)*throat*(1.-stripe)*resolve;
+  }
+  outgoingLight*=.91+vein;
   outgoingLight+=diffuseColor.rgb*(${realm === 3 ? '1.08' : realm === 1 ? '.39' : '.147'}+.31*rim+.067*crown.y);
   outgoingLight+=vec3(.117,.081,.043)*closeUp*rim*rim;
   outgoingLight*=mix(vec3(${i === 3 ? '.54,.22,.09' : '.96,.81,.65'}),vec3(1.),smoothstep(.0,.55,v));
+  #if NUM_DIR_LIGHTS > 0
+  // 朝太陽看時，光從花瓣背面透過來，瓣尖比花心薄，透得更亮。
+  vec3 sunward=directionalLights[0].direction;
+  float behind=.35-dot(normal,sunward);
+  if(behind>0.){
+   float against=.5-.5*dot(normalize(vViewPosition),sunward);
+   float silk=smoothstep(.54,1.,v)*closeUp*min(behind,1.);
+   outgoingLight+=directionalLights[0].color*silk*(.035+.085*against)*sqrt(max(diffuseColor.rgb,vec3(0.)));
+   outgoingLight+=diffuseColor.rgb*sqrt(max(diffuseColor.rgb,vec3(0.)))*directionalLights[0].color*((.05+.19*against*against*against)*min(behind,1.)*(.35+.65*v));
+  }
+  #endif
  }else if(petal.z<.2){
   float midrib=1.-smoothstep(.015,.102,abs(u));
+  outgoingLight*=mix(vec3(1.),vec3(.68,.83,.77),closeUp*(1.-v)*.69);
   outgoingLight+=diffuseColor.rgb*(.15+.19*rim+.17*midrib*closeUp);
  }
  outgoingLight*=mix(.56,1.,smoothstep(.03,.71,crown.x));
@@ -178,10 +215,12 @@ export function material(i, shadow = false, realm = -1) {
 function tuft(i) {
   const pos = [],
     colors = [],
+    petals = [],
     idx = [],
     rng = random(239 + i);
   function pt(x, y, z, c, gain) {
     pos.push(x, y, z);
+    petals.push(c === palette[i] ? 1 : 0);
     colors.push(...new T.Color(c).multiplyScalar(gain).toArray());
     return pos.length / 3 - 1;
   }
@@ -212,15 +251,28 @@ function tuft(i) {
   const geo = new T.BufferGeometry();
   geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
   geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
+  geo.setAttribute('petal', new T.Float32BufferAttribute(petals, 1));
   geo.setIndex(idx);
   geo.computeVertexNormals();
   return geo;
 }
 
 const masses = fields.map((_, i) => tuft(i));
+const look = {
+  gustShape: { value: new T.Vector4() },
+  toPale: { value: new T.Color() },
+  toDeep: { value: new T.Color() },
+};
+function dress(i) {
+  const [hue, pale, deep] = species[i].slice(1, 4).map((c) => new T.Color(c));
+  const ratio = (c) => [c.r / hue.r, c.g / hue.g, c.b / hue.b];
+  look.gustShape.value.fromArray(gusts[i]);
+  look.toPale.value.fromArray(ratio(pale));
+  look.toDeep.value.fromArray(ratio(deep));
+}
 const stems = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
 stems.onBeforeCompile = (s) => {
-  Object.assign(s.uniforms, {
+  Object.assign(s.uniforms, look, {
     gardenTime: clock,
     breeze,
     flow,
@@ -229,21 +281,47 @@ stems.onBeforeCompile = (s) => {
   });
   s.vertexShader =
     currentGLSL +
+    swellGLSL +
     `uniform sampler2D soilMark;uniform vec2 scuffOrigin;
+ uniform vec4 gustShape;uniform vec3 toPale,toDeep;attribute float zone;
+ attribute float petal;varying float vPetal;
  ` +
-    s.vertexShader.replace(
+    // 中景花叢是細小的面片，按各自朝向受光會有一半發黑。改以地面朝上的方向受光。
+    s.vertexShader
+      .replace(
+        '#include <beginnormal_vertex>',
+        'vec3 objectNormal=normalize(vec3(normal.x*.3,1.,normal.z*.3));',
+      )
+      .replace(
       '#include <begin_vertex>',
       `
  #include <begin_vertex>
+ vPetal=petal;
  vec2 w=instanceMatrix[3].xz;
  float d=length((modelMatrix*instanceMatrix[3]).xyz-cameraPosition);
  float cover=smoothstep(10.,21.,d)*(1.-smoothstep(41.,80.,d));
  vec2 uv=(vec2(w.x,-w.y)-scuffOrigin)/64.+.5;
  if(d<35.&&max(abs(uv.x-.5),abs(uv.y-.5))<.5)cover*=1.-texture2D(soilMark,uv).r;
  transformed.y=position.y*cover-.19*(1.-cover);
- transformed.xz+=cover*position.y*vec2(.21,-.107)*current(w+position.xz);
+ float gust=swell(w,gustShape);
+ transformed.xz+=cover*position.y*vec2(.21,-.107)*(current(w+position.xz)+1.15*gust);
+ vColor.rgb*=mix(vec3(1.),mix(vec3(1.),zone>0.?toPale:toDeep,.62*abs(zone)),petal)*(1.+.2*(gust-.31*gustShape.z*min(1.5,breeze)));
  `,
     );
+  s.fragmentShader =
+    'varying float vPetal;\n' +
+    s.fragmentShader
+      .replace(
+        '#include <normal_fragment_begin>',
+        'vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;',
+      )
+      .replace(
+        '#include <opaque_fragment>',
+        `
+ // 與近景花瓣相同的透光量，兩段交接處顏色才接得上。
+ outgoingLight+=diffuseColor.rgb*vPetal*.147;
+ #include <opaque_fragment>`,
+      );
 };
 const farLeaves = new T.PlaneGeometry(1, 1, 2, 2);
 function landmark(i, parent) {
@@ -308,6 +386,7 @@ function landmark(i, parent) {
       const s = new Batch();
       const h = (i === 1 ? 14 : 8.5) + forest() * 10;
       crown(s, 0, 0, h);
+      stand(i + 0.5, x, r, h * 0.045, y + h);
       spreadRoots(s, root, 0, 0, 0, h * 0.021, j);
       for (let m = 0; m < 12; m++) {
         const a = m * 2.4,
@@ -338,9 +417,7 @@ function landmark(i, parent) {
       const batch = groves[Math.floor(j / 3)];
       for (const { geo, mat, items } of s.data.values()) {
         const geometry = geo === spray && j >= 3 ? farLeaves : geo;
-        const key = geometry.id + '-' + mat.id;
-        if (!batch.data.has(key)) batch.data.set(key, { geo: geometry, mat, items: [] });
-        const target = batch.data.get(key).items;
+        const target = batch.rows(geometry, mat);
         for (const item of items) {
           const e = item[0].elements;
           e[12] += x;
@@ -519,7 +596,8 @@ export function culled(view, x, r, dist, guard) {
   return view.angle > -1 && x * view.dx + r * view.dr + guard < view.angle * Math.sqrt(dist);
 }
 function fringe(parent) {
-  let mesh;
+  // 103×103 可見格放進 128² 環形快取。轉身時重用土高、色帶與矩陣。
+  let mesh, cells, keys, ready, recipe;
   const tmp = new T.Object3D(),
     color = new T.Color();
   return (i, x, r, budget, view) => {
@@ -528,17 +606,31 @@ function fringe(parent) {
         mesh.dispose();
         parent.remove(mesh);
       }
+      dress(i);
+      if (!masses[i].attributes.zone)
+        masses[i].setAttribute(
+          'zone',
+          new T.InstancedBufferAttribute(new Float32Array(8500), 1).setUsage(T.DynamicDrawUsage),
+        );
       mesh = new T.InstancedMesh(masses[i], stems, 8500);
       mesh.frustumCulled = false;
       mesh.receiveShadow = true;
       parent.add(mesh);
     }
+    const { density, height, seed } = recipes[i];
+    if (!recipe || recipe.i !== i || recipe.seed !== seed || recipe.height !== height || recipe.density !== density) {
+      cells ??= new Float32Array(128 * 128 * 20);
+      keys ??= new Int32Array(128 * 128);
+      ready ??= new Uint8Array(128 * 128);
+      ready.fill(0);
+      recipe = { i, seed, density, height };
+    }
     let n = 0;
     const a = Math.floor(x / spacing),
       d = Math.floor(r / spacing);
-    const range = budget < 0.75 ? 66 : 84;
-    for (let u = a - 52; u <= a + 52; u++)
-      for (let v = d - 52; v <= d + 52; v++) {
+    const range = budget < 0.75 ? 66 : 84, radius = Math.ceil(range / spacing);
+    for (let u = a - radius; u <= a + radius; u++)
+      for (let v = d - radius; v <= d + radius; v++) {
         const bits = hash(u, v, i + 64),
           px = (u + (bits & 255) / 256) * spacing,
           pr = (v + ((bits >> 8) & 255) / 256) * spacing;
@@ -546,25 +638,38 @@ function fringe(parent) {
         if (
           dist < 100 ||
           dist > range * range ||
-          culled(view, px - x, pr - r, dist, 8.2) ||
-          margin(i, px, pr) < 0.64
-        )
-          continue;
-        const mass = band(i, px, pr),
-          chance = (bits >>> 24) / 256;
-        if (chance > recipes[i].density * (0.79 + mass * 0.17) || n >= mesh.instanceMatrix.count)
-          continue;
-        const size = 1.04 + ((bits >>> 16) & 255) * 0.0015;
-        tmp.position.set(px, soil(i, px, pr), -pr);
-        tmp.rotation.set(0, bits * 0.002, 0);
-        tmp.scale.set(size, (0.91 + 0.18 * mass + 0.16 * chance) * recipes[i].height, size);
-        tmp.updateMatrix();
-        mesh.setMatrixAt(n, tmp.matrix);
-        mesh.setColorAt(n++, color.setRGB(0.94 + 0.21 * mass, 0.92 + 0.12 * mass, 0.92 - 0.16 * mass));
+          culled(view, px - x, pr - r, dist, 8.2)
+        ) continue;
+        const key = (u & 127) * 128 + (v & 127);
+        const tag = u * 8192 + v, offset = key * 20;
+        if (!ready[key] || keys[key] !== tag) {
+          keys[key] = tag;
+          ready[key] = 1;
+          if (margin(i, px, pr) < 0.64) continue;
+          const mass = band(i, px, pr), chance = (bits >>> 24) / 256;
+          if (chance > density * (0.79 + mass * 0.17)) continue;
+          const size = 1.04 + ((bits >>> 16) & 255) * 0.0015;
+          tmp.position.set(px, soil(i, px, pr), -pr);
+          tmp.rotation.set(0, bits * 0.002, 0);
+          tmp.scale.set(size, (0.91 + 0.18 * mass + 0.16 * chance) * height, size);
+          tmp.updateMatrix();
+          if (i === 1) color.setRGB(0.84 + 0.14 * mass, 0.94 + 0.1 * mass, 1.04);
+          else color.setRGB(0.94 + 0.21 * mass, 0.92 + 0.12 * mass, 0.92 - 0.16 * mass);
+          tmp.matrix.toArray(cells, offset);
+          color.toArray(cells, offset + 16);
+          cells[offset + 19] = tide(i, px, -pr);
+          ready[key] = 2;
+        }
+        if (ready[key] !== 2 || n >= mesh.instanceMatrix.count) continue;
+        if (!mesh.instanceColor) mesh.setColorAt(0, color);
+        const matrix = mesh.instanceMatrix.array, rgb = mesh.instanceColor.array;
+        for (let j = 0; j < 16; j++) matrix[16 * n + j] = cells[offset + j];
+        for (let j = 0; j < 3; j++) rgb[3 * n + j] = cells[offset + 16 + j];
+        mesh.geometry.attributes.zone.array[n++] = cells[offset + 19];
       }
     mesh.count = n;
     if (n)
-      for (const a of [mesh.instanceMatrix, mesh.instanceColor]) {
+      for (const a of [mesh.instanceMatrix, mesh.instanceColor, mesh.geometry.attributes.zone]) {
         a.clearUpdateRanges();
         a.addUpdateRange(0, n * a.itemSize);
         a.needsUpdate = true;
@@ -603,6 +708,7 @@ export function meadows(scene) {
         const p = {};
         if (!sample(i, a, d, p)) continue;
         p.h = soil(i, p.x, p.r);
+        p.tone = Math.max(0, Math.min(255, p.tone + 69 * tide(i, p.x, -p.r)));
         cells.push(p);
       }
     if (tiles.size >= 240) tiles.delete(tiles.keys().next().value);
@@ -689,6 +795,7 @@ export function meadows(scene) {
         current = i;
         quality = -1;
       }
+      if (stamp !== revision) tiles.clear();
       const view = windowOf(camera, i);
       const turned =
         quality < 0 || !cone || Math.abs(cone.a - view.a) > 0.31 || view.angle < cone.angle - 0.06;
@@ -699,7 +806,7 @@ export function meadows(scene) {
         stamp !== revision ||
         Math.hypot(x - anchorX, r - anchorR) > 1.12;
       const dirty = slots[i];
-      if (turned || quality !== budget || Math.hypot(x - oldX, r - oldR) > 6) {
+      if (turned || stamp !== revision || quality !== budget || Math.hypot(x - oldX, r - oldR) > 6) {
         swaths = middle(i, x, r, budget, cone);
         oldX = x;
         oldR = r;

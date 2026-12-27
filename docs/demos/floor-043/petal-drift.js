@@ -1,10 +1,13 @@
+import { writeRing } from './interaction.js';
 import { T, random } from './kit.js';
 import { species } from './field-plan.js';
 import { clock, weather, showers, revision } from './field-events.js';
 import { soil } from './wild.js';
+import { underMoon } from './sky.js';
 
 import { breeze, flow, currentGLSL } from './field-wind.js';
 export { breeze, flow, currentGLSL };
+export { swellGLSL, bands, gusts, vec, tide } from './field-wind.js';
 // 64 米見方的高度圖用 RG 存高低位，在紋理硬體做雙線性內插。
 const data = new Uint8Array(64 * 64 * 2),
   elevation = new T.DataTexture(data, 64, 64, T.RGFormat);
@@ -51,7 +54,7 @@ function drifting(impact, capacity) {
     g.setAttribute('launch', launch);
   }
   g.instanceCount = 0;
-  const mat = new T.ShaderMaterial({
+  const mat = underMoon({
     side: T.DoubleSide,
     uniforms: {
       origin: { value: origin },
@@ -166,23 +169,24 @@ export function currents(parent) {
     for (const m of [air, bits]) m.uniforms.night.value = +night;
     air.uniforms.eye.value.set(x, y, -r);
     air.g.instanceCount = breeze.value === 0 ? 0 : Math.round(budget * 2350);
-    let dirty = false;
+    const from = cursor;
     for (const h of showers) {
       if (h.i !== i || Math.abs(x - h.x) > 24 || Math.abs(r - h.r) > 24 || clock.value > h.start + 3)
         continue;
       const count = h.kind === 'step' ? 1 : h.kind === 'blast' ? 3 : 2;
+      const height = soil(i, h.x, h.r);
       for (let k = 0; k < count; k++) {
         const j = cursor++ % bits.capacity;
         bits.launch.setXY(j, h.angle, h.kind === 'step' ? 0.32 : h.kind === 'blast' ? 1.18 : 0.82);
-        bits.hit.setXYZW(j, h.x, soil(i, h.x, h.r), -h.r, h.start + 0.031 * k);
+        bits.hit.setXYZW(j, h.x, height, -h.r, h.start + 0.031 * k);
         bits.g.instanceCount = Math.min(cursor, bits.capacity);
-        dirty = true;
         until = Math.max(until, h.start + 4.8);
       }
     }
     showers.length = 0;
     if (clock.value > until) bits.g.instanceCount = cursor = 0;
-    if (dirty) bits.hit.needsUpdate = bits.launch.needsUpdate = true;
+    writeRing(bits.hit, from, cursor);
+    writeRing(bits.launch, from, cursor);
     return { petals: air.g.instanceCount, burstSlots: bits.g.instanceCount };
   };
 }

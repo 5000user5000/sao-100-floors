@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>第 59 層迷宮區：風脊迷宮塔 | SAO 100 Floors</title>
+  <meta name="description" content="第 59 層風脊迷宮塔的解謎探索：先避開巡邏道的鐵骨狼，L1 讀風過石拱大廳，L2 轉動百葉導風，L3 等陣風過去再跑過高空窄橋，L4 用配重和風力把升降台停在正確高度。" />
+  <script type="importmap">
+  { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
+  </script>
+  <link rel="stylesheet" href="../../shared/status-hud/status-hud.css" />
+  <style>
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; overflow: hidden; background: #0a1019; color: #f5f1e8; font-family: 'Noto Serif TC', 'Microsoft JhengHei', Georgia, serif; user-select: none; -webkit-user-select: none; touch-action: none; }
+    canvas { position: fixed; inset: 0; width: 100%; height: 100%; outline: none; touch-action: none; }
+    button, a.key { min-height: 40px; padding: 8px 14px; color: #f5f1e8; background: rgba(11,18,28,.78); border: 1px solid rgba(148,163,184,.45); border-radius: 5px; font: 600 14px/1.4 inherit; font-family: inherit; text-decoration: none; cursor: pointer; }
+    button:hover, a.key:hover { border-color: #7deaff; } button[aria-pressed=true].pose { border-color: #d8b87e; color: #fde68a; } :focus-visible { outline: 2px solid #7deaff; outline-offset: 2px; }
+    #top { position: fixed; z-index: 32; top: calc(14px + env(safe-area-inset-top)); right: calc(16px + env(safe-area-inset-right)); display: flex; gap: 7px; }
+    #fade { position: fixed; inset: 0; z-index: 30; background: #05080c; opacity: 0; pointer-events: none; }
+    #prompt { position: fixed; z-index: 31; left: 50%; bottom: 24%; transform: translateX(-50%); padding: 8px 18px; background: rgba(11,18,28,.85); border: 1px solid #7deaff; border-radius: 5px; pointer-events: none; } #prompt[hidden] { display: none; }
+    #touch { display: none; } #menu { width: min(440px, calc(100vw - 32px)); padding: 24px; color: inherit; background: rgba(11,18,28,.94); border: 1px solid rgba(216,184,126,.5); border-radius: 8px; } #menu::backdrop { background: rgba(5,9,15,.35); }
+    #menu small { color: #d8b87e; letter-spacing: .12em; } #menu h1 { margin: 6px 0 8px; font-size: 22px; } #menu p { margin: 0 0 16px; font-size: 15px; line-height: 1.7; color: #c9d3de; } #menu div { display: flex; flex-wrap: wrap; gap: 8px; } #go { background: #8a5a24; border-color: #d8b87e; }
+    body:not([data-mode=play]) :is(#pause, #prompt) { display: none !important; } #facing { padding: 8px 12px; font-size: 14px; background: rgba(11,18,28,.72); border-radius: 5px; }
+    @media (pointer: coarse) {
+      body[data-mode=play] #touch { display: block; } #prompt { display: none; }
+      #stick { position: fixed; z-index: 33; left: calc(22px + env(safe-area-inset-left)); bottom: calc(26px + env(safe-area-inset-bottom)); width: 116px; height: 116px; border-radius: 50%; background: rgba(11,18,28,.4); border: 1px solid #8babae; } #stick i { position: absolute; left: 34px; top: 34px; width: 46px; height: 46px; border-radius: 50%; background: rgba(223,243,238,.65); }
+      #use { position: fixed; z-index: 33; right: calc(20px + env(safe-area-inset-right)); bottom: calc(40px + env(safe-area-inset-bottom)); min-width: 110px; height: 66px; border-radius: 33px; border-color: #7deaff; } #use[hidden] { display: none; }
+      .sh-objective { bottom: auto !important; top: calc(100px + env(safe-area-inset-top)); } .sh-message { bottom: calc(190px + env(safe-area-inset-bottom)) !important; }
+    }
+    @media (max-width: 640px) { .sh-place { top: calc(66px + env(safe-area-inset-top)) !important; } }
+    @media (max-height: 480px) { .sh-objective { top: 52px !important; } .sh-message { left: 50% !important; transform: translateX(-50%); bottom: 10px !important; max-width: 46vw !important; } }
+  </style>
+</head>
+<body data-mode="menu">
+  <canvas id="ring" tabindex="-1" aria-label="風脊迷宮塔"></canvas>
+  <div id="top"><span id="facing"></span><button id="sound" aria-pressed="true">聲音：開</button><button id="pause">暫停</button><a class="key" href="./index.html">回丹納克</a></div>
+  <div id="fade"></div>
+  <div id="prompt" hidden></div>
+  <div id="touch"><div id="stick"><i></i></div><button id="use" hidden></button></div>
+  <dialog id="menu" aria-labelledby="menu-title"><small>FLOOR 059 · WINDSPINE SPIRE</small><h1 id="menu-title">載入中</h1><p id="menu-text"></p><div><button id="go">進入迷宮</button><a class="key" href="./index.html">回丹納克</a></div></dialog>
+  <script type="module">
+    import { startSpire } from './spire-room.js';
+    startSpire(document.getElementById('ring'));
+  </script>
+</body>
+</html>

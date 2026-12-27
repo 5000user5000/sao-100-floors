@@ -38,9 +38,17 @@ export function createArtisanParkBench(options = {}) {
     return rngState / 4294967296;
   };
 
+  // 相鄰像素反覆查詢同一格點，記住最近的結果，不必每次重算三角函數。
+  const memoX = new Float64Array(4096).fill(NaN),
+    memoY = new Float64Array(4096),
+    memo = new Float64Array(4096);
   const hash2D = (ix, iy) => {
+    const slot = (Math.imul(ix, 73) + Math.imul(iy, 1619)) & 4095;
+    if (memoX[slot] === ix && memoY[slot] === iy) return memo[slot];
     const n = Math.sin(ix * 127.1 + iy * 311.7 + seed * 17.3) * 43758.5453123;
-    return n - Math.floor(n);
+    memoX[slot] = ix;
+    memoY[slot] = iy;
+    return (memo[slot] = n - Math.floor(n));
   };
 
   const valueNoise2D = (x, y) => {

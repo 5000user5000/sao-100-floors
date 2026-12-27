@@ -9,6 +9,7 @@ import { Soup, tube, V, neckW } from './armour-kit.mjs';
 import { neck } from './head.mjs';
 import { buildCaptainFace, DROP } from './captain-face.mjs';
 import { buildCaptainHair } from './captain-hair.mjs';
+import { tile } from '../core/tile.mjs';
 
 const { sin, cos, PI, max, min, abs, pow, sign } = Math,
   SIDES = [
@@ -17,7 +18,8 @@ const { sin, cos, PI, max, min, abs, pow, sign } = Math,
   ],
   SUIT = lin('#1b1b21'), // 關節底下的內襯
   LEATHER = lin('#3a2d27'),
-  VIOLET = lin('#2e2836'),
+  INDIGO = lin('#181c3a'), // 披裙：午夜靛
+  ASH = lin('#767189'), // 正面那條：霜灰。再亮就會搶走臉
   // 肩關節離中線多遠。骨架原本是 0.178，肩膀比三面圖寬一截；手要到的位置不變，只有肩膀往內收（core/joints.mjs 讀 cap.shoulder）
   SHOULDER = 0.15,
   AZ = -0.005; // 手臂在前後方向的位置
@@ -84,6 +86,20 @@ const W1 = [
     ];
   };
 
+// 一顆鉚釘：半顆圓頭
+function stud(F, p, bone, r = 0.0032) {
+  F.sheet(
+    6,
+    3,
+    (u, v) => {
+      const b = u * PI * 2,
+        h = v * PI;
+      return [p[0] + sin(b) * sin(h) * r, p[1] + cos(h) * r, p[2] + cos(b) * sin(h) * r];
+    },
+    bone,
+    { wrap: true, on: '', thick: 0, tint: [1.5, 1.5, 1.5], out: p },
+  );
+}
 function torso(F) {
   // 內襯：只在肩窩與腰的縫裡看得到
   F.sheet(
@@ -108,18 +124,29 @@ function torso(F) {
       return TRUNK(a, mix(1.431 - arm(a), low(PI)(a), v), -0.0014);
     },
     'Chest',
-    { on: 'lrb', keel: 0.5, ao: (u, v) => tucked(1.43 - v * 0.28) },
+    { on: 'lrb', keel: 0.5, trim: 0.7, ao: (u, v) => tucked(1.43 - v * 0.28) },
   );
   F.sheet(
     44,
-    18,
+    F.detail < 1 ? 10 : 18,
     (u, v) => {
       const a = (u - 0.5) * 3.16;
       return chest(a, mix(1.4205 - arm(a), low(0)(a), v));
     },
     'Chest',
-    { on: 'lrb', keel: 0.5, ao: (u, v) => tucked(1.43 - v * 0.28) },
+    // 胸口不放紋飾（層主 2026-12-24）：規格寫原本刻著徽記的地方只剩磨平的痕跡。6 就是那塊磨痕。
+    // 兩側各一道縱稜，從腰往肩散開；格數照給，稜線才會正好落在頂點上
+    {
+      on: 'lrb', keel: [0.5, 0.25, 0.75], trim: 0.9, exact: true,
+      ao: (u, v) => tucked(1.43 - v * 0.28),
+      art: (u, v, [x, y, z]) => (z > 0 ? [x / 0.05, (y - 1.312) / 0.056, 6] : [9, 9, 6]),
+    },
   );
+  // 鉚釘：把胸甲釘在背甲上的那一排，還有下緣三顆
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < 5; i++) stud(F, chest(s * 1.47, 1.29 - i * 0.03, 0.0008), 'Chest', 0.0034);
+    stud(F, chest(s * 0.52, 1.168, 0.0008), 'Chest', 0.003);
+  }
   // 護喉：兩片 V 字，壓在胸甲上面
   for (const [y0, side, tip, off] of [
     [1.418, 1.395, 0.044, 0.0034],
@@ -133,7 +160,7 @@ function torso(F) {
         return chest(a, mix(y0, side - tip * cusp(a, 0, 1.02, 1.12), v), off);
       },
       'Chest',
-      { on: 'b', keel: 0.5, ao: (u, v) => mix(0.3, 1, step(0.1, 0.5, v)) },
+      { on: 'b', keel: 0.5, trim: 0.9, ao: (u, v) => mix(0.3, 1, step(0.1, 0.5, v)) },
     );
 }
 
@@ -159,7 +186,7 @@ function collar(F) {
         return COLLAR(c + q * w, mix(1.416, y1, t), off + (0.0025 + 0.0075 * tip) * t * t);
       },
       'Chest',
-      { on: 'lrt', keel: 0.5, ao: (u, v) => mix(0.45, 1, step(1, 0.7, v)), thick: 0.0028 },
+      { on: 'lrt', keel: 0.5, trim: 0.45, ao: (u, v) => mix(0.45, 1, step(1, 0.7, v)), thick: 0.0028 },
     );
   const point = (tip, valley) => q => {
     const k = 1 - pow(abs(q), 1.5);
@@ -189,7 +216,7 @@ function waist(F) {
         return BELL(a, mix(y0, y1 - dip(a, f, b), v), off + slide(v));
       },
       w,
-      { wrap: true, on: 'b', keel: [0.5, 0, 1], ao: under },
+      { wrap: true, on: 'b', keel: [0.5, 0, 1], trim: 0.95, ao: under },
     );
   ring(1.17, 1.1145, 0.0185, 0.019, 0, () => W1);
   // 第二道：正面中央一小片在下，兩側的一整圈從後面繞過來壓住它
@@ -201,7 +228,7 @@ function waist(F) {
       return BELL(a, mix(1.125, 1.069 - 0.027 * cusp(a, 0, 1.2, 1.12), v), slide(v));
     },
     () => W2,
-    { on: 'b', keel: 0.5, ao: under },
+    { on: 'b', keel: 0.5, trim: 0.95, ao: under },
   );
   const round = (y0, y1, x0, x1, off, w, back) =>
     F.sheet(
@@ -214,7 +241,7 @@ function waist(F) {
         return BELL(a, mix(y0, y1 + 0.017 * step(1, 0.4, side) - back * cusp(a, PI, 1.25, 1.12), v), off + slide(v));
       },
       w,
-      { on: 'lrb', keel: 0.5, ao: under },
+      { on: 'lrb', keel: 0.5, trim: 0.95, ao: under },
     );
   round(1.123, 1.0655, 0.046, 0.067, 0.0042, () => W2, 0.024);
   round(1.078, 0.997, 0.046, 0.072, 0.0025, () => W3, 0.024);
@@ -229,13 +256,25 @@ function waist(F) {
         return BELL(s * a, mix(1.046, 0.876 + 0.038 * pow(abs(a - 1.6) / 1.2, 1.25), v), 0.001 + slide(v));
       },
       hipW,
-      { on: 'lrb', ao: under, thick: 0.003 },
+      // 每片裙甲前後各一枚胸紋的小號
+      {
+        on: 'lrb', ao: under, thick: 0.003, trim: 1,
+        art: (u, v) => [u < 0.5 ? (u - 0.09) / 0.37 : (u - 0.55) / 0.36, 1 - (v - 0.17) / 0.7, 1],
+      },
     );
 }
 
 /* ---------- 肩甲：三層、寬而尖的花瓣，中央一道葉脈，邊緣有細小缺口 ---------- */
 // 一片花瓣：從 root 到 tip，往 from 的反方向拱起來。W 是半寬
-function petal(F, root, tip, W, from, bone, { rise = 0.24, sag = 0.42, nick = 0.0034, on = 'lr', ao = null, stem = 0.6 } = {}) {
+function petal(
+  F,
+  root,
+  tip,
+  W,
+  from,
+  bone,
+  { rise = 0.24, sag = 0.42, nick = 0.0034, on = 'lr', ao = null, stem = 0.6, trim = 0.3, leaf = false } = {},
+) {
   const A = V(...root),
     B = V(...tip),
     chord = B.clone().sub(A),
@@ -273,8 +312,94 @@ function petal(F, root, tip, W, from, bone, { rise = 0.24, sag = 0.42, nick = 0.
         .toArray();
     },
     bone,
-    { on, keel: 0.5, out: from, nick, thick: 0.0022, ao: ao || ((u, v) => mix(0.25, 1, step(0.08, 0.5, v))) },
+    {
+      on,
+      keel: 0.5, out: from,
+      nick,
+      thick: 0.0022,
+      trim,
+      art: leaf ? (u, v) => [0.5 + ((u * 2 - 1) * W * wide(v)) / (L * 0.86 * 0.62), (v - 0.1) / 0.86, 2] : null,
+      ao: ao || ((u, v) => mix(0.25, 1, step(0.08, 0.5, v))),
+    },
   );
+}
+// 有稜角的一片甲（層主 2026-12-24：肩甲太平滑）：中央一道真的折線，兩側各一道斜邊，輪廓是直邊與尖角，尖端往外翹。
+// 切成四個平面各自算法線，折線才是銳利的；共用同一個 seed，鋼面的紋路接得起來
+function blade(
+  F,
+  root,
+  tip,
+  W,
+  from,
+  bone,
+  {
+    rise = 0.2,
+    fold = 0.26,
+    bow = 0.2,
+    bevel = 0.2,
+    lip = 1.3,
+    flick = 0.085,
+    neck = 0.72,
+    belly = 0.5,
+    trim = 0.3,
+    leaf = false,
+    nick = 0,
+    ao = null,
+  } = {},
+) {
+  const A = V(...root),
+    B = V(...tip),
+    chord = B.clone().sub(A),
+    L = chord.length(),
+    d = chord.clone().normalize(),
+    up = A.clone()
+      .add(B)
+      .multiplyScalar(0.5)
+      .sub(V(...from));
+  up.addScaledVector(d, -up.dot(d)).normalize();
+  const c = new THREE.CubicBezierCurve3(
+      A,
+      A.clone()
+        .addScaledVector(chord, 0.3)
+        .addScaledVector(up, L * rise * 1.2),
+      A.clone()
+        .addScaledVector(chord, 0.72)
+        .addScaledVector(up, L * rise * 0.9),
+      B,
+    ),
+    side = up.clone().cross(d).normalize(),
+    wide = t => (t < belly ? mix(neck, 1, t / belly) : pow(max(0, (1 - t) / (1 - belly)), 0.8)),
+    flat = 1 - bevel,
+    // 橫切面離中央折線多低：先斜下去（帶一點弧，反光才有漸層，不會像摺紙），到斜邊再折一次
+    slope = a => fold * a + bow * a * a,
+    drop = a => (a <= flat ? slope(a) : slope(flat) + lip * (a - flat)),
+    id = (++F.count * 0.618034) % 1,
+    point = (q, v) => {
+      const p = c.getPoint(v),
+        n = side.clone().cross(c.getTangent(v)).normalize(),
+        w = W * wide(v);
+      if (n.dot(up) < 0) n.negate();
+      return p
+        .addScaledVector(side, q * w)
+        .addScaledVector(n, -drop(abs(q)) * w)
+        .addScaledVector(up, L * flick * pow(max(0, (v - 0.6) / 0.4), 1.8))
+        .toArray();
+    };
+  for (const [q0, q1, on, keel] of [
+    [-1, -flat, 'l', null],
+    [-flat, 0, '', 1],
+    [0, flat, '', 0],
+    [flat, 1, 'r', null],
+  ])
+    F.sheet(on ? 1 : 3, 10, (u, v) => point(mix(q0, q1, u), v), bone, {
+      on,
+      keel,
+      trim,
+      nick: on ? nick : 0,
+      out: from, thick: 0.0032, seed: id, exact: true,
+      art: leaf ? (u, v) => [0.5 + (mix(q0, q1, u) * W * wide(v)) / (L * 0.8 * 0.62), (v - 0.12) / 0.8, 2] : null,
+      ao: ao || ((u, v) => mix(0.22, 1, step(0.06, 0.4, v))),
+    });
 }
 function pauldrons(F) {
   for (const [side, s] of SIDES) {
@@ -294,48 +419,50 @@ function pauldrons(F) {
         return [s * SHOULDER + sin(a) * sin(h) * 0.045, 1.362 + cos(h) * 0.045, AZ + cos(a) * sin(h) * 0.045];
       },
       by(0.6),
-      { wrap: true, on: '', kind: UNDER, tint: SUIT, thick: 0, out: [s * SHOULDER, 1.375, AZ] },
+      {
+        wrap: true, on: '', kind: UNDER, tint: SUIT, thick: 0,
+        art: (u, v, p) => [u * 0.273, p[1], 3],
+        out: [s * SHOULDER, 1.375, AZ],
+      },
     );
-    // [髮根般的起點, 尖端, 半寬]。由下層到上層；前後各兩片，正中一片朝外
-    for (const [k, y0, list] of [
+    // [起點, 尖端, 半寬]。由下層到上層：正中一片最寬、朝外，前後各兩片（上層各一片）像刀刃一樣收在旁邊
+    for (const [k, y0, list, o] of [
       [
         0.95,
         1.25,
         [
-          [[0.128, 1.35, 0.038], [0.143, 1.18, 0.076], 0.035],
-          [[0.158, 1.352, 0.03], [0.186, 1.176, 0.062], 0.043],
-          [[0.168, 1.354, 0], [0.214, 1.156, 0], 0.052],
+          [[0.126, 1.342, 0.04], [0.138, 1.176, 0.084], 0.032],
+          [[0.154, 1.344, 0.033], [0.183, 1.166, 0.069], 0.039],
+          [[0.164, 1.35, 0], [0.208, 1.148, 0], 0.056],
         ],
+        { rise: 0.13, trim: 0.3 },
       ],
       [
         0.72,
         1.3,
         [
-          [[0.112, 1.39, 0.036], [0.146, 1.246, 0.092], 0.04],
-          [[0.142, 1.394, 0.028], [0.212, 1.238, 0.072], 0.049],
-          [[0.15, 1.398, 0], [0.252, 1.22, 0], 0.06],
+          [[0.112, 1.388, 0.037], [0.143, 1.244, 0.098], 0.036],
+          [[0.141, 1.392, 0.029], [0.206, 1.231, 0.078], 0.045],
+          [[0.149, 1.398, 0], [0.243, 1.212, 0], 0.065],
         ],
+        { rise: 0.14, trim: 0.5 },
       ],
       [
         0.3,
         1.32,
         [
-          [[0.09, 1.421, 0.018], [0.196, 1.32, 0.078], 0.052],
-          [[0.078, 1.431, 0], [0.274, 1.314, 0], 0.066],
+          [[0.088, 1.421, 0.016], [0.193, 1.314, 0.086], 0.051],
+          [[0.076, 1.433, 0], [0.262, 1.305, 0], 0.069],
         ],
+        {
+          rise: 0.19, fold: 0.22, bow: 0.18, flick: 0.1, neck: 0.8, belly: 0.42, trim: 1, leaf: true,
+          ao: (u, v) => mix(0.6, 1, step(0, 0.2, v)),
+        },
       ],
     ])
       for (const [a, b, w] of list)
         for (const f of a[2] ? [1, -1] : [1])
-          petal(
-            F,
-            X([a[0], a[1], a[2] * f]),
-            X([b[0], b[1], b[2] * f]),
-            w,
-            X([k < 0.5 ? 0.12 : 0.14, y0, 0]),
-            by(k),
-            k < 0.5 ? { rise: 0.2, stem: 0.86, ao: (u, v) => mix(0.55, 1, step(0, 0.25, v)) } : { rise: 0.17 },
-          );
+          blade(F, X([a[0], a[1], a[2] * f]), X([b[0], b[1], b[2] * f]), w, X([k < 0.5 ? 0.12 : 0.14, y0, 0]), by(k), o);
   }
 }
 
@@ -407,7 +534,7 @@ function arms(F) {
         return sleeve((u - 0.5) * PI * 2, y, 0.0022 * sin(y * 330 + sin(u * 12) * 1.6) * step(0.06, 0, abs(y - 1.125)));
       },
       both,
-      { wrap: true, on: '', kind: UNDER, tint: SUIT, thick: 0, ...O },
+      { wrap: true, on: '', kind: UNDER, tint: SUIT, thick: 0, art: (u, v, p) => [u * 0.252, p[1], 3], ...O },
     );
     // 上臂兩道
     const upper = limb(
@@ -451,7 +578,10 @@ function arms(F) {
       a => 1.139 + 0.036 * cusp(a, out, 1.05, 1.15) - 0.018 * near(a),
       a => 1.098 - 0.014 * cusp(a, out, 1.05) + 0.01 * near(a),
       both,
-      { off: 0.003, flare: 0.0025, on: 'lrtb', ao: null, nv: 6 },
+      {
+        off: 0.003, flare: 0.0025, on: 'lrtb', ao: null, nv: 6, trim: 0.9,
+        art: (u, v, p) => [0.5 + ((u - 0.5) * 2 * 2.35 * 0.05) / 0.056, (p[1] - 1.083) / 0.088, 2],
+      },
     );
     // 前臂甲：一整片，外側一道稜，上緣是尖角
     const fo = limb(
@@ -473,7 +603,7 @@ function arms(F) {
         p[0] += s * k;
         return p;
       };
-    band(ridge, PI, a => 1.058 + 0.022 * cusp(a, out, 1.25, 1.1), 0.922, fore, { on: 'tb', ao: null, nv: 9, nu: 30 });
+    band(ridge, PI, a => 1.058 + 0.022 * cusp(a, out, 1.25, 1.1), 0.922, fore, { on: 'tb', ao: null, nv: 9, nu: 30, trim: 0.5 });
     // 護腕外翻
     const cuff = limb(
       x,
@@ -492,7 +622,7 @@ function arms(F) {
       a => 0.944 + 0.006 * cusp(a, out, 1),
       a => 0.9 - 0.008 * cusp(a, out, 1.1),
       fore,
-      { on: 'tb', ao: null },
+      { on: 'tb', ao: null, trim: 0.95 },
     );
     hand(F, s, x, side + 'Hand');
   }
@@ -710,7 +840,10 @@ function legs(F) {
       a => 0.503 + 0.042 * cusp(a, 0, 1.45, 1.02),
       a => 0.465 - 0.05 * cusp(a, 0, 1.45, 1.02),
       knee,
-      { on: 'lrtb', nv: 10, off: 0.0088, ao: null },
+      {
+        on: 'lrtb', nv: 10, off: 0.0088, ao: null, trim: 0.85,
+        art: (u, v, p) => [0.5 + (p[0] - x) / 0.088, p[2] > 0 ? (p[1] - 0.418) / 0.13 : -1, 2],
+      },
     );
     // 膝蓋兩側的小翼
     for (const k of [1, -1])
@@ -868,9 +1001,11 @@ const skirtW = (x, y, z) => {
     ];
   };
 function skirt(F) {
-  const panel = (nu, nv, f, bone, folds, tint = VIOLET) =>
+  // sew：4 下襬有刺繡，5 素面只有滾邊，0 沒有
+  const panel = (nu, nv, f, bone, folds, tint = INDIGO, sew = 0) =>
     F.sheet(nu, nv, f, bone, {
       kind: CLOTH,
+      art: () => [0, 0, sew],
       tint,
       cloth: (u, v) => mix(1, folds(u), 0.35 + 0.65 * v),
       ao: (u, v) => mix(0.15, 1, step(0.02, 0.2, v)),
@@ -902,6 +1037,8 @@ function skirt(F) {
       },
       skirtW,
       folds,
+      INDIGO,
+      4,
     );
     // 內裡：沿著前後兩道開衩露出來一條
     for (const [edge, dir, wide] of [
@@ -947,6 +1084,8 @@ function skirt(F) {
       },
       middleW,
       folds,
+      back ? INDIGO : ASH,
+      back ? 4 : 5,
     );
   }
 }
@@ -985,7 +1124,11 @@ function sheaths(F) {
           n = sin(a);
         return [n * d * (1 + 0.12 * abs(n)), y, c * w0 * k];
       };
-    F.sheet(16, 16, body, 'Hips', { wrap: true, on: 't', keel: [0.25, 0.75], tint: tone, m: M, out: [0, null, 0] });
+    F.sheet(16, 16, body, 'Hips', {
+      wrap: true, on: 't', keel: [0.25, 0.75], tint: tone,
+      art: () => [0, 0, 9],
+      m: M, out: [0, null, 0],
+    });
     F.sheet(
       16,
       1,
@@ -1122,28 +1265,33 @@ function back(F) {
 function bark(cap) {
   const m = cap.roots?.mesh.material;
   if (!m) return;
-  const before = m.onBeforeCompile;
+  const before = m.onBeforeCompile,
+    skin = tile('bark');
+  // 樹皮不反光：原本朝上的面一整片亮，看起來像塑膠
+  m.roughness = 1;
+  m.envMapIntensity = 0.12;
   m.onBeforeCompile = (s, r) => {
     before.call(m, s, r);
+    if (skin) s.uniforms.uSkin = { value: skin };
     s.fragmentShader = s.fragmentShader
       .replace(
         'uniform float uPulse;',
-        `uniform float uPulse;
+        `uniform float uPulse; ${skin ? 'uniform sampler2D uSkin;' : ''}
       float bh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); } float bn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(bh(i), bh(i + vec2(1., 0.)), f.x), mix(bh(i + vec2(0., 1.)), bh(i + 1.), f.x), f.y); }
       float barkOf(vec2 u){ float w = u.x * 9. + sin(u.y * 1.3) * .8, a = bn(vec2(w, u.y * 1.6)), b = bn(vec2(w * 2.7, u.y * 5.)); return smoothstep(.2, .75, a) * .7 + b * .3; }`,
       )
       .replace(
         '#include <normal_fragment_maps>',
         `#include <normal_fragment_maps>
-      float bark = barkOf(vBark); { vec3 px = dFdx(-vViewPosition), py = dFdy(-vViewPosition), r1 = cross(py, normal), r2 = cross(normal, px); float det = dot(px, r1); normal = normalize(abs(det) * normal - sign(det) * (dFdx(bark) * r1 + dFdy(bark) * r2) * .022); }`,
+      ${skin ? 'vec3 peel = texture2D(uSkin, vec2(vBark.x, vBark.y * .16)).rgb; float bark = barkOf(vBark);' : 'float bark = barkOf(vBark);'} { vec3 px = dFdx(-vViewPosition), py = dFdy(-vViewPosition), r1 = cross(py, normal), r2 = cross(normal, px); float det = dot(px, r1); normal = normalize(abs(det) * normal - sign(det) * (dFdx(bark) * r1 + dFdy(bark) * r2) * ${skin ? '.009' : '.022'}); }`,
       )
       .replace(
         '#include <emissivemap_fragment>',
-        `diffuseColor.rgb *= mix(.35, 1.35, bark); float up = inverseTransformDirection(normal, viewMatrix).y; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.42, .5, .58), smoothstep(.45, .95, up) * smoothstep(.35, .8, bark) * .5);
+        `${skin ? 'diffuseColor.rgb = peel * vec3(1.05, .96, .92) * mix(.45, 1., bark);' : 'diffuseColor.rgb *= mix(.35, 1.35, bark);'} float up = inverseTransformDirection(normal, viewMatrix).y; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.42, .5, .58), smoothstep(.45, .95, up) * smoothstep(.5, .95, bark) * .32);
       #include <emissivemap_fragment>`,
       );
   };
-  m.customProgramCacheKey = () => 'captain-bark';
+  m.customProgramCacheKey = () => 'captain-bark' + (skin ? '-skin' : '');
   m.needsUpdate = true;
 }
 

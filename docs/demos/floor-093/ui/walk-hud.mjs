@@ -120,13 +120,14 @@ export function createWalkHud({ t, camera, skills }) {
     // s：{ where, way(0–1 或 null), foe: { name, hp(0–1 或 null) } 或 null, player, skill, copied }
     update(dt, s) {
       text(el.where, s.where);
-      el.way.hidden = s.way === null;
+      if (el.way.hidden === (s.way !== null)) el.way.hidden = s.way === null;
       if (s.way !== null) {
         const w = (clamp(s.way) * 100).toFixed(1) + '%';
         if (put(el.fill, 'w', w)) el.fill.style.width = w;
       }
-      el.boss.hidden = !s.foe;
-      el.top.hidden = !!s.foe;
+      // 寫進同樣的值瀏覽器也會重算，變了才寫
+      if (el.boss.hidden === !!s.foe) el.boss.hidden = !s.foe;
+      if (el.top.hidden === !s.foe) el.top.hidden = !!s.foe;
       if (s.foe) {
         text(el.foe, s.foe.name);
         el.bar.style.visibility = s.foe.hp === null ? 'hidden' : '';
@@ -150,7 +151,7 @@ export function createWalkHud({ t, camera, skills }) {
       hurt = max(0, hurt - dt * 1.8);
       const o = (hurt * 0.6).toFixed(2);
       if (put(el.hurt, 'o', o)) el.hurt.style.opacity = o;
-      if ((msgT -= dt) <= 0) el.msg.classList.add('off');
+      if (msgT > 0 && (msgT -= dt) <= 0) el.msg.classList.add('off');
       for (const n of nums) {
         if (n.t > 0.8) continue;
         n.t += dt;

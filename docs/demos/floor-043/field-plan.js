@@ -13,6 +13,15 @@ export const tracks = [1, -3, 0, 3, 0];
 export function trail(i, r) {
   return tracks[i] + 2.2 + 2.45 * Math.sin((r - 1146) * 0.138) + 4.35 * Math.sin((r - 1146) * 0.041);
 }
+// 木傀在淺紫花海踩出的空地：[橫向, 離城中心的距離, 半徑]。怪物營地就在這幾處。
+export const glades = [
+  [1, 1172, 6.4],
+  [-13, 1183, 5],
+  [13, 1187, 5],
+  [-1, 1212, 9],
+];
+// 離空地邊緣多遠，裡面是負的。
+export const gladeEdge = (x, r) => Math.min(...glades.map(([a, d, w], n) => Math.hypot(x - a, r - d) - w - 0.6 * sin(Math.atan2(x - a, r - d) * 5 + n)));
 export function locate(i, p) {
   const a = (i + 0.5) * step;
   return [p.x * Math.cos(a) + p.z * Math.sin(a), p.x * Math.sin(a) - p.z * Math.cos(a)];
@@ -29,7 +38,7 @@ export function margin(i, x, r) {
     i === 4 && r > 1147 && r < 1181
       ? Math.abs(x - 1.93 - (r - 1147.4) / 6 - 0.17 * Math.sin(0.647 * (r - 1147.4))) - 0.48
       : 100;
-  return Math.min(wall, i === 4 ? 100 : d - 0.43 - 0.094 * sin(r * 1.33));
+  return Math.min(wall, i === 1 ? gladeEdge(x, r) : 100, i === 4 ? 100 : d - 0.43 - 0.094 * sin(r * 1.33));
 }
 export function hash(u, v, i) {
   let n = Math.imul(u, 1597334677) ^ Math.imul(v, 3812015801) ^ Math.imul(i + 1, 971731);
