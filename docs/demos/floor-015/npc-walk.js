@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: true
+// ai_assisted: true · human_reviewed: false
 // Shared NPC walking, curved route following, unified multi-group avoidance & spawn de-confliction.
 // Zero Three.js dependency, deterministic seeded PRNG, zero per-frame heap allocations.
 
@@ -847,12 +847,26 @@ export function stepWalker(w, dt, ctx) {
 
   if (stepDist > 1e-4) {
     const baseAng = Math.atan2(moveDirX, moveDirZ);
-    for (let ci = 0; ci < _candAngles.length; ci++) {
-      const angOff = _candAngles[ci];
+    // The look-ahead point cuts corners. Where that runs into a wall, keep to the route itself, which is known to be free.
+    let nearAng = NaN;
+    if (!w.hasInteractGoal && route && w.yieldTimer <= 0 && Math.abs(steerLat) < 0.2) {
+      const s = w.s + w.dir * 0.3;
+      sampleRouteInto(route, route.loop ? ((s % route.length) + route.length) % route.length : clamp(s, 0, route.length), _sample);
+      if (Math.hypot(_sample.x - w.x, _sample.z - w.z) > 0.05) nearAng = Math.atan2(_sample.x - w.x, _sample.z - w.z);
+      if (Math.abs(wrapAngle(nearAng - baseAng)) > 1.5) nearAng = NaN; // he is already past it
+    }
+    w._fanT = Math.max(0, (w._fanT || 0) - safeDt);
+    for (let ci = -1; ci < _candAngles.length; ci++) {
+      // Order: straight on, the route itself, then the fan, starting with the side used a moment ago
+      let angOff = ci < 0 ? 0 : ci === 0 ? wrapAngle(nearAng - baseAng) : _candAngles[ci];
+      if (!Number.isFinite(angOff)) continue;
+      if (ci > 0 && w._fanT > 0 && w._fanSide < 0) angOff = -angOff;
+      // No dithering: he does not step back to where he was a moment ago
+      if (w._fanT > 0 && w.yieldTimer <= 0 && Math.sin(baseAng + angOff) * w._fanX + Math.cos(baseAng + angOff) * w._fanZ < -0.2) continue;
       // Do not walk backward unless already yielding or blocked
       if (Math.abs(angOff) > 1.8 && w.yieldTimer <= 0 && w.waitTimer < 3.0) continue;
       const a = baseAng + angOff;
-      const scale = ci === 0 ? 1.0 : ci <= 6 ? 0.78 : 0.62;
+      const scale = ci <= 0 ? 1.0 : ci <= 6 ? 0.78 : 0.62;
       const cx = w.x + Math.sin(a) * stepDist * scale;
       const cz = w.z + Math.cos(a) * stepDist * scale;
       const cy = _checkWalkable(isWalkable, cx, w.y, cz, w.r);
@@ -860,6 +874,8 @@ export function stepWalker(w, dt, ctx) {
       if (!_isClearOfNeighbors(cx, cy, cz, w.r, neighbors, null, 0.04, w.x, w.z)) continue;
       nextX = cx; nextY = cy; nextZ = cz;
       committed = true;
+      w._fanX = Math.sin(a); w._fanZ = Math.cos(a); w._fanT = 0.6;
+      if (ci > 0) w._fanSide = angOff < 0 ? -1 : 1;
       break;
     }
   }
@@ -903,7 +919,11 @@ export function stepWalker(w, dt, ctx) {
     w.vz = movedZ / safeDt;
     w.wantMove = true;
     if (moved > 0.003) {
-      w.yaw = easeYaw(w.yaw, Math.atan2(movedX, movedZ), safeDt, 4.2);
+      // He faces the way he goes over the last moment, not this one step
+      const k = 1 - Math.exp(-safeDt * 6);
+      w._headX = (w._headX || 0) + (movedX / moved - (w._headX || 0)) * k;
+      w._headZ = (w._headZ || 0) + (movedZ / moved - (w._headZ || 0)) * k;
+      if (Math.hypot(w._headX, w._headZ) > 0.15) w.yaw = easeYaw(w.yaw, Math.atan2(w._headX, w._headZ), safeDt, 4.2);
       w.waitTimer = Math.max(0, w.waitTimer - safeDt * 1.5);
       if (w.yieldTimer <= 0 && moved > 0.02) w.yieldCount = 0;
     }

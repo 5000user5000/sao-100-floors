@@ -1696,3 +1696,32 @@ body.talking #toast-feed > :not(:last-child) { display: none; }
   #interact-prompt.talk { right: 210px; bottom: 128px; }
 }
 @media (prefers-reduced-motion: reduce) { .talk-line.in { animation: none; } }
+
+/* ============================================================
+ * A phone held upright: buttons, tide and status each get a row of their own, the map stands beside the status
+ * ============================================================ */
+@media (max-width: 600px) and (orientation: portrait) {
+  #hud-layer { --row: max(10px, env(safe-area-inset-top)); }
+  #hud-layer .top-orbs { top: var(--row); right: 12px; }
+  #hud-layer .tide-bar {
+    top: calc(var(--row) + 54px); left: 12px; right: 12px; transform: none;
+    justify-content: space-between; gap: 6px; padding: 4px 8px; font-size: clamp(9.5px, 2.75vw, 11px);
+  }
+  #hud-layer .tide-phase-badge { font-size: inherit; padding: 2px 6px; }
+  #hud-layer .player-hud { top: calc(var(--row) + 92px); left: 12px; width: calc(100vw - 176px); max-width: 292px; }
+  #hud-layer .tide-metric:has(#hud-hz) { display: none; } /* one tap away in the tide tools */
+  #hud-layer .hp-head { flex-wrap: wrap; row-gap: 2px; }
+  #hud-layer .surface-pill { display: none; }
+  #hud-layer .radar-wrap { top: calc(var(--row) + 92px); right: 12px; left: auto; bottom: auto; width: 140px; }
+  #hud-layer #radar-canvas { width: 92px; height: 92px; }
+  #hud-layer .radar-mode { top: -2px; right: 0; }
+  #hud-layer .radar-coords { max-width: 140px; font-size: 9px; line-height: 1.4; padding: 1px 5px; text-align: center; white-space: normal; }
+  #hud-layer #toast-feed { top: calc(var(--row) + 244px); }
+  #hud-layer #zone-banner { top: calc(var(--row) + 240px); }
+}
+@media (max-width: 400px) and (orientation: portrait) { #hud-layer #hud-title { display: none; } }
+/* Sideways: the tide starts to the right of the status, not on top of it */
+@media (max-height: 520px) and (orientation: landscape) and (max-width: 1000px) {
+  #hud-layer .tide-bar { left: calc(max(16px, env(safe-area-inset-left)) + 236px); transform: none; }
+  #hud-layer .tide-metric:has(#hud-hz) { display: none; }
+}
