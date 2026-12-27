@@ -18,6 +18,7 @@
 
 import * as THREE from 'three';
 import { HERO_LANDMARK_SLOTS } from '../config/world-data.js';
+import { loadTexture } from '../engine/files.js';
 import { spawnGlbClones, spawnGlbInstanced } from '../engine/glb-batch-spawner.js';
 
 const MAX_WARM_ANCHORS = 20;
@@ -344,17 +345,16 @@ export function buildHeroSouthOverlook(scene, slotRegistry) {
   const ovOriginZ = 774.0; // overlookSlot.mapPos = (0, -774, 2.2) -> world (0, 2.2, 774)
 
   // 共用貼圖載入器（100% 複用本地 2K 實拍切石與雪地貼圖，不新增紋理資產）
-  const texLoader = new THREE.TextureLoader();
-  const cobbleDiff = texLoader.load('./textures/cobble_2k_diff.webp');
+  const cobbleDiff = loadTexture('./textures/cobble_2k_diff.webp');
   cobbleDiff.colorSpace = THREE.SRGBColorSpace;
   cobbleDiff.wrapS = cobbleDiff.wrapT = THREE.RepeatWrapping;
   cobbleDiff.anisotropy = 8;
 
-  const cobbleNor = texLoader.load('./textures/cobble_2k_nor.webp');
+  const cobbleNor = loadTexture('./textures/cobble_2k_nor.webp');
   cobbleNor.wrapS = cobbleNor.wrapT = THREE.RepeatWrapping;
   cobbleNor.anisotropy = 8;
 
-  const snowDiff = texLoader.load('./textures/snow_2k_diff.webp');
+  const snowDiff = loadTexture('./textures/snow_2k_diff.webp');
   snowDiff.colorSpace = THREE.SRGBColorSpace;
   snowDiff.wrapS = snowDiff.wrapT = THREE.RepeatWrapping;
   snowDiff.anisotropy = 8;

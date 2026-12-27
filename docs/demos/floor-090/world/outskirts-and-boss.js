@@ -17,6 +17,7 @@ import * as THREE from 'three';
 import { METRICS, OUTSKIRTS_AND_BOSS_SLOTS } from '../config/world-data.js';
 import { getGorgeFactor, getTerrainHeight } from '../engine/terrain-collision.js';
 import { injectClayShader } from '../engine/asset-slots.js';
+import { loadTexture } from '../engine/files.js';
 import { spawnGlbClones, spawnGlbInstanced, spawnGlbLodInstanced } from '../engine/glb-batch-spawner.js';
 import { createOverlookStonePavingMaterial } from './hero-south-overlook.js';
 
@@ -1210,15 +1211,14 @@ export function buildOutskirtsAndBoss(scene, slotRegistry) {
   viaductGroup.add(westGateGroup);
 
   // 3B 西門雙塔運補關卡＋貼牆南北雙翼引道（v4.3 升級哥德堡壘切石＋統一主城手鑿圓角深炭青灰大石板 Shader＋100% 貼身 Trimesh 碰撞！）
-  const rampTexLoader = new THREE.TextureLoader();
-  const gateRoadTex = rampTexLoader.load('./textures/cobble_2k_diff.webp');
+  const gateRoadTex = loadTexture('./textures/cobble_2k_diff.webp');
   gateRoadTex.colorSpace = THREE.SRGBColorSpace;
   gateRoadTex.wrapS = gateRoadTex.wrapT = THREE.RepeatWrapping;
   gateRoadTex.anisotropy = 8;
-  const gateRoadNor = rampTexLoader.load('./textures/cobble_2k_nor.webp');
+  const gateRoadNor = loadTexture('./textures/cobble_2k_nor.webp');
   gateRoadNor.wrapS = gateRoadNor.wrapT = THREE.RepeatWrapping;
   gateRoadNor.anisotropy = 8;
-  const gateSnowDiff = rampTexLoader.load('./textures/snow_2k_diff.webp');
+  const gateSnowDiff = loadTexture('./textures/snow_2k_diff.webp');
   gateSnowDiff.colorSpace = THREE.SRGBColorSpace;
   gateSnowDiff.wrapS = gateSnowDiff.wrapT = THREE.RepeatWrapping;
   gateSnowDiff.anisotropy = 8;

@@ -17,6 +17,7 @@ import * as THREE from 'three';
 import { injectWarmFieldIntoStandardMaterial } from './world-warm-field.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { PALETTE } from '../config/world-data.js';
+import { loadTexture } from './files.js';
 
 const SHARED_PBR_BASE = new URL('../../floor-001/textures/pbr/', import.meta.url);
 const F090_PBR_2K_BASE = new URL('../textures/pbr_2k/', import.meta.url);
@@ -28,7 +29,6 @@ const F090_2K_OVERRIDES = new Set([
   'plaster_diff.webp', 'plaster_nor.webp', 'plaster_rough.webp',
   'roof_diff.webp', 'roof_nor.webp', 'roof_rough.webp'
 ]);
-const _texLoader = new THREE.TextureLoader();
 const _texCache = new Map();
 
 export function loadSharedPbrTexture(filename, { isColor = false } = {}) {
@@ -46,7 +46,7 @@ export function loadSharedPbrTexture(filename, { isColor = false } = {}) {
   } else {
     url = new URL(filename, SHARED_PBR_BASE).href;
   }
-  const tex = _texLoader.load(url);
+  const tex = loadTexture(url);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   tex.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
