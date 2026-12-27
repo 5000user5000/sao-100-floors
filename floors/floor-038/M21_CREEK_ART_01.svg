@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 838" width="1440" height="838" font-family="Microsoft JhengHei, Noto Sans TC, sans-serif" fill="#203c3c">
+<title>溪谷高差與木橋正立面｜M21 B 段</title>
+<desc>橋面離水十三公尺。向上游約五十一公尺抵達潭心，瀑布從潭面上方約三十八公尺落下。右圖為一墩兩跨的木橋。</desc>
+<defs>
+<pattern id="grid" width="45" height="45" x="138" y="560" patternUnits="userSpaceOnUse"><path d="M0 45V0H45" fill="none" stroke="#c9d8d4"/></pattern>
+<pattern id="stone" width="30" height="20" patternUnits="userSpaceOnUse"><rect width="30" height="20" fill="#cabca0"/><path d="M0 0H30M0 10H30M6 0V10M21 10V20" stroke="#97866c" fill="none"/></pattern>
+<path id="person" d="M-2 0L-2 -10M2 0V-10M0 -7V-17M-4 -9L-3 -15H3L4 -9M-1 -21H1" fill="none" stroke="#33433e" stroke-width="3" stroke-linecap="round"/>
+</defs>
+<rect width="1440" height="838" fill="#fbf9f1"/>
+<text x="44" y="58" font-size="32" font-weight="bold">木橋與溪谷　／　高差設定</text>
+<text x="1395" y="55" font-size="18" text-anchor="end">F38　　M21 · B　　 討論稿 01</text>
+<path d="M44 80H1396M840 102V659M44 678H1396" stroke="#aabab0"/>
+<g font-size="22" font-weight="bold"><text x="44" y="123">01　沿溪縱剖　／　右側為上游</text><text x="867" y="123">02　木橋立面　／　順流看向橋身</text></g>
+<rect x="44" y="151" width="766" height="443" fill="#f1f5ef"/>
+<rect x="44" y="151" width="766" height="443" fill="url(#grid)"/>
+<path d="M44 584L138 578L210 572L318 568L444 559L516 558L552 569L649 570L675 493L679 436L668 404L694 321L688 272L698 213L687 196L766 181L810 159V594H44Z" fill="#babc9d"/>
+<path d="M701 230L748 210L810 205M690 326L739 293L810 282M684 441L743 388L810 373M680 510L736 475L810 427" stroke="#838b76" fill="none" stroke-width="2"/>
+<path d="M44 570L138 560L210 557.3L318 551L444 543.8L516 538.4H661L649 570L552 569L516 558L444 559L318 568L210 572L138 578L44 584Z" fill="#63b7b9"/>
+<path d="M762 182L687 196C659 198 667 419 639 539" fill="none" stroke="#488d9a" stroke-width="10"/>
+<path d="M761 180L687 194C657 195 663 412 632 538M683 197Q661 234 656 388L645 530" stroke="#ecffff" stroke-width="4" fill="none"/>
+<path d="M611 538Q615 527 624 532Q626 513 637 527Q652 515 655 534L662 539Z" fill="#fcffff"/>
+<path d="M115 580V509H120V450H156V509H161V580Z" fill="url(#stone)" stroke="#766957"/>
+<path d="M122.7 443H153.3V451H122.7Z" fill="#875d3f"/>
+<use href="#person" transform="translate(138 442) scale(.68)"/>
+<path d="M138 428L687 196M138 428L637 538" stroke="#587974" stroke-width="1.5" stroke-dasharray="7 5" fill="none"/>
+<path d="M494 526H575V533H494Z" fill="#ae7854"/><use href="#person" transform="translate(535 525) scale(.68)"/>
+<g fill="none" stroke="#a55130" stroke-width="1.8"><path d="M102 443H82V560H102M726 196H747V538.4H723M138 609V626M138 617H597M597 609V626M535 503V478H459"/></g>
+<g font-size="18"><text x="66" y="169" fill="#557671">每格 5 m</text><text x="62" y="403">橋心 114.4 m</text>
+<text x="69" y="506" text-anchor="middle" transform="rotate(-90 69 506)" fill="#944c2c">13 m</text>
+<text x="766" y="367" text-anchor="middle" transform="rotate(-90 766 367)" fill="#944c2c">落差約 38 m</text>
+<text x="675" y="188" text-anchor="end">瀑口 141.8 m</text><text x="323" y="469">潭邊石台 105.2 m</text><text x="577" y="517">潭面</text>
+<text x="367" y="646" text-anchor="middle">橋心至潭心　51 m</text><text x="250" y="536" fill="#266d72">← 下游</text></g>
+<g font-size="19"><text x="872" y="178">兩端石橋台嵌入溪岸，中央一座石墩。</text><text x="872" y="211">木梁落在石座上，扶手和橋板沿縱坡接續。</text></g>
+<path d="M868 327L935 335L987 476L1043 518L1107 544H1182L1250 489L1319 350L1394 329V564H868Z" fill="#babc9d"/>
+<path d="M1030 509L1065 512L1108 510L1150 510L1212 512L1220 511L1182 544H1107L1043 518Z" fill="#78bec3"/>
+<g fill="url(#stone)" stroke="#78694f" stroke-width="2"><path d="M896 334H968L981 456L940 432L896 357ZM1366 334H1294L1281 456L1322 432L1366 357Z"/><path d="M1114 346H1148L1154 530H1108Z"/><path d="M1107 345H1155V359H1107Z"/></g>
+<path d="M935 330H1327V345H935Z" fill="#78563c"/><path d="M935 316H1327M935 322H1327" stroke="#966b41" stroke-width="3"/>
+<path d="M935 321H1328" stroke="#775035" stroke-width="21" stroke-dasharray="3 21.5"/>
+<use href="#person" transform="translate(1099 329)"/><path d="M935 269V291M1327 269V291M935 279H1327M1200 330H1213V512H1200" fill="none" stroke="#a55130" stroke-width="1.8"/>
+<g font-size="18"><text x="1131" y="264" text-anchor="middle">橋長 28 m　／　淨寬 3.4 m</text><text x="1222" y="426" fill="#944c2c">13 m</text>
+<text x="872" y="603">立面按橋心等高展開，木橋縱坡以既有路線為準。</text>
+<text x="872" y="636">兩圖各自等比。左圖石台為側岸投影，虛線示意視角。</text></g>
+<text x="44" y="720" font-size="22" font-weight="bold">玩家動線　／　林口起算</text>
+<text x="44" y="764" font-size="20">296 m 出洞　→　321 m 上橋　→　335 m 向右望瀑　→　349 m 下橋　→　353 m 右轉岔路 B　→　沿岸約 43 m 到石台，原路返回</text>
+<text x="44" y="806" font-size="17" fill="#54716c">高程依 M21_REPORT 紀錄，溪面 101.4 m，潭面 103.8 m。岩壁及溪床線為示意，瀑口依實際崖緣定位。</text>
+</svg>

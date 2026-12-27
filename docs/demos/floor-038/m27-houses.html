@@ -1,0 +1,54 @@
+<!doctype html>
+<!-- AI-assisted（Claude Code，claude-opus-5-6）· 第 38 層 M27 近景房屋套件檢視頁。human_reviewed: false -->
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>第 38 層房屋套件 · 檢視</title>
+<style>
+  :root { --ink: #3a352b; --soft: rgba(58, 53, 43, .68); --panel: rgba(255, 252, 245, .86); --line: rgba(70, 58, 36, .18); --accent: #4d6b4a; }
+  * { box-sizing: border-box; } [hidden] { display: none !important; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #a9cdee; color: var(--ink); font: 13px/1.5 "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif; }
+  #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
+  .panel { position: fixed; z-index: 2; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
+  #ui { top: 12px; left: 12px; width: 272px; max-height: calc(100vh - 24px); overflow: auto; padding: 12px 14px; }
+  #ui h1 { font-size: 15px; margin: 0 0 8px; } #ui label { display: grid; grid-template-columns: 64px 1fr 40px; align-items: center; gap: 8px; margin: 5px 0; } #ui label.two { grid-template-columns: 64px 1fr; }
+  select, button, input[type=number] { font: inherit; color: inherit; background: #fffdf8; border: 1px solid var(--line); border-radius: 7px; padding: 4px 7px; min-height: 30px; width: 100%; }
+  input[type=range] { width: 100%; accent-color: var(--accent); } output { font-variant-numeric: tabular-nums; text-align: right; }
+  .seg button { white-space: nowrap; padding: 4px 2px; } .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; margin: 6px 0; } button { cursor: pointer; } button[aria-pressed=true] { background: var(--accent); color: #fff; border-color: var(--accent); }
+  button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  #stat { white-space: pre-line; color: var(--soft); font-size: 12px; border-top: 1px solid var(--line); margin-top: 8px; padding-top: 8px; font-variant-numeric: tabular-nums; }
+  #msg { left: 50%; top: 50%; transform: translate(-50%, -50%); padding: 12px 18px; max-width: 520px; white-space: pre-wrap; } #tag { left: 50%; top: 14px; transform: translateX(-50%); padding: 5px 14px; pointer-events: none; }
+  #fold { position: fixed; z-index: 3; right: 12px; top: 12px; width: auto; }
+  body.off .panel:not(#msg) { display: none; }
+  @media (max-width: 640px) { #ui { top: auto; bottom: 8px; left: 8px; right: 8px; width: auto; max-height: 44vh; } }
+</style>
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/" } }</script>
+</head>
+<body>
+<canvas id="view" tabindex="0" aria-label="房屋模型 3D 檢視，可拖曳旋轉與縮放"></canvas>
+<button id="fold" type="button">隱藏面板（H）</button>
+<section id="ui" class="panel" aria-label="設定">
+  <h1>第 38 層房屋套件</h1>
+  <div class="seg" data-key="mode"><button data-v="one">單棟</button><button data-v="all">各房型</button><button data-v="street">一條街</button><button data-v="match">對照</button></div>
+  <div id="one">
+    <label class="two">房型<select id="type"></select></label>
+    <label class="two" id="tradeRow">行業<select id="trade"></select></label>
+    <label>面寬<input id="w" type="range" step="0.5"><output></output></label>
+    <label>進深<input id="d" type="range" step="0.5"><output></output></label>
+    <label>層數<input id="floors" type="range" min="1" max="4" step="1"><output></output></label>
+    <label class="two">牆面<select id="wall"></select></label>
+    <label class="two">屋頂<select id="roof"></select></label>
+    <label class="two">增建<select id="ext"><option value="1">依種子加上</option><option value="0">不加（只用 m25 現有參數）</option></select></label>
+  </div>
+  <label class="two">種子<span class="seg" style="margin:0"><input id="seed" type="number" min="1" max="9999"><button id="next" type="button">換一個</button></span></label>
+  <div class="seg" data-key="lv"><button data-v="near">近景級</button><button data-v="far">m25 級</button><button data-v="auto">依距離</button><button data-v="mix">手動</button></div>
+  <label id="mixRow">漸變<input id="mix" type="range" min="0" max="1" step="0.01"><output></output></label>
+  <div class="seg" data-key="cam"><button data-v="orbit">環繞</button><button data-v="front">正面</button><button data-v="walk">步行</button><button data-v="back">背面</button></div>
+  <div id="stat" role="status"></div>
+</section>
+<div id="tag" class="panel" hidden></div>
+<div id="msg" class="panel" role="alert">載入中…</div>
+<script type="module" src="./m27-view.js"></script>
+</body>
+</html>

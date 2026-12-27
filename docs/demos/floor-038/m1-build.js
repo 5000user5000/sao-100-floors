@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
   R, G, W, lerp, ss, rnd, fbm, toG, fromG, toW, fromW, height, biome, BRIDGE, TIERS, RIVER, EPATH, WPATH,
-  W_PATH_HW, E_PATH_HW, E_Y, TERRACE, TERRACE_AB, COLS, pathD, SPRING_S, massifY,
+  W_PATH_HW, E_PATH_HW, E_Y, TERRACE, TERRACE_AB, COLS, pathD, SPRING_S, massifY, EXT, ENTRY_DB, ENTRY20,
 } from './m1-world.js';
 
 // 暖白環境反光：受光地表與谷壁反射回建築陰面的間接光（強度由主程式每幀依太陽設定）。
@@ -131,6 +131,7 @@ function buildTerrain() {
     const [a, b] = toW(cx, cn), [s, d] = toG(cx, cn);
     subs[cj * N + ci] = a > -260 && a < 340 && b > -230 && b < 200 ? 10 : s > 420 && s < 1640 && d > -460 && d < 470 ? 5
       : cx > -1600 && cx < 460 && RIVER.query(cx, cn, 200) ? 5 : 1; // 林口看得到的平原河灣：8 m 河岸
+    if (EXT.refine) subs[cj * N + ci] = Math.max(subs[cj * N + ci], EXT.refine(cx, cn) || 0); // 擴充點：延伸頁的局部加密（1／5／10）
   }
   const subOf = (ci, cj) => (ci < 0 || cj < 0 || ci >= N || cj >= N ? 0 : subs[cj * N + ci]);
   const corner = new Float32Array(N1 * N1).fill(NaN);
@@ -385,8 +386,13 @@ function buildWest(mat) {
     acc.tri(T3(tc[0], tc[1], W.y + 0.25), T3(tc[0] + Math.cos(a0) * TERRACE.r, tc[1] + Math.sin(a0) * TERRACE.r, W.y + 0.25), T3(tc[0] + Math.cos(a1) * TERRACE.r, tc[1] + Math.sin(a1) * TERRACE.r, W.y + 0.25), DIRT);
   }
   const M = new THREE.Matrix4().makeBasis(new THREE.Vector3(W.fx, 0, -W.fn), new THREE.Vector3(0, 1, 0), new THREE.Vector3(W.rx, 0, -W.rn)).setPosition(W.x0, 0, -W.n0);
-  const bx = (x0, x1, y0, y1, z0, z1, c) => acc.box(x0, x1, y0, y1, z0, z1, c, M);
-  bx(-186, -175.5, 154, 179, 5, 35, IVORY_D); // 嵌入岩體的門牆
+  if (ENTRY20) { // 短入口（&art=17&land=20）：整組石門剛體搬到新起點——原座標 (a −172, b 20, 高 160) 對到 ENTRY20.p／y，門面朝出門方向；高度跟著新路面
+    const E = ENTRY20, X = new THREE.Vector3(E.f[0], 0, -E.f[1]), Z = new THREE.Vector3(E.r[0], 0, -E.r[1]);
+    M.makeBasis(X, new THREE.Vector3(0, 1, 0), Z).setPosition(E.p[0] + 172 * X.x - 20 * Z.x, E.y - 160, -E.p[1] + 172 * X.z - 20 * Z.z);
+  }
+  const bx = (x0, x1, y0, y1, z0, z1, c) => acc.box(x0, x1, y0, y1, z0 + ENTRY_DB, z1 + ENTRY_DB, c, M); // 石門整組跟著 ENTRY_DB 橫移（只在 &art=17 非 0）
+  if (ENTRY20) bx(-184.5, -175.5, 154, 177, 9, 31, IVORY_D); // 短入口的門牆收窄、略矮：四角與頂面都埋在岩嘴平頂之內，只露出門面
+  else bx(-186, -175.5, 154, 179, 5, 35, IVORY_D); // 嵌入岩體的門牆
   bx(-176.5, -171.5, 157, 171.5, 12.6, 15.6, IVORY); bx(-176.5, -171.5, 157, 171.5, 24.4, 27.4, IVORY); // 門柱
   bx(-177.5, -170.5, 171.5, 174.8, 11.4, 28.6, IVORY_L); // 門楣
   bx(-175.6, -174.6, 157, 171.5, 15.6, 24.4, DOOR); bx(-175.7, -174.5, 157, 171.5, 19.9, 20.1, SEAM); // 闔上的厚石門
@@ -453,6 +459,7 @@ function buildTrees() {
   for (let ia = -256, i = 0; ia < 336; ia += 8, i++) for (let ib = -226, j = 0; ib < 196; ib += 8, j++) {
     const a = ia + (rnd(i, j) - 0.5) * 7, b = ib + (rnd(j + 91, i) - 0.5) * 7, [x, n] = fromW(a, b);
     if (WPATH.query(x, n, 3.9) || Math.hypot(a - TERRACE_AB[0], b - TERRACE_AB[1]) < TERRACE.r + 2.5) continue;
+    if (EXT.noTree && EXT.noTree(x, n)) continue;
     const h = height(x, n), t = 0.5 * a + 0.866 * b;
     if (slopeAt(x, n, h) > 0.85) continue;
     if (rnd(i + 77, j + 13) > (t < 4 ? 0.9 : 0.5)) continue;
@@ -481,6 +488,7 @@ function buildTrees() {
     if ((a > -262 && a < 342 && b > -232 && b < 202) || (s > 424 && s < 1636 && d > -456 && d < 466)) continue;
     const rq = RIVER.query(x, n, 140);
     if (rq && rq.d < RIVER.at(rq, 3) + 68) continue;
+    if (EXT.noTree && EXT.noTree(x, n)) continue;
     const h = height(x, n);
     if (slopeAt(x, n, h) > 0.75) continue;
     const dry = ss((s + 200) / 900) * (1 - ss((Math.abs(d) - 900) / 300));
@@ -521,7 +529,9 @@ function buildTrees() {
   const WP = WPATH.pts, WL = lefts(WP);
   // 石門林下隧道：林徑前 100 m 上方連續樹冠（底緣高出路面約 6 m），兩側高幹支撐；過彎後逐漸疏開透光
   for (let i = 0; i < 10; i++) for (let f = 0; f < 2; f++) {
-    const st = i * 2 + f, x = lerp(WP[i][0], WP[i + 1][0], f / 2), n = lerp(WP[i][1], WP[i + 1][1], f / 2), y = lerp(WP[i][2], WP[i + 1][2], f / 2);
+    const st = i * 2 + f;
+    if (ENTRY20 && st % 4) continue; // 短入口：前 16 點約 1 m 一點（原本約 10 m），隧道樹冠抽稀，免得同一處疊二十排
+    const x = lerp(WP[i][0], WP[i + 1][0], f / 2), n = lerp(WP[i][1], WP[i + 1][1], f / 2), y = lerp(WP[i][2], WP[i + 1][2], f / 2);
     const thin = ss((i - 6) / 4), offs = i < 4 ? [-11, -5.5, 0, 5.5, 11] : [-5.5, 0, 5.5];
     offs.forEach((off, j) => {
       if (rnd(st + 3, j + 40) < 0.55 * thin) return;
@@ -570,3 +580,5 @@ export function makeContext(group) {
   };
 }
 export { SPRING_S };
+// 延伸頁共用的建置工具（只匯出，不改 M1 行為）
+export { Acc, T3, shade, lefts, withBounce, terrainMaterial };

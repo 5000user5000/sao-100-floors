@@ -5,6 +5,9 @@ export const R = 3150, EYE = 1.62, D2R = Math.PI / 180;
 export const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 export const lerp = (a, b, t) => a + (b - a) * t;
 export const ss = (t) => { t = t < 0 ? 0 : t > 1 ? 1 : t; return t * t * (3 - 2 * t); };
+// 擴充點（預設全部關閉；M1 不註冊，行為不變）。延伸頁（m2 起）在載入 m1.js 之前填入：
+// height(x,n,h)→h、tint(x,n,h,c)→c、refine(cx,cn)→地形格細分數、noTree(x,n)→bool、segs[名稱]={inside,walkY}，其餘見 m1.js。
+export const EXT = { height: null, tint: null, refine: null, noTree: null, segs: {} };
 
 // ---- 雜訊
 function hash(i, j) {
@@ -119,9 +122,35 @@ const ePts = [];
 for (let s = 480; s <= 1372; s += 12) { const [x, n] = fromG(s, pathD(s)); ePts.push([x, n, E_Y, s]); }
 export const EPATH = makePoly(ePts);
 // 西段林徑：[a, b, 路面高]，石門 → 林口 → 下山起點
-export const WPATH = makePoly(spline([
+// ENTRY_DB：只在 &art=17（M17–M20 共用）把石門與林徑第一段往山側平移（b 減 7 m；Node 與其他頁＝0，原樣）。
+// 石門起點、門後岩體、門牆（m1-build）、石門視點與地標（m3-world）同步平移；高度與坡度不變。
+// ENTRY20（M20 入口修正 2）：只在 &art=17&land=20 把石門搬到林口平台前約 38 m（真實的短路線，不是傳送）；此時 ENTRY_DB＝0（第一段整段換掉）。
+// 點數與林口點的索引（25）都不變：索引 16 起（林口前約 22 m 的原曲線、葉簾、平台、下山口）逐點相同；索引 0–15 改成一段 15 m 的左彎，
+// 起點在原曲線左側（山壁側），石門朝右前方，背後的岩體是左前方巨岩壁伸出的一道岩嘴（離下山路 50 m 以上）。其餘網址與 Node＝null，路線原樣。
+const QS17 = (() => { try { return new URLSearchParams((globalThis.location && globalThis.location.search) || ''); } catch (e) { return null; } })();
+export const ENTRY20 = QS17 && QS17.get('art') === '17' && QS17.get('land') === '20' ? {} : null;
+export const ENTRY_DB = !ENTRY20 && QS17 && QS17.get('art') === '17' ? -7 : 0;
+const wXY = ([a, b, y]) => [...fromW(a, b), y];
+const wPts = spline([
   [-172, 20, 160], [-120, 2, 158], [-70, 14, 156], [-28, 2, 153.5], [-6, 0, 152.2], [0, 0, 152], [1.2, 5, 151.8], [0, 11, 151], [-40, 40, 146.5], [-85, 72, 142.5],
-].map(([a, b, y]) => [...fromW(a, b), y]), 5));
+].map(wXY), 5);
+if (ENTRY_DB) { // 只換第一跨的 5 個點（點數不變）：終點 [-120, 2] 的位置與切線同原曲線（C1 相接），其後各點逐一相同；高度同原式
+  const e = [[-172, 28, 160], [-172, 20 + ENTRY_DB, 160], [-120, 2, 158], [-70, 14 + ENTRY_DB, 156]].map(wXY);
+  for (let k = 0; k < 5; k++) wPts[k] = cr(e[0], e[1], e[2], e[3], k / 5);
+}
+if (ENTRY20) { // Hermite 曲線：S（石門前）→ Q（原曲線索引 16），Q 的位置與切線方向同原曲線；高度由 Q 順原坡度（約 6%）往回抬
+  const Q = wPts[16].slice(), [qa, qb] = toW(Q[0], Q[1]), tq = [wPts[17][0] - wPts[15][0], wPts[17][1] - wPts[15][1]], lq = Math.hypot(tq[0], tq[1]) || 1;
+  const f0 = [(W.fx + W.rx) * Math.SQRT1_2, (W.fn + W.rn) * Math.SQRT1_2], K = 15; // 出門方向：林口軸向右偏 45°
+  const S = [...fromW(qa - 13, qb - 7.5), Q[2] + 0.95], m0 = [f0[0] * K, f0[1] * K, -0.9], m1 = [(tq[0] / lq) * K, (tq[1] / lq) * K, -0.9];
+  for (let k = 0; k < 16; k++) { const t = k / 16, t2 = t * t, t3 = t2 * t, h00 = 2 * t3 - 3 * t2 + 1, h10 = t3 - 2 * t2 + t, h01 = -2 * t3 + 3 * t2, h11 = t3 - t2; wPts[k] = [0, 1, 2].map((c) => h00 * S[c] + h10 * m0[c] + h01 * Q[c] + h11 * m1[c]); }
+  const c0 = [S[0] - 16 * f0[0], S[1] - 16 * f0[1]], [ca] = toW(c0[0], c0[1]), c1 = fromW(ca - 2, -52), vpP = wPts[7].slice(0, 2);
+  Object.assign(ENTRY20, {
+    p: [S[0], S[1]], y: S[2], f: f0, r: [f0[1], -f0[0]], // 起點、路面高、出門方向與右手方向（世界 x／n）
+    seg: [c0[0], c0[1], c1[0], c1[1]], R: 32, H: 20, // 門後岩嘴：自門後 16 m 伸向巨岩壁腳的膠囊形，頂面高出門前路面約 20 m
+    vp: vpP, brg: (Math.atan2(wPts[14][0] - vpP[0], wPts[14][1] - vpP[1]) / D2R + 360) % 360, // 石門視點與地標：門前約 7 m 的路面
+  });
+}
+export const WPATH = makePoly(wPts);
 export const W_PATH_HW = 2.2;
 export const TERRACE = { c: fromW(-1, 0), r: 5.5 }; // 前緣距林口眼位 4.5 m
 export const TERRACE_AB = [-1, 0];
@@ -131,6 +160,7 @@ const E_RECTS = [
   [G.L - 28, G.L + 62, -286, 286], // 二樓柱廊
 ];
 export function inside(seg, x, n) {
+  if (EXT.segs[seg]) return EXT.segs[seg].inside(x, n);
   if (seg === 'west') {
     if (WPATH.query(x, n, 2.3)) return true;
     return Math.hypot(x - TERRACE.c[0], n - TERRACE.c[1]) <= TERRACE.r;
@@ -140,7 +170,7 @@ export function inside(seg, x, n) {
   for (const r of E_RECTS) if (s >= r[0] && s <= r[1] && d >= r[2] && d <= r[3]) return true;
   return !!EPATH.query(x, n, 3.4);
 }
-export const walkY = (seg, x, n) => (seg === 'west' ? height(x, n) + 0.25 : E_Y);
+export const walkY = (seg, x, n) => (EXT.segs[seg] ? EXT.segs[seg].walkY(x, n) : seg === 'west' ? height(x, n) + 0.25 : E_Y);
 // 同一套碰撞給手動行走、自走與 QA：出界就沿邊滑動，滑不動就停。
 export function tryMove(seg, x, n, dx, dn) {
   if (inside(seg, x + dx, n + dn)) return [x + dx, n + dn];
@@ -216,8 +246,13 @@ function westDesign(x, n, a, b) {
   h += (fbm(x / 40, n / 40) - 0.5) * 5;
   const cw = ss((-b - 45) / 55) * (1 - ss((a - 195) / 55)) * ss((a + 330) / 60); // 左前方巨岩壁
   if (cw > 0) h = lerp(h, Math.max(h, 152) + 150 + (fbm(x / 55, n / 55) - 0.5) * 30, cw);
-  const gr = Math.hypot(a + 188, b - 20) / 34; // 石門背後的岩體
-  if (gr < 1) h = Math.max(h, 158 + 26 * (1 - gr * gr));
+  if (ENTRY20) { // 短入口：門後岩嘴（平頂、邊緣收回原地表，沒有斷階；林徑與下山路的整平在後面照做）
+    const gr = segDist(x, n, ENTRY20.seg) / ENTRY20.R;
+    if (gr < 1) h = lerp(h, Math.max(h, ENTRY20.y - 1 + ENTRY20.H + 3 * fbm(x / 17, n / 17)), 1 - ss((gr - 0.6) / 0.4));
+  } else {
+    const gr = Math.hypot(a + 188, b - 20 - ENTRY_DB) / 34; // 石門背後的岩體
+    if (gr < 1) h = Math.max(h, 158 + 26 * (1 - gr * gr));
+  }
   const q = WPATH.query(x, n, 14);
   if (q) h = lerp(h, WPATH.at(q, 2), 1 - ss((q.d - 4.5) / 6));
   return lerp(h, 152, 1 - ss((Math.hypot(a - TERRACE_AB[0], b - TERRACE_AB[1]) - TERRACE.r) / 5)); // 平台前緣貼近眼位，其外即落坡
@@ -247,7 +282,7 @@ export function height(x, n) {
     const bed = RIVER.at(rq, 2) - 2.5;
     if (h > bed) h = lerp(h, bed, 1 - ss((rq.d - RIVER.at(rq, 3) - 25) / 110));
   }
-  return h;
+  return EXT.height ? EXT.height(x, n, h) : h;
 }
 
 // 地表配色：[r, g, b, 層岩權重]。淺暖象牙白石、碧綠山林、赭黃層岩。
@@ -271,6 +306,7 @@ export function biome(x, n, h, slope) {
   }
   const wq = WPATH.query(x, n, 8);
   if (wq) c = mix3(c, DUST, 0.6 * (1 - ss((wq.d - 3) / 5)));
+  if (EXT.tint) c = EXT.tint(x, n, h, c);
   return [c[0] * v, c[1] * v, c[2] * v, rock];
 }
 
@@ -278,7 +314,7 @@ export function biome(x, n, h, slope) {
 const vp = (id, key, name, seg, p, bearing, pitch) => ({ id, key, name, seg, x: p[0], n: p[1], bearing, pitch });
 export const VIEWPOINTS = [
   vp('mouth', '1', '林口', 'west', fromW(0, 0), 80, 3),
-  vp('gate', '2', '石門', 'west', fromW(-164, 18), 60, 0),
+  vp('gate', '2', '石門', 'west', ENTRY20 ? ENTRY20.vp : fromW(-164, 18 + ENTRY_DB), ENTRY20 ? ENTRY20.brg : 60, 0),
   vp('fwd', '3', '古道前望', 'east', fromG(800, 300), 32, 9), // 同一路面與眼高；退 100 m、左轉上仰，收進四柱、嵌山三層與橋接三樓
   vp('side', '4', '古道側望', 'east', fromG(900, 300), 320, 0),
   vp('down', '5', '臨崖低頭', 'east', fromG(900, 296.75), 320, -40),

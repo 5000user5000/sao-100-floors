@@ -12,6 +12,9 @@ import { createAincradCinemaPipeline } from '../floor-001/aincrad-lighting.js';
 const $ = (id) => document.getElementById(id);
 const report = window.__m1Error;
 const { D2R, EYE, R } = WD, R2D = 180 / Math.PI;
+// 擴充點（預設關閉）：延伸頁先填 WD.EXT 再載入本檔。可選欄位：viewpoints、defaultVp、autoSpeed、autoLabel(seg)、
+// shadowCenter(state, v3)→bool、where(state)→字串、tag、map({g,line,lab,mpx})、qa（QA 模組路徑）。M1 不填，行為不變。
+const EXT = WD.EXT;
 const FOV = 60, NEAR = 0.5, FAR = 16000;
 const PRESET = Object.freeze({
   id: 'floor-038-m1-test', floor: 38,
@@ -88,7 +91,7 @@ async function main() {
   if (!pipeline) throw new Error('createAincradCinemaPipeline 回傳 null（需要 WebGL2）');
 
   // ---- 狀態
-  const vps = WD.VIEWPOINTS;
+  const vps = EXT.viewpoints || WD.VIEWPOINTS;
   const pick = (key, table, def) => (Object.hasOwn(table, q.get(key)) ? q.get(key) : def);
   const state = { seg: 'west', x: 0, n: 0, y: 0, yaw: 0, pitch: 0, vp: 'mouth', date: pick('date', DATES, '0621'), fog: pick('fog', FOGS, 'thin'), post: q.get('post') === '1' };
   if (QA) Object.assign(state, { date: '0621', fog: 'thin', post: false });
@@ -166,7 +169,7 @@ async function main() {
     auto = { route, i: 1, hold: 0, look: null, stuck: 0, len: 0, seg: state.seg };
     state.pitch = 0;
     $('auto').classList.add('active'); $('auto').textContent = '停止自走';
-    say(`自走中（${state.seg === 'west' ? '西段：石門→林口→下山口' : '東段：古道→側望→低頭→前庭→二樓柱廊'}）`);
+    say(EXT.autoLabel ? EXT.autoLabel(state.seg) : `自走中（${state.seg === 'west' ? '西段：石門→林口→下山口' : '東段：古道→側望→低頭→前庭→二樓柱廊'}）`);
   }
   function stopAuto(msg) {
     if (!auto) return;
@@ -188,7 +191,7 @@ async function main() {
       if (wp.hold) { a.hold = wp.hold; a.look = wp.look || null; if (wp.name) say(`自走中：${wp.name}`); } else if (++a.i >= a.route.length) stopAuto(`✓ 抵達終點（實走 ${a.len.toFixed(0)} m，全程在可走路面內）`);
       return;
     }
-    const step = Math.min(dist, AUTO[a.seg] * dt), [nx, nn] = WD.tryMove(a.seg, state.x, state.n, (dx / dist) * step, (dn / dist) * step);
+    const step = Math.min(dist, (AUTO[a.seg] || EXT.autoSpeed || AUTO.west) * dt), [nx, nn] = WD.tryMove(a.seg, state.x, state.n, (dx / dist) * step, (dn / dist) * step);
     const moved = Math.hypot(nx - state.x, nn - state.n);
     a.len += moved; a.stuck = moved < step * 0.2 ? a.stuck + dt : 0;
     state.x = nx; state.n = nn;
@@ -225,7 +228,8 @@ async function main() {
       g.fillStyle = '#ffe27a'; g.strokeStyle = '#222'; g.beginPath(); g.arc(a, b, 3.2, 0, 7); g.fill(); g.stroke();
     });
     const lab = (t, x, n, dx, dy) => { const [a, b] = mpx(x, n); g.fillStyle = 'rgba(0,0,0,0.6)'; g.fillText(t, a + dx + 1, b + dy + 1); g.fillStyle = '#fff'; g.fillText(t, a + dx, b + dy); };
-    lab('1 林口・2 石門', WD.W.x0, WD.W.n0, -30, 16); lab('3–5 古道', vps[2].x, vps[2].n, 8, 10); lab('6–7 主殿', F[0] * 0 + WD.fromG(WD.G.L, 0)[0], WD.fromG(WD.G.L, 0)[1], 10, -10);
+    if (EXT.map) EXT.map({ g, line, lab, mpx });
+    else { lab('1 林口・2 石門', WD.W.x0, WD.W.n0, -30, 16); lab('3–5 古道', vps[2].x, vps[2].n, 8, 10); lab('6–7 主殿', F[0] * 0 + WD.fromG(WD.G.L, 0)[0], WD.fromG(WD.G.L, 0)[1], 10, -10); }
     lab('N', 0, R - 160, -4, 0);
     return c;
   }
@@ -323,7 +327,7 @@ async function main() {
       sunDirV.set(Math.cos(el) * Math.sin(az), Math.sin(el), -Math.cos(el) * Math.cos(az));
     } else sunDirV.subVectors(sun.position, sun.target.position).normalize();
     // 陰影範圍：西段跟人、東段對準橋谷（橋身、谷底與兩岸同時入鏡），以 80 m 為格避免邊走邊重畫
-    if (state.seg === 'east') { const [s] = WD.toG(state.x, state.n), [cx, cn] = WD.fromG(Math.round(s / 80) * 80, 40); center.set(cx, 250, -cn); } else center.set(Math.round(state.x / 80) * 80, Math.round(state.y / 40) * 40, -Math.round(state.n / 80) * 80);
+    if (state.seg === 'east') { const [s] = WD.toG(state.x, state.n), [cx, cn] = WD.fromG(Math.round(s / 80) * 80, 40); center.set(cx, 250, -cn); } else if (!(EXT.shadowCenter && EXT.shadowCenter(state, center))) center.set(Math.round(state.x / 80) * 80, Math.round(state.y / 40) * 40, -Math.round(state.n / 80) * 80);
     if (!center.equals(lastCenter) || sunDirV.distanceToSquared(lastSun) > 1e-8) { lastCenter.copy(center); lastSun.copy(sunDirV); shadowDirty = Math.max(shadowDirty, 1); }
     sun.target.position.copy(lastCenter);
     sun.position.copy(lastCenter).addScaledVector(sunDirV, SHADOW_DIST);
@@ -332,7 +336,7 @@ async function main() {
 
   // ---- 初始狀態
   const hud = $('hud');
-  const startVp = q.get('vp') === 'top' ? 'mouth' : q.get('vp') || 'mouth';
+  const startVp = q.get('vp') === 'top' ? 'mouth' : q.get('vp') || EXT.defaultVp || 'mouth';
   const v0 = setVp(startVp);
   const num = (key) => (q.has(key) && Number.isFinite(parseFloat(q.get(key))) ? parseFloat(q.get(key)) : null);
   if (!QA) {
@@ -409,8 +413,8 @@ async function main() {
       uiTs = ts;
       const st = stats(live.iv), over = live.calls >= BUDGET.calls || live.tris >= BUDGET.tris;
       let where;
-      if (state.seg === 'east') { const [s, d] = WD.toG(state.x, state.n); where = `東段 s${s.toFixed(0)} d${d.toFixed(0)}`; } else { const [a, b] = WD.toW(state.x, state.n); where = `西段 a${a.toFixed(0)} b${b.toFixed(0)}`; }
-      hud.textContent = `白盒 M1｜${st ? st.fps.toFixed(0) : '—'} FPS｜calls ${live.calls}｜${(live.tris / 1e6).toFixed(2)} M 面${over ? ' ⚠超預算' : ''}｜${where}｜+${state.y.toFixed(1)} m｜方位 ${bearing().toFixed(0)}° 俯仰 ${(state.pitch * R2D).toFixed(0)}°`;
+      if (state.seg === 'east') { const [s, d] = WD.toG(state.x, state.n); where = `東段 s${s.toFixed(0)} d${d.toFixed(0)}`; } else if (EXT.where) where = EXT.where(state); else { const [a, b] = WD.toW(state.x, state.n); where = `西段 a${a.toFixed(0)} b${b.toFixed(0)}`; }
+      hud.textContent = `${EXT.tag || '白盒 M1'}｜${st ? st.fps.toFixed(0) : '—'} FPS｜calls ${live.calls}｜${(live.tris / 1e6).toFixed(2)} M 面${over ? ' ⚠超預算' : ''}｜${where}｜+${state.y.toFixed(1)} m｜方位 ${bearing().toFixed(0)}° 俯仰 ${(state.pitch * R2D).toFixed(0)}°`;
       if (!mapBox.hidden) drawMap();
     }
   });
@@ -422,7 +426,7 @@ async function main() {
     describe: () => sky.describe(), buildStats: ctx.stats, startAuto, isAuto: () => !!auto, autoText: () => autoState.textContent,
   };
   window.__m1 = api;
-  if (QA) import('./m1-qa.js').then((m) => m.runQa(api)).catch((e) => report('QA 模組失敗', e));
+  if (QA) import(EXT.qa || './m1-qa.js').then((m) => m.runQa(api)).catch((e) => report('QA 模組失敗', e));
   else if (q.get('auto') === '1') startAuto();
 }
 
