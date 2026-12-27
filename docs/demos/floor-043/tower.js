@@ -97,7 +97,11 @@ export function buildTower(scene) {
   const inside = interior(root);
   mirrorLayer(root);
   spray.traverse((o) => o.layers.disable(2));
-  let stairs;
+  const depths = vestibule(portal);
+  let far = false;
+  let stairs,
+    opened = 0,
+    unbarred = 0;
   return {
     showInterior(id) {
       const cut = id === 'T01',
@@ -118,20 +122,64 @@ export function buildTower(scene) {
     // 海面兩個遠景共用同一扇門和五紋。其餘視點恢復原始入口及內部尺度。
     distant(enabled) {
       shell.visible = flanks.visible = !enabled;
+      far = enabled;
+      depths.visible = far && unbarred > 0;
       if (enabled) portal.scale.set(1.29, 1.57, 0.823);
       else portal.scale.setScalar(1);
     },
+    // 已經打通的境域，刻紋一直亮著。次序是金、水、木、火、土。
+    marks(list) {
+      enamel.forEach((m, i) => (m.userData.won = list.includes(['metal', 'water', 'wood', 'fire', 'earth'][i])));
+      this.open(opened);
+    },
+    // 五紋到齊以後門就一直開著。k 是開了多少。
+    unbar(k) {
+      if (k === unbarred) return;
+      unbarred = k;
+      depths.visible = far && k > 0;
+      this.open(opened);
+    },
+    // 鐘響一聲，那一枚刻紋亮一下。k 從一降到零。
+    pulse(i, k) {
+      const m = enamel[i];
+      if (m.userData.won) m.emissiveIntensity = 2.6 + 7 * k;
+    },
     open(v) {
-      enamel.forEach((m) => (m.emissiveIntensity = v * 1.43));
+      opened = v;
+      const wide = Math.max(v, unbarred);
+      enamel.forEach((m) => {
+        const lit = m.userData.won ? 1 : v;
+        // 沒點亮的像蒙了一層灰，點亮的自己發光。
+        m.color.setScalar(0.4 + 0.6 * lit);
+        m.emissiveIntensity = m.userData.won ? 2.6 : v * 1.43;
+      });
       doors.forEach((g, i) => {
         // 以原有立軸向塔內轉動，保留圓拱和門檻位置。
         const side = i ? 1 : -1;
         const pivot = new T.Vector3(side * 14.29, 0, 59.45);
-        g.rotation.y = -side * v * 1.304;
+        g.rotation.y = -side * wide * 1.304;
         g.position.copy(pivot).sub(pivot.clone().applyQuaternion(g.quaternion));
       });
     },
   };
+}
+
+// 遠景的塔是空殼，門開了會直接看穿。門後補一段彎進去的昏暗內壁，底下留一點燭光。
+function vestibule(portal) {
+  const g = new T.CylinderGeometry(25, 25, 66, 32, 24, false),
+    p = g.attributes.position,
+    c = new Float32Array(p.count * 3),
+    hue = new T.Color();
+  for (let i = 0; i < p.count; i++) {
+    const low = Math.exp(-(p.getY(i) + 33) / 9),
+      deep = Math.min(1, Math.max(0, 0.5 - p.getZ(i) / 50));
+    hue.setHex(0x030202).lerp(new T.Color(0xffb45e), Math.min(1, 1.15 * low * (0.35 + 0.65 * deep))).toArray(c, i * 3);
+  }
+  g.setAttribute('color', new T.BufferAttribute(c, 3));
+  const m = mesh(portal, g, new T.MeshBasicMaterial({ vertexColors: true, side: T.BackSide }), 0, 32.6, 32);
+  m.visible = m.castShadow = false;
+  m.name = 'floor43_tower_vestibule';
+  return m;
 }
 
 function interior(root) {

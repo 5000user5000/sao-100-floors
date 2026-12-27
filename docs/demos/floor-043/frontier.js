@@ -96,6 +96,14 @@ export function strata(i, instanced = false) {
  #include <normal_fragment_maps>
  normal=normalize(normal+vec3(dFdx(vein),dFdy(vein),0.)*.94);`,
         );
+    // 金屬反光只留在陡壁上。平地也反光的話，走在上面對著低垂的太陽會白成一片。
+    if (i === 0 && !instanced)
+      s.fragmentShader = s.fragmentShader
+        .replace(
+          '#include <roughnessmap_fragment>',
+          '#include <roughnessmap_fragment>\nfloat levelGround=smoothstep(.55,.88,abs(normalize(cross(dFdx(strataPos),dFdy(strataPos))).y));\nroughnessFactor=mix(roughnessFactor,.94,levelGround);',
+        )
+        .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor*=1.-.7*levelGround;');
   };
   return m;
 }

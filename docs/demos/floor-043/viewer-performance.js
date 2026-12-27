@@ -59,8 +59,14 @@ export function shareGovernor() {
       mean = 0.017;
       patience = 90;
     },
-    next(dt, labour, quality) {
+    // floor 是這個地方最低可以降到多少。花海滿是細碎的花瓣，降多了會糊成一片。
+    next(dt, labour, quality, floor = 0) {
       if (quality === 'high') return 1;
+      const last = SHARES.findLastIndex((v) => v >= floor);
+      if (notch > last) {
+        notch = last;
+        trial.left = 0;
+      }
       // 太長的間隔多半是載入或剛切回分頁，不列入計算。
       if (!(dt > 0 && dt < 0.15)) return SHARES[notch];
       mean += (dt - mean) * 0.06;
@@ -86,13 +92,13 @@ export function shareGovernor() {
         slow.count++;
       }
       pressure = mean > 0.020 ? Math.max(0, pressure) + mean * 60 : mean < 0.0185 ? Math.min(0, pressure) - 1 : pressure * 0.9;
-      if (pressure > 40 && notch < SHARES.length - 1 && !trial.hold) {
+      if (pressure > 40 && notch < last && !trial.hold) {
         // 剛調高就又撐不住，下次等久一點再試。
         patience = Math.min(1800, patience * 2);
         pressure = 0;
         const before = slow.sum / slow.count,
           // 很慢時一次降兩檔。只降一檔省下的時間太少，會淹沒在平常的起伏裡。
-          step = Math.min(before > 0.04 ? 2 : 1, SHARES.length - 1 - notch);
+          step = Math.min(before > 0.04 ? 2 : 1, last - notch);
         notch += step;
         Object.assign(trial, { left: 32, sum: 0, before, step });
       } else if (pressure < -patience && notch) {

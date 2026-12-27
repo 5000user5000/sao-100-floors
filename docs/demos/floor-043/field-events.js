@@ -57,6 +57,11 @@ export function strikeWorld(w, h) {
   if (!Number.isInteger(w) || !worlds[w]) return 0;
   return affect(h, w);
 }
+// 大範圍的衝擊倒得參差：中間倒得多，越往外越稀，一叢一叢地留下。
+function spared(x, r, gene, share) {
+  const clump = 0.5 + 0.5 * Math.sin(x * 1.9 + 2.1 * Math.sin(r * 1.3)) * Math.cos(r * 1.7 + 1.6 * Math.sin(x * 1.1));
+  return clump * 0.6 + ((gene >>> 9) & 255) / 640 > 0.7 * (1 - share * share);
+}
 function affect(h, w) {
   if (!h || typeof h !== 'object') return 0;
   const {
@@ -126,7 +131,7 @@ function affect(h, w) {
         const rx = pt.x - a - dx * t,
           rz = pt.r - d - dr * t,
           dist = Math.hypot(rx, rz);
-        if (dist > radius) continue;
+        if (dist > radius || (h.ragged && spared(pt.x, pt.r, pt.gene, dist / radius))) continue;
         const old = set.get(pt.id),
           life = durations[kind] * (0.88 + (0.12 * ((pt.gene >>> 16) & 255)) / 255);
         const delay = L2 ? (t * Math.sqrt(L2)) / 25 : dist / (kind === 'blast' ? 12 : 24);

@@ -5,6 +5,9 @@ import { plazaTrees, plazaBeds, avenueTrees } from './plaza-trees.js';
 import { fields, inside } from './field-plan.js';
 import { worlds, region } from './realm-plan.js';
 import { people, things } from './story.js';
+import { shedSolids } from './shed-plan.js';
+import { foot, spireAt, inHall, inKeep, inward, lane, state as spire, tread } from './spire-plan.js';
+import { LEVEL, deckAt, inSea, keep, solids as tideSolids } from './tide-plan.js';
 
 const { sin, cos, abs, min, max, hypot, floor, round, sign, PI } = Math;
 export const BODY = 0.34;
@@ -15,24 +18,26 @@ export const STEEP = 1.15;
 const across = (p, i) => p.x * cos(i * step) + p.z * sin(i * step),
   outward = (p, i) => p.x * sin(i * step) - p.z * cos(i * step);
 
-// 所在的地區。海面不能走，傳回 null。
+// 所在的地區。鏡堤的海面也算一區，下得去，能不能站住由 tide-plan.js 決定。層緣以外傳回 null。
 export function zoneOf(p) {
   if (hypot(p.x, p.z) > R - 4) return null;
   const turn = (Math.atan2(p.x, -p.z) / step + 5) % 5,
     i = round(turn) % 5;
   if (outward(p, i) < gate) return 'city';
-  if (region(i, across(p, i), outward(p, i))) return i === 1 ? null : worlds[i];
-  if (i === 1 && abs(across(p, 1)) < (span * (R - outward(p, 1))) / (R - gate)) return null;
+  if (inSea(p)) return worlds[1];
+  if (region(i, across(p, i), outward(p, i))) return worlds[i];
   return fields[floor(turn) % 5];
 }
 
-// 城牆只有四座城門走得出去，水門外是海。人和目標隔著城牆時，先走到總路程最短的那座城門。
-const exits = [0, 2, 3, 4].map((i) => point(i * step, gate + 4)).map(([x, , z]) => ({ x, z }));
+// 往花海和四境走四座旱門，往鏡堤只有水門。人和目標隔著城牆時，先走到總路程最短的那座城門。
+const [water, ...exits] = [1, 0, 2, 3, 4].map((i) => point(i * step, gate + 4)).map(([x, , z]) => ({ x, z }));
 export function lead(at, goal) {
   const within = (p) => zoneOf(p) === 'city',
     far = (a, b) => hypot(a.x - b.x, a.z - b.z);
-  if (within(at) === within(goal)) return goal;
-  const by = exits.reduce((a, b) => (far(at, a) + far(a, goal) <= far(at, b) + far(b, goal) ? a : b));
+  const wet = [at, goal].map((p) => zoneOf(p) === worlds[1]);
+  if (within(at) === within(goal) && wet[0] === wet[1]) return goal;
+  // 岸上的花海和海面不相通，要先回城再出水門。
+  const by = (wet[0] || (wet[1] && within(at))) ? water : exits.reduce((a, b) => (far(at, a) + far(a, goal) <= far(at, b) + far(b, goal) ? a : b));
   // 門口到了就指向真正的目標。
   return far(at, by) < 9 ? goal : by;
 }
@@ -134,7 +139,9 @@ export function townSolids(furniture = []) {
   // 傳送門的兩根柱腳，中間走得過去。
   const list = [disc(-1.4, 0, 0.5), disc(1.4, 0, 0.5), ...plazaHalls()];
   // 城裡的人、望遠鏡和工作桌。
-  for (const p of people) list.push(disc(p.x, p.z, 0.36));
+  for (const p of people) if (!p.y) list.push(Object.assign(disc(p.x, p.z, 0.36), { who: p.id }));
+  list.push(...shedSolids());
+  list.push(...tideSolids());
   for (const p of things) list.push(p.r ? disc(p.x, p.z, p.r) : slab(p.x, p.z, p.yaw, p.hw, p.hd, 1));
   for (const q of town) {
     if (q.type !== 4) list.push(...houses(q));
@@ -185,16 +192,28 @@ export function createGround({ footing, solids = [] }) {
     }
   }
   add(solids);
+  // 人換了地方，原來那裡就走得過去。
+  function shift(who, p) {
+    let own = null;
+    for (const list of cells.values()) for (let i = list.length - 1; i >= 0; i--) if (list[i].who === who) own = list.splice(i, 1)[0];
+    if (own) add([{ ...own, x: p.x, z: p.z }]);
+  }
   const none = [];
+  // 塔裡一層疊一層，沒說高度的就照主角站的那一層算。
+  let level = 0;
+  const stand = (y) => (level = y),
+    inside = (p) => spire.open && inKeep(p);
   const near = (x, z) => cells.get(key(floor(x / CELL), floor(z / CELL))) ?? none;
   function heightAt(p) {
+    if (inside(p)) return tread({ x: p.x, z: p.z, y: p.y ?? level }, 0.8)?.y ?? null;
     const zone = zoneOf(p);
     if (!zone) return null;
     // 兩區的交界高度為零，剛好落在線上時查不到。
+    if (zone === worlds[1]) return deckAt(p);
     return zone === 'city' ? pavementAt(p.x, p.z) : (footing(zone, p) ?? 0);
   }
   // 物體底部離腳下的地面夠高就從底下走過去。
-  const overhead = (o) => o.base > 1.9;
+  const overhead = (o, x, z) => o.base > 1.9 || (o.keep && x !== undefined && lane({ x, z }));
   // 離障礙表面多遠，負數表示已經在裡面。n 為往外推的方向。
   function gap(o, x, z, n) {
     const dx = x - o.x,
@@ -227,14 +246,21 @@ export function createGround({ footing, solids = [] }) {
     n.z = -nu * o.s + nv * o.c;
     return d;
   }
+  // 小地圖用：附近的障礙，每個只列一次。
+  function within(x, z, far) {
+    const found = new Set();
+    for (let u = floor((x - far) / CELL); u <= floor((x + far) / CELL); u++)
+      for (let v = floor((z - far) / CELL); v <= floor((z + far) / CELL); v++) for (const o of cells.get(key(u, v)) ?? none) found.add(o);
+    return found;
+  }
   const n = { x: 0, z: 0 };
-  const free = (x, z, pad = BODY) => zoneOf({ x, z }) !== null && !near(x, z).some((o) => !overhead(o) && gap(o, x, z, n) < pad - 0.01);
+  const free = (x, z, pad = BODY) => zoneOf({ x, z }) !== null && !near(x, z).some((o) => !overhead(o, x, z) && gap(o, x, z, n) < pad - 0.01);
   // 撞到就沿表面滑開。擠不出去時留在原地。
   function push(x, z) {
     for (let k = 0; k < 4; k++) {
       let moved = false;
       for (const o of near(x, z)) {
-        if (overhead(o)) continue;
+        if (overhead(o, x, z)) continue;
         const d = gap(o, x, z, n);
         if (d >= BODY - 1e-4) continue;
         x += n.x * (BODY - d);
@@ -251,6 +277,8 @@ export function createGround({ footing, solids = [] }) {
     const up = y - from.y,
       run = hypot(to.x - from.x, to.z - from.z);
     // 由高處往下不攔，避免站在坡底出不來。
+    // 在水裡從踩得到底走到踩不到底，身子是浮著過去的。
+    if (y === LEVEL && from.y < LEVEL && from.y > LEVEL - 1.6) return y;
     return up <= RISE || up <= run * STEEP ? y : null;
   }
   // 從 p 走 (dx, dz)。傳回新的位置，走不過去時為原位。
@@ -260,6 +288,16 @@ export function createGround({ footing, solids = [] }) {
     for (let k = 0; k < count; k++) {
       const ux = dx / count,
         uz = dz / count;
+      // 樓梯、橋和圓廳不靠障礙物擋人，每一步都落在最近的踏面上。
+      if (spire.open && (inKeep(at) || inKeep({ x: at.x + ux, z: at.z + uz }))) {
+        const goal = { x: at.x + ux, z: at.z + uz };
+        if (inKeep(goal)) {
+          const o = tread({ ...goal, y: at.y }, 1.4);
+          if (!o) break;
+          at = footAt(o);
+          continue;
+        }
+      }
       let next = null;
       // 正面走不通時試著只走一個方向，沿著坡或海岸滑過去。
       for (const [a, b] of [[ux, uz], [ux, 0], [0, uz]]) {
@@ -275,8 +313,27 @@ export function createGround({ footing, solids = [] }) {
     }
     return at;
   }
+  const footAt = (o) => {
+    const p = spireAt(o.u, o.v, o.y);
+    return { x: p.x, y: p.y, z: p.z };
+  };
+  // 在水裡朝 way 的方向，手搆不搆得到岸。搆得到就傳回爬上去以後站的地方。
+  function ledge(p, way) {
+    if (zoneOf(p) !== worlds[1] || p.y > LEVEL + 0.02) return null;
+    for (const d of [0.55, 0.9, 1.25, 1.6]) {
+      const x = p.x + sin(way) * d,
+        z = p.z + cos(way) * d,
+        y = heightAt({ x, z });
+      if (y !== null && y - LEVEL > RISE && y - LEVEL < 2.7 && free(x, z, BODY + 0.05)) return { x, y, z };
+    }
+    return null;
+  }
   // 離 p 最近、站得住的地方。
   function settle(p, far = 60) {
+    if (inside(p)) {
+      const o = tread({ x: p.x, z: p.z, y: p.y ?? 0 }, 6);
+      if (o) return (level = o.y), footAt(o);
+    }
     for (let r = 0; r <= far; r += r < 4 ? 0.5 : 2)
       for (let k = 0, m = max(1, round(r * 4)); k < m; k++) {
         const a = (k * 2 * PI) / m,
@@ -286,8 +343,26 @@ export function createGround({ footing, solids = [] }) {
       }
     return null;
   }
+  // 塔裡的鏡頭：外牆、圓廳的牆、踏面和橋面會擋住，扶手不會。
+  function within2(origin, dir, far) {
+    const hall = inHall({ x: origin.x, y: origin.y, z: origin.z }),
+      [u0, v0] = inward(origin),
+      home = hypot(u0, v0);
+    for (let t = 0.2; t <= far; t += 0.2) {
+      const p = { x: origin.x + dir.x * t, y: origin.y + dir.y * t, z: origin.z + dir.z * t },
+        [u, v] = inward(p),
+        r = hypot(u, v);
+      if (hall && r < spire.shell && p.y < 345.6 && home >= spire.shell) return max(0, t - 0.2);
+      if (hall ? r > 21.4 : home < 58 && r > 55.8 && !(abs(u) < 12.4 && v > 0 && p.y < 34)) return max(0, t - 0.2);
+      if (home > 64 && r < 69 && !(abs(u) < 12.4 && v > 0 && p.y < 34)) return max(0, t - 0.2);
+      const y = tread({ ...p, y: p.y - 0.7 }, 0.05)?.y;
+      if (y !== undefined && p.y < y + 0.25 && p.y > y - 0.8) return max(0, t - 0.2);
+    }
+    return Infinity;
+  }
   // 鏡頭的視線。origin 往 dir 走多遠碰到牆或地面。細長的燈柱和樹幹不算。
   function cast(origin, dir, far) {
+    if (inside(origin)) return within2(origin, dir, far);
     let best = Infinity;
     const seen = new Set(),
       flat = hypot(dir.x, dir.z);
@@ -333,12 +408,12 @@ export function createGround({ footing, solids = [] }) {
     }
     return best;
   }
-  return { add, heightAt, free, move, settle, cast };
+  return { add, shift, stand, heightAt, free: (x, z, pad) => (inside({ x, z }) ? !!tread({ x, z, y: level }, 0.05) : free(x, z, pad)), move, settle, ledge, cast, within };
 }
 
 // ---- 起步 ----
 // 開始步行時該換到哪個機位、站在哪裡。spot 為空時從該機位的鏡頭位置走起。
-// 塔內、海面和俯瞰沒有可走的地面，改從最近的入口出發。afar 表示離原本看的地方很遠，要告訴玩家。
+// 塔內和俯瞰沒有可走的地面，海面上的機位離岸太遠，都改從最近的入口出發。afar 表示離原本看的地方很遠，要告訴玩家。
 function avenue(i, r) {
   const [x, y, z] = point(i * step, r, 0, 0);
   return { id: 'A0' + (i + 1), spot: { x, y, z } };
@@ -359,10 +434,13 @@ const places = {
 for (const id of ['M03', 'W02', 'S03', 'S04', 'S05', 'T01', 'T02', 'T03']) places[id] = pier;
 // eye 是走開過的鏡頭、指定的門牌或存檔裡的位置，就在那裡站定，朝向不變。
 export function setOut(id, eye = null) {
+  // 塔門開了以後，塔的機位就從塔底起步。
+  if (!eye && spire.open && ['S03', 'S05', 'T01', 'T02', 'T03'].includes(id)) return { id: 'S05', spot: foot, look: foot.look };
   if (!eye) return { spot: null, ...(places[id] ?? { id }) };
+  if (spire.open && inKeep(eye) && tread(eye, 3)) return { id: 'S05', spot: { x: eye.x, y: eye.y, z: eye.z }, here: true };
   const zone = zoneOf(eye),
     spot = { x: eye.x, y: 0, z: eye.z };
-  if (!zone) return pier;
+  if (!zone || (zone === worlds[1] && keep.some((o) => hypot(across(eye, 1) - o.x, outward(eye, 1) - o.r) < o.size + 2))) return pier;
   if (zone !== 'city') return { id: zone, spot, here: true };
   const turn = (Math.atan2(eye.x, -eye.z) / step + 5) % 5;
   return { id: hypot(eye.x, eye.z) < 126 ? 'C01' : 'A0' + ((round(turn) % 5) + 1), spot, here: true };

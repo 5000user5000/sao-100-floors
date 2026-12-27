@@ -2,6 +2,7 @@ import { gate, step, R, tower, center } from './layout.js';
 import { streetAt } from './boulevard.js';
 import { fields } from './field-plan.js';
 import { worlds } from './realm-plan.js';
+import { inward } from './spire-plan.js';
 
 // 由鏡頭的位置判斷身在何處。光、霧、店面、花海和收音都照這裡回報的地方準備，
 // 選單裡的機位只是一個進場的起點，走開以後就不再作準。
@@ -11,6 +12,9 @@ const turnOf = (p) => (Math.atan2(p.x, -p.z) / step + 5) % 5;
 export const outward = (p, i) => p.x * Math.sin(i * step) - p.z * Math.cos(i * step);
 
 function region(p) {
+  // 孤塔裡面分兩處：樓梯和過橋，還有塔頂的圓廳。
+  const deep = Math.hypot(...inward(p));
+  if (deep < 60 && p.y > -3 && p.y < 380) return deep < 24.4 && p.y > 339.2 ? 'T02' : 'T04';
   const d = Math.hypot(p.x, p.z);
   const turn = turnOf(p),
     i = Math.round(turn) % 5;
@@ -50,7 +54,9 @@ export function whereabouts() {
       const away = Math.hypot(p.x - start.eye[0], p.y - start.eye[1], p.z - start.eye[2]);
       let next = region(p);
       // 花海、五境和大街的機位，還在同一區就算沒離開。
-      if (away < (HOME[start.id] ?? 0) || (start.id === 'S01' && next === 'S01') || away < 0.5) next = start.id;
+      // 從塔外走進塔裡，不管離起點多近都算換了地方。
+      const indoor = next[0] === 'T' && start.id[0] !== 'T';
+      if ((away < (HOME[start.id] ?? 0) && !indoor) || (start.id === 'S01' && next === 'S01') || away < 0.5) next = start.id;
       // 站在分界上不來回切換，走出幾公尺才算數。
       if (next !== here && (!mark || Math.hypot(p.x - mark.x, p.y - mark.y, p.z - mark.z) > 5)) {
         here = next;

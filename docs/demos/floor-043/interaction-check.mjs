@@ -27,7 +27,8 @@ for (let i = 0; i < 5; i++) {
     return strikeWorld(index, hit);
   };
   contact(send, { ...p, kind: 'slash', radius: 1.4 });
-  assert.deepEqual(calls, i === 1 ? [] : [worlds[i]]);
+  // 鏡堤的海面也走得到了，蓮田和別的花叢一樣收得到碰撞。
+  assert.deepEqual(calls, [worlds[i]]);
   assert(patches.every((m, j) => j === 5 + i || !m.size));
   tick(40);
   assert(patches.every((m) => !m.size));
@@ -38,4 +39,4 @@ for (let i = 0; i < 5; i++) {
   assert(patches.every((m) => !m.size));
 }
 assert.equal(contact(assert.fail, { x: 0, z: 0, kind: 'step', radius: 1 }), 0);
-console.log('PASS 5 meadows, four walkable realms, sea, city, expiry and ring uploads');
+console.log('PASS 5 meadows, five walkable realms, city, expiry and ring uploads');

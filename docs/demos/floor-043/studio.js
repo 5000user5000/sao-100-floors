@@ -5,7 +5,7 @@ import { dusk, moonlit } from './sky.js';
 import { shaderWarmup } from './warm.js';
 import { aerial } from './aerial.js';
 import { LAYER } from './critters.js';
-import { temporal } from './temporal.js';
+import { swift, temporal } from './temporal.js';
 // 深度兩側成對取樣，降低平坦路面誤判的遮蔽。僅在指定近景啟用。
 // 讀取畫面與深度。最後合成、半解析度遮蔽和輝光共用。
 const reading = `
@@ -221,7 +221,7 @@ export function studio(renderer, world, footY) {
   c=(c-.38)*1.121+.399;
   c=mix(vec3(dot(c,vec3(.21,.72,.07))),c,1.089);
   c*=1.-.247*dot(p-.5,p-.5);
-  gl_FragColor=vec4(c+(jitter-.5)*.012,1.);
+  gl_FragColor=vec4(c+(jitter-.5)*.012,texture2D(beauty,p).a);
  }`,
   });
   // 遮蔽與近處回光變化平緩，用四分之一的像素計算，省下的時間留給輝光。
@@ -321,7 +321,10 @@ export function studio(renderer, world, footY) {
   const composed = (active) => {
     renderer.getDrawingBufferSize(frameSize);
     size.copy(frameSize).multiplyScalar(share).round();
-    return active && frameSize.x * frameSize.y <= 4200000;
+    const on = active && frameSize.x * frameSize.y <= 4200000;
+    // 沒有疊合這道工序時，花瓣要畫成完全不透明。
+    swift.value = on ? 0.25 : 1;
+    return on;
   };
   // 等候其他準備工作時先開始算間接光。
   const light = (camera, active, id) => (composed(active) ? gi.ahead(camera, id) : null);
@@ -605,7 +608,7 @@ export function studio(renderer, world, footY) {
     prime,
     async afar(scene, camera, active, alive, calm, extras) {
       if (!composed(active)) return;
-      while (alive() && !calm()) await new Promise((next) => setTimeout(next, 250));
+      for (const since = performance.now(); alive() && !calm() && performance.now() - since < 2000; ) await new Promise((next) => setTimeout(next, 250));
       await Promise.all(into(() => drift.each((s, c) => renderer.compileAsync(s, c))));
       await warmup.afar(scene, camera, true, alive, calm, extras);
     },
