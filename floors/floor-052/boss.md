@@ -9,9 +9,9 @@ recommended_raid_size: 36
 weaknesses: ["頸扣（鏈子繃緊時傷害 ×2.3）", "踉蹌、撞暈、被拽住時（傷害 ×1.5）"]
 last_attack_bonus: "零點砝碼"
 ai_assisted: true
-ai_role: "AI 依層主方向撰寫規格、製作遊戲，數值取自遊戲程式，待層主審閱"
+ai_role: "AI 依層主方向撰寫規格、製作遊戲，數值取自遊戲程式，層主已審閱"
 human_curator: "@dick12339-arch"
-human_reviewed: false
+human_reviewed: true
 ---
 
 # 👹 Boss 檔案：司秤獸・鐵頷（Ironjaw）

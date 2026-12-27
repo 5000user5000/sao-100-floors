@@ -22,9 +22,9 @@ combat_spec:
 balance_note: "倍率高於基本技建議值 2.2。代價是 444 毫秒前搖和 26 點體力，出手時不能扛糧袋"
 floor_tuning: { cooldown_s: 3, stamina_cost: 26 }
 ai_assisted: true
-ai_role: "AI 依層主方向撰寫規格、製作遊戲，數值取自遊戲程式，待層主審閱"
+ai_role: "AI 依層主方向撰寫規格、製作遊戲，數值取自遊戲程式，層主已審閱"
 human_curator: "@dick12339-arch"
-human_reviewed: false
+human_reviewed: true
 ---
 
 # ⚔️ 技能規格：斷秤斬

@@ -9,9 +9,9 @@ diameter_km: 4.9
 recommended_level: "68-72"
 biome: "高空冷風、石拱糧城、麥田、峽谷斷橋、司秤塔迷宮"
 ai_assisted: true
-ai_role: "AI 依層主方向撰寫規格、製作遊戲，數值取自遊戲程式，待層主審閱"
+ai_role: "AI 依層主方向撰寫規格、製作遊戲，數值取自遊戲程式，層主已審閱"
 human_curator: "@dick12339-arch"
-human_reviewed: false
+human_reviewed: true
 ---
 
 # 第 52 層：懸穀城與逆秤糧廊（Floor 52）

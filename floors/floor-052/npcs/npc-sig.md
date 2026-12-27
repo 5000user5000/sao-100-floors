@@ -7,9 +7,9 @@ home_floor: 52
 faction_or_guild: "懸穀城居民"
 is_ai_npc: true
 ai_assisted: true
-ai_role: "AI 依層主方向撰寫規格、製作遊戲，數值取自遊戲程式，待層主審閱"
+ai_role: "AI 依層主方向撰寫規格、製作遊戲，數值取自遊戲程式，層主已審閱"
 human_curator: "@dick12339-arch"
-human_reviewed: false
+human_reviewed: true
 ---
 
 # 🧑‍🎨 人物檔案：希格
