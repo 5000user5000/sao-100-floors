@@ -1,5 +1,5 @@
 // Cache only the assets needed by the local single-player floor.
-const shellCacheName = 'floor-084-v1.2.0';
+const shellCacheName = 'floor-084-v1.2.1';
 const dependencyCacheName = 'floor-084-dependencies-v1';
 const legacyCacheName = 'floor-084-v1.0.0';
 const local = new URL('./', self.location.href);
@@ -8,7 +8,8 @@ const shell = [
   './', './index.html', './floor.css', './runtime/index.js',
   './runtime/floor.config.js', './runtime/topology.js', './runtime/environment.js',
   './runtime/kitbash-zones.js', './runtime/combat-ai.js', './runtime/controls-camera.js',
-  './runtime/hud-audio.js', './runtime/hero-avatar.js', './runtime/ring-city.js', './runtime/guidance.js', './runtime/vfx.js', './runtime/city-life.js',
+  './runtime/hud-audio.js', './runtime/hero-avatar.js', './runtime/ring-city.js', './runtime/guidance.js', './runtime/vfx.js', './runtime/city-life.js', './runtime/props.js',
+  './models/props/wooden_crate_02.glb', './models/props/Barrel_01.glb', './models/props/barrel_stove.glb', './models/props/metal_tool_chest.glb', './models/props/wooden_barrels_01.glb', './models/props/hanging_industrial_lamp.glb',
   './textures/dark_iron_diff.webp', './textures/dark_iron_rough.webp', './textures/cobble_diff.webp', './textures/cobble_rough.webp', './models/star-rivet-swordsman.glb', sharedLogin.href,
 ];
 

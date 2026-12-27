@@ -43,4 +43,5 @@ npx tsc -p docs/demos/floor-084/tsconfig.json
 ## 素材來源
 
 - `textures/`：Poly Haven 的 `metal_plate`（鋼構、盔甲與青銅表面的鉚接鋼板紋）與 `cobblestone_floor_02`（城中石板地），皆為 CC0，從本倉庫 `docs/demos/floor-001/textures/pbr/` 原檔複製，詳見 `textures/CREDITS_CC0.json`。遊戲只取貼圖亮度做世界座標三向投影，顏色仍沿用本層配色。
+- `models/props/`：Poly Haven 的木箱、鐵桶、桶爐、工具箱、木桶堆與工業吊燈，皆為 CC0，作者與修改方式見 `models/props/CREDITS.json`（1k 版簡化、貼圖縮為 512 px WebP、meshopt 壓縮）。
 - 飛艇、纜車、旗幟、齒輪、蒸汽、機械海鷗與街上行人都是程式生成的佈景，沒有碰撞，也不影響路線與戰鬥。

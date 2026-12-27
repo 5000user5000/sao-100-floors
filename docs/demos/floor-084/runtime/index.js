@@ -10,6 +10,7 @@ import { animateRig, createRig, createWorld, detachRigFromBatches, marker, point
 import { loadHeroAvatar } from './hero-avatar.js';
 import { createRingCity } from './ring-city.js';
 import { createCityLife } from './city-life.js';
+import { loadProps } from './props.js';
 import { createGuidance, createMenu, loadSettings } from './guidance.js';
 import { createVfx } from './vfx.js';
 import { createPhysics, surfaceAt } from './topology.js';
@@ -53,6 +54,7 @@ async function mount() {
     const art = createWorld(scene, materials);
     const ring = createRingCity(scene, materials, economical);
     const cityLife = createCityLife(scene, materials, economical);
+    void loadProps(scene, materials);
     const physics = createPhysics();
     const mover = createMover(physics.world);
     const cameraRig = createCameraRig(camera);
