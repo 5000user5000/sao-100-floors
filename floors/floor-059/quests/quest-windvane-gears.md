@@ -39,7 +39,7 @@ ai_workflow: "鎖定 Act VI 鋼鐵可見度 50% 母題 → 設計非戰鬥鍛造
     - **代價與後果**：免去停爐爭議並獲得前線攻略組的即時好感與 **3,000 Col** 補貼，但迷宮零件規格略有公差，風車在高空暴風時仍需安迪手動限速。寫入 `flag_f059_windmill_three_repaired: true`。
 
 - **第三幕：風車重轉**
-  - 制動桿鬆開，巨型白帆緩緩吃風轉動，刺耳的金屬異響徹底消失（聯動 `environment.yaml` 之 `hook_f059_windmill_repaired`）。安迪把一份剛測繪好的「風脊迷宮靜風死角圖」塞進玩家手裡。
+  - 制動桿鬆開，六片巨型木格葉片緩緩迎風轉動，刺耳的金屬異響徹底消失（聯動 `environment.yaml` 之 `hook_f059_windmill_repaired`）。安迪把一份剛測繪好的「風脊迷宮靜風死角圖」塞進玩家手裡。
 
 ## 4. 世界狀態變更、獎勵與跨層伏筆（World Flags & Ripple Effects）
 - **狀態旗標**：

@@ -12,8 +12,10 @@ import {
 } from '../floor-001/town-assets.js';
 import { bakeStatic, joinInstanced } from './danac-batch.js';
 import { KITE, OUTPOST, PATHS, ROAD_HALF, onPath } from './danac-outside.js';
+import { plantElms } from './danac-country.js';
+import { drift } from './danac-land.js';
 
-export function buildDanacNature(scene, mats, pbr, terrainHeight, initialMood, plan, walkHeight) {
+export function buildDanacNature(scene, mats, pbr, terrainHeight, initialMood, plan, walkHeight, solid) {
   const { matStone, matWood, matRoof, matColdsteel, matSail } = pbr;
 
   // =========================================================================
@@ -21,9 +23,9 @@ export function buildDanacNature(scene, mats, pbr, terrainHeight, initialMood, p
   // =========================================================================
   const baseGeo = new THREE.BufferGeometry();
   const bladeVerts = new Float32Array([
-    -0.032, 0.00, 0.00,   0.032, 0.00, 0.00,
-    -0.024, 0.22, 0.02,   0.024, 0.22, 0.02,
-    -0.014, 0.46, 0.07,   0.014, 0.46, 0.07,
+    -0.050, 0.00, 0.00,   0.050, 0.00, 0.00,
+    -0.040, 0.22, 0.02,   0.040, 0.22, 0.02,
+    -0.024, 0.46, 0.07,   0.024, 0.46, 0.07,
      0.000, 0.68, 0.16
   ]);
   const bladeUvs = new Float32Array([
@@ -49,7 +51,7 @@ export function buildDanacNature(scene, mats, pbr, terrainHeight, initialMood, p
     let x, z;
     if (Math.random() < 0.82) {
       z = 34.0 + Math.pow(Math.random(), 0.88) * 102.0;
-      x = (Math.random() - 0.5) * 184.0;
+      x = -90 + Math.random() * 222.0;
       // Keep clear of the south walking path leading out of South Gate
       if (Math.abs(x) < 3.6 && z < 46) continue;
     } else {
@@ -58,14 +60,14 @@ export function buildDanacNature(scene, mats, pbr, terrainHeight, initialMood, p
       // Keep clear of west canyon road
       if (x < 0 && Math.abs(z - 4) < 5.2 && x > -76) continue;
     }
-    if (plan.covered(x, z) || onPath(x, z) || Math.hypot(x - OUTPOST.x, z - OUTPOST.z) < 5.5) continue;
+    if (plan.covered(x, z) || onPath(x, z) || solid(x, z) || Math.hypot(x - OUTPOST.x, z - OUTPOST.z) < 5.5) continue;
     const y = terrainHeight(x, z);
     offsets[placed * 3] = x;
     offsets[placed * 3 + 1] = y - 0.02;
     offsets[placed * 3 + 2] = z;
     scales[placed] = 0.56 + Math.random() * 0.82;
     rots[placed] = Math.random() * Math.PI * 2;
-    tints[placed] = Math.random();
+    tints[placed] = 0.75 * drift(x, z) + 0.25 * Math.random();
     placed++;
   }
 
@@ -155,10 +157,10 @@ export function buildDanacNature(scene, mats, pbr, terrainHeight, initialMood, p
       varying vec3 vWorldPos;
 
       void main() {
-        // Deep root AO -> velvety highland emerald -> sunlit golden-green blade tip
-        vec3 rootCol = vec3(0.012, 0.040, 0.014);
-        vec3 midCol  = mix(vec3(0.032, 0.145, 0.036), vec3(0.064, 0.195, 0.034), vTint);
-        vec3 tipCol  = mix(vec3(0.125, 0.305, 0.055), vec3(0.235, 0.385, 0.080), vTint);
+        // From the shade at the root to a sunlit yellow-green tip, as on the downs of the anime
+        vec3 rootCol = vec3(0.20, 0.34, 0.10);
+        vec3 midCol  = mix(vec3(0.29, 0.48, 0.14), vec3(0.44, 0.62, 0.18), vTint);
+        vec3 tipCol  = mix(vec3(0.50, 0.70, 0.22), vec3(0.74, 0.85, 0.34), vTint);
 
         vec3 col = mix(rootCol, midCol, smoothstep(0.0, 0.50, vHeight));
         col = mix(col, tipCol, smoothstep(0.45, 1.0, vHeight));
@@ -231,8 +233,8 @@ export function buildDanacNature(scene, mats, pbr, terrainHeight, initialMood, p
     let p = 0;
     for (let i = 0; i < count * 2 && p < count; i++) {
       const z = zMin + Math.random() * (zMax - zMin);
-      const x = (Math.random() - 0.5) * xSpread;
-      if ((Math.abs(x) < 3.8 && z < 46) || onPath(x, z)) continue;
+      const x = 20 + (Math.random() - 0.5) * 1.35 * xSpread;
+      if ((Math.abs(x) < 3.8 && z < 46) || onPath(x, z) || solid(x, z)) continue;
       const y = terrainHeight(x, z) + yLift + Math.random() * 0.22;
       pos[p * 3] = x; pos[p * 3 + 1] = y; pos[p * 3 + 2] = z;
       const c = colors[p % colors.length];
@@ -292,11 +294,11 @@ export function buildDanacNature(scene, mats, pbr, terrainHeight, initialMood, p
   const ryeMat = grassMat.clone();
   ryeMat.uniforms = grassUniforms;
   ryeMat.fragmentShader = ryeMat.fragmentShader
-    .replace('vec3(0.012, 0.040, 0.014)', 'vec3(0.08, 0.07, 0.02)')
-    .replace('vec3(0.032, 0.145, 0.036)', 'vec3(0.32, 0.27, 0.08)')
-    .replace('vec3(0.064, 0.195, 0.034)', 'vec3(0.42, 0.34, 0.10)')
-    .replace('vec3(0.125, 0.305, 0.055)', 'vec3(0.68, 0.54, 0.18)')
-    .replace('vec3(0.235, 0.385, 0.080)', 'vec3(0.82, 0.68, 0.26)');
+    .replace('vec3(0.20, 0.34, 0.10)', 'vec3(0.08, 0.07, 0.02)')
+    .replace('vec3(0.29, 0.48, 0.14)', 'vec3(0.32, 0.27, 0.08)')
+    .replace('vec3(0.44, 0.62, 0.18)', 'vec3(0.42, 0.34, 0.10)')
+    .replace('vec3(0.50, 0.70, 0.22)', 'vec3(0.68, 0.54, 0.18)')
+    .replace('vec3(0.74, 0.85, 0.34)', 'vec3(0.82, 0.68, 0.26)');
   const ryeMesh = new THREE.Mesh(ryeGeo, ryeMat);
   ryeMesh.frustumCulled = false;
   scene.add(ryeMesh);
@@ -304,32 +306,19 @@ export function buildDanacNature(scene, mats, pbr, terrainHeight, initialMood, p
   // Everything here stands still and is baked below into one mesh per material
   const still = new THREE.Group();
   // =========================================================================
-  // 3. GIANT QUIET ELM TREE (Canon Anchor) + 22 ORGANIC TREES & BOULDERS
+  // 3. THE GREAT ELMS OF THE PLAIN (the Quiet Elm is one of them), TREES OF THE TOWN & BOULDERS
   // =========================================================================
+  plantElms(mats, terrainHeight).forEach((t) => still.add(t));
   {
-    const ex = 6, ez = 86;
-    const ey = terrainHeight(ex, ez);
-    const elm = buildOrganicOakTree(mats, 59);
-    elm.position.set(ex, ey - 0.15, ez);
-    elm.scale.setScalar(1.52);
-    still.add(elm);
-
-    // Leeward Stone Bench & Tea Kettle beside the Quiet Elm Tree
+    // Stone bench beside the Quiet Elm
     const bench = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.55, 0.85), matStone);
-    bench.position.set(ex + 2.8, ey + 0.28, ez - 2.0);
+    bench.position.set(8.8, terrainHeight(8.8, 84) + 0.28, 84);
     bench.rotation.y = -0.35;
     bench.castShadow = true;
     still.add(bench);
   }
 
-  const treeSpots = [
-    [-16, 44, 1.05], [16, 46, 0.95], [-28, 56, 1.15], [26, 58, 1.1],
-    [-40, 68, 1.0],  [38, 72, 1.2],  [-22, 82, 0.92], [30, 90, 1.08],
-    [-52, 88, 1.18], [50, 96, 1.02], [-14, 108, 1.12],[22, 114, 0.98],
-    [-36, 118, 1.22],[44, 120, 1.05],[-62, 52, 0.95], [58, 54, 1.1],
-    [-46, 26, 0.88], [48, 28, 0.92], [-60, -14, 1.0], [56, -12, 1.05],
-    [-34, -76, 0.9], [36, -74, 0.95]
-  ];
+  const treeSpots = [[-46, 26, 0.88], [48, 28, 0.92], [-60, -14, 1.0], [56, -12, 1.05], [-34, -76, 0.9], [36, -74, 0.95]];
   // Trees in yards and at corners of the new quarters
   [[44, -8], [80, 21], [104, 8.5], [62, -47], [99, -47], [36, -68], [64, -78], [140, 10], [146, -20], [-34, -74], [-22, -60], [-52, -78], [30, 40], [70, 42], [104, 40]]
     .forEach(([x, z]) => treeSpots.push([x, z, 0.8]));
@@ -340,34 +329,13 @@ export function buildDanacNature(scene, mats, pbr, terrainHeight, initialMood, p
     still.add(tr);
   });
 
-  const boulderSpots = [
-    [-10, 48, 1.1], [12, 54, 0.9], [-24, 68, 1.4], [20, 74, 1.2],
-    [-13, 103, 0.85], [16, 98, 1.3], [-48, 42, 1.5], [46, 40, 1.2],
-    [-64, 84, 1.8], [-88, 50, 2.0], [-92, 30, 2.2], [-82, -12, 2.4]
-  ];
+  const boulderSpots = [[-13, 96, 0.6], [26, 98, 0.7], [-48, 48, 1.2], [-64, 84, 1.6], [-88, 50, 2.0], [-92, 30, 2.2]];
   boulderSpots.forEach(([bx, bz, sc], idx) => {
     const b = buildMossyBoulder(mats, idx + 5);
     b.position.set(bx, terrainHeight(bx, bz) - 0.15, bz);
     b.scale.setScalar(sc);
     still.add(b);
   });
-
-  // Rustic wooden fence lining the edge of the South Gate path
-  for (const side of [-1, 1]) {
-    for (let fz = 35; fz <= 52; fz += 3.5) {
-      const fx = side * 4.4;
-      const fy = terrainHeight(fx, fz);
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 1.15, 6), matWood);
-      post.position.set(fx, fy + 0.55, fz);
-      post.castShadow = true;
-      still.add(post);
-      if (fz < 52) {
-        const rail = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.12, 3.6), matWood);
-        rail.position.set(fx, fy + 0.85, fz + 1.75);
-        still.add(rail);
-      }
-    }
-  }
 
   // =========================================================================
   // 4. SOREN'S KITEWATCH OUTPOST + KITE, FOOTPATHS (the canyon's mouth: danac-world.js)

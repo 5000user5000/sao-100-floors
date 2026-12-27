@@ -35,7 +35,7 @@ lighting:
   sunlight_kelvin_noon: 5800
   sunset_kelvin: 3100
   night_ambient_source: "人工光盤的冷白殘光、磨坊街防風鍛鐵燈籠，以及暖石餐館窗內透出的琥珀燈火"
-  steel_castle_visibility: "鋼鐵可見度 50%：丹納克 12 座風車背面皆裸露大型要塞冷鋼齒輪與傳動軸；站在北側觀測廊道與高原高處，天穹人工光盤的金屬邊框與第 60 層底盤巨型桁架肉眼清晰可辨"
+  steel_castle_visibility: "鋼鐵可見度 50%：丹納克 12 座風車（三號在城內，其餘在城外）背面皆裸露大型要塞冷鋼齒輪與傳動軸；站在北側觀測廊道與高原高處，天穹人工光盤的金屬邊框與第 60 層底盤巨型桁架肉眼清晰可辨"
 
 sensory_details:
   olfactory_scents:

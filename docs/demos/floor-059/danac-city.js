@@ -1,6 +1,8 @@
 // The plan of Danac: streets, rows of houses and what must stay free. No Three.js here. Metres, x east, z south.
 // To change the town edit STREETS, ROWS and FIXED. planCity() fills the rows and gives the same town every time.
 
+import { VILLAGE } from './danac-outside.js';
+
 // Plaza (r 30) lies at the origin. w: width of the paving.
 export const STREETS = [
   { id: '鐵軸磨坊街', a: [-63, -28], b: [130, -28], w: 15 },
@@ -53,7 +55,9 @@ const ROWS = [
   { street: '帆布巷', side: -1, from: 0, to: 31, kinds: ['cottage', 'row'] },
   { street: '麥倉巷', side: 1, from: 0, to: 48, kinds: ['warehouse', 'cottage'] },
   { street: '麥倉巷', side: -1, from: 0, to: 48, kinds: ['cottage', 'row'] },
-  { street: '東城巷', side: 1, from: 0, to: 108, kinds: ['cottage'] }
+  { street: '東城巷', side: 1, from: 0, to: 108, kinds: ['cottage'] },
+  // Where the other windmills once stood
+  { street: '鐵軸磨坊街', side: -1, from: 0, to: 190, kinds: ['warehouse', 'shop', 'workshop', 'row', 'inn'] }
 ];
 
 // w, d: footprint. d stays at 8 m or less so that two rows fit back to back.
@@ -68,20 +72,19 @@ const KINDS = {
 
 // Houses of version 0.1 around the plaza and the tavern: the quests are set among them.
 export const FIXED = [
-  { kind: 'shop', x: 24, z: 14, rot: -Math.PI * 0.62, w: 10.5, d: 8.8, roof: 0x8a5a4c },
+  { kind: 'shop', x: 24, z: 14, rot: -Math.PI * 0.62, w: 10.5, d: 8.8, roof: 0xb84c36 },
   { kind: 'row', x: 28, z: -12, rot: -Math.PI * 0.42, w: 10, d: 8.5 },
-  { kind: 'shop', x: 18, z: 26, rot: -Math.PI * 0.78, w: 9.6, d: 8.2, roof: 0x8a5a4c },
+  { kind: 'shop', x: 18, z: 26, rot: -Math.PI * 0.78, w: 9.6, d: 8.2, roof: 0xb84c36 },
   { kind: 'shop', x: -25, z: -10, rot: Math.PI * 0.45, w: 9.8, d: 8.4 },
-  { kind: 'row', x: -34, z: 16, rot: Math.PI * 0.52, w: 9, d: 7.8, roof: 0x8a5a4c },
-  { kind: 'inn', x: -18, z: 26, rot: Math.PI * 0.8, w: 11.2, d: 9.2, roof: 0x8a5a4c }, // 暖石餐館
+  { kind: 'row', x: -34, z: 16, rot: Math.PI * 0.52, w: 9, d: 7.8, roof: 0xb84c36 },
+  { kind: 'inn', x: -18, z: 26, rot: Math.PI * 0.8, w: 11.2, d: 9.2, roof: 0xb84c36 }, // 暖石餐館
   { kind: 'cottage', x: -42, z: -6, rot: Math.PI * 0.48, w: 8.6, d: 7.6 }
 ];
 
-// x, z, isNo3. The third-mill quest finds its mill by index 1: add new mills at the end.
-export const MILLS = [
-  [-56, -38], [-26, -38, true], [4, -38], [34, -38], [60, -38], [-40, -64], [24, -64], [-10, -72],
-  [84, -38], [108, -38], [116, -68], [48, -70]
-];
+// The third windmill, the only one inside the walls and the largest of the twelve. It stands clear of the brake lever (danac-quests.js).
+export const MILL_THREE = [-26, -40.5];
+/** All twelve: [x, z, isNo3]. The quests and repairs find a mill by its index: 1 is the third mill, the others stand outside the walls. */
+export const MILLS = [VILLAGE.mills[0], [...MILL_THREE, true], ...VILLAGE.mills.slice(1)];
 
 // Kept free: people, quest objects, the forge, Andy's workshop.
 const KEEP = [
@@ -135,7 +138,7 @@ export function toLocal(box, x, z) {
 /** Is a point (with a margin) inside one of the boxes or circles? */
 export const solidIn = (boxes, circles) => (x, z, pad = 0) =>
   circles.some((c) => Math.hypot(c.x - x, c.z - z) < c.r + pad)
-  || boxes.some((b) => { const [lx, lz] = toLocal(b, x, z); return Math.abs(lx) < b.w / 2 + pad && Math.abs(lz) < b.d / 2 + pad; });
+  || boxes.some((b) => { const far = (b.w + b.d) / 2 + 2 * pad; if (Math.abs(b.x - x) > far || Math.abs(b.z - z) > far) return false; const [lx, lz] = toLocal(b, x, z); return Math.abs(lx) < b.w / 2 + pad && Math.abs(lz) < b.d / 2 + pad; });
 
 function corners(b, pad = 0) {
   const c = Math.cos(b.rot), s = Math.sin(b.rot), w = b.w / 2 + pad, d = b.d / 2 + pad;
@@ -164,9 +167,9 @@ const asBox = (s) => {
 export function planCity() {
   const paving = STREETS.map(asBox);
   const walls = WALLS.map((s) => asBox({ ...s, w: 3.6 }));
-  const rounds = [[0, 0, 30.5], ...KEEP, ...MILLS.map(([x, z]) => [x, z, 5.4])];
-  // Sails turn 4 m in front of a tower and come down to 6 m: no roof may stand there.
-  const sails = MILLS.map(([x, z, big]) => ({ x, z: z + 3.4, rot: 0, w: big ? 22 : 19.5, d: 2.4 }));
+  const rounds = [[0, 0, 30.5], ...KEEP, [...MILL_THREE, 7.2]];
+  // The sails turn in front of the tower and come down to 10 m: no roof may stand there.
+  const sails = [{ x: MILL_THREE[0], z: MILL_THREE[1] + 6.2, rot: 0, w: 31, d: 3 }];
   const fixed = FIXED.map((h, i) => ({ ...h, seed: 590 + i }));
   const houses = [], props = PROPS.map((q) => ({ ...q, w: SIZE[q.kind][0], d: SIZE[q.kind][1], top: SIZE[q.kind][2] }));
 

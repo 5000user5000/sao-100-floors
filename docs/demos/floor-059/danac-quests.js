@@ -486,14 +486,14 @@ export function createDanacQuestSystem(scene, pbr, walkHeight, onStateChanged) {
   }
 
   function updateProps(dt, t) {
-    // Animate sparks bursting from Windmill #3 rear gearbox (-26, 18.2, -40.6) while broken
+    // Animate sparks bursting from Windmill #3 rear gearbox (-26, 23.4, -45.6) while broken
     if (sparkPoints.visible) {
       for (let i = 0; i < SPARK_COUNT; i++) {
         const m = spMeta[i];
         const u = (t * 1.45 + m.phase) % 1.0;
         spArr[i * 3]     = -26.0 + m.vx * u;
-        spArr[i * 3 + 1] = 18.2 + m.vy * u - 6.5 * u * u;
-        spArr[i * 3 + 2] = -40.5 + m.vz * u;
+        spArr[i * 3 + 1] = 23.4 + m.vy * u - 6.5 * u * u;
+        spArr[i * 3 + 2] = -45.6 + m.vz * u;
       }
       spGeo.attributes.position.needsUpdate = true;
     }
