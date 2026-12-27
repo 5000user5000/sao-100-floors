@@ -1,3 +1,5 @@
+import {cliffStone,slateMask} from '../render/cliff-stone.js';
+import {falls as eastFalls,stream,width} from '../render/lowlands.js';
 import {basinBlock} from '../render/basin.js';
 import {inField,pathWear,sites,hitsSite} from '../render/wilds.js';
 // Broken slate buttresses, conifer groves and an east-valley spring.
@@ -197,18 +199,19 @@ export function buildRavine(ctx,apronY){
       }
     }
   }
+  const fault=randomStream(49763);
+  const bed=apronY??height;
+  for(let i=0;i<48;i++){
+    const a=2.27+fault()*1.56,r=.55+fault()**2*3.4;
+    const x=eastFalls.x+41*Math.cos(a)+fault()*4,z=eastFalls.z+33*Math.sin(a);
+    select(x,z);
+    mass(x,bed(x,z)-r*.52,z,r*1.55,r,r,slate,0x716e6a,0x948b7a,7,.3);
+  }
   const mat=material.clone();
   mat.vertexColors=true; mat.side=T.DoubleSide;
   mat.onBeforeCompile=(shader,renderer)=>{
     material.onBeforeCompile.call(mat,shader,renderer);
-    shader.fragmentShader=shader.fragmentShader.replace('#include <alphatest_fragment>',`
-      #include <alphatest_fragment>
-      if(vWorld.y>3. && (vWorld.z< -47. || vWorld.z>310.)){
-        float stone=1.-smoothstep(.0,.045,vColor.g-vColor.r);
-        float seam=fract(vWorld.y*.16+vWorld.x*.014+mid.g*.52+.14*grain);
-        diffuseColor.rgb*=1.+stone*(.34*mid.g-.27*(1.-smoothstep(.0,.09,seam)));
-      }
-    `);
+    cliffStone(shader,slateMask,noiseTex);
   };
   mat.customProgramCacheKey=()=> '049-ravine';
   for(const {p,c,lod,cx,cz} of cells.values()){
@@ -245,9 +248,16 @@ export function buildRavine(ctx,apronY){
   // UVs use metres along the channel. The ends disappear beneath rising gravel.
   water.map=noiseTex;
   const geo=new T.BufferGeometry(), p=[], uv=[], idx=[];
-  for(let x=Math.floor(start/8)*8;x<=Math.ceil(end/8)*8;x+=8){
+  // One continuous surface from the plunge pool through the shallow fords.
+  for(let x=eastFalls.x;x<=Math.ceil(end/8)*8;x+=x<48?2:8){
+    const t=T.MathUtils.smoothstep(x,-22,44);
+    const center=stream(x)*(1-t)+channel(x)*t;
     const i=p.length/3;
-    for(const dz of [-4,4]){p.push(x,-.028,channel(x)+bankOffset(x,dz));uv.push(x,dz);}
+    for(const dz of [-4,4]){
+      const offset=dz*.25*(width(x)+1.1)*(1-t)+bankOffset(x,dz)*t;
+      p.push(x,.085-.113*t,center+offset);
+      uv.push(x,dz);
+    }
     if(i) idx.push(i-2,i-1,i,i,i-1,i+1);
   }
   geo.setAttribute('position',new T.Float32BufferAttribute(p,3));

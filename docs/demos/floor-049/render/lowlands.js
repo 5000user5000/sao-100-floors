@@ -26,22 +26,51 @@ export function stream(x){
   return b+(v-b)*t;
 }
 export const width=x=>6.5+1.2*Math.sin(x/14)+.8*Math.sin(x/7);
-export const pool=(x,z)=>Math.hypot((x-falls.x)/42,(z-falls.z)/34);
+// Use the same scalloped shoreline for the bed, water mesh and swim boundary.
+export const shore=a=>1+.073*Math.sin(3*a+.7)+.042*Math.cos(5*a-.4)+.026*Math.sin(8*a);
+export function pool(x,z){
+  const u=(x-falls.x)/42,v=(z-falls.z)/34;
+  return Math.hypot(u,v)/shore(Math.atan2(v,u));
+}
 const smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t);};
-// A hanging stream above the ramp. The final 120 metres spill in two drops.
-export const feederX=z=>-680+Math.max(0,Math.min(1,-z/390))*(9+10*Math.sin((z+480)/46));
+// Keep the terrain and exposed rock on the same hunting-ground contour.
+export function huntRim(x){
+  const bay=42*(1-smooth(Math.abs(x+415)/104))-16*(1-smooth(Math.abs(x+272)/51))
+    +21*(1-smooth(Math.abs(x+553)/48));
+  const foot=323+bay+5*Math.sin(x/17);
+  return [foot,foot+76+17*Math.cos(x/31)+9*Math.sin(x/13)];
+}
+// The stream descends beneath the freight road before the two drops.
+export const culvert={inlet:-58,outlet:-10,lip:388};
+// The upper fall lands on the east side of a sloping saddle. The river
+// curls back across it before the broad lower chute reaches the pool.
+const baseFeederX=z=>z>0?falls.x+12*smooth(z/40)-17*smooth((z-42)/24)-3*smooth((z-70)/49):falls.x+Math.max(0,Math.min(1,-z/390))*(9+10*Math.sin((z+480)/46));
+// Ease the bends out at the lake and the masonry intake.
+export function feederX(z){
+  const bend=smooth((-z-63)/48)*smooth((z+430)/64);
+  return baseFeederX(z)+bend*(8*Math.sin(z/31)+3.7*Math.sin(z/14));
+}
 export function feederY(z){
   if(z< -380)return 484-3*smooth((z+465)/85);
-  if(z< -105)return 481-47*smooth((z+380)/275);
-  if(z<0)return 434-6*smooth((z+105)/105);
-  if(z<33)return 428-270*(z/33)**1.63;
+  if(z< -176)return 481-47*smooth((z+380)/204);
+  if(z<0)return 434-42*smooth((z+176)/118)-4*smooth((z+58)/58);
+  if(z<33)return culvert.lip-(culvert.lip-158)*(z/33)**1.63;
   if(z<63)return 158-10*(z-33)/30;
   return 148-148*Math.min(1,(z-63)/56)**1.75;
 }
+// The only opening faces downstream, underneath the lower curtain.
+export const grotto={x:feederX(119),mouth:115,back:94};
+export function grottoPath(x,z){
+  return (Math.abs(x-grotto.x)<=3.3 && z>=grotto.back+2 && z<=140)
+    || (x>=grotto.x && x<=-632 && Math.abs(z-137)<=3);
+}
+export function grottoFloor(z){
+  return -.19+1.58*smooth((126-z)/16);
+}
 export function lowlandHeight(x,z,h){
-  if(x< -600 && z< -65 && z> -484){
-    const d=Math.abs(x-feederX(z)), k=smooth((z+484)/55)*smooth((-z-65)/46)*smooth((49-d)/29);
-    const y=feederY(z)-1.85+6*smooth((d-4)/10);
+  if(x< -600 && z<culvert.inlet+7 && z> -484){
+    const d=Math.abs(x-feederX(z)), k=smooth((z+484)/55)*smooth((culvert.inlet+7-z)/7)*smooth((49-d)/29);
+    const y=feederY(z)-2+6*smooth((d-5)/10);
     h+=(y-h)*k;
   }
   // Ease into the original western channel below the first ford.
@@ -50,9 +79,29 @@ export function lowlandHeight(x,z,h){
     h+=(-1.5-h)*f;
     if(x>=-26)return h;
   }
-  if(x< -827 || x>=20 || z< -14 || z>395)return h;
-  // Keep the upper freight ramp and the cultivated southern rim intact.
-  const plain=smooth((x+827)/103)*smooth((20-x)/46)*smooth((z+14)/62)*smooth((395-z)/72);
+  if(x< -936 || x>=20 || z< -18 || z>477)return h;
+  // Curve the three walls independently. Fade the cuts before the ford,
+  // freight ramp and mill flume, keeping the settled floor at its old grade.
+  const reach=smooth((-x-60)/165);
+  const north=reach*smooth((Math.abs(x+680)-22)/60);
+  // The two rims close around the plunge pool. The southern bend starts
+  // past the ford, outside the shore path and the hunting loop.
+  const bend=smooth((z-154)/183);
+  const headland=87*smooth((z-161)/105)+51*bend;
+  const w=26+17*Math.sin(z/27)+8*Math.cos(z/11)+4*Math.sin(z/6);
+  const footW=-738+headland-.46*w;
+  const flank=smooth((x-footW+97+w)/(97+w));
+  // Alternate narrow spurs with broader coves; avoid a constant-width
+  // escarpment. The crest stops short of the freight road and town benches.
+  const scallop=Math.sin(x/32)+.52*Math.sin(x/14+.8)+.24*Math.cos(x/7);
+  const footN=48-north*(14+8*scallop);
+  const shoulder=reach*(1-smooth((-x-615)/98));
+  const [huntFoot,huntTop]=huntRim(x);
+  const footS=323+shoulder*(huntFoot-323);
+  const topS=395+shoulder*(huntTop-395);
+  const northSlope=smooth((z+14)/(footN+14+26*(1-flank)));
+  const southSlope=smooth((topS-z)/(topS-footS));
+  const plain=flank*smooth((20-x)/46)*northSlope*southSlope;
   const d=Math.abs(z-stream(x));
   const meadow=smooth((z-190)/52)*(5+3*Math.sin(x/17+z/22)+1.65*Math.cos(x/13-z/12));
   const ground=.9+.22*Math.sin(x/22+z/12)+meadow;
@@ -62,13 +111,46 @@ export function lowlandHeight(x,z,h){
   const y=ground+(.92-ground)*pad;
   const wanted=bank<1 ? bed : y;
   h+=(wanted-h)*plain;
-  if(z>=26 && z<=120 && x< -608){
-    const d=Math.abs(x-feederX(z)), k=smooth((z-26)/7)*smooth((120-z)/9)*smooth((42-d)/26);
-    h+=(feederY(z)-4+9*smooth((d-6)/12)-h)*k;
+  // Interlocking shelves taper out at the foot and crest. The same
+  // relief feeds the visible mesh and the collision slope.
+  if(plain>0 && plain<1 && x< -90){
+    const fold=Math.sin(x/17+z/21)+.51*Math.sin(x/7-z/14)+.32*Math.cos(z/6+x/9);
+    const end=flank*(1-flank);
+    const rim=north*northSlope*(1-northSlope)+shoulder*southSlope*(1-southSlope);
+    h+=reach*(end+rim*flank)*(47*fold+21*Math.sin(z/9+x/32));
+  }
+  if(z>0 && z<140 && x> -860 && x< -560){
+    const dx=x-feederX(z),d=Math.abs(dx);
+    const span=dx<0?148+12*Math.sin(z/17):47+54*(1-smooth(z/58));
+    const wing=smooth(z/12)*smooth((120-z)/13)*smooth((span-d)/(span-14));
+    // Long inclined folds run diagonally across both drops, with a lower,
+    // wider shoulder on the woodland side. Keep the channel below the water.
+    const fold=14*Math.sin(dx/18+z/16)+7*Math.cos(dx/9-z/13);
+    const rise=smooth((d-7)/20);
+    const shelf=feederY(z)-7+rise*(19+fold+(dx>0?12:0));
+    h+=(shelf-h)*wing;
+    if(dx< -25){
+      const foot=Math.hypot((dx+85)/77,(z-87)/52);
+      h+=Math.max(0,48*smooth(1-foot)-h)*smooth((-dx-25)/32);
+    }
+  }
+  // Keep the road deck intact between the two cuts.
+  if(z> -22 && z<12 && Math.abs(x-falls.x)<54){
+    const d=Math.abs(x-feederX(z));
+    const bank=smooth((d-9)/11);
+    const join=smooth((z-culvert.outlet+10)/8)*smooth((12-z)/10)*(1-smooth((d-22)/32));
+    h+=(feederY(z)-3+bank*(17+4*Math.sin(x*.32+z*.13))-h)*join;
+  }
+  // Cut below the cave shell, including one grid cell of clearance for
+  // the interpolated terrain. The chamber has its own floor and ceiling.
+  if(z>78 && z<144 && Math.abs(x-grotto.x)<19){
+    const cut=smooth((z-78)/10)*smooth((144-z)/14)*smooth((19-Math.abs(x-grotto.x))/9);
+    h+=(-3-h)*cut;
   }
   return h;
 }
 export function deepWater(x,z){
+  if(grottoPath(x,z))return false;
   if(x<0 && z>160 && blinds.some(([a,b])=>Math.abs(Math.abs(x-a)-2.5)<.4 && Math.abs(Math.abs(z-b)-2.5)<.4))return true;
   if(Math.abs(x-landing.x)<7.2 && Math.abs(z-landing.z)<5.8)return true;
   if(x< -732 || x>12 || z<0 || z>233)return false;
