@@ -128,28 +128,53 @@ test('搬舊進度和發獎同一份只算一次，先後都一樣（MIGRATION �
   }
 });
 
-test('以前用自己的旗標記領獎：照 MIGRATION 先補記，搬舊存檔、再領、只重來本層都不會多領', async (t) => {
+test('以前用自己的旗標記領獎：照 MIGRATION 的寫法，搬舊存檔、再領、只重來本層都不會多領；補記後別的分頁匯入舊備份也一樣', async (t) => {
   const md = readFileSync(new URL('../MIGRATION.md', import.meta.url), 'utf8');
-  const code = [...md.matchAll(/```js\r?\n([\s\S]*?)```/g)].map((m) => m[1]).find((c) => c.includes('moveOldSave'));
-  const { moveOldSave } = await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'));
-  const line = md.match(/`(await save\.patch\(\(w\) => \{ if \(w\.world\(\)\?\.quest_paid[^`]*)`/)[1]; // 說明裡補記的那一行，直接拿來跑
-  const mark = new Function('save', `return (async () => { ${line} })()`);
+  const blocks = [...md.matchAll(/```js\r?\n([\s\S]*?)```/g)].map((m) => m[1]);
+  const { moveOldSave } = await import('data:text/javascript;base64,' + Buffer.from(blocks.find((c) => c.includes('moveOldSave'))).toString('base64'));
+  // 說明裡的補記、發獎、只重來本層，直接拿來跑
+  const doc = (code) => new Function('save', `return (async () => { ${code} })()`);
+  const mark = doc(md.match(/`(await save\.patch\(\(w\) => \{ if \(w\.world\(\)\?\.quest_paid[^`]*)`/)[1]);
+  const claim = doc(blocks.find((c) => c.includes('w.addCol(2500)')));
+  const reset = doc(blocks.find((c) => c.includes('w.clearFlag(key)')));
   const had = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
   t.after(() => { if (had) Object.defineProperty(globalThis, 'localStorage', had); else delete globalThis.localStorage; });
   Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (k) => (k === 'sao_floor030_save' ? JSON.stringify({ col: 5000 + 2500 + 300, questStep: 7 }) : null) } });
   const move = (s) => moveOldSave(s, () => assert.fail('不用問'));
-  const reset = (s) => s.patch((w) => w.setWorld({}));
+  const swap = async (s, a, file) => assert.equal((await at(15, a).replace(file, YES)).ok, true); // 另一個分頁匯入同一份已領過的舊檔
   for (const [what, paid, steps, col] of [
-    ['領過，再搬舊存檔', true, [mark, move, pay], 2800],
-    ['領過，只重來本層再領', true, [mark, reset, pay], 2500],
-    ['領過，每次載入都補記', true, [mark, mark, reset, mark, move, pay], 2800],
-    ['沒領過，補記不會讓玩家少領', false, [mark, pay, pay], 2500],
+    ['領過，再搬舊存檔', true, [mark, move, claim], 2800],
+    ['領過，只重來本層再領', true, [mark, reset, claim], 2500],
+    ['領過，每次載入都補記', true, [mark, mark, reset, mark, move, claim], 2800],
+    ['沒領過，補記不會讓玩家少領', false, [mark, claim, claim], 2500],
+    ['領過，補記後換回舊備份，再領', true, [mark, swap, claim, claim], 2500],
+    ['領過，補記後換回舊備份，只重來本層再領', true, [mark, swap, reset, claim], 2500],
+    ['領過，補記後換回舊備份，再搬舊存檔', true, [mark, swap, move, claim], 2800],
   ]) {
     const a = memoryAdapter(), s = at(30, a);
-    await s.patch((w) => { if (paid) w.addCol(2500); w.setWorld({ quest_paid: paid }); }); // 舊寫法留下的
-    for (const step of steps) await step(s);
+    await s.patch((w) => { if (paid) w.addCol(2500); w.setWorld({ quest_paid: paid }); w.setFlag('flag_f030_done', true); }); // 舊寫法留下的
+    const file = a.map.get(SLOT);
+    for (const step of steps) await step(s, a, file);
     assert.deepEqual(seen(a), [col, { f030: ['quest'] }], what);
+    assert.equal('flag_f030_done' in stored(a).world_flags, !steps.includes(reset), what);
   }
+});
+
+test('發獎的回呼先等待再丟錯：整筆不寫，也不留下未處理的錯誤', async (t) => {
+  const late = [], on = (e) => late.push(e);
+  process.on('unhandledRejection', on);
+  t.after(() => process.off('unhandledRejection', on));
+  const a = memoryAdapter(), s = at(30, a);
+  const wait = (w) => w.claimReward('quest', async () => { w.addCol(5); await 0; throw new Error('late'); });
+  for (const fn of [wait, (w) => { try { wait(w); } catch { /* 樓層吃掉 */ } }]) {
+    const r = await s.patch(fn);
+    assert.deepEqual([r.ok, r.status], [false, 'rejected']);
+    assert.match(r.reason, /synchronous/);
+  }
+  await new Promise((r) => setTimeout(r, 5));
+  assert.deepEqual([late, a.map.has(SLOT)], [[], false]);
+  assert.equal((await pay(s)).value, true);
+  assert.deepEqual(seen(a), [2500, { f030: ['quest'] }]);
 });
 
 test('沒有這個欄位的舊存檔照常讀寫，不會自己多出欄位；其他寫入不影響紀錄', async () => {

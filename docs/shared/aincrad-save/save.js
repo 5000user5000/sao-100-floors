@@ -456,7 +456,11 @@ function makeWriter(doc, me, floor, log, fail) {
       if (done.includes(id)) return false;
       claiming = true;
       try {
-        if (typeof fn(w)?.then === 'function') throw new TypeError('claimReward callback must be synchronous (IndexedDB transaction)');
+        const returned = fn(w);
+        if (typeof returned?.then === 'function') {
+          Promise.resolve(returned).catch(() => {});
+          throw new TypeError('claimReward callback must be synchronous (IndexedDB transaction)');
+        }
       } catch (e) { fail(e); throw e; } finally { claiming = false; }
       doc.reward_claims = { ...doc.reward_claims, [me]: [...done, id] };
       return true;
