@@ -180,11 +180,11 @@ export class RiggedBody {
     Object.defineProperties(this.mesh, { castShadow: shadow('castShadow'), receiveShadow: shadow('receiveShadow') });
   }
 
-  update(dt, speed, poseName = 'stand', { bank = 0, brace = 0, groundUnder = null, seat = null, arm = null, hit = null } = {}) {
+  update(dt, speed, poseName = 'stand', { bank = 0, brace = 0, groundUnder = null, seat = null, arm = null, hit = null, backs = false } = {}) {
     this.time += dt;
     this.pace += (speed - this.pace) * easeFactor(dt, speed > this.pace ? 16 : 13);
     this.bank += (bank - this.bank) * easeFactor(dt, 5);
-    this.#pose(dt, speed, brace);
+    this.#pose(dt, speed, brace, backs);
     if (poseName !== 'stand') this.poseName = poseName;
     this.posed += ((poseName === 'stand' ? 0 : 1) - this.posed) * easeFactor(dt, arm ? 14 : 6);
     if (this.posed < 0.004) this.posed = 0;
@@ -227,7 +227,8 @@ export class RiggedBody {
     if (this.hilt) this.hilt.visible = !isOut;
   }
 
-  #pose(dt, speed = 0, brace = 0) {
+  // backs：面向前面、人往後走，步子倒著踏
+  #pose(dt, speed = 0, brace = 0, backs = false) {
     const v = this.pace;
     const { Idle, Walk, Brisk } = this.moves;
     const Run = this.moves.RunLoose ?? this.moves.Run;
@@ -244,7 +245,7 @@ export class RiggedBody {
     const stride = moving > 0 ? gaits.reduce((sum, move) => sum + move.weight * move.stride, 0) / moving : 1;
     const before = this.phase;
     // 姿勢有慣性，腳跟落地的相位只跟實際走過的距離。
-    this.phase = (this.phase + dt * clamp(speed / (stride * this.mesh.scale.x), 0, 1.9)) % 1;
+    this.phase = (this.phase + 1 + (backs ? -1 : 1) * dt * clamp(speed / (stride * this.mesh.scale.x), 0, 1.9)) % 1;
     if (moving > 0.3 && Math.floor(before * 2) !== Math.floor(this.phase * 2)) this.steps++;
     Idle.action.time = this.time % Idle.clip.duration;
     for (const move of gaits) move.action.time = this.phase * move.clip.duration; // 三段動作都從左腳跟著地開始

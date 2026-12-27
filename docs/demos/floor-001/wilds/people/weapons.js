@@ -11,6 +11,7 @@ const IRON = '#7b7f83';
 const BRASS = '#9c8a55';
 const BRONZE = '#e8a23f';
 const DARK_BRONZE = '#b06f2b';
+const IVORY = '#efe2c0';
 const WOOD = '#8a6a48';
 const GRIP = 0.42; // 劍在手裡往下偏多少，和 held.js、sword-arm.js 一致
 
@@ -61,11 +62,26 @@ function scabbard(put, { long, wide, thick = 0.024, colour, mouth = BRASS, tip =
 // +z 轉成 -y：劍插在鞘裡，柄朝上
 const upright = put => (geometry, ...rest) => put(geometry.rotateX(Math.PI / 2).translate(0, START, 0), ...rest);
 
+// 牙尖一節一節彎過去：[y, z, 粗細, 斜多少]
+const TUSK_TIP = [
+  [0.0023, -0.1308, 0.0205, 0.18],
+  [0.0095, -0.1557, 0.0164, 0.38],
+  [0.0214, -0.1786, 0.0131, 0.58],
+  [0.0377, -0.1987, 0.0105, 0.78],
+  [0.0576, -0.2152, 0.0084, 0.98],
+  [0.0804, -0.2274, 0.0067, 1.18],
+];
+
 const HILTS = {
   f001_dagger: put => hilt(put, { grip: '#6b4a30', guard: IRON, wide: 0.1, pommel: IRON }),
   starter_sword: put => hilt(put, { grip: '#4d3a2c', guard: BRASS }),
   f001_plain_sword: put => hilt(put, { grip: '#5a4a3a', guard: IRON, pommel: IRON, wraps: 6, wrap: '#c9bfa6', curve: 0.5, wide: 0.2 }),
   f001_bronze_sword: put => hilt(put, { grip: '#7a2f22', guard: BRONZE, pommel: BRONZE, wraps: 4, wrap: DARK_BRONZE, curve: -0.7, wide: 0.19, kind: shine }),
+  // 獠牙做的柄：整段是象牙白，一圈一圈的紋；柄尾留著牙尖，往下彎
+  f001_tusk_sword: put => {
+    hilt(put, { grip: IVORY, guard: BRONZE, pommel: DARK_BRONZE, wraps: 5, wrap: '#c9b48a', curve: -0.7, wide: 0.19, kind: shine });
+    TUSK_TIP.forEach(([y, z, thick, lean]) => put(new THREE.CylinderGeometry(thick, thick * 0.72, 0.03, 8).rotateX(Math.PI / 2 + lean).translate(0, y, z), IVORY, leather));
+  },
   f001_iron_rapier: put => {
     hilt(put, { grip: '#26282d', guard: STEEL, pommel: STEEL, wide: 0.22, wraps: 5, wrap: '#6d747a' });
     // 護手是一個淺碗加一圈鐵條，手指包在裡面
@@ -76,6 +92,12 @@ const HILTS = {
 
 const HIP = { bone: 'J_Bip_C_Hips', at: [0.178, 1.045, 0.03], turn: [0.62, 0, 0.07] }; // 左腰，貼著披風裡面
 const BACK = { bone: 'J_Bip_C_UpperChest', at: [0, 1.2, -0.235], turn: [0.06, 0, -0.5] }; // 斜背，在披風外面
+
+// 葉子形的青銅劍身：中間收、前面寬。整把是金紅色，遠遠就認得出來
+function bronzeBlade(put) {
+  put(blade(shift([[0, 0.05, 0.014], [0.2, 0.04, 0.013], [0.42, 0.064, 0.012], [0.54, 0.058, 0.011]]), 0.7 + START), BRONZE, shine);
+  put(new THREE.BoxGeometry(0.0165, 0.008, 0.5).translate(0, 0, START + 0.26), DARK_BRONZE, shine);
+}
 
 export const WEAPONS = {
   f001_dagger: {
@@ -119,11 +141,18 @@ export const WEAPONS = {
     name: '青銅劍',
     held(put) {
       HILTS.f001_bronze_sword(put);
-      // 葉子形：中間收、前面寬。整把是金紅色，遠遠就認得出來
-      put(blade(shift([[0, 0.05, 0.014], [0.2, 0.04, 0.013], [0.42, 0.064, 0.012], [0.54, 0.058, 0.011]]), 0.7 + START), BRONZE, shine);
-      put(new THREE.BoxGeometry(0.0165, 0.008, 0.5).translate(0, 0, START + 0.26), DARK_BRONZE, shine);
+      bronzeBlade(put);
     },
     sheath: { long: 0.68, wide: 0.07, thick: 0.03, colour: '#7a3324', mouth: BRONZE, rich: true },
+    on: HIP,
+  },
+  f001_tusk_sword: {
+    name: '獠牙柄的青銅劍',
+    held(put) {
+      HILTS.f001_tusk_sword(put);
+      bronzeBlade(put);
+    },
+    sheath: { long: 0.68, wide: 0.07, thick: 0.03, colour: '#7a3324', mouth: BRONZE, tip: IVORY, rich: true }, // 同一個鞘，鞘尾換成牙的顏色
     on: HIP,
   },
   f001_long_spear: {

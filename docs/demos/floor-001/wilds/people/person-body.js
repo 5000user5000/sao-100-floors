@@ -151,7 +151,7 @@ export class PersonBody {
   }
 
   #easePose(dt, poseName) {
-    const wanted = (POSES[poseName] ?? POSES.stand)(this.time, this.seed);
+    const wanted = (POSES[poseName] ?? POSES.stand)(this.time, this.seed, this.pantLift);
     const { pose } = this;
     const ease = easeFactor(dt, wanted.ease ?? 7);
     const blend = (from, to) =>

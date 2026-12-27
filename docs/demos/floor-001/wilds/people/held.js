@@ -452,6 +452,8 @@ export const HELD_IN = {
   stir: 'ladle',
   sew: 'sewing',
   whet: 'scabbard',
+  pausewhet: 'scabbard',
+  atpouch: 'scabbard',
   holdhide: 'hide',
   sitholdhide: 'hide',
   feelhide: 'hide',

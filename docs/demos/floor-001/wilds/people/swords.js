@@ -5,6 +5,7 @@ export const SWORDS = {
   plain: 'f001_plain_sword',
   rapier: 'f001_iron_rapier',
   bronze: 'f001_bronze_sword',
+  tusk: 'f001_tusk_sword', // 羅夫用獠牙換了柄的那一把
 };
 export const NO_SWORD = 'none'; // 空著手
 

@@ -292,6 +292,9 @@ export const POSES = {
   feelhide: t => leansOut(feels(t)),
   sitfeelhide: t => ({ ...POSES.sit(t), ...feels(t) }),
   // 坐著磨劍鞘：推過去，拉回來，偶爾停下來看一眼
+  // 鞘留在膝上，先停手，再從鞘上抬眼望向來人的腰間
+  pausewhet: () => POSES.whet(0),
+  atpouch: () => ({ ...POSES.whet(0), head: [0.06, 0, -0.06] }),
   whet: t => {
     const rests = beat(t, 11, 0.8, 0.96);
     const rub = wave(t, 3.1) * (1 - rests);
@@ -538,6 +541,31 @@ export const POSES = {
     ArmLowerL: [-0.3, 0, 0],
     head: [-0.35, 0, 0],
     ease: 24,
+  }),
+  // 露出破綻（fight/opening.js）：木棒還卡在地上，人掛在上面喘，頭垂著，身體歪一邊
+  clubspent: (t, seed, lift) => ({
+    drop: 0.3 - 0.03 * (lift ?? wave(t, 12.1)),
+    footL: [0.42, 0.06],
+    footR: [-0.3, 0, 0.35],
+    lean: 0.78,
+    twist: 0.42,
+    ArmUpperR: [-0.7, 0, -0.1],
+    ArmLowerR: [-0.12, 0, 0],
+    ArmUpperL: [-0.1, 0, -0.35],
+    ArmLowerL: [-0.2, 0, 0],
+    head: [0.55 - 0.1 * (lift ?? wave(t, 12.1)), 0, 0.3],
+    ease: 9,
+  }),
+  // 同上，手上是空的：兩手撐著膝蓋
+  handspent: (t, seed, lift) => ({
+    drop: 0.26 - 0.03 * (lift ?? wave(t, 12.1)),
+    footL: [0.24, 0],
+    footR: [-0.14, 0],
+    lean: 0.74,
+    twist: 0.25,
+    ...bothArms([-0.65, -0.1, -0.2], -0.35),
+    head: [0.5 - 0.1 * (lift ?? wave(t, 12.1)), 0, 0.28],
+    ease: 9,
   }),
   // 沼地那隻甩繩圈：右手舉高轉（legs/marsh/kobolds.js 畫繩子）
   twirl: t => ({

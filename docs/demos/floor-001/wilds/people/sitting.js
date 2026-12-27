@@ -1,6 +1,6 @@
 // 坐著的時候骨盆多高、兩隻腳在哪。座位多高由家具決定，身體去對它：
 // 剛好就踩著地，太高腳就懸著晃，太低膝蓋就抬高，沒有椅子就盤腿坐在地上。
-export const SEATED = new Set(['sit', 'sew', 'whet', 'sittakes', 'sitholdhide', 'sitfeelhide', 'eat', 'mend', 'drive', 'write', 'jot', 'sitgreet', 'situncork', 'sitdrink', 'fireside']);
+export const SEATED = new Set(['sit', 'sew', 'whet', 'pausewhet', 'atpouch', 'sittakes', 'sitholdhide', 'sitfeelhide', 'eat', 'mend', 'drive', 'write', 'jot', 'sitgreet', 'situncork', 'sitdrink', 'fireside']);
 const SEAT_TO_HIP = 0.1; // 座面到髖關節
 const GROUND_TO_HIP = 0.12;
 
