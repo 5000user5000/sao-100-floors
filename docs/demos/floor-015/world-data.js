@@ -5,7 +5,7 @@
  * 100% Magic-Free Physical Spec (Act II · Lv. 26-30 · Steel Visibility 20%).
  */
 
-import { readProgress, patchLatest } from './progress.js';
+import { readProgress, patchLatest, unpaid } from './progress.js';
 import { heroId } from './hero-cast.js';
 import { discCatalog, discQuestState, backfillOuterQuestFlags } from './disc/story.js';
 
@@ -1151,8 +1151,9 @@ export function writeWorld(w, snap, now, before = base) {
   w.raiseLevel(snap.lv);
   const handle = playerId();
   if (handle) w.setPlayer({ handle });
-  if (fresh || !before) w.setPlayer({ col: now.col, exp: now.exp });
-  else {
+  // Another tab may have paid into the save since this page opened: add this page's own change to it, never replace it
+  if (unpaid(cur)) w.setPlayer({ col: now.col, exp: now.exp });
+  else if (before) {
     if (!w.addCol(now.col - before.col)) w.setPlayer({ col: 0 });
     if (!w.addExp(now.exp - before.exp)) w.setPlayer({ exp: 0 });
   }

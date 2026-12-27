@@ -1,7 +1,7 @@
 // 大量靜態物件的批次繪製：同一份幾何、同一個材質，以 multi-draw 一次送出。自行做網格剔除、細節等級與陰影清單。
 // ai_assisted: true
 import * as THREE from 'three';
-import { loadPack } from './pack.js';
+import { loadPacks } from './pack.js';
 import { THIN_PROPS } from '../sight.js';
 const MAXD = 8192;
 /** 幾何庫：多個 pack 併成一份 BufferGeometry。models：label → { cls: { off, sc, lods:[{start,count}|null], c:[x,y,z], r } } */
@@ -31,7 +31,7 @@ export class KitLibrary {
   async _reload() {
     const run = this.run = (this.run || 0) + 1; this.loading = true;
     try {
-      const fresh = new KitLibrary(await Promise.all(this.urls.map((u) => loadPack(u)))).geometry;
+      const fresh = new KitLibrary(await loadPacks(this.urls)).geometry;
       if (run !== this.run) return;
       for (const [n, a] of Object.entries(this.geometry.attributes)) a.array = fresh.attributes[n].array;
       this.geometry.index.array = fresh.index.array; this.loading = false;
