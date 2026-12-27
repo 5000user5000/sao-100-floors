@@ -12,6 +12,7 @@ import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { createFloor15PostPipeline, BLOOM_LAYER } from './world-post.js';
 import { buildFloor15Ecology } from './world-ecology.js';
 import { createTownKit, createFlames } from './world-town.js';
+import { CORE_SOLIDS } from './core-solids.js';
 import { createFlora } from './world-flora.js';
 import { installFloor15Grade, setGradeMood, updateGrade } from './world-grade.js';
 import { loadSharedGlb } from './shared-rig-loader.js';
@@ -1753,7 +1754,7 @@ export class Floor015WorldEngine {
       engine: this,
       onAsyncUpdate: () => { this._shadowDirty = true; this.menuDirty = true; }
     });
-    this.colliders.push(...this.town.colliders);
+    this.colliders.push(...this.town.colliders, ...CORE_SOLIDS);
     this.npcCore = createCoreNpcLife(this, { registry: this.npcRegistry, loadModel: loadModelFromUrl, getWalkableHeight: getFloor15WalkableHeight });
     this.town.build();
     this.flames.build();
