@@ -94,3 +94,26 @@ test('裂縫的形狀：每一塊都是封閉的多邊形，合起來剛好一�
   assert.ok(kinds.includes(1) && kinds.includes(0));
   for (const [who, ...at] of ground.twigs) assert.ok(ground.shards[who] && at.slice(0, 4).every(v => v >= 0 && v <= 1));
 });
+// 2026-12-25 的骨架上傳直接叫 gl 關掉「上下翻」，three.js 不知道，之後才載到的貼圖就倒著貼：團長的眼睛跑到嘴巴的位置。
+// 網路慢才會發生，平常看不出來。要改就用 renderer.state 的同名函式，它會記得
+test('不直接改顯示卡的設定，一律透過 three.js 的 renderer.state', () => {
+  const root = new URL('../', import.meta.url),
+    walk = dir =>
+      readdirSync(dir, { withFileTypes: true }).flatMap(f =>
+        f.isDirectory()
+          ? f.name === 'tests'
+            ? []
+            : walk(new URL(f.name + '/', dir))
+          : f.name.endsWith('.mjs')
+            ? [new URL(f.name, dir)]
+            : [],
+      ),
+    raw =
+      /\bgl\.(pixelStorei|enable|disable|blendFunc\w*|blendEquation\w*|depthFunc|depthMask|colorMask|cullFace|frontFace|useProgram|bindFramebuffer|activeTexture|bindTexture|viewport|scissor)\(/,
+    all = walk(root);
+  assert.ok(all.length > 50, `只找到 ${all.length} 個檔`);
+  assert.deepEqual(
+    all.filter(f => raw.test(readFileSync(f, 'utf8'))).map(f => f.href.slice(root.href.length)),
+    [],
+  );
+});
