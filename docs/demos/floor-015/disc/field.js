@@ -63,10 +63,19 @@ export function pushOut(x, z, y, rad, out, h = 1.6) {
     for (let n = 0; n < l.length; n++) { const c = l[n]; if (y + h < c.y0 || y + 0.45 > c.y1) continue; let px = c.x, pz = c.z; if (c.x2 !== undefined) { const ux = c.x2 - px, uz = c.z2 - pz, L = ux * ux + uz * uz, t = L ? Math.max(0, Math.min(1, ((x - px) * ux + (z - pz) * uz) / L)) : 0; px += ux * t; pz += uz * t; } const dx = x - px, dz = z - pz, r = c.r + rad, d2 = dx * dx + dz * dz; if (d2 >= r * r) continue; const d = Math.sqrt(d2) || 1e-4; x = px + (dx / d) * r; z = pz + (dz / d) * r; moved = hitAny = true; } if (!moved) break; }
   out[0] = x; out[1] = z; return hitAny;
 }
+/** 從高平台往外跳：前方 1～3 公尺都沒有落腳處就擋下，否則會掉進建物底下 */
+function leavesDeck(fx, fz, tx, tz, y) {
+  const base = deckAt(fx, fz, y); if (base < fieldHeight(fx, fz) + 0.4 || base < y - 1.6) return false; const l = Math.hypot(tx - fx, tz - fz), ux = (tx - fx) / l, uz = (tz - fz) / l;
+  for (let s = 1; s <= 3; s += 0.5) {
+    const ax = tx + ux * s, az = tz + uz * s, h = walkHeight(ax, az, y); if (base - h <= 2.2) return false;
+    if (base - h <= 3.6 && h > fieldHeight(ax, az) + 0.4 && Math.abs(walkHeight(ax + ux * 0.5, az + uz * 0.5, y) - h) < 0.3) return false; // 下一層平台
+  }
+  return true;
+}
 /** 外圈的行進阻擋：平台邊緣不掉落、陡坡不攀爬 */
 export function blocked(fx, fz, tx, tz, y, airborne) {
   if (tx * tx + tz * tz > (DISC_R - 26) ** 2) return true; const l = Math.hypot(tx - fx, tz - fz); if (l < 1e-4) return false; const g = fieldHeight(tx, tz), d = deckAt(tx, tz, y), to = Math.max(g, d), from = walkHeight(fx, fz, y);
-  if (d > g - 0.25 && d > y - 1.2) return to - y > 0.95 && !airborne; if (to > y + 1.1) return true; if (airborne) return false; if (from - to > 2.2 && deckAt(fx, fz, y) > fieldHeight(fx, fz) + 0.4) return true;
+  if (d > g - 0.25 && d > y - 1.2) return to - y > 0.95 && !airborne; if (to > y + 1.1) return true; if (airborne) return leavesDeck(fx, fz, tx, tz, y); if (from - to > 2.2 && deckAt(fx, fz, y) > fieldHeight(fx, fz) + 0.4) return true;
   const s1 = fieldSlope(tx, tz, 1.1); return s1 > 1.05 && s1 >= fieldSlope(fx, fz, 1.1) - 0.04;
 }
 const near = (s, x, z) => (x - s.x) ** 2 + (z - s.z) ** 2;

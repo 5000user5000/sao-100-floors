@@ -3,8 +3,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { field, addWalkTriangle, blocked } from './disc/field.js';
 import { CORE_SOLIDS } from './core-solids.js';
 import { LANDMARKS } from './world-data.js';
+import { CLIFF_STAIRS, stairY, cliffStairHeight, setDrawnGround, drawnGroundHeight, onDrawnGround } from './world-gorge.js';
 const json = (f) => JSON.parse(readFileSync(new URL(f, import.meta.url), 'utf8'));
 const CX = -355, CZ = -1400, BODY = 0.35, scene = json('./disc/data/scene_saltworks.json');
 const walls = json('./disc/data/solid.json').at.filter((e) => e.length === 7 && Math.abs(e[0] - CX) < 70 && Math.abs(e[1] - CZ) < 50);
@@ -42,4 +44,41 @@ test('core landmark solids keep every arrival point clear', () => {
       const d = s.type === 'circle' ? Math.hypot(dx, dz) - s.r : Math.hypot(Math.max(0, Math.abs(lx) - s.hx), Math.max(0, Math.abs(lz) - s.hz)); assert.ok(d > 0.5, `${id} is ${d.toFixed(2)} m from a solid`);
     }
   }
+});
+
+test('崖壁石階的可走高度貼著台階，兩端與中間平台沒有落差', () => {
+  for (const r of CLIFF_STAIRS) {
+    const at = (t) => cliffStairHeight(r.ax + (r.bx - r.ax) * t, r.az + (r.bz - r.az) * t), lift = (t) => at(t) - stairY(r, t);
+    for (const t of [r.t0 / 2, (1 + r.t1) / 2]) assert.ok(Math.abs(lift(t) - 0.25) < 1e-6, `${r.id} 台階處應抬高 0.25 公尺`);
+    for (const t of [0, r.t0, (r.t0 + r.t1) / 2, r.t1]) assert.ok(Math.abs(lift(t)) < 1e-6, `${r.id} 平台與端點要齊平`);
+    const n = Math.ceil(r.run / 0.1); // 每 10 公分的高低差都在一步之內
+    for (let i = 1; i <= n; i++) assert.ok(Math.abs(at(i / n) - at((i - 1) / n)) < 0.2, `${r.id} 第 ${i} 段落差過大`);
+  }
+});
+
+test('外圈高平台不能跳出邊緣，矮平台可以跳下，小缺口可以跳過', () => {
+  const N = 2048, keep = field.H; field.H = new Float32Array(N * N); // 平地 0 公尺
+  const deck = (x0, x1, z0, z1, y) => { addWalkTriangle([x0, y, z0], [x1, y, z0], [x1, y, z1]); addWalkTriangle([x0, y, z0], [x1, y, z1], [x0, y, z1]); };
+  try {
+    deck(1000, 1010, 1000, 1010, 10); deck(1012, 1020, 1000, 1010, 10); deck(1100, 1110, 1000, 1010, 1.8);
+    assert.equal(blocked(1000.05, 1005, 999.95, 1005, 11.2, true), true); // 四周 10 公尺深，跳不出去
+    assert.equal(blocked(1000.05, 1005, 999.95, 1005, 10, false), true);
+    assert.equal(blocked(1009.95, 1005, 1010.05, 1005, 11.2, true), false); // 對面 2 公尺還有平台
+    assert.equal(blocked(1005, 1005, 1005.1, 1005, 11.2, true), false); // 平台中央照常跳
+    deck(1200, 1210, 1000, 1010, 10); deck(1190, 1200, 1000, 1010, 7);
+    assert.equal(blocked(1200.05, 1005, 1199.95, 1005, 11.2, true), false); // 下一層平台低 3 公尺，可以跳下去
+    assert.equal(blocked(1100.05, 1005, 1099.95, 1005, 3, true), false); // 1.8 公尺的矮平台跳得下去
+  } finally { field.H = keep; field.tris.clear(); }
+});
+
+test('核心區踩的高度貼著畫出來的地面網格，網格較低或在圓盤外時用公式', () => {
+  const n = 177, a = new Float32Array(n * n * 3), at = (i) => (i / (n - 1)) * 2 - 1; // 與 buildFloor15Terrain 相同的橢圓網格
+  const fill = (h) => { for (let j = 0, k = 0; j < n; j++) for (let i = 0; i < n; i++, k += 3) { const u = at(i), v = at(j), x = u * Math.sqrt(1 - v * v / 2) * 340, z = v * Math.sqrt(1 - u * u / 2) * 340; a[k] = x; a[k + 1] = h(x, z); a[k + 2] = z; } };
+  try {
+    fill((x, z) => x * 0.1 - z * 0.05); setDrawnGround(a);
+    for (const [x, z] of [[0, 0], [100, -50], [-200, 120], [10, 300], [-230, -230]]) assert.ok(Math.abs(drawnGroundHeight(x, z) - (x * 0.1 - z * 0.05)) < 0.02, `${x},${z}`);
+    assert.ok(Number.isNaN(drawnGroundHeight(345, 0)));
+    const x = 200, z = 180, f = 12;
+    for (const [d, want] of [[0.5, 0.5], [-0.5, 0], [5, 0.9]]) { fill(() => f + d); assert.ok(Math.abs(onDrawnGround(f, x, z) - f - want) < 1e-3, `差 ${d}`); }
+  } finally { setDrawnGround(null); }
 });
