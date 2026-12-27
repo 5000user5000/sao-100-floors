@@ -1,7 +1,6 @@
 // 整層分成幾段路，一次載入一段。網址的 ?leg= 決定是哪一段。
 // 每一段一個資料夾：map.js 是地圖（純數字，測試和動物都讀它），scene.js 是那裡有什麼、住著誰。
 export const LEGS = {
-  'outer-town': '外城：便門到西北門',
   meadow: '西北門到霍倫卡',
 };
 const DEFAULT = 'meadow';

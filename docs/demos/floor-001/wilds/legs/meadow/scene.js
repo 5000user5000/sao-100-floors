@@ -1,6 +1,7 @@
 // 西北門到霍倫卡：這段路上有什麼、住著誰、發生什麼。各部分在同一個資料夾的其他檔案。
 import { distance, clamp } from '../../lib/math.js';
 import { createCity } from '../../places/city.js';
+import { SITE } from '../../site.js';
 import { ROAD_LENGTH, SPOTS, STOP_AT, cityEdge, distanceToStream, groundHeight, pointOnRoad } from '../../terrain/land.js';
 import { CrestScene } from './crest-scene.js';
 import { MeadowDeeds, signLine } from './deeds.js';
@@ -23,6 +24,12 @@ const START_HOUR = 15.83; // 用走的，剛好傍晚到狼丘、五點到霍倫
 const isHushed = BELL_STAGE === STAGES.aid || BELL_STAGE === STAGES.answer;
 const wolvesAreAway = BELL_STAGE >= STAGES.signs && BELL_STAGE <= STAGES.answer;
 const kilnMouth = () => pointOnRoad(STOP_AT.kiln, -20);
+
+// 走進門洞，或已經站在城裡那一側。門外還要面向門才問
+function isInsideGate({ x, y }) {
+  const { gate } = SPOTS, [dx, dy] = [x - gate.x, y - gate.y];
+  return dx * gate.tx + dy * gate.ty < -3 && Math.abs(dx * gate.ty - dy * gate.tx) < 9;
+}
 
 export const SCENE = {
   title: '西北門到霍倫卡',
@@ -55,7 +62,7 @@ export const SCENE = {
   createJourney: () => new FirstJourney(START_HOUR),
 
   exits: [
-    { spot: SPOTS.gate, reach: 7, text: '進城', leg: 'outer-town', at: 'end', isGate: true },
+    ...(SITE.cityPage ? [{ spot: SPOTS.gate, reach: 7, text: '進城', href: SITE.cityPage, isFaced: true, isAt: isInsideGate }] : []), // 主城是另一頁，按了才去
     { spot: pointOnRoad(8, 15), reach: 7, text: '沿著城牆往東，走到北門', leg: 'north-road', at: 3 },
     { spot: pointOnRoad(10, -15), reach: 6, text: '沿著城牆往西，走外緣環路', leg: 'rim-road', at: 3 },
     { spot: pointOnRoad(STOP_AT.milestone + 4, -9), reach: 5, text: '往西走小路，去看邊緣', leg: 'rim-road', at: 'end' },

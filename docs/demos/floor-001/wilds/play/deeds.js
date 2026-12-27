@@ -250,9 +250,9 @@ export class Deeds {
   }
 
   // 背對著城門站在門口：他是要出去的，不必問他要不要進去
-  #looksAwayFrom(spot, player) {
+  #looksAwayFrom(spot, player, within = 1.5) {
     const inward = Math.atan2(-spot.ty, -spot.tx);
-    return Math.cos(player.heading - inward) < 0 && this.#depthIn(spot, player) < 1.5;
+    return Math.cos(player.heading - inward) < 0 && this.#depthIn(spot, player) < within;
   }
   // 走進門洞幾公尺了；不在門洞裡是負的
   #depthIn(spot, player) {
@@ -269,7 +269,7 @@ export class Deeds {
   }
 
   #offerExit(player) {
-    const exit = this.exits.find(({ spot, reach, isAt, isGate }) => (distance(player, spot) < reach && !(isGate && this.#looksAwayFrom(spot, player))) || isAt?.(player));
+    const exit = this.exits.find(({ spot, reach, isAt, isGate, isFaced }) => (distance(player, spot) < reach && !((isGate || isFaced) && this.#looksAwayFrom(spot, player, isFaced ? 3 : 1.5))) || isAt?.(player));
     return exit && { text: this.burden && !exit.isClosed ? `放下${this.burden.name}，${exit.text}` : exit.text, act: () => exit.go() };
   }
 }
