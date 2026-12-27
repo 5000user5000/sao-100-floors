@@ -1,25 +1,18 @@
 // 起點之鎮的外城牆、城裡的屋頂、西北門四周。門樓與街屋見 city-buildings.js。
 import * as THREE from 'three';
 import { createWall } from '../lib/walls.js';
+import { BUTTRESS, THICKNESS, gateJoint, wallBarrier, wallPieces } from '../terrain/city-wall.js';
 import { hash } from '../lib/math.js';
 import { SPOTS, cityEdge, groundHeight } from '../terrain/land.js';
 import { GATE, GATE_BACK, buildGatehouse, buildStreet } from './city-buildings.js';
 import { PropBatch, box, cone, drum, offsetFrom, placeAt } from './prop-batch.js';
 
-const WALL = { height: 12, thickness: 3.2, segments: { desktop: 30, laptop: 20, phone: 9 }, step: 0.021, firstStep: 0.0046 };
+const WALL = { height: 12, thickness: THICKNESS, segments: { desktop: 30, laptop: 20, phone: 9 } };
 const FINE_SEGMENTS = { desktop: 4, laptop: 3, phone: 2 }; // 門兩邊各幾段有垛口和扶壁
-// 沒砌完的那一段，在西北門往西走三百多公尺。兩頭的座標見 legs/outer-town/map.js 的 WALL_GAP
-const UNFINISHED = { direction: 1, segments: [8, 9] };
 const SEGMENTS_PER_BATCH = 15;
 const STREET_HOUSES = { desktop: 6, laptop: 4, phone: 2 };
 const STONE = '#c3cad2';
 const STONE_DARK = '#a3a9b0';
-const CITY = { x: 450, y: -3450, halfWidth: 3100, halfHeight: 1790 };
-
-const onCityEdge = angle => ({
-  x: CITY.x + CITY.halfWidth * Math.cos(angle),
-  y: CITY.y + CITY.halfHeight * Math.sin(angle),
-});
 
 export function addWallSegment(batch, from, to, isFine) {
   const length = Math.hypot(to.x - from.x, to.y - from.y);
@@ -42,10 +35,10 @@ export function addWallSegment(batch, from, to, isFine) {
     const along = (i + 0.5 - merlons / 2) * pitch;
     batch.add(place(box(pitch * 0.55, 1.35, 0.7), along, outside, WALL.height + 2), 'stone', STONE);
   }
-  const buttresses = Math.floor(length / 13);
+  const buttresses = Math.floor(length / BUTTRESS.every);
   for (let i = 0; i < buttresses; i++) {
-    const along = (i + 0.5 - buttresses / 2) * 13;
-    batch.add(place(box(1.9, WALL.height * 0.72, 1.5), along, outside - 0.6, 0), 'stone', STONE_DARK);
+    const along = (i + 0.5 - buttresses / 2) * BUTTRESS.every;
+    batch.add(place(box(BUTTRESS.width, WALL.height * 0.72, BUTTRESS.depth), along, -BUTTRESS.out, 0), 'stone', STONE_DARK);
     batch.add(place(box(0.32, 1.5, 0.2), along + 6.5, outside - 0.02, WALL.height * 0.6), 'plain', '#15130f');
   }
 }
@@ -58,25 +51,40 @@ export function addWallTower(batch, at, sides) {
   batch.add(place(cone(5.3, 6.4, sides), WALL.height + 6.4), 'roof', '#ffffff');
 }
 
-export function buildWalls(quality, materials, hasGap = true, screens = null) {
+// 補在牆頭和門樓中間。分兩截砌：不夠長的只有垛口、沒有扶壁，不會凸到長凳和火把那邊
+function addGateJoint(batch, piece) {
+  const { from, to } = gateJoint(piece);
+  const middle = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 };
+  // 和旁邊那一段同一個方向砌，垛口才在同一面
+  addWallSegment(batch, to, middle, piece.isFine);
+  addWallSegment(batch, middle, from, piece.isFine);
+}
+
+// 這一檔畫質畫了哪幾段，就擋哪幾段。wholeSide：路沿著走的那一側，三檔都畫滿
+const piecesFor = (quality, hasGap, wholeSide) => wallPieces(WALL.segments[quality.name], { hasGap, wholeSide, fine: FINE_SEGMENTS[quality.name] });
+export const cityBarrier = (quality, says, hasGap = true, wholeSide = 0) => wallBarrier(piecesFor(quality, hasGap, wholeSide), says);
+
+export function buildWalls(quality, materials, hasGap = true, screens = null, wholeSide = 0) {
   const meshes = [];
-  const gate = SPOTS.gate;
-  const gateAngle = Math.atan2((gate.y - CITY.y) / CITY.halfHeight, (gate.x - CITY.x) / CITY.halfWidth);
+  const pieces = piecesFor(quality, hasGap, wholeSide);
   // 分成幾段各自一批：整圈合成一批的話，背對著城也裁不掉
   for (const direction of [-1, 1]) {
     let batch = new PropBatch();
-    for (let i = 0; i < WALL.segments[quality.name]; i++) {
-      const from = onCityEdge(gateAngle + direction * (WALL.firstStep + i * WALL.step));
-      const to = onCityEdge(gateAngle + direction * (WALL.firstStep + (i + 1) * WALL.step));
-      const isFine = i < FINE_SEGMENTS[quality.name];
-      const isMissing = hasGap && direction === UNFINISHED.direction && UNFINISHED.segments.includes(i);
+    const side = pieces.filter(piece => piece.direction === direction);
+    for (const piece of side) {
+      const { i, from, to, isFine, isMissing, hasTower } = piece;
+      if (i === 0) {
+        addGateJoint(batch, piece);
+        const joint = gateJoint(piece);
+        screens?.push({ ...createWall(joint.from, joint.to), radius: WALL.thickness / 2 });
+      }
       if (screens && !isMissing) {
         screens.push({ ...createWall(from, to), radius: WALL.thickness / 2 });
-        if (i % 2 === 0) screens.push({ ...to, tx: 1, ty: 0, length: 0, radius: 4.7 });
+        if (hasTower) screens.push({ ...to, tx: 1, ty: 0, length: 0, radius: 4.7 });
       }
       if (!isMissing) addWallSegment(batch, from, to, isFine);
-      if (i % 2 === 0 && !isMissing) addWallTower(batch, to, isFine ? 10 : 6);
-      const isLast = i === WALL.segments[quality.name] - 1;
+      if (hasTower && !isMissing) addWallTower(batch, to, isFine ? 10 : 6);
+      const isLast = i === side.length - 1;
       if (i % SEGMENTS_PER_BATCH === SEGMENTS_PER_BATCH - 1 || isLast) {
         meshes.push(...batch.build('wall', materials));
         batch = new PropBatch();
@@ -142,11 +150,11 @@ export function gateScreens() {
   return screens;
 }
 
-// hasGap：西北門往西那一段沒砌完的牆；從別的城門看出去沒有。hasBowls：埃米爾的兩個碗
-export function createCity(quality, materials, { hasGap = true, hasBowls = true } = {}) {
+// hasGap：西北門往西那一段沒砌完的牆；從別的城門看出去沒有。wholeSide：路沿著哪一側的牆走，見 terrain/city-wall.js。hasBowls：埃米爾的兩個碗。says：碰到牆的時候說什麼
+export function createCity(quality, materials, { hasGap = true, wholeSide = 0, hasBowls = true, says } = {}) {
   const gate = SPOTS.gate;
   const screens = gateScreens();
-  const solids = [];
+  const { walls, solids } = cityBarrier(quality, says, hasGap, wholeSide);
   for (const side of [-1, 1]) {
     for (const right of [6.6, 11, 15.4]) {
       solids.push({ ...offsetFrom(gate, side * right, -7), radius: 4.2 });
@@ -156,12 +164,12 @@ export function createCity(quality, materials, { hasGap = true, hasBowls = true 
   const rooftops = { desktop: 260, laptop: 150, phone: 36 }[quality.name];
 
   return {
-    solids, screens,
+    solids, walls, screens,
     meshes: [
       ...buildGatehouse(materials).map(mesh => ({ mesh, tall: 21, castsShadow: true })),
       ...buildStreet(materials, STREET_HOUSES[quality.name]).map(mesh => ({ mesh, within: 300 })), // 只從門洞看得到
       ...buildGateProps(materials, hasBowls).map(mesh => ({ mesh, tall: 0.7 })),
-      ...buildWalls(quality, materials, hasGap, screens).map(mesh => ({ mesh, tall: WALL.height })),
+      ...buildWalls(quality, materials, hasGap, screens, wholeSide).map(mesh => ({ mesh, tall: WALL.height })),
       ...buildRooftops(materials, rooftops).map(mesh => ({ mesh, tall: WALL.height })),
     ],
   };

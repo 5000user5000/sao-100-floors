@@ -1,5 +1,6 @@
 // 舊田的界牆經過哪裡、哪裡塌了。畫在 old-walls.js。
 import { fbm, hash, smoothstep } from '../lib/math.js';
+import { createWall } from '../lib/walls.js';
 import { distanceToRoad, distanceToStream, isInLake, pointOnRoad, surfaceAt, waterDepth } from '../terrain/land.js';
 import { trunksNear } from '../terrain/planting.js';
 import { isBuiltOn } from './floors.js';
@@ -32,4 +33,19 @@ export function standsAt({ x, y }) {
   if (trunksNear(x, y).some(tree => Math.hypot(tree.x - x, tree.y - y) < tree.radius + 0.7)) return 0;
   const kept = smoothstep(0.24, 0.37, fbm(x / 15, y / 15, 143, 2));
   return kept * (0.74 + 0.26 * hash(Math.round(x), Math.round(y), 144));
+}
+
+// 這一道牆走不過去的那幾段。isStone：野豬正面撞上會露出破綻（beasts/crash.js）
+export function wallsAlong(points) {
+  const walls = [];
+  let standing = null; // 走不過去的那一段從哪裡開始
+  for (let i = 1; i < points.length; i++) {
+    const [a, b] = [points[i - 1], points[i]];
+    const isSolid = Math.min(standsAt(a), standsAt(b)) > 0.45;
+    if (isSolid) standing ??= a;
+    if (!standing || (isSolid && i % 8 !== 0 && i !== points.length - 1)) continue;
+    if (Math.hypot(a.x - standing.x, a.y - standing.y) > 0.3) walls.push(Object.assign(createWall(standing, a), { isStone: true }));
+    standing = isSolid ? a : null;
+  }
+  return walls;
 }

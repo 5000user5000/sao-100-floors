@@ -2,10 +2,9 @@
 // 這一帶以前有人耕過。田沒有了，牆還記得它有多大。每一段路放在哪裡寫在 map.js 的 oldWalls。
 import * as THREE from 'three';
 import { MAP } from '../legs/current.js';
-import { createWall } from '../lib/walls.js';
 import { hash, lerp } from '../lib/math.js';
 import { distanceToRoad, groundHeight } from '../terrain/land.js';
-import { pathOf, standsAt } from './old-walls-plan.js';
+import { pathOf, standsAt, wallsAlong } from './old-walls-plan.js';
 import { PropBatch } from './prop-batch.js';
 
 const HEIGHT = 0.92;
@@ -30,16 +29,10 @@ export function createOldWalls(quality, materials) {
       batch = new PropBatch();
       used = 0;
     };
-    let standing = null; // 走不過去的那一段從哪裡開始
+    walls.push(...wallsAlong(points));
     for (let i = 1; i < points.length; i++) {
       const [a, b] = [points[i - 1], points[i]];
       const tall = Math.min(standsAt(a), standsAt(b));
-      const isSolid = tall > 0.45;
-      if (isSolid) standing ??= a;
-      if (standing && (!isSolid || i % 8 === 0 || i === points.length - 1)) {
-        if (Math.hypot(a.x - standing.x, a.y - standing.y) > 0.3) walls.push(createWall(standing, a));
-        standing = isSolid ? a : null;
-      }
       if (tall > 0.08) addPiece(batch, a, b, tall, { seed: n * 1000 + i, courses, isFine });
       else if (isFine && hash(i, n, 145) < 0.5) addRubble(batch, a, n * 1000 + i);
       used += step;
