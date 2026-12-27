@@ -1,0 +1,71 @@
+# 第 29 層機讀規格。數值取自製作中的 3D 版本 v0.15.0，會另外送 PR
+floor: 29
+spec_id: "design-spec-floor-029"
+version: "1.0"
+human_curator: "@dick12339-arch"
+ai_assisted: true
+ai_role: "AI 依層主方向整理，待層主審閱"
+human_reviewed: false
+units: {length: "m", time: "s", currency: "Col"}
+coordinate_system: {order: ["east", "north"], origin: "樓層中心", game_mapping: "east = x, north = -z"}
+
+progression:
+  strata_act: 3
+  diameter_km: 7.2
+  steel_visibility_percent: 25
+  recommended_level: [43, 46]
+  raid_size: 30
+  hp_max: {43: 7434, 46: 8007, 48: 8393}
+
+map:
+  playable_center: [0, 60]
+  playable_radius: 392
+  labyrinth_tower: {center: [0, 150], radius: 34}
+  stairs_from_below: null
+  stairs_note: "等第 28 層補迷宮塔座標"
+  town: {center: [0, -138], safe_radius: 56}
+  camp: [-262, 40]
+  wreck_bay: [205, 30]
+  mooring_column: [70, 372]
+  stakes: [[16, -40], [46, -4], [16, 34], [-24, 64], [-6, 98]]
+  weight_hall_radius: 21
+  boss_room_radius: 27.5
+
+creatures:
+  - {id: "f029-rime-wolf", name_zh: "霜鬃狼", level: 43, hp: 2600, exp: 11000, col: 95}
+  - {id: "f029-ice-crab", name_zh: "鑿冰蟹", level: 44, hp: 3500, exp: 14000, col: 120}
+  - {id: "f029-old-ice-crab", name_zh: "老鑿冰蟹", level: 46, hp: 11000, exp: 42000, col: 520}
+  - {id: "f029-gate-guard", name_zh: "舊閘門衛", level: 46, hp: 9500, exp: 36000, col: 380}
+
+boss:
+  boss_id: "boss-floor-029"
+  hp_bars: 6
+  hp_per_bar_playable: 13000
+  phase_bars: [[6, 5], [4, 2], [1, 1]]
+  phase_speed: [1.0, 1.08, 1.28]
+  anti_crystal_zone: false
+
+economy:
+  inn_night_col: 480
+  potion_col: 300
+  spiked_boots_col: 900
+  sword_upgrade_col: [600, 1100, 1800]
+
+world_flags:
+  - "flag_f029_log_found"
+  - "flag_f029_line_completed"
+  - "flag_f029_boss_defeated"
+  - "flag_f029_plates_returned"
+  - "flag_f029_old_crab_defeated"
+  - "flag_f029_banner_kept_at_tower"
+  - "flag_f029_unfinished_route_to_f030"
+
+shared_assets:
+  sky: "docs/shared/sky"
+  login: "docs/shared/link-start-login.js"
+  dynres: "docs/shared/dynres"
+  feel: "docs/shared/feel"
+  sword_trail: "docs/shared/sword-trail"
+  see_through: "docs/shared/camera/see-through.js"
+  fps_meter: "docs/shared/fps-meter"
+  packaging_note: "私人版把共用模組放在 vendor/，投稿時要改回引用計畫的 docs/shared"
