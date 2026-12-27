@@ -678,7 +678,37 @@ document.querySelector('#app').append(renderer.domElement);
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x8fc9de);
-scene.fog = new THREE.Fog(0xc4e2ea, 150, 420); /* 穿模高3：?clipfix=0 全回滾 */ const clipFix = new URLSearchParams(location.search).get('clipfix') !== '0'; function clipPushOutOfCrowns(p) { if (!clipFix) return; for (const [px, pz, ps = 1] of PALM_LAYOUT) { if (p.y < 4 * ps || p.y > 8.5 * ps) continue; const dx = p.x - px, dz = p.z - pz, r = 3.4 * ps + 0.3, d2 = dx * dx + dz * dz; if (d2 >= r * r) continue; const d = Math.sqrt(d2) || 0.001; p.x = px + dx / d * r; p.z = pz + dz / d * r; } } function findFreeLanding(x, z) { if (!clipFix || !exploreBlocked(x, z)) return [x, z]; for (let r = 0.4; r <= 6; r += 0.4) for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2 + r, nx = x + Math.cos(a) * r, nz = z + Math.sin(a) * r; if (!exploreBlocked(nx, nz)) return [nx, nz]; } return [x, z]; } if (clipFix) { const clipBase = mesh(new THREE.CircleGeometry(460, 64), new THREE.MeshBasicMaterial({ color: scene.fog.color }), 0, -0.55, 0); clipBase.rotation.x = -Math.PI / 2; clipBase.castShadow = false; clipBase.receiveShadow = false; clipBase.name = 'clipfix-base'; } // 地圖加大 r84->113，霧同步推遠
+scene.fog = new THREE.Fog(0xc4e2ea, 150, 420); /* 穿模高3：?clipfix=0 全回滾 */
+const clipFix = new URLSearchParams(location.search).get('clipfix') !== '0'; 
+function clipPushOutOfCrowns(p) {
+   if (!clipFix) return;
+  for (const [px, pz, ps = 1] of PALM_LAYOUT) {
+    if (p.y < 4 * ps || p.y > 8.5 * ps) continue;
+    const dx = p.x - px, dz = p.z - pz, r = 3.4 * ps + 0.3, d2 = dx * dx + dz * dz;
+    if (d2 >= r * r) continue;
+    const d = Math.sqrt(d2) || 0.001;
+    p.x = px + dx / d * r;
+    p.z = pz + dz / d * r;
+  }
+}
+function findFreeLanding(x, z) {
+  if (!clipFix || !exploreBlocked(x, z)) return [x, z];
+  for (let r = 0.4; r <= 6; r += 0.4) {
+    for (let i = 0; i < 24; i++) {
+      const a = i / 24 * Math.PI * 2 + r, nx = x + Math.cos(a) * r, nz = z + Math.sin(a) * r;
+      if (!exploreBlocked(nx, nz)) return [nx, nz];
+    }
+  }
+  return [x, z];
+}
+let clipBase = null;
+if (clipFix) {
+  clipBase = mesh(new THREE.CircleGeometry(460, 64), new THREE.MeshBasicMaterial({ color: scene.fog.color.clone() }), 0, -0.55, 0);
+    clipBase.rotation.x = -Math.PI / 2;
+  clipBase.castShadow = false;
+  clipBase.receiveShadow = false;
+  clipBase.name = 'clipfix-base';
+} // 地圖加大 r84->113，霧同步推遠
 
 const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.8, 1100); // 電影鏡頭：基礎 FOV 55（衝刺64／龍戰68動態拉廣）；near 0.8 深度精度，far 1100 容納外圈遠景 r460
 camera.position.set(28, 9, 86); // 開場低空海面仰角：前景海浪木棧道→鬥技場→賭場圓頂，不用沙盤俯視
@@ -1712,7 +1742,7 @@ function applySkyTime(mode, opts = {}) {
   } else { clearInterval(skyLiveTimer); skyLiveTimer = null; }
   const p = SKY_TIMES[key]; if (!p) return;
   state.skyTime = mode; state.night = p.night; state.skySunFactor = p.sunFactor;
-  scene.background.set(p.bg); scene.fog.color.set(p.fog); distant.setHaze(scene.fog.color); // 遠景霾色跟天空時間
+  scene.background.set(p.bg); scene.fog.color.set(p.fog); if (clipBase) clipBase.material.color.copy(scene.fog.color); distant.setHaze(scene.fog.color); // 遠景霾色跟天空時間
   state.skySunOffset = p.sunPos; sun.position.set(sun.target.position.x + p.sunPos[0], sun.target.position.y + p.sunPos[1], sun.target.position.z + p.sunPos[2]); sun.color.set(p.sunColor);
   applySunIntensity();
   spot.intensity = p.spot;
