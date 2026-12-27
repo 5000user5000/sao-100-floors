@@ -662,11 +662,11 @@ const ecoMode = perfTier.eco;
 // eco 明示降級（UI＋註解）：不載共用天空、也不生成 sky 反射（PMREM scene.environment），
 // 改用漸層天空球；金屬／水面反射變弱是刻意取捨，不是載入失敗。主選單 hint 同步明示。
 if (ecoMode) document.getElementById('f007MenuEco')?.removeAttribute('hidden');
-const fpsDowngrader = createFpsDowngrader();
+/* S25 dynres（預設開）：以連續像素比縮放取代 L3 像素降檔，fpsDowngrader 最高只到 L2；?dynres=0 回滾舊行為（maxLevel=3、L3 像素上限 1）。scale 下限 0.6 為 provisional，待實機量測校準。 */ const dynresEnabled = new URLSearchParams(location.search).get('dynres') !== '0'; const fpsDowngrader = createFpsDowngrader({ maxLevel: dynresEnabled ? 2 : 3 }); const dynres = { enabled: dynresEnabled, scale: 1, base: 1, pixelRatio: 1, floor: 0.6, emaMs: 0, cooldownMs: 1000, adjustments: 0 }; function dynresPixelRatio() { dynres.base = pixelCap(); dynres.scale = dynres.enabled ? Math.min(1, Math.max(dynres.floor, dynres.scale)) : 1; dynres.pixelRatio = dynres.base * dynres.scale; return dynres.pixelRatio; }
 const pixelCap = () => pixelBudgetCap({ width: innerWidth, height: innerHeight, mobile: perfTier.mobile, eco: perfTier.eco, level: fpsDowngrader.level, pixelCap: perfTier.pixelCap, devicePixelRatio: devicePixelRatio || 1 }); // 像素預算：桌機 200 萬／mobile·eco 95 萬（provisional）
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.info.autoReset = false; // 每幀手動 reset，__F007_PERF__ 量到的 calls／tris 含後處理各 pass
-renderer.setPixelRatio(pixelCap());
+renderer.setPixelRatio(dynresPixelRatio());
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -3343,7 +3343,7 @@ function applyPerfLevel(level, prevLevel) {
     if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
     renderer.shadowMap.needsUpdate = true;
   }
-  renderer.setPixelRatio(pixelCap());
+  renderer.setPixelRatio(dynresPixelRatio());
   renderer.setSize(innerWidth, innerHeight);
   lighting.resize?.(innerWidth, innerHeight);
   setStatus(level > prevLevel
@@ -3552,7 +3552,7 @@ function animate() {
   // 驗收量測口：tier／降檔級／中位幀時間／本幀 calls 與 tris（實機讀此值，不憑感覺）。
   window.__F007_PERF__ = {
     tier: perfTier.tier,
-    level: fpsDowngrader.level,
+    level: fpsDowngrader.level,    dynres: { enabled: dynres.enabled, scale: dynres.scale, base: dynres.base, pixelRatio: dynres.pixelRatio, floor: dynres.floor, emaMs: dynres.emaMs, adjustments: dynres.adjustments },
     medianMs: fpsDowngrader.medianMs,
     calls: renderer.info.render.calls,
     triangles: renderer.info.render.triangles,
@@ -3627,7 +3627,7 @@ function onResize() {
     resizeQueued = false;
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
-    renderer.setPixelRatio(pixelCap());
+    renderer.setPixelRatio(dynresPixelRatio());
     renderer.setSize(innerWidth, innerHeight);
     lighting.resize?.(innerWidth, innerHeight);
     renderer.shadowMap.needsUpdate = true;
