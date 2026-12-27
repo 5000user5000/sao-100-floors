@@ -65,6 +65,13 @@ jobs:
             node scripts/asset_manifest.mjs --changes HEAD^1 | tee -a "$GITHUB_STEP_SUMMARY"
           fi
 
+      - name: Warn if deleted assets are still referenced by other floors (never blocks)
+        continue-on-error: true
+        run: |
+          if git rev-parse -q --verify HEAD^1 >/dev/null; then
+            node scripts/asset_index.mjs --check-deleted HEAD^1 | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+
       - name: Floor size budget (warnings only, never blocks)
         run: |
           python scripts/test_demo_size_budget.py

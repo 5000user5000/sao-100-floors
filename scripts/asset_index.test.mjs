@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { buildIndex } from './asset_index.mjs';
+import { buildIndex, checkDeletedAssets, formatDeletedReport } from './asset_index.mjs';
 import { addFiles } from './asset_manifest.mjs';
 import { searchAssets } from '../docs/shared/assets/asset-search.js';
 
@@ -109,4 +109,33 @@ test('search accepts Chinese for English file names and combines words and filte
   assert.deepEqual(paths(searchAssets(items, { query: 'CRAB', area: 'floor-002' })), [items[2].path]);
   assert.deepEqual(paths(searchAssets(items, { missing: true, kind: 'model' })), [items[0].path, items[2].path]);
   assert.equal(searchAssets(items, { query: '沒有這個' }).length, 0);
+});
+
+test('checkDeletedAssets warns on cross-floor references, distinguishes externalized files, and ignores non-assets', t => {
+  const root = tower(t, {
+    'docs/demos/floor-090/models/bell.glb': 'x',
+    'docs/demos/floor-068/main.js': "load('../floor-090/models/bell.glb'); load('../floor-090/models/local_only.glb'); load('./same.glb')",
+    'docs/demos/floor-068/same.glb': 'x',
+    'docs/demos/floor-090/main.js': "load('./models/self_only.glb')",
+  });
+  addFiles(join(root, 'docs/demos/floor-090'), ['models/bell.glb'], { revision: 'a'.repeat(40), license: 'CC-BY-SA-4.0', author: 'tommykm' });
+  rmSync(join(root, 'docs/demos/floor-090/models/bell.glb'));
+
+  const warnings = checkDeletedAssets(root, [
+    'docs/demos/floor-090/models/bell.glb',
+    'docs/demos/floor-090/models/local_only.glb',
+    'docs/demos/floor-090/models/self_only.glb',
+    'docs/demos/floor-090/same.glb',
+    'docs/demos/floor-090/README.md',
+    'docs/demos/floor-090/previews/bell.webp',
+  ]);
+  assert.deepEqual(warnings, [
+    { path: 'floor-090/models/bell.glb', external: true, used: ['floor-068'], maybe: [] },
+    { path: 'floor-090/models/local_only.glb', external: false, used: ['floor-068'], maybe: [] },
+  ]);
+  const md = formatDeletedReport(warnings);
+  assert.match(md, /已外置/);
+  assert.match(md, /未外置/);
+  assert.match(md, /floor-068/);
+  assert.match(formatDeletedReport([]), /未發現其他樓層靜態引用/);
 });

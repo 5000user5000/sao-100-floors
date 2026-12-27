@@ -86,7 +86,7 @@ human_reviewed: false
 |---|---|
 |每週|Actions 的 [Back up external assets](https://github.com/waterdolphinkiller/sao-100-floors/actions/workflows/asset-backup.yml) 有沒有失敗|
 |每月 3 日前後|還原演練是否成功（每月 2 日 UTC 自動執行）|
-|每季|資產倉是否仍有至少兩位可聯絡的管理員；資產倉容量；`docs/` 離 1 GB 還有多少|
+|每季|資產倉是否仍有至少兩位可聯絡的管理員；GitHub Secret `HF_ASSETS_TOKEN` 是否仍有效且未過期；資產倉容量；`docs/` 離 1 GB 還有多少|
 
 公開倉庫 60 天沒有活動時，GitHub 會[停用排程](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule)。專案休眠後重新開工，先到 Actions 確認備份仍啟用。
 

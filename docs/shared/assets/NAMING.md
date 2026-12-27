@@ -27,8 +27,11 @@ human_reviewed: false
 借用第 15 層的素材，不必複製檔案：
 
 ```js
+// manifest 會相對於 base 解析，所以這裡讀的是 ../floor-015/asset-manifest.json（對方的清單，不是自己這層的）
 const borrowed = createAssets({ base: new URL('../floor-015/', import.meta.url), manifest: './asset-manifest.json' });
 ```
+
+借用時不要只改路徑卻指向自己那層的 `asset-manifest.json`，否則線上找不到登記項目會一直退回讀取本地檔。改完後建議用「擋掉本機或移除原檔的副本」開本機伺服器實測一次，確認網路紀錄確實來自 `huggingface.co`。
 
 借用的素材會跟著原樓層更新。**原樓層更新前，先查索引的「使用」和「可能使用」，通知借用的樓層**，確認新版本也適合。
 
