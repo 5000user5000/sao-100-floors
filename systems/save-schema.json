@@ -129,6 +129,12 @@
         }
       }
     },
+    "reward_claims": {
+      "type": "object",
+      "description": "One-time rewards the player has already received, by floor tag (w.claimReward in the shared module). Written together with the reward itself. Belongs to this playthrough: cleared when the player restarts everything. Not for daily or repeatable rewards.",
+      "patternProperties": { "^f[0-9]{3}$": { "type": "array", "items": { "type": "string", "minLength": 1 } } },
+      "additionalProperties": false
+    },
     "save_meta": {
       "type": "object",
       "description": "Bookkeeping written by the shared module.",

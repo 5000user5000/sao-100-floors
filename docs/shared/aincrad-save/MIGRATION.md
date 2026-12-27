@@ -47,14 +47,13 @@ export async function moveOldSave(save, askPlayer) {
     for (const [k, v] of Object.entries(old.flags ?? {}))
       if (k.startsWith('flag_f030_') && isFlag(v) && (v === true || !(k in flags))) w.setFlag(k, v); // 只搬本層的旗標；混進一個別層的，整筆都不會寫入
     const oldPaid = int(old.questStep) >= QUEST.steps;       // 舊存檔領過任務獎勵
-    const twice = oldPaid && now.quest_paid === true;        // 新進度也領過（本層發獎時寫的）：同一份只算一次
+    const twice = oldPaid && !w.claimReward('quest', () => {}); // 舊存檔領過，記下來；回 false 表示新進度也領過，同一份只算一次
     const col = int(old.col - 5000 - (twice ? QUEST.col : 0)); // 5000 是本層試玩的起始金額，這裡只搬多賺的
     if (!w.addCol(col) || !w.addExp(int(old.exp))) throw new Error('Col or EXP limit');
     if (!w.addCrystals('healing', int(old.potions))) throw new Error('healing crystal limit');
     if (old.bossCleared) w.clearBoss();
     w.setWorld({
       ...now, quest_step: Math.max(now.quest_step ?? 0, int(old.questStep)), hp: now.hp ?? int(old.hp),
-      quest_paid: oldPaid || now.quest_paid === true,
     });
   };
   let r = await save.patch((w) => w.once('old-save', move));
@@ -93,20 +92,21 @@ export async function moveOldSave(save, askPlayer) {
 - 搬完後舊鍵不要刪，也不要再寫，留著當備份。位置、設定這類要留在本地的東西，另外用一個新的鍵存。
 - `int()` 會把負數、小數和缺少的值變成 `0` 或整數。`-1` 有意義的步驟、要判斷有沒有歸零的 HP，請用原始的值。
 - 旗標用數字 `1` 表示完成的樓層，搬的時候寫成 `true`；別層是用 `getFlag(…) === true` 讀的。
-- 只重來本層時，在同一個 `patch` 裡用 `w.setWorld({ quest_paid: w.world()?.quest_paid === true })` 清掉本層狀態（只留下領獎紀錄，否則同一份獎勵能再領一次）、清掉本層的旗標，再寫 `w.enterFloor({ scene: null, safePoint: null })`；少了最後這個，下次載入會從舊的安全點開始。物品、Col、等級和通關紀錄是全站共用的，不會跟著清掉。搬過的舊進度不會再搬回來；還沒搬的（玩家選了「先不帶入」），下次載入仍會搬。
+- 只重來本層時，在同一個 `patch` 裡用 `w.setWorld({})` 清掉本層狀態（`claimReward` 的領獎紀錄不在裡面，不會被清掉，同一份獎勵不能再領）、清掉本層的旗標，再寫 `w.enterFloor({ scene: null, safePoint: null })`；少了最後這個，下次載入會從舊的安全點開始。物品、Col、等級和通關紀錄是全站共用的，不會跟著清掉。搬過的舊進度不會再搬回來；還沒搬的（玩家選了「先不帶入」），下次載入仍會搬。
 - **玩家重新開始過，就要先問。** 玩家在任何一層用 `replace(null)` 全部重新開始後，還沒搬過的樓層會得到 `'restarted'`，不會自動把舊進度搬回來。模組分不出舊鍵裡的進度是重新開始之前還是之後玩的，所以由樓層問玩家。搬過的樓層仍是 `'already'`。
 - **玩家的回答只適用於當時那份進度。** 每次詢問都要記下當時的進度，回答時在同一筆 `patch` 內核對。同意和拒絕都要核對。該名稱已經處理過就回 `'already'`。若進度已被換掉且尚未處理，不執行回呼、不留搬移紀錄，回 `'restarted'` 重新確認。兩份從未重新開始過的備份都可能沒有 `restarted_at`，不能只比這一欄。範例只對缺少時間的重問補比對：普通寫入改變快照也可能多問；若兩份內容完全相同就無法辨認替換。套至其他樓層須一併替換 `f030` 和名稱。
 - 匯入檔案時以檔案裡的紀錄為準：匯入「搬移前」的備份會再搬一次，匯入「搬移後」的不會。
-- `once` 只給搬舊進度用。「第一次進來送禮物」這類事情請用本層旗標，否則玩家重新開始後拿不到。
-- **同一份獎勵不要給兩次。** 玩家可能選了「先不帶入」，在共用存檔重做同一個任務，下次載入才搬舊存檔。範例用 `quest_paid` 處理這件事：兩邊都領過時，扣掉重複的那一份；只有舊存檔領過時照常給。本層每一個只能領一次的獎勵（任務的 Col、EXP、物品）都要有自己的領獎紀錄，發獎時先看有沒有領過，並在同一個 `patch` 裡寫下來：
+- `once` 只給搬舊進度用。「第一次進來送禮物」這類事情請用 `w.claimReward`，否則玩家重新開始後拿不到。
+- **同一份獎勵不要給兩次。** 玩家可能選了「先不帶入」，在共用存檔重做同一個任務，下次載入才搬舊存檔。範例用 `w.claimReward` 處理這件事：兩邊都領過時，扣掉重複的那一份；只有舊存檔領過時照常給。本層每一個只能領一次的獎勵（任務的 Col、EXP、物品）都用自己的名稱領，發獎和紀錄在同一次寫入，兩個分頁同時按也只發一次：
 
   ```js
-  await save.patch((w) => {
-    if (w.world()?.quest_paid === true) return;              // 領過了
-    if (!w.addCol(2500)) throw new Error('Col limit');
-    w.setWorld({ ...w.world(), quest_paid: true });
-  });
+  const r = await save.patch((w) => w.claimReward('quest', () => {
+    if (!w.addCol(2500)) throw new Error('Col limit');       // 沒加成功就丟錯，這次整筆不寫，之後還能領
+  }));
+  // r.ok 是 true 時：r.value 是 true 表示這次發了，false 表示以前領過
   ```
+
+  本層以前用自己的旗標記領獎時，發獎前先看那個旗標：已經領過就用 `w.claimReward('quest', () => {})` 補記，不要再發。
 
  打怪這類可以重複賺的，直接相加。
 - **二選一的結果不要合併。** 共用存檔裡已經選過的，整組保留新的，舊的那一組略過；直接照範例的旗標迴圈搬，兩個結局會同時成立。以第 27 層為例：

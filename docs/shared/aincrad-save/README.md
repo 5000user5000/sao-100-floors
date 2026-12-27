@@ -123,6 +123,7 @@ await startFloor();
 | `save.startTemp()`（session 方法，不是 Writer） | 舊鍵讀不到時，玩家同意後開暫存存檔；見上方「暫存模式」 |
 | `enterFloor({ scene, safePoint })`、`clearBoss()` | 只作用在本層。`enterFloor()` 記錄目前所在樓層，不會解鎖；只有 `clearBoss()` 會解鎖下一層。帶 `scene`、`safePoint`（字串或 null）任一個時，把 `progression.resume` 整個換成本層的位置，沒給的那個是 null；都不帶時，本層的 `resume` 保留，別層的刪掉。型別不對會丟 `TypeError`，這次 `patch` 不寫入 |
 | `once(name, fn, { afterRestart })` | 把本層的舊存檔搬進來，只做一次。沒搬過就執行 `fn(w)`（同步函式）、在同一次寫入記下來，回 `'ran'`；搬過回 `'already'`；玩家全部重新開始過、本層還沒搬時回 `'restarted'`，不執行，問過玩家後帶 `afterRestart` 再呼叫，值是詢問當時的 `save_meta.restarted_at`。每次詢問都要記下當時的進度，回答時在同一筆 `patch` 內核對。同意和拒絕都要核對。該名稱已經處理過就回 `'already'`。若進度已被換掉且尚未處理，不執行回呼、不留搬移紀錄，回 `'restarted'` 重新確認。兩份從未重新開始過的備份都可能沒有 `restarted_at`，不能只比這一欄。`fn` 丟錯時整筆不寫、不留紀錄；在 `fn` 裡再呼叫 `once` 也一樣，錯誤被接住也不寫。每層的名稱各自分開。寫法見 [MIGRATION.md](MIGRATION.md)「把本層的舊存檔搬進來」 |
+| `claimReward(id, fn)` | 只能領一次的獎勵（任務、寶箱、首次擊敗）。沒領過就執行 `fn()`（同步函式）發獎，在同一次寫入記進 `reward_claims`，回 `true`；領過回 `false`，不執行。`id` 用小寫英數和 `_ . -`，最長 64 字，每層各自分開。`fn` 丟錯、或在 `fn` 裡又領另一份時，整筆不寫、不留紀錄，錯誤被接住也一樣。`addCol` 這類回 `false` 不算丟錯，要自己檢查。紀錄屬於這一份進度：匯出匯入會跟著走，`setWorld` 洗不掉，玩家全部重新開始後清掉、可以再領。每日任務、打怪這類可以重複拿的不要用。畫面要顯示領過了沒，用匯出的 `isRewardClaimed(doc, 樓層, id)`。範例見 [MIGRATION.md](MIGRATION.md)「同一份獎勵不要給兩次」 |
 | `addLastAttackBonus(id)` | 記錄拿到的最後一擊獎勵（LA）ID，只增不減、自動去重；獎勵物品本身仍用 `addItem` 放進背包 |
 
 ### 角色欄位怎麼寫
