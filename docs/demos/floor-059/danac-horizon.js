@@ -2,10 +2,10 @@
 // town, the spire and the boss room, so that the ground meets the dome in all of them. Nothing here can be walked on.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { MILL_FACING, VILLAGE } from './danac-outside.js';
+import { MILL_FACING, MOUTH, VILLAGE, YARD } from './danac-outside.js';
 import { ISLE, LEAN, TOP, rim } from './island-rules.js';
 
-const HALF = 190, FAR = 1700, TAU = Math.PI * 2; // half the side of the town's ground; how far the hills go
+const HALF = 190, FAR = 1700, TAU = Math.PI * 2, MID = { x: (YARD.x0 + YARD.x1) / 2, z: (YARD.z0 + YARD.z1) / 2, w: (YARD.x1 - YARD.x0) / 2, d: (YARD.z1 - YARD.z0) / 2 }; // MID: middle and half sides of the town's ground; FAR: how far the hills go
 /** Where the spire stands, seen from the town: north-east (map.yaml windspine-spire), nearer than on the map. */
 export const SPIRE = { x: 330, z: -285, deck: 208, ceiling: 246, dome: 310 };
 
@@ -19,7 +19,7 @@ export const MEADOW = 0x64883a;
 
 /** near(x, z): height of the ground at the edge it joins. */
 export function landHeight(x, z, near) {
-  const cx = Math.min(HALF, Math.max(-HALF, x)), cz = Math.min(HALF, Math.max(-HALF, z)), out = Math.hypot(x - cx, z - cz), r = Math.hypot(x, z);
+  const cx = Math.min(YARD.x1, Math.max(YARD.x0, x)), cz = Math.min(YARD.z1, Math.max(YARD.z0, z)), out = Math.hypot(x - cx, z - cz), r = Math.hypot(x, z);
   const hills = 24 * waves(x, z) + 14 + 9 * downs(x, z) * ease(760, 420, r) + 245 * ease(520, 1160, r) * (0.2 + 0.8 * crests(x, z)), level = near(cx, cz);
   const h = level + (hills - level) * ease(20, 330, out);
   return h + (-8 - h) * ease(150, 60, Math.hypot(x - SPIRE.x, z - SPIRE.z)); // level ground for the spire
@@ -32,8 +32,8 @@ export function buildHorizon(scene, { near = null, y = 0, centre = { x: 0, z: 0 
   const rings = near ? [-3, 0, 14, 34, 60, 95, 140, 195, 260, 340, 430, 540, 640, 740, 840, 940, 1040, 1150, 1270, 1450] : [-189, -120, -60, 0, 34, 80, 140, 200, 270, 350, 440, 550, 650, 750, 850, 950, 1050, 1160, 1280, 1450];
   if (fine) { rings.push(...fine); rings.sort((a, b) => a - b); }
   for (const [j, d] of rings.entries()) for (let i = 0; i <= N; i++) {
-    const a = i / N * TAU, square = HALF / Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a))), round = ease(0, 500, d), r = (square + (HALF * 1.2 - square) * round) * (d < 0 ? (HALF + d) / HALF : 1) + Math.max(0, d);
-    const x = Math.cos(a) * Math.min(r, FAR), z = Math.sin(a) * Math.min(r, FAR), h = landHeight(x, z, flat) - (near && d < 0 ? 0.8 : 0) - (carve ? carve(x, z) : 0);
+    const a = i / N * TAU, square = 1 / Math.max(Math.abs(Math.cos(a)) / MID.w, Math.abs(Math.sin(a)) / MID.d), round = ease(0, 500, d), r = (square + (290 - square) * round) * (d < 0 ? (HALF + d) / HALF : 1) + Math.max(0, d);
+    const x = MID.x + Math.cos(a) * Math.min(r, FAR), z = MID.z + Math.sin(a) * Math.min(r, FAR), h = landHeight(x, z, flat) - (near && d < 0 ? 0.8 : 0) - (carve ? carve(x, z) : 0);
     p.push(x, h, z); tint.copy(low).lerp(high, ease(24, 100, h)).lerp(rock, Math.max(0.8 * ease(90, 200, h), 0.3 * ease(0.4, 1.2, Math.abs(waves(x * 2.3, z * 2.1))))).multiplyScalar(0.92 + 0.16 * Math.abs(Math.sin(i * 12.9 + j * 78.2)));
     c.push(tint.r, tint.g, tint.b);
     if (j && i < N) { const k = j * (N + 1) + i, o = k - N - 1; index.push(o, o + 1, k, k, o + 1, k + 1); }
@@ -88,11 +88,11 @@ function crowns(spots) {
     mesh.setMatrixAt(i * 2 + k, one.matrix); mesh.setColorAt(i * 2 + k, tint.setHSL(0.25 + 0.025 * Math.sin(i * 5.1), 0.58, 0.13 + 0.05 * Math.abs(Math.sin(i * 3.3)) + 0.02 * k)); } });
   mesh.computeBoundingSphere(); return mesh;
 }
-/** A wood to the south-east, clumps on the downs, and single trees. height(x, z): the ground. */
+/** The forest in the south, behind the elm, clumps on the downs, and single trees. height(x, z): the ground. */
 function farWoods(height) {
   const spots = [], put = (x, z, h) => { if (Math.hypot(x - SPIRE.x, z - SPIRE.z) > 95) spots.push([x, height(x, z) - 0.4, z, h]); }, roll = (i) => Math.abs(Math.sin(i * 12.9898) * 43758.5453) % 1;
-  for (let i = 0; i < 120; i++) put(66 + 124 * roll(i), 138 + 52 * roll(i + 500), 9 + 5 * roll(i + 900)); // begins where nobody can walk
-  for (let n = 0; n < 26; n++) { const a = n * 2.39996, r = 235 + 420 * roll(n + 40), x = Math.cos(a) * r, z = Math.sin(a) * r; if (x < -80 && Math.abs(z - 90) < 130) continue; for (let i = 0; i < 9; i++) put(x + 46 * (roll(n * 9 + i) - 0.5), z + 46 * (roll(n * 9 + i + 300) - 0.5), 8 + 6 * roll(i + n)); }
+  for (let i = 0; i < 260; i++) put(-86 + 300 * roll(i), 342 + 85 * roll(i + 500), 9 + 6 * roll(i + 900)); // begins where nobody can walk
+  for (let n = 0; n < 26; n++) { const a = n * 2.39996, r = 235 + 420 * roll(n + 40), x = Math.cos(a) * r, z = Math.sin(a) * r; if (x < -80 && Math.abs(z - MOUTH.z - 12) < 130 || Math.abs(x) < 215 && z > 0 && z < 400) continue; for (let i = 0; i < 9; i++) put(x + 46 * (roll(n * 9 + i) - 0.5), z + 46 * (roll(n * 9 + i + 300) - 0.5), 8 + 6 * roll(i + n)); }
   return crowns(spots);
 }
 

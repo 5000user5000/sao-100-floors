@@ -37,13 +37,13 @@ ai_workflow: "對齊 CROSS_FLOOR_THREADS.md 長線一節點 → 設計純物理�
     - **代價與後果**：放棄立即可得的高額金錢與礦材，且會在部分大公會商鋪被小幅提高定價；但塔莉亞成功解讀出銘文末尾隱藏的下一把試作刃線索——**「雲海之上，裸露鋼樑之夾層，其刃名『雲裂』」**（直指 F079！），並免費替玩家精細調校一把常用武器的物理重心。寫入 `flag_f059_mirrorwater_rubbing_recovered: true` 與 `flag_f059_cloudsplit_clue_logged: true`。
   - **分支 B（暗中抄錄・現實主義妥協）**：
     - 允許公會收購人抄錄銘文再把原件還給塔莉亞。
-    - **代價與後果**：立刻入手 **4,500 Col** 與 `格朗札姆重鍛鋼 ×3`；但兩天後丹納克市集出現大量粗製濫造的「仿鏡水風槽劍」，塔莉亞得知真相後對玩家態度轉冷，不再分享後續 F079 的進階筆記。寫入 `flag_f059_mirrorwater_rubbing_recovered: true`（不解鎖 `flag_f059_cloudsplit_clue_logged`）。
+    - **代價與後果**：立刻入手 **4,500 Col** 與 `格朗札姆重鍛鋼 ×3`；但兩天後達那庫市集出現大量粗製濫造的「仿鏡水風槽劍」，塔莉亞得知真相後對玩家態度轉冷，不再分享後續 F079 的進階筆記。寫入 `flag_f059_mirrorwater_rubbing_recovered: true`（不解鎖 `flag_f059_cloudsplit_clue_logged`）。
 
 - **第三幕：吹向高空的餘韻**
   - 若走分支 A，塔莉亞把解讀完的拓片抄本夾進安迪的風圖筒裡，抬頭望著鉛灰雲層上方若隱若現的第 60 層鋼鐵底盤：「總有一天，我要在雲海上面看看那位無名大師到底留下什麼劍。」
 
 ## 4. 世界狀態變更、獎勵與跨層伏筆（World Flags & Ripple Effects）
 - **狀態旗標**：
-  - `flag_f059_mirrorwater_rubbing_recovered`：塔莉亞留在丹納克磨坊街開放「武器重心微調」服務。
+  - `flag_f059_mirrorwater_rubbing_recovered`：塔莉亞留在達那庫磨坊街開放「武器重心微調」服務。
   - `flag_f059_cloudsplit_clue_logged`：正式登錄跨層長線一通往 **第 79 層（第四把・雲裂）** 的接力伏筆，供 F079 層主直接承接。
 - **合規獎勵（Act VI 規格）**：分支 A 獲 `塔莉亞的武器重心微調券`（短暫優化劍技收招平衡感）＋`F079「雲裂」鍛造筆記殘頁`；分支 B 獲 `4,500 Col`＋`格朗札姆重鍛鋼 ×3`。

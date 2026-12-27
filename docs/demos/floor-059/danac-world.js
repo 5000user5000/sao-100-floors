@@ -25,7 +25,7 @@ import { SKY_LOOKS, createDanacSky } from './danac-sky.js';
 import { buildHorizon, MEADOW } from './danac-horizon.js';
 import { loadModelFromUrl } from '../../shared/models/rig-loader.js';
 import { BED, EYE, createNap } from './danac-nap.js';
-import { ELM, ISLE_POST, MOUTH, OUTPOST, PATHS, SOREN, roadLift } from './danac-outside.js';
+import { ELM, ISLE_POST, MOUTH, YARD, keepIn, OUTPOST, PATHS, SOREN, roadLift } from './danac-outside.js';
 import { canyonHeight, canyonLand, rock } from './canyon-rock.js';
 import { halfWidth, locate } from './canyon-rules.js';
 import { createMusic } from './danac-music.js';
@@ -37,10 +37,10 @@ const SPOTS = {
   windmill3: { pos: [-22, 0, -28],   yaw: Math.PI * 0.88,  zone: '鐵軸磨坊街・三號大風車' },
   forge:     { pos: [21, 0, -18],    yaw: Math.PI * 0.92,  zone: '磨坊街・塔莉亞鼓風鍛爐' },
   tavern:    { pos: [-16, 0, 18],    yaw: -Math.PI * 0.12, zone: '暖石餐館區（背風窪地）' },
-  elm:       { pos: [6, 0, 80],      yaw: Math.PI * 0.08,  zone: '南坡・靜憩大榆樹（原著錨點）' },
+  elm:       { pos: [6, 0, 240],     yaw: Math.PI * 0.08,  zone: '南坡・靜憩大榆樹（原著錨點）' },
   northeast: { pos: [128, 0, -83],   yaw: Math.PI * 1.5,   zone: '東北攻略出征門' },
-  outpost:   { pos: [-64, 0, 70],    yaw: Math.PI * 1.5,   zone: '大榆樹草坡西緣・蓄風哨站與剪風峽谷' },
-  isle:      { pos: [124.5, 0, 68.5], yaw: Math.PI * 0.5,   zone: '城外東側・往傘狀島' },
+  outpost:   { pos: [-64, 0, 230],   yaw: Math.PI * 1.5,   zone: '大榆樹草坡西緣・蓄風哨站與剪風峽谷' },
+  isle:      { pos: [162, 0, 66.8], yaw: Math.PI * 0.5,   zone: '城外東側・往傘狀島' },
   overlook:  { pos: [0, 3.2, -108],  yaw: Math.PI,         zone: '北側石砌觀測廊道（鋼鐵可見度 50%）' }
 };
 
@@ -74,7 +74,7 @@ const MOODS = {
 const terrainHeight = groundHeight;
 const CITY = planCity();
 // The mouth of the canyon, drawn with its own rock (canyon-rock.js) where the meadow ends in the west
-const CLIFF = { x0: -152, x1: -87, z0: 34, z1: 126 };
+const CLIFF = { x0: -188, x1: -87, z0: MOUTH.z - 68, z1: MOUTH.z + 58 };
 const inCliff = (x, z, pad = 0) => x > CLIFF.x0 + pad && x < CLIFF.x1 - pad && z > CLIFF.z0 + pad && z < CLIFF.z1 - pad;
 
 function walkHeight(x, z) {
@@ -202,8 +202,8 @@ export async function startDanacWorld(canvas) {
   };
 
   // Terrain Mesh
-  const groundGeo = new THREE.PlaneGeometry(380, 380, 190, 190);
-  groundGeo.rotateX(-Math.PI / 2);
+  const groundGeo = new THREE.PlaneGeometry(YARD.x1 - YARD.x0, YARD.z1 - YARD.z0, 190, 285);
+  groundGeo.rotateX(-Math.PI / 2).translate((YARD.x0 + YARD.x1) / 2, 0, (YARD.z0 + YARD.z1) / 2);
   const posAttr = groundGeo.attributes.position;
   for (let i = 0; i < posAttr.count; i++) {
     const x = posAttr.getX(i), z = posAttr.getZ(i);
@@ -212,7 +212,7 @@ export async function startDanacWorld(canvas) {
   groundGeo.computeVertexNormals();
   { // drifts of lighter and deeper green, fading towards the edge and the canyon, where other meshes go on in plain MEADOW
     const c = new Float32Array(posAttr.count * 3), low = new THREE.Color(0x4f7a32), high = new THREE.Color(0x8aa544), tint = new THREE.Color();
-    for (let i = 0; i < posAttr.count; i++) { const x = posAttr.getX(i), z = posAttr.getZ(i); tint.copy(low).lerp(high, drift(x, z)).lerp(new THREE.Color(MEADOW), Math.max(ease(150, 188, Math.max(Math.abs(x), Math.abs(z))), ease(-66, -86, x))).toArray(c, i * 3); }
+    for (let i = 0; i < posAttr.count; i++) { const x = posAttr.getX(i), z = posAttr.getZ(i); tint.copy(low).lerp(high, drift(x, z)).lerp(new THREE.Color(MEADOW), Math.max(ease(40, 2, Math.min(x - YARD.x0, YARD.x1 - x, z - YARD.z0, YARD.z1 - z)), ease(-66, -86, x) * ease(MOUTH.z - 70, MOUTH.z - 46, z))).toArray(c, i * 3); }
     groundGeo.setAttribute('color', new THREE.BufferAttribute(c, 3));
   }
   const ground = new THREE.Mesh(
@@ -221,7 +221,7 @@ export async function startDanacWorld(canvas) {
   );
   ground.receiveShadow = true;
   rock.shadowSide = THREE.BackSide; // the coarse shadows of the town would draw stripes on it
-  scene.add(ground, canyonLand({ ...CLIFF, step: 1.3, green: MEADOW, skirt: 0.2, lift: (x, z) => terrainHeight(x, z) + 0.04 }));
+  scene.add(ground, canyonLand({ ...CLIFF, step: 1.3, green: MEADOW, skirt: 0.2, lift: (x, z) => terrainHeight(x, z) + 0.04 - canyonHeight(x, z) * ease(-160, -186, x) /* it levels out before the edge */ }));
 
   // Build Modular Danac Town & Highland Nature
   const town = buildDanacTown(scene, sharedTownMats, pbr, CITY);
@@ -282,7 +282,7 @@ export async function startDanacWorld(canvas) {
   let playerGlbRig = null;
   const npcEntities = [];
   const KLAUS_TOWN_POS = new THREE.Vector3(-13.2, walkHeight(-13.2, 20.5), 20.5);
-  const KLAUS_ELM_POS  = new THREE.Vector3(11, walkHeight(11, 84.9), 84.9);
+  const KLAUS_ELM_POS  = new THREE.Vector3(ELM.x + 5, walkHeight(ELM.x + 5, ELM.z - 1.1), ELM.z - 1.1);
 
   function getKlausCurrentPos() {
     return questSys.flags.flag_f059_shieldman_rested ? KLAUS_ELM_POS : KLAUS_TOWN_POS;
@@ -569,7 +569,7 @@ export async function startDanacWorld(canvas) {
 
   // Music: the town within the walls, the plateau where the zone banner says FIELD or OVERLOOK. Starts with the first key or click
   const music = createMusic(['town', 'plateau']), soundBtn = document.getElementById('btn-sound');
-  const playMusic = (zone) => { const now = ['plateau', 'canyon', 'overlook'].includes(zone) ? 'plateau' : 'town'; if (now !== playing) { playing = now; music.play(now); } };
+  const playMusic = (zone) => { const now = ['plateau', 'farms', 'canyon', 'overlook'].includes(zone) ? 'plateau' : 'town'; if (now !== playing) { playing = now; music.play(now); } };
   let playing = '', soundOn = true;
   soundBtn.addEventListener('click', () => { soundOn = !soundOn; music.setMuted(!soundOn); soundBtn.textContent = soundOn ? '音樂：開' : '音樂：關'; soundBtn.setAttribute('aria-pressed', soundOn); });
 
@@ -603,12 +603,13 @@ export async function startDanacWorld(canvas) {
 
   function detectZoneInfo(x, z) {
     if (z < -92) return { key: 'overlook', label: '北側石砌觀測廊道（鋼鐵可見度 50%）', title: 'OVERLOOK · 北側石砌觀測廊道', sub: '高空冷風迎面而來 — 頭頂即為第 60 層鋼鐵底盤' };
-    if (x < -52 && z > 44) return { key: 'canyon', label: '大榆樹草坡西緣・蓄風哨站與剪風峽谷', title: 'FIELD · 剪風峽谷與蓄風哨站', sub: 'WSW 強陣風警戒 — 索倫的測風鳶在岩脊上空翻飛' };
-    if (z > 36 || x < -76)  return { key: 'plateau',  label: '南坡・風之高原（靜憩大榆樹）',     title: 'FIELD · 第 59 層 風之高原',     sub: '安全區解除 — 2024 年 4 月 11 日的微風草坡與白三葉草海' };
+    if (x < -52 && z > 196) return { key: 'canyon', label: '大榆樹草坡西緣・蓄風哨站與剪風峽谷', title: 'FIELD · 剪風峽谷與蓄風哨站', sub: 'WSW 強陣風警戒 — 索倫的測風鳶在岩脊上空翻飛' };
+    if (x < -76 || z > 36 && z < 205) return { key: 'farms', label: '城外田野（農舍與田野風車）', title: 'FIELD · 城外田野', sub: '安全區解除 — 沿黃土路穿過農舍與風車，再往南就是大榆樹' };
+    if (z > 36)  return { key: 'plateau',  label: '南坡・風之高原（靜憩大榆樹）',     title: 'FIELD · 第 59 層 風之高原',     sub: '安全區解除 — 2024 年 4 月 11 日的微風草坡與白三葉草海' };
     if (x > 118 && z < -70) return { key: 'gate', label: '東北攻略出征門（安全區邊界）', title: 'SAFE AREA · 東北攻略出征門', sub: '門外即為風蝕幹道 — 出門後不再有安全區保護' };
-    if (x > 14 && z < -14 && z > -36) return { key: 'forge', label: '磨坊街・塔莉亞鼓風鍛爐', title: 'SAFE AREA · 丹納克磨坊街鼓風爐', sub: '要塞冷鋼鍛造炭火與第 58 層「鏡水」拓片傳聞' };
+    if (x > 14 && z < -14 && z > -36) return { key: 'forge', label: '磨坊街・塔莉亞鼓風鍛爐', title: 'SAFE AREA · 達那庫磨坊街鼓風爐', sub: '要塞冷鋼鍛造炭火與第 58 層「鏡水」拓片傳聞' };
     if (z < -16 && z >= -78) return { key: 'mill', label: '鐵軸磨坊街（三號大風車）', title: 'SAFE AREA · 鐵軸磨坊街', sub: '城內唯一、也是全鎮最大的風車，其餘十一座在城外' };
-    return { key: 'town', label: '風車轉移門廣場（安全區）', title: 'SAFE AREA · 第 59 層 丹納克主城', sub: '進入安全圈 — 無法進行戰鬥' };
+    return { key: 'town', label: '風車轉移門廣場（安全區）', title: 'SAFE AREA · 第 59 層 達那庫主城', sub: '進入安全圈 — 無法進行戰鬥' };
   }
 
   // The camera stops in front of houses and walls (S21, shared/camera)
@@ -670,16 +671,8 @@ export async function startDanacWorld(canvas) {
     p.vz += (desiredVz - p.vz) * blend;
 
     const prevX = p.x, prevZ = p.z;
-    p.x = THREE.MathUtils.clamp(p.x + p.vx * dt, -99, 130);
-    const nextZ = THREE.MathUtils.clamp(p.z + p.vz * dt, -116.5, 130);
-    if (nextZ < -94 && Math.abs(p.x) > 17.2) {
-      p.x = Math.sign(p.x) * 17.2;
-    }
-    p.z = nextZ;
-    if (p.x < -91) { // among the rocks: only the floor of the canyon's mouth
-      const at = locate(Math.min(p.x, MOUTH.x), p.z), w = halfWidth(at.s) - 0.8, z = THREE.MathUtils.clamp(p.z, MOUTH.z - w, MOUTH.z + w);
-      if (prevX < -91) p.z = z; else if (z !== p.z) p.x = -91;
-    }
+    p.x += p.vx * dt; p.z += p.vz * dt;
+    keepIn(p, prevX, prevZ, (x, z) => halfWidth(locate(Math.min(x, MOUTH.x), z).s) - 0.8);
 
     // Smooth circle-collider pushback (prevents clipping through fountain, windmills, houses & trees!)
     for (const c of colliders) {
@@ -848,7 +841,7 @@ export async function startDanacWorld(canvas) {
 
   return {
     onLoginComplete: () => {
-      showZoneBanner('SAFE AREA · 第 59 層 丹納克主城', '2024 年 4 月 — 歡迎來到風車與微風的高原');
+      showZoneBanner('SAFE AREA · 第 59 層 達那庫主城', '2024 年 4 月 — 歡迎來到風車與微風的高原');
     }
   };
 }

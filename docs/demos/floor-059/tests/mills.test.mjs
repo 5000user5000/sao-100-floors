@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MILLS, MILL_THREE, planCity, solidIn, toLocal } from '../danac-city.js';
 import { ROAD } from '../road-rules.js';
-import { MILL_FACING, OUTPOST, onPath, outsideBoxes, outsideCircles } from '../danac-outside.js';
+import { MILL_FACING, OUTPOST, keepIn, onPath, outsideBoxes, outsideCircles } from '../danac-outside.js';
 
 const city = planCity(), inWalls = ([x, z]) => x > -74 && x < 134 && z < 32 && z > -94;
 test('twelve windmills: the third alone in the town, the others outside its walls', () => {
@@ -13,7 +13,7 @@ test('twelve windmills: the third alone in the town, the others outside its wall
 });
 test('the four mills to be mended can be walked up to', () => { // 0, 5, 8, 10: JOBS in danac-repair.js
   const solid = solidIn([...city.houses, ...city.fixed, ...city.props, ...city.walls, ...outsideBoxes()], [...outsideCircles(), { ...OUTPOST, r: 4.1 }]);
-  for (const i of [0, 5, 8, 10]) { const [x, z] = MILLS[i], fx = x + 6 * Math.sin(MILL_FACING), fz = z + 6 * Math.cos(MILL_FACING); assert.ok(fx > -90 && /* further west only the way into the canyon is open */ fx < 129.5 && fz < 129.5 && fz > -94, `${i}`); assert.ok(!solid(fx, fz, 0.5), `${i} at ${fx}, ${fz}`); }
+  for (const i of [0, 5, 8, 10]) { const [x, z] = MILLS[i], fx = x + 6 * Math.sin(MILL_FACING), fz = z + 6 * Math.cos(MILL_FACING); const p = { x: fx, z: fz }; keepIn(p, fx, fz, () => 0); assert.deepEqual([p.x, p.z], [fx, fz], `${i}`); assert.ok(!solid(fx, fz, 0.5), `${i} at ${fx}, ${fz}`); }
 });
 test('no house under the great sails, over the lever, Andy or the people of the streets', () => {
   const houses = [...city.houses, ...city.fixed], hit = (x, z, pad) => houses.findIndex((b) => { const [a, c] = toLocal(b, x, z); return Math.abs(a) < b.w / 2 + pad && Math.abs(c) < b.d / 2 + pad; });

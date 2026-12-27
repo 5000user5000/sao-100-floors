@@ -1,6 +1,6 @@
 # 第 59 層建置工具
 
-`build_danac_npcs.py` 產生五位丹納克居民的專屬模型，輸出到 `docs/demos/floor-059/npcs/`。由 `docs/demos/floor-059/danac-npcs.js` 載入。
+`build_danac_npcs.py` 產生五位達那庫居民的專屬模型，輸出到 `docs/demos/floor-059/npcs/`。由 `docs/demos/floor-059/danac-npcs.js` 載入。
 
 需要 Blender 4.5 LTS。在 repo 根目錄執行：
 

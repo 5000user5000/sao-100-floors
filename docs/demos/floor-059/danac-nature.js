@@ -11,7 +11,7 @@ import {
   makePetalFlowerTexture
 } from '../floor-001/town-assets.js';
 import { bakeStatic, joinInstanced } from './danac-batch.js';
-import { KITE, OUTPOST, PATHS, ROAD_HALF, onPath } from './danac-outside.js';
+import { KITE, MOUTH, OPEN, OUTPOST, PATHS, ROAD_HALF, onPath } from './danac-outside.js';
 import { plantElms } from './danac-country.js';
 import { drift } from './danac-land.js';
 
@@ -19,7 +19,7 @@ export function buildDanacNature(scene, mats, pbr, terrainHeight, initialMood, p
   const { matStone, matWood, matRoof, matColdsteel, matSail } = pbr;
 
   // =========================================================================
-  // 1. 55,000 SLENDER 7-VERTEX CURVED GPU GRASS BLADES (Floor 001 Craft Spec)
+  // 1. SLENDER 7-VERTEX CURVED GPU GRASS BLADES (Floor 001 Craft Spec)
   // =========================================================================
   const baseGeo = new THREE.BufferGeometry();
   const bladeVerts = new Float32Array([
@@ -38,48 +38,22 @@ export function buildDanacNature(scene, mats, pbr, terrainHeight, initialMood, p
   baseGeo.setAttribute('uv', new THREE.BufferAttribute(bladeUvs, 2));
   baseGeo.setIndex([0, 1, 2, 1, 3, 2, 2, 3, 4, 3, 5, 4, 4, 5, 6]);
 
-  const GRASS_COUNT = 55000;
-  const offsets = new Float32Array(GRASS_COUNT * 3);
-  const scales = new Float32Array(GRASS_COUNT);
-  const rots = new Float32Array(GRASS_COUNT);
-  const tints = new Float32Array(GRASS_COUNT);
-
-  let placed = 0, attempts = 0;
-  while (placed < GRASS_COUNT && attempts < GRASS_COUNT * 3) {
-    attempts++;
-    // Dense meadow across southern Breezy Plateau (z: 34..134) + scattered verges east/west of town
-    let x, z;
-    if (Math.random() < 0.82) {
-      z = 34.0 + Math.pow(Math.random(), 0.88) * 102.0;
-      x = -90 + Math.random() * 222.0;
-      // Keep clear of the south walking path leading out of South Gate
-      if (Math.abs(x) < 3.6 && z < 46) continue;
-    } else {
-      z = -24 + Math.random() * 62;
-      x = (Math.random() < 0.5 ? -1 : 1) * (46 + Math.random() * 44);
-      // Keep clear of west canyon road
-      if (x < 0 && Math.abs(z - 4) < 5.2 && x > -76) continue;
+  // In squares of CELL metres, of which only those near the player are drawn: the plain is too wide to draw all of its grass at once
+  const CELL = 40, SEEN = 105, DENSE = matchMedia('(pointer: coarse)').matches ? 0.9 : 2, squares = [];
+  // Is anything within reach of the patch of 10 m that (x, z) lies in? Only there every blade is looked at by itself
+  const patches = new Map(), busy = (x, z) => { const a = Math.floor(x / 10), b = Math.floor(z / 10), key = a * 1000 + b; if (!patches.has(key)) { const cx = a * 10 + 5, cz = b * 10 + 5; patches.set(key, onPath(cx, cz, 7.6) || solid(cx, cz, 7.2) || plan.covered(cx, cz, 7.4) || cx < -78 && cz > MOUTH.z - 68); } return patches.get(key); };
+  for (const area of OPEN) for (let x0 = area.x0 - 12; x0 < area.x1 + 14; x0 += CELL) for (let z0 = area.z0 - 4; z0 < area.z1 + 14; z0 += CELL) {
+    const w = Math.min(CELL, area.x1 + 14 - x0), d = Math.min(CELL, area.z1 + 14 - z0), offsets = [], scales = [], rots = [], tints = [];
+    for (let i = Math.round(w * d * DENSE); i > 0; i--) {
+      const x = x0 + Math.random() * w, z = z0 + Math.random() * d; if (z < 34 && Math.abs(z - 4) < 5.2 && x > -78) continue;
+      if (busy(x, z) && (x < -88 && z > MOUTH.z - 60 || onPath(x, z) || solid(x, z) || plan.covered(x, z) || Math.hypot(x - OUTPOST.x, z - OUTPOST.z) < 5.5)) continue;
+      offsets.push(x, terrainHeight(x, z) - 0.02, z); scales.push(0.56 + Math.random() * 0.82); rots.push(Math.random() * Math.PI * 2); tints.push(0.75 * drift(x, z) + 0.25 * Math.random());
     }
-    if (plan.covered(x, z) || onPath(x, z) || solid(x, z) || Math.hypot(x - OUTPOST.x, z - OUTPOST.z) < 5.5) continue;
-    const y = terrainHeight(x, z);
-    offsets[placed * 3] = x;
-    offsets[placed * 3 + 1] = y - 0.02;
-    offsets[placed * 3 + 2] = z;
-    scales[placed] = 0.56 + Math.random() * 0.82;
-    rots[placed] = Math.random() * Math.PI * 2;
-    tints[placed] = 0.75 * drift(x, z) + 0.25 * Math.random();
-    placed++;
+    if (!scales.length) continue;
+    const g = new THREE.InstancedBufferGeometry(); g.index = baseGeo.index; g.attributes.position = baseGeo.attributes.position; g.attributes.uv = baseGeo.attributes.uv; g.instanceCount = scales.length;
+    for (const [name, list, size] of [['aOffset', offsets, 3], ['aScale', scales, 1], ['aRot', rots, 1], ['aTint', tints, 1]]) g.setAttribute(name, new THREE.InstancedBufferAttribute(new Float32Array(list), size));
+    const mid = new THREE.Vector3(x0 + w / 2, terrainHeight(x0 + w / 2, z0 + d / 2), z0 + d / 2); g.boundingSphere = new THREE.Sphere(mid, Math.hypot(w, d) / 2 + 8); squares.push({ g, mid, r: Math.hypot(w, d) / 2 });
   }
-
-  const instGeo = new THREE.InstancedBufferGeometry();
-  instGeo.index = baseGeo.index;
-  instGeo.attributes.position = baseGeo.attributes.position;
-  instGeo.attributes.uv = baseGeo.attributes.uv;
-  instGeo.instanceCount = placed;
-  instGeo.setAttribute('aOffset', new THREE.InstancedBufferAttribute(offsets, 3));
-  instGeo.setAttribute('aScale', new THREE.InstancedBufferAttribute(scales, 1));
-  instGeo.setAttribute('aRot', new THREE.InstancedBufferAttribute(rots, 1));
-  instGeo.setAttribute('aTint', new THREE.InstancedBufferAttribute(tints, 1));
 
   const grassUniforms = {
     uTime: { value: 0 },
@@ -113,7 +87,8 @@ export function buildDanacNature(scene, mats, pbr, terrainHeight, initialMood, p
         vHeight = uv.y;
         vTint = aTint;
         float c = cos(aRot), s = sin(aRot);
-        vec3 local = vec3(position.x * c - position.z * s, position.y * aScale, position.x * s + position.z * c);
+        float grown = 1.0 - smoothstep(75.0, 105.0, distance(aOffset.xz, uPlayerPos.xz)); // sinks into the ground far away
+        vec3 local = vec3(position.x * c - position.z * s, position.y * aScale * grown, position.x * s + position.z * c);
 
         // WSW Highland Wind Waves
         float spd = 1.8 + uWind * 0.65;
@@ -179,9 +154,7 @@ export function buildDanacNature(scene, mats, pbr, terrainHeight, initialMood, p
       }
     `
   });
-  const grassMesh = new THREE.Mesh(instGeo, grassMat);
-  grassMesh.frustumCulled = false;
-  scene.add(grassMesh);
+  for (const q of squares) { q.mesh = new THREE.Mesh(q.g, grassMat); scene.add(q.mesh); }
 
   // =========================================================================
   // 2. SAO FLOOR 59 HERBACEOUS FLORA: CLOVER, DANDELION, CHAMOMILE & RYE FIELD
@@ -233,8 +206,8 @@ export function buildDanacNature(scene, mats, pbr, terrainHeight, initialMood, p
     let p = 0;
     for (let i = 0; i < count * 2 && p < count; i++) {
       const z = zMin + Math.random() * (zMax - zMin);
-      const x = 20 + (Math.random() - 0.5) * 1.35 * xSpread;
-      if ((Math.abs(x) < 3.8 && z < 46) || onPath(x, z) || solid(x, z)) continue;
+      const x = 10 + (Math.random() - 0.5) * xSpread;
+      if (x < -88 && z > MOUTH.z - 60 || busy(x, z) && (onPath(x, z) || solid(x, z))) continue;
       const y = terrainHeight(x, z) + yLift + Math.random() * 0.22;
       pos[p * 3] = x; pos[p * 3 + 1] = y; pos[p * 3 + 2] = z;
       const c = colors[p % colors.length];
@@ -252,11 +225,11 @@ export function buildDanacNature(scene, mats, pbr, terrainHeight, initialMood, p
   }
 
   // White Clover (白三葉草) across the sunny April plateau & Quiet Elm slope
-  scatterHerbs(4500, makeHerbTexture('clover'), 0.30, [[0.97, 0.98, 0.92], [0.92, 0.95, 0.88]], 36, 128, 152, 0.22);
+  scatterHerbs(11000, makeHerbTexture('clover'), 0.30, [[0.97, 0.98, 0.92], [0.92, 0.95, 0.88]], 36, 334, 318, 0.22);
   // April Dandelions (四月蒲公英) scattered naturally in bright golden patches
-  scatterHerbs(2600, makeHerbTexture('dandelion'), 0.34, [[1.0, 0.95, 0.72], [0.98, 0.88, 0.52]], 38, 130, 146, 0.30);
+  scatterHerbs(6500, makeHerbTexture('dandelion'), 0.34, [[1.0, 0.95, 0.72], [0.98, 0.88, 0.52]], 38, 334, 318, 0.30);
   // Wild Highland Chamomile (高原洋甘菊 — delicate white daisy-like herbs)
-  scatterHerbs(2400, makePetalFlowerTexture(), 0.32, [[0.98, 0.97, 0.90], [0.96, 0.93, 0.78]], 36, 126, 144, 0.36);
+  scatterHerbs(6000, makePetalFlowerTexture(), 0.32, [[0.98, 0.97, 0.90], [0.96, 0.93, 0.78]], 36, 334, 318, 0.36);
 
   // 2b. Golden Highland Rye / Wheat Patches beside Danac's Windmills (8,000 tapered stalks)
   const RYE_COUNT = 8000;
@@ -312,7 +285,7 @@ export function buildDanacNature(scene, mats, pbr, terrainHeight, initialMood, p
   {
     // Stone bench beside the Quiet Elm
     const bench = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.55, 0.85), matStone);
-    bench.position.set(8.8, terrainHeight(8.8, 84) + 0.28, 84);
+    bench.position.set(8.8, terrainHeight(8.8, 244) + 0.28, 244);
     bench.rotation.y = -0.35;
     bench.castShadow = true;
     still.add(bench);
@@ -329,7 +302,7 @@ export function buildDanacNature(scene, mats, pbr, terrainHeight, initialMood, p
     still.add(tr);
   });
 
-  const boulderSpots = [[-13, 96, 0.6], [26, 98, 0.7], [-48, 48, 1.2], [-64, 84, 1.6], [-88, 50, 2.0], [-92, 30, 2.2]];
+  const boulderSpots = [[-13, 263, 0.6], [26, 258, 0.7], [-48, 212, 1.2], [-64, 246, 1.6], [-88, 206, 2.0], [-112, 40, 2.2], [-138, 176, 1.8], [128, 206, 1], [20, 190, 0.8]];
   boulderSpots.forEach(([bx, bz, sc], idx) => {
     const b = buildMossyBoulder(mats, idx + 5);
     b.position.set(bx, terrainHeight(bx, bz) - 0.15, bz);
@@ -403,7 +376,7 @@ export function buildDanacNature(scene, mats, pbr, terrainHeight, initialMood, p
     hawks.push({
       group: hg, wL, wR,
       cx: (i % 2 === 0 ? -40 : 20) + (i - 3) * 14,
-      cz: 40 + i * 12,
+      cz: 90 + i * 32,
       radius: 26 + i * 6,
       alt: 24 + i * 3.5,
       speed: 0.22 + i * 0.03,
@@ -432,6 +405,7 @@ export function buildDanacNature(scene, mats, pbr, terrainHeight, initialMood, p
       grassUniforms.uTime.value = t;
       grassUniforms.uWind.value = windFactor;
       grassUniforms.uPlayerPos.value.copy(playerPos);
+      for (const q of squares) q.mesh.visible = Math.hypot(q.mid.x - playerPos.x, q.mid.z - playerPos.z) - q.r < SEEN;
 
       // Animate kite bobbing in the WSW wind
       kiteGroup.position.y = 18 + Math.sin(t * 2.1) * 1.1;
@@ -453,10 +427,9 @@ export function buildDanacNature(scene, mats, pbr, terrainHeight, initialMood, p
       for (let i = 0; i < P_COUNT; i++) {
         pa[i * 3]     += dt * windSpeed * 1.1;
         pa[i * 3 + 2] -= dt * windSpeed * 0.45;
-        if (pa[i * 3] > 95) pa[i * 3] = -95;
-        if (pa[i * 3 + 2] < -95) pa[i * 3 + 2] = 95;
+        for (const [k, c] of [[i * 3, playerPos.x], [i * 3 + 2, playerPos.z]]) pa[k] -= 190 * Math.round((pa[k] - c) / 190); // always round the player
       }
-      windParticles.geometry.attributes.position.needsUpdate = true;
+      windParticles.geometry.attributes.position.needsUpdate = true; windParticles.frustumCulled = false;
     }
   };
 }
