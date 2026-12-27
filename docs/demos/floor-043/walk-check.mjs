@@ -5,7 +5,8 @@ import { gate, half, step, span, tower, R, point } from './layout.js';
 import { height } from './relief.js';
 import { fields, locate } from './field-plan.js';
 import { worlds, local } from './realm-plan.js';
-import { BODY, PACE, STEEP, createGround, gaitOf, heading, pavementAt, setOut, townSolids, zoneOf } from './walk.js';
+import { BODY, PACE, STEEP, createGround, gaitOf, heading, lead, pavementAt, setOut, townSolids, zoneOf } from './walk.js';
+import { LEVEL, buoys, isle, sea } from './tide-plan.js';
 import { lastWalk, recordWalk, record } from './passage.js';
 import { openSave, memoryAdapter } from '../../shared/aincrad-save/save.js';
 
@@ -24,14 +25,14 @@ const out = (p, i) => p.x * sin(i * step) - p.z * cos(i * step);
 const solids = townSolids(),
   ground = createGround({ footing, solids });
 
-// 分區：城內、四境、五片花海走得進去，海面和層緣外不行。
+// 分區：城內、五境、五片花海都走得進去，層緣外不行。鏡堤原本不能走，水門外開放游泳和踏冰以後改成也算一區。
 for (let i = 0; i < 5; i++) {
   assert.equal(zoneOf(at(i, gate - 5)), 'city');
-  assert.equal(zoneOf(at(i, gate + 60)), i === 1 ? null : worlds[i]);
+  assert.equal(zoneOf(at(i, gate + 60)), worlds[i]);
   assert.equal(zoneOf(at(i + 0.5, gate / cos(half) + 200)), fields[i]);
   assert.equal(zoneOf(at(i, R + 10)), null);
 }
-// 五條大街從街口跑得到城門。水街停在岸邊，其餘走得出去。
+// 五條大街從街口跑得到城門，也走得出去。水街出了水門是濕階，再往外就浮在海面上。
 for (let i = 0; i < 5; i++) {
   let p = ground.settle(at(i, 135, 6));
   const d = at(i, 1);
@@ -40,8 +41,8 @@ for (let i = 0; i < 5; i++) {
     if (hypot(q.x - p.x, q.z - p.z) < 0.01) break;
     p = q;
   }
-  if (i === 1) assert(out(p, 1) <= gate && out(p, 1) > gate - 3, '水街應停在岸邊');
-  else assert(out(p, i) >= gate + 59, `第 ${i + 1} 條街走不出城門，停在 ${out(p, i).toFixed(0)}`);
+  if (i === 1) assert(p.y === LEVEL, '出了水門應該浮在海面上');
+  assert(out(p, i) >= gate + 59, `第 ${i + 1} 條街走不出城門，停在 ${out(p, i).toFixed(0)}`);
 }
 // 四境從城門走得到主景。土境的階地直走會遇到崖壁，要繞路，所以查整片連通，不查直線。
 for (const i of [0, 2, 3, 4]) {
@@ -133,6 +134,46 @@ for (const id of ids) {
 assert.equal(setOut('S01', { x: 0, y: 2, z: -500 }).id, 'A01');
 assert.equal(setOut('S01', { x: 5, y: 2, z: 20 }).id, 'C01');
 assert(setOut('S03', at(1, tower)).afar);
+assert.equal(setOut('W02', at(1, gate + 200, 60)).id, 'W02');
+// 水門外：順著濕階走得下去也走得回來。從碼頭邊跳下去，搆得到岸就爬得上來。
+{
+  const d = at(1, 1);
+  let p = { ...at(1, gate - 3), y: 0.05 };
+  for (let n = 0; n < 140; n++) p = ground.move(p, d.x * 0.15, d.z * 0.15);
+  assert(out(p, 1) > gate + 15 && p.y === LEVEL);
+  for (let n = 0; n < 160; n++) p = ground.move(p, -d.x * 0.15, -d.z * 0.15);
+  assert(out(p, 1) < gate - 2 && p.y > 0, '走不回濕階');
+  p = { ...at(1, gate - 1, 16), y: 0.05 };
+  for (let n = 0; n < 40; n++) p = ground.move(p, d.x * 0.15, d.z * 0.15);
+  assert.equal(p.y, LEVEL, '跳不下碼頭');
+  for (let n = 0; n < 60; n++) p = ground.move(p, -d.x * 0.15, -d.z * 0.15);
+  assert.equal(p.y, LEVEL, '碼頭的牆不該走得上去');
+  const up = ground.ledge(p, Math.atan2(-d.x, -d.z));
+  assert(up && up.y > 0 && zoneOf(up) === 'city', '搆不到碼頭');
+  assert.equal(ground.ledge(p, Math.atan2(d.x, d.z)), null);
+  // 兩側花海的岸也爬得上去。
+  for (const s of [-1, 1]) {
+    let q = { ...at(1, 1300, s * 420), y: LEVEL };
+    const side = at(1, 0, s);
+    for (let n = 0; n < 700 && zoneOf(q) === worlds[1]; n++) q = ground.move(q, side.x * 0.15, side.z * 0.15);
+    assert.equal(zoneOf(q), worlds[1]);
+    const land = ground.ledge(q, Math.atan2(side.x, side.z));
+    assert(land && fields.includes(zoneOf(land)), '花海的岸爬不上去');
+  }
+  // 點亮航標以後，石台從水裡踏得上去。
+  const b = buoys[0];
+  p = { x: b.x + 6, y: LEVEL, z: b.z };
+  sea.lit.add(b.id);
+  for (let n = 0; n < 30; n++) p = ground.move(p, -0.15, 0);
+  assert.equal(p.y, isle.top);
+  assert(hypot(p.x - b.x, p.z - b.z) > isle.core, '穿過了航標');
+  sea.lit.clear();
+  assert.equal(ground.heightAt(p), LEVEL);
+  // 塔的外圍進不去。目標在海上時先指水門，不繞旱門。
+  assert(!ground.free(...Object.values(at(1, tower - 60)).filter((v) => v)));
+  assert(hypot(lead(at(1, 200), b).x - at(1, gate + 4).x) < 1);
+  assert(out(lead(at(0.5, 1400), b), 1) < gate + 5);
+}
 // 鏡頭會被樓房和地面擋住，空地不擋。
 const house = solids.find((o) => o.hw > 6 && o.top > 8 && o.base === 0),
   aside = { x: house.x + (house.hw + 3) * house.c, y: 1.6, z: house.z - (house.hw + 3) * house.s };

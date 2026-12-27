@@ -1,0 +1,80 @@
+name: Sync Hugging Face Asset README
+
+# 自動同步 Hugging Face 資產倉 README.md 的「樓層索引」標記區間。
+# 僅在受信任的 main push、定時排程或手動執行時使用 HF_ASSETS_TOKEN，絕不在 pull_request 觸發。
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'docs/demos/floor-*/asset-manifest.json'
+      - 'floors/floor-*/README.md'
+      - 'docs/shared/assets/hf-index-notes.json'
+      - 'scripts/sync_hf_readme.mjs'
+      - 'scripts/hf_commit.py'
+      - '.github/workflows/hf-readme-sync.yml'
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'apply 直接回寫 / check 僅檢查差異 / dry-run 預覽不寫入'
+        type: choice
+        default: apply
+        options: [apply, check, dry-run]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hf-readme-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: github.repository == 'waterdolphinkiller/sao-100-floors'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: refs/heads/main
+          persist-credentials: false
+          filter: blob:none
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /scripts/sync_hf_readme.mjs
+            /scripts/sync_hf_readme.test.mjs
+            /scripts/hf_commit.py
+            /docs/shared/assets/assets.js
+            /docs/shared/assets/hf-index-notes.json
+            /docs/demos/floor-*/asset-manifest.json
+            /floors/floor-*/README.md
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install huggingface_hub
+        if: env.HAS_HF_TOKEN == 'true'
+        env:
+          HAS_HF_TOKEN: ${{ secrets.HF_ASSETS_TOKEN != '' }}
+        run: python -m pip install --quiet huggingface_hub
+      - name: Run sync script tests
+        run: node --test scripts/sync_hf_readme.test.mjs
+      - name: Check or sync Hugging Face README floor index
+        env:
+          HF_TOKEN: ${{ secrets.HF_ASSETS_TOKEN }}
+          MODE: ${{ inputs.mode || 'apply' }}
+        run: |
+          if [ "$MODE" = "check" ]; then
+            node scripts/sync_hf_readme.mjs --check | tee -a "$GITHUB_STEP_SUMMARY"
+          elif [ "$MODE" = "dry-run" ]; then
+            node scripts/sync_hf_readme.mjs --dry-run | tee -a "$GITHUB_STEP_SUMMARY"
+          elif [ -n "$HF_TOKEN" ]; then
+            node scripts/sync_hf_readme.mjs --apply | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::notice::尚未設定 HF_ASSETS_TOKEN secret，改以 --check 檢查索引差異。設定方式：Repository Settings → Secrets and variables → Actions → 新增 HF_ASSETS_TOKEN（僅授權 sao-100-floors/sao-100-floors-assets 寫入）。"
+            node scripts/sync_hf_readme.mjs --check | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+        shell: bash

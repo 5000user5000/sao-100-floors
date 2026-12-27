@@ -10,6 +10,7 @@
 import * as THREE from 'three';
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
 import { getSmartGltfLoader } from '../../floor-001/glb-rig-loader.js';
+import { loadGlb, loadTexture } from './files.js';
 import { loadSharedPbrTexture } from './pbr-materials.js';
 import { injectWarmFieldIntoStandardMaterial } from './world-warm-field.js';
 
@@ -233,7 +234,6 @@ let _sharedDetailStoneNor = null;
 let _sharedDetailStoneDiff = null;
 let _sharedGlbSnowDiff = null;
 let _sharedGlbSnowNor = null;
-const _f090LocalTexLoader = new THREE.TextureLoader();
 
 /**
  * 零畫質犧牲：為小型高面數道具與遠方劍林註冊世界空間距離視距剔除（超出可視距離時 0 Draw Call、0 三角面）
@@ -283,7 +283,7 @@ export function updateGlbDistanceCulling(cameraPos) {
 function getSharedDetailStoneSuite() {
   if (!_sharedDetailStoneNor) {
     const load2k = (relPath, isColor) => {
-      const tex = _f090LocalTexLoader.load(new URL(relPath, DEMO_ROOT_BASE).href);
+      const tex = loadTexture(new URL(relPath, DEMO_ROOT_BASE).href);
       tex.wrapS = THREE.RepeatWrapping;
       tex.wrapT = THREE.RepeatWrapping;
       tex.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
@@ -866,11 +866,11 @@ function trySwapToSharedPropTextures(m) {
   // 城防專屬 2K 冷灰岩切石／藍灰頁岩瓦／深炭木樑／冷灰泥／2K 深炭濕石板（1:1 鎖定西門雙塔城門材質風格！）
   if (/FortressCobble/i.test(n)) {
     if (!trySwapToSharedPropTextures._cobDiff) {
-      const cd = _f090LocalTexLoader.load(new URL('./textures/cobble_2k_diff.webp', DEMO_ROOT_BASE).href);
+      const cd = loadTexture(new URL('./textures/cobble_2k_diff.webp', DEMO_ROOT_BASE).href);
       cd.colorSpace = THREE.SRGBColorSpace;
       cd.wrapS = cd.wrapT = THREE.RepeatWrapping;
       cd.anisotropy = 8;
-      const cn = _f090LocalTexLoader.load(new URL('./textures/cobble_2k_nor.webp', DEMO_ROOT_BASE).href);
+      const cn = loadTexture(new URL('./textures/cobble_2k_nor.webp', DEMO_ROOT_BASE).href);
       cn.wrapS = cn.wrapT = THREE.RepeatWrapping;
       cn.anisotropy = 8;
       trySwapToSharedPropTextures._cobDiff = cd;
@@ -889,7 +889,7 @@ function trySwapToSharedPropTextures(m) {
     if (!trySwapToSharedPropTextures._localCache) trySwapToSharedPropTextures._localCache = new Map();
     const cache = trySwapToSharedPropTextures._localCache;
     if (cache.has(file)) return cache.get(file);
-    const t = _f090LocalTexLoader.load(new URL(`./textures/pbr_2k/${file}`, DEMO_ROOT_BASE).href);
+    const t = loadTexture(new URL(`./textures/pbr_2k/${file}`, DEMO_ROOT_BASE).href);
     t.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     t.anisotropy = 8;
@@ -1023,7 +1023,7 @@ function calibrateLoadedGlbMaterials(
       if (m.name && (m.name.includes('AlphaCard') || m.name.includes('PineCard') || m.name.includes('TransferPlazaFoliage'))) {
         if (m.name.includes('PineCard')) {
           if (!_sharedPineAlphaTex) {
-            _sharedPineAlphaTex = _f090LocalTexLoader.load(new URL('./textures/f090_pine_branch_alpha.webp', DEMO_ROOT_BASE).href);
+            _sharedPineAlphaTex = loadTexture(new URL('./textures/f090_pine_branch_alpha.webp', DEMO_ROOT_BASE).href);
             _sharedPineAlphaTex.colorSpace = THREE.SRGBColorSpace;
             _sharedPineAlphaTex.flipY = false;
             _sharedPineAlphaTex.anisotropy = 8;
@@ -1116,14 +1116,13 @@ export function loadCachedGlb(
   if (_glbCache.has(cacheKey)) return _glbCache.get(cacheKey);
 
   const url = new URL(relativeUrlFromDemoRoot, DEMO_ROOT_BASE).href;
-  const loader = getSmartGltfLoader();
   const isLodOrSmallProp = !isArch || /_lod\d*\.glb$/i.test(relativeUrlFromDemoRoot) || relativeUrlFromDemoRoot.includes('/props/');
   const vramMaxDim = isColliderOnly ? 256 : (isLodOrSmallProp ? 512 : 1024);
 
   let rawPromise = _rawGltfUrlCache.get(relativeUrlFromDemoRoot);
   if (!rawPromise) {
     rawPromise = new Promise((resRaw) => {
-      loader.load(
+      loadGlb(
         url,
         (gltf) => {
           if (gltf?.scene) {

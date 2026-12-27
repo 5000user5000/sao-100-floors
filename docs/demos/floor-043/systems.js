@@ -5,15 +5,19 @@ import { entryLevel, openSave, isUnlocked } from '../../shared/aincrad-save/save
 import { arrival, prefs, store } from './entry.js';
 import { errand } from './errand.js';
 import { expToNext, loot } from './duel-plan.js';
-import { payBill, shortOf, takeLoot } from './purse.js';
-import { OIL, bill, gifts, goals, prize, quests, titles } from './story.js';
-import { FLOOR, actionAdapter, grades, lastWalk, owesAct, record, recordAct, recordWalk, visited, writePrefs } from './passage.js';
+import { FILLED, payBill, shortOf, takeLoot, toTake, worthOf } from './purse.js';
+import { ASCENT, QUEST, SUMMIT, bill, bills, bounty, gifts, goals, prize, quests, titles } from './story.js';
+import { GLAZE, JOINT, PATTENS, WATERSKIN, WEDGE, hushed, owesSpire, recordSpire, rise, lay, owesEarth, recordEarth, rough } from './wares.js';
+import { AMBER, BELL, BLOSSOM, CANVAS, COG, GEAR, GEM, GLASS, HIGH, HONEY, MID, PLUGS, POWDER, SALT, SALVE, SILK, STRAPS, TUNG, achieved, blend, calm, cold, fresh, join, lit, merge, mix, oilIn, owesGrove, owesKiln, owesRail, owesTide, recordGrove, recordKiln, recordRail, recordTide, still, trade } from './wares.js';
+import { coat } from './root-plan.js';
+import { FLOOR, actionAdapter, afterOil, grades, lastWalk, owesAct, record, recordAct, recordWalk, visited, writePrefs } from './passage.js';
 
 const by = (id) => document.getElementById(id);
 const tabs = { profile: ['角色', 'PLAYER'], journal: ['任務', 'QUESTS'], map: ['地圖', 'MAP'], settings: ['設定', 'SYSTEM'] };
-// 本層沒有環境音、小地圖和觀測工具，對應的共用開關不顯示。
-const absent = ['.ac-observe', '[data-action=toggle-radar]'];
+// 本層沒有環境音和觀測工具，對應的共用開關不顯示。
+const absent = ['.ac-observe'];
 
+const { min, max } = Math;
 export function connect(host) {
   const sheet = by('window'),
     menu = createMenu(sheet, tabs, '043');
@@ -125,7 +129,7 @@ export function connect(host) {
     menu.render({
       id: 'journal',
       html: `${list.map((q) => `<h3 class="f43-quest"></h3><ol class="f43-steps">${q.steps.map((_, i) => `<li${i < q.done ? ' class="past"' : i === q.done ? ' aria-current="step"' : ''}></li>`).join('')}</ol>`).join('') || '<h3 class="f43-quest"></h3>'}<p class="f43-note"></p>`,
-      info: taken.some((q) => q.id === OIL) ? say('第二幕', 'ACT II') : say('第一幕', 'ACT I'),
+      info: taken.some((q) => q.id === SUMMIT) ? say('第四幕', 'ACT IV') : taken.some((q) => q.id === ASCENT) ? say('第三幕', 'ACT III') : taken.some((q) => q.id !== QUEST) ? say('第二幕', 'ACT II') : say('第一幕', 'ACT I'),
       animate: !prefs.quiet,
     });
     sheet.querySelectorAll('.f43-quest').forEach((el, i) => (el.textContent = list[i] ? say(...titles[list[i].id]) + (list[i].over ? say('　完成', '　Complete') : '') : say('還沒有接到任務', 'No quests yet')));
@@ -267,8 +271,13 @@ export function connect(host) {
   // ---- 共用存檔 ----
   async function load() {
     state = await save.load();
+    adopt();
     refresh();
     bank();
+    await keep2();
+    host.lit?.(realms());
+    // 上次可能在記下材料之後、推進任務之前就關了頁面。
+    if (arrival.formal && state.status === 'ok') await check();
   }
   let written = null;
   // 沒有存檔時不自動建立，要玩家自己按。
@@ -286,7 +295,7 @@ export function connect(host) {
     }
     refresh();
     bank();
-    if (create) deposit().then(check);
+    if (create) deposit().then(keep2).then(check);
   }
   // 步行停下或結束時記下位置。沒有存檔就不記，也不改動續玩位置。
   async function keepWalk(at) {
@@ -312,6 +321,74 @@ export function connect(host) {
       notice(say('任務物品沒有存成功，下次進來會再試', 'Quest items were not saved. They will be tried again next time'));
     }
     refresh();
+  }
+  // ---- 軸木林、古窯、階硯臺、鳴鉚嶺、鏡堤和孤塔 ----
+  // 油量、砍斷的樹瘤、開過的箱子。沒有存檔時留在這一頁，建立以後補寫。
+  let act2 = fresh(),
+    kiln = cold(),
+    rail = still(),
+    tide = calm(),
+    quarry = rough(),
+    high = hushed(),
+    // 已經用掉、還沒寫進存檔的消耗品。
+    owed = {},
+    syncing = null;
+  function adopt() {
+    if (!syncing) act2.oil = state.doc && arrival.formal ? max(oilIn(state.doc), 0) : act2.oil;
+    act2 = blend(arrival.formal ? state.doc?.floor043_world?.act2 : null, act2);
+    kiln = mix(arrival.formal ? state.doc?.floor043_world?.kiln : null, kiln);
+    rail = join(arrival.formal ? state.doc?.floor043_world?.rail : null, rail);
+    tide = merge(arrival.formal ? state.doc?.floor043_world?.tide : null, tide);
+    quarry = lay(arrival.formal ? state.doc?.floor043_world?.quarry : null, quarry);
+    high = rise(arrival.formal ? state.doc?.floor043_world?.spire : null, high);
+    if (!syncing) host.packed?.();
+  }
+  function keep2() {
+    host.packed?.();
+    if (syncing || !writable() || (!owesGrove(state.doc, act2) && !owesKiln(state.doc, kiln) && !owesRail(state.doc, rail) && !owesTide(state.doc, tide) && !owesEarth(state.doc, quarry) && !owesSpire(state.doc, high) && !Object.values(owed).some(Boolean))) return syncing ?? Promise.resolve();
+    const used = { ...owed },
+      now = structuredClone(act2),
+      fire = structuredClone(kiln),
+      ore = structuredClone(rail),
+      sea = structuredClone(tide),
+      land = structuredClone(quarry),
+      peak = structuredClone(high);
+    return (syncing = save
+      .patch((w) => {
+        for (const [id, n] of Object.entries(used)) if (n) w.removeItem(id, min(n, w.count(id)) || 1);
+        recordGrove(w, now);
+        if (owesKiln(w.get(), fire)) recordKiln(w, fire);
+        if (owesRail(w.get(), ore)) recordRail(w, ore);
+        if (owesTide(w.get(), sea)) recordTide(w, sea);
+        if (owesEarth(w.get(), land)) recordEarth(w, land);
+        if (owesSpire(w.get(), peak)) recordSpire(w, peak);
+      })
+      .then((r) => {
+        if (r.ok) {
+          for (const id in used) owed[id] -= used[id];
+          state = { status: 'ok', doc: r.doc, notice: r.notice };
+        } else {
+          console.warn('[floor-043] save', r.status, r.reason);
+          notice(say('進度還沒存成功，下次會再試', 'Progress is not saved yet. It will be tried again'));
+        }
+        return r.ok;
+      })
+      .catch((e) => (console.error('[floor-043] save', e), false))
+      .then((ok) => {
+        syncing = null;
+        refresh();
+        host.packed?.();
+        // 寫入途中又有變化。
+        if (ok) return keep2();
+      }));
+  }
+  const left = (id) => max(0, holding().have(id) - (owed[id] ?? 0));
+  // 用掉一個。這一頁暫存的先扣。
+  function use(id) {
+    const mine = purse.items.get(id) ?? 0;
+    if (mine) mine > 1 ? purse.items.set(id, mine - 1) : purse.items.delete(id);
+    else owed[id] = (owed[id] ?? 0) + 1;
+    return keep2();
   }
   // ---- 戰利品 ----
   // 沒有共用存檔時收穫先留在這一頁，建立存檔後一次補進去。直達網址永遠不寫。
@@ -348,9 +425,11 @@ export function connect(host) {
     })().finally(() => (flushing = null)));
   }
   // 材料夠了，任務就往前走。
-  function check() {
+  async function check() {
     const { have } = holding();
     if (errand.stage === 'cut-shears' && Object.entries(bill.items).every(([id, n]) => have(id) >= n)) return errand.advance('cut-shears');
+    // 境域裡的步驟可能早就做到了，一次補上。
+    while (achieved(errand.stage, act2, kiln, (id) => holding().have(id), rail, tide, quarry, high)) if (!(await errand.advance(errand.stage)).ok) return;
   }
   async function earn(gain) {
     pocket(gain);
@@ -362,30 +441,74 @@ export function connect(host) {
     }
     await check();
   }
-  // 付瑪拉的帳單。
-  async function pay() {
+  // 付一張帳單。name 是任務的那一步，見 story.js 的 bills。
+  async function pay(name = 'fill-flask') {
+    const due = bills[name],
+      worn = { bracers: rail, boots: tide, treads: quarry }[due.slot] ?? kiln;
+    if (due.slot && worn[due.slot]) return true;
     await flushing;
     await deposit();
     const { have, col } = holding(),
-      lack = shortOf(have, col);
+      lack = shortOf(have, col, due);
     let why = lack;
     if (!lack && writable()) {
-      const r = await save.patch(payBill);
+      const r = await save.patch((w) => payBill(w, name));
       if (r.ok) state = { status: 'ok', doc: r.doc, notice: r.notice };
       else {
         why = 'save';
         console.warn('[floor-043] save', r.status, r.reason);
       }
     } else if (!lack) {
-      purse.col -= bill.col;
-      for (const [id, n] of Object.entries(bill.items)) purse.items.set(id, purse.items.get(id) - n);
+      purse.col -= due.col;
+      for (const [k, need] of Object.entries(due.items)) for (const [id, n] of toTake(have, k, need, due)) purse.items.set(id, purse.items.get(id) - n);
     }
     refresh();
-    if (!why) return true;
-    const name = why === 'col' ? ['柯爾', 'Col'] : loot[why] && [loot[why].name_zh, loot[why].name_en];
-    notice(why === 'save' ? say('這次沒有存成功，東西和錢都沒有扣', 'Not saved. Nothing was taken') : say('還差 ', 'Still short of ') + say(...name));
+    if (!why) {
+      if (due.slot) worn[due.slot] = true;
+      else act2.oil = coat.charges;
+      keep2();
+      return true;
+    }
+    const lacking = why === 'col' ? ['柯爾', 'Col'] : loot[why] && [loot[why].name_zh, loot[why].name_en];
+    notice(why === 'save' ? say('這次沒有存成功，東西和錢都沒有扣', 'Not saved. Nothing was taken') : say('還差 ', 'Still short of ') + say(...lacking));
     return false;
   }
+  // 在店裡買一件。傳回買到沒有，meal 和 refill 當場生效。
+  const refusal = { not_enough_col: ['柯爾不夠', 'Not enough Col'], bag_full: ['油壺還是滿的', 'The flask is already full'], save: ['這次沒有存成功，錢沒有扣', 'Not saved. Nothing was charged'] };
+  async function buy(who, id) {
+    await flushing;
+    await deposit();
+    const full = (k) => k === 'refill' && act2.oil >= coat.charges,
+      done = [];
+    let r;
+    const deal = (book) => trade(book, who, id, full, realms());
+    if (writable()) {
+      let result = null;
+      const wrote = await save.patch((w) => {
+        done.length = 0;
+        result = deal({
+          col: () => w.get().player.col ?? 0,
+          add: (n) => {
+            if (!w.addCol(n)) throw Error('col');
+          },
+          count: (k) => w.count(k),
+          give: (k, n) => (k in { meal: 1, refill: 1 } ? done.push(k) : w.addItem(k, n, { category: 'material', ...loot[k] })),
+        });
+        if (!result.ok) throw Error(result.reason);
+      }).catch((e) => ({ ok: false, reason: e.message }));
+      if (wrote.ok) state = { status: 'ok', doc: wrote.doc, notice: wrote.notice };
+      r = wrote.ok ? result : result && !result.ok ? result : { ok: false, reason: 'save' };
+    } else r = deal({ col: () => holding().col, add: (n) => (purse.col += n), count: left, give: (k, n) => (k in { meal: 1, refill: 1 } ? done.push(k) : pocket({ exp: 0, col: 0, items: [{ id: k, qty: n }] })) });
+    if (r.ok && done.includes('refill')) act2.oil = coat.charges;
+    refresh();
+    await keep2();
+    host.packed?.();
+    // 買齊了縫斗篷的帆布。
+    if (r.ok) await check();
+    return { ok: r.ok, why: r.ok ? null : say(...(refusal[r.reason] ?? refusal.save)) };
+  }
+  // 戰鬥裡用掉的東西是哪一樣。
+  const goods = { high: HIGH, mid: MID, gem: GEM, tender: SILK, salve: SALVE, cog: COG, plugs: PLUGS, honey: HONEY, bell: BELL, salt: SALT, straps: STRAPS, glaze: GLAZE, pattens: PATTENS, wedge: WEDGE, water: WATERSKIN };
   let settling = 0;
   arrival.done.then(async () => {
     save = openSave({
@@ -411,8 +534,64 @@ export function connect(host) {
     state = { status: 'failed', doc: null };
     refresh();
   });
+  const realms = () => [...new Set([...lit(arrival.formal ? state.doc : null), ...(act2.cleared ? ['wood'] : []), ...(kiln.cleared ? ['fire'] : []), ...(rail.cleared ? ['metal'] : []), ...(tide.cleared ? ['water'] : []), ...(quarry.cleared ? ['earth'] : [])])];
   return {
     open,
+    buy,
+    // 身上有什麼。戰鬥時的快捷欄照這份填。
+    get pack() {
+      return { oil: act2.oil, high: left(HIGH), mid: left(MID), gem: left(GEM), tender: left(SILK), tung: left(TUNG), salve: left(SALVE), cog: left(COG), canvas: left(CANVAS), blossom: left(BLOSSOM), gear: left(GEAR), glass: left(GLASS), plugs: left(PLUGS), honey: left(HONEY), amber: left(AMBER), bell: left(BELL), salt: left(SALT), straps: left(STRAPS), powder: worthOf(left, POWDER, bills['forge-boots']), boots: tide.boots, joint: left(JOINT), glaze: left(GLAZE), pattens: left(PATTENS), treads: quarry.treads, wedge: left(WEDGE), water: left(WATERSKIN), fork: high.fork, bracers: rail.bracers, cloak: kiln.cloak, goggles: kiln.goggles, col: holding().col };
+    },
+    // 油壺灌過油沒有。
+    get flask() {
+      return act2.oil > 0 || afterOil(errand.stage) || !!state.doc?.world_flags?.[FILLED];
+    },
+    get grove() {
+      return act2;
+    },
+    get kiln() {
+      return kiln;
+    },
+    get rail() {
+      return rail;
+    },
+    get tide() {
+      return tide;
+    },
+    get quarry() {
+      return quarry;
+    },
+    get spire() {
+      return high;
+    },
+    // 存檔裡的旗標。
+    flag: (id) => state.doc?.world_flags?.[id],
+    // 身上有幾個。
+    has: (id) => left(id),
+    get lit() {
+      return realms();
+    },
+    spend(id) {
+      if (id === 'oil') act2.oil = max(0, act2.oil - 1);
+      else if (id in goods) return use(goods[id]);
+      else return;
+      return keep2();
+    },
+    // 營火旁用一份桐油補滿油壺。
+    brew() {
+      if (!left(TUNG) || act2.oil >= coat.charges) return false;
+      act2.oil = coat.charges;
+      use(TUNG);
+      return true;
+    },
+    // 境域裡做成了一件事。
+    async note(change) {
+      change(act2, kiln, rail, tide, quarry, high);
+      host.lit?.(realms());
+      await keep2();
+      await check();
+    },
+    bounty: () => earn({ exp: 0, col: bounty, items: [] }),
     earn,
     pay,
     check,

@@ -1,12 +1,12 @@
-// The houses of Danac: pale grey ashlar below, plaster above, slate roofs, and fittings of cold steel (Act VI, floors 51-60).
+// The houses of Danac: pale grey ashlar below, white plaster above, red tiles, a few roofs of slate, and fittings of cold steel (Act VI, floors 51-60).
 // Every kind is drawn from the same few parts into one Batch, so a whole town costs one draw call per material.
 import * as THREE from 'three';
 import { Batch } from './danac-batch.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const STONE = [0xc9ced2, 0xbcc3c9, 0xd3d3cd, 0xb3bac2];
-const PLASTER = [0xf3eee2, 0xe6e4dc, 0xdfe5e6, 0xefe3cc, 0xd9ddd2];
-const ROOF = [0x5c6c80, 0x4d5c70, 0x6b7683, 0x57646b, 0x8a5a4c];
+const PLASTER = [0xf6f1e4, 0xf0ece0, 0xf3eee2, 0xf2e6cf, 0xe9ebe2];
+const ROOF = [0xb84c36, 0xc2563c, 0xa9452f, 0xcb6348, 0xb5533c, 0x5c6c80];
 const SHUTTER = [0x587a88, 0x8a4a42, 0x5f7a5a, 0x97794a, 0x5b6880];
 const CLOTH = [0x9b3632, 0x2d5e7a, 0xb88636, 0x4d6b4a];
 const WOOD = 0xa8927c, STEEL = 0x8d9bab;
@@ -48,9 +48,10 @@ export function createKit(pbr) {
   return kit;
 }
 
-function build(b, house) {
+/** Writes one house into the batch. roof, plaster and stone may be given; otherwise the seed picks them. */
+export function build(b, house) {
   const { kind, w, d, seed } = house, roll = dice(seed), pick = (list) => list[Math.floor(roll() * list.length)];
-  const stone = pick(STONE), plaster = pick(PLASTER), roof = house.roof ?? (pick(ROOF)), shutter = pick(SHUTTER), cloth = pick(CLOTH);
+  const stone = house.stone ?? pick(STONE), plaster = house.plaster ?? pick(PLASTER), roof = house.roof ?? (pick(ROOF)), shutter = pick(SHUTTER), cloth = pick(CLOTH);
   const F = d / 2, W = w / 2;
   b.place(house.x, house.y || 0, house.z, house.rot);
   b.shift = roll();

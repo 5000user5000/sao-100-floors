@@ -117,7 +117,7 @@ for (const source of [data.full, coarse, data.full]) {
   }
 }
 // 自動畫質。cost 依解析度回報每幀毫秒，畫面照 60 Hz 對齊，所以快慢幀會交錯。
-function drive(cost, { frames = 900, labour = 6, quality = 'auto', governor = shareGovernor() } = {}) {
+function drive(cost, { frames = 900, labour = 6, quality = 'auto', governor = shareGovernor(), floor } = {}) {
   let share = 1,
     owed = 0,
     low = 1;
@@ -125,7 +125,7 @@ function drive(cost, { frames = 900, labour = 6, quality = 'auto', governor = sh
     owed += cost(share) / 16.667;
     const beats = Math.max(1, Math.floor(owed));
     owed = Math.max(0, owed - beats);
-    share = governor.next(beats / 60, labour, quality);
+    share = governor.next(beats / 60, labour, quality, floor);
     low = Math.min(low, share);
   }
   return { share, low, governor };
@@ -141,6 +141,11 @@ assert(drive(pixels(22)).low < 1, '持續慢於 50 FPS 時嘗試降低像素負�
 assert(drive(pixels(26)).low < 1, '快慢幀交錯也要降');
 assert.equal(drive(pixels(60)).share, 0.65, '很吃力時降到底');
 assert.equal(drive(pixels(60), { quality: 'high' }).low, 1, '高畫質不降');
+assert.equal(drive(pixels(60), { floor: 0.87 }).low, 0.87, '花海最多降一檔');
+{
+  const { governor } = drive(pixels(60));
+  assert.equal(governor.next(1 / 60, 6, 'auto', 0.87), 0.87, '從城裡走進花海，立刻回到花海的下限');
+}
 assert.equal(drive(pixels(40), { labour: 36 }).low, 1, '卡在程式運算時不降');
 assert.equal(drive(() => 30, { frames: 400 }).low, 0.87, '降了沒用會先試');
 assert.equal(drive(() => 30, { frames: 120 }).share, 1, '降了沒用就還原');
@@ -167,5 +172,11 @@ for (const file of readdirSync(here).filter((f) => f.endsWith('.js'))) {
     while (depth && end < code.length);
     assert(!/^\s*(get|set) \w+\(/m.test(code.slice(i, end)), file + ' 用 Object.assign 複製了 get 或 set');
   }
+}
+// 著色器關掉了錯誤檢查，變數取到保留字只會安靜地不畫。
+const reserved = 'long short half fixed input output common partition active filter sample noinline volatile goto extern external interface flat smooth superp class union enum typedef template this resource'.split(' ');
+for (const file of readdirSync(new URL('.', import.meta.url)).filter((f) => f.endsWith('.js'))) {
+  const code = readFileSync(new URL(file, import.meta.url), 'utf8');
+  for (const [, names] of code.matchAll(/\b(?:float|int|vec[234]|mat[234]|sampler2D) ([\w, ]+?)[;=(){]/g)) for (const name of names.split(',')) assert(!reserved.includes(name.trim()), `${file} 的著色器用了保留字 ${name}`);
 }
 console.log('PASS', town.length, 'addresses and trees,', draws, 'terrain views, 5 pixel budgets, spatial queries, 4 refresh rates and quality rules');

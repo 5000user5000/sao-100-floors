@@ -1,5 +1,6 @@
 // The music of floor 59 (floors/floor-059/audio.md): scores in music/, written by floors/floor-059/tools/build_music.mjs, played
 // by the shared score player (docs/shared/audio/synth). This module only picks the piece, sets its loudness and adds a little room.
+import { unlockOnTap } from '../../shared/phone/sound.js';
 import { createScorePlayer } from '../../shared/audio/synth/score-player.mjs';
 
 // layers: scores that run together; volume: levels them to about −20 LUFS; room: share of reverberation
@@ -43,6 +44,7 @@ export function createMusic(names, { context = null } = {}) {
   function unlock() { try { ctx ??= new AudioContext(); if (ctx.state === 'suspended' && !document.hidden) ctx.resume(); } catch { return; } sync(); tick(); }
   if (!context) {
     for (const e of ['pointerdown', 'keydown']) addEventListener(e, unlock, { once: true, capture: true });
+    unlockOnTap(unlock); // iPhones start sound only when the finger is lifted
     document.addEventListener('visibilitychange', () => { if (ctx) document.hidden ? ctx.suspend() : ctx.resume(); });
     setInterval(tick, 150);
   }

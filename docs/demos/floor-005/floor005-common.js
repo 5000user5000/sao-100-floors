@@ -40,25 +40,25 @@ export const MAZE_SPEC = {
 
 export const MAZE_GRID_SPEC = {
   cols: 7,
-  rows: 16,
+  rows: 26,
   pitch: 7.5,
   wallT: 1.5,
   corrW: 6.0,
   originX: 477.5, // col 0 center (col 3 = 500.0)
-  originZ: -72.5, // row 0 center (row 15 = -185.0)
+  originZ: -72.5, // row 0 center (row 25 = -260.0)
   wallH: 6.2,
 };
 
 export const BOSS_ROOM_SPEC = {
   minX: 483,
   maxX: 517,
-  minZ: -227,
-  maxZ: -197,
-  doorZ: -195.0,
+  minZ: -302,
+  maxZ: -272,
+  doorZ: -270.0,
   alcoveMinX: 494,
   alcoveMaxX: 506,
-  alcoveMinZ: -235,
-  alcoveMaxZ: -227,
+  alcoveMinZ: -310,
+  alcoveMaxZ: -302,
 };
 
 // ─── Procedural Canvas Textures (zero external large image assets) ────────────
@@ -1417,6 +1417,140 @@ export function createPbrTextureBank(renderer, pageTag = 'floor-005') {
         failed: [...failedSets],
         totalSetsRequested: setPromises.size,
       };
+    },
+  };
+}
+
+// ─── Pointer Lock mouse look (desktop) ─────────────────────────────────────
+// Pattern follows floor-007's player-controls.js createPointerLook: click the
+// scene to lock the mouse and look around, ESC releases the cursor (native
+// browser behaviour). The shared desktop-input module (RFC-0004) replaces a
+// page's whole keyboard/HUD input stack, which is disproportionate here, so
+// floor-005 keeps this lightweight helper instead. A short tap (not a drag)
+// on the canvas requests the lock, so the existing drag-look stays usable as
+// the pre-lock / unsupported-browser fallback; while locked, movementX/Y
+// drive the camera and drag-look is bypassed by the page handlers.
+export function createPointerLook(canvas, { isActive = () => true, onLook = null, onLockChange = null, hintEl = null } = {}) {
+  const doc = canvas.ownerDocument;
+  const win = doc.defaultView;
+  const finePointer = typeof win.matchMedia === 'function' &&
+    (win.matchMedia('(pointer: fine)').matches || !win.matchMedia('(pointer: coarse)').matches);
+  let locked = false;
+  let downInfo = null;
+  let lastUnlockAt = 0;
+
+  function syncHint() {
+    if (!hintEl) return;
+    hintEl.hidden = !finePointer || locked || !isActive();
+  }
+  const hintTimer = finePointer && hintEl ? win.setInterval(syncHint, 200) : null;
+
+  function request() {
+    if (!finePointer || locked || !isActive()) return;
+    // Chrome refuses re-lock for ~1.25s after an ESC exit; skip silently
+    // instead of surfacing a pointerlockerror / rejected promise.
+    if (performance.now() - lastUnlockAt < 1250) return;
+    try {
+      const r = canvas.requestPointerLock && canvas.requestPointerLock();
+      if (r && typeof r.catch === 'function') r.catch(() => {});
+    } catch { /* unsupported: drag-look remains available */ }
+  }
+
+  function onPointerDown(e) {
+    if (e.pointerType !== 'mouse' || !finePointer) return;
+    // Use event timeStamps, not handler execution time: on a busy main
+    // thread the two handlers can run >1s apart for a genuine quick tap.
+    downInfo = { x: e.clientX, y: e.clientY, t: e.timeStamp };
+  }
+  function onPointerUp(e) {
+    if (e.pointerType !== 'mouse' || !downInfo) return;
+    const moved = Math.hypot(e.clientX - downInfo.x, e.clientY - downInfo.y);
+    const dtMs = e.timeStamp - downInfo.t;
+    downInfo = null;
+    if (moved <= 6 && dtMs <= 800) request();
+  }
+  function onMouseMove(e) {
+    if (!locked || !isActive()) return;
+    if (onLook) onLook(e.movementX || 0, e.movementY || 0);
+  }
+  function handleLockChange() {
+    const nowLocked = doc.pointerLockElement === canvas;
+    if (locked && !nowLocked) lastUnlockAt = performance.now();
+    locked = nowLocked;
+    syncHint();
+    if (onLockChange) onLockChange(locked);
+  }
+
+  if (finePointer) {
+    canvas.addEventListener('pointerdown', onPointerDown);
+    canvas.addEventListener('pointerup', onPointerUp);
+    doc.addEventListener('mousemove', onMouseMove);
+    doc.addEventListener('pointerlockchange', handleLockChange);
+    syncHint();
+  }
+
+  return {
+    get locked() { return locked; },
+    get supported() { return finePointer; },
+    release() {
+      if (locked && doc.exitPointerLock) {
+        try { doc.exitPointerLock(); } catch {}
+      }
+    },
+    dispose() {
+      if (hintTimer) win.clearInterval(hintTimer);
+      canvas.removeEventListener('pointerdown', onPointerDown);
+      canvas.removeEventListener('pointerup', onPointerUp);
+      doc.removeEventListener('mousemove', onMouseMove);
+      doc.removeEventListener('pointerlockchange', handleLockChange);
+    },
+  };
+}
+
+// ─── Jump physics ──────────────────────────────────────────────────────────
+// Vertical-only offset on top of floorHeightAt(): horizontal collision
+// (resolveCollisions) is untouched, so jumping can never cross walls or enter
+// building colliders, and x/z interaction triggers are unaffected.
+// JUMP_VELOCITY² / (2·GRAVITY) ≈ 1.0m apex; airtime ≈ 0.75s.
+export const JUMP_GRAVITY = 14.5;
+export const JUMP_VELOCITY = 5.4;
+export function createJump() {
+  let y = 0;
+  let vy = 0;
+  let grounded = true;
+  return {
+    get y() { return y; },
+    get grounded() { return grounded; },
+    tryJump() {
+      if (!grounded) return false;
+      vy = JUMP_VELOCITY;
+      grounded = false;
+      return true;
+    },
+    reset() {
+      y = 0;
+      vy = 0;
+      grounded = true;
+    },
+    // Returns true on the landing frame. Substepped (<=1/240s) so the arc
+    // and apex stay consistent even when the caller's frame dt is clamped
+    // or the frame rate is low.
+    step(dt) {
+      if (grounded) return false;
+      let remaining = dt;
+      while (remaining > 0) {
+        const h = Math.min(remaining, 1 / 240);
+        remaining -= h;
+        vy -= JUMP_GRAVITY * h;
+        y += vy * h;
+        if (y <= 0) {
+          y = 0;
+          vy = 0;
+          grounded = true;
+          return true;
+        }
+      }
+      return false;
     },
   };
 }

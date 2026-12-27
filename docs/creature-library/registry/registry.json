@@ -2905,7 +2905,7 @@
       "name": "鹽殼寄居蟹",
       "format": "樓層程式",
       "stage": "程式行為",
-      "source_version": "sha256:94b23b6225f349d5f1c4b7792c7d6044a2dec11ff184ac5e9c8efc41511f1153",
+      "source_version": "sha256:31fea241fca7358f6eead1036cb775d3ef2a48aa803f0a83cff34afdff6f7778",
       "release_version": null,
       "species_ref": null,
       "level": "L3",
@@ -2949,12 +2949,12 @@
       "sources": [
         {
           "path": "demos/floor-015/world-assets.js",
-          "line": 3906,
+          "line": 3915,
           "anchor": "if (typeId === 'brine_hermit')"
         },
         {
           "path": "demos/floor-015/world-engine.js",
-          "line": 4866,
+          "line": 4966,
           "anchor": "_updateMonstersAndWorld(dt) {"
         }
       ]
@@ -2965,7 +2965,7 @@
       "name": "礁霧蜥",
       "format": "樓層程式",
       "stage": "程式行為",
-      "source_version": "sha256:94b23b6225f349d5f1c4b7792c7d6044a2dec11ff184ac5e9c8efc41511f1153",
+      "source_version": "sha256:31fea241fca7358f6eead1036cb775d3ef2a48aa803f0a83cff34afdff6f7778",
       "release_version": null,
       "species_ref": null,
       "level": "L3",
@@ -3009,12 +3009,12 @@
       "sources": [
         {
           "path": "demos/floor-015/world-assets.js",
-          "line": 3958,
+          "line": 3967,
           "anchor": "if (typeId === 'reef_monitor')"
         },
         {
           "path": "demos/floor-015/world-engine.js",
-          "line": 4866,
+          "line": 4966,
           "anchor": "_updateMonstersAndWorld(dt) {"
         }
       ]
@@ -3025,7 +3025,7 @@
       "name": "斷崖索翼鶚",
       "format": "樓層程式",
       "stage": "程式行為",
-      "source_version": "sha256:94b23b6225f349d5f1c4b7792c7d6044a2dec11ff184ac5e9c8efc41511f1153",
+      "source_version": "sha256:31fea241fca7358f6eead1036cb775d3ef2a48aa803f0a83cff34afdff6f7778",
       "release_version": null,
       "species_ref": null,
       "level": "L3",
@@ -3069,12 +3069,12 @@
       "sources": [
         {
           "path": "demos/floor-015/world-assets.js",
-          "line": 3980,
+          "line": 3989,
           "anchor": "if (typeId === 'cable_osprey')"
         },
         {
           "path": "demos/floor-015/world-engine.js",
-          "line": 4866,
+          "line": 4966,
           "anchor": "_updateMonstersAndWorld(dt) {"
         }
       ]
@@ -3085,7 +3085,7 @@
       "name": "潮穴巨螯蝦",
       "format": "樓層程式",
       "stage": "程式行為",
-      "source_version": "sha256:94b23b6225f349d5f1c4b7792c7d6044a2dec11ff184ac5e9c8efc41511f1153",
+      "source_version": "sha256:31fea241fca7358f6eead1036cb775d3ef2a48aa803f0a83cff34afdff6f7778",
       "release_version": null,
       "species_ref": null,
       "level": "L3",
@@ -3129,12 +3129,12 @@
       "sources": [
         {
           "path": "demos/floor-015/world-assets.js",
-          "line": 4001,
+          "line": 4010,
           "anchor": "if (typeId === 'hollow_lobster')"
         },
         {
           "path": "demos/floor-015/world-engine.js",
-          "line": 4866,
+          "line": 4966,
           "anchor": "_updateMonstersAndWorld(dt) {"
         }
       ]
@@ -3145,7 +3145,7 @@
       "name": "海閘重裝蟹衛",
       "format": "樓層程式",
       "stage": "程式行為",
-      "source_version": "sha256:94b23b6225f349d5f1c4b7792c7d6044a2dec11ff184ac5e9c8efc41511f1153",
+      "source_version": "sha256:31fea241fca7358f6eead1036cb775d3ef2a48aa803f0a83cff34afdff6f7778",
       "release_version": null,
       "species_ref": null,
       "level": "L3",
@@ -3189,12 +3189,12 @@
       "sources": [
         {
           "path": "demos/floor-015/world-assets.js",
-          "line": 3873,
+          "line": 3882,
           "anchor": "function buildMonsterRig("
         },
         {
           "path": "demos/floor-015/world-engine.js",
-          "line": 4866,
+          "line": 4966,
           "anchor": "_updateMonstersAndWorld(dt) {"
         }
       ]
@@ -3265,7 +3265,7 @@
       "name": "斷潮重螯・克萊斯",
       "format": "樓層程式",
       "stage": "程式行為",
-      "source_version": "sha256:0ccbd349668c5a965c09da830b26ba3cd0888891ffc6f72d0a4df4b01de995c7",
+      "source_version": "sha256:049be1577b3ac9ab43bfb7c414dd0783bb31f85c31e0b17ea2508b9ebc3db987",
       "release_version": null,
       "species_ref": null,
       "level": "L3",
@@ -3309,12 +3309,12 @@
       "sources": [
         {
           "path": "demos/floor-015/game.js",
-          "line": 538,
+          "line": 541,
           "anchor": "function buildCrassusBossRig("
         },
         {
           "path": "demos/floor-015/game.js",
-          "line": 3064,
+          "line": 3086,
           "anchor": "_updateBoss(dt) {"
         }
       ]
@@ -3986,7 +3986,7 @@
       "name": "繁花女王・維奧拉",
       "format": "樓層程式",
       "stage": "程式行為",
-      "source_version": "sha256:f421423b3a5b33e50ba4e7511d2747e4e2c3efae20b5b50c50cf1e9bfffed77e",
+      "source_version": "sha256:eb76215191d235955c57dd7f0a450863330b9a6f36d9edfce65f281a058cb29a",
       "release_version": null,
       "species_ref": null,
       "level": "L3",
@@ -4035,7 +4035,7 @@
         },
         {
           "path": "demos/floor-047/js/systems/boss.js",
-          "line": 1488,
+          "line": 1492,
           "anchor": "function updateBoss("
         }
       ]
@@ -4226,7 +4226,7 @@
       "name": "裂谷鑄鐵君主・巴爾幹",
       "format": "樓層程式",
       "stage": "程式行為",
-      "source_version": "sha256:8e3265bb498edb68fdcf2ce3b25175b2eabcf3b1933a3b2ae9a0bd7b045adb79",
+      "source_version": "sha256:3901bb96dfd47162b4fccf9647d0de0c46b63cfcc3c97c07c8f54dbbfa57ba9b",
       "release_version": null,
       "species_ref": null,
       "level": "L3",
@@ -4275,7 +4275,7 @@
         },
         {
           "path": "demos/floor-055/js/systems/boss.js",
-          "line": 994,
+          "line": 997,
           "anchor": "function updateBossAI("
         }
       ]
@@ -4286,7 +4286,7 @@
       "name": "召喚鑄鐵蠍",
       "format": "樓層程式",
       "stage": "程式行為",
-      "source_version": "sha256:8e3265bb498edb68fdcf2ce3b25175b2eabcf3b1933a3b2ae9a0bd7b045adb79",
+      "source_version": "sha256:3901bb96dfd47162b4fccf9647d0de0c46b63cfcc3c97c07c8f54dbbfa57ba9b",
       "release_version": null,
       "species_ref": null,
       "level": "L3",
@@ -4335,7 +4335,7 @@
         },
         {
           "path": "demos/floor-055/js/systems/boss.js",
-          "line": 1240,
+          "line": 1243,
           "anchor": "function updateMinions("
         }
       ]
@@ -4646,7 +4646,7 @@
       "name": "守門巨像",
       "format": "樓層程式",
       "stage": "程式行為",
-      "source_version": "sha256:a541807d670489e639675d6bddedf3f40c38f5da552d5685213673227dfa9326",
+      "source_version": "sha256:9b853a4f542fca1e3f85bb14385c41585e5d334eb6bab3b715153950cdbc1d20",
       "release_version": null,
       "species_ref": null,
       "level": "L3",
@@ -4695,7 +4695,7 @@
         },
         {
           "path": "demos/floor-056/js/systems/boss.js",
-          "line": 926,
+          "line": 928,
           "anchor": "function updateBoss("
         }
       ]
@@ -4706,7 +4706,7 @@
       "name": "小巨像",
       "format": "樓層程式",
       "stage": "程式行為",
-      "source_version": "sha256:a541807d670489e639675d6bddedf3f40c38f5da552d5685213673227dfa9326",
+      "source_version": "sha256:9b853a4f542fca1e3f85bb14385c41585e5d334eb6bab3b715153950cdbc1d20",
       "release_version": null,
       "species_ref": null,
       "level": "L3",
@@ -4755,7 +4755,7 @@
         },
         {
           "path": "demos/floor-056/js/systems/boss.js",
-          "line": 1094,
+          "line": 1096,
           "anchor": "function updateMinions("
         }
       ]
@@ -4826,7 +4826,7 @@
       "name": "灰燼獵犬",
       "format": "樓層程式",
       "stage": "程式行為",
-      "source_version": "sha256:800cf458b70b17f90162898ebab17cd838bf1c37ca9a4e988b49be42b2257435",
+      "source_version": "sha256:a6149e99ea94860e6515ef6f2d9ae2b1c2d79b78055608be3bf2e81b3dd4e65b",
       "release_version": null,
       "species_ref": null,
       "level": "L3",
@@ -4875,7 +4875,7 @@
         },
         {
           "path": "demos/floor-068/encounter.js",
-          "line": 106,
+          "line": 78,
           "anchor": "function houndStep("
         }
       ]
@@ -5182,7 +5182,7 @@
       "name": "守晷者",
       "format": "樓層程式",
       "stage": "程式行為",
-      "source_version": "sha256:f9cb16dafacb3e363c2053601f4b8fb167734c55140e3616126c6bb4d5d161bb",
+      "source_version": "sha256:44252b068334d38f888a2341144932e52841443cb1fba879fa75c6b33a9dcd5b",
       "release_version": null,
       "species_ref": null,
       "level": "L3",
@@ -5226,12 +5226,12 @@
       "sources": [
         {
           "path": "demos/floor-020/3d.html",
-          "line": 1438,
+          "line": 1439,
           "anchor": "bossGroup=new THREE.Group()"
         },
         {
           "path": "demos/floor-020/3d.html",
-          "line": 2988,
+          "line": 2992,
           "anchor": "function updateBoss(dt)"
         }
       ]
@@ -5542,7 +5542,7 @@
       "name": "池塘魚群",
       "format": "樓層程式",
       "stage": "程式行為",
-      "source_version": "sha256:d5f8706a4fb2228224413cdd1176adeb49ff34e41c95b766eff7b07f81ec2f93",
+      "source_version": "sha256:2fc909a77966a6f4a42b6e9e2a8000620c03fc9bffa2a6349dcbad035dd308be",
       "release_version": null,
       "species_ref": null,
       "level": "L3",
@@ -5591,7 +5591,7 @@
         },
         {
           "path": "demos/floor-047/js/systems/expansion.js",
-          "line": 619,
+          "line": 630,
           "anchor": "const np = kernel.ExpansionLogic.fishGather"
         }
       ]
@@ -5602,7 +5602,7 @@
       "name": "圍巾貓",
       "format": "樓層程式",
       "stage": "程式動作",
-      "source_version": "sha256:ea765ec171e311c2b2458765d9a0ee4b52147c820375196d1fd5c810cc8d9f57",
+      "source_version": "sha256:1ad11f8799915c1e97a9db9df3a80cb2f1362944d431cce278141e99f359ce44",
       "release_version": null,
       "species_ref": null,
       "level": "L2",
@@ -5646,13 +5646,13 @@
       "sources": [
         {
           "path": "demos/floor-058/npcs.js",
-          "line": 190,
+          "line": 165,
           "anchor": "const cat = new T.Group()"
         },
         {
           "path": "demos/floor-058/npcs.js",
-          "line": 227,
-          "anchor": "if (n.catTail)"
+          "line": 375,
+          "anchor": "if (n.catRig)"
         }
       ]
     },
@@ -5662,7 +5662,7 @@
       "name": "盤旋鷹",
       "format": "樓層程式",
       "stage": "程式動作",
-      "source_version": "sha256:e3d00bd9ad4c89f9fc2499bd4911b3cf6868a6ad59d8ca18f2d84241dc2a51e2",
+      "source_version": "sha256:7c89bbd0ed8bc45d5a0b2802a193e2189596df46ab4fe838087e9ddeba0d219e",
       "release_version": null,
       "species_ref": null,
       "level": "L2",
@@ -5706,12 +5706,12 @@
       "sources": [
         {
           "path": "demos/floor-059/danac-nature.js",
-          "line": 425,
+          "line": 385,
           "anchor": "const hawks = []"
         },
         {
           "path": "demos/floor-059/danac-nature.js",
-          "line": 474,
+          "line": 435,
           "anchor": "for (const h of hawks)"
         }
       ]
@@ -5722,7 +5722,7 @@
       "name": "風蝕鐵骨狼",
       "format": "樓層程式",
       "stage": "程式行為",
-      "source_version": "sha256:148e8955d93d48a00822ab2853251092dca25f03f9206180bc24b4ade73985c2",
+      "source_version": "sha256:18e7ab9357a54b2b2ee33787646ea30614b438da13d695e6cc971e826ff5c5fe",
       "release_version": null,
       "species_ref": null,
       "level": "L3",
@@ -5893,6 +5893,62 @@
           "path": "demos/floor-059/canyon-rules.js",
           "line": 51,
           "anchor": "export function createCanyon()"
+        }
+      ]
+    },
+    {
+      "asset_id": "proc_059_ferret",
+      "catalog_id": "proc_059_ferret",
+      "name": "草脊滑翔鼬",
+      "format": "樓層程式",
+      "stage": "程式行為",
+      "source_version": "sha256:adc5409e27d4ca05faaf6cf17730fcf6c2d0b30a8e9e6f347853d277e43e4f27",
+      "release_version": null,
+      "species_ref": null,
+      "level": "L3",
+      "capabilities": {
+        "model": "procedural",
+        "joints": null,
+        "animation": null,
+        "clips": null,
+        "behavior": "source",
+        "floor_verified": false,
+        "cross_floor_verified": false,
+        "rights_verified": false
+      },
+      "author": null,
+      "credit_source": "demos/floor-059/ferret-body.js",
+      "file_addition": {
+        "commit": "38168bdd02f80c7b62d9a08292ddb2dd7c475016",
+        "contributor": "andyy0216"
+      },
+      "submission": null,
+      "review": {
+        "author_basis": null,
+        "author_gap": "主檔與來源未明示素材作者，提交者不能取代署名",
+        "author_next": "回查 38168bd 的製作紀錄與原始素材署名",
+        "rights_basis": "LICENSE §2（原始碼）",
+        "rights_gap": "程式條款未逐件涵蓋輸出網格、貼圖與外部依賴",
+        "rights_next": "逐一核對造型與更新程式的外部資產、署名及輸出物"
+      },
+      "lod": null,
+      "revision": null,
+      "license": null,
+      "license_note": "跨層使用待核對",
+      "origin_floor": 59,
+      "applicable_floors": [],
+      "trial_floors": [],
+      "used_by_floors": [],
+      "sources": [
+        {
+          "path": "demos/floor-059/ferret-body.js",
+          "line": 58,
+          "anchor": "export function createFerretBody("
+        },
+        {
+          "path": "demos/floor-059/ferret-rules.js",
+          "line": 28,
+          "anchor": "export function createFerrets("
         }
       ]
     },

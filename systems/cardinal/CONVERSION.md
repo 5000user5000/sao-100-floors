@@ -12,7 +12,7 @@ The Seed 的第一條規則是「先驗證，再執行」：區域裡只要有�
 
 - **機械式對應可以做**：改名、換單位、改形狀（例如機率換成重複次數），以及 Seed 格式本身定義的預設值（例如預設的一日四時段）。
 - **編造內容不可以做**：樓層缺少 Seed 需要的東西時，轉換器不代寫，只會拒收並列出缺什麼、該補在哪個檔案。
-- **NPC 的知識盲區**：`does_not_know` **只接受作者明確的結構化欄位**：`persona.knowledge_scope.does_not_know`、`persona.does_not_know`（及同義的結構化鍵 `knowledge_boundaries`／`knowledge_boundary`／`unknown_scope`）。**不從 `boundaries` 或自然語言推導**：自然語言無法在機器層面證實整句是 NPC 自己的無知陳述（可能是命令、條件、引述、他人狀態或反諷），所以 `boundaries` 只原樣留在 `boundaries`。沒有結構化欄位就拒收，訊息是「NPC 沒有結構化 knowledge_scope.does_not_know；請層主在新格式的 NPC 卡加上這個欄位」，由層主補資料，不由轉換器或模型代寫。新格式示範：
+- **NPC 的知識盲區**：`does_not_know` **只接受作者明確的結構化欄位**：`persona.knowledge_scope.does_not_know`、`persona.does_not_know`（及同義的結構化鍵 `knowledge_boundaries`／`knowledge_boundary`／`unknown_scope`）。這些都沒寫、但有分級知識時，用其中的 `unaware` 清單。讀四個位置：`persona.knowledge_boundary`，以及任一 yaml 區塊（包括 `persona` 那一塊）頂層的 `knowledge_boundary`、`knowledge_tiers`、`deepening.knowledge_boundary`。寫了就要是非空的文字清單，即使已有 `does_not_know` 也檢查。分級知識整份（包括 `unaware`）留在 extras。**不從 `boundaries` 或自然語言推導**：自然語言無法在機器層面證實整句是 NPC 自己的無知陳述（可能是命令、條件、引述、他人狀態或反諷），所以 `boundaries` 只原樣留在 `boundaries`。沒有結構化欄位就拒收，訊息是「NPC 沒有結構化 knowledge_scope.does_not_know；請層主在新格式的 NPC 卡加上這個欄位」，由層主補資料，不由轉換器或模型代寫。新格式示範：
 
   ```yaml
   persona:
@@ -29,11 +29,13 @@ The Seed 的第一條規則是「先驗證，再執行」：區域裡只要有�
   ```
 
 - **NPC 的出場條件**：只接受結構化的 `appears_when: {requires_flags: [...]}`。有效位置是 NPC frontmatter 頂層、persona 所在 YAML 區塊的頂層、`persona.appears_when`，或另一獨立 YAML 區塊的頂層；其他嵌套位置（例如 `notes.appears_when`）一律拒收。多個有效位置同時出現時內容必須完全相同，衝突就拒收。字串條件或「只在…（flag_x）…」的自然語言留在 `boundaries`，不會被推成引擎門檻；不合法的顯式 `appears_when` 會被拒收，不會被靜默省略。
-- **任務的世界旗標（只認結構化宣告）**：`world_flags_set` 接受**字串清單**或 `{flag: true}` mapping；mapping 的值必須是布林 `true`，`false` 或非布林一律拒收，不會把 false 轉成 true；清單逐項驗證旗標名稱。`flag_rules` 的鍵也算已宣告旗標，原樣（含 `excludes_flags` 等）輸出。旗標宣告**只來自** `world_flags_set` 與 `flag_rules` 鍵；這兩者都不存在時，若正文用 Seed `FLAG_SET_RE` 掃到任何 `world_flag.<name> = true`，整檔以該行號拒收並要求作者加 `world_flags_set`，不接受「只在正文宣告旗標」。有結構化欄位（即使是空的 `[]`／`{}`）時，正文掃到的每個旗標都必須在結構化集合內，否則以該行號拒收；正文指派可以是結構化集合的子集或完全相同。結構化集合會全部寫成輸出任務 frontmatter 的 `flag_rules` 鍵（缺少的鍵用空規則 `{}`，既有規則保留並合併，非法規則拒收），正文不改寫。所有任務正文都先做原始文字歧義檢查：出現 `<!--`、任何非第 0 欄或有前綴的 fence 標記、巢狀／未閉合 fence、或正文任何 YAML 區塊解析失敗，即拒收整檔並指出 `檔案:行號`（即使結構化集合與正文掃描集合相同）。任務語意欄位只認 frontmatter；正文每個 YAML 區塊都遞迴走訪所有 mapping／sequence（在既有深度與節點數限制內）。旗標語意鍵——`flag_rules`、`world_flags_set` 與規則子欄位（`requires_flags`、`excludes_flags`、`phases`、`npc_present`、`trigger`）——在任何位置（含頂層與巢狀）出現都以該鍵的行號拒收；其中規則子欄位的訊息要求移到 frontmatter 的 `flag_rules.<flag-name>.<欄位>`，`flag_rules`／`world_flags_set` 要求移到 frontmatter。其他一般任務欄位（`quest_id`、`title`／`title_zh`、`name`／`name_zh`、`type`／`quest_type`、`zone_id`、`recommended_level`、`repeatable`、`prerequisites` 等）只在正文 YAML 頂層 mapping 出現時拒收並要求移到 frontmatter，巢狀的一般欄位（例如 `persona.name_zh`、`quest_state_machine.quest_id`）不影響 Seed 任務語意，照舊保留為 extras。frontmatter 內任何不是 `flag_rules.<旗標>.<欄位>` 的位置（含頂層、其他巢狀 mapping／sequence）出現這五個規則子欄位名時，也以該鍵行號拒收並要求改寫到 `flag_rules.<flag-name>.<欄位>`，不會靜默收進 extras 讓條件消失；不含這些鍵的正文 YAML 照舊保留。
+- **任務的世界旗標（只認結構化宣告）**：`world_flags_set` 接受**字串清單**或 `{flag: true}` mapping；mapping 的值必須是布林 `true`，`false` 或非布林一律拒收，不會把 false 轉成 true；清單逐項驗證旗標名稱。`flag_rules` 的鍵也算已宣告旗標，原樣（含 `excludes_flags` 等）輸出。旗標宣告**只來自** `world_flags_set` 與 `flag_rules` 鍵；這兩者都不存在時，若正文用 Seed `FLAG_SET_RE` 掃到任何 `world_flag.<name> = true`，整檔以該行號拒收並要求作者加 `world_flags_set`，不接受「只在正文宣告旗標」。有結構化欄位（即使是空的 `[]`／`{}`）時，正文掃到的每個旗標都必須在結構化集合內，否則以該行號拒收；正文指派可以是結構化集合的子集或完全相同。結構化集合會全部寫成輸出任務 frontmatter 的 `flag_rules` 鍵（缺少的鍵用空規則 `{}`，既有規則保留並合併，非法規則拒收），正文不改寫。所有任務正文都先做原始文字歧義檢查：出現 `<!--`、任何非第 0 欄或有前綴的 fence 標記、巢狀／未閉合 fence、或正文任何 YAML 區塊解析失敗，即拒收整檔並指出 `檔案:行號`（即使結構化集合與正文掃描集合相同）。任務語意欄位只認 frontmatter；正文每個 YAML 區塊都遞迴走訪所有 mapping／sequence（在既有深度與節點數限制內）。旗標語意鍵——`flag_rules`、`world_flags_set` 與規則子欄位（`requires_flags`、`excludes_flags`、`phases`、`npc_present`、`trigger`）——在任何位置（含頂層與巢狀）出現都以該鍵的行號拒收；其中規則子欄位的訊息要求移到 frontmatter 的 `flag_rules.<flag-name>.<欄位>`，`flag_rules`／`world_flags_set` 要求移到 frontmatter。其他一般任務欄位（`quest_id`、`title`／`title_zh`、`name`／`name_zh`、`type`／`quest_type`、`zone_id`、`recommended_level`、`repeatable`、`prerequisites` 等）只在正文 YAML 頂層 mapping 出現時拒收並要求移到 frontmatter（`quest_id` 和 frontmatter 完全相同時例外），巢狀的一般欄位（例如 `persona.name_zh`、`quest_state_machine.quest_id`）不影響 Seed 任務語意，照舊保留為 extras。frontmatter 內任何不是 `flag_rules.<旗標>.<欄位>` 的位置（含頂層、其他巢狀 mapping／sequence）出現這五個規則子欄位名時，也以該鍵行號拒收並要求改寫到 `flag_rules.<flag-name>.<欄位>`，不會靜默收進 extras 讓條件消失；不含這些鍵的正文 YAML 照舊保留。
 - **參考格式以外的內容保留並列出**：樓層裡有 floor-001 沒有的檔案（`map.yaml`、`items/`、`rumors/`、`design-spec.yaml` ……）或欄位（`mist_system`、`sub_zones` ……），轉換器不整層拒收：檔案原樣複製到區域目錄、欄位收進 `zones/<floor>/cardinal-extras.yaml`（**巢狀樹狀結構**，不用 dotted path，頂層鍵含點號也不會碰撞），輸出時逐條列出。
 - **Seed 保留路徑不可覆蓋**：原樣複製的檔案若會落在 Seed loader 會解讀的路徑——任何深度的 `world-pack.yaml`、`environment.yaml`，頂層的 `README.md`、`cardinal-extras.yaml`、`personas/`、`zones/` 目錄，以及 `npcs/`、`quests/` 的大小寫別名（皆大小寫不敏感）——該樓層拒收並列明，不改名、不封存。輸出撞名與檔案／目錄相撞檢查也以 `casefold()` 正規鍵比較。
 - **frontmatter 與 Seed 同一分界**：讀入文字先做與 Seed loader 相同的換行正規化（`\r\n`、單獨 `\r` → `\n`），再以同一 `FRONT_RE` 語意切 frontmatter（只認正規化後的 `\n`，`---` 行可帶空白）。U+2028／U+0085 等字元不會被當成切點；`split_yaml_blocks()` 也只切 `\n`。因此註解不會被移到正文變成旗標宣告，`flag_rules` 等前置條件也不會遺失。
-- **NPC 的 fence 與 YAML 保衛**：轉換器不解析 Markdown 語境，只看原始文字。NPC 正文（含 YAML 圍籬內）若出現任何 `<` 後接非空白字元的原始 HTML／XML 標記（例如 `<pre>`、`<code>`、`<details>`、`<!--`、`<?`、`</x>`），或任何不在行首第 0 欄的 fence 標記（縮排或 `>`／`-`／`*`／數字清單前綴等）、非 yaml 的 fence、巢狀 fence 或未閉合 fence，整檔拒收並指出 `檔案:行號`。只有行首第 0 欄、彼此不巢狀的 yaml 區塊（三個反引號）（fence 行尾可有空白）才當人格或登場條件的來源。任一 YAML 區塊（frontmatter 或圍籬區塊）解析失敗時也直接拒收整檔（不再降級成 extras 的 `parse_error`）；留在 extras 的其他有效 YAML 區塊原文連同區塊序號保存。YAML 只接受標準 JSON 相容型別與 YAML 1.2 核心純量寫法：**任何顯式標籤**（`!`、`!!str`、`!!bool`、`!!int`、`!foo` 等）一律拒收；未加引號的 plain 純量只有在符合核心寫法時才讀成型別（小寫 `true`／`false`；`null`／`~`／空值；十進位整數可帶正負號；十進位與指數浮點且必須有限），其餘若 PyYAML 預設 Resolver 的任一 YAML 1.1 隱式規則會解析成非字串（`yes`／`on`、`0x`／舊八進位／六十進位、底線數字、`.inf`／`.nan`、timestamp、`<<` 等）就拒收並建議加引號；看似數字（以數字起首——含全形數字與任意 Unicode `Nd` 數字——、帶符號、或含 `,`／Unicode 減號 `−` 的數字樣式，以及只由數字類與 `_`、`.`、`e`／`E`、`+`／`-`、`:`、`x`／`o`／`b` 等符號組成的樣式）但完整字串不符合核心整數／浮點寫法的 plain 純量（例如 `08`、`09`、`007`、`1e`、`+.5`、`1__0`、`1,000`、`１２３`、`1e−3`）也拒收並建議加引號（`2-6` 這類 ASCII 樓層等級範圍維持字串）；加引號後即為字串。其他 plain 純量才是字串。單引號／雙引號與 block scalar 一律是字串。mapping 鍵必須是字串（整數鍵等拒收），所有字串必須可編碼為 UTF-8（孤立 surrogate 拒收）；錯誤以節點位置回報行號。顯式 scalar 標籤只能包純量；拿來包 mapping／sequence 會當解析錯誤拒收。所有允許的 YAML 節點在走訪前先檢查循環／共享 alias、深度與節點數上限。NPC 的 Markdown 正文（標題、背景、人物關係等未轉換敘事）原文保存在 `extra_fields.<npc>.markdown_body` 並列出，不再靜默遺失；獨立 YAML 區塊頂層的 `appears_when` 會依上一條規則轉成登場條件，不是只收進 extras。
+- **人格分成好幾段**：一張卡有兩個以上的 `persona` 區塊時，後面的補上前面沒有的欄位；同一欄寫了不同的值就拒收，並說是哪一欄。
+- **`npcs/` 裡的說明文件**：要有非空的 frontmatter（沒有或是空的就拒收）。frontmatter 和每個 yaml 區塊的頂層都沒有人物卡的鍵（代號、名字、`role`、`aliases`、`height_m`、`appears_when`、`persona`、`daily_routine`、`does_not_know` 及其同義鍵、`values`、`boundaries`、分級知識等，見 `CARD_TOP_KEYS`），frontmatter 和區塊的深處也都沒有 `persona`、`speech_style`、`knowledge_scope`、`appears_when` 的檔（例如共用時間表），不是人物卡。文件的標題請用 `title`：frontmatter 或區塊的頂層寫 `name` 會被當成人物卡而拒收，訊息會提示改用 `title`。說明文件的正文也照下一條的規則讀：不能有 `<` 緊接文字（`距離<5m` 請寫成 `距離 < 5 m`）、不是 yaml 的圍籬、沒加引號的 `08:00`；讀不出來的照人物卡處理，會說出原因。內容收進 `cardinal-extras.yaml` 並列出，不複製到 `npcs/`（Seed 會把那裡的每個 `.md` 當成卡）。
+- **NPC 的 fence 與 YAML 保衛**：轉換器不解析 Markdown 語境，只看原始文字。NPC 正文（含 YAML 圍籬內）若出現任何 `<` 後接非空白字元的原始 HTML／XML 標記（例如 `<pre>`、`<code>`、`<details>`、`<!--`、`<?`、`</x>`），或任何不在行首第 0 欄的 fence 標記（縮排或 `>`／`-`／`*`／數字清單前綴等）、非 yaml 的 fence、巢狀 fence 或未閉合 fence，整檔拒收並指出 `檔案:行號`。只有行首第 0 欄、彼此不巢狀的 yaml 區塊（三個反引號或三個 `~`，開頭與結尾用同一種）（fence 行尾可有空白）才當人格或登場條件的來源。任一 YAML 區塊（frontmatter 或圍籬區塊）解析失敗時也直接拒收整檔（不再降級成 extras 的 `parse_error`）；留在 extras 的其他有效 YAML 區塊原文連同區塊序號保存。YAML 只接受標準 JSON 相容型別與 YAML 1.2 核心純量寫法：**任何顯式標籤**（`!`、`!!str`、`!!bool`、`!!int`、`!foo` 等）一律拒收；未加引號的 plain 純量只有在符合核心寫法時才讀成型別（小寫 `true`／`false`；`null`／`~`／空值；十進位整數可帶正負號；十進位與指數浮點且必須有限），其餘若 PyYAML 預設 Resolver 的任一 YAML 1.1 隱式規則會解析成非字串（`yes`／`on`、`0x`／舊八進位／六十進位、底線數字、`.inf`／`.nan`、timestamp、`<<` 等）就拒收並建議加引號；看似數字（以數字起首——含全形數字與任意 Unicode `Nd` 數字——、帶符號、或含 `,`／Unicode 減號 `−` 的數字樣式，以及只由數字類與 `_`、`.`、`e`／`E`、`+`／`-`、`:`、`x`／`o`／`b` 等符號組成的樣式）但完整字串不符合核心整數／浮點寫法的 plain 純量（例如 `08`、`09`、`007`、`1e`、`+.5`、`1__0`、`1,000`、`１２３`、`1e−3`）也拒收並建議加引號（`2-6` 這類 ASCII 樓層等級範圍維持字串）；加引號後即為字串。其他 plain 純量才是字串。單引號／雙引號與 block scalar 一律是字串。mapping 鍵必須是字串（整數鍵等拒收），所有字串必須可編碼為 UTF-8（孤立 surrogate 拒收）；錯誤以節點位置回報行號。顯式 scalar 標籤只能包純量；拿來包 mapping／sequence 會當解析錯誤拒收。所有允許的 YAML 節點在走訪前先檢查循環／共享 alias、深度與節點數上限。NPC 的 Markdown 正文（標題、背景、人物關係等未轉換敘事）原文保存在 `extra_fields.<npc>.markdown_body` 並列出，不再靜默遺失；獨立 YAML 區塊頂層的 `appears_when` 會依上一條規則轉成登場條件，不是只收進 extras。
 - **先驗後寫與受控交易目錄**：每次輸出在 `--out` 父目錄建立一個本次交易專屬、mode `0700` 的私有交易目錄（隨機名），暫存世界包與搬出的舊輸出都放在其中，整個期間持有其描述符。`seed audit --strict` 通過（或 `--no-audit` 完整寫入成功）後，會用描述符核對即將提交的暫存包 dev/inode 與內容快照仍是稽核時那一份；不符即拒絕提交。替換時先驗證 `--out` 身分／內容快照，再用同一父目錄描述符把舊輸出搬進交易目錄的備份位置，**對已搬走的備份物件 fstat 核對身分、marker 與快照**；通過才安裝暫存包。只有確認備份仍屬於本次交易才透過描述符清除；清理前會再核對一次 inode 與快照，備份被換走或新增內容就保留原樣並回報（不遞迴刪除路徑）。任何樓層被拒收、稽核失敗或寫入失敗時只清私有交易目錄內仍確認屬於本次交易的物件，不清陌生物件；舊輸出保持不變或安全復原，rollback 失敗時報告會寫明舊包所在備份位置。復原或中斷回報以 inode 同時核對正式路徑與備份位置，並區分「已確認不存在」（`ENOENT`）與「無法核對」（其他 `OSError`）；查詢失敗時保留備份路徑與原始錯誤，不會誤報兩者都已遺失。首次安裝中斷與備份清理末次查詢同樣只把 `ENOENT` 當成已確認不存在：其他查詢錯誤會回報無法核對並保留路徑與原始錯誤，不會說成輸出未建立或備份已清除。
 
 ### 錯誤訊息的三種來源
@@ -41,8 +43,8 @@ The Seed 的第一條規則是「先驗證，再執行」：區域裡只要有�
 輸出的每一條拒收原因都有前綴，標明是誰的限制：
 
 - `[Seed required]`：The Seed 的嚴格格式要求（例如 `atmosphere.temperature_c`、`hearing.layers`、NPC 的 `does_not_know`、任務至少一個世界旗標）。
-- `[source contract]`：SAO 樓層來源契約或顯式欄位衝突（例如 floor-001 參考格式要求的 README 存在／開場／地點清單、`zone_id` 與 environment 不一致、欄位型別錯誤）。
-- `[converter limit]`：轉換器自身的安全限制或未支援的來源形狀（例如 Seed 保留路徑、符號連結／非常規檔案、多個人格區塊、作息鍵不屬於本區時段、天氣機率換算必須是加總為 1 的百分位）。
+- `[source contract]`：SAO 樓層來源契約或顯式欄位衝突（例如多個人格區塊同一欄寫了不同的值、floor-001 參考格式要求的 README 存在／開場／地點清單、`zone_id` 與 environment 不一致、欄位型別錯誤）。
+- `[converter limit]`：轉換器自身的安全限制或未支援的來源形狀（例如 Seed 保留路徑、符號連結／非常規檔案、作息鍵不屬於本區時段、天氣機率換算必須是加總為 1 的百分位）。
 
 拒收的樓層一個檔案都不會寫出；只要有一個要求的樓層被拒收，整次輸出都不更動（不會留下部分世界包），結束碼是 1。
 
@@ -79,9 +81,20 @@ cd /path/to/seed-pack && seed preview zones/floor-002
 <out>/zones/floor-NNN/quests/*.md          ← floors/floor-NNN/quests/*.md（Seed 任務）
 <out>/zones/floor-NNN/boss.md、audio.md    ← 原樣複製（Seed 目前不讀）
 <out>/zones/floor-NNN/<其他檔案>            ← 原樣複製（Seed 不讀；見下方保留路徑）
+<out>/zones/floor-NNN-<area>/…             ← floors/floor-NNN/areas/<area>/，同樣的規則，自成一區
 <out>/zones/floor-NNN/cardinal-extras.yaml ← 額外欄位與未轉 yaml 區塊的巢狀保存 + 保留檔案清單
 <out>/.cardinal-converter                  ← 標記檔，讓 --force 認得這是轉換器的輸出
 ```
+
+### 3.0 一層有好幾區（`read_floors`）
+
+樓層大到一區寫不下時，在樓層底下加 `areas/<區名>/`，裡面和樓層目錄一樣放 README、environment、`npcs/`、`quests/`。每一個轉成自己的區域 `floor-NNN-<區名>`，`environment.yaml` 的 `zone_id` 要寫成同一個名字。區名以小寫英文字母開頭，後面用小寫英數和單一連字號；加上 `floor-NNN-` 最長 64 字，所以區名最長 54 字。
+
+- 區名前面可以加編號（`w01-gate`；`01-gate` 不行），讓檔案、稽核報告和世界包裡的順序好找：這些都照目錄路徑的字母排。**這不是遊玩順序**，目前的 Seed 一次只開一區，也沒有寫「下一區」的地方。編號要一樣長，否則 `w10` 會排在 `w2` 前面（轉換器會提醒）。
+- 同一區裡兩個地點同名（照 Seed 的讀法，括號裡的別名不算）時，Seed 只查得到第一個，轉換器會列出是哪幾行。這類提醒列在輸出的 `notes` 底下，不寫進任何檔案。
+- 分區底下不能再有 `areas/`；一次轉換裡任何兩區（包括樓層自己）不能用同一個 `zone_id`，也不能有兩區都沒寫：存檔靠它分辨是哪一區。都會拒收。
+- 區域代號會寫進玩家的存檔，上線之後不要改名。
+- 任何一區被拒收，整層都不輸出。
 
 ### 3.1 `world-pack.yaml`（`make_world_pack`）
 
@@ -158,7 +171,7 @@ Seed 從內文讀兩樣東西，floor-001 參考格式（`[source contract]`）�
 | `appears_when` | 僅結構化 `appears_when.requires_flags`；有效位置為 frontmatter 頂層、persona 區塊頂層、`persona.appears_when` 或獨立 YAML 區塊頂層 | 不合法位置／形狀或衝突 → 拒收（`[source contract]`）；自然語言條件只留在 `boundaries` |
 | `persona.speech_style` | `persona.speech_style` | `[Seed required]` |
 | `persona.knowledge_scope.knows` | `knowledge_scope`（清單或 mapping 的 `knows`） | `[Seed required]` |
-| `persona.knowledge_scope.does_not_know` | 只接受結構化 `knowledge_scope.does_not_know`／`does_not_know`（及同義結構鍵） | `boundaries` 不推導；沒有就拒收並列出補資料訊息 |
+| `persona.knowledge_scope.does_not_know` | 結構化 `knowledge_scope.does_not_know`／`does_not_know`（及同義結構鍵）；都沒寫時用分級知識的 `unaware`（四個位置，見第 1 節） | `boundaries` 不推導；沒有就拒收並列出補資料訊息 |
 | `persona.values` | `values` | 只接受文字清單或單一文字；mapping／其他形狀拒收，不攤平丟鍵 |
 | `persona.daily_routine` | `daily_routine` | 鍵必須是本區時段（預設四時段）；不符合的鍵收進 extras，至少一項有效 |
 | `persona.boundaries` | `boundaries` | 必須是文字清單；mapping／結構形狀無法無損轉換時拒收，不靜默攤平 |
@@ -170,7 +183,7 @@ Seed 從內文讀兩樣東西，floor-001 參考格式（`[source contract]`）�
 | `quest_id`、`title` | `quest_id`、`title_zh`／`title` | 原樣對應 |
 | `type` | 明確對照表 | `主線`／`主線任務`／`主線戰役` → `main_story`；`支線`／`支線任務`／`公會衝突`／`日常任務` → `side_story`；`隱藏事件` → `hidden_chain`；其餘原值不猜，不設 `type` 並記入 extras |
 | `zone_id` | 來源同名欄位，未填時用 environment 的 `zone_id` | 來源有寫但與 environment 不一致 → 拒收 |
-| `prerequisites`、`recommended_level`、`repeatable` | 同名欄位 | 型別驗證；`recommended_level` 接受 1–999 的 ASCII 整數（不加引號的領先零整數如 `0123` 會解析失敗拒收） |
+| `prerequisites`、`recommended_level`、`repeatable` | 同名欄位 | 型別驗證；`recommended_level` 接受 1–999 的 ASCII 整數（不加引號的領先零整數如 `0123` 會解析失敗拒收）；`"17-21"` 這種範圍（兩端都是 1–999、沒有領先零、前端不大於後端）留在 extras，不挑一個等級 |
 | 世界旗標宣告 | 只來自 `world_flags_set` 字串清單或 `{flag: true}` mapping 與 `flag_rules` 鍵（全部輸出成 `flag_rules` 鍵）；正文 `world_flag.<name> = true` 只能是結構化集合的子集 | 至少一個；mapping 值非 true／非字串項目拒收；沒有結構化欄位卻在正文宣告、或正文宣告超出結構化集合，以正文行號拒收 |
 | `flag_rules` | 來源 `flag_rules` | 原樣輸出（含 `excludes_flags`），並驗證基本形狀 |
 

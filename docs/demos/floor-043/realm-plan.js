@@ -91,6 +91,21 @@ export function bed(i, x, r, config = planting[i]) {
       return 0.31 + 0.26 * terrace + spot + 0.13 * sin(x * 1.9 + 0.13 * z);
   }
 }
+// 軸木林裡花長得少的地方：營火旁有人踩，祭壇邊被樹根搶走養分。由裡往外漸漸變密，不留整齊的邊。
+// 每項是局部的 x、r，幾乎不長的半徑，恢復原樣的半徑。
+export const worn = [
+  [32 * Math.sin(0.012 * (1206 - gate)) - 7, 1206, 2, 5.5],
+  [32 * Math.sin(0.012 * (1262 - gate)) - 13, 1262, 1.1, 3.8],
+  [32 * Math.sin(0.012 * (1452 - gate)) + 14, 1452, 1.1, 3.8],
+  [4, tower - 68, 2.5, 17],
+];
+function thin(x, r, luck) {
+  for (const [a, b, near, far] of worn) {
+    const d = Math.hypot(x - a, r - b);
+    if (d < far && luck > ((d - near) / (far - near)) ** 0.8) return true;
+  }
+  return false;
+}
 export function plant(i, u, v, q, c = planting[i]) {
   const bits = hash(u, v, c.seed + i * 47),
     x = spacing * (u + 0.05 + (0.9 * (bits & 1023)) / 1024),
@@ -99,6 +114,7 @@ export function plant(i, u, v, q, c = planting[i]) {
   const cluster = bed(i, x, r, c);
   if ((bits >>> 20) / 4096 >= cluster * c.density) return false;
   const gene = hash(v, u, c.seed + 29);
+  if (i === 2 && thin(x, r, ((gene >>> 18) & 255) / 255)) return false;
   q.id = key(u, v);
   q.x = x;
   q.r = r;

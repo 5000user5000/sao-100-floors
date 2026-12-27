@@ -9,13 +9,13 @@ export const GEARS = {
   gears_east: { teeth: [8, 10, 12, 16, 20, 24, 30], slots: ['A', 'B', 'C', 'idle', 'D'], goal: [9, 2], turn: -1 }
 };
 
-/** Sail weights. own: what each sail (top, right, bottom, left) already pulls. Hooks at 1, 2 and 3 metres. */
+/** Sail weights. own: what each of the six sails already pulls, clockwise from the top; sail s faces sail s + 3. Hooks at 1, 2 and 3 metres. */
 export const SAILS = {
-  sails_lane: { own: [6, 9, 6, 3], weights: [2, 3] },
-  sails_corner: { own: [11, 4, 5, 13], weights: [1, 2, 3] }
+  sails_lane: { own: [6, 9, 5, 6, 3, 5], weights: [2, 3] },
+  sails_corner: { own: [11, 4, 7, 5, 13, 8], weights: [1, 2, 3] }
 };
 export const HOOKS = 3;
-export const SAIL_NAMES = ['上', '右', '下', '左'];
+export const SAIL_NAMES = ['上', '右上', '右下', '下', '左下', '左上'];
 
 export function createGears(level) {
   const { teeth, slots, goal, turn } = GEARS[level];
@@ -59,7 +59,7 @@ export function createSails(level) {
   const { own, weights } = SAILS[level];
   const put = weights.map(() => null); // weight -> [sail, hook]
   const pull = (at = put) => own.map((m, sail) => m + weights.reduce((sum, w, i) => sum + (at[i]?.[0] === sail ? w * at[i][1] : 0), 0));
-  const even = (at) => { const p = pull(at); return p[0] === p[2] && p[1] === p[3]; };
+  const even = (at) => { const p = pull(at); return [0, 1, 2].every((s) => p[s] === p[s + 3]); };
   return {
     kind: 'sails', own, weights, put, pull,
     place(i, sail, hook) { put.forEach((q, k) => { if (q && q[0] === sail && q[1] === hook) put[k] = null; }); put[i] = [sail, hook]; },
@@ -70,7 +70,7 @@ export function createSails(level) {
       const go = (i) => {
         if (i === weights.length) { if (even(at)) out.push([...at]); return; }
         at[i] = null; go(i + 1);
-        for (let s = 0; s < 4; s++) for (let h = 1; h <= HOOKS; h++) {
+        for (let s = 0; s < 6; s++) for (let h = 1; h <= HOOKS; h++) {
           if (at.slice(0, i).some((q) => q && q[0] === s && q[1] === h)) continue;
           at[i] = [s, h]; go(i + 1);
         }

@@ -92,8 +92,9 @@ export function createFigure(root, { wide = 0.8, tall = 2 } = {}) {
     cast(on) {
       for (const m of shades) m.visible = on;
     },
-    plant({ x, y, z }, yaw, sun) {
-      root.position.set(x, y, z);
+    // lift 是飛在離地多高，影子仍落在地上。
+    plant({ x, y, z }, yaw, sun, lift = 0) {
+      root.position.set(x, y + lift, z);
       root.rotation.y = yaw;
       shared.foot.value.set(x, y, z);
       shared.sunlight.value.copy(sun.position).sub(sun.target.position).normalize();

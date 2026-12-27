@@ -141,13 +141,15 @@ function doors(root) {
     }
     b.b(bronze, brass, -4.089 * s, 6.23, 0.26, 0.133, 12.42, 0.078);
     b.finish(hinge);
+    // 門扇會轉，不能跟著場景一起凍住。
+    hinge.traverse((o) => o.isMesh && (o.userData.live = true));
   }
   const glow = new T.PointLight(0xffcc80, 31, 17);
   glow.position.set(-1, 6, -5);
   g.add(glow);
   return (open) => {
-    leaves.forEach((o, i) => (o.rotation.y = (i ? 1 : -1) * (open ? 1.833 : 0)));
-    glow.visible = open;
+    leaves.forEach((o, i) => (o.rotation.y = (i ? 1 : -1) * 1.833 * open));
+    glow.visible = open > 0.02;
   };
 }
 // 48 米圓廳。五條槽各自終止於母版紋章，未連成星形。
@@ -475,11 +477,12 @@ export function crownHall(scene) {
       b.finish(g);
     }
   let shell;
-  return (active, phase, open, p, egg) => {
+  // open 是出口的門開了多少，flow 是五條銅線各有多亮。
+  return (active, phase, open, p, egg, flow = null) => {
     axis.visible = active;
     if (!active) return;
     cutaway.visible = p.x * sin(step) - p.z * cos(step) > tower - 21;
-    openDoor(open);
+    openDoor(+open);
     if (egg) shell ??= makeShell(root);
     if (shell) shell(egg);
     mood.value = phase;
@@ -505,7 +508,7 @@ export function crownHall(scene) {
     }
     crests.forEach((m, i) => {
       m.emissiveIntensity = phase === 3 ? 0.065 : phase ? 0.4 : 0.09;
-      lines[i].emissiveIntensity = phase === 3 ? 0 : phase ? 0.34 : 0;
+      lines[i].emissiveIntensity = flow ? flow[i] : phase === 3 ? 0 : phase ? 0.34 : 0;
     });
   };
 }

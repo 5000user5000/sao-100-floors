@@ -28,8 +28,11 @@ import {
   WILD_STRAIN_ITEM_NAME,
   BUCKLER_ITEM_NAME,
   TOTAL_WILD_STRAINS,
+  STRAIN_RESPAWN_SEC,
+  STRAIN_GATHER_YIELD,
 } from './floor005-state.js';
 import { initSaoUi } from './sao-ui.js';
+import { createZoneBanner } from './floor005-zone-banner.js?v=1';
 import { createFloor005Sfx } from './floor005-sfx.js';
 import {
   startOutgoingTeleport,
@@ -62,7 +65,9 @@ import {
   scaleBoxUVsToMeters,
   myceliumPatchAlphaTexture,
   createPbrTextureBank,
-} from './floor005-common.js?v=2';
+  createPointerLook,
+  createJump,
+} from './floor005-common.js?v=3';
 
 const SPEC = {
   eyeHeight: 1.62,
@@ -829,6 +834,61 @@ export async function startWorld() {
   const $ = (id) => document.getElementById(id);
   const canvas = $('world');
 
+  // ─── Staged Loading Gate & Cross-Page Arrival Flag ────────────────────────
+  const LINK_START_DONE_KEY = 'sao_f005_linkstart_done';
+  const arrivalFlag = consumeSpawnFlag();
+  const returningViaTeleport = Boolean(
+    arrivalFlag && (arrivalFlag.transition || arrivalFlag.from === 'labyrinth')
+  );
+  const loadingEl = $('f005-loading');
+  const loadingFillEl = $('f005-loading-fill');
+  const loadingStageEl = $('f005-loading-stage');
+  const loadingPctEl = $('f005-loading-pct');
+  let loadingActive = !returningViaTeleport;
+  let loginActive = false;
+  let loginDone = false;
+  let loginSkipped = false;
+  let loginAutoSkipped = false;
+  let loginSkipReason = null;
+  let loginSubmitGesture = false;
+  let activePlayerId = '';
+  let currentLoadStage = '鋪設菌毯';
+  let currentLoadPct = 12;
+  const loadStageHistory = [];
+
+  const yieldToPaint = () => new Promise((resolve) => requestAnimationFrame(() => resolve()));
+
+  function setLoadStage(pct, stageLabel) {
+    currentLoadPct = pct;
+    currentLoadStage = stageLabel;
+    const prev = loadStageHistory[loadStageHistory.length - 1];
+    if (!prev || prev.label !== stageLabel) {
+      loadStageHistory.push({ pct, label: stageLabel, t: Math.round(performance.now()) });
+    } else {
+      prev.pct = pct;
+    }
+    if (loadingFillEl) loadingFillEl.style.width = `${pct}%`;
+    if (loadingStageEl) loadingStageEl.textContent = stageLabel;
+    if (loadingPctEl) loadingPctEl.textContent = `${pct}%`;
+  }
+
+  function dismissLoadingOverlay(immediate = false) {
+    loadingActive = false;
+    document.body.classList.remove('f005-loading');
+    if (!loadingEl) return;
+    if (immediate) {
+      loadingEl.remove();
+      return;
+    }
+    loadingEl.classList.add('fading');
+    setTimeout(() => {
+      if (loadingEl.parentNode) loadingEl.remove();
+    }, 380);
+  }
+
+  setLoadStage(18, '鋪設菌毯');
+  if (!returningViaTeleport) await yieldToPaint();
+
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.28;
@@ -996,7 +1056,7 @@ export async function startWorld() {
       console.warn('[floor-005] Shared sky fallback:', err);
     }
   }
-  initSharedSky();
+  const sharedSkyPromise = initSharedSky();
 
   // ─── Colliders Registry ───────────────────────────────────────────────────
   const boxColliders = [];    // { minX, maxX, minZ, maxZ }
@@ -1526,6 +1586,9 @@ export async function startWorld() {
   });
 
   // ─── 1. Sterile Ring Plaza (無菌圈廣場) ──────────────────────────────────
+  setLoadStage(40, '架設培養槽');
+  if (!returningViaTeleport) await yieldToPaint();
+
   // Solid raised limestone plinth (top y = 0.08, 8 cm above outerGround y = 0) prevents mobile Z-fighting.
   const plazaDisc = new THREE.Mesh(
     new THREE.CylinderGeometry(SPEC.plazaRadius + 0.8, SPEC.plazaRadius + 1.0, 0.16, 64),
@@ -1795,12 +1858,15 @@ export async function startWorld() {
   // Interactive Culture Vat (可互動培養槽) in front of Culture Hall
   const CULTURE_VAT_POS = { x: 13.4, z: -10.5 };
   const CULTURE_INTERACT_RADIUS = 2.5;
-  const CULTURE_DURATION_SEC = 20;
+  const CULTURE_DURATION_SEC = 12;
+  // Culture feedstock: every batch consumes wild strains as substrate and
+  // yields exactly x1 product. Inhibitor (stillmoss) costs x2 per bottle.
   const CULTURE_STRAINS = [
     {
       id: 'stillmoss',
       name: '靜苔',
       product: '培養抑制劑',
+      cost: 2,
       desc: '外環北隘口岩縫採集・清除堵塞通道菌毯（原設 12 小時）',
       hex: '#38d49c',
       liquidColor: 0x38d49c,
@@ -1810,6 +1876,7 @@ export async function startWorld() {
       id: 'glowcup',
       name: '螢盞菌',
       product: '菌燈油',
+      cost: 1,
       desc: '螢光菌毯外環採集・穩定冷光照明燃料（原設 4 小時）',
       hex: '#4ef0e0',
       liquidColor: 0x4ef0e0,
@@ -1819,6 +1886,7 @@ export async function startWorld() {
       id: 'rustthread',
       name: '鐵鏽絲',
       product: '礦脈探測液',
+      cost: 1,
       desc: '遺物挖掘場 D1–D2 採集・顯示 20 m 內金屬礦點（原設 8 小時）',
       hex: '#e89b48',
       liquidColor: 0xe89b48,
@@ -2103,12 +2171,21 @@ export async function startWorld() {
 
   // ─── Overworld NPCs (主世界四名駐場 NPC) ──────────────────────────────────
   const NPC_INTERACT_RADIUS = 2.2;
+  const NPC_GLB_TIMEOUT_MS = 15000;
+  const NPC_NAMEPLATE_GAP_M = 0.34;
+  // Nameplates fade out between these distances and hide beyond the far one,
+  // so distant plates never float over fog/walls (2026-12-25 playtest fix).
+  const NPC_NAMEPLATE_FADE_START_M = 24;
+  const NPC_NAMEPLATE_HIDE_M = 28;
   const NPC_SPECS = [
     {
       id: 'nell',
       name: '涅爾・培特',
       shortName: '涅爾',
       role: '培養槽大廳管理員',
+      modelUrl: '../../shared/models/npcs/npc_female_blacksmith_lisbeth.glb',
+      modelRole: 'npc_female',
+      targetHeight: 1.62,
       x: 11.2,
       z: -7.6,
       scale: 0.92,
@@ -2127,8 +2204,17 @@ export async function startWorld() {
       name: '維奧拉・菲爾',
       shortName: '維奧拉',
       role: '藥劑師公會會長／滴定廳主持',
-      x: 13.6,
-      z: 10.6,
+      // Reselected 2026-12-25: potion_crystal_merchant's face is male — wrong
+      // for Viola. classic is the most natural mature female face in the
+      // shared set; apron + satchel bottles read as apothecary guild master.
+      modelUrl: '../../shared/models/npcs/npc_female_blacksmith_classic.glb',
+      modelRole: 'npc_female',
+      targetHeight: 1.68,
+      // Stood 0.6 m off the Titration Hall collider edge — body/nameplate
+      // visually clipped into the wall/window frame. Pulled ~1.5 m SW into
+      // open plaza ground (playtest fix, v0.10).
+      x: 12.3,
+      z: 9.8,
       scale: 1.0,
       phase: 1.55,
       skinColor: 0xe4c2a8,
@@ -2145,6 +2231,13 @@ export async function startWorld() {
       name: '哈根・石鎬',
       shortName: '哈根',
       role: '挖掘者公會工頭',
+      // Reselected 2026-12-25: assault_light_knight reads ~25 with half-lidded
+      // eyes. kob_shield_guard's white hair + stern, well-defined face is the
+      // closest age read to a 52-year-old foreman (armor is KoB-styled — a
+      // face-first tradeoff, see npc-model-catalog).
+      modelUrl: '../../shared/models/npcs/npc_kob_shield_guard.glb',
+      modelRole: 'npc_blacksmith',
+      targetHeight: 1.78,
       x: 5.5,
       z: 17.5,
       scale: 1.04,
@@ -2163,6 +2256,13 @@ export async function startWorld() {
       name: '歐拉夫',
       shortName: '歐拉夫',
       role: '碑守／茶攤',
+      // Reselected 2026-12-25: intel_ranger is a female model — wrong for
+      // Olaf. town_gate_guard has the most natural friendly male face in the
+      // shared set; its satchel reads as the ledger bag. (No elderly/bearded
+      // male model exists in the shared set — age read ~30 is an asset cap.)
+      modelUrl: '../../shared/models/npcs/npc_town_gate_guard.glb',
+      modelRole: 'npc_male',
+      targetHeight: 1.70,
       x: -19.0,
       z: -2.6,
       scale: 0.98,
@@ -2183,10 +2283,14 @@ export async function startWorld() {
     rootGroup.position.set(cfg.x, 0.08, cfg.z);
 
     const bodyGroup = new THREE.Group();
-    bodyGroup.scale.setScalar(cfg.scale || 1.0);
     const baseYaw = Math.atan2(-cfg.x, -cfg.z);
     bodyGroup.rotation.y = baseYaw;
     rootGroup.add(bodyGroup);
+
+    // Geometric procedural body kept as immediate placeholder & offline/404 fallback
+    const fallbackGroup = new THREE.Group();
+    fallbackGroup.scale.setScalar(cfg.scale || 1.0);
+    bodyGroup.add(fallbackGroup);
 
     const skinMat = new THREE.MeshStandardMaterial({ color: cfg.skinColor, roughness: 0.78, metalness: 0.02 });
     const hairMat = new THREE.MeshStandardMaterial({ color: cfg.hairColor, roughness: 0.85, metalness: 0.04 });
@@ -2208,14 +2312,14 @@ export async function startWorld() {
       robeSkirt.position.y = 0.46;
       robeSkirt.castShadow = true;
       robeSkirt.receiveShadow = true;
-      bodyGroup.add(robeSkirt);
+      fallbackGroup.add(robeSkirt);
       const robeHem = new THREE.Mesh(new THREE.CylinderGeometry(0.335, 0.35, 0.06, 14), accentMat);
       robeHem.position.y = 0.07;
-      bodyGroup.add(robeHem);
+      fallbackGroup.add(robeHem);
       for (const sx of [-0.09, 0.09]) {
         const boot = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.08, 0.16), bootMat);
         boot.position.set(sx, 0.04, 0.04);
-        bodyGroup.add(boot);
+        fallbackGroup.add(boot);
       }
     } else {
       for (const sx of [-0.11 * Math.min(tw, 1.12), 0.11 * Math.min(tw, 1.12)]) {
@@ -2223,11 +2327,11 @@ export async function startWorld() {
         leg.position.set(sx, 0.43, 0);
         leg.castShadow = true;
         leg.receiveShadow = true;
-        bodyGroup.add(leg);
+        fallbackGroup.add(leg);
         const boot = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.21), bootMat);
         boot.position.set(sx, 0.06, 0.03);
         boot.castShadow = true;
-        bodyGroup.add(boot);
+        fallbackGroup.add(boot);
       }
     }
 
@@ -2235,7 +2339,7 @@ export async function startWorld() {
     const torsoGroup = new THREE.Group();
     torsoGroup.position.set(0, 0.82, 0);
     torsoGroup.rotation.x = cfg.torsoTiltX || 0;
-    bodyGroup.add(torsoGroup);
+    fallbackGroup.add(torsoGroup);
 
     const torsoW = 0.40 * tw;
     const torsoH = 0.56;
@@ -2537,10 +2641,18 @@ export async function startWorld() {
     }
 
     // Overhead nameplate Sprite (Canvas texture, Traditional Chinese, y ≈ 2.3)
+    // depthTest ON (2026-12-25 correction): the earlier depthTest:false +
+    // renderOrder 999 fix made plates visible through buildings from outside
+    // the sterile ring — X-ray nameplates. Plates are now occluded normally;
+    // the original "Viola's plate clipped by the window frame" issue is
+    // solved by her stand position (moved to (12.3, 9.8) in c5eaaf4f) plus
+    // the measured-bbox plate height with NPC_NAMEPLATE_GAP_M clearance.
+    // Distance fade/hide lives in updateNpcs (NPC_NAMEPLATE_* below).
     const nameMat = new THREE.SpriteMaterial({
       map: npcNameplateTexture(cfg.name),
       transparent: true,
       depthWrite: false,
+      depthTest: true,
     });
     const nameSprite = new THREE.Sprite(nameMat);
     nameSprite.position.set(0, 2.30, 0);
@@ -2554,15 +2666,281 @@ export async function startWorld() {
       ...cfg,
       rootGroup,
       bodyGroup,
+      fallbackGroup,
       torsoGroup,
       headGroup,
       nameSprite,
       baseYaw,
       currentYaw: baseYaw,
+      glbGroup: null,
+      glbActive: false,
+      glbUpdatePose: null,
+      glbMixer: null,
+      glbHeadBone: null,
+      modelStatus: 'loading',
+      measuredHeight: null,
+      propsAttached: cfg.id === 'olaf' ? ['tea_stool_short_pick'] : [],
     };
   }
 
   const npcs = NPC_SPECS.map((cfg) => buildNpcFigure(cfg));
+
+  // Tight posed vertex bounds measurement (bypasses rig-loader's padded 1.25*H frustum culling Box3)
+  function measureTightModelBox(rootObj) {
+    rootObj.updateMatrixWorld(true);
+    const invRoot = new THREE.Matrix4().copy(rootObj.matrixWorld).invert();
+    const toLocal = new THREE.Matrix4();
+    const box = new THREE.Box3();
+    const v = new THREE.Vector3();
+    rootObj.traverse((node) => {
+      if (!node.isMesh || !node.geometry) return;
+      const pos = node.geometry.attributes?.position;
+      if (!pos || pos.count === 0) return;
+      toLocal.multiplyMatrices(invRoot, node.matrixWorld);
+      const step = pos.count > 12000 ? Math.ceil(pos.count / 12000) : 1;
+      const useSkinned = Boolean(node.isSkinnedMesh && typeof node.getVertexPosition === 'function');
+      for (let i = 0; i < pos.count; i += step) {
+        if (useSkinned) {
+          node.getVertexPosition(i, v);
+        } else {
+          v.fromBufferAttribute(pos, i);
+        }
+        v.applyMatrix4(toLocal);
+        box.expandByPoint(v);
+      }
+    });
+    return box;
+  }
+
+  const npcPropMats = {
+    wood: new THREE.MeshStandardMaterial({ color: 0x7c5838, roughness: 0.86 }),
+    darkIron: new THREE.MeshStandardMaterial({ color: 0x4b5358, roughness: 0.45, metalness: 0.65 }),
+    steel: new THREE.MeshStandardMaterial({ color: 0xbec9cc, roughness: 0.34, metalness: 0.72 }),
+    goggleFrame: new THREE.MeshStandardMaterial({ color: 0xc29e5c, roughness: 0.35, metalness: 0.72 }),
+    goggleLens: new THREE.MeshStandardMaterial({
+      color: 0x62ecd8,
+      emissive: 0x2ca898,
+      emissiveIntensity: 0.55,
+      roughness: 0.18,
+      metalness: 0.25,
+    }),
+    cover: new THREE.MeshStandardMaterial({ color: 0x3b2618, roughness: 0.85 }),
+    pages: new THREE.MeshStandardMaterial({ color: 0xe8dfc8, roughness: 0.9 }),
+    ribbon: new THREE.MeshStandardMaterial({ color: 0xb84638, roughness: 0.7 }),
+  };
+
+  function attachNpcSignatureProps(npc, res, measuredHeight) {
+    const H = measuredHeight || npc.targetHeight || 1.68;
+    const attached = npc.id === 'olaf' ? ['tea_stool_short_pick'] : [];
+    const rightHand = res.rightHandBone || null;
+    const leftHand = res.leftHandBone || null;
+    const headBone = res.bones?.head || null;
+
+    if (npc.id === 'nell') {
+      // Long-handled culture vat spatula (長柄刮匙) held in right hand
+      const spatula = new THREE.Group();
+      spatula.name = 'prop_nell_spatula';
+      const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.78, 8), npcPropMats.wood);
+      handle.position.y = 0.22;
+      handle.castShadow = true;
+      spatula.add(handle);
+      const bladeNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.13, 8), npcPropMats.steel);
+      bladeNeck.position.y = 0.65;
+      spatula.add(bladeNeck);
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.105, 0.16, 0.015), npcPropMats.steel);
+      blade.position.y = 0.78;
+      blade.castShadow = true;
+      spatula.add(blade);
+      if (rightHand) {
+        spatula.position.set(-0.04, -0.02, 0.05);
+        spatula.rotation.set(0.28, 0.12, -0.26);
+        rightHand.add(spatula);
+      } else {
+        spatula.position.set(-0.34, H * 0.44, 0.10);
+        spatula.rotation.set(0.22, 0, -0.10);
+        res.group.add(spatula);
+      }
+      attached.push('spatula');
+    } else if (npc.id === 'viola') {
+      // Forehead apothecary goggles (額頭護目鏡) perched above the brow line
+      const goggles = new THREE.Group();
+      goggles.name = 'prop_viola_goggles';
+      for (const gx of [-0.046, 0.046]) {
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.036, 0.009, 8, 16), npcPropMats.goggleFrame);
+        ring.position.set(gx, 0, 0);
+        goggles.add(ring);
+        const lens = new THREE.Mesh(new THREE.CircleGeometry(0.030, 14), npcPropMats.goggleLens);
+        lens.position.set(gx, 0, 0.004);
+        goggles.add(lens);
+      }
+      const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.012, 0.012), npcPropMats.goggleFrame);
+      goggles.add(bridge);
+      if (headBone) {
+        goggles.position.set(0, 0.14 * H, 0.088 * H);
+        goggles.rotation.x = -0.28;
+        headBone.add(goggles);
+      } else {
+        goggles.position.set(0, H * 0.94, 0.14);
+        goggles.rotation.x = -0.28;
+        res.group.add(goggles);
+      }
+      attached.push('goggles');
+    } else if (npc.id === 'hagen') {
+      // Two-handed excavator pickaxe (雙手鶴嘴鎬) carried upright at right side
+      const pickaxe = new THREE.Group();
+      pickaxe.name = 'prop_hagen_pickaxe';
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.024, 1.38, 8), npcPropMats.wood);
+      shaft.position.y = 0.24;
+      shaft.castShadow = true;
+      pickaxe.add(shaft);
+      const collar = new THREE.Mesh(new THREE.BoxGeometry(0.088, 0.092, 0.088), npcPropMats.darkIron);
+      collar.position.y = 0.88;
+      pickaxe.add(collar);
+      const pickArc = new THREE.Mesh(new THREE.TorusGeometry(0.31, 0.026, 8, 18, Math.PI * 0.56), npcPropMats.darkIron);
+      pickArc.position.set(0, 0.60, 0);
+      pickArc.rotation.z = Math.PI * 0.22;
+      pickArc.castShadow = true;
+      pickaxe.add(pickArc);
+      for (const side of [-1, 1]) {
+        const tip = new THREE.Mesh(new THREE.ConeGeometry(0.026, 0.135, 6), npcPropMats.darkIron);
+        tip.position.set(side * 0.28, 0.78, 0);
+        tip.rotation.z = side * -1.12;
+        pickaxe.add(tip);
+      }
+      if (rightHand) {
+        pickaxe.position.set(-0.11, -0.06, 0.07);
+        pickaxe.rotation.set(0.12, 0.56, -0.36);
+        rightHand.add(pickaxe);
+      } else {
+        pickaxe.position.set(-0.46, H * 0.44, 0.08);
+        pickaxe.rotation.set(0.12, 0.45, -0.12);
+        res.group.add(pickaxe);
+      }
+      attached.push('pickaxe');
+    } else if (npc.id === 'olaf') {
+      // Thick monolith application ledger (厚申請簿) carried in left hand
+      const ledger = new THREE.Group();
+      ledger.name = 'prop_olaf_ledger';
+      const cover = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.30, 0.068), npcPropMats.cover);
+      cover.castShadow = true;
+      ledger.add(cover);
+      const pages = new THREE.Mesh(new THREE.BoxGeometry(0.218, 0.278, 0.056), npcPropMats.pages);
+      pages.position.set(0.012, 0, 0);
+      ledger.add(pages);
+      const ribbon = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.10, 0.012), npcPropMats.ribbon);
+      ribbon.position.set(0.035, -0.18, 0.018);
+      ledger.add(ribbon);
+      if (leftHand) {
+        ledger.position.set(0.05, -0.11, 0.09);
+        ledger.rotation.set(-0.20, -0.58, 0.20);
+        leftHand.add(ledger);
+      } else {
+        ledger.position.set(0.32, H * 0.44, 0.10);
+        ledger.rotation.set(-0.15, -0.5, 0.08);
+        res.group.add(ledger);
+      }
+      attached.push('ledger');
+    }
+    return attached;
+  }
+
+  function loadWithTimeout(promise, timeoutMs) {
+    let timer = null;
+    const timeoutPromise = new Promise((resolve) => {
+      timer = setTimeout(() => resolve(null), timeoutMs);
+    });
+    return Promise.race([
+      promise.then(
+        (val) => { if (timer) clearTimeout(timer); return val; },
+        () => { if (timer) clearTimeout(timer); return null; }
+      ),
+      timeoutPromise,
+    ]);
+  }
+
+  async function hydrateNpcGlbs() {
+    let loadModelFromUrl = null;
+    try {
+      const mod = await import('../../shared/models/rig-loader.js');
+      loadModelFromUrl = mod && typeof mod.loadModelFromUrl === 'function' ? mod.loadModelFromUrl : null;
+    } catch {
+      loadModelFromUrl = null;
+    }
+    if (!loadModelFromUrl) {
+      for (const npc of npcs) npc.modelStatus = 'fallback';
+      return;
+    }
+
+    await Promise.allSettled(npcs.map(async (npc) => {
+      if (!npc.modelUrl) {
+        npc.modelStatus = 'fallback';
+        return;
+      }
+      try {
+        const res = await loadWithTimeout(
+          loadModelFromUrl(npc.modelUrl, {
+            targetHeight: npc.targetHeight,
+            role: npc.modelRole,
+          }),
+          NPC_GLB_TIMEOUT_MS
+        );
+        if (!res || !res.group) {
+          npc.modelStatus = 'fallback';
+          return;
+        }
+
+        // Apply initial idle pose before measuring tight bounds
+        if (typeof res.updatePose === 'function') {
+          res.updatePose({ speed: 0, walkPhase: 0, time: npc.phase, combatReady: false });
+        }
+
+        const box = measureTightModelBox(res.group);
+        let topY = npc.targetHeight || 1.68;
+        let measuredH = topY;
+        if (!box.isEmpty() && Number.isFinite(box.min.y) && Number.isFinite(box.max.y)) {
+          if (Math.abs(box.min.y) < 0.5) {
+            res.group.position.y = -box.min.y;
+          }
+          measuredH = Number((box.max.y - box.min.y).toFixed(3));
+          topY = box.max.y + res.group.position.y;
+        }
+
+        // Optional native Idle AnimationMixer if a natively-rigged GLB has animations
+        let mixer = null;
+        if (!res.updatePose && Array.isArray(res.animations) && res.animations.length > 0) {
+          const idleClip = res.animations.find((a) => /idle/i.test(a.name)) || res.animations[0];
+          if (idleClip) {
+            mixer = new THREE.AnimationMixer(res.model || res.group);
+            mixer.clipAction(idleClip).play();
+            mixer.update(0);
+          }
+        }
+
+        npc.propsAttached = attachNpcSignatureProps(npc, res, measuredH);
+
+        // Swap fallback procedural figure out for GLB model
+        npc.fallbackGroup.visible = false;
+        npc.bodyGroup.remove(npc.fallbackGroup);
+        npc.bodyGroup.position.y = 0;
+        npc.bodyGroup.add(res.group);
+
+        // Recalibrate overhead nameplate height from measured GLB top (depthTest stays ON — plates occlude normally)
+        npc.nameSprite.position.y = Number((topY + NPC_NAMEPLATE_GAP_M).toFixed(3));
+
+        npc.glbGroup = res.group;
+        npc.glbActive = true;
+        npc.glbUpdatePose = typeof res.updatePose === 'function' ? res.updatePose : null;
+        npc.glbMixer = mixer;
+        npc.glbHeadBone = res.bones?.head || null;
+        npc.measuredHeight = measuredH;
+        npc.modelStatus = 'glb';
+      } catch {
+        npc.modelStatus = 'fallback';
+      }
+    }));
+  }
+
+  const npcGlbsSettledPromise = hydrateNpcGlbs();
 
   // ─── 2. North Fumigation Gate (北熏蒸門) ─────────────────────────────────
   const fGate = new THREE.Group();
@@ -2828,6 +3206,9 @@ export async function startWorld() {
   });
 
   // ─── 3. Glow Mat Belt Outer Ring Segment (螢光菌毯外環・大尺度三帶遺跡區) ──
+  setLoadStage(66, '點亮菌燈');
+  if (!returningViaTeleport) await yieldToPaint();
+
   // Continuous subdivided base ground covering extended outer belt (x ±58, z -435) and plaza exterior (zero void gaps)
   const outerGround = new THREE.Mesh(new THREE.PlaneGeometry(240, 520, 32, 64), ruinGroundMat);
   outerGround.rotation.x = -Math.PI / 2;
@@ -4247,6 +4628,9 @@ export async function startWorld() {
   scene.add(spores);
 
   // ─── 3b. Far-North Main Excavation Site (x +29..+57, z -424..-381) & West Second Excavation Site ──
+  setLoadStage(86, '開啟迷宮門');
+  if (!returningViaTeleport) await yieldToPaint();
+
   const EXCAV_DZ = -262.0; // Relocates main excavation & hidden teleport circle from z -162..-119 to z -424..-381
   const gravelTex = gravelGroundTexture([6, 9]);
   const gravelMat = new THREE.MeshStandardMaterial({
@@ -4752,7 +5136,10 @@ export async function startWorld() {
   }
   scene.add(cornerFrameGroup);
 
-  // ─── 3d. Overworld Wild Strain Gathering Points (3 spots across 3 bands) ──
+  // ─── 3d. Overworld Wild Strain Gathering Points (7 spots: 5 belt + 2 excavation) ──
+  // Spots are a renewable feedstock source: each yields x2 wild strains and
+  // regrows STRAIN_RESPAWN_SEC after gathering. collectedStrains is kept as a
+  // first-discovery survey record only; it no longer blocks re-gathering.
   const collectedStrains = loadCollectedStrains();
   const wildStrainRockGeo = new THREE.DodecahedronGeometry(0.46, 0);
   const wildStrainRockMat = new THREE.MeshStandardMaterial({
@@ -4773,6 +5160,10 @@ export async function startWorld() {
     ['overworld_strain_1', -24.5, -182.0, '外環濕原野生菌株'],
     ['overworld_strain_2', 31.0, -274.5, '古跡裂隙野生菌株'],
     ['overworld_strain_3', -20.0, -368.0, '深帶幽光野生菌株'],
+    ['overworld_strain_4', 14.0, -228.0, '中帶岩縫野生菌株'],
+    ['overworld_strain_5', -16.0, -330.0, '深帶岩縫野生菌株'],
+    ['excavation_strain_1', 34.0, -388.0, '挖掘場野生菌株'],
+    ['excavation_strain_2', -33.5, -238.0, '西側挖掘區野生菌株'],
   ].map(([id, x, z, subtitle]) => createWildStrainSpot({
     id,
     x,
@@ -4788,7 +5179,7 @@ export async function startWorld() {
     rockMat: wildStrainRockMat,
     haloTex: strainHaloTex,
     addCircleCollider,
-    collected: collectedStrains.has(id),
+    collected: false,
   }));
 
   // ─── Spatial Ray-Integrated Fog (視線介質空間化霧) ────────────────────────
@@ -4924,7 +5315,6 @@ export async function startWorld() {
 
   // ─── Cross-Page Landing Flag & Initial Spawn Resolution ──────────────────
   const SPAWN = { x: 0, z: 12.5, yaw: 0, pitch: 0.04 };
-  const arrivalFlag = consumeSpawnFlag();
   const landedAtExcavation = arrivalFlag && arrivalFlag.dest === 'overworld_excavation';
   const landedFromObelisk = arrivalFlag && arrivalFlag.dest === 'overworld_plaza';
   const player = landedAtExcavation
@@ -5276,6 +5666,10 @@ export async function startWorld() {
     return best;
   }
 
+  function isGateBlocked() {
+    return loadingActive || loginActive || isTeleportTransitionActive();
+  }
+
   window.addEventListener('keydown', (e) => {
     const tag = e.target && e.target.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
@@ -5295,9 +5689,18 @@ export async function startWorld() {
       return;
     }
     if (e.code === 'KeyM' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
-      if (!isTeleportTransitionActive() && !culture.panelOpen && !dialogueOpen && saoUi) {
+      if (!isGateBlocked() && !culture.panelOpen && !dialogueOpen && saoUi) {
         e.preventDefault();
+        // Opening the menu needs a free cursor: leave pointer lock first.
+        if (!saoUi.isMenuOpen()) pointerLook.release();
         saoUi.toggleMenu();
+        return;
+      }
+    }
+    if (e.code === 'Space' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
+      if (!isCameraControlBlocked()) {
+        e.preventDefault();
+        jump.tryJump();
         return;
       }
     }
@@ -5317,7 +5720,7 @@ export async function startWorld() {
       }
     }
     if (e.code === 'KeyE' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
-      if (isTeleportTransitionActive() || (saoUi && (saoUi.isMenuOpen() || saoUi.isIntroActive()))) return;
+      if (isGateBlocked() || (saoUi && saoUi.isMenuOpen())) return;
       if (dialogueOpen) {
         e.preventDefault();
         advanceDialogue();
@@ -5346,7 +5749,7 @@ export async function startWorld() {
       showNoInteractTargetHint();
       return;
     }
-    if (culture.panelOpen || dialogueOpen || (saoUi && saoUi.isMenuOpen()) || isTeleportTransitionActive()) return;
+    if (culture.panelOpen || dialogueOpen || (saoUi && saoUi.isMenuOpen()) || isGateBlocked()) return;
     keys.add(e.code);
   });
   window.addEventListener('keyup', (e) => {
@@ -5375,8 +5778,8 @@ export async function startWorld() {
     return (
       culture.panelOpen ||
       dialogueOpen ||
-      (saoUi && (saoUi.isMenuOpen() || saoUi.isIntroActive())) ||
-      isTeleportTransitionActive()
+      (saoUi && saoUi.isMenuOpen()) ||
+      isGateBlocked()
     );
   }
 
@@ -5384,6 +5787,30 @@ export async function startWorld() {
     if (isCameraControlBlocked()) return false;
     cameraRecenterActive = true;
     return true;
+  }
+
+  // Pointer Lock mouse look (desktop): tap the scene to lock, ESC releases.
+  // Drag-look below stays as the pre-lock / unsupported fallback; while
+  // locked the pointerdown drag path is bypassed.
+  const pointerLook = createPointerLook(canvas, {
+    isActive: () => !isCameraControlBlocked(),
+    hintEl: document.getElementById('plock-hint'),
+    onLook: (dx, dy) => {
+      if (dx !== 0 || dy !== 0) cameraRecenterActive = false;
+      player.yaw -= dx * 0.0042;
+      player.pitch = clamp(player.pitch - dy * 0.0032, -1.05, 1.15);
+    },
+  });
+
+  // Jump: vertical offset only; horizontal collision is unchanged, so a
+  // jump can never cross a wall or enter a building collider.
+  const jump = createJump();
+  const jumpBtnEl = document.getElementById('btn-jump');
+  if (jumpBtnEl) {
+    jumpBtnEl.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      if (!isCameraControlBlocked()) jump.tryJump();
+    });
   }
 
   function resetTouchControls() {
@@ -5399,7 +5826,9 @@ export async function startWorld() {
   }
 
   canvas.addEventListener('pointerdown', (e) => {
-    if (culture.panelOpen || dialogueOpen || (saoUi && saoUi.isMenuOpen()) || isTeleportTransitionActive()) return;
+    if (culture.panelOpen || dialogueOpen || (saoUi && saoUi.isMenuOpen()) || isGateBlocked()) return;
+    // While pointer-locked, mouse look is driven by movementX/Y instead.
+    if (e.pointerType === 'mouse' && document.pointerLockElement === canvas) return;
     const isTouch = e.pointerType === 'touch';
     if (isTouch && e.clientX < (canvas.clientWidth || window.innerWidth) * 0.5 && movePointer === null) {
       movePointer = e.pointerId;
@@ -5681,7 +6110,7 @@ export async function startWorld() {
   }
 
   $('btn-reset').addEventListener('click', () => {
-    if (isTeleportTransitionActive()) return;
+    if (isGateBlocked()) return;
     if (saoUi && saoUi.isMenuOpen()) saoUi.closeMenu(true);
     if (dialogueOpen) closeDialogue();
     if (culture.panelOpen) closeCulturePanel();
@@ -5813,30 +6242,46 @@ export async function startWorld() {
     const near = getNearGatherable();
     if (!near || near.collected) return false;
     near.collected = true;
+    near.regrowAt = elapsed + STRAIN_RESPAWN_SEC;
+    const firstDiscovery = !collectedStrains.has(near.id);
     collectedStrains.add(near.id);
     saveCollectedStrains(collectedStrains);
     near.specimenGroup.scale.set(0.45, 0.28, 0.45);
     near.specMat.emissiveIntensity = 0.14;
     near.specMat.color.setHex(0x465a54);
     near.halo.visible = false;
-    const nextCount = (inventory.get(WILD_STRAIN_ITEM_NAME) || 0) + 1;
+    const nextCount = (inventory.get(WILD_STRAIN_ITEM_NAME) || 0) + STRAIN_GATHER_YIELD;
     inventory.set(WILD_STRAIN_ITEM_NAME, nextCount);
     saveInventory(inventory);
     renderInventoryHud();
     playGatherChime();
     sfx.play('gather');
-    showHint(`採集到「${WILD_STRAIN_ITEM_NAME} ×1」（${near.subtitle}，已收進背包，累計 ${nextCount}/${TOTAL_WILD_STRAINS}）。`, 4600);
+    showHint(
+      firstDiscovery
+        ? `採集到「${WILD_STRAIN_ITEM_NAME} ×${STRAIN_GATHER_YIELD}」（${near.subtitle}，背包持有 ${nextCount}；採集調查 ${collectedStrains.size}/${TOTAL_WILD_STRAINS}，菌叢約 ${STRAIN_RESPAWN_SEC} 秒後重生）。`
+        : `採集到「${WILD_STRAIN_ITEM_NAME} ×${STRAIN_GATHER_YIELD}」（${near.subtitle}，背包持有 ${nextCount}，菌叢約 ${STRAIN_RESPAWN_SEC} 秒後重生）。`,
+      4600
+    );
     syncGatherUi(true);
     return true;
   }
 
   function updateGatherables() {
     for (const item of fieldInteractables) {
-      if (!item.collected) {
-        const pulse = 0.88 + 0.16 * Math.sin(elapsed * 2.4 + item.x);
-        item.halo.scale.setScalar(1.85 * pulse);
-        item.haloMat.opacity = 0.42 + 0.16 * Math.sin(elapsed * 2.4 + item.x);
+      if (item.collected) {
+        if (typeof item.regrowAt === 'number' && elapsed >= item.regrowAt) {
+          item.collected = false;
+          item.regrowAt = null;
+          item.specimenGroup.scale.set(1, 1, 1);
+          item.specMat.emissiveIntensity = 1.8;
+          item.specMat.color.setHex(0x7effc8);
+          item.halo.visible = true;
+        }
+        continue;
       }
+      const pulse = 0.88 + 0.16 * Math.sin(elapsed * 2.4 + item.x);
+      item.halo.scale.setScalar(1.85 * pulse);
+      item.haloMat.opacity = 0.42 + 0.16 * Math.sin(elapsed * 2.4 + item.x);
     }
     syncGatherUi(false);
   }
@@ -5911,14 +6356,23 @@ export async function startWorld() {
     cultureBodyEl.replaceChildren();
 
     if (culture.state === 'idle') {
-      cultureDescEl.textContent = `選擇菌株開始培養（演示加速：全程約 ${CULTURE_DURATION_SEC} 秒）。`;
+      cultureDescEl.textContent = `選擇菌株開始培養（演示加速：全程約 ${CULTURE_DURATION_SEC} 秒）。每批耗野生菌株作基質、產出成品 ×1；基質可於外環、挖掘場與迷宮採集，採過的菌叢會重生。`;
       const list = document.createElement('div');
       list.className = 'strain-list';
       for (const s of CULTURE_STRAINS) {
+        const cost = s.cost || 0;
+        const owned = inventory.get(WILD_STRAIN_ITEM_NAME) || 0;
+        const lacking = Math.max(0, cost - owned);
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'strain-btn';
-        btn.setAttribute('aria-label', `培養 ${s.name}，產出 ${s.product}`);
+        btn.disabled = lacking > 0;
+        btn.setAttribute(
+          'aria-label',
+          lacking > 0
+            ? `培養 ${s.name}，產出 ${s.product}，基質不足，還缺${WILD_STRAIN_ITEM_NAME} ${lacking} 個`
+            : `培養 ${s.name}，消耗${WILD_STRAIN_ITEM_NAME} ${cost} 個，產出 ${s.product}`
+        );
 
         const dot = document.createElement('span');
         dot.className = 'strain-dot';
@@ -5930,12 +6384,17 @@ export async function startWorld() {
         copy.className = 'strain-copy';
         const main = document.createElement('span');
         main.className = 'strain-main';
-        main.textContent = `${s.name} → ${s.product}`;
+        main.textContent = `${s.name} → ${s.product} ×1`;
         const sub = document.createElement('span');
         sub.className = 'strain-sub';
         sub.textContent = s.desc;
+        const costLine = document.createElement('span');
+        costLine.className = lacking > 0 ? 'strain-sub strain-cost lacking' : 'strain-sub strain-cost';
+        costLine.textContent = lacking > 0
+          ? `基質：${WILD_STRAIN_ITEM_NAME} ×${cost}（持有 ${owned}，還缺 ${lacking}）`
+          : `基質：${WILD_STRAIN_ITEM_NAME} ×${cost}（持有 ${owned}）`;
 
-        copy.append(main, sub);
+        copy.append(main, sub, costLine);
         btn.append(dot, copy);
         btn.addEventListener('click', () => startCulture(s.id));
         list.appendChild(btn);
@@ -6024,6 +6483,7 @@ export async function startWorld() {
 
   function openCulturePanel() {
     if (!cultureModalEl || !culturePanelEl) return;
+    pointerLook.release();
     if (saoUi && saoUi.isMenuOpen()) saoUi.closeMenu(true);
     if (dialogueOpen) closeDialogue();
     keys.clear();
@@ -6066,13 +6526,24 @@ export async function startWorld() {
     }
     const strain = CULTURE_STRAINS.find((s) => s.id === strainId);
     if (!strain) return false;
+    const cost = strain.cost || 0;
+    const owned = inventory.get(WILD_STRAIN_ITEM_NAME) || 0;
+    if (cost > owned) {
+      showHint(`基質不足：培養「${strain.name}」需${WILD_STRAIN_ITEM_NAME} ×${cost}，目前持有 ${owned}，還缺 ${cost - owned}。外環、挖掘場與迷宮的菌叢可採集，採過約 ${STRAIN_RESPAWN_SEC} 秒重生。`, 5200);
+      return false;
+    }
     if (!transitionCulture('culturing')) return false;
+    if (cost > 0) {
+      inventory.set(WILD_STRAIN_ITEM_NAME, owned - cost);
+      saveInventory(inventory);
+      renderInventoryHud();
+    }
     sfx.play('uiClick');
     culture.strain = strain;
     culture.elapsed = 0;
     closeCulturePanel();
     syncCultureUi(true);
-    showHint(`開始培養「${strain.name}」→ ${strain.product}（約 ${CULTURE_DURATION_SEC} 秒）。`, 4000);
+    showHint(`開始培養「${strain.name}」→ ${strain.product}（耗${WILD_STRAIN_ITEM_NAME} ×${cost}，約 ${CULTURE_DURATION_SEC} 秒）。`, 4000);
     return true;
   }
 
@@ -6081,7 +6552,8 @@ export async function startWorld() {
     const product = culture.strain.product;
     if (!transitionCulture('claimed')) return false;
     sfx.play('cultureClaim');
-    const nextCount = (inventory.get(product) || 0) + 1;
+    const yieldCount = 1; // every culture batch yields exactly x1 product
+    const nextCount = (inventory.get(product) || 0) + yieldCount;
     inventory.set(product, nextCount);
     saveInventory(inventory);
     setQuestFlag('flag_f005_first_strain_cultured');
@@ -6094,7 +6566,7 @@ export async function startWorld() {
     culture.elapsed = 0;
     transitionCulture('idle');
     syncCultureUi(true);
-    showHint(`已領取「${product} ×1」（背包共 ${nextCount} 個），培養槽已重置可再培養。`, 4400);
+    showHint(`已領取「${product} ×${yieldCount}」（背包共 ${nextCount} 個），培養槽已重置可再培養。`, 4400);
     return true;
   }
 
@@ -6326,7 +6798,7 @@ export async function startWorld() {
       if (!f.flag_f005_first_strain_cultured) {
         return [
           {
-            text: '「蓋子先，人再說話。」——不錯，規矩都記著。你現在可以直接去旁邊的培養槽面板登記槽位，挑一種菌株啟動培養。',
+            text: '「蓋子先，人再說話。」——不錯，規矩都記著。你現在可以直接去旁邊的培養槽面板登記槽位，挑一種菌株啟動培養。記得每批培養都要耗野生菌株作基質：外環、挖掘場和迷宮都採得到，採過的菌叢過一陣子會再長回來，不必省著採。',
           },
           {
             text: '等第一批成品培養完成、領取到手後再來找我聊聊。記得，查看槽內後一定要把蓋子壓好。',
@@ -6363,10 +6835,10 @@ export async function startWorld() {
           text: '至於開路的方法——以「靜苔」在培養槽培育出的培養抑制劑，能有效壓制毒素並把異常菌毯推回一段距離。',
         },
         {
-          text: '往北穿過熏蒸門、一路深入遠北遺跡挖掘場，那裡藏著通往迷宮的傳送陣。出發前請務必備妥足夠的抑制劑。',
+          text: '往北穿過熏蒸門、一路深入遠北遺跡挖掘場，那裡藏著通往迷宮的傳送陣。出發前請務必備妥素材與 15 瓶抑制劑——抑制劑每瓶要耗野生菌株 ×2 作基質，先把素材採夠再回來培養。',
         },
       ];
-      if (ctx.inhibitorCount >= 3 && ctx.labyrinthEntered) {
+      if (ctx.inhibitorCount >= 15 && ctx.labyrinthEntered) {
         if (f.flag_f005_raid_prepared) {
           pages.push({
             text: '你的攻略備料已經在滴定廳登記確認過了。帶著這批培養抑制劑從挖掘場傳送陣深入迷宮吧，務必小心回報。',
@@ -6398,7 +6870,7 @@ export async function startWorld() {
           text: '你也做出培養成品了啊。北坡供水受污染的事兩邊各有立場，一邊要護水源、一邊要保坑道支撐，我不替你選邊，你自己走出去親眼看過再拿主意。',
         });
       }
-      if (ctx.inhibitorCount >= 3 && ctx.labyrinthEntered) {
+      if (ctx.inhibitorCount >= 15 && ctx.labyrinthEntered) {
         if (f.flag_f005_raid_prepared) {
           pages.push({
             text: '攻略備料我這邊已經替你確認記下了。抑制劑跟家當都帶齊的話，隨時回挖掘場傳送陣往深處推進吧。',
@@ -6481,8 +6953,8 @@ export async function startWorld() {
     if (choice.action === 'raid_confirm') {
       setQuestFlag('flag_f005_raid_prepared');
       const replyText = dialogueState.npcId === 'viola'
-        ? '清點完畢——你已備妥三份以上培養抑制劑，也踏查過迷宮入口。滴定廳替你記下攻略備料確認，深入時請多留意霧氣變化。'
-        : '好！手頭備齊三份以上抑制劑，也摸過傳送陣那頭的路了。我這邊替你把攻略備料確認記上——下去之後穩著走，別硬拆撐梁！';
+        ? '清點完畢——你已備妥十五份以上培養抑制劑，也踏查過迷宮入口。滴定廳替你記下攻略備料確認，深入時請多留意霧氣變化。'
+        : '好！手頭備齊十五份以上抑制劑，也摸過傳送陣那頭的路了。我這邊替你把攻略備料確認記上——下去之後穩著走，別硬拆撐梁！';
       dialogueState.pages = [
         ...dialogueState.pages.slice(0, dialogueState.index + 1).map((p) => ({ text: p.text })),
         { text: replyText },
@@ -6495,6 +6967,7 @@ export async function startWorld() {
   }
 
   function openDialogue(npcId) {
+    pointerLook.release();
     const npc = npcs.find((n) => n.id === npcId);
     const builder = DIALOGUES[npcId];
     if (!npc || !builder || !npcDialogEl) return false;
@@ -6600,15 +7073,43 @@ export async function startWorld() {
       npc.currentYaw += diff * yawRate;
       npc.bodyGroup.rotation.y = npc.currentYaw;
 
-      const breath = Math.sin(elapsed * 2.0 + npc.phase);
-      npc.bodyGroup.position.y = breath * 0.016;
-      npc.torsoGroup.scale.set(1 + breath * 0.012, 1 + breath * 0.014, 1 + breath * 0.012);
-
-      if (dist <= 3.2) {
-        npc.headGroup.rotation.y = lerp(npc.headGroup.rotation.y, 0, headReturnRate);
+      // Nameplate distance fade: full opacity up close, fade 24→28 m, hidden beyond.
+      const plate = npc.nameSprite;
+      if (dist > NPC_NAMEPLATE_HIDE_M) {
+        plate.visible = false;
       } else {
-        const gWave = Math.sin(elapsed * 0.55 + npc.phase * 1.7);
-        npc.headGroup.rotation.y = Math.sign(gWave) * Math.pow(Math.abs(gWave), 2.2) * 0.16;
+        plate.visible = true;
+        plate.material.opacity = dist > NPC_NAMEPLATE_FADE_START_M
+          ? 1 - (dist - NPC_NAMEPLATE_FADE_START_M) / (NPC_NAMEPLATE_HIDE_M - NPC_NAMEPLATE_FADE_START_M)
+          : 1;
+      }
+
+      if (npc.glbActive) {
+        npc.bodyGroup.position.y = 0;
+        if (npc.glbMixer) {
+          npc.glbMixer.update(dt);
+        } else if (npc.glbUpdatePose) {
+          npc.glbUpdatePose({
+            speed: 0,
+            walkPhase: 0,
+            time: elapsed + npc.phase,
+            combatReady: false,
+          });
+        }
+        if (npc.glbHeadBone && dist <= 3.2) {
+          npc.glbHeadBone.rotation.y = lerp(npc.glbHeadBone.rotation.y, 0, headReturnRate);
+        }
+      } else {
+        const breath = Math.sin(elapsed * 2.0 + npc.phase);
+        npc.bodyGroup.position.y = breath * 0.016;
+        npc.torsoGroup.scale.set(1 + breath * 0.012, 1 + breath * 0.014, 1 + breath * 0.012);
+
+        if (dist <= 3.2) {
+          npc.headGroup.rotation.y = lerp(npc.headGroup.rotation.y, 0, headReturnRate);
+        } else {
+          const gWave = Math.sin(elapsed * 0.55 + npc.phase * 1.7);
+          npc.headGroup.rotation.y = Math.sign(gWave) * Math.pow(Math.abs(gWave), 2.2) * 0.16;
+        }
       }
     }
   }
@@ -6703,6 +7204,49 @@ export async function startWorld() {
     return 'belt';
   }
 
+  const RUIN_DEPTHS_RADIUS = SPEC.teleportCircle.interactRadius * 2.5;
+  const WORLD_BANNER_ZONES = {
+    plaza: {
+      title: '主城・卡爾路因',
+      subtitle: '無菌圈白石廣場・乾燥清淨的起始據點',
+    },
+    belt: {
+      title: '螢光菌毯帶',
+      subtitle: '孢子霧湧動的外環・微光菌群綿延向北',
+    },
+    excavation: {
+      title: '遺跡挖掘場',
+      subtitle: '碎石探坑與半埋古碑・留存著勘探痕跡',
+    },
+    excavationWest: {
+      title: '西側遺跡挖掘區',
+      subtitle: '廢棄木架與古石探坑・冷孢子霧氣縈繞',
+    },
+    ruinDepths: {
+      title: '遺跡深處',
+      subtitle: '石柱環伺的幽暗凹地・空氣中流轉微弱共鳴',
+    },
+  };
+
+  function bannerZoneAt(x, z) {
+    const zKey = zoneAt(x, z);
+    if (zKey === 'gate') return null;
+    if (zKey === 'excavation') {
+      const distToDepths = Math.hypot(
+        x - SPEC.teleportCircle.overworld.x,
+        z - SPEC.teleportCircle.overworld.z
+      );
+      if (distToDepths <= RUIN_DEPTHS_RADIUS) return 'ruinDepths';
+      return 'excavation';
+    }
+    return zKey;
+  }
+
+  const zoneBanner = createZoneBanner({ zones: WORLD_BANNER_ZONES });
+  if (landedAtExcavation) {
+    zoneBanner.seedCurrent(bannerZoneAt(player.x, player.z), player.x, player.z);
+  }
+
   function footstepSurfaceAt(x, z) {
     const zKey = zoneAt(x, z);
     if (zKey === 'plaza' || zKey === 'gate') return 'stone';
@@ -6783,16 +7327,13 @@ export async function startWorld() {
     });
   } else {
     clearArrivalGuardIfIdle();
-    showHint(initialHint, 5600);
   }
 
   saoUi = initSaoUi({
     page: 'overworld',
     arrivalFlag,
-    readyPromise: sceneReadyPromise,
     arrivalPromise: arrivalDonePromise,
-    titleConfig: { durationMs: 2200 },
-    isBlocked: () => isTeleportTransitionActive(),
+    isBlocked: () => isGateBlocked(),
     onOpen: () => {
       if (dialogueOpen) closeDialogue();
       if (culture.panelOpen) closeCulturePanel();
@@ -6902,9 +7443,17 @@ export async function startWorld() {
       teleportCooldown = Math.max(0, teleportCooldown - dt);
     }
 
-    // 1) Player movement (paused while culture panel, NPC dialogue, or SAO menu is open or teleporting)
+    // Auto-skip active Link Start overlay if FPS ladder drops to Bloom-disabled tier
+    if (loginActive && postFx && (!postFx.bloomEnabled || postFx.tier >= 2)) {
+      loginAutoSkipped = true;
+      loginSkipReason = 'low_fps_tier';
+      const skipBtn = document.querySelector('.sao-ls-skip');
+      if (skipBtn instanceof HTMLElement) skipBtn.click();
+    }
+
+    // 1) Player movement (paused while culture panel, NPC dialogue, SAO menu, loading/login gate, or teleport is active)
     let mx = 0, mz = 0;
-    if (!culture.panelOpen && !dialogueOpen && !(saoUi && saoUi.isMenuOpen()) && !isTeleportTransitionActive()) {
+    if (!culture.panelOpen && !dialogueOpen && !(saoUi && saoUi.isMenuOpen()) && !isGateBlocked()) {
       if (keys.has('KeyW') || keys.has('ArrowUp')) mz += 1;
       if (keys.has('KeyS') || keys.has('ArrowDown')) mz -= 1;
       if (keys.has('KeyA') || keys.has('ArrowLeft')) mx -= 1;
@@ -6930,7 +7479,7 @@ export async function startWorld() {
       const prevZ = player.z;
       [player.x, player.z] = resolveCollisions(player.x + dx, player.z + dz, player.x, player.z);
       const moved = Math.hypot(player.x - prevX, player.z - prevZ);
-      if (moved > 0.0005) {
+      if (moved > 0.0005 && jump.grounded) {
         footstepDist += moved;
         const stride = running ? 2.7 : 2.0;
         if (footstepDist >= stride) {
@@ -6961,10 +7510,11 @@ export async function startWorld() {
       }
     }
 
+    jump.step(dt);
     const bobAmp = zoneKey === 'belt' ? 0.045 : 0.028;
-    const bob = mag > 0.05 ? Math.sin(elapsed * (zoneKey === 'belt' ? 7.5 : 9.2)) * bobAmp : 0;
+    const bob = mag > 0.05 && jump.grounded ? Math.sin(elapsed * (zoneKey === 'belt' ? 7.5 : 9.2)) * bobAmp : 0;
     const floorY = floorHeightAt(player.x, player.z);
-    camera.position.set(player.x, floorY + SPEC.eyeHeight + bob, player.z);
+    camera.position.set(player.x, floorY + SPEC.eyeHeight + bob + jump.y, player.z);
     camera.rotation.set(player.pitch, player.yaw, 0, 'YXZ');
 
     // 2) Shared Sky update + Spatial lighting & sightline-consistent atmosphere
@@ -7056,6 +7606,12 @@ export async function startWorld() {
       }
       lastZoneKey = newZone;
       updateBgmHud();
+    }
+
+    if (isTeleportTransitionActive()) {
+      zoneBanner.hideImmediate();
+    } else if (!isGateBlocked()) {
+      zoneBanner.update(bannerZoneAt(player.x, player.z), player.x, player.z, nowMs);
     }
 
     updateSceneAudioMix(gateSteamDepth, outerMix);
@@ -7206,10 +7762,33 @@ export async function startWorld() {
       syncCultureUi(true);
     },
     get zone() { return zoneAt(player.x, player.z); },
+    get pointerLocked() { return pointerLook.locked; },
+    get jumpY() { return jump.y; },
+    get jumpGrounded() { return jump.grounded; },
+    tryJump: () => jump.tryJump(),
+    releasePointerLook: () => pointerLook.release(),
+    get zoneBanner() { return zoneBanner.getState(); },
     get skyReady() { return Boolean(sky); },
     get inventory() { return Object.fromEntries(inventory); },
     get teleportCircleActivation() { return overworldTeleportCircle.getActivation(); },
-    get npcs() { return npcs.map((n) => ({ id: n.id, x: n.x, z: n.z })); },
+    get npcs() {
+      return npcs.map((n) => ({
+        id: n.id,
+        name: n.name,
+        x: n.x,
+        z: n.z,
+        modelUrl: n.modelUrl,
+        modelRole: n.modelRole,
+        modelStatus: n.modelStatus,
+        glbActive: n.glbActive,
+        measuredHeight: n.measuredHeight,
+        nameplateY: Number(n.nameSprite.position.y.toFixed(3)),
+        nameplateRenderOrder: n.nameSprite.renderOrder,
+        nameplateDepthTest: n.nameSprite.material.depthTest,
+        propsAttached: n.propsAttached.slice(),
+      }));
+    },
+    npcsSettled: () => npcGlbsSettledPromise,
     get dialogueOpen() { return dialogueOpen; },
     get perf() {
       return {
@@ -7225,6 +7804,24 @@ export async function startWorld() {
     previewTeleportFx,
     get sfxStats() { return sfx.stats(); },
     playSfx: (n, o) => sfx.play(n, o),
+    get loadingState() {
+      return {
+        active: loadingActive,
+        stage: currentLoadStage,
+        pct: currentLoadPct,
+        history: loadStageHistory.slice(),
+      };
+    },
+    get loginState() {
+      return {
+        active: loginActive,
+        done: loginDone,
+        skipped: loginSkipped,
+        autoSkipped: loginAutoSkipped,
+        reason: loginSkipReason,
+        playerId: activePlayerId,
+      };
+    },
     ui: saoUi,
     get worldBounds() {
       return {
@@ -7241,4 +7838,101 @@ export async function startWorld() {
   syncGatherUi(true);
   syncNpcUi(true);
   requestAnimationFrame(tick);
+
+  // ─── Staged Loading Completion Gate -> Shared LINK START Login ────────────
+  function markLinkStartSessionDone() {
+    try {
+      if (window.sessionStorage) window.sessionStorage.setItem(LINK_START_DONE_KEY, '1');
+    } catch {}
+  }
+
+  function finishLoginGate({ playerId = '', skipped = false, autoSkipped = false, reason = null } = {}) {
+    if (loginDone) return;
+    loginActive = false;
+    loginDone = true;
+    loginSkipped = Boolean(skipped);
+    if (autoSkipped) loginAutoSkipped = true;
+    if (reason) loginSkipReason = reason;
+    activePlayerId = playerId || '';
+    document.body.classList.remove('f005-login-active');
+    markLinkStartSessionDone();
+    // Completing interactive LINK START counts as a user gesture (even if low-FPS ladder short-circuits the dive);
+    // always respect persisted mute preference.
+    if ((!skipped || loginSubmitGesture) && soundOn && !loadAudioMuted()) {
+      activateAudioOnGesture();
+    }
+    if (!returningViaTeleport) {
+      showHint(initialHint, 5600);
+    }
+  }
+
+  function getAutoSkipReason() {
+    const reducedMotion = typeof window !== 'undefined'
+      && typeof window.matchMedia === 'function'
+      && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reducedMotion) return 'reduced_motion';
+    if (postFx && (!postFx.bloomEnabled || postFx.tier >= 2)) return 'low_fps_tier';
+    return null;
+  }
+
+  await Promise.all([
+    sceneReadyPromise,
+    Promise.race([sharedSkyPromise, new Promise((resolve) => setTimeout(resolve, 1500))]),
+  ]);
+
+  setLoadStage(100, 'LINK START');
+  if (returningViaTeleport) {
+    dismissLoadingOverlay(true);
+    finishLoginGate({ skipped: true, autoSkipped: true, reason: 'teleport_return' });
+    return;
+  }
+
+  await yieldToPaint();
+  await new Promise((resolve) => setTimeout(resolve, 220));
+  const autoSkipReason = getAutoSkipReason();
+  if (autoSkipReason) {
+    dismissLoadingOverlay(false);
+    finishLoginGate({ skipped: true, autoSkipped: true, reason: autoSkipReason });
+    return;
+  }
+
+  loginActive = true;
+  document.body.classList.add('f005-login-active');
+  try {
+    const { launchLinkStartLogin } = await import('../../shared/link-start-login.js');
+    launchLinkStartLogin({
+      floorNumber: 5,
+      floorTitle: '地下遺跡與遺物之都（卡爾路因）',
+      floorSubtitle: 'FLOOR 005 // KARLUIN — CITY OF RUINS & RELICS',
+      allowCustomId: true,
+      muted: !soundOn,
+      onComplete: ({ playerId, skipped }) => {
+        finishLoginGate({
+          playerId,
+          skipped,
+          autoSkipped: loginAutoSkipped,
+          reason: loginSkipReason || (skipped ? 'user_skip' : 'authenticated'),
+        });
+      },
+    });
+    // Prime streaming BGM synchronously on the user's LINK START click/Enter gesture
+    const lsSubmit = document.getElementById('sao-ls-submit');
+    const lsInput = document.getElementById('sao-ls-id-input');
+    const primeOnGesture = () => {
+      loginSubmitGesture = true;
+      if (soundOn && !loadAudioMuted()) bgm.prime([currentBgmTrack]);
+    };
+    if (lsSubmit) lsSubmit.addEventListener('click', primeOnGesture, { once: true });
+    if (lsInput) {
+      lsInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') primeOnGesture();
+      });
+    }
+    await yieldToPaint();
+    dismissLoadingOverlay(false);
+  } catch (err) {
+    console.warn('[floor-005] Shared Link Start login fallback:', err);
+    dismissLoadingOverlay(false);
+    finishLoginGate({ skipped: true, autoSkipped: true, reason: 'import_error' });
+  }
 }

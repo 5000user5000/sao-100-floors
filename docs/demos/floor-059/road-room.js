@@ -126,7 +126,7 @@ export async function startRoad(canvas) {
   createWolves({ scene, count: ROAD.wolves.length, ground: Y, on: () => (sound && mode === 'play' ? audio : null) }).then((w) => { wolves = w; }).catch((error) => console.warn('鐵骨狼模型未載入，幹道上沒有狼', error));
   const leave = (url) => { sfx.play('gate'); trip = { url, k: 0 }; };
   const near = (x, z) => Math.hypot(p.x - x, p.z - z), candidates = () => [
-    { id: 'town', distance: near(136.6, -83), range: 3.2, prompt: '進東北門，回丹納克', use: () => leave('./index.html?spot=northeast') },
+    { id: 'town', distance: near(136.6, -83), range: 3.2, prompt: '進東北門，回達納克', use: () => leave('./index.html?spot=northeast') },
     { id: 'spire', distance: near(...ROAD.door), range: 3.6, prompt: '進入風脊迷宮塔', use: () => leave('./spire.html') },
     ...NOTES.map((n, i) => ({ id: `note${i}`, distance: near(...n.at), prompt: n.name, use: () => say(n.text, 9) }))
   ];
@@ -174,7 +174,7 @@ export async function startRoad(canvas) {
     renderer.render(scene, camera);
   }
   const room = { renderer, scene, camera, walker, pack, step, use, enter, sun, get t() { return t; }, get wolves() { return wolves; }, get caught() { return caught; }, get trip() { return trip; }, get mode() { return mode; }, get sky() { return sky; } };
-  show('風蝕幹道', '從丹納克東北門到風脊迷宮塔的路上，有鐵骨狼出沒。牠們順著風聞味道，也聽得見奔跑。陣風起時跑，風停時走；被追就躲進有黃銅柵的石屋。', back ? '走出迷宮塔' : '出征');
+  show('風蝕幹道', '從達納克東北門到風脊迷宮塔的路上，有鐵骨狼出沒。牠們順著風聞味道，也聽得見奔跑。陣風起時跑，風停時走；被追就躲進有黃銅柵的石屋。', back ? '走出迷宮塔' : '出征');
   frame();
   return room;
 }

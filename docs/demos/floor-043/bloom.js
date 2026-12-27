@@ -31,7 +31,8 @@ import {
 } from './petal-drift.js';
 export { fields };
 export const fieldEye = { value: new T.Vector3() };
-const palette = species.map((q) => q[1]);
+// 拔劍時緊貼鏡頭的花壓低，免得擋住對手。0 是原樣，1 是壓到最低。
+export const hush = { value: 0 };
 export function footing(id, p) {
   const i = fields.indexOf(id);
   if (i < 0) return null;
@@ -55,6 +56,7 @@ export function material(i, shadow = false, realm = -1) {
       breeze,
       flow,
       fieldEye,
+      hush,
       baseHue: { value: new T.Color(species[i][1]) },
       hue: { value: new T.Color(realm < 0 ? species[i][1] : profiles[realm][3]) },
       paleHue: { value: new T.Color(realm < 0 ? species[i][2] : profiles[realm][4]) },
@@ -68,6 +70,7 @@ export function material(i, shadow = false, realm = -1) {
  attribute vec4 plot,gene;
  attribute vec3 hurt,organ;
  uniform vec3 hue,fieldEye,baseHue,paleHue,deepHue;
+ uniform float hush;
  varying vec4 petal;
  varying vec2 crown;
  mat2 turn(float a){return mat2(cos(a),sin(a),-sin(a),cos(a));}
@@ -91,7 +94,7 @@ export function material(i, shadow = false, realm = -1) {
  vec2 w=plot.xz;
  float d=length(plot.xyz-fieldEye);
  petal=vec4(organ,d);
- float scaleY=.37+gene.y*1.08;
+ float scaleY=(.37+gene.y*1.08)*(1.-.62*hush*(1.-smoothstep(2.4,4.4,d)));
  float h0=${species[i][5].toFixed(3)};
  float head=step(.9,organ.z);
  float f=clamp(position.y/h0,0.,1.);
@@ -176,14 +179,8 @@ export function material(i, shadow = false, realm = -1) {
   if(closeUp*resolve>0.){
    float stripe=pow(.5+.5*cos(line),6.);
    float side=pow(.5+.5*cos(line*2.33+v*13.),4.);
-   // 濕潤的薄邊接住天光，花脈向瓣尖分岔。細於一個像素時平滑淡出。
-   float edges=max(smoothstep(.86,1.,v),smoothstep(.88,1.,abs(u)));
-   float forks=.5+.5*cos(2.7*line-16.*v+3.*abs(u));
-   vein=closeUp*resolve*(.053*sin(line)-.23*stripe-.082*side+.21*edges
-     -.09*forks*forks*stripe*smoothstep(.2,.8,v));
-   float throat=(1.-smoothstep(.03,.51,v))*closeUp;
-   outgoingLight*=mix(vec3(1.),vec3(.74,.60,.63),throat);
-   outgoingLight+=vec3(.16,.071,.009)*throat*(1.-stripe)*resolve;
+   float edges=smoothstep(.84,1.,v)+smoothstep(.85,1.,abs(u));
+   vein=closeUp*resolve*(.047*sin(line)-.19*stripe-.073*side+.11*edges);
   }
   outgoingLight*=.91+vein;
   outgoingLight+=diffuseColor.rgb*(${realm === 3 ? '1.08' : realm === 1 ? '.39' : '.147'}+.31*rim+.067*crown.y);
@@ -195,14 +192,11 @@ export function material(i, shadow = false, realm = -1) {
   float behind=.35-dot(normal,sunward);
   if(behind>0.){
    float against=.5-.5*dot(normalize(vViewPosition),sunward);
-   float silk=smoothstep(.54,1.,v)*closeUp*min(behind,1.);
-   outgoingLight+=directionalLights[0].color*silk*(.035+.085*against)*sqrt(max(diffuseColor.rgb,vec3(0.)));
    outgoingLight+=diffuseColor.rgb*sqrt(max(diffuseColor.rgb,vec3(0.)))*directionalLights[0].color*((.05+.19*against*against*against)*min(behind,1.)*(.35+.65*v));
   }
   #endif
  }else if(petal.z<.2){
   float midrib=1.-smoothstep(.015,.102,abs(u));
-  outgoingLight*=mix(vec3(1.),vec3(.68,.83,.77),closeUp*(1.-v)*.69);
   outgoingLight+=diffuseColor.rgb*(.15+.19*rim+.17*midrib*closeUp);
  }
  outgoingLight*=mix(.56,1.,smoothstep(.03,.71,crown.x));
@@ -218,34 +212,48 @@ function tuft(i) {
     petals = [],
     idx = [],
     rng = random(239 + i);
-  function pt(x, y, z, c, gain) {
+  const [hue, pale, deep] = species[i].slice(1, 4).map((c) => new T.Color(c)),
+    stalk = new T.Color(0x71863a),
+    tint = new T.Color();
+  function pt(x, y, z, c, gain, bloom = 1) {
     pos.push(x, y, z);
-    petals.push(c === palette[i] ? 1 : 0);
-    colors.push(...new T.Color(c).multiplyScalar(gain).toArray());
+    petals.push(bloom);
+    colors.push(c.r * gain, c.g * gain, c.b * gain);
     return pos.length / 3 - 1;
   }
-  for (let j = 0; j < 12; j++) {
-    const x = rng() * 1.51 - 0.74,
-      z = rng() * 1.48 - 0.74,
-      h = (i === 1 ? 0.72 : 0.49) + 0.22 * rng();
-    const v = pt(x - 0.068, -0.08, z, 0x475a1b, 0.43);
-    pt(x + 0.048, 0.05, z, 0x596f2a, 0.66);
-    pt(x + 0.16, h, z + 0.08, 0x88903b, 1);
+  // 一叢二十四朵，大小接近真花。每朵深淺不同，混色和近處的花一致。
+  const n = 24;
+  for (let j = 0; j < n; j++) {
+    // 分格撒點，叢與叢相接時不留縫，也不擠成一團。
+    const x = ((j % 5) + rng()) * 0.33 - 0.83,
+      z = (Math.floor(j / 5) + rng()) * 0.33 - 0.83,
+      h = (i === 1 ? 0.5 : 0.36) + 0.3 * rng(),
+      a = rng() * tau,
+      mood = rng() * 2 - 1;
+    tint.copy(hue).lerp(mood > 0 ? pale : deep, 0.8 * Math.abs(mood));
+    const v = pt(x - 0.022 * cos(a), -0.05, z + 0.022 * sin(a), stalk, 0.62, 0);
+    pt(x + 0.022 * cos(a), -0.05, z - 0.022 * sin(a), stalk, 0.62, 0);
+    pt(x, h, z, stalk, 1, 0);
     idx.push(v, v + 1, v + 2);
-    const w = 0.092 + rng() * 0.112,
-      c = palette[i],
-      y = h + (i === 1 ? 0.21 : 0.03);
-    const k = pt(x, y, z, c, 0.71);
-    for (let m = 0; m < 5; m++) {
-      const a = (tau * m) / 5 + j;
-      pt(
-        x + w * sin(a),
-        y + 0.054 * sin(m * 7 + j) + (i === 1 ? 0.19 * sin(a) : 0),
-        z + w * cos(a),
-        c,
-        0.82 + 0.38 * rng(),
-      );
-      idx.push(k, k + 1 + m, k + 1 + ((m + 1) % 5));
+    if (i === 1) {
+      // 花穗：兩片交叉的細長菱形，下寬上尖。
+      const tall = 0.3 + 0.16 * rng(),
+        w = 0.042 + 0.018 * rng();
+      for (const b of [a, a + pi / 2]) {
+        const k = pt(x, h - 0.03, z, tint, 0.8);
+        pt(x + w * sin(b), h + tall * 0.27, z + w * cos(b), tint, 1.06);
+        pt(x - w * sin(b), h + tall * 0.33, z - w * cos(b), tint, 0.94);
+        pt(x, h + tall, z, tint, 0.86);
+        idx.push(k, k + 1, k + 2, k + 2, k + 1, k + 3);
+      }
+    } else {
+      const w = 0.058 + 0.034 * rng(),
+        k = pt(x, h - 0.012, z, tint, 0.76);
+      for (let m = 0; m < 5; m++) {
+        const b = (tau * m) / 5 + a;
+        pt(x + w * sin(b), h + 0.026 * sin(m * 7 + j), z + w * cos(b), tint, 0.92 + 0.2 * rng());
+        idx.push(k, k + 1 + m, k + 1 + ((m + 1) % 5));
+      }
     }
   }
   const geo = new T.BufferGeometry();
@@ -305,7 +313,7 @@ stems.onBeforeCompile = (s) => {
  transformed.y=position.y*cover-.19*(1.-cover);
  float gust=swell(w,gustShape);
  transformed.xz+=cover*position.y*vec2(.21,-.107)*(current(w+position.xz)+1.15*gust);
- vColor.rgb*=mix(vec3(1.),mix(vec3(1.),zone>0.?toPale:toDeep,.62*abs(zone)),petal)*(1.+.2*(gust-.31*gustShape.z*min(1.5,breeze)));
+ vColor.rgb*=mix(vec3(1.),mix(vec3(1.),zone>0.?toPale:toDeep,(zone>0.?.3:.55)*abs(zone)),petal)*(1.+.2*(gust-.31*gustShape.z*min(1.5,breeze)));
  `,
     );
   s.fragmentShader =
@@ -575,6 +583,14 @@ export function layer(level, capacity) {
   };
   return batch;
 }
+// 近處的花是同一批網格，走進哪一區才換上哪一區的材質。先用一株替身把材質帶去編譯，跨過去才不會停住。
+// where 是那一區靠城的入口，備料時先備離人最近的。
+export function understudy(i, [m, depth], a, water = false) {
+  const g = new T.Group();
+  layer(2, 1).mount(g, i, m, depth, water);
+  g.children[0].userData.where = { x: 895 * sin(a), z: -895 * cos(a) };
+  return g;
+}
 export function setMark(b, j, v) {
   if (v) b.hurt.setXYZ(j, v.start, v.kind === 'step' ? -v.life : v.life, v.angle);
   else b.hurt.setXYZ(j, 0, 0, 0);
@@ -774,6 +790,7 @@ export function meadows(scene) {
     stats.rebuilds = refresh;
   }
   let cone;
+  const wardrobe = (i) => (materialSets.has(i) || materialSets.set(i, [material(i), material(i, true)]), materialSets.get(i));
   return Object.assign(
     (p, id, budget = 1, night = false, camera) => {
       const i = id === 'E01' ? 4 : fields.indexOf(id);
@@ -782,8 +799,7 @@ export function meadows(scene) {
       const [x, r] = locate(i, p);
       fieldEye.value.set(x, p.y, -r);
       if (i !== current) {
-        if (!materialSets.has(i)) materialSets.set(i, [material(i), material(i, true)]);
-        for (const b of layers) b.mount(root, i, ...materialSets.get(i));
+        for (const b of layers) b.mount(root, i, ...wardrobe(i));
         root.rotation.y = -(i + 0.5) * step;
         if (!sites.has(i)) {
           const g = group(root);
@@ -840,7 +856,7 @@ export function meadows(scene) {
       dirty.clear();
       stamp = revision;
       quality = budget;
-      Object.assign(stats, sprayWind(i, x, p.y, r, budget, night), {
+      Object.assign(stats, sprayWind(i, x, p.y, r, budget, night, view), {
         swaths,
         budget,
         field: fields[i],
@@ -849,6 +865,7 @@ export function meadows(scene) {
     },
     {
       stats,
+      understudies: () => fields.map((_, i) => understudy(i, wardrobe(i), (i + 0.5) * step)),
       invite() {
         return root.visible && stats.butterfly?.available ? butterfly.invite() : 0;
       },

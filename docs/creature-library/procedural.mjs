@@ -148,7 +148,7 @@ export function procedural() {
   group('047', 'js/world/expansion-props.js', 'js/systems/expansion.js', 'const np = kernel.ExpansionLogic.fishGather', [
     ['fish', '池塘魚群', 'const fishGeo =', '餵食聚集，依移動方向調整朝向'],
   ])
-  group('058', 'npcs.js', null, 'if (n.catTail)', [
+  group('058', 'npcs.js', null, 'if (n.catRig)', [
     ['cat', '圍巾貓', 'const cat = new T.Group()', '依附 NPC 的貓咪造型與尾巴擺動', '程式動作'],
   ])
   group('059', 'danac-nature.js', null, 'for (const h of hawks)', [
@@ -160,6 +160,9 @@ export function procedural() {
   group('059', 'canyon-beasts.js', 'canyon-rules.js', 'export function createCanyon()', [
     ['galehawk', '灰羽剪風鷹', 'export function createHawk(', '峽谷俯衝的灰鷹，與城鎮上空的盤旋鷹分列'],
     ['beetle', '黑曜甲蟲', 'export function createBeetle(', '伏地堵住窄道，聽見敲擊會立起，被陣風掀翻後鑽入地下'],
+  ])
+  group('059', 'ferret-body.js', 'ferret-rules.js', 'export function createFerrets(', [
+    ['ferret', '草脊滑翔鼬', 'export function createFerretBody(', '張開皮膜順風滑翔撲咬，逆風慢且不能起飛，可側閃或躲在樹後。沒有受擊與死亡動作'],
   ])
   group('059', 'gale-knight.js', 'gale-fight.js', 'export function createFight', [
     ['galeknight', '斷風鐵翼・風脊調律者', 'export function createGaleKnight(', '守層 Boss，僅有第一階段的單人原型，未驗證平衡'],

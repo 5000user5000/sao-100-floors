@@ -2,7 +2,9 @@
 
 讓模型、貼圖、音檔可以放在主倉以外，樓層程式仍用原本的相對路徑取用。純 ES 模組，不匯入 three.js。設計依據見 [#684](https://github.com/waterdolphinkiller/sao-100-floors/issues/684)。位置與命名見 [NAMING.md](NAMING.md)。
 
-> **目前狀態**：資產倉 [sao-100-floors-assets](https://huggingface.co/datasets/sao-100-floors/sao-100-floors-assets) 已接上，第 15 層外圈是第一個試搬的樓層。**要把檔案移出主倉，請先確認[已經備份](#備份與還原)**。
+**要搬一層大檔、管理權限或處理故障，先看[大檔搬移與維護手冊](MAINTENANCE.md)**，裡面也說明 GitHub 與 Hugging Face 的關係。
+
+> **目前狀態**：資產倉 [sao-100-floors-assets](https://huggingface.co/datasets/sao-100-floors/sao-100-floors-assets) 已啟用，各樓層的搬移進度見資產倉首頁的樓層表。**要把檔案移出主倉，請先確認[已經備份](#備份與還原)**。
 
 ## 用法
 
@@ -166,7 +168,7 @@ node scripts/asset_backup.mjs --restore docs/demos/floor-015
 ```
 
 - **還原以前的版本**：先用 Git 取出當時的 `asset-manifest.json`，把電腦上較新的檔案移走，再執行同一行。備份每天一次，**兩次備份之間就被換掉的版本可能沒有存到**，這時改從資產倉的歷史找。
-- **換新的資產倉**：`node scripts/asset_backup.mjs --restore --to restored` 會把全部樓層還原到 `restored/`（請用空的資料夾），路徑與資產倉相同，整份上傳即可。再用新的 commit 重跑 `--add`，並改 `assets.js` 的 `ASSET_BASE_URL`。
+- **換新的資產倉**：`node scripts/asset_backup.mjs --restore --to restored` 會把全部樓層還原到 `restored/`（請用空的資料夾），路徑與資產倉相同，整份上傳即可。之後要改的地方見[手冊](MAINTENANCE.md#換新的資產倉)。
 
 ## 離線遊玩
 
