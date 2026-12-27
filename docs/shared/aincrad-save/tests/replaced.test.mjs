@@ -442,6 +442,48 @@ test('資料庫整個清掉，時鐘又往回撥：序號變小也擋得住', as
   assert.equal((await old.save()).ok, true);
 });
 
+test('主檔壞成陣列：不管有沒有給 onReplaced 都回 unusable，只讀一次、不匯入舊鍵', async () => {
+  const old = await backup(500);
+  for (const rest of [{}, { onReplaced() {} }]) {
+    const a = memoryAdapter(), bad = [];
+    a.map.set(SLOT, bad);
+    let reads = 0, writes = 0;
+    const adapter = { ...a, read: (...k) => { if (++reads > 4) throw new Error('read again and again'); return a.read(...k); }, update: (...k) => { writes++; return a.update(...k); } };
+    const legacy = { getItem: (k) => (k === LEGACY_KEY ? old : null), setItem: () => assert.fail('不能動舊鍵'), removeItem: () => assert.fail('不能動舊鍵') };
+    const r = await at(30, adapter, { legacy, ...rest }).load();
+    assert.deepEqual([r.status, reads, writes, a.map.get(SLOT) === bad], ['unusable', 1, 0, true]);
+  }
+});
+
+test('換檔序號壞成物件：照常讀取、寫進正式主檔，也能換檔', async () => {
+  const a = memoryAdapter();
+  await at(15, a).patch((w) => w.addCol(42));
+  a.map.set(SWAP_KEY, { toString: 'bad' });
+  const s = at(30, a, { onReplaced: () => assert.fail('沒有換檔') });
+  assert.deepEqual((({ status, doc }) => [status, doc.player.col])(await s.load()), ['ok', 42]);
+  const r = await s.patch((w) => w.addCol(10));
+  assert.deepEqual([r.ok, r.persistent, stored(a).player.col], [true, true, 52]);
+  a.map.set(SWAP_KEY, { toString: 'bad' });
+  const other = at(15, a), done = await other.replace(await backup(77), YES);
+  assert.deepEqual([done.ok, done.persistent, stored(a).player.col], [true, true, 77]);
+  assert.ok(Number.isSafeInteger(Number(a.map.get(SWAP_KEY))));
+});
+
+test('換檔序號到上限：不會變成不安全的整數，舊分頁仍然擋得住', async () => {
+  const a = memoryAdapter(), other = at(15, a);
+  await other.replace(await backup(1), YES);
+  a.map.set(SWAP_KEY, String(Number.MAX_SAFE_INTEGER));
+  const old = await oldTab(a);
+  for (let i = 0, last = 0; i < 2; i++) {
+    await other.replace(await backup(77), YES);
+    const no = Number(a.map.get(SWAP_KEY));
+    assert.ok(Number.isSafeInteger(no) && no > last && no < Number.MAX_SAFE_INTEGER);
+    last = no;
+    refused(await old.save());
+    assert.equal(stored(a).player.col, 77);
+  }
+});
+
 test('自己換檔後沒等結果就接著存：照常寫進新進度', async () => {
   const a = memoryAdapter(), old = await oldTab(a);
   old.s.replace(null, YES);

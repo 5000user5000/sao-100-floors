@@ -640,8 +640,12 @@ const ownMirror = (raw, meta) => isStr(meta?.save_id) && sealed(raw) && JSON.par
 const replaceable = (raw, meta) => raw == null || ownMirror(raw, meta) || checksum(raw) === meta?.legacy_digest;
 
 // 換檔序號：主檔每次整份換掉（重新開始、匯入）就在同一筆交易裡變大。只留在本機，不進存檔和匯出檔。
-// 不小於當時的時間：資料庫被整個清掉重建後，也不會用回舊的號碼
-const swapNo = (v) => { const n = Number(v ?? 0); return Number.isSafeInteger(n) && n > 0 ? n : 0; };
+// 取當時的時間當下限，降低清庫或序號損壞後重用舊號碼的機會。時間相同仍可能重號。
+const swapNo = (v) => {
+  if (typeof v !== 'string' && typeof v !== 'number') return 0;
+  const n = Number(v);
+  return Number.isSafeInteger(n) && n > 0 ? n : 0;
+};
 
 const PEEK = Symbol('peek'); // isUnlocked 用的 load：不算樓層重新讀過進度
 
@@ -714,8 +718,9 @@ export function openSave(options = {}) {
   const readWith = async (key, also) => {
     const st = await S();
     try {
-      const got = also && !degraded ? await st.read(key, also) : await st.read(key);
-      const pair = Array.isArray(got) ? got : [got];
+      const paired = Boolean(also && !degraded);
+      const got = paired ? await st.read(key, also) : await st.read(key);
+      const pair = paired && Array.isArray(got) ? got : [got];
       if (key === SLOT) note(pair[0]);
       return pair;
     } catch (e) {
@@ -1044,7 +1049,8 @@ export function openSave(options = {}) {
           text = seal(doc); // 摘要要最後算
           const quarantined = puts.length > 0;
           if (wrote.formal && x !== undefined) {
-            no = Math.max(swapNo(x) + 1, Date.now());
+            const prev = swapNo(x);
+            no = Math.max(prev === Number.MAX_SAFE_INTEGER ? 1 : prev + 1, Date.now());
             puts.push([SWAP_KEY, String(no)]);
           }
           puts.push([SLOT, text]);
