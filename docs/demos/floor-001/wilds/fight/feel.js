@@ -2,10 +2,10 @@
 import { smoothstep } from '../lib/math.js';
 
 export const FEEL = {
-  stops: { basic: .05, back: .07, skill: .13, last: .20, hurt: .15 },
-  shake: { basic: 0, back: 0, skill: .3, hurt: .5, last: .7, seconds: .4, cycles: 3 }, // 度
+  stops: { basic: .05, back: .07, skill: .13, last: .20, hurt: .15, open: .09 }, // open：普攻砍在破綻上（opening.js）
+  shake: { basic: 0, back: 0, open: 0, skill: .3, hurt: .5, last: .7, seconds: .4, cycles: 3 }, // 度
   number: { scale: 1.2, settle: .1, fade: .8, end: .92 },
-  spark: { spread: .42, depth: .2, reach: .55, lift: .67 },
+  spark: { spread: .42, depth: .2, reach: .55, lift: .67, open: { bigger: 2, tint: '#fff4e2' } },
   hurt: { seconds: .5, distance: .42, tilt: .34, sink: .06, step: .11 },
   beast: { seconds: .32, basic: .09, skill: .3, rear: 0, pitch: .29, bounce: .34, step: .09, sink: .105, toss: .46, twist: .83 },
   // 加新怪見 FEEL.md。只寫和 beast 不同的部分；hurt 是人被這一種撞到。北狼和灰狼的 kind 相同。

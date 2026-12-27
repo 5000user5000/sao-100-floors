@@ -3,7 +3,7 @@
 import { FEEL, stepAt, struckPose } from './feel.js';
 import * as THREE from 'three';
 import { TAU, distance, smoothstep } from '../lib/math.js';
-import { clearOf, coversBody, toMark } from './foes.js';
+import { clearOf, coversBody, keepTuskBar, toMark } from './foes.js';
 
 const slashVertex = /* glsl */ `
 attribute float along;
@@ -209,6 +209,14 @@ export class Effects {
       stop?.release();
       return;
     }
+    if (foe.fall > 0) {
+      foe.scatter = () => {
+        this.#scatter(foe, skinOf(foe.body.mesh, this.phone ? 40 : 80));
+        stop.release();
+        foe.scatter = null;
+      };
+      return;
+    }
     const { mesh } = foe.body;
     foe.body.impact = { ...stepAt(0), ahead: -1, ...struckPose(foe, stop.skill, stop.side) };
     foe.body.update(0, 0, 'stand');
@@ -372,6 +380,7 @@ export class Effects {
       bar.isSeen = true;
       if (Boolean(at) !== bar.isOn) bar.node.style.display = (bar.isOn = Boolean(at)) ? '' : 'none';
       if (!at) continue;
+      if (foe.kind === 'tusk' && camera.aspect < .8 && at[0] >= 0 && at[0] <= innerWidth) keepTuskBar(at, innerWidth, innerHeight);
       if (lesson) at[1] = clearOf(lesson, at, innerHeight);
       bar.node.style.transform = `translate(${at[0]}px, ${at[1]}px) translate(-50%, -100%)`;
       const warns = isMarked ? 'far' : foe.chargesIn === null ? '' : foe.chargesIn < SOON ? 'warns soon' : 'warns';

@@ -27,10 +27,13 @@ const BODY = 0.8; // 對方身體有多大
 const LEEWAY = 0.25;
 
 // power：招式倍率的基數，1 倍砍掉這種怪多少血（各招幾倍在上面的 share，普攻是一半）。沒登入、伺服器沒說，就照起始那把劍
-export const damageOf = (move, power = POWER) => Math.round(power * move.share);
+// more：砍在破綻上再乘幾倍
+export const damageOf = (move, power = POWER, more = 1) => Math.round(power * move.share * more);
 export const shownLife = life => Math.ceil((clamp(life, 0, 100) / 100) * FULL_LIFE);
 
 const offTo = (from, at) => Math.abs(wrapAngle(Math.atan2(at.y - from.y, at.x - from.x) - from.heading));
+
+export const isAhead = (player, foe) => Math.cos(offTo(player, foe)) > -0.5;
 
 // 前方最近的一隻：出招時轉過去面向牠
 export function nearestAhead(player, foes, move) {
@@ -38,13 +41,21 @@ export function nearestAhead(player, foes, move) {
   let near = move.range + TURNS_FOR;
   for (const foe of foes) {
     const away = distance(foe, player);
-    if (away >= near || Math.cos(offTo(player, foe)) <= -0.5) continue;
+    if (away >= near || !isAhead(player, foe)) continue;
     [best, near] = [foe, away];
   }
   return best;
 }
 
-export const isInArc = (player, foe, { range, arc }) => distance(foe, player) <= range + BODY && offTo(player, foe) <= (arc * DEGREE) / 2 + LEEWAY;
+export const canReach = (player, foe, { range }) => distance(foe, player) <= range + BODY;
+export const isInArc = (player, foe, { range, arc }) => canReach(player, foe, { range }) && offTo(player, foe) <= (arc * DEGREE) / 2 + LEEWAY;
+
+// 正在跟自己打、這一刀構得到的最近一隻，不管在哪個方向；一樣構得到，身體前方的先
+export function nearestInReach(player, foes, move) {
+  const near = foes.filter(foe => (foe.isAngry || foe.isComing) && canReach(player, foe, move));
+  const nearest = some => some.reduce((best, foe) => (!best || distance(foe, player) < distance(best, player) ? foe : best), null);
+  return nearest(near.filter(foe => isAhead(player, foe))) ?? nearest(near);
+}
 
 // 閃避往前滑：開頭快、後面慢。share 是做到第幾成，回傳每秒幾公尺
 export const dodgeSpeed = share => (DODGE.far / DODGE.lasts) * 2 * (1 - share);

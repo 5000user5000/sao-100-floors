@@ -57,3 +57,9 @@ export function coversBody(box, at, tall, scale, width, height) {
   const extent = radius * pixels / Math.max(.1, depth - radius);
   return x + extent > box.left && x - extent < box.right && y + extent > box.top && y - extent < box.bottom;
 }
+
+// 獨牙：剛鎖上或靠牆時，鏡頭未必已退到能把整排預警擺在頭頂的位置。
+export function keepTuskBar(at, width, height) {
+  at[0] = Math.max(BAR.half, Math.min(width - BAR.half, at[0]));
+  at[1] = Math.min(height, Math.max(150 + BAR.tall, at[1]));
+}

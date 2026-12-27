@@ -5,14 +5,17 @@ import { FEEL, advanceStep, stepAt } from './feel.js';
 import { groundHeight } from '../terrain/land.js';
 import { clamp, distance, easeFactor, wrapAngle } from '../lib/math.js';
 import { swingAt } from '../people/sword-arm.js';
-import { CHAINS_AT, DODGE, FULL_LIFE, LANDS_AT, MOVES, POWER, SHINES_AT, SKILLS, SLOWS_TO, damageOf, dodgeSpeed, isInArc, nearestAhead } from './moves.js';
+import { CHAINS_AT, DODGE, FULL_LIFE, LANDS_AT, MOVES, POWER, SHINES_AT, SKILLS, SLOWS_TO, damageOf, dodgeSpeed, canReach, isAhead, isInArc, nearestAhead, nearestInReach } from './moves.js';
 import { foesIn, hardOnesIn } from './foes.js';
+import { OPENING } from './opening.js';
 import { isLeftAlone } from '../play/life-table.js';
 
 const LATE = 0.35; // 早按這麼多秒也算：上一招一收就接著出。和 play/touch/ 一樣
 const FIGHTS_FOR = 8; // 最後一次出招、打到、挨打之後幾秒把劍收回去
 const FACING = 9; // 這麼近有野豬，鏡頭就退到肩後，牠刨地才看得到
 const BUSY_FOR = 4;
+const BACKS_AT = 0.8; // 倒著走比平常慢一點
+const FACES_FOR = 0.6; // 邊退邊打：揮完這麼多秒內還是面向牠，不會每一刀都轉過來又轉回去
 const NEAR_FOE = 22; // 這麼近有野豬，畫面上就有劍技那一排
 
 export class Fight {
@@ -32,6 +35,7 @@ export class Fight {
     this.foes = []; // 這一格打得倒的有誰。每格開頭看一次，別處都用這一份
     this.numbers = {}; // 種類 → { hp, strike, through }：身上的武器和護具打起來怎麼樣，外面算的（site.js 的 host）；沒說就照 power
     this.power = POWER; // 手上這把劍的攻擊。直接打開這一頁時由 play/own-bag.js 改
+    this.openings = null; // 破綻：喘氣、算閃開幾次（opening.js），main.js 給
     this.onBeaten = null; // 打倒一隻的時候
     this.onHit = null; // 打中之後：(哪一招, 打中誰)
     this.knowsSkills = true; // 三招劍技能不能用。還沒上到那一課的人先沒有（play/lessons.js）
@@ -65,8 +69,9 @@ export class Fight {
       this.noSword();
       return true;
     }
-    const target = nearestAhead(player, this.#reachable(), about) ?? this.#inView(about);
+    const target = this.#targetFor(about);
     if (target) player.heading = Math.atan2(target.y - player.y, target.x - player.x);
+    this.faced = target;
     const follows = Boolean(move) || this.sinceSwing < 0.16;
     this.mirrored = key === 'basic' && follows && this.lastKey === 'basic' ? !this.mirrored : false;
     this.lastKey = key;
@@ -85,6 +90,19 @@ export class Fight {
     this.quietFor = 0;
     if (key !== 'basic') this.sound.at('skill', player, key);
     return true;
+  }
+
+  // 砍誰。玩家自己挑的那一隻搆得到、又在前方，就先砍牠；身體還沒轉過去、往後退的人，看鏡頭現在的前方（回頭看的時候，腳照原來的方向走，不能拿走路的方向來比）。
+  // 沒挑、搆不到，照原本的。被追著往後退：只看正在跟自己打的，構得到的先；不然會轉去看前面構不到的那一隻，或在吃草的
+  #targetFor(about) {
+    const { player, intent } = this;
+    const all = this.#reachable();
+    const engaged = () => nearestInReach(player, all, about);
+    const isBacking = (intent?.forward ?? 0) < -0.08;
+    const picked = all.find(foe => foe === this.view.eye?.picked);
+    if (picked && canReach(player, picked, about) && [player.heading, this.view.yaw ?? this.yaw].some(heading => isAhead({ x: player.x, y: player.y, heading }, picked))) return picked;
+    const chasers = isBacking ? all.filter(foe => foe.isAngry || foe.isComing) : [];
+    return (isBacking ? engaged() : null) ?? nearestAhead(player, chasers.length ? chasers : all, about) ?? this.#inView(about) ?? engaged();
   }
 
   // 身體前方沒有：站著不動的人，朝鏡頭看的方向找。退開兩步喝完藥水，身體是背對著牠的
@@ -117,6 +135,7 @@ export class Fight {
 
   update(dt, intent, yaw) {
     Object.assign(this, { beat: dt, intent, yaw, foes: foesIn(this.fauna) });
+    this.openings?.update(dt, this.foes, Boolean(this.slide));
     for (const key of Object.keys(this.rests)) this.rests[key] = Math.max(0, this.rests[key] - dt);
     this.untouchable = Math.max(0, this.untouchable - dt);
     this.hurtFor = Math.max(0, (this.hurtFor ?? 0) - dt);
@@ -178,6 +197,8 @@ export class Fight {
       this.sound.at('draw', player);
     }
     this.view.isFighting = isOut || this.nearest < FACING;
+    const isFacing = !move && !slide && this.#keepsFacing;
+    if (isFacing) player.heading += clamp(wrapAngle(Math.atan2(this.faced.y - player.y, this.faced.x - player.x) - player.heading), -4 * dt, 4 * dt);
     const running = clamp((player.speed - 0.4) / 1.2, 0, 1);
     this.ready += ((isOut && !slide ? 1 - running : 0) - this.ready) * easeFactor(dt, 10);
     // 跨過命中點的那一格，劍正好在刀口；收招時補回跨過的那一點。
@@ -187,14 +208,20 @@ export class Fight {
     player.stance =
       isOut || slide
         ? {
-            isFixed: Boolean(move),
+            isFixed: Boolean(move) || isFacing,
             step: move?.step && !move.step.cancelled && move.step.time < move.step.seconds ? move.step : null,
-            pace: move ? SLOWS_TO : 1,
+            pace: move ? SLOWS_TO : isFacing ? BACKS_AT : 1,
             slide: slide && { x: Math.cos(slide.way) * dodgeSpeed(slide.share), y: Math.sin(slide.way) * dodgeSpeed(slide.share) },
             holds: isOut ? 'sword' : null,
             arm: { swing, ready: this.ready, holds: isOut },
           }
         : null;
+  }
+
+  // 兩刀之間：慢慢往後退的人先面向剛砍的那一隻，腳照樣往後走。用跑的是在逃，照舊轉身
+  get #keepsFacing() {
+    const { faced, intent, player } = this;
+    return this.sinceSwing < FACES_FOR && (intent?.forward ?? 0) < -0.08 && !intent.runs && Boolean(faced) && !faced.isGone && distance(player, faced) < FACING;
   }
 
   // 站著的時候身體擺什麼姿勢（people/poses.js）；沒在打是 null
@@ -230,6 +257,11 @@ export class Fight {
     return this.sinceBlow < BUSY_FOR || this.foes.some(foe => foe.isComing && distance(foe, this.player) < NEAR_FOE);
   }
 
+  // 這一場還沒完：牠在喘、在退開也算。地名和風景等這個，不然會趁牠喘氣的時候蓋上來
+  get isEngaged() {
+    return this.isBusy || this.foes.some(foe => foe.isAngry && !foe.isGone && distance(foe, this.player) < NEAR_FOE);
+  }
+
   // 這一格的時間走多少：打中的瞬間人和野獸一起停一下
   timeFor(dt) {
     if (!(this.stopFor > 0)) return dt;
@@ -261,19 +293,25 @@ export class Fight {
   // 打到的那一刻
   #land({ key, about, mirrored, step }) {
     const { player, effects, sound } = this;
-    let weight = key === 'basic' ? (mirrored ? 'back' : 'basic') : 'skill';
+    const usual = key === 'basic' ? (mirrored ? 'back' : 'basic') : 'skill';
+    let weight = usual;
     // 腳真的往前走，判定不因此變長。自己按方向走的那段照算。
     const origin = step ? { x: player.x - step.x * step.walked, y: player.y - step.y * step.walked, heading: player.heading } : player;
     const hits = this.foes.filter(foe => !foe.isGone && isInArc(origin, foe, about));
     for (const foe of hits) {
-      const damage = damageOf(about, (this.numbers[foe.kind] ?? this.numbers[foe.alike])?.strike ?? this.power);
+      const { isOpen } = foe; // 砍下去以前就露出破綻的才算；把牠打倒的那一刀不算
+      const damage = damageOf(about, (this.numbers[foe.kind] ?? this.numbers[foe.alike])?.strike ?? this.power, isOpen ? (this.openings?.share ?? OPENING.share) : 1);
       const reach = Math.min(FEEL.spark.reach, distance(player, foe) / 3);
       const way = Math.atan2(player.y - foe.y, player.x - foe.x);
       const at = { x: foe.x + Math.cos(way) * reach, y: foe.y + Math.sin(way) * reach, height: foe.height + foe.tall * FEEL.spark.lift };
       const isDead = foe.strike(damage, player, { ...about, mirrored });
       effects.number({ x: foe.x, y: foe.y, height: foe.height + foe.tall + 0.85 }, String(damage), key === 'basic' ? '' : 'big');
-      effects.burst(at, 10, { blade: this.move, color: about.tint, speed: 3, life: 0.45, size: 0.7, up: 1.5 });
-      sound.at('cut', foe, { surface: foe.surface ?? 'fur', weight: isDead ? 'last' : weight });
+      effects.burst(at, 10, { blade: this.move, color: isOpen ? FEEL.spark.open.tint : about.tint, speed: 3, life: 0.45, size: 0.7 * (isOpen ? FEEL.spark.open.bigger : 1), up: 1.5 });
+      sound.at('cut', foe, { surface: foe.surface ?? 'fur', weight: isDead ? 'last' : usual });
+      if (isOpen && !isDead) {
+        sound.at('crack', foe);
+        if (key === 'basic' && weight !== 'last') weight = 'open';
+      }
       if (!isDead) continue;
       weight = 'last';
       this.onBeaten?.(foe);
@@ -296,7 +334,7 @@ export class Fight {
     }
   }
 
-  // 打不動：叮一聲、火花、人被震退一步
+  // 打不動：鈍響、火花、人被震退一步
   #bounce(beast, weight) {
     const { player, effects } = this;
     const away = Math.hypot(player.x - beast.x, player.y - beast.y) || 1;
