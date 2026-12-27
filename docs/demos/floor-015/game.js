@@ -37,6 +37,7 @@ import { sight } from './sight.js';
 import { createFloor15Stats } from './floor-systems.js';
 import { loadFloor15Model, getFloor15ModelLoader } from './world-assets.js';
 import { closeFiles } from './disc/files.js';
+import './phone-lite.js'; // 手機上縮小模型貼圖
 
 const SLIDE_SPEED = 22.5;  // m/s across the wet floor
 const JUMP = { up: 7.4, fall: 22 }; // m/s off the ground, m/s² back down: 1.2 m high, two thirds of a second

@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
 import { getFloor15ModelLoader, BLOOM_LAYER, makeFloatingLabel, extractFloor15InstancedModel } from './world-assets.js';
 import { loadModelFromUrl } from '../../shared/models/rig-loader.js';
+import { npcUrl } from './phone-lite.js';
 import { NICHES, DECKS, CAUSEWAY, CART_TRACKS, TOWN_ROADS, SALT_PILLARS } from './world-gorge.js';
 import { dressAsGorgeRock } from './world-scene.js';
 import { coreSwap, coreSwapInstances } from './disc/core-swap.js';
@@ -989,7 +990,7 @@ export function buildFloor15MapFill(scene, mats, {
     const entry = { def: { id: v.id, name: v.name, x: v.x, z: v.z }, homeX: v.x, homeZ: v.z, rotY: v.rotY, mesh: holder, nameplate, y: gy, rig: null, interactable: inter, _radius: 0.35 };
     extraNpcs.push(entry);
     extraInteractables.push(inter);
-    loadModelFromUrl(`${SHARED_NPC_BASE}${v.glb}`, {
+    loadModelFromUrl(npcUrl(`${SHARED_NPC_BASE}${v.glb}`), {
       targetHeight: v.height,
       role: v.role,
       enableAutoRig: true
@@ -1015,7 +1016,7 @@ export function buildFloor15MapFill(scene, mats, {
     const entry = { mesh: holder, procBody, rig: null, pts, curIdx: 0, speed, walkPhase: 0, pos: new THREE.Vector3(pts[0][0], gy, pts[0][1]) };
     patrols.push(entry);
     if (glb) {
-      loadModelFromUrl(`${SHARED_NPC_BASE}${glb}`, {
+      loadModelFromUrl(npcUrl(`${SHARED_NPC_BASE}${glb}`), {
         targetHeight: height,
         role,
         enableAutoRig: true

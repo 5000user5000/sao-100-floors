@@ -15,6 +15,7 @@ import { DiscCrowd } from './crowd.js';
 import { DiscStory } from './quests.js';
 import { airUniforms } from './air.js';
 import { sight } from '../sight.js';
+import { LITE, createCrashGuard } from '../phone-lite.js';
 import { PLACE_TEXT, SCENE_PLACES, HERO, FRONT, DECKED } from './places.js';
 import { LANDMARKS } from '../world-data.js';
 import { isEn, say, OUTER_PLACE_NAMES_EN, OUTER_PLACE_NOTES_EN, trFrozen } from '../i18n-en.js';
@@ -32,7 +33,15 @@ export class DiscWorld {
   }
 
   load() {
-    return (this._loading ??= this._load().catch((err) => { this.failed = err; console.warn('[Floor015] outer disc unavailable, keeping the painted vista:', err); return null; }));
+    if (this._loading) return this._loading;
+    const guard = createCrashGuard();
+    if (guard.skip) {
+      this.failed = new Error('skipped: this tab ran out of memory last time');
+      const e = this.engine, tell = () => { if (e._disposed) return; if (!e.started) { setTimeout(tell, 1000); return; } e.cb.onToast?.(say('⚠ 這支手機的記憶體不足以載入整座圓盤，這次只開放峽灣核心區。', '⚠ This phone ran out of memory loading the full disc. Only the core gorge is open this time.'), 'warn'); }; tell(); // 進場後才顯示，標題畫面會蓋住
+      return (this._loading = Promise.resolve(null));
+    }
+    guard.begin(); // 載入完再觀察 20 秒，居民與主場景也在這段時間進場
+    return (this._loading = this._load().finally(() => { setTimeout(guard.end, 20000); }).catch((err) => { this.failed = err; console.warn('[Floor015] outer disc unavailable, keeping the painted vista:', err); return null; }));
   }
 
   async _load() {
@@ -41,7 +50,7 @@ export class DiscWorld {
     step(0, '開始');
     const [, tx, leaves] = await Promise.all([loadField(DATA), loadTextureArray({ renderer: r, base: TEX.href, names: KIT_LAYER_NAMES, size: 512, onProgress: (k) => { this.progress = 0.45 * k; } }), loadLeaves(TEX.href, r)]);
     if (e._disposed) return null;
-    U.uKitA.value = tx.albedo; U.uKitN.value = tx.normal; this.textures = [tx.albedo, tx.normal, ...leaves];
+    U.uKitA.value = tx.albedo; U.uKitN.value = tx.normal; this.textures = [tx.albedo, tx.normal, ...leaves]; this._sharp = LITE || !tx.compressed; // 沒有壓縮格式時，換上的會是同樣大小的另一份
     step(0.45, '紋理');
     const maps = buildFieldTextures(r);
     this.terrain = new DiscTerrain(r, U, maps); this.water = new DiscWater(U, maps); this.flora = new DiscFlora(r, U, maps, leaves);
