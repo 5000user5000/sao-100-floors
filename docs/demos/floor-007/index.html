@@ -3304,7 +3304,7 @@ function updateMergedCellCulling() {
 }
 let lastShadowAt = -1, shadowWarmup = 3;
 // FPS 逐級升降檔（遲滯機制借 floor-001 frame-budget，級距 provisional）：
-// L1 關後處理 → L2 陰影減半 → L3 像素比降至 1；連續快視窗達標逐級恢復，不用重新整理。
+// L1 關後處理 → L2 陰影減半；S25 dynres 預設開時 level 最高 L2，像素改由 dynres 連續縮放（?dynres=0 才回舊 L3 像素比降至 1）；連續快視窗達標逐級恢復，不用重新整理。
 let lastFrameAt = 0;
 const frameStats = createFrameStats({ windowFrames: 300 }); // 近 300 幀 median／p95（效能預算規格口徑）
 // longtask 記錄：>50ms 主執行緒長任務（進廳建構/shader 編譯）獨立計數，
@@ -3335,7 +3335,7 @@ function renderPerfHud(now) {
     `合併 ${p.merged ?? '—'} 實例 ${p.instanced ?? '—'} meshes ${p.sceneMeshes ?? '—'}\n` +
     `像素比 ${fmt(p.pixelRatio, 2)}  預算 ${p.pixelBudget ? (p.pixelBudget / 10000).toFixed(0) + '萬px' : '—'}  陰影 ${p.shadowSize ?? '—'}  大廳 ${p.hallBuilt ? (p.hallInside ? '內' : '已建') : '未建'}  eco=${ecoMode ? 'on·不載sky反射' : 'off'}`;
 }
-function applyPerfLevel(level, prevLevel) {
+/* S25 apply：像素比變更必連動 lighting.resize，避免光照 buffer 尺寸與 canvas 脫節。 */ function applyDynres() { renderer.setPixelRatio(dynresPixelRatio()); renderer.setSize(innerWidth, innerHeight); lighting.resize?.(innerWidth, innerHeight); } /* provisional：EMA frame time >20ms 降 scale 0.05、<17ms 升 0.025（probe），cooldown 500/3000ms；待實機校準。 */ function stepDynres(frameMs) { if (!dynres.enabled || !(frameMs > 0) || frameMs > 250) return; dynres.emaMs = dynres.emaMs ? dynres.emaMs * 0.95 + frameMs * 0.05 : frameMs; if (dynres.cooldownMs > 0) { dynres.cooldownMs -= frameMs; return; } const target = dynres.emaMs > 20 ? Math.max(dynres.floor, dynres.scale - 0.05) : dynres.emaMs < 17 ? Math.min(1, dynres.scale + 0.025) : dynres.scale; if (target === dynres.scale) return; dynres.cooldownMs = target < dynres.scale ? 500 : 3000; dynres.scale = target; dynres.adjustments += 1; applyDynres(); } function applyPerfLevel(level, prevLevel) {
   if (level >= 1) lighting.downgradePost(); else lighting.restorePost();
   const shadowTarget = level >= 2 ? Math.max(512, perfTier.shadowSize / 2) : perfTier.shadowSize;
   if (sun.shadow.mapSize.x !== shadowTarget) {
@@ -3378,7 +3378,7 @@ function animate() {
     // 進/離廳寬限：轉場中與轉場後 2s 不餵降檔器。舊寫法 feed 照吃、level
     // 已變但 apply 被跳過，下一窗 changedTo=null 永不補套，level 與畫面脫節。
     if (!hallTransition && frameNow > perfCooldownUntil) {
-      const prevLevel = fpsDowngrader.level;
+      stepDynres(frameMs); const prevLevel = fpsDowngrader.level;
       const changedTo = fpsDowngrader.feed(frameNow - lastFrameAt);
       if (changedTo !== null) applyPerfLevel(changedTo, prevLevel); // 回到 L0 時 changedTo 為 0，須用 !== null
     }
