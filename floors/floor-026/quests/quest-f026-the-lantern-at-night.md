@@ -27,9 +27,8 @@ flag_rules:
     phases: ["night"]
     trigger: "陪芮恩把整條路走完一圈"
   flag_f026_wren_truth_told:
-    requires_flags: ["flag_f025_tampered_log_found"]
     phases: ["morning"]
-    trigger: "樹下會議以後，清晨在牧鈴村外，告訴芮恩那份報告被人改過"
+    trigger: "樹下會議以後，清晨在牧鈴村外，已經在第 25 層查到報告被改過的玩家告訴芮恩"
 ai_assisted: true
 ai_role: "層主定下芮恩用玩笑藏住難過，並選定玩家可以說出祕密、但有代價；其餘劇情與規則由 AI 補寫，層主已讀完英文版，中文稿待雙語核對"
 ai_workflow: "依 README.md 第 3 節與 npc-wren.md 擴寫；與第 25 層的銜接只寫『被改過』，不寫是誰改的"
