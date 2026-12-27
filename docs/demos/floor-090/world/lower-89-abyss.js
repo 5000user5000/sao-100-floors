@@ -14,7 +14,7 @@
  */
 
 import * as THREE from 'three';
-import { getSmartGltfLoader } from '../../floor-001/glb-rig-loader.js';
+import { loadGlb, loadTexture } from '../engine/files.js';
 
 const ABYSS_GLB_BASE = new URL('../models/abyss/', import.meta.url);
 const ABYSS_TEX_BASE = new URL('../textures/abyss/', import.meta.url);
@@ -462,10 +462,9 @@ function buildDeepCitadelPinpointStars(deepShelves, sharedUniforms) {
 
 function spawnAbyssGlbInstanced(parentGroup, glbFilename, transforms, matReplacementMap) {
   if (!transforms.length) return;
-  const loader = getSmartGltfLoader();
   const url = new URL(glbFilename, ABYSS_GLB_BASE).href;
 
-  loader.load(
+  loadGlb(
     url,
     (gltf) => {
       const meshes = [];
@@ -567,9 +566,8 @@ export function buildLower89StarlightAbyss(worldRoot, options = {}) {
   let targetQuestFactor = 1.0;
   let sweepFramesRemaining = 36;
 
-  const texLoader = new THREE.TextureLoader();
   const load2kTile = (rel, isColor) => {
-    const t = texLoader.load(new URL(rel, ABYSS_TEX_BASE).href);
+    const t = loadTexture(new URL(rel, ABYSS_TEX_BASE).href);
     t.wrapS = THREE.RepeatWrapping;
     t.wrapT = THREE.RepeatWrapping;
     t.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
