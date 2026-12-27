@@ -3,7 +3,8 @@ floor: 21
 name_zh: "第 21 層：赤砂流海與聽振岩城"
 name_en: "Floor 21: Crimson Dune Sea & Tremorhold"
 status: "draft"
-floor_keeper: "@jeffery0103"
+floor_keeper: "community-open"
+pioneer_draft: "@jeffery0103"
 canon_anchor: false
 diameter_km: 8.0
 recommended_level: "34-37"
