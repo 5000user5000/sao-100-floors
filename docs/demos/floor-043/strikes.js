@@ -3,7 +3,7 @@
 import { T } from './kit.js';
 import { onStage } from './foes.js';
 import { createBillows } from './billows.js';
-import { arms, recipeOf, stuffs } from './strikes-plan.js';
+import { arms, recipeOf, scenes, stuffs } from './strikes-plan.js';
 import { palette, score } from './strikes-score.js';
 
 const { sin, cos, abs, min, max, hypot, exp, PI, random } = Math;
@@ -465,9 +465,21 @@ export function createStrikes({ scene, sun, embers, heightAt, admit, body, rigOf
       near = max(4, (area.radius ?? 0) * 0.8, far * 0.8);
     return sheet.some((o) => heavy.has(o.k) && abs(o.f - f) < 14 && hypot(o.x - lx, o.z - lz) < near);
   }
-  // 不是招式、但也有影片的幾件事，從落下的那一格開始放。
-  const scenes = { 'shears.escape': ['shears.decoy', 14], 'vialbug.spill': ['vialbug.rupture', 47], 'hound.rally': ['hound.hunt', 62] },
-    free = [];
+  // 不是主動出招的幾件事，從落下的那一格開始放。
+  const free = [];
+  function stage(e, q) {
+    const [name, from, to, aim] = scenes[`${q.kind}.${e.type}`] ?? [];
+    if (!name) return;
+    const cues = sheetOf(name).filter((o) => o.f >= from && o.f <= to),
+      seat = { x: e.trap?.x ?? q.x, z: e.trap?.z ?? q.z, facing: q.facing },
+      mid = aim && cues.find((o) => heavy.has(o.k));
+    if (mid) {
+      const [s, c] = [sin(seat.facing), cos(seat.facing)];
+      seat.x -= c * mid.x + s * mid.z;
+      seat.z -= c * mid.z - s * mid.x;
+    }
+    free.push({ arm: arms[q.kind], sheet: cues, f: from, next: 0, seat });
+  }
   const crack = (o) => rifts.reduce((a, b) => (b.u.t.value > a.u.t.value ? b : a)).open(o);
   // 從一點迸開。side 是順著哪個方向，null 是往四周。
   function burst(p, r, arm, facing) {
@@ -558,8 +570,7 @@ export function createStrikes({ scene, sun, embers, heightAt, admit, body, rigOf
     // e 是規則送來的事件，q 是出招的怪物。
     strike(e, q) {
       if (!q || !arms[q.kind]) return;
-      const [name, from] = scenes[`${q.kind}.${e.type}`] ?? [];
-      if (name) free.push({ arm: arms[q.kind], sheet: sheetOf(name), f: from, seat: { x: q.x, z: q.z, facing: q.facing } });
+      stage(e, q);
       const r = recipeOf(q.kind, q.move?.plan.id ?? e.move, e);
       if (!r) return;
       // 礦脈和石刺一圈一圈往外冒，落在這一波的位置。
@@ -616,10 +627,9 @@ export function createStrikes({ scene, sun, embers, heightAt, admit, body, rigOf
       now += dt;
       for (const o of free) {
         o.f += dt * 60;
-        o.next ??= o.sheet.findIndex((c) => c.f >= o.f - dt * 60);
-        while (o.next >= 0 && o.next < o.sheet.length && o.sheet[o.next].f <= o.f) play(o.sheet[o.next++], o.seat, 0.8, o.arm);
+        while (o.next < o.sheet.length && o.sheet[o.next].f <= o.f) play(o.sheet[o.next++], o.seat, 0.8, o.arm);
       }
-      for (let i = free.length; i--; ) if (free[i].next < 0 || free[i].next >= free[i].sheet.length) free.splice(i, 1);
+      for (let i = free.length; i--; ) if (free[i].next >= free[i].sheet.length) free.splice(i, 1);
       const due = later.filter((o) => o.t <= now);
       if (due.length) later = later.filter((o) => o.t > now);
       for (const o of due) o.go();
