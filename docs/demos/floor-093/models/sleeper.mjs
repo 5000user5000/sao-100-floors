@@ -3,8 +3,9 @@
 import * as THREE from 'three';
 import { buildCaptain, pose } from './captain.mjs';
 import { newHead } from './folk.mjs';
-import { V, at, merge, limb } from '../core/build.mjs';
-import { sin, cos, PI, atan2, smooth, hash, mix } from '../core/math.mjs';
+import { V, at, merge, limb, barkMap } from '../core/build.mjs';
+import { tile } from '../core/tile.mjs';
+import { sin, cos, PI, atan2, smooth, hash, mix, lehmer } from '../core/math.mjs';
 // 皮膚泛青白，眉毛結霜，根痕爬到下顎
 const FACE = {
   skin: '#dcccc6', brow: 'rgba(92,72,62,.75)', bold: 0.0008, lash: '#3a2a28', tired: 0.5, flush: 0.12,
@@ -132,6 +133,7 @@ export function createSleeper({ env, hair = '#6a5546', hairDark = '#392c24', bla
   };
   g.add(new THREE.Mesh(frostG, fm));
   // 橫過膝上的細根
+  const bark = tile('bark') && barkMap(lehmer(93702), 1, 3);
   const roots = [
     [0.56, 0.5, 0.05],
     [0.34, 0.66, 0.042],
@@ -157,7 +159,11 @@ export function createSleeper({ env, hair = '#6a5546', hairDark = '#392c24', bla
   g.add(
     new THREE.Mesh(
       merge(roots),
-      new THREE.MeshStandardMaterial({ color: '#40322c', roughness: 0.95, emissive: '#0f2b27', emissiveIntensity: 0.3 }),
+      // 和庭院的主根同一種黑樹皮；圖沒有載到就用素色
+      new THREE.MeshStandardMaterial({
+        color: bark ? '#8d8596' : '#40322c',
+        map: bark, roughness: 0.95, emissive: '#0f2b27', emissiveIntensity: 0.3,
+      }),
     ),
   );
   const strand = new THREE.Mesh(

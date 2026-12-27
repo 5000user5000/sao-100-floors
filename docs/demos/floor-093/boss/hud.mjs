@@ -28,6 +28,31 @@ export function learn(P, L = lesson) {
   }
   return L.on;
 }
+// 血條旁邊那一格字，正式 Demo 的介面和這裡都會寫。以前是它先寫「可切換」、這裡再改回「睡著」，每一格兩次：
+// 看起來沒變，手機卻每一格都要重新排版、重畫介面（2026-12-27 第 19 場：介面剛變過的時候，掉格多八倍）。
+// 改成只有一個出口：回傳的 say(字) 蓋在它上面，say(null) 還給它；字沒有變就不碰網頁
+export function oneVoice(e, real = Object.getOwnPropertyDescriptor(globalThis.Node.prototype, 'textContent')) {
+  let shown = real.get.call(e),
+    theirs = shown,
+    mine = null;
+  const show = () => {
+    const s = mine ?? theirs;
+    if (s !== shown) real.set.call(e, (shown = s));
+  };
+  Object.defineProperty(e, 'textContent', {
+    configurable: true,
+    get: () => shown,
+    set(v) {
+      theirs = String(v);
+      show();
+    },
+  });
+  return over => {
+    mine = over;
+    show();
+  };
+}
+
 export function createHud(o) {
   const hud = make(o),
     { t, camera } = o,
@@ -92,13 +117,14 @@ export function createHud(o) {
     '<div id="items" class="hud"><span><kbd>E</kbd><b data-i18n="item.potion"></b> <i></i></span><span><kbd>F</kbd><b data-i18n="item.crystal"></b> <i></i></span></div><div id="duel" class="hud" hidden><b></b><span></span></div>',
   );
   const pFill = $('#pBar i'),
-    pInfo = $('#pState'),
+    pSay = oneVoice($('#pState')),
     aFill = $('#aBar i'),
-    aInfo = $('#aState'),
+    aSay = oneVoice($('#aState')),
     rescue = createRescue(o),
     bBar = $('#bBar'),
     bFill = bBar.querySelector('i'),
     bState = $('#bState'),
+    bSay = oneVoice(bState),
     stock = [...document.querySelectorAll('#items i')],
     duelBox = $('#duel'),
     labels = [...document.querySelectorAll('#team .two [data-i18n], #items [data-i18n]')],
@@ -136,29 +162,27 @@ export function createHud(o) {
                   ? t('hud.tank')
                   : '',
     );
-    if (g.ally.sealed) {
-      const s = $('#aState');
-      s.textContent = t('hud.sealed');
-      s._c = {};
-    }
     // 睡著或被纏住：血條換成樹根剩多少，文字也寫出來
-    for (const [who, fill, info] of [
-      [g.player, pFill, pInfo],
-      [g.ally, aFill, aInfo],
-      [a, bFill, bState],
+    for (const [who, fill, say] of [
+      [g.player, pFill, pSay],
+      [g.ally, aFill, aSay],
+      [a, bFill, bSay],
     ]) {
       const left = rootLeft(who),
         box = fill.closest('.unit');
       box.classList.toggle('roots', left !== null);
+      say(
+        who === g.ally && who.dead
+          ? t('b4.fallen')
+          : left !== null
+            ? t('hud.rootLeft', { what: t(who.state === 'sleep' ? 'hud.asleep' : 'hud.bound'), n: Math.ceil(left * 100) })
+            : who === g.ally && who.sealed
+              ? t('hud.sealed')
+              : null,
+      );
       if (left === null) continue;
       fill.style.transform = `scaleX(${left.toFixed(3)})`;
       fill._c = {};
-      info.textContent = t('hud.rootLeft', {
-        what: t(who.state === 'sleep' ? 'hud.asleep' : 'hud.bound'),
-        n: Math.ceil(left * 100),
-      });
-      info._c = {};
-      info._t = null;
     }
     set(stock[0], '×' + g.items.potion);
     set(stock[1], '×' + g.items.crystal);
@@ -305,6 +329,8 @@ export function createHud(o) {
             .join('')
         : '';
   }
+  // 離開庭院：蓋上去的字拿掉，別張地圖的介面用同一格
+  hud.release = () => [pSay, aSay, bSay].forEach(say => say(null));
   hud.update = (dt, g, on) => {
     update(dt, g, on);
     passive(g);
@@ -313,10 +339,6 @@ export function createHud(o) {
     trio(g, on);
     const b = g.boss;
     if (b.air > 0.6) msg.classList.add('off'); // 她在空中時就在畫面上緣，訊息先讓開
-    if (g.ally.dead) {
-      aInfo.textContent = t('b4.fallen');
-      aInfo._c = {};
-    }
     if (b.state === 'crack' && !g.over) {
       mark.hidden = false;
       const w = rootAt(b); // 裂口在她背後那截主根上

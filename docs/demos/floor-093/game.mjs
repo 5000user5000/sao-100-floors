@@ -716,7 +716,7 @@ export async function main({ touch = null, login = { on: false, done: Promise.re
     trim.update();
     renderer.render(scene, camera);
     zone?.painted?.(renderer);
-    if (ctx.live) ctx.why?.sent(zone.stage, tardy);
+    if (ctx.live) ctx.why?.sent(zone.stage, tardy, performance.now() - came);
     ctx.lap('render');
   }
   const playing = () => !!zone?.on && !zone.game.over && !menuOpen() && !document.hidden && !busy,
@@ -728,6 +728,7 @@ export async function main({ touch = null, login = { on: false, done: Promise.re
     manual = false,
     cost = 0,
     tardy = 0,
+    came = 0,
     live = false;
   renderer.setAnimationLoop(now => {
     timer.update(now);
@@ -747,10 +748,13 @@ export async function main({ touch = null, login = { on: false, done: Promise.re
     if (manual) return;
     ctx.live = live && playing();
     // 該畫這一格的時候，晚了幾毫秒才輪到（core/why.mjs）
+    came = now;
     tardy = performance.now() - now;
     if (ctx.live && raw < 0.5) {
       dynres.sample(now, raw * 1000);
-      if (raw > 0.025) zone.slow?.(raw * 1000, cost, parts);
+      ctx.why?.frame(raw * 1000);
+      // 超過 29 毫秒才是真的掉一格；25.0 是手機螢幕每秒 120 次時的晚半拍，另外數（core/why.mjs）
+      if (raw > 0.029) zone.slow?.(raw * 1000, cost, parts);
     } else dynres.reset(now);
     const began = performance.now();
     frame(Math.min(Math.max(timer.getDelta(), 0), 0.05), raw);
@@ -772,6 +776,8 @@ export async function main({ touch = null, login = { on: false, done: Promise.re
   /* ---------- 檢查用入口 ---------- */
   window.__demo = { renderer, scene, camera, setView: v => zone?.setView(v) };
   const api = {
+    // 檢查自己擺鏡頭時，畫之前要叫一次，不然天空的地平線還停在遊戲的鏡頭（core/sky-trim.mjs）
+    aim: () => trim.update(),
     get g() {
       return zone?.game;
     },
