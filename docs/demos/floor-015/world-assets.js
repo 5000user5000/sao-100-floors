@@ -13,6 +13,7 @@ import { createGround, createPavingMaterial, createPropMaterial, ageForeign, dre
 import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { isFloorFile, readCoreModel } from './disc/files.js';
 import { MeshoptDecoder } from '../floor-010/vendor/libs/meshopt_decoder.module.js';
 import { loadEnvGlb } from '../floor-001/env-model-loader.js?v=2';
 import { getSharedGltfLoader } from './shared-rig-loader.js';
@@ -37,9 +38,17 @@ const _f15LocalModelCache = new Map();
 const _f15LocalInstancedCache = new Map();
 let _f15MeshoptLoader = null;
 
+/** This floor's own models come through the shared asset loader (#684); borrowed ones keep the normal request. */
+class Floor15ModelLoader extends GLTFLoader {
+  load(url, onLoad, onProgress, onError = (err) => console.error(err)) {
+    if (!isFloorFile(url)) return super.load(url, onLoad, onProgress, onError);
+    readCoreModel(url).then((bytes) => this.parse(bytes, '', onLoad, onError)).catch(onError);
+  }
+}
+
 export function getFloor15ModelLoader() {
   if (!_f15MeshoptLoader) {
-    _f15MeshoptLoader = new GLTFLoader();
+    _f15MeshoptLoader = new Floor15ModelLoader();
     _f15MeshoptLoader.setMeshoptDecoder(MeshoptDecoder);
   }
   return _f15MeshoptLoader;

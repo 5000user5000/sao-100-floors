@@ -1,11 +1,12 @@
 // 全層地圖與小地圖：底圖 data/map.webp 由高度場與分布圖烘焙，地點、玩家與任務標記在這裡疊上去。
-// ai_assisted: true · human_reviewed: true
+// ai_assisted: true · human_reviewed: false
 import { DISC_R, CORE_R } from './field.js';
+import { fileUrl, knownUrl } from './files.js';
 import { TYPE_COLOR, PLACE_TEXT, SCENE_PLACES } from './places.js';
 import { isEn, say, CORE_SHORT_EN, CORE_FAR_EN, LANDMARK_EN, OUTER_PLACE_NAMES_EN, OUTER_PLACE_NOTES_EN } from '../i18n-en.js';
 export const MAP_URL = new URL('./data/map.webp', import.meta.url).href;
 const W = 720, C = W / 2, K = (C - 14) / DISC_R, X = (v) => C + v * K;
-let img = null; const image = () => { if (!img) { img = new Image(); img.decoding = 'async'; img.src = MAP_URL; } return img.complete && img.naturalWidth ? img : null; };
+let img = null; const image = () => { if (!img) { img = new Image(); img.decoding = 'async'; fileUrl(MAP_URL).then((u) => { img.src = u; }, () => setTimeout(() => { img = null; }, 30000)); } return img.complete && img.naturalWidth ? img : null; };
 const CORE_URL = new URL('./data/map_core.webp', import.meta.url).href, CORE_HALF = 345;
 const CORE_MIN = 4.2; // 放大到這個倍率，才展開核心峽谷的二十處據點
 const MAX_K = 26;
@@ -105,8 +106,8 @@ export function discMapHtml(ctx) {
   const farLabel = (id) => (isEn() ? (CORE_FAR_EN[id] || CORE_FAR[id]) : CORE_FAR[id]);
   return `<div class="f15-map" id="f15-map"><div class="f15-map-view">
     <svg class="fjord-chart fjord-chart-disc f15-worldmap" viewBox="${viewBox()}" role="group" aria-label="${esc(say('第 15 層全圖，直徑 8.6 公里', 'Floor 15 full map, 8.6 km diameter'))}">
-      <image href="${MAP_URL}" x="14" y="14" width="${W - 28}" height="${W - 28}"/>
-      <image class="core" href="${CORE_URL}" x="${X(-CORE_HALF).toFixed(3)}" y="${X(-CORE_HALF).toFixed(3)}" width="${(CORE_HALF * 2 * K).toFixed(3)}" height="${(CORE_HALF * 2 * K).toFixed(3)}"/>
+      <image data-file="${MAP_URL}" href="${knownUrl(MAP_URL)}" x="14" y="14" width="${W - 28}" height="${W - 28}"/>
+      <image class="core" data-file="${CORE_URL}" href="${knownUrl(CORE_URL)}" x="${X(-CORE_HALF).toFixed(3)}" y="${X(-CORE_HALF).toFixed(3)}" width="${(CORE_HALF * 2 * K).toFixed(3)}" height="${(CORE_HALF * 2 * K).toFixed(3)}"/>
       <circle cx="${C}" cy="${C}" r="${C - 13}" fill="none" stroke="#d6a85a" stroke-width="2"/>
       <g class="far">${far.map((p) => pin({ p, dx: p.cx < -50 ? -8 : 8, dy: 4, an: p.cx < -50 ? 'end' : 'start', s: 12 }, farLabel(p.id), pick(p.lm))).join('')}</g>
       <g class="near">${layout('core', core, 12 / view.f).map((q) => pin(q, '', pick(q.p.lm))).join('')}</g>
@@ -121,6 +122,7 @@ export function discMapHtml(ctx) {
 /** 掛上縮放、拖曳與選取；地圖頁每次重建後呼叫一次 */
 export function bindMap(root, ctx) {
   if (!root) return; const svg = root.querySelector('svg'), info = root.querySelector('.f15-map-card'), bar = root.querySelector('.f15-map-scale');
+  for (const el of svg.querySelectorAll('image[data-file]')) if (!el.getAttribute('href')) fileUrl(el.dataset.file).then((u) => el.setAttribute('href', u), () => {}); // 底圖沒到也能看地名與傳送
   const paint = () => {
     clampView(); svg.setAttribute('viewBox', viewBox()); const near = view.k >= CORE_MIN; svg.classList.toggle('zoomed', near); svg.style.touchAction = view.k > 1.01 ? 'none' : 'pan-y';
     for (const g of svg.querySelectorAll('[data-x]')) g.setAttribute('transform', `translate(${g.dataset.x} ${g.dataset.y}) scale(${(view.f / view.k).toFixed(5)})`);

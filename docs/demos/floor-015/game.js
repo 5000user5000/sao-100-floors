@@ -28,14 +28,15 @@ import * as THREE from 'three';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { createAincradCinemaPipeline } from '../floor-001/aincrad-lighting.js';
 import { Floor015AudioEngine } from './audio-engine.js';
-import { loadSharedGlb, getSharedGltfLoader } from './shared-rig-loader.js';
+import { loadSharedGlb } from './shared-rig-loader.js';
 import { loadFloor15Kirito } from './hero-kirito-loader.js';
 import { createFollowCamera } from '../../shared/camera/follow-camera.js';
 import { createBossCameraState } from './boss-camera.js';
 import { createBossAttackFx } from './attack-fx.js';
 import { sight } from './sight.js';
 import { createFloor15Stats } from './floor-systems.js';
-import { loadFloor15Model } from './world-assets.js';
+import { loadFloor15Model, getFloor15ModelLoader } from './world-assets.js';
+import { closeFiles } from './disc/files.js';
 
 const SLIDE_SPEED = 22.5;  // m/s across the wet floor
 const JUMP = { up: 7.4, fall: 22 }; // m/s off the ground, m/s² back down: 1.2 m high, two thirds of a second
@@ -1678,8 +1679,8 @@ export class Floor015BossGame {
   }
 
   async _loadCrassusBossGlb() {
-    const loader = getSharedGltfLoader();
-    const url = new URL('./models/boss_crassus.glb?v=2', import.meta.url).href;
+    const loader = getFloor15ModelLoader();
+    const url = new URL('./models/boss_crassus.glb', import.meta.url).href;
     return new Promise((resolve) => {
       loader.load(
         url,
@@ -3812,6 +3813,7 @@ export class Floor015BossGame {
     this.audio?.dispose?.();
     this.bossMixer?.stopAllAction?.();
     this.fpsMeter?.dispose();
+    closeFiles();
     this.warnings?.dispose();
     this.attackFx?.dispose();
     this.bossMotion?.dispose();

@@ -7,6 +7,7 @@
  *
  * Axes: +X east, -Z north, +Y up, 1 unit = 1 m.
  */
+import { readBytesNow } from './disc/files.js';
 
 /* ----------------------------------------------------------------------------
  * SMALL HELPERS
@@ -302,9 +303,8 @@ const MASK_GRID = { x0: -150, z0: -205, step: 0.25, w: 1200, h: 1560 };
 
 async function loadDeflated(file, bytes) {
   try {
-    const res = await fetch(new URL(`./models/scene/${file}`, import.meta.url));
-    if (!res.ok) return null;
-    const raw = new Uint8Array(await new Response(res.body.pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+    const packed = await readBytesNow(new URL(`./models/scene/${file}`, import.meta.url));
+    const raw = new Uint8Array(await new Response(new Blob([packed]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
     return raw.length === bytes ? raw : null;
   } catch {
     return null;
