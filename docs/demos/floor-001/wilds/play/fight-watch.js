@@ -1,6 +1,10 @@
-// 打鬥鏡頭看得到、按得到的部分：畫面邊緣的光、換一隻、開關。看誰、怎麼轉在 fight-eye.js。
+// 打鬥鏡頭看得到、按得到的部分：畫面邊緣的光、換一隻、看牠、開關。看誰、怎麼轉在 fight-eye.js。
+import { distance } from '../lib/math.js';
+
 const KEEPS = 'wilds-fight-eye'; // 外殼的框裡只到離開場景為止
 const SHOWN = 0.02;
+const CALLS = 2; // 塘邊的狼停下來的那一刻，「看牠」亮幾秒
+const SIGHT_WITHIN = 32; // 沒在打，但這麼近有戲看（泥塘對峙）：「看牠」也轉得過去。對峙三秒，一路往前跑也還在這個範圍
 
 function readChoice() {
   try {
@@ -11,9 +15,9 @@ function readChoice() {
 }
 
 export class FightWatch {
-  // canPlay()：現在能不能打；say(字)：沒在說別的才說；isLearning()：正在上課，先不說別的
-  constructor({ eye, player, canvas, isTouch, canPlay, say, isLearning = () => false }) {
-    Object.assign(this, { eye, player, isTouch, say, isLearning });
+  // canPlay()：現在能不能打；say(字)：沒在說別的才說；isLearning()：正在上課，先不說別的；sight()：不是在打人、可是值得回頭看的，{ x, y }，沒有是 null
+  constructor({ eye, player, fight, canvas, isTouch, canPlay, say, isLearning = () => false, sight = () => null }) {
+    Object.assign(this, { eye, player, fight, isTouch, say, isLearning, sight });
     const choice = readChoice();
     eye.isOn = choice ? choice === 'on' : !matchMedia('(prefers-reduced-motion: reduce)').matches; // 容易暈的人先關著
     this.lights = document.createElement('div');
@@ -35,20 +39,33 @@ export class FightWatch {
       event.preventDefault(); // 不要變成自動捲動
       next();
     });
-    this.offer = { key: 'next-foe', text: '換一隻', go: next };
+    this.offer = { key: 'next-foe', go: next };
   }
 
+  // 只剩一隻：轉過去看牠。關掉「看著對手」的人也能按，只轉這一次
   next() {
-    if (this.eye.next(this.player)) this.hasSwitched = true;
+    if (!this.canSwitch) this.eye.look(this.player, this.sightNear);
+    else if (this.eye.next(this.player, this.fight)) this.hasSwitched = true;
   }
 
   get canSwitch() {
-    return this.eye.isOn && this.eye.foes.length > 1;
+    return this.eye.foes.length > 1;
   }
 
-  // 手機右手那一邊的鈕；沒有第二隻就沒有
+  get sightNear() {
+    const sight = this.sight();
+    return sight && distance(sight, this.player) < SIGHT_WITHIN ? sight : null;
+  }
+
+  // 「看牠」要不要亮一下
+  get calls() {
+    return !this.canSwitch && this.sightNear?.seconds < CALLS;
+  }
+
+  // 手機右手那一邊的鈕；沒有在打、也沒有戲看就沒有
   get pill() {
-    return this.canSwitch ? this.offer : null;
+    const text = this.canSwitch ? '換一隻' : this.eye.foes.length || this.eye.target || this.sightNear ? '看牠' : null;
+    return text && Object.assign(this.offer, { text, calls: this.calls });
   }
 
   set isOn(isOn) {
@@ -73,7 +90,7 @@ export class FightWatch {
     // 驚嘆號留給手機和還沒打過幾隻的人
     const reads = !this.isTouch && this.eye.knowsThem;
     if (reads !== this.reads) document.body.classList.toggle('reads-beasts', (this.reads = reads));
-    if (!this.isTouch && this.canSwitch && !this.hasSwitched && !this.hasSaid && !this.isLearning()) {
+    if (!this.isTouch && this.eye.isOn && this.canSwitch && !this.hasSwitched && !this.hasSaid && !this.isLearning()) {
       this.hasSaid = true;
       this.say('按 R 看另一隻。');
     }

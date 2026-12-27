@@ -1,6 +1,6 @@
 // 坐到火堆旁，該說哪一句。只決定說什麼；句子在 rest-words.js。
 // 一次坐下說一句。同一句同一天不重複，輪著說的那幾句要輪完一輪才再出現；今天的都說過了，就安靜坐著。
-import { HINO, NOBODY } from './rest-words.js';
+import { HINO, NOBODY, TUSK_LINES } from './rest-words.js';
 
 const KEY = 'aincrad.f001.fireside'; // 說過哪幾句。外殼的框裡只到離開場景為止
 const FIRST = 'fire'; // 第一次坐到日野旁邊，記在 learned.js
@@ -22,13 +22,19 @@ export class Fireside {
     }
   }
 
+  // 說話前重讀一次：另一個分頁剛說過的也算說過。寫不進去的裝置只有這一頁記得，就不讀
+  #refresh() {
+    this.learned.refresh?.(); // 第一次坐下的那句，另一個分頁說過了也算
+    if (!this.cannotKeep) Object.assign(this.kept, this.#read());
+  }
+
   #take(line) {
     const { kept } = this;
     kept.said.push(line);
     try {
       this.storage().setItem(KEY, JSON.stringify(kept));
     } catch {
-      // 同上
+      this.cannotKeep = true;
     }
     return line;
   }
@@ -48,7 +54,8 @@ export class Fireside {
   }
 
   // 坐下了。hasHost：有人顧著這堆火。回傳要說的那一句，沒有是 null
-  sits({ hasHost, isFull, isRaining, isEvening, isNight, hasCompany }) {
+  sits({ hasHost, hasTusk, isFull, isRaining, isEvening, isNight, hasCompany }) {
+    this.#refresh();
     if (!hasHost) return this.#nextOf(NOBODY);
     const hadGrass = this.hasGrass;
     this.hasGrass = false;
@@ -59,11 +66,12 @@ export class Fireside {
     }
     const now = { hasCompany, isFull, isRaining, isEvening, isNight };
     const fits = Object.keys(now).find(when => now[when] && this.#isNew(HINO[when]));
-    return fits ? this.#take(HINO[fits]) : this.#nextOf(HINO.rounds);
+    return fits ? this.#take(HINO[fits]) : this.#nextOf(hasTusk ? [...HINO.rounds, ...TUSK_LINES] : HINO.rounds);
   }
 
   // 站起來要走
   leaves() {
+    this.#refresh();
     return this.#isNew(HINO.leaves) ? this.#take(HINO.leaves) : null;
   }
 }

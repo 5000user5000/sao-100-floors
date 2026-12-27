@@ -1,27 +1,33 @@
 // 路上的三堂課：揮、閃、水平斬。一次只有一句話，不停下遊戲，做到了說一句，就不再出現。
-// 第一次遇到對的情況才教：有一頭在吃草、有一頭在刨地、兩頭站在一起。路上固定站著的那四頭保證遇得到，先跑去打別的也算。
+// 第一次遇到對的情況才教：有一頭在吃草、有一頭在刨地、兩頭站在一起。第一課只指路邊那一頭；先打倒別處的野豬也算。
 // 站在哪、說什麼：legs/meadow/loop-table.js。
+import { OPENING } from '../fight/opening.js';
 import { distance } from '../lib/math.js';
 
 export const isBoar = foe => foe.kind === 'boar' || foe.alike === 'boar';
 
+// 衝過去了：人已經在牠的肩膀後面
+const hasPassed = ({ x, y, heading }, player) => (player.x - x) * Math.cos(heading) + (player.y - y) * Math.sin(heading) < 0;
+
 export class Lessons {
   // table：LESSONS；range：LESSON；learned：play/learned.js；isTouch：用手指玩
   // keepsLoot()：打倒了拿不拿得到東西；外殼沒說有背包的拿不到
-  constructor({ table, range, herds, roam, fight, hud, learned, isTouch, keepsLoot = () => false }) {
-    Object.assign(this, { table, range, fight, hud, learned, keepsLoot });
+  constructor({ table, range, herds, roam, tusk, fight, hud, learned, isTouch, keepsLoot = () => false }) {
+    Object.assign(this, { table, range, tusk, fight, hud, learned, keepsLoot });
     this.lessons = table.map(({ id, isMeek = false, line, again, keys, touch, done, doneBare = done }) => {
       const boars = herds.boars.filter(({ home }) => home?.lesson === id);
       boars.forEach((boar, i) => (boar.mate = boars[i + 1] ?? (i ? boars[0] : null)));
       return { id, isMeek, boars, text: `${line}（${isTouch ? touch : keys}）`, again, done, doneBare };
     });
     [this.swing, this.dodge, this.sweep] = this.lessons;
+    for (const boar of this.dodge.boars) boar.firstOpening = OPENING.lesson;
     this.near = null; // 正在教哪一課
     this.targets = []; // 那句話說的是哪幾頭：都在畫面外的話，邊上有箭頭指過去（play/edge-arrow.js）
     this.pawing = null; // 正在刨地、要衝過來的那一頭：{ foe, rushed 衝了沒有, dodged 閃了沒有 }
     this.missed = 0; // 沒閃到幾次了
     fight.onHit = (key, hits) => {
-      if (hits.some(foe => foe.isGone && isBoar(foe))) this.#pass(this.swing); // 打倒狼沒有皮，不算這一課
+      if (this.byTusk || hits.some(foe => foe.kind === 'tusk')) return;
+      if (hits.some(foe => foe.isGone && isBoar(foe))) this.#pass(this.swing); // 先打倒別處的野豬也算會了；狼、獨牙不算
       if (key === 0 && hits.length > 1) this.#pass(this.sweep);
     };
     if (roam) roam.isKept = at => this.isRunning && this.lessons.some(({ boars }) => boars.some(({ home }) => distance(home, at) < range.clear));
@@ -66,9 +72,14 @@ export class Lessons {
     const { range, learned, fight } = this;
     for (const { boars } of this.lessons) for (const boar of boars) boar.isSeenNear = distance(boar, player) < range.clear;
     this.arrange();
-    this.#watchRush(player);
+    const { tusk } = this;
+    this.byTusk = tusk && (!tusk.isGone || tusk.fall > 0) && distance(tusk, player) < range.leaves;
+    if (this.byTusk) this.near = this.pawing = null;
+    else this.#watchRush(player);
     this.targets = [];
-    const text = learned.isKnown && !isBusy ? this.#lineFor(player) : null;
+    const text = learned.isKnown && !isBusy && !this.byTusk ? this.#lineFor(player) : null;
+    if (isBusy) this.near = null;
+    this.hud.inLesson = Boolean(this.near);
     if (this.near === this.sweep || player.along > this.table.at(-1).boars[0].along) learned.isKnown && learned.addLesson('skills'); // 三顆鈕：教到的時候，或已經走過頭
     fight.knowsSkills = !learned.isKnown || this.isDone(this.sweep) || learned.hasLesson('skills');
     fight.isLearning = Boolean(this.near) || !fight.knowsSkills;
@@ -87,7 +98,7 @@ export class Lessons {
     const nearer = (a, b) => distance(a, player) - distance(b, player);
     const around = lesson => this.fight.foes.filter(foe => isBoar(foe) && !foe.isGone && distance(foe, player) < withinOf(lesson)).sort(nearer);
     if (!this.isDone(swing)) {
-      this.targets = around(swing).slice(0, 1);
+      this.targets = around(swing).filter(foe => swing.boars.includes(foe)).slice(0, 1);
       this.near = this.targets.length ? swing : null;
     } else if (!this.isDone(sweep)) {
       const all = around(sweep);
@@ -98,7 +109,7 @@ export class Lessons {
     return this.near?.text ?? null;
   }
 
-  // 從刨地看到衝完：衝的時候閃了、這一趟沒撞到，就是學會了
+  // 從刨地看到衝完：衝的時候閃了、這一趟沒撞到，就是學會了。牠一從旁邊衝過去就說，等牠停下來再跑就來不及了
   #watchRush(player) {
     const { fight, range } = this;
     if (this.isDone(this.dodge)) this.pawing = null;
@@ -110,6 +121,11 @@ export class Lessons {
     if (isRushing) {
       pawing.rushed = true;
       pawing.dodged ||= Boolean(fight.slide);
+      if (pawing.dodged && !foe.isHalted && !foe.isGone && hasPassed(foe, player)) {
+        this.pawing = null;
+        this.#pass(this.dodge);
+        return;
+      }
     }
     if (foe.isComing && !foe.isGone && distance(foe, player) < range.paws + 6) return;
     this.pawing = null;

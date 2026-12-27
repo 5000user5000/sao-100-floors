@@ -15,12 +15,14 @@ const SIZES = {
 };
 /** 弧線從主要的鈕的左邊（184°）繞到上面（82°）。 */
 const [FROM, TO] = [184, 82];
+const TWO_LINES = 1.2;
 
 /**
  * w、h：畫面；safe：瀏海與底部橫條；acts：弧線上有幾顆；left：左手攻擊（左右對調）。
+ * corner：兩個上角已經有別的東西，各佔到多低：near 是拇指那一邊，far 是另一邊。戰鬥鈕和情境鈕都不伸進去。
  * 回傳每一樣的中心與大小。搖桿沒有固定的位置：zone 是可以按的那一半，rest 是示意手勢的地方。
  */
-export function place({ w, h, safe = {}, acts = 4, left = false }) {
+export function place({ w, h, safe = {}, acts = 4, left = false, corner = null }) {
   const kind = kindOf(w, h), s = { ...SIZES[kind] }, [top, right, bottom, far] = ['top', 'right', 'bottom', 'left'].map((k) => safe[k] ?? 0);
   if (kind !== 'tablet' && Math.min(w, h) < 375) Object.assign(s, { main: 76, act: 54, pill: 48, reach: 50 });
   const step = acts > 1 ? (FROM - TO) / (acts - 1) : 0;
@@ -30,14 +32,29 @@ export function place({ w, h, safe = {}, acts = 4, left = false }) {
   const over = Math.max(s.main / 2, ring * Math.cos(TO * DEG) + s.act / 2);      // 弧線最右邊那顆比主要的鈕突出去多少
   const cx = w - (left ? far : right) - s.edge - over, cy = h - bottom - lift - s.main / 2;
   const flip = (x) => (left ? w - x : x);
-  const arc = Array.from({ length: acts }, (_, i) => { const a = (FROM - step * i) * DEG; return { x: flip(cx + ring * Math.cos(a)), y: cy - ring * Math.sin(a), size: s.act }; });
+  const main = { x: flip(cx), y: cy, size: s.main };
+  const at = (x, y) => ({ x: flip(x), y, size: s.act });
+  // 很矮的手機：弧線最上面那顆會伸進右上角的時鐘。改成主要的鈕旁邊兩排
+  const isRows = kind === 'side' && corner && cy - ring - s.act / 2 < corner.near + 4;
+  const cell = s.act + s.gap, near = cx - s.main / 2 - 14 - s.act / 2, low = cy + (s.main - s.act) / 2;
+  const arc = Array.from({ length: acts }, (_, i) => { if (isRows) return at(near - Math.floor(i / 2) * cell, low - (i % 2) * cell); const a = (FROM - step * i) * DEG; return at(cx + ring * Math.cos(a), cy - ring * Math.sin(a)); });
+  /** 再多一顆鈕放哪裡（藥水）：弧線的左上角剛好空著。 */
+  const spare = isRows ? at(near - Math.ceil(acts / 2) * cell, low) : at(cx - ring * 0.98, cy - ring * 0.98);
   const roof = Math.min(cy - s.main / 2, ...arc.map((p) => p.y - p.size / 2));
   const side = (left ? far : right) + (kind === 'tablet' ? s.edge : 14);
-  const main = { x: flip(cx), y: cy, size: s.main };
+  // 字多的情境鈕有兩行，比 pill 高。鈕的上面放不下（會蓋到上角的時鐘、坐下），就疊在鈕的旁邊、上角的東西下面
+  const tall = s.pill * TWO_LINES;
+  const isBeside = kind === 'side' && corner && (isRows || roof - 8 - tall < corner.near);
+  const taken = [...arc, main, spare].map((p) => (left ? p.x + p.size / 2 : w - p.x + p.size / 2));
+  const wide = Math.min(184, Math.floor(w * 0.31)); // 橫放：兩顆並排，不碰到另一邊
+  const pill = (i) => {
+    if (isBeside) { const start = Math.max(...taken) + 8; return { side: start, bottom: h - Math.max(corner.near, corner.far) - 8 - tall - i * (tall + 8), height: s.pill, most: Math.min(184, w - start - 14) }; }
+    return { side: side + (kind === 'side' ? i * (wide + 10) : 0), bottom: h - roof + 8 + (kind === 'side' ? 0 : i * (s.pill + 8)), height: s.pill, most: kind === 'side' ? wide : kind === 'tablet' ? 300 : Math.min(236, w * 0.56) };
+  };
   return {
-    kind, main, arc, reach: s.reach,
+    kind, main, arc, spare, reach: s.reach,
     /** 情境鈕：貼著拇指那一邊，第一顆永遠在同一個地方；第二顆疊在上面，橫放的手機沒有那麼高，就排在旁邊。side 是離那一邊多遠，bottom 是下緣離畫面下緣多遠，most 是最寬。 */
-    pills: [0, 1].map((i) => ({ side: side + (kind === 'side' ? i * 194 : 0), bottom: h - roof + 8 + (kind === 'side' ? 0 : i * (s.pill + 8)), height: s.pill, most: kind === 'side' ? 184 : kind === 'tablet' ? 300 : Math.min(236, w * 0.56) })),
+    pills: [0, 1].map(pill),
     /** 鈕佔的範圍（情境鈕不算）：別的字不要放進來。 */
     box: { x0: left ? 0 : Math.min(...arc.map((p) => p.x - p.size / 2), main.x - main.size / 2), x1: left ? Math.max(...arc.map((p) => p.x + p.size / 2), main.x + main.size / 2) : w, y0: roof, y1: cy + Math.max(s.main, s.act) / 2 },
     zone: left ? [w / 2, w] : [0, w / 2],

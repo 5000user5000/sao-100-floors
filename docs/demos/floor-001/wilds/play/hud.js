@@ -7,6 +7,7 @@ import { createLifeMarks } from './life-bar.js';
 const ARRIVE_WITHIN = 20;
 const LEAVE_BEYOND = 95;
 const PLACE_SECONDS = 4.6;
+const SHORT = 28; // 這麼多字以內，斷在標點後面也不會多出一行（360 寬量過，30 字起會）
 const KEEPS_FOR = 25; // 收著的話，過這麼多秒就不說了
 
 // 這個停點現在有哪一群；沒有是 undefined
@@ -34,12 +35,18 @@ export class Hud {
     this.currentStop = null;
     this.placeSeconds = 0;
     this.messageSeconds = 0;
-    this.isBusy = () => false; // 正在打、正在上課：風景、旁人和地名的話先收著，結束再說。main.js 給
+    this.isBusy = () => false; // 正在打、正在上課。main.js 給
+    this.isHolding = () => this.isBusy(); // 風景、旁人和地名的話先收著，結束再說。比 isBusy 久一點：牠喘氣的空檔也還在打。main.js 給
     this.waiting = {}; // 收著的：{ place: [地名, 那一句, 還留幾秒, about], line: [一句話, 幾秒, 還留幾秒, holds] }
   }
 
-  say(text, seconds = 4) {
+  #write(text) {
     this.message.textContent = text;
+    this.message.classList.toggle('short', text.length <= SHORT);
+  }
+
+  say(text, seconds = 4) {
+    this.#write(text);
     this.message.classList.remove('teaches');
     this.message.classList.add('on');
     this.messageSeconds = seconds;
@@ -48,7 +55,7 @@ export class Hud {
 
   // 風景和旁人的話。holds()：收著的這段時間過去，這句話還對不對；不對就不說了
   murmur(text, seconds = 4, holds = () => true) {
-    if (this.isBusy()) {
+    if (this.isHolding()) {
       this.waiting.line = [text, seconds, KEEPS_FOR, holds];
       return;
     }
@@ -60,7 +67,7 @@ export class Hud {
   // 打起來了：已經在畫面上的也收掉。結束了：把收著的說完
   #holdScenery(dt) {
     const { waiting } = this;
-    if (this.isBusy()) {
+    if (this.isHolding()) {
       if (this.placeSeconds > 0) waiting.place = [this.place.querySelector('b').textContent, this.place.querySelector('span').textContent, KEEPS_FOR, this.about];
       if (this.isScenery && this.messageSeconds > 0) waiting.line = [this.message.textContent, this.messageSeconds, KEEPS_FOR, this.holds];
       if (this.isScenery || this.isHint) this.messageSeconds = 0;
@@ -118,7 +125,7 @@ export class Hud {
     this.messageSeconds -= dt;
     if (this.placeSeconds < 0) this.place.classList.remove('on');
     if (this.messageSeconds < 0) {
-      if (this.kept && this.message.textContent !== this.kept) this.message.textContent = this.kept;
+      if (this.kept && this.message.textContent !== this.kept) this.#write(this.kept);
       this.message.classList.toggle('on', Boolean(this.kept));
       if (this.kept) this.message.classList.add('teaches');
     }
@@ -152,12 +159,13 @@ export class Hud {
 
   // 不在路上的地方（對岸的村子），由那一段路自己決定什麼時候說。about：是哪個停點的，那一群在不在
   announce(name, line, about = {}) {
-    if (this.isBusy()) {
+    if (this.isHolding()) {
       this.waiting.place = [name, line, KEEPS_FOR, about];
       return;
     }
     this.place.querySelector('b').textContent = name;
     this.place.querySelector('span').textContent = line;
+    this.place.classList.toggle('short', line?.length <= SHORT);
     this.place.classList.add('on');
     this.placeSeconds = PLACE_SECONDS;
     this.about = about;
@@ -173,12 +181,10 @@ export class Hud {
     bar.style.background = life > 50 ? '#8fd06a' : life > 25 ? '#e2b64a' : '#d4553c';
   }
 
-  flashHurt(stillStanding) {
+  flashHurt() {
     this.veil.style.background = '#5a120c';
     this.veil.style.opacity = 0.34;
-    setTimeout(() => {
-      if (stillStanding()) this.veil.style.opacity = 0;
-    }, 140);
+    setTimeout(() => (this.veil.style.opacity = 0), 140); // 倒下的那一下也照樣退，不蓋住倒下的樣子
   }
 
   // 倒下、還沒坐起來：四周暗一點，還看得到自己
@@ -201,7 +207,7 @@ export class Hud {
 // 右上角的時刻面板：試作用，讓人不必等
 // sides：用手指玩的裝置才有，{ isSwapped, onSwap }
 // watch：打鬥時自動看著對手，見 fight-watch.js
-export function createTimePanel({ moments, isRaining, onMoment, onRain, onMute, watch, sides, quality, onQuality }) {
+export function createTimePanel({ moments, isRaining, onMoment, onRain, onMute, watch, sides, quality, onQuality, onOpen = () => {} }) {
   const body = find('#dial-body');
   const opener = find('#dial-open');
   const addButton = (text, onClick, isWide) => {
@@ -247,6 +253,7 @@ export function createTimePanel({ moments, isRaining, onMoment, onRain, onMute, 
     opener.setAttribute('aria-expanded', !body.hidden);
     document.body.classList.toggle('choosing', !body.hidden); // 手機上會跟互動按鈕擠在一起
     if (body.hidden) giveKeysBack();
+    else onOpen(); // 正按著攻擊、推著搖桿的手指先放掉
   });
   return {
     // 按按鈕或按 M 都走這裡，字才會對

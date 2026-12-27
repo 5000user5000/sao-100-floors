@@ -28,6 +28,9 @@ import { mend, mendingFor } from './mending.js';
 export const STROLL_SPEED = 1.7; // 慢慢走：輕推搖桿，或按住 C
 export const WALK_SPEED = 2.55; // 平常前進是快步走
 export const RUN_SPEED = 6.2; // 按住 Shift，或搖桿推到底
+export const LONG_RUN_SPEED = 7.8; // 趕路：周圍平靜、一直往前跑，慢慢放開到這麼快。衝刺的姿勢到這裡才完整
+export const LONG_RUN = { calm: 4, unhurt: 8, after: 1, over: 3, slack: 0.3 }; // 沒在打、沒被追幾秒，沒挨打幾秒，才算平靜；跑幾秒以後開始加快；花幾秒加到底；手指鬆掉或急轉這麼短，不重新算
+const STARTS = { walk: 2.8, run: 4.5 }; // 起步多快。跑的起步俐落一點，走路照舊先走一兩步
 const BODY_RADIUS = 0.3;
 const RAIL = 0.07;
 const CARRIED = ['basket', 'uncork', 'drink']; // 這些姿勢邊走邊拿著
@@ -45,12 +48,14 @@ export const isWater = (x, y) => !isOnDeck(x, y) && (distanceToStream(x, y) < 3.
 export class Player {
   // solids、walls：擋路的圓和直線；people：居民，也擋路；whyBlocked(x, y)：這裡不能去的原因，可以去就是 null；isDangerous(x, y)：安全範圍裡的例外；
   // onBlocked、onHurt、onFall：要讓畫面知道的事。onFall(停點, 是誰)：停點是 null 就在原地坐起來
+  // stoneTop(x, y)：散在地上的石頭，那裡的面多高；沒有石頭是 -Infinity
   // isFighting()、hasCompany()（旁邊有別的玩家也坐著）、fallsHard()（倒一次就要送回哪個停點，不送是 null）、sees(點)（鏡頭正朝著那邊）
   constructor(options) {
     Object.assign(this, options);
     this.x = 0;
     this.y = 0;
     this.height = 0;
+    this.onStone = 0; // 踩在石頭上，身體比地高多少
     this.heading = 0;
     this.brace = 0;
     this.speed = 0;
@@ -71,6 +76,10 @@ export class Player {
     this.offRoad = 0;
     this.push = { x: 0, y: 0 };
     this.secondsSinceHurt = Infinity;
+    this.isHunted = false; // 正在打，或有野獸在追；由 main.js 每一格告訴這裡
+    this.calmFor = Infinity;
+    this.ranFor = 0; // 平靜地一直往前跑了幾秒
+    this.brokeOffFor = 0; // 中斷了幾秒
     this.metWalls = new Set(); // 哪幾種擋法說過了
     this.lastDry = null; // 最後一次站在乾地上的位置
     this.seat = null; // 坐著的時候在哪；由 deeds.js 決定
@@ -100,7 +109,7 @@ export class Player {
       return false;
     return !this.walls.some(wall => {
       const along = (x - wall.x) * wall.tx + (y - wall.y) * wall.ty;
-      return along > 0 && along < wall.length && Math.abs((y - wall.y) * wall.tx - (x - wall.x) * wall.ty) < BODY_RADIUS;
+      return along > 0 && along < wall.length && Math.abs((y - wall.y) * wall.tx - (x - wall.x) * wall.ty) < BODY_RADIUS + (wall.radius ?? 0);
     });
   }
 
@@ -138,6 +147,9 @@ export class Player {
     return null;
   }
 
+  // 腳踩的地方：地、木板，或一顆石頭的頂上
+  #treadHeight = (x, y) => Math.max(floorHeight(x, y), this.stoneTop?.(x, y) ?? -Infinity);
+
   #isInWater(at) {
     return isWater(at.x, at.y) && !this.#positionOnBridge(at).isOn;
   }
@@ -153,7 +165,7 @@ export class Player {
       if (!this.canStandAt(at.x, at.y) || isInWalls(at.x, at.y)) break;
       if (this.people.solids.some(s => distance(at, s) < s.radius + BODY_RADIUS)) break;
       if (this.walls.some(w => stopAtWall(at, start, w, BODY_RADIUS + RAIL))) break;
-      if (foes.some(foe => distance(at, foe) < step.clearance)) break;
+      if (foes.some(foe => distance(at, foe) < (foe.clearance?.(at) ?? step.clearance))) break;
       walked = far;
     }
     this.nudge(step.x * walked, step.y * walked);
@@ -172,6 +184,7 @@ export class Player {
   // intent：{ forward, right, runs }；yaw：鏡頭朝哪
   update(dt, intent, yaw) {
     const before = { x: this.x, y: this.y };
+    this.calmFor = this.isHunted ? 0 : this.calmFor + dt;
     this.#steer(dt, intent, yaw);
     if (this.seat && (this.speed < 0.5 || this.seat.moves))
       Object.assign(this, { x: this.seat.x, y: this.seat.y, heading: this.seat.heading });
@@ -179,7 +192,7 @@ export class Player {
     this.#stopAtFences(before);
     // 兩個擋人的圓之間有時露出屋角。用已登記的屋身守住視線起點，舊位置在裡面仍能走出來。
     if (!this.seat && isInWalls(this.x, this.y) && !isInWalls(before.x, before.y)) Object.assign(this, before);
-    this.#stayOnLand(before);
+    this.#stayOnLand(before, dt);
     this.#locate();
     this.#recover(dt);
     this.#lieDown(dt);
@@ -194,9 +207,10 @@ export class Player {
     this.brace += ((pressing ? 1 : 0) - this.brace) * easeFactor(dt, pressing ? 10 : 6);
     this.figure.update(dt, pace, this.isDown ? 'fallen' : this.pose, {
       brace: this.brace,
+      backs: Boolean(this.stance?.isFixed) && (this.x - before.x) * Math.cos(this.heading) + (this.y - before.y) * Math.sin(this.heading) < -travel * .3,
       bank: this.lean * Math.min(1, this.speed / 5),
       groundUnder:
-        this.lying > 0 || this.isOnBridge || this.seat?.lift || this.seat?.height ? null : groundUnder(this.figure.mesh, floorHeight),
+        this.lying > 0 || this.isOnBridge || this.seat?.lift || this.seat?.height ? null : groundUnder(this.figure.mesh, this.#treadHeight),
       seat: this.#seatUnder(),
       arm: this.stance?.arm, hit: this.hit ?? this.stance?.step,
     });
@@ -213,16 +227,28 @@ export class Player {
     return { up: local(height), footing: footing === undefined ? undefined : local(footing), isAstride };
   }
 
+  // 跑多快。有野獸在追就回到平常的跑速：甩不甩得掉，照牠們原本的速度算
+  #runSpeed(dt, goesOn) {
+    const isCalm = this.calmFor >= LONG_RUN.calm && this.secondsSinceHurt >= LONG_RUN.unhurt && !this.stance;
+    if (goesOn && Math.abs(this.lean) <= 0.9) {
+      this.brokeOffFor = 0;
+      this.ranFor += dt;
+    } else this.brokeOffFor += dt;
+    if (!isCalm || this.brokeOffFor > LONG_RUN.slack) this.ranFor = 0;
+    return lerp(RUN_SPEED, LONG_RUN_SPEED, smoothstep(LONG_RUN.after, LONG_RUN.after + LONG_RUN.over, this.ranFor));
+  }
+
   #steer(dt, { forward, right, runs, strolls }, yaw) {
     const amount = Math.min(1, Math.hypot(forward, right));
     const wantsToMove = amount > 0.08 && !this.isDown;
     this.wantsToMove = wantsToMove;
-    const topSpeed = runs ? RUN_SPEED : WALK_SPEED;
+    const runSpeed = this.#runSpeed(dt, runs && wantsToMove && amount > 0.9 && !strolls);
+    const topSpeed = runs ? runSpeed : WALK_SPEED;
     // 搖桿推一半以下是走路，推到底才是平常的速度
     const eased = amount < 0.5 ? STROLL_SPEED * amount * 2 : lerp(STROLL_SPEED, topSpeed, amount * 2 - 1);
     const { isFixed = false, pace: slows = 1, slide = null } = this.stance ?? {};
     const wanted = wantsToMove ? (strolls ? STROLL_SPEED * amount : eased) * slows * (this.isDrinking ? POTION.slows : 1) : 0;
-    this.speed += (wanted - this.speed) * easeFactor(dt, wanted > this.speed ? 2.8 : isFixed ? 10 : 6); // 起步先走一兩步才跑起來
+    this.speed += (wanted - this.speed) * easeFactor(dt, wanted > this.speed ? (runs ? STARTS.run : STARTS.walk) : isFixed ? 10 : 6);
     if (slide) this.speed = 0;
     let stride = 1;
     this.lean = 0;
@@ -283,7 +309,7 @@ export class Player {
     return { along, isOn };
   }
 
-  #stayOnLand(before) {
+  #stayOnLand(before, dt) {
     const { bridge } = this;
     const { along, isOn } = this.#positionOnBridge();
     this.isOnBridge = isOn;
@@ -303,7 +329,11 @@ export class Player {
       this.onBlocked(blocked);
     }
     const ontoDeck = isOn ? smoothstep(bridge.halfLength, bridge.halfLength - 0.9, Math.abs(along)) : 0;
-    const floor = floorHeight(this.x, this.y);
+    // 踩上石頭：身體跟著上去，快但不跳；腳各自找自己的面
+    const bare = floorHeight(this.x, this.y);
+    const rise = isOn || this.seat ? 0 : this.#treadHeight(this.x, this.y) - bare;
+    this.onStone += clamp(rise - this.onStone, -4 * dt, 4 * dt);
+    const floor = bare + this.onStone;
     // seat.height：跳在半空中，高度由外面給
     this.height = this.seat?.height ?? (isOn ? lerp(floor, bridge.height, ontoDeck) : floor) + (this.seat?.lift ?? 0);
   }
@@ -356,7 +386,7 @@ export class Player {
       left: hit.y * Math.cos(this.heading) - hit.x * Math.sin(this.heading),
       ahead: hit.x * Math.cos(this.heading) + hit.y * Math.sin(this.heading),
     });
-    this.figure.update(0, this.speed, this.pose, { hit, arm: this.stance?.arm, groundUnder: groundUnder(this.figure.mesh, floorHeight) });
+    this.figure.update(0, this.speed, this.pose, { hit, arm: this.stance?.arm, groundUnder: groundUnder(this.figure.mesh, this.#treadHeight) });
     this.life -= damage;
     this.secondsSinceHurt = 0;
     this.sound.at('hit', this, reaction?.sound);
@@ -400,6 +430,7 @@ export class Player {
     const x = this.x + side * Math.sin(this.heading), y = this.y - side * Math.cos(this.heading);
     if (isOnDeck(x, y)) return deckSurface(x, y);
     if (floorHeight(x, y) > groundHeight(x, y) + .1) return 'wood';
+    if (this.#treadHeight(x, y) > floorHeight(x, y) + .05) return 'road';
     if (waterDepth(x, y) > .06) return 'water';
     return this.footingSound(x, y);
   }
@@ -407,7 +438,7 @@ export class Player {
   // 躺在草地上：慢慢放平。睡了一陣子，有人來蓋了一條毯子
   #lieDown(dt) {
     const isNapping = this.pose === 'nap' && this.speed < 0.5;
-    const step = this.isDown ? dt / 0.55 : isNapping ? dt / 1.4 : -dt / 0.9; // 倒下比躺下快
+    const step = this.isDown ? dt / FALL.drops : isNapping ? dt / 1.4 : -dt / 0.9; // 倒下比躺下快
     this.lying = clamp((this.lying ?? 0) + step, 0, 1);
     this.asleepFor = isNapping ? (this.asleepFor ?? 0) + dt : 0;
     if (this.asleepFor > 8 && !this.blanket) {

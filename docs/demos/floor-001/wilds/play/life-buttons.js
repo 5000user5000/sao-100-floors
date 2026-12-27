@@ -86,13 +86,6 @@ export class LifeButtons {
       bottle.setAttribute('aria-busy', on);
     });
     const layout = this.thumbs?.pad.layout;
-    if (layout) this.#put('layout', layout, ({ main, arc }) => this.#place(main, arc));
-  }
-
-  // 一圈鈕的左上角剛好空著
-  #place(main, arc) {
-    const ring = Math.hypot(arc[0].x - main.x, arc[0].y - main.y);
-    const side = Math.sign(arc[0].x - main.x) || -1;
-    Object.assign(this.bottle.style, { left: `${main.x + side * ring * 0.98 - SIZE / 2}px`, top: `${main.y - ring * 0.98 - SIZE / 2}px` });
+    if (layout) this.#put('layout', layout, ({ spare }) => Object.assign(bottle.style, { left: `${spare.x - SIZE / 2}px`, top: `${spare.y - SIZE / 2}px` }));
   }
 }

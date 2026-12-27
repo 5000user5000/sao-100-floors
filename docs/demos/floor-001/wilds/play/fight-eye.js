@@ -44,6 +44,10 @@ export const EYE = {
   within: 15, // 這麼近、正在打的才看
   lets: 20, // 這麼遠就放手
   recent: 6, // 打過牠幾秒內都算在打
+  looks: 0.25, // 按「看牠」：幾秒轉到
+  sight: { shoulder: 0.42, beside: 0, tilt: 0.14, foeAt: [0.15, 0] }, // 看的不是對手（泥塘對峙）：鏡頭還是平常的樣子，擺在自己右邊一點，不被自己擋住
+  returns: { after: 1.5, seconds: 0.35, quiet: 1.2 }, // 一邊逃一邊回頭看：看到以後幾秒自己轉回跑的方向、轉幾秒；這麼多秒內出過招就算在打，不轉回來
+  regains: 0.35, // 回頭看著跑的時候，鏡頭轉回離跑的方向這麼近，才又照鏡頭的方向跑
   yields: 1, // 玩家轉過鏡頭之後，幾秒內不去帶
   meant: 0.03, // 轉了這麼多才算玩家要轉，點一下滑鼠的抖動不算
   picks: 0.35, // 玩家自己轉到誰面前（差這麼多以內），就改看誰
@@ -66,9 +70,9 @@ export const awayFor = (rig, foe, count = 1) => rig.away * (1 + EYE.backs * Math
 export const shapeOf = aspect => (aspect < 0.8 ? 'tall' : aspect < 1.55 ? 'square' : 'wide');
 
 const bearing = (from, to) => Math.atan2(to.y - from.y, to.x - from.x);
-const isHostile = foe => !foe.isGone && foe.awake !== false && (foe.isAngry || foe.isComing || (foe.sinceHit ?? Infinity) < EYE.recent);
+const isHostile = foe => !foe.isGone && foe.awake !== false && (foe.isAngry || foe.isComing || ((foe.sinceHit ?? Infinity) < EYE.recent && !foe.hasLetGo)); // hasLetGo：停在泥塘邊、正要回家的，剛挨過打也不算在打了
 // 馬上要衝、正在衝、正在撲
-const isStriking = foe => foe.chargesIn !== null || (foe.mood === 'charge' && !foe.isHalted) || Boolean(foe.bite);
+const isStriking = foe => !foe.isOpen && (foe.chargesIn !== null || (foe.mood === 'charge' && !foe.isHalted) || Boolean(foe.bite)); // 露出破綻的不算，邊上的紅光收掉
 
 // 正在衝的，下一刻會在哪
 const ahead = foe => {
@@ -136,12 +140,18 @@ export class FightEye {
     this.threats = { left: 0, right: 0, behind: 0 };
     this.steerYaw = null;
     this.refuses = false; // 該轉過去卻沒轉：還沒開打
+    this.isLooking = false; // 按了「看牠」，正在轉過去。只轉這一次，關掉自動看著對手的人也一樣
+    this.sight = null; // 按「看牠」時沒有在打：看的是這一幕，{ x, y }。有怪過來就先看怪
+    this.keepsWay = false; // 回頭看的時候，腳照原來的方向走
+    this.lookedFor = 0; // 回頭看到牠以後過了幾秒，見 EYE.returns
+    this.isReturning = false; // 看夠了，正在轉回跑的方向
+    this.chosen = null; // 玩家自己挑的那一隻，見 picked
     this.blows = new WeakMap(); // 每一隻：上次看的時候，被打到之後過了幾秒
   }
 
   // 換了地方：剛才在看誰、往哪邊走都不算了
   letGo() {
-    Object.assign(this, { target: null, isLeading: false, refuses: false, turn: null, pace: 0, wanted: undefined, steerYaw: null });
+    Object.assign(this, { target: null, isLeading: false, refuses: false, isLooking: false, sight: null, keepsWay: false, isReturning: false, chosen: null, turn: null, pace: 0, wanted: undefined, steerYaw: null });
   }
 
   // 玩家自己轉了多少（每一格都說，沒轉就是 0）；isHeld：拖著還沒放開
@@ -165,12 +175,19 @@ export class FightEye {
     this.#countBeaten(foes);
     this.foes = mayPlay ? foes.filter(foe => isHostile(foe) && distance(foe, player) < EYE.within) : [];
     this.#choose(dt, player, foes, yaw, mayPlay);
+    if (this.chosen !== this.target) this.chosen = null; // 鏡頭改看別隻，就不算挑的了
     const { target } = this;
     let step = 0;
     this.isLeading = Boolean(target) && this.isOn && this.sinceTurned > EYE.yields && !this.#isFleeing(player, target, fight);
-    if (this.isLeading) {
+    if (target && this.sight) this.isLooking = false; // 看戲看到一半有怪過來：先顧怪
+    if (!(target ?? this.sight) || this.sinceTurned !== Infinity) this.isLooking = false; // 玩家自己動手轉了，就不搶
+    if (!this.isLooking) this.sight = null;
+    this.#mayReturn(dt, player, fight);
+    if (this.isReturning) step = this.#lookTo(this.steerYaw, yaw, dt, EYE.returns.seconds);
+    else if (this.sight) step = this.#lookTo(yawFor(player, this.sight, { ...EYE.sight, away: rig.away }, half), yaw, dt);
+    else if (this.isLeading || this.isLooking) {
       if (distance(player, ahead(target)) > EYE.tooClose || this.wanted === undefined) this.wanted = yawFor(player, ahead(target), rig, half);
-      step = this.#turnTo(this.wanted, yaw, dt, { half, rig, mayWhip: fight.isDrawn });
+      step = this.isLooking ? this.#lookTo(this.wanted, yaw, dt) : this.#turnTo(this.wanted, yaw, dt, { half, rig, mayWhip: fight.isDrawn });
     } else {
       this.refuses = false;
       this.pace = 0;
@@ -195,6 +212,34 @@ export class FightEye {
     if (this.target !== this.turn.target || Math.abs(moved) > EYE.anew) this.#startTurn(yaw, off, rig);
     else this.turn.to = this.turn.whole + moved;
     return this.#keepTurning(yaw, dt);
+  }
+
+  // 按了「看牠」：不管牠是不是還在畫面裡、開打了沒有，都轉過去。牠還在動就跟著改終點，時間不加長
+  #lookTo(wanted, yaw, dt, seconds = EYE.looks) {
+    this.refuses = false;
+    if (!this.turn?.isLook) {
+      const off = wrapAngle(wanted - yaw);
+      this.turn = { target: this.target, wanted, at: 0, whole: off, to: off, pace: this.pace, seconds, done: 0, isLook: true };
+    }
+    this.turn.to = this.turn.whole + wrapAngle(wanted - this.turn.wanted);
+    const step = this.#keepTurning(yaw, dt);
+    if (this.turn) return step;
+    if (this.isReturning) this.keepsWay = this.isReturning = false; // 轉回來了，腳和鏡頭又是同一個方向
+    this.isLooking = false;
+    return step;
+  }
+
+  // 逃跑時回頭看：看了一會兒自己轉回前面。站著、在打，或玩家自己拖了鏡頭，就留在原地
+  #mayReturn(dt, player, fight) {
+    const isRunning = this.keepsWay && player.speed > EYE.flees.speed && !(fight.sinceSwing < EYE.returns.quiet) && !fight.slide;
+    if (this.isLooking || !isRunning || this.sinceTurned !== Infinity) {
+      this.lookedFor = 0;
+      if (this.isReturning) Object.assign(this, { isReturning: false, turn: null, pace: 0 });
+      return;
+    }
+    this.lookedFor += dt;
+    if (this.lookedFor < EYE.returns.after || this.isReturning) return;
+    Object.assign(this, { isReturning: true, turn: null, pace: 0 });
   }
 
   #startTurn(yaw, off, { slower }) {
@@ -230,18 +275,37 @@ export class FightEye {
       if (faced) this.target = faced;
     }
     this.wasTurning = this.sinceTurned <= 0.2;
-    if (!this.lingersFor) this.target ??= this.foes.reduce((best, foe) => (!best || distance(foe, player) < distance(best, player) ? foe : best), null);
+    if (!this.lingersFor) this.target ??= this.#nearest(player);
   }
 
-  // 換一隻：從現在這隻往右數
-  next(player) {
+  #nearest(player) {
+    return this.foes.reduce((best, foe) => (!best || distance(foe, player) < distance(best, player) ? foe : best), null);
+  }
+
+  // 玩家按鍵挑的那一隻，揮劍先砍牠（fight/fight.js）
+  get picked() {
+    return this.chosen;
+  }
+
+  // 轉過去看現在這一隻，只轉一次。沒有在打的時候看 sight
+  look(player, sight = null) {
+    this.target ??= this.#nearest(player);
+    if (!this.target && !sight) return false;
+    Object.assign(this, { chosen: this.target, sight: this.target ? null : sight, isLooking: true, isReturning: false, turn: null, keepsWay: true, sinceTurned: Infinity, wasTurning: false });
+    return true;
+  }
+
+  // 換一隻：從現在這隻往右數。鏡頭本來不會自己轉過去的時候（關掉了、正在逃跑、劍還沒拔出來），也轉這一次
+  next(player, fight) {
     const { foes, target } = this;
-    if (foes.length < 2 || !target) return false;
+    if (!target) return foes.length > 0 && this.look(player); // 剛打倒一隻，鏡頭還停著：自己按的就先看最近的那隻
+    if (foes.length < 2) return false;
     const from = bearing(player, target);
     const turnTo = foe => (foe === target ? Infinity : (((from - bearing(player, foe)) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2));
     this.target = foes.reduce((best, foe) => (turnTo(foe) < turnTo(best) ? foe : best));
-    this.sinceTurned = Infinity;
-    this.wasTurning = false;
+    this.wanted = undefined; // 換了一隻：貼在身上也重新算一次
+    if (!this.isOn || (fight && (!fight.isDrawn || this.#isFleeing(player, this.target, fight)))) return this.look(player);
+    Object.assign(this, { chosen: this.target, sinceTurned: Infinity, wasTurning: false });
     return true;
   }
 
@@ -256,6 +320,9 @@ export class FightEye {
     const goal = this.isLeading && !this.refuses && distance(player, this.target) > EYE.tooClose ? bearing(player, this.target) : yaw;
     const isMoving = Math.hypot(forward, right) > 0.08;
     const pushed = Math.atan2(-right, forward);
+    // 回頭看一眼：按著的方向不動，腳照樣往前。放開、換方向，或自己把鏡頭轉回前面，才照鏡頭的方向
+    this.keepsWay &&= isMoving && this.steerYaw !== null && Math.abs(wrapAngle(pushed - this.pushed)) <= anew && (this.isLooking || this.isReturning || Math.abs(wrapAngle(yaw - this.steerYaw)) > EYE.regains);
+    if (this.keepsWay && !this.isLeading) return this.steerYaw;
     if (!isMoving || this.steerYaw === null || this.sinceTurned === 0 || Math.abs(wrapAngle(pushed - this.pushed)) > anew) {
       this.steerYaw = goal;
       this.pushed = pushed;
@@ -285,6 +352,11 @@ export class FightEye {
       if (foe.isGone) this.beaten += Number(this.known.delete(foe));
       else if (isHostile(foe)) this.known.add(foe);
     }
+  }
+
+  // 正在看牠、回頭看著跑、跟著牠轉：風景先等一等
+  get isBusy() {
+    return this.isLooking || this.isReturning || this.keepsWay || this.isLeading;
   }
 
   // 打過幾隻的人，看牠低頭刨地就懂了

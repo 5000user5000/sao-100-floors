@@ -31,6 +31,11 @@ export class Learned {
     return this.has(ALL) || this.has(code);
   }
 
+  // 回到這一頁：另一個分頁這段時間學會的也算
+  refresh() {
+    if (!this.host) for (const code of read()) this.own.add(code);
+  }
+
   // 學過全部的人不用再說
   addLesson(code) {
     if (!this.hasLesson(code)) this.add(code);

@@ -17,7 +17,7 @@ const FIRE_AHEAD = 9; // 火就在這麼近：不說「坐下休息」，再走�
 const SITS_FROM = 1.7; // 坐在地上的話，離火這麼遠
 
 export class Deeds {
-  // exits：這段路通往哪裡，{ spot, reach, text, go(), isClosed 還沒開 }；isAt(玩家)：離 spot 遠一點、但被擋住的地方也算到了
+  // exits：這段路通往哪裡，{ spot, reach, text, go(), isClosed 還沒開, isGate 走進門洞就換過去, isFaced 要面向它才問 }；isAt(玩家)：離 spot 遠一點、但被擋住的地方也算到了
   constructor({ townsfolk, say, sound, quality, exits = [] }) {
     Object.assign(this, { townsfolk, say, sound, quality, exits });
     this.offer = null; // { text, act }：畫面上那顆按鈕
@@ -91,6 +91,7 @@ export class Deeds {
         this.#offerSeat(player) ??
         this.#offerNap(player) ??
         this.#offerRest(player) ??
+        this.glance?.(player, now) ??
         null);
   }
 

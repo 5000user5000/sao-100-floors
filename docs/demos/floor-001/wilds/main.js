@@ -9,7 +9,7 @@ import { trunksNear } from './terrain/planting.js';
 import { withRoamers } from './beasts/roam.js';
 import { createPace } from './lib/frame-pace.js';
 import { deviceProfile } from '../../../shared/sky/sky-render.js';
-import { goTo, rememberPlace, writeAddress } from './play/place-in-address.js';
+import { goTo, readAddress, rememberMute, rememberPlace, writeAddress } from './play/place-in-address.js';
 import { explain, startWalking } from './play/trouble.js';
 import { chooseQuality, forOldWood, forStreets, forThickWood } from './view/quality.js';
 import { FarFigures } from './view/far-figures.js';
@@ -21,12 +21,11 @@ import { openPeople } from './people/person.js';
 import { createOwnSeats } from './places/own-seats.js';
 import { openSurfaces } from './places/materials.js';
 import { Townsfolk } from './people/townsfolk.js';
-import { Player, isWater } from './play/player.js';
+import { Player, isWater, WALK_SPEED } from './play/player.js';
 import { FollowCamera } from './play/follow-camera.js';
 import { FightWatch } from './play/fight-watch.js';
 import { Hud, createTimePanel } from './play/hud.js';
 import { Passers, passerInfos } from './people/passers.js';
-import { withNewNames } from './play/old-names.js';
 import { WayFinder } from './play/way.js';
 import { BELL_STAGE, chimesOn, seasonAt } from './play/season.js';
 import { Wayside } from './play/wayside.js';
@@ -36,10 +35,12 @@ import { EdgeArrow } from './play/edge-arrow.js';
 import { FALL, FIRES, TOGETHER, sendsBack } from './play/life-table.js';
 import { lifeInAddress, takeLife } from './play/carry-life.js';
 import { LifeButtons } from './play/life-buttons.js';
+import { nearActions, offerFor } from './play/near-actions.js';
 import { LowLife } from './play/low-life.js';
 import { Potion } from './play/potion.js';
+import { Openings } from './fight/opening.js';
 import { Fireside } from './play/fireside.js';
-import { FALLS, wakeLine } from './play/rest-words.js';
+import { FALLS, isInnkeeper, sittingUp, wakeLine } from './play/rest-words.js';
 import { fireGlow } from './places/flame.js';
 import { OwnBag } from './play/own-bag.js';
 import { SITE } from './site.js';
@@ -72,7 +73,8 @@ const MOMENTS = [
   ['夜晚', 22],
 ];
 
-const params = new URLSearchParams(location.search);
+const { params, closed } = readAddress(location.search, isOpen);
+const CLOSED = closed && `${closed === 'outer-town' ? '外城' : '那段路'}還沒開放，先從西北門走。`;
 const { host } = SITE; // 放在別人的網站裡時才有，見 site.js
 // 今天是一年裡的哪一天；網址加 ?bloom、?fine 可以提早看到開花的那一夜、好天氣的那一天
 const season = seasonAt(new Date());
@@ -106,7 +108,7 @@ const quality = {
 document.body.classList.toggle('touch', isTouch);
 document.documentElement.dataset.quality = quality.name; // boot.js 出錯時要知道是哪一檔
 setUpAbout();
-introduce(SCENE);
+introduce(SCENE, CLOSED);
 
 const startedAt = performance.now();
 // 牆面和人物先開始下載，跟下面的計算同時進行。沒載到的話，等到要用的那一行才說
@@ -116,6 +118,7 @@ thumbsArriving?.catch(() => {});
 for (const thing of arriving) thing.catch(() => {});
 await showProgress('鋪地');
 const sound = new WildSound();
+sound.doublePaws = true; // 北狼撐住不出聲，只聽兩腳先後踩進草裡
 const hud = new Hud(LATER ? { ...SCENE.story, lines: { ...SCENE.story.lines, ...LATER.lines } } : SCENE.story);
 const stage = await createStage(renderer, quality, {
   startHour: SCENE.startHour,
@@ -138,7 +141,7 @@ const speak = (name, text, seconds, holds) => host?.hushes(name) || hud.murmur(n
 const townsfolk = new Townsfolk({ scene: stage.scene, quality, residents: RESIDENTS, say: speak, season });
 // 從另一段路、或重新整理之前帶過來的
 const namesIn = name => (params.get(name) ?? '').split('.').filter(Boolean);
-for (const deed of withNewNames(namesIn('did'), namesIn('met'), LEG_ID)) townsfolk.deeds.add(deed);
+for (const deed of namesIn('did')) townsfolk.deeds.add(deed);
 townsfolk.recall(namesIn('met'));
 townsfolk.prepare();
 stage.compileEarly();
@@ -152,6 +155,7 @@ const player = new Player({
   solids,
   walls: stage.places.walls,
   footingSound: stage.footingSound,
+  stoneTop: stage.stoneTop,
   people: townsfolk,
   bridge: stage.places.bridge,
   sound,
@@ -162,7 +166,7 @@ const player = new Player({
   hasCompany: () => host?.hasCompany(TOGETHER.within) ?? false,
   fallsHard: () => sendsBack(LEG_ID, stage.atmosphere.light.night),
   sees: at => forBeasts.isSeen(at),
-  onHurt: () => hud.flashHurt(() => !player.isDown),
+  onHurt: () => hud.flashHurt(),
   onFall: stop => {
     host?.fell();
     getsUp(stop);
@@ -171,17 +175,19 @@ const player = new Player({
 // 倒下以後：在原地坐起來，或在那個停點醒來。躺著的時候換了一頁，走進來也從這裡接著做，不再跟外殼說一次
 async function getsUp(stop) {
   fireside.hasGrass = true;
+  deeds.later(FALL.dims, () => hud.dim(true));
   if (!stop) {
-    hud.dim(true);
     deeds.later(FALL.lies, () => {
       hud.dim(false);
       fight.sinceBlow = Infinity; // 這一場結束了，才坐得下
       player.sitUp();
       deeds.sit();
-      hud.say(fight.foes.some(foe => !foe.isGone && distance(foe, player) < STILL_THERE) ? FALLS.isWatched : FALLS.isAlone, 4.5);
+      const watched = fight.foes.some(foe => !foe.isGone && distance(foe, player) < STILL_THERE);
+      hud.say(sittingUp(watched, learned), 4.5);
     });
     return;
   }
+  await new Promise(resolve => deeds.later(FALL.taken, resolve)); // 先看到自己倒下，再轉黑
   await hud.fadeThrough(() => {
     effects.clearNumbers();
     player.wakeUp(stop);
@@ -207,10 +213,18 @@ const forBeasts = {
   quality,
   puffs: stage.puffs,
   sound,
+  stones: solids.filter(({ isStone }) => isStone), // 野豬撞上去會露出破綻的
+  stoneWalls: stage.places.walls.filter(({ isStone }) => isStone),
+  shakeTree: stage.shakeTree,
   hurtPlayer: (damage, from, attacker) => !host?.isTalking && !deeds.cart?.isRiding && fight.takes(damage, from, attacker),
   canStandAt: (x, y) => player.canStandAt(x, y),
   isSafeAt: at => player.isSafeAt(at),
   isSeen: at => Math.abs(wrapAngle(Math.atan2(at.y - player.y, at.x - player.x) - view.yaw - view.glance.yaw)) < IN_VIEW,
+  onDistantCall: at => {
+    if (innerWidth >= innerHeight || forBeasts.isShown(at) || hud.messageSeconds > 0 || hud.isBusy() || fight.isLearning || deeds.offer?.canLook) return false; // 短哼照響，已出鈕就等下一聲再配字
+    hud.sayIfIdle('坡上傳來一聲短哼。隔了一下，長長一聲。', 4);
+    return true;
+  },
   isShown: at => Math.abs(wrapAngle(Math.atan2(at.y - player.y, at.x - player.x) - view.yaw - view.glance.yaw)) < halfView(),
   halfView,
   // 剛出現的那一刻：地上一圈微光
@@ -262,6 +276,7 @@ const deeds = SCENE.createDeeds({
   camera: view,
   carries: params.get('carries'),
   jumpTo,
+  canShow: id => (bag ? id === 'rolf' && bag.hasHide : Boolean(host.loop?.canShow?.includes(id))),
   seesGoods: id => (bag ? bag.hasShown(id) : Boolean(host.isShowing(id))),
   bag,
   isFighting: () => fight.isBusy,
@@ -282,6 +297,15 @@ const fight = new Fight({
   hasSword: () => deeds.hasSword,
   noSword: () => hud.say('你身上沒有劍。', 2.5),
 });
+fight.openings = new Openings({
+  player,
+  sound,
+  puffs: stage.puffs,
+  learned,
+  isPhone: quality.name === 'phone',
+  night: () => stage.atmosphere.light.night,
+  say: text => !(hud.messageSeconds > 0) && !hud.teach(text, 4), // 別的話先說完
+});
 // 換了一把劍：等話說完、選單關了，鏡頭繞到腰邊讓他看一眼（買到青銅劍的那一刻）
 let hasNewSword = false;
 deeds.onNewSword = () => (hasNewSword = true);
@@ -291,12 +315,13 @@ function showNewSword() {
   fight.sheathe();
   view.showHip();
 }
-const lessons = SCENE.lessons && new Lessons({ ...SCENE.lessons, herds: fauna.herds, roam: fauna.roam, fight, hud, learned, isTouch, keepsLoot: () => Boolean(bag || host.loop?.potion) }); // 外殼替他記著瓶數，就是有背包的人
+const lessons = SCENE.lessons && new Lessons({ ...SCENE.lessons, tusk: fauna.tusk, herds: fauna.herds, roam: fauna.roam, fight, hud, learned, isTouch, keepsLoot: () => Boolean(bag || host.loop?.potion) }); // 外殼替他記著瓶數，就是有背包的人
 if (bag)
   fight.onBeaten = foe => {
     if (bag.beaten(foe) && learned.hasLesson('swing')) hud.say('皮留著，霍倫卡有人要看。', 4); // 第一課做到了的那一句已經說了
   };
-hud.isBusy = () => fight.isBusy || Boolean(lessons?.near); // 風景的話等打完再說
+hud.isBusy = () => fight.isBusy || fauna.tusk?.fall > 0 || Boolean(lessons?.near);
+hud.isHolding = () => hud.isBusy() || fight.isEngaged; // 風景的話、地名等打完再說
 const edgeArrow = new EdgeArrow();
 const potion = new Potion({
   player,
@@ -306,6 +331,8 @@ const potion = new Potion({
   onDone: isGone => (isGone ? lowLife.drank() : hud.sayIfIdle('沒喝到。')),
 });
 takeLife(params, player, potion, { hasHost: Boolean(host) }); // 從別段路走過來、重新整理：血照舊
+const swallows = SCENE.swallows?.({ scene: stage.scene, quietSlope: stage.quietSlope, sound, fauna, fight, hud });
+deeds.glance = SCENE.glanceAt?.(deeds.wayside.spots, { fight, fauna, isTouch, say: speak, hud, view });
 deeds.canSit = () => canPlay() && !fight.isBusy && isOnDryGround();
 deeds.onSit = () => fight.sheathe();
 deeds.hasFoeNear = () => fight.isOn;
@@ -333,7 +360,7 @@ deeds.onFire = fire => {
   deeds.later(Math.max(1.4, Math.min(4, townsfolk.silence)), () => { // 第一次走近的那句先說完
     if (deeds.fire !== fire || host?.isTalking) return;
     const { night } = stage.atmosphere.light;
-    bySomeone(fireside.sits({ hasHost: isKept(fire), isFull: wasFull, isRaining: game.isRaining, isEvening: game.hour > 16.5 && game.hour < 19 && night < 0.6, isNight: night > 0.6, hasCompany: Boolean(player.hasCompany()) }), fire);
+    bySomeone(fireside.sits({ hasTusk: fauna.tusk?.isGone === false, hasHost: isKept(fire), isFull: wasFull, isRaining: game.isRaining, isEvening: game.hour > 16.5 && game.hour < 19 && night < 0.6, isNight: night > 0.6, hasCompany: Boolean(player.hasCompany()) }), fire);
     townsfolk.silence = Math.max(townsfolk.silence, 5);
   });
 };
@@ -341,8 +368,8 @@ deeds.onLeaveFire = fire => {
   if (isKept(fire) && !fight.isBusy && !host?.isTalking && !player.isDown) bySomeone(fireside.leaves(), fire);
 };
 // 現在可以順手做的事。正在打的時候不聊天，但門照樣走得進去。畫面上寫的、按下去做的都問這裡，才不會寫一套做一套
-const offerNow = () => (player.isDown || (fight.isBusy && deeds.offer?.person) || (deeds.offer?.rests && fight.isDrawn) ? null : deeds.offer);
-const showsFight = () => !player.inTown && (fight.isDrawn || !player.isSafe); // 城裡、村子裡不擺出來，拔著劍也一樣
+const offerNow = () => offerFor({ offer: deeds.offer, isRiding: deeds.cart?.isRiding, isDown: player.isDown, isLeaving: game.isLeaving, isBusy: hud.isBusy(), isDrawn: fight.isDrawn });
+const showsFight = () => !player.inTown && canPlay() && !deeds.cart?.isRiding && (fight.isDrawn || !player.isSafe); // 城裡、村子裡不擺出來，拔著劍也一樣
 const controls = new Controls({
   canvas: document.querySelector('#view'),
   actButton: document.querySelector('#act'),
@@ -351,7 +378,7 @@ const controls = new Controls({
     document.querySelector('#help').style.opacity = 0;
   },
   onAct: () => (offerNow() ? deeds.act() : fight.press(1)), // 旁邊沒有事可做，E 就是第二招，和第 28 層一樣
-  onMute: () => toggleMute(),
+  onMute: () => muteByHand(),
   onWake: () => sound.wake(),
   isBlocked: () => isReading(),
 });
@@ -398,7 +425,7 @@ function swapSides(isSwapped) {
   timePanel.showSwapped(isSwapped);
 }
 
-const fightWatch = new FightWatch({ eye: view.eye, player, canvas: document.querySelector('#view'), isTouch, canPlay: () => canPlay() && !isReading(), say: text => hud.sayIfIdle(text, 4), isLearning: () => fight.isLearning });
+const fightWatch = new FightWatch({ eye: view.eye, player, fight, canvas: document.querySelector('#view'), isTouch, canPlay: () => canPlay() && !isReading(), say: text => hud.sayIfIdle(text, 4), isLearning: () => fight.isLearning, sight: () => fauna.pond?.sight });
 const timePanel = createTimePanel({
   moments: MOMENTS,
   isRaining: game.isRaining,
@@ -413,7 +440,11 @@ const timePanel = createTimePanel({
     game.snap = true;
     return game.isRaining;
   },
-  onMute: () => toggleMute(),
+  onOpen: () => {
+    controls.letGo();
+    fight.forget(); // 早按、還沒出的那一下也不要了
+  },
+  onMute: () => muteByHand(),
   watch: fightWatch,
   sides: thumbs && {
     isSwapped: thumbs.isSwapped,
@@ -427,6 +458,12 @@ const timePanel = createTimePanel({
 });
 function toggleMute() {
   timePanel.showMuted(sound.toggleMute());
+}
+// 玩家按的：馬上寫進網址，立刻重新整理也還是關著
+function muteByHand() {
+  toggleMute();
+  if (!game.isWaiting) rememberPlace(getPlace());
+  rememberMute(sound.muted);
 }
 if (params.has('muted')) toggleMute();
 
@@ -531,7 +568,7 @@ function ringBells() {
   }
 }
 
-function updateWindAndSound(dt) {
+function updateWindAndSound(dt, isThreatened) {
   const quietness = 1 - smoothstep(90, 170, distance(player, stage.quietSlope));
   const near = SCENE.soundsNear(player, fauna);
   const fire = fireNear(player);
@@ -541,6 +578,7 @@ function updateWindAndSound(dt) {
   const clock = stage.clock.value;
   stage.wind.value = lerp(season.isFine ? 0.34 : 0.75 + 0.5 * quietness, 0.06, hush);
   sound.update(dt, {
+    foes: fight.foes, footingSound: stage.footingSound,
     leg: LEG_ID,
     ear: { x: player.x, y: player.y, heading: view.yaw },
     gust: (season.isFine ? 0.3 : 1) * (0.5 + 0.5 * Math.sin(clock * 0.31) * Math.sin(clock * 0.17 + 1)),
@@ -551,7 +589,7 @@ function updateWindAndSound(dt) {
     night: stage.atmosphere.light.night,
     ...near,
     toFire: Math.min(near.toFire, toFire),
-    isThreatened: fauna.isThreatening,
+    isThreatened,
   });
 }
 
@@ -572,6 +610,7 @@ function frame(dt) {
     fight.update(beat, intent, steering);
     potion.update(beat);
     if (view.hip !== null || view.presenting) view.presentBlade(player);
+    player.isHunted = fight.isBusy || fauna.isThreatening;
     player.update(beat, intent, steering);
     fauna.update(beat, player, {
       hour: game.hour,
@@ -605,13 +644,16 @@ function frame(dt) {
   if (player.inTown) potion.refill();
   fireGlow.night.value = stage.atmosphere.light.night;
   player.pose = fight.pose ?? potion.pose ?? host?.pose ?? deeds.pose;
+  const free = canPlay() && !deeds.cart?.isRiding;
   const offer = game.isWaiting ? null : host ? host.offerText(offerNow()) : offerNow()?.text;
   hud.showOffer(offer);
-  thumbs?.update(beat, view.hip === null ? [host?.hail, offer && { key: offer, text: offer, go: () => deeds.act() }, fightWatch.pill] : []); // 正在看腰上的新劍：右手的鈕讓開
+  thumbs?.update(beat, canPlay() && view.hip === null // 正在看腰上的新劍：右手的鈕讓開
+    ? nearActions({ hail: free && host?.hail, deed: offer && { key: offer, text: offer, go: () => deeds.act() }, watch: free && fightWatch.pill, isGlance: Boolean(deeds.offer?.canLook) })
+    : []);
   fightWatch.update();
-  skillRow.update(!isTouch && !player.inTown && canPlay() && (fight.isOn || Boolean(lessons?.isTeachingSkills)));
+  skillRow.update(!isTouch && !player.inTown && free && (fight.isOn || Boolean(lessons?.isTeachingSkills)));
   if (canPlay()) lowLife.update();
-  lifeButtons.update({ showsBottle: canPlay() && !player.fire && !player.inTown && (player.life < 100 || (isTouch ? showsFight() : fight.isOn)), showsChair: canPlay() && !fight.isBusy });
+  lifeButtons.update({ showsBottle: free && !player.fire && !player.inTown && (player.life < 100 || (isTouch ? showsFight() : fight.isOn)), showsChair: free && !hud.isBusy() });
   moments.update(dt, {
     player,
     wolves: fauna.groups.wolves,
@@ -627,15 +669,17 @@ function frame(dt) {
       isSilent: stop => (stop.isOnce && townsfolk.deeds.has(`saw-${stop.id}`)) || (SCENE.isSilent?.(stop, { fauna, moments }) ?? false),
       onShown: (stop, isThere) => stop.isOnce && isThere && townsfolk.deeds.add(`saw-${stop.id}`),
     });
-  if (!game.isWaiting && !hud.isBusy()) way.update(dt, player, view.yaw);
+  const unoccupied = free && !hud.isBusy();
+  if (unoccupied) way.update(dt, player, view.yaw);
   ringBells();
   SCENE.onFrame?.({ game, places, dt, player, sound, townsfolk });
   emitSmoke(dt);
-  updateWindAndSound(dt);
+  const threatened = fauna.isThreatening;
+  updateWindAndSound(dt, threatened);
   view.isWaiting = game.isWaiting;
   view.isHeld = controls.isHoldingView && !fight.held; // 按著攻擊不放、邊打邊轉的，放開鏡頭就算放開
   view.battle = { foes: fight.foes, fight, mayPlay: canPlay() && !player.seat };
-  view.update(dt, player, controls.secondsSinceTurn);
+  view.update(dt, player, controls.secondsSinceTurn, threatened || game.hasJumped);
   host?.afterCamera(dt);
   fight.show(dt, stage.camera, !game.isWaiting);
   edgeArrow.update(stage.camera, lessons?.targets ?? []);
@@ -648,6 +692,7 @@ function frame(dt) {
     snap: game.snap,
     walker,
     feet: player,
+    guest: swallows?.(dt, player, intent.runs && player.speed > WALK_SPEED, !unoccupied || offer || deeds.busy || moments.hush > .1 || threatened, game.hasJumped),
     blaze: nearestBlaze(),
     mist: SCENE.mist?.(player, game) ?? 0,
   });
@@ -685,6 +730,7 @@ function wakeBeside(id) {
   Object.assign(view, { height: player.height, opening: null });
   game.snap = game.hasJumped = true;
   const { name } = townsfolk.people.find(({ info }) => info.id === id).info;
+  if (isInnkeeper(id)) deeds.later(.65, () => sound.porch());
   deeds.later(2, () => {
     const line = wakeLine(id, game.hour, stage.atmosphere.light.night > 0.6); // 開口的時候才看幾點：剛進來那一刻，還沒對上世界的時刻
     if (line) speak(name, line, 5);
@@ -733,7 +779,8 @@ const enter = openDoor(() => {
   game.isWaiting = false;
   startWalking();
   if (player.isDown) getsUp(player.wakesAt);
-  writeAddress({ enter: null }); // 把網址分享給別人時，對方才看得到說明
+  writeAddress({ ...(closed && getPlace()), enter: null }); // 把網址分享給別人時，對方才看得到說明
+  if (CLOSED) hud.say(CLOSED, 6);
   sound.start();
   meter.reset();
   stage.budget.rest();
@@ -744,8 +791,8 @@ const enter = openDoor(() => {
 });
 if (params.has('enter') && !host) enter(); // 從另一段路走過來，不必再看一次說明
 if (SITE.hasInspector) {
-  const { exposeInspector } = await import('./play/inspect.js').catch(() => ({})); // 沒有這一支也照常開場
-  exposeInspector?.({
+  const expose = parts => import('./play/inspect.js').then(({ exposeInspector }) => exposeInspector(parts)).catch(() => {}); // 不等它：沒有這一支、還沒載到，都照常開場
+  expose({
     game,
     stage,
     fauna,
@@ -810,7 +857,10 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     sound.pause();
     savePlace();
-  } else sound.wake();
+  } else {
+    sound.wake();
+    learned.refresh(); // 另一個分頁剛學會的
+  }
 });
 addEventListener('pagehide', savePlace);
 addEventListener('pageshow', event => event.persisted && game.isLeaving && location.reload()); // 從主城按上一頁回來：畫面還是暗的，重新開

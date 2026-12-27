@@ -1,4 +1,10 @@
 // 跟在玩家背後的鏡頭。需要時可以輕輕把視線帶向某處，玩家一動滑鼠就放手。打鬥時看著誰、擺在哪，見 fight-eye.js。
+// 誰都想轉鏡頭的時候，前面的贏，後面的馬上停：
+//   1 玩家自己拖
+//   2 按了「看牠」「換一隻」（看的是塘邊那一幕時，有怪過來就先看怪；逃跑時看 1.5 秒自己轉回前面）
+//   3 有怪過來，自動看著牠（逃跑時、關掉「看著對手」時不轉）
+//   4 按了「看一眼」
+//   5 這段路自己想讓人看的（focus）
 import * as THREE from 'three';
 import { clamp, easeFactor, lerp, smoothstep, wrapAngle } from '../lib/math.js';
 import { CameraClearance } from './camera-clearance.js';
@@ -12,6 +18,8 @@ const SHOULDER = 0.42; // 玩家稍微偏左，看得到前面的路
 const COMES_IN = 4.2; // 開場的鏡頭幾秒繞到背後
 const HIP = { turn: 2.05, away: 2.1, eye: 1.2, at: 0.86, comes: 0.7, stays: 2.6, goes: 0.8 }; // 看腰上的劍：左後方、離幾公尺、鏡頭和看的那一點多高；過去、停、回來各幾秒
 const BLADE = { turn: -1.81, away: 3.05, eye: 1.32, at: 1.07, ahead: .39 };
+// 獨牙衝刺連牙 5.2 公尺。直拿時給回頭和坡差留邊，頭上還有一行名字和預警。
+const TUSK = { ...EYE.tall, zoom: 1, far: { beyond: 5, zoom: 1 }, foeAt: [0, .035], shoulder: .48, beside: .17 };
 // 不在打的時候，背後沒有退路最多從旁邊看這麼多（弧度），再多畫面就和走路的方向對不上；一走就回正，back 是回正的快慢
 const CALM = { sides: [-.24, .24, -.42, .42], back: 10 };
 const LET_PLAYER_LEAD = 1.6; // 玩家轉過鏡頭之後，這麼多秒內不去帶它
@@ -73,7 +81,12 @@ export class FollowCamera {
     this.face(Math.atan2(target.y - from.y, target.x - from.x));
   }
 
-  update(dt, player, secondsSinceTurn) {
+  // 自己按了「看一眼」。只借 glance，搖桿照舊用 yaw。
+  lookAside(spot) {
+    this.aside = { spot, time: 0, from: this.glance.yaw, back: null };
+  }
+
+  update(dt, player, secondsSinceTurn, interrupt = false) {
     this.#easeZoom(dt);
     if (this.fixed) {
       this.#fadePlayer(player, 1);
@@ -82,7 +95,8 @@ export class FollowCamera {
       return;
     }
     this.#watchFoe(dt, player);
-    this.#easeGlance(dt, player, secondsSinceTurn > LET_PLAYER_LEAD);
+    if (this.aside) this.#lookAside(dt, player, interrupt);
+    else this.#easeGlance(dt, player, secondsSinceTurn > LET_PLAYER_LEAD && !this.eye.isBusy);
     this.#rideAlong(dt, player, secondsSinceTurn > LET_PLAYER_LEAD);
     // 坐在地上、倒在地上：看低一點；倒下時人往鏡頭這邊躺，再退後一些
     this.sat = lerp(this.sat ?? 0, player.seat?.onGround ? 1 : 0, easeFactor(dt, 3));
@@ -110,7 +124,7 @@ export class FollowCamera {
     const { camera } = this;
     const back = HIP.comes + HIP.stays;
     const { move, slide } = this.battle?.fight ?? {};
-    const isOver = player.speed > 0.4 || this.isTurned || player.seat || player.isDown || player.isDrinking || move || slide; // 走開、轉頭、坐下、倒下、喝藥、出招、閃避：都不看了
+    const isOver = player.speed > 0.4 || this.isTurned || player.seat || player.isDown || player.isDrinking || move || slide || this.eye.isLooking; // 走開、轉頭、坐下、倒下、喝藥、出招、閃避、去看牠：都不看了
     if (isOver && this.hip < back) this.hip = Math.max(back, back + HIP.goes * (1 - this.hip / HIP.comes)); // 還沒到位的，從現在的地方回去
     this.hip += dt;
     const share = smoothstep(0, HIP.comes, this.hip) * (1 - smoothstep(back, back + HIP.goes, this.hip));
@@ -141,15 +155,21 @@ export class FollowCamera {
   #watchFoe(dt, player) {
     const { eye, battle } = this;
     const { target } = eye;
-    const rig = EYE[shapeOf(this.camera.aspect)];
+    const frame = EYE[shapeOf(this.camera.aspect)];
+    const rig = frame.portrait && target?.kind === 'tusk' ? TUSK : frame;
     this.farShare = target ? farShareOf(rig, Math.hypot(target.x - player.x, target.y - player.y)) : 0;
     const near = target ? awayFor(rig, target, eye.foes.length) : rig.away; // 大的站遠一點看
-    const away = lerp(near, Math.max(near, this.distance), this.farShare);
+    const away = rig === TUSK ? Math.max(near, 11.6) : lerp(near, Math.max(near, this.distance), this.farShare);
     this.away += (away - this.away) * easeFactor(dt, away < this.away ? EYE.inPace : EYE.backPace);
     this.rig = { ...rig, away: this.away };
     eye.turned(this.byHand ?? 0, dt, this.isHeld);
     this.byHand = 0;
     if (!battle) return;
+    if (eye.isLooking && (this.aside || this.glance.yaw)) { // 正在「看一眼」、看風景時按了「看牠」：從現在看的地方接著轉，不先彈回來，也不把牠推出畫面
+      this.yaw += this.glance.yaw;
+      this.glance.yaw = 0; // 上下的留給 #easeGlance 慢慢回正，不留在抬頭的角度
+      this.aside = null;
+    }
     this.yaw += eye.update(dt, { player, yaw: this.yaw, half: this.#sees.wide, rig: this.rig, ...battle });
     if (eye.isLeading) this.tilt += (this.rig.tilt - this.tilt) * easeFactor(dt, EYE.comesIn);
     this.isFighting = eye.isOn ? Boolean(eye.target) || battle.fight.isDrawn : battle.fight.isDrawn;
@@ -186,6 +206,33 @@ export class FollowCamera {
     if (Math.abs(this.camera.zoom - this.zoom) < 0.0005) return;
     this.camera.zoom = this.zoom;
     this.camera.updateProjectionMatrix();
+  }
+
+  #lookAside(dt, player, interrupt) {
+    const { aside, glance } = this;
+    const fight = this.battle?.fight;
+    if (interrupt || this.isTurned || this.isHeld || this.eye.isLeading || fight?.isBusy || fight?.move || fight?.slide ||
+        player.isDown || player.seat || player.isDrinking) {
+      glance.yaw = glance.tilt = 0;
+      this.aside = null;
+      return;
+    }
+    aside.time += dt;
+    const dx = aside.spot.x - player.x, dy = aside.spot.y - player.y;
+    // 剩約半秒就要從旁邊跑過去。停下來看，最晚也隨著字一起收。
+    if (aside.back === null && (aside.time >= 3.5 || dx * Math.cos(this.yaw) + dy * Math.sin(this.yaw) <= 3.5)) {
+      aside.back = glance.yaw;
+      aside.time = 0;
+    }
+    if (aside.back !== null) {
+      glance.yaw = aside.back * (1 - smoothstep(0, .5, aside.time));
+      if (aside.time >= .5) this.aside = null;
+      return;
+    }
+    const limit = 25 * Math.PI / 180;
+    const angle = wrapAngle(Math.atan2(dy, dx) - this.yaw);
+    glance.yaw = lerp(aside.from, clamp(angle, -limit, limit), smoothstep(0, .3, aside.time));
+    glance.tilt *= 1 - smoothstep(0, .3, aside.time);
   }
 
   #easeGlance(dt, player, mayLead) {

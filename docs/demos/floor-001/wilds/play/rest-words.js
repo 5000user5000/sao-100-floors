@@ -1,5 +1,5 @@
 // 坐在火堆旁、倒下、在旅店醒來的時候說的話。句子是 Cardinal 寫的，照她的字，不要改。
-// 什麼時候說哪一句由 fireside.js 決定。還沒放進去的東西（獨牙）的兩句先不寫在這裡。
+// 什麼時候說哪一句由 fireside.js 決定。
 
 // 里程石旁的日野。第一次走近的那一句在 legs/meadow/residents.js
 export const HINO = {
@@ -25,6 +25,11 @@ export const HINO = {
   ],
 };
 
+export const TUSK_LINES = [
+  '右邊坡上那一頭，今天四個人看到，沒有人過去。很好。',
+  '有人過去了。……他坐那邊，還在拍身上的土。',
+];
+
 // 沒有人在的火堆：旁白
 export const NOBODY = ['柴是前一個人留下的，疊得很整齊。', '灰還是熱的。有人剛走。', '石頭被坐得很光滑。'];
 
@@ -35,6 +40,14 @@ export const FALLS = {
   byTower: '你在補過的那段路上醒來。遠遠的，木片還在響。', // 塔前夜裡
 };
 
+// 不是課：跳過教學的人第一次坐起來也說。角色的記錄還沒到，不猜。
+export function sittingUp(watched, learned) {
+  const line = watched ? FALLS.isWatched : FALLS.isAlone;
+  if (!learned.isKnown || learned.has('sat-up')) return line;
+  learned.add('sat-up');
+  return line + '再倒一次，會有人來抬你。';
+}
+
 // 在誰的旅店醒來，那個人說的第一句。only：人在外面的時間，過了就不說。椋鳥的寧卡還沒有人，有了再加
 const WAKES = {
   marthe: { day: '早。靴子乾了，門廊左邊數來第三雙。', night: '還早。湯是熱的。' },
@@ -43,6 +56,9 @@ const WAKES = {
   bettina: { day: '早。房間很大吧？對面的沒有這麼大。', night: '還早。窗戶扣兩道，不然風會自己進來。' },
   milo: { day: '早！「不要」跟你說早安。……牠說不要。', only: [6.5, 19] },
 };
+// 住店後門廊才響，與這個時段主人有沒有招呼分開。
+export const isInnkeeper = id => Object.hasOwn(WAKES, id);
+
 // 下午、傍晚醒來，把「早」換成「醒了？」。沒有話是 null
 export function wakeLine(id, hour, isNight) {
   const { day, night, only: [from, to] = [0, 24] } = WAKES[id] ?? {};

@@ -9,10 +9,12 @@ import { stopIfTrouble } from './trouble.js';
 const find = selector => document.querySelector(selector);
 
 // 這一段路叫什麼、要走多久
-export function introduce({ title, howLong }) {
+export function introduce({ title, howLong }, notice = null) {
   document.title = `第 1 層：${title}（試作）`;
   find('#welcome-title').textContent = title;
   find('#how-long').textContent = howLong;
+  find('#closed').textContent = notice ?? '';
+  find('#closed').hidden = !notice;
   find('#leads-to').textContent = STOPS.at(-1).name;
   for (const row of document.querySelectorAll('.leads')) row.hidden = !STOPS.at(-1).name;
   find('#view').setAttribute('aria-label', `第 1 層：${title}`);

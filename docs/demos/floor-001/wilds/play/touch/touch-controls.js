@@ -29,9 +29,10 @@ const browserStorage = () => { try { return globalThis.localStorage ?? null; } c
  * can()：現在能不能操作（false 就全部放開、收起來）；shows()：鈕要不要看得到（false 時仍可走路、轉鏡頭）。
  * stick()：左半邊是不是搖桿（false：整個畫面都拿來轉鏡頭，例如鳥瞰）。
  * at()：旁邊有什麼可以做的，[{ key, text, note, off, go() }]，最重要的在前。safe()：瀏海與底部橫條，沒有就用頁面自己的。
+ * corner(left)：兩個上角的東西佔到多低，{ near, far }，見 layout.js 的 place。
  * words：畫面上的字。回傳的物件見最下面。
  */
-export function createTouchControls({ canvas, root = document.body, main, acts = [], move, look, can = () => true, stick: walks = () => true, shows = () => true, at = () => [], safe = null,
+export function createTouchControls({ canvas, root = document.body, main, acts = [], move, look, can = () => true, stick: walks = () => true, shows = () => true, at = () => [], safe = null, corner = () => null,
   words = {}, storage = browserStorage(), changed = () => {}, now = () => performance.now() }) {
   const text = { group: '動作', near: '旁邊', hint: '拖曳移動', ...words }, mine = remember(storage), over = new AbortController();
   const on = (target, type, fn, more = {}) => target.addEventListener(type, fn, { signal: over.signal, ...more });
@@ -68,7 +69,7 @@ export function createTouchControls({ canvas, root = document.body, main, acts =
     if (key === laid) return;
     const turned = laid !== '' && (w > h) !== (innerWidth > innerHeight);
     laid = key; w = innerWidth; h = innerHeight;
-    L = place({ w, h, safe: s, acts: acts.length, left: mine.left });
+    L = place({ w, h, safe: s, acts: acts.length, left: mine.left, corner: corner(mine.left) });
     if (turned) letGo();
     put(buttons[0].node, L.main); L.arc.forEach((p, i) => put(buttons[i + 1].node, p));
     pills.forEach((p, i) => { const { side, bottom, height, most } = L.pills[i]; Object.assign(p.node.style, { bottom: `${bottom}px`, minHeight: `${height}px`, maxWidth: `${most}px`, left: mine.left ? `${side}px` : 'auto', right: mine.left ? 'auto' : `${side}px` }); });
@@ -80,6 +81,7 @@ export function createTouchControls({ canvas, root = document.body, main, acts =
   // ── 手指。每一根各做各的事：stick 走路、look 轉鏡頭、act 按著動作鈕、pill 按著情境鈕
   const fingers = new Map(), role = (r) => [...fingers.values()].find((f) => f.role === r);
   let running = false, usable = false, seen = false, still = 0;
+  const isUsable = () => usable && can();                        // 按下的當時再問一次：這一格才剛變的也算
   const say = (x, y, much, run, held) => move({ x, y, push: much, run, on: held });
   function steer(f) {
     f.at = trail(f.at, f.x, f.y, L.reach);
@@ -107,7 +109,7 @@ export function createTouchControls({ canvas, root = document.body, main, acts =
   const track = (e, more) => { const f = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, turning: false, ...more }; free(e.pointerId, false); fingers.set(e.pointerId, f); return f; };
 
   on(canvas, 'pointerdown', (e) => {
-    if (e.pointerType === 'mouse' || !usable) return;
+    if (e.pointerType === 'mouse' || !isUsable()) return;
     fresh(e); lay();
     const inZone = e.clientX >= L.zone[0] && e.clientX < L.zone[1];
     if (inZone && walks() && !role('stick')) {
@@ -126,14 +128,14 @@ export function createTouchControls({ canvas, root = document.body, main, acts =
   let touched = -Infinity;
   on(group, 'pointerdown', (e) => {
     const b = byNode.get(e.target.closest?.('.tc-b'));
-    if (!b || e.button !== 0 || !usable) return;
+    if (!b || e.button !== 0 || !isUsable()) return;
     e.preventDefault(); fresh(e); touched = now();
     if (b.held !== null) return;
     track(e, { role: 'act', b }); b.held = e.pointerId; b.node.classList.add('down'); hit(b);
   });
   on(beside, 'pointerdown', (e) => {
     const p = pills.find((x) => x.node === e.target.closest?.('.tc-pill'));
-    if (!p?.item || p.item.off || e.button !== 0 || !usable) return;
+    if (!p?.item || p.item.off || e.button !== 0 || !isUsable()) return;
     e.preventDefault(); fresh(e); touched = now();
     if ([...fingers.values()].some((f) => f.pill === p)) return;      // 已經有手指按著：第二根不算，不然放開時會做兩次
     track(e, { role: 'pill', pill: p, item: p.item }); p.node.classList.add('down');
