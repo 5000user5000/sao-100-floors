@@ -22,7 +22,7 @@ human_curator: "@andyy0216"
 | 灰羽剪風鷹（峽谷） | 本層程式造型 | 本次新增 `proc_059_galehawk`，與 `proc_059_hawk` 是不同造型 | 核對登記內容 |
 | 黑曜甲蟲 | 本層程式造型 | 本次新增 `proc_059_beetle` | 核對登記內容 |
 | 斷風鐵翼・風脊調律者（守層 Boss） | 本層程式造型 | 本次新增 `proc_059_galeknight` | 核對登記內容 |
-| 草脊滑翔鼬（傘狀島） | 本層程式造型 | 尚未登記 | 授權登記後補上 |
+| 草脊滑翔鼬（傘狀島） | 本層程式造型 | 2026-12-27 新增 `proc_059_ferret` | 核對登記內容 |
 | 盤旋鷹（城鎮上空） | 本層程式造型 | `proc_059_hawk`（L2） | 造型未改，但所在檔案 `danac-nature.js` 已修改，登記的行號與摘要已重建 |
 
 登記資料由層主授權，與本層內容放在同一個 PR：`docs/creature-library/procedural.mjs`、`systems/creatures/registry/provenance.mjs`，以及由工具重建的 `models.json` 與 `registry.json`。登記只記錄來源與程式證據，不代表已核准授權、跨層使用或人工驗收。
@@ -89,7 +89,7 @@ human_curator: "@andyy0216"
 
 - **來源**：`ferret-body.js` 的 `createFerretBody`，以程式產生網格、骨架與動作，沒有外部模型或貼圖。皮膚的產生方法與毛髮材質沿用本層 `wolf-body.js`，造型、骨架與動作另做。製作前以「鼬、貂、松鼠、滑翔、ferret、weasel、glider」查過 ACL，沒有可沿用的作品（松鼠只有共用人形替身）。
 - **權利**：本層原創，AI 協助製作。造型與輸出網格以 CC BY-SA 4.0 釋出，由層主 @andyy0216 於 2026-12-27 同意；程式碼依專案 LICENSE。
-- **登記**：尚未登記。`docs/creature-library/procedural.mjs` 與 `systems/creatures/registry/provenance.mjs` 在本層目錄之外，需另行授權。
+- **登記**：`proc_059_ferret`，由層主授權，2026-12-27 登記，清單現為 81 筆。登記表原本因第 58 層改版後圍巾貓的定位字串失效而無法重建，本次把 `proc_058_cat` 的定位由 `n.catTail` 改為 `n.catRig`，沒有修改第 58 層的遊戲。
 - **空間**：高 0.71（含耳）、長 2.44（含尾）、寬 0.50；張開皮膜時寬 1.75。Y 軸向上，朝 +Z，支點在腳底。沒有實體碰撞，咬中距離 0.95。
 - **表現**：每隻 11,100 面（身體 10,940、皮膜 160）、2 個網格、2 種材質、17 個骨頭；同場 6 隻，身體共用同一份網格，皮膜每幀在 CPU 計算。首次建立約 0.11–0.19 秒（桌機 CPU，Chromium）。
 

@@ -594,7 +594,7 @@
       },
       {
         "path": "demos/floor-015/world-engine.js",
-        "line": 4866,
+        "line": 4965,
         "anchor": "_updateMonstersAndWorld(dt) {"
       }
     ],
@@ -616,7 +616,7 @@
       },
       {
         "path": "demos/floor-015/world-engine.js",
-        "line": 4866,
+        "line": 4965,
         "anchor": "_updateMonstersAndWorld(dt) {"
       }
     ],
@@ -638,7 +638,7 @@
       },
       {
         "path": "demos/floor-015/world-engine.js",
-        "line": 4866,
+        "line": 4965,
         "anchor": "_updateMonstersAndWorld(dt) {"
       }
     ],
@@ -660,7 +660,7 @@
       },
       {
         "path": "demos/floor-015/world-engine.js",
-        "line": 4866,
+        "line": 4965,
         "anchor": "_updateMonstersAndWorld(dt) {"
       }
     ],
@@ -682,7 +682,7 @@
       },
       {
         "path": "demos/floor-015/world-engine.js",
-        "line": 4866,
+        "line": 4965,
         "anchor": "_updateMonstersAndWorld(dt) {"
       }
     ],
@@ -721,12 +721,12 @@
     "sources": [
       {
         "path": "demos/floor-015/game.js",
-        "line": 538,
+        "line": 539,
         "anchor": "function buildCrassusBossRig("
       },
       {
         "path": "demos/floor-015/game.js",
-        "line": 3064,
+        "line": 3084,
         "anchor": "_updateBoss(dt) {"
       }
     ],
@@ -990,7 +990,7 @@
       },
       {
         "path": "demos/floor-047/js/systems/boss.js",
-        "line": 1488,
+        "line": 1492,
         "anchor": "function updateBoss("
       }
     ],
@@ -1078,7 +1078,7 @@
       },
       {
         "path": "demos/floor-055/js/systems/boss.js",
-        "line": 994,
+        "line": 997,
         "anchor": "function updateBossAI("
       }
     ],
@@ -1100,7 +1100,7 @@
       },
       {
         "path": "demos/floor-055/js/systems/boss.js",
-        "line": 1240,
+        "line": 1243,
         "anchor": "function updateMinions("
       }
     ],
@@ -1232,7 +1232,7 @@
       },
       {
         "path": "demos/floor-056/js/systems/boss.js",
-        "line": 926,
+        "line": 928,
         "anchor": "function updateBoss("
       }
     ],
@@ -1254,7 +1254,7 @@
       },
       {
         "path": "demos/floor-056/js/systems/boss.js",
-        "line": 1094,
+        "line": 1096,
         "anchor": "function updateMinions("
       }
     ],
@@ -1298,7 +1298,7 @@
       },
       {
         "path": "demos/floor-068/encounter.js",
-        "line": 106,
+        "line": 78,
         "anchor": "function houndStep("
       }
     ],
@@ -1425,12 +1425,12 @@
     "sources": [
       {
         "path": "demos/floor-020/3d.html",
-        "line": 1438,
+        "line": 1439,
         "anchor": "bossGroup=new THREE.Group()"
       },
       {
         "path": "demos/floor-020/3d.html",
-        "line": 2988,
+        "line": 2992,
         "anchor": "function updateBoss(dt)"
       }
     ],
@@ -1562,7 +1562,7 @@
       },
       {
         "path": "demos/floor-047/js/systems/expansion.js",
-        "line": 619,
+        "line": 630,
         "anchor": "const np = kernel.ExpansionLogic.fishGather"
       }
     ],
@@ -1579,13 +1579,13 @@
     "sources": [
       {
         "path": "demos/floor-058/npcs.js",
-        "line": 190,
+        "line": 165,
         "anchor": "const cat = new T.Group()"
       },
       {
         "path": "demos/floor-058/npcs.js",
-        "line": 227,
-        "anchor": "if (n.catTail)"
+        "line": 375,
+        "anchor": "if (n.catRig)"
       }
     ],
     "license": "跨層使用待核對"
@@ -1601,12 +1601,12 @@
     "sources": [
       {
         "path": "demos/floor-059/danac-nature.js",
-        "line": 425,
+        "line": 385,
         "anchor": "const hawks = []"
       },
       {
         "path": "demos/floor-059/danac-nature.js",
-        "line": 474,
+        "line": 435,
         "anchor": "for (const h of hawks)"
       }
     ],
@@ -1674,6 +1674,28 @@
         "path": "demos/floor-059/canyon-rules.js",
         "line": 51,
         "anchor": "export function createCanyon()"
+      }
+    ],
+    "license": "跨層使用待核對"
+  },
+  {
+    "id": "proc_059_ferret",
+    "name": "草脊滑翔鼬",
+    "ranges": [
+      "059"
+    ],
+    "stage": "程式行為",
+    "note": "張開皮膜順風滑翔撲咬，逆風慢且不能起飛，可側閃或躲在樹後。沒有受擊與死亡動作",
+    "sources": [
+      {
+        "path": "demos/floor-059/ferret-body.js",
+        "line": 54,
+        "anchor": "export function createFerretBody("
+      },
+      {
+        "path": "demos/floor-059/ferret-rules.js",
+        "line": 28,
+        "anchor": "export function createFerrets("
       }
     ],
     "license": "跨層使用待核對"

@@ -37,6 +37,7 @@ export const additions = {
   'demos/floor-058/npcs.js': ['b317b0351246a1ed967f58464ce460d0a1a1d5c1', 'dominickwan1025'],
   'demos/floor-059/canyon-beasts.js': ['22e6483044bf6e9a6cc5b933d6dc8b0a55b5a783', 'andyy0216'],
   'demos/floor-059/danac-nature.js': ['5014339bdb2752ca93fa0ec1c426d914f8630528', 'andyy0216'],
+  'demos/floor-059/ferret-body.js': ['38168bdd02f80c7b62d9a08292ddb2dd7c475016', 'andyy0216'],
   'demos/floor-059/gale-knight.js': ['832df22fdf55e8fd51664144972dfdc3b9c4fb2b', 'andyy0216'],
   'demos/floor-059/wolf-body.js': ['b800d0fbb3cfeb38b1c0d9b9c3d86f289fa8142a', 'andyy0216'],
   'demos/floor-060/slipway.js': ['e7fcfaf854f36b5ebdb5bbf8e2005c893ce4bc17', 'rg147258'],
