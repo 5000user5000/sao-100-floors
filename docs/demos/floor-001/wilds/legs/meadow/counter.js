@@ -28,7 +28,8 @@ export class Counter {
   }
 
   // rolf：他在不在；isShown：看過皮了，還不知道是 null；wields：玩家手上那把。rolf.shows：說話的鏡頭把櫃檯也框進來
-  update(dt, player, rolf, isShown, wields) {
+  update(dt, player, rolf, isShown, wields, canShow = false) {
+    this.#notice(dt, player, rolf, canShow && isShown === false);
     const isNear = distance(player, COUNTER) < HEARD;
     if (isShown && this.wasShown === false && isNear && !rolf.isHome) this.time = 0; // 就是現在給他看的
     this.wasShown = isShown;
@@ -38,6 +39,33 @@ export class Counter {
     if (isOut !== sword.visible && isOut && isNear) this.sound.at('thud', COUNTER);
     sword.visible = isOut;
     rolf.shows = isOut && !rolf.peeks ? COUNTER : null; // 從窗縫說話的時候，看他
+  }
+
+  // 每次走近只看一眼。只收自己的動作，不能打斷接皮或說話。
+  #notice(dt, player, rolf, canShow) {
+    const ours = rolf.gesture === 'pausewhet' || rolf.gesture === 'atpouch';
+    if (ours) rolf.gesture = null;
+    if (this.pouch && rolf.looksAt === this.pouch) rolf.looksAt = null;
+    const away = canShow && !rolf.isHome && !rolf.peeks ? distance(player, rolf) : Infinity;
+    if (away > 5) {
+      this.noticed = undefined;
+      return;
+    }
+    if (rolf.gesture || rolf.pose !== 'whet' || !rolf.isSettled) return;
+    if (this.noticed === undefined && away <= 3.6) this.noticed = 0;
+    if (this.noticed === undefined || this.noticed >= 1.45) return;
+    this.noticed += dt;
+    if (this.noticed < 0.28 || this.noticed > 1.2) {
+      rolf.gesture = 'pausewhet';
+      return;
+    }
+    rolf.gesture = 'atpouch';
+    // 腰袋在腰側、稍微靠前；沿用居民本來的轉頭速度和限度。
+    const a = player.heading;
+    this.pouch ??= {};
+    this.pouch.x = player.x + 0.13 * Math.sin(a) + 0.12 * Math.cos(a);
+    this.pouch.y = player.y - 0.13 * Math.cos(a) + 0.12 * Math.sin(a);
+    rolf.looksAt = this.pouch;
   }
 
   #lookAtHide(dt, rolf) {

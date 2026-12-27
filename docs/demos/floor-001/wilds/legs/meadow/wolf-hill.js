@@ -22,7 +22,7 @@ function addCrestRocks(batch, solids) {
     if (at.right > 14 || blocksDen) continue; // 面向路的坡線留空，讓狼站
     const size = 0.5 + 1.7 * hash(i, 101);
     batch.add(placeAt(crest, rock(size, i + 30, { flatness: 0.85 }), { ...at, height: size * 0.12, turn: angle }), 'plain', GREY_ROCK);
-    solids.push({ ...spot, radius: size * 0.8 });
+    solids.push({ ...spot, radius: size * 0.8, isStone: true });
   }
 }
 
@@ -47,7 +47,7 @@ function addDen(batch, litter, solids) {
     litter.add(placeAt(den, heap, { right: out, forward: spread, height: 0.02 }), 'earth', EARTH, 0.25);
   }
   // 窩和四周的石頭合成一整塊，中間不留縫：人不會擠進去出不來
-  solids.push({ x: den.x, y: den.y, radius: 4.1 });
+  solids.push({ x: den.x, y: den.y, radius: 4.1, isStone: true });
 }
 
 function longBone(length) {

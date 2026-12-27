@@ -1,8 +1,11 @@
 // 西北門到霍倫卡：這段路上有什麼、住著誰、發生什麼。各部分在同一個資料夾的其他檔案。
 import { distance, clamp } from '../../lib/math.js';
 import { createCity } from '../../places/city.js';
-import { SITE } from '../../site.js';
+import { isBehindWall } from '../../terrain/city-wall.js';
 import { ROAD_LENGTH, SPOTS, STOP_AT, cityEdge, distanceToStream, groundHeight, pointOnRoad } from '../../terrain/land.js';
+import { SITE } from '../../site.js';
+import { swallows } from './swallows.js';
+import { glanceAt } from './glance.js';
 import { CrestScene } from './crest-scene.js';
 import { MeadowDeeds, signLine } from './deeds.js';
 import { createFauna } from './fauna.js';
@@ -25,6 +28,8 @@ const isHushed = BELL_STAGE === STAGES.aid || BELL_STAGE === STAGES.answer;
 const wolvesAreAway = BELL_STAGE >= STAGES.signs && BELL_STAGE <= STAGES.answer;
 const kilnMouth = () => pointOnRoad(STOP_AT.kiln, -20);
 
+const WALL = '城門裡是起點之鎮。站到門口，可以進城。';
+
 // 走進門洞，或已經站在城裡那一側。門外還要面向門才問
 function isInsideGate({ x, y }) {
   const { gate } = SPOTS, [dx, dy] = [x - gate.x, y - gate.y];
@@ -45,7 +50,7 @@ export const SCENE = {
     const livedIn = createLivedIn(quality, materials, uniforms);
     const field = createField(quality, materials);
     return {
-      parts: [createCity(quality, materials), field, roadside, horunka, livedIn, createStillBell(BELL_STAGE, quality, materials)],
+      parts: [createCity(quality, materials, { says: WALL }), field, roadside, horunka, livedIn, createStillBell(BELL_STAGE, quality, materials)],
       bridge: roadside.bridge,
       chimneys: horunka.chimneys,
       writeSign: livedIn.writeSign,
@@ -56,6 +61,8 @@ export const SCENE = {
   },
 
   createFauna,
+  glanceAt,
+  swallows,
   lessons: { table: LESSONS, range: LESSON },
   createDeeds: options => new MeadowDeeds(options),
   createMoments: ({ fauna, sound, camera }) => (wolvesAreAway ? null : new CrestScene({ pack: fauna.pack, sound, camera })),
@@ -70,7 +77,7 @@ export const SCENE = {
     { spot: awayFromCentre(WEST_ANGLE, FENCE_RADIUS + 1), reach: 5.5, text: '往西，進西林', leg: 'west-wood', at: 3 },
     { spot: awayFromCentre(NORTH_ANGLE, FENCE_RADIUS + 1), reach: 5.5, text: '往北，上森丘', leg: 'hill-trail', at: 3 },
   ],
-  whyBlocked: (x, y) => (cityEdge(x, y) < 0.988 ? '城門裡是外城的街。站到門口，可以進城。' : null),
+  whyBlocked: (x, y) => (isBehindWall(x, y) || cityEdge(x, y) < 0.988 ? WALL : null),
 
   // 這兩處不出現地名：靜草坡永遠不說話；狼丘在嚎叫之前先不揭曉
   isSilent: (stop, { fauna, moments }) => (

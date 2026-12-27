@@ -155,7 +155,7 @@ export class WolfPack {
     if (player.speed > 5.5) provokedWithin *= 1.3;
     if (nearest < provokedWithin) {
       this.anger = ANGER_SECONDS;
-      this.sound.at('growl', { x: player.x + 2, y: player.y });
+      this.sound.at('growl', { kind: 'wolf', x: player.x + 2, y: player.y });
     }
   }
 

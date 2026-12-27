@@ -6,6 +6,7 @@ import { createLamp } from '../../play/hand-lamp.js';
 import { BELL_STAGE, bloomShare } from '../../play/season.js';
 import { Deeds } from '../../play/deeds.js';
 import { BOWLS, BUCKET, CROOKED_TREE, FLAT_STONE, LAMP_STUMP, LAMP_TREE } from './lived-in.js';
+import { cartBeat } from '../../sound/road.js';
 import { CoalCart } from './coal-cart.js';
 import { Counter } from './counter.js';
 import { DeepOne } from './deep-one.js';
@@ -42,10 +43,10 @@ function createPebbles(scene) {
 }
 
 export class MeadowDeeds extends Deeds {
-  // jumpTo(change, 暗幾秒)：畫面暗下去、換地方、再亮起來；isFighting()：正在打；seesGoods(id)：玩家給他看過他要看的東西了；learned：做到過什麼；bag：沒有登入的人身上的皮和劍（play/own-bag.js），登入的是 null；solids：擋路的圓
-  constructor({ scene, places, fauna, carries, jumpTo, isFighting, seesGoods, learned, bag = null, solids, ...shared }) {
+  // jumpTo(change, 暗幾秒)：畫面暗下去、換地方、再亮起來；isFighting()：正在打；seesGoods(id)：玩家給他看過他要看的東西了；canShow(id)：身上有他要看的東西；learned：做到過什麼；bag：沒有登入的人身上的皮和劍（play/own-bag.js），登入的是 null；solids：擋路的圓
+  constructor({ scene, places, fauna, carries, jumpTo, isFighting, seesGoods, canShow, learned, bag = null, solids, ...shared }) {
     super(shared);
-    Object.assign(this, { fauna, jumpTo, isFighting, seesGoods, learned, bag });
+    Object.assign(this, { fauna, jumpTo, isFighting, seesGoods, canShow, learned, bag });
     this.cart = new CoalCart({ scene, quality: shared.quality, materials: places.materials });
     solids.push(...this.cart.solids);
     this.counter = new Counter({ scene, sound: shared.sound });
@@ -92,7 +93,7 @@ export class MeadowDeeds extends Deeds {
     const rolf = this.#person('rolf');
     this.#ride(dt, player);
     this.hatch.update(dt, player, rolf, !placeNow(rolf.info.plan, hour).at);
-    this.counter.update(dt, player, rolf, this.learned.isKnown ? this.seesGoods('rolf') : null, this.wields);
+    this.counter.update(dt, player, rolf, this.learned.isKnown ? this.seesGoods('rolf') : null, this.wields, this.canShow?.('rolf'));
     this.#openBlossom(dt, player, { hour, night, season });
     if (player.along > ROAD_LENGTH - 60) this.done.add('horunka');
     this.herdWords.update(dt, player);
@@ -142,9 +143,13 @@ export class MeadowDeeds extends Deeds {
     cart.update(dt, player);
     this.#person('rudi').errand = { at: cart.driverSeat, pose: 'drive' };
     this.#rememberWalk(player);
-    if (this.isDark && (this.trotIn -= dt) < 0) {
-      this.trotIn = 0.62;
-      this.sound.at('trot', player);
+    if (cart.isRiding && (this.trotIn -= dt) < 0) {
+      const beat = cartBeat(this.isDark, cart.speed, this.round);
+      if (beat) {
+        this.round++;
+        this.trotIn = beat.stride;
+        this.sound.at('trot', player, beat);
+      }
     }
     if (cart.isRiding) {
       player.seat = cart.seat;
@@ -175,13 +180,14 @@ export class MeadowDeeds extends Deeds {
     const { cart, learned } = this;
     const line = this.now.night > 0.5 ? RUDI.atNight : learned.has('road') && !learned.has('cart') ? RUDI.walkedIt : RUDI.board;
     this.say('魯迪', line, 4);
-    Object.assign(this, { isDark: true, answered: true, hailed: true, trotIn: 1.4 });
+    Object.assign(this, { isDark: true, answered: true, hailed: true, trotIn: 1.4, round: 0 });
     cart.isRiding = true;
     await this.jumpTo(() => {
       cart.comeToVillage();
       Object.assign(player, { x: cart.place.x, y: cart.place.y, heading: cart.seat.heading, seat: cart.seat });
     }, CART.dark);
     this.isDark = false;
+    this.round = 0;
     cart.rollIn();
     this.say('魯迪', this.#arrivalLine(), 5);
   }

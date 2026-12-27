@@ -7,10 +7,11 @@ import { STOP_AT, ROAD_LENGTH } from '../../terrain/land.js';
 //   isMeek    挨打不還手
 //             站路的哪一邊照路怎麼彎挑的：手機直拿沿路走，遠遠就在畫面裡。換邊或搬動要用直拿重走一次
 //   第三課那兩頭左右並排，從路上看過去才是兩頭，不會前後疊成一頭
+//   第二課那一頭，第一次的破綻長一點：fight/opening.js 的 OPENING.lesson
 //   line、again、done   一句話、沒做到時下一次說的、做到了（doneBare：拿不到皮的時候說）；keys、touch 放在句尾的括號裡，看用什麼玩
 export const LESSONS = [
   { id: 'swing', boars: [{ along: 70, right: 7.5, turn: 0.3 }], isMeek: true, line: '牠在吃草，沒看到你。靠近，揮一劍。', keys: '左鍵', touch: '攻擊', done: '打倒了。皮留著，霍倫卡有人要看。', doneBare: '打倒了。' },
-  { id: 'dodge', boars: [{ along: 170, right: -9, turn: 2.6 }], line: '牠在刨地，要衝了。等牠動，再往旁邊閃。', again: '再看一次牠的腳。', keys: '空白鍵', touch: '閃避', done: '牠停不下來。現在打。' },
+  { id: 'dodge', boars: [{ along: 170, right: -9, turn: 2.6 }], line: '牠在刨地，要衝了。等牠動，再往旁邊閃。', again: '再看一次牠的腳。', keys: '空白鍵', touch: '閃避', done: '牠停不下來。跟上去打。' },
   { id: 'sweep', boars: [{ along: 320, right: 7.2, turn: 0.5 }, { along: 320.5, right: 9, turn: 2.7 }], line: '兩頭站在一起。用水平斬，一劍掃過去。', keys: '1', touch: '水平斬', done: '一劍兩頭。劍技越用越熟。' },
 ];
 export const LESSON = {
@@ -45,7 +46,6 @@ export const RUDI = {
   later: ['到了。今天沒有掉東西，掉了我也不知道。', '到了。煤球認得你了，牠剛剛慢了一點。', '到了。你說夢話，說的是「往旁邊」。'],
 };
 
-// 羅夫不在門口的時候（中午、夜裡）窗上了護窗板，敲了開一條縫
 // 羅夫的買賣，沒有登入的人用按的（deeds.js 的 #offerTrade）
 export const ROLF = {
   wantsHide: '先拿張皮來。',
@@ -55,6 +55,7 @@ export const ROLF = {
   sold: '合。',
 };
 
+// 羅夫不在門口的時候（中午、夜裡）窗上了護窗板，敲了開一條縫
 export const HATCH = { side: -1.95, reach: 1.9, leaves: 7, says: '……說。' };
 
 // 第一次給羅夫看皮，他做的那一下，從頭算起第幾秒：接過去、開始翻面、翻好了、摸完放下

@@ -11,6 +11,7 @@ const FLY_SPEED = 5.4;
 const STING_SECONDS = 9;
 const CIRCLES = 2.3; // 還沒輪到的在這麼遠繞
 const AT_CHEST = 1.35;
+const AT_KNEE = 0.62; // 露出破綻：沉下來，身體歪一邊，翅膀拍不動
 const GIVE_UP_BEYOND = 46;
 const PROVOKED_WITHIN = { crowd: 12 };
 const PROVOKED_DEFAULT = 8.5;
@@ -213,7 +214,8 @@ export class WaspSwarm {
       this.#fly(wasp, { x: player.x + Math.cos(around) * CIRCLES, y: player.y + Math.sin(around) * CIRCLES, height: ground + 1.7 + 0.25 * Math.sin(clock * 3 + wasp.index) }, player, dt);
       wasp.heading = Math.atan2(player.y - wasp.y, player.x - wasp.x);
     }
-    if (wasp.bite) wasp.height += (ground + AT_CHEST - wasp.height) * easeFactor(dt, 6);
+    if (wasp.bite) wasp.height += (ground + (wasp.isOpen ? AT_KNEE + 0.09 * (wasp.breath?.lift ?? 0) : AT_CHEST) - wasp.height) * easeFactor(dt, 6);
+    wasp.droop = (wasp.droop ?? 0) + ((wasp.isOpen ? 1 : 0) - (wasp.droop ?? 0)) * easeFactor(dt, 9);
     wasp.bend += ((intent.pose === 'bend' ? 1 : 0) - wasp.bend) * easeFactor(dt, 9);
   }
 
@@ -236,8 +238,9 @@ export class WaspSwarm {
     const position = new THREE.Vector3(wasp.x, wasp.height, -wasp.y);
     const turn = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), wasp.heading + Math.PI / 2);
     turn.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -0.95 * wasp.bend)); // 要螫的時候身體彎起來
+    if (wasp.droop > 0.01) turn.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), 0.75 * wasp.droop));
     const size = wasp.isGone ? 0 : SIZE;
-    const flap = 0.3 + 2.1 * Math.sin(clock * 95 + wasp.index * 2);
+    const flap = 0.3 + (2.1 - (1.5 - .33 * (wasp.breath?.lift ?? 0)) * (wasp.droop ?? 0)) * Math.sin(clock * 95 + wasp.index * 2);
     const matrix = new THREE.Matrix4();
     this.bodies.setMatrixAt(wasp.index, matrix.compose(position, turn, new THREE.Vector3(size, size, size)));
     this.wings.setMatrixAt(wasp.index, matrix.compose(position, turn, new THREE.Vector3(size, size * flap, size)));

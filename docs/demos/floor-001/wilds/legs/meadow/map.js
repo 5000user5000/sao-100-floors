@@ -1,5 +1,6 @@
 // 西北門到霍倫卡的地圖。只有數字；位置照整層藍圖，都是估的。
 // right 為正在路的右側（東北側）。
+import { SUMMIT } from './tusk-table.js';
 import { ellipseMask, smoothstep, distanceToSegment } from '../../lib/math.js';
 
 // 沿路的公尺數都是「藍圖上的第幾公尺」
@@ -105,6 +106,13 @@ export const MAP = {
       const ey = y - milestone.y;
       return { ahead: ex * toTower.x + ey * toTower.y, aside: ex * toTower.y - ey * toTower.x };
     };
+    const shoulder = pointOnRoad(SUMMIT.along, SUMMIT.hillRight);
+    const summit = pointOnRoad(SUMMIT.along, SUMMIT.right);
+    // 頂端只留四腳寬，山腰不要鼓起來遮住從坡下走來的人。
+    function shelfAt(x, y) {
+      const d = Math.hypot(x - summit.x, y - summit.y);
+      return Math.max(0, Math.min(1, (SUMMIT.foot - d) / (SUMMIT.foot - SUMMIT.crown)));
+    }
     const crest = SPOTS['wolf-crest'];
 
     function longHill(x, y, city) {
@@ -118,7 +126,9 @@ export const MAP = {
       return 40 * Math.exp(-((distance / 118) ** 2)) * (1 - 0.97 * gap) * (1 - 0.12 * nearWolfHill) * smoothstep(1, 1.04, city);
     }
     return {
-      heightAt: (x, y, city) => longHill(x, y, city) + ellipseMask(x, y, crest.x, crest.y, 84, 70) * 17,
+      heightAt: (x, y, city) => SUMMIT.rise * smoothstep(SUMMIT.radius, 12, Math.hypot(x - shoulder.x, y - shoulder.y))
+        + SUMMIT.shelf * shelfAt(x, y)
+        + longHill(x, y, city) + ellipseMask(x, y, crest.x, crest.y, 84, 70) * 17,
       // 望塔的那條線上不長樹
       keepsClear(x, y) {
         const { ahead, aside } = sightline(x, y);

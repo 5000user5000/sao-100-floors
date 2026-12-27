@@ -12,7 +12,7 @@ const ENDS_AT = 17;
 const FAR_FOREST = { x: -4150, y: 420 };
 
 const CUES = [
-  { at: FIRST_HOWL_SECONDS, wolf: 0, pitch: 292, seconds: 5.6, volume: 0.62 },
+  { at: FIRST_HOWL_SECONDS, wolf: 0, lead: true, pitch: 292, seconds: 5.6, volume: 0.62 },
   { at: 7.4, wolf: 2, pitch: 246, seconds: 4.6, volume: 0.40 },
   { at: 9.0, wolf: 1, pitch: 338, seconds: 4.4, volume: 0.32 },
   { at: 9.3, wolf: 3, pitch: 272, seconds: 4.2, volume: 0.30 },
@@ -20,7 +20,7 @@ const CUES = [
 ];
 
 // 夜裡牠們不在丘上：經過時，菜田那邊會有一聲
-const NIGHT_CALL = { pitch: 270, seconds: 5, volume: 0.8 };
+const NIGHT_CALL = { night: true, pitch: 270, seconds: 5, volume: 0.8 };
 
 export class CrestScene {
   constructor({ pack, sound, camera }) {

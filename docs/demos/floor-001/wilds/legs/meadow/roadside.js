@@ -131,7 +131,7 @@ function createMilestone(materials) {
     const at = { right: 1.6 * Math.cos(i * 1.3) + 0.6, forward: 2.4 * Math.sin(i * 1.7) };
     batch.add(placeAt(spot, rock(0.2 + 0.32 * hash(i, 81), i, { flatness: 0.6 }), at), 'plain', GREY_ROCK);
   }
-  return { solids: [{ x: spot.x, y: spot.y, radius: 0.95 }], meshes: allTall(batch.build('milestone', materials), 1.9) };
+  return { solids: [{ x: spot.x, y: spot.y, radius: 0.95, isStone: true }], meshes: allTall(batch.build('milestone', materials), 1.9) };
 }
 
 // 枯樹和掛在枝上的蜂巢
