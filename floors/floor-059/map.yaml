@@ -89,8 +89,8 @@ zones:
     windmills:
       # 全鎮 12 座冷鋼風車：三號在城內且最大，其餘 11 座在城牆外的草丘上（面向 WSW 主風向）
       - { id: "wm-01", pos: { x: -582.0, y: 170.0, floor_z: 6.0 }, height_m: 15.0, blade_radius_m: 9.3, note: "城外・西郊風車" }
-      - { id: "wm-02", pos: { x: -110.0, y: 245.0, floor_z: 2.0 }, height_m: 29.0, blade_radius_m: 14.9, note: "三號主風車，全鎮最大，城內唯一一座；地下直通承重鋼柱" }
-      - { id: "wm-03", pos: { x: 568.0, y: -1159.0, floor_z: 6.0 }, height_m: 15.0, blade_radius_m: 9.3, note: "城外" }
+      - { id: "wm-02", pos: { x: 568.0, y: -1159.0, floor_z: 6.0 }, height_m: 15.0, blade_radius_m: 9.3, note: "城外" }
+      - { id: "wm-03", pos: { x: -110.0, y: 245.0, floor_z: 2.0 }, height_m: 29.0, blade_radius_m: 14.9, note: "三號主風車，全鎮最大，城內唯一一座；地下直通承重鋼柱" }
       - { id: "wm-04", pos: { x: -297.0, y: -1058.0, floor_z: 6.0 }, height_m: 15.0, blade_radius_m: 9.3, note: "城外" }
       - { id: "wm-05", pos: { x: 115.0, y: -1176.0, floor_z: 6.0 }, height_m: 15.0, blade_radius_m: 9.3, note: "城外" }
       - { id: "wm-06", pos: { x: 98.0, y: -749.0, floor_z: 6.0 }, height_m: 15.0, blade_radius_m: 9.3, note: "城外・南坡風車" }
