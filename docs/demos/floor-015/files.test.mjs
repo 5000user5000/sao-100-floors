@@ -24,6 +24,16 @@ test('nothing fetches models/disc or textures/disc around the shared loader', ()
   for (const f of js) for (const line of text(f).split('\n')) if (/(models|textures)\/disc\//.test(line) && /fetch\(|loadAsync\(`/.test(line)) assert.fail(`${f}: ${line.trim().slice(0, 120)}`);
 });
 
+test('core models, terrain, map and characters are registered and never fetched directly', () => {
+  const core = ['models/boss_crassus.glb', 'models/characters/ivo.glb', 'models/characters/nerys.glb', 'models/scene/gorge_height.bin', 'models/scene/walk_mask.bin', 'models/scene/brinehold_town_kit.glb',
+    'textures/ground_lo_a.webp', 'textures/ground_lo_n.webp', 'textures/fishing_shore.webp', ...['height.bin', 'control.bin', 'people.bin', 'map.webp', 'map_core.webp'].map((f) => `disc/data/${f}`)];
+  const layout = Object.values(JSON.parse(text('./scene_layout.json')).assets).map((a) => a.assetPath.replace('docs/demos/floor-015/', '')).filter((f) => f !== 'models/cable_cage.glb'); // floor 68 reads the cage from this repository
+  for (const f of [...core, ...layout]) assert.ok(files[f], `not in asset-manifest.json: ${f}`);
+  for (const f of ['world-gorge.js', 'world-ground.js']) assert.doesNotMatch(text(`./${f}`), /\bfetch\(/, f);
+  assert.match(text('./world-assets.js'), /_f15MeshoptLoader = new Floor15ModelLoader\(\)/);
+  assert.match(text('./game.js'), /const loader = getFloor15ModelLoader\(\);\s+const url = new URL\('\.\/models\/boss_crassus\.glb'/);
+});
+
 test('files come from the asset host at the pinned commit, and leaving stops unfinished ones', async (t) => {
   const data = new Uint8Array(32).fill(7), file = 'textures/disc/leaf0.webp', asked = [];
   const manifest = { schema_version: 1, prefix: 'floor-015/', files: Object.fromEntries([file, 'models/disc/core_0.glb'].map((f) => [f, { revision: 'b'.repeat(40), bytes: 32, sha256: createHash('sha256').update(data).digest('hex'), license: 'x', author: 'x' }])) };

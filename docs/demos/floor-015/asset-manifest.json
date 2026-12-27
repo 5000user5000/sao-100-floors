@@ -2,6 +2,96 @@
   "schema_version": 1,
   "prefix": "floor-015/",
   "files": {
+    "disc/data/control.bin": {
+      "revision": "3950d943315b48166bd767a2f14960eb6e0b607a",
+      "bytes": 674150,
+      "sha256": "8310beb71573aa4be1bc3e0a320d9a7f91cad6ffebb3e2b3ad4488b436bcec82",
+      "blob": "c3161741afa6b053ff2fb9421821f70d41653046",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "第 15 層外圈地形、人物與地圖資料"
+    },
+    "disc/data/height.bin": {
+      "revision": "3950d943315b48166bd767a2f14960eb6e0b607a",
+      "bytes": 3106170,
+      "sha256": "d750a15081d65d569979dbe72273a9bfd0f61c37d44df4e2aa1bf2b30403a781",
+      "blob": "5acdfff3bed2e451c6119f77ca53d946b78b118a",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "第 15 層外圈地形、人物與地圖資料"
+    },
+    "disc/data/map.webp": {
+      "revision": "3950d943315b48166bd767a2f14960eb6e0b607a",
+      "bytes": 338712,
+      "sha256": "befe2d9971e431c565a276c0b41b01bc57d37ce2b5f1b158a1b9b58792f26d14",
+      "blob": "5e0fa376f00b585a785004c0554c21b3e02aaf31",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "第 15 層外圈地形、人物與地圖資料"
+    },
+    "disc/data/map_core.webp": {
+      "revision": "3950d943315b48166bd767a2f14960eb6e0b607a",
+      "bytes": 214906,
+      "sha256": "c3c4314ad552a281d070f1c903d94b82d00ba067f972931107be06a562750c3d",
+      "blob": "be5e52ea9d3fbf1c757d8c65bd11c5e2ff32c9d0",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "第 15 層外圈地形、人物與地圖資料"
+    },
+    "disc/data/people.bin": {
+      "revision": "3950d943315b48166bd767a2f14960eb6e0b607a",
+      "bytes": 2349055,
+      "sha256": "2ba35404242120afd7f17589d671a8e42788eda9a10125be10086eb070a1abef",
+      "blob": "25e59a4e1b22d522353cfdf44329bb69f27a9245",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "第 15 層外圈地形、人物與地圖資料"
+    },
+    "models/basalt_reef_cluster.glb": {
+      "revision": "da09fd4ecde5904e870f5f3b012e253c08cc7366",
+      "bytes": 74128,
+      "sha256": "cf4b55eb1b2238b2d6c5a9a1db1a3e28159ee4da52fd9075940a5c8906b5225e",
+      "blob": "87266863841c0e7886bfdb039283d4a8265ac1cd",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "第 15 層港口與鹽田道具，Blender 製作"
+    },
+    "models/boss_crassus.glb": {
+      "revision": "7aad92305dc66cbd37263c186090970ba6e614f6",
+      "bytes": 1351700,
+      "sha256": "f22dc8cabe14d14d141039f2ebc7f28aa0752e1353e9dd7fb7a0bb1ff0fa98ac",
+      "blob": "a2cf8972639180b12564a4913e4135d6e651e2c3",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "第 15 層模型與道具，以 Hunyuan3D-2.1 生成並經 Blender 整理"
+    },
+    "models/characters/ivo.glb": {
+      "revision": "afb6a7ba0bc19d3bd2ad6f8af21f18cd8dbf5350",
+      "bytes": 2228476,
+      "sha256": "9f639407261e28e96277922b661e24cc87a92d9c22bb67f8253f9dcbdbf37093",
+      "blob": "5a291747e06c35e75fc87bb5bf0f082138fce485",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "第 15 層居民角色：伊沃、妮莉絲"
+    },
+    "models/characters/nerys.glb": {
+      "revision": "afb6a7ba0bc19d3bd2ad6f8af21f18cd8dbf5350",
+      "bytes": 2135688,
+      "sha256": "96abfc876a8536f84e26b02121278fcb379425a0c920e5936560d86b9419d888",
+      "blob": "0a6e22f8bac5b2b45be423d64f495240bed5c9fc",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "第 15 層居民角色：伊沃、妮莉絲"
+    },
+    "models/coastal_herb_planter.glb": {
+      "revision": "da09fd4ecde5904e870f5f3b012e253c08cc7366",
+      "bytes": 182424,
+      "sha256": "cc3a748a1ec4450acc860465e9cff68da05f2cbbd2d9ab45eef36897f3b856c9",
+      "blob": "4296d63e777235698ca0767a186c73bb5ecc5e7e",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "第 15 層港口與鹽田道具，Blender 製作"
+    },
     "models/disc/core_0.glb": {
       "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
       "bytes": 2598268,
@@ -487,6 +577,294 @@
       "license": "CC-BY-SA-4.0",
       "author": "Lun8211",
       "note": "可操控女劍士夜凜的長劍。以 Claude Code 協助製作"
+    },
+    "models/fjord_fishing_boat.glb": {
+      "revision": "da09fd4ecde5904e870f5f3b012e253c08cc7366",
+      "bytes": 216968,
+      "sha256": "1c8052bb8d57dc24176b9dfb56b441de172e2179e7d7c840b4ab1da19558cc6e",
+      "blob": "bb9931fbb701b2f1fe13e07a5f6db0a22cdae6b1",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "第 15 層港口與鹽田道具，Blender 製作"
+    },
+    "models/harbor_lantern_post.glb": {
+      "revision": "da09fd4ecde5904e870f5f3b012e253c08cc7366",
+      "bytes": 15080,
+      "sha256": "6676901fd91ece05ec0465297988778c8f95deb8cc7bc254c417a8fdfb1a51bf",
+      "blob": "03a8b663b4b8f97504e18def4b33f989c2133d3d",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "第 15 層港口與鹽田道具，Blender 製作"
+    },
+    "models/harbor_salt_crates.glb": {
+      "revision": "da09fd4ecde5904e870f5f3b012e253c08cc7366",
+      "bytes": 33240,
+      "sha256": "7bc005cb1d7b210b7fc1c3cf672b29e18b798a9ac5ae695cae9721a75084077f",
+      "blob": "6e55ed8ebb3eb5d7b3959270c283a964f9495478",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "第 15 層港口與鹽田道具，Blender 製作"
+    },
+    "models/nordic_market_pavilion.glb": {
+      "revision": "da09fd4ecde5904e870f5f3b012e253c08cc7366",
+      "bytes": 270508,
+      "sha256": "6a8edaf9756d5c9ec1fc187b299065909f55876b69b1828efeb344f9743e7f2a",
+      "blob": "7de17ee523599752663439169062f385cc4dd9a9",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "第 15 層港口與鹽田道具，Blender 製作"
+    },
+    "models/props/cable_cage_old.glb": {
+      "revision": "7aad92305dc66cbd37263c186090970ba6e614f6",
+      "bytes": 184164,
+      "sha256": "99d70f39434eb83fc9dc8a1cc9a6f6003eb4edc5f14bd92b62301f70440def03",
+      "blob": "662b3f52ee8ec07cac0d3d521ed6cd22832f54df",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "第 15 層模型與道具，以 Hunyuan3D-2.1 生成並經 Blender 整理"
+    },
+    "models/props/old_sluice_gate.glb": {
+      "revision": "7aad92305dc66cbd37263c186090970ba6e614f6",
+      "bytes": 216928,
+      "sha256": "66986bd88fd877b7ee34e80996385400fb5fe7ef1255d79a51023344c6c41b0a",
+      "blob": "f43bdb6a1c47beff7fbd99cf88eb48ebb2d4ea4a",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "第 15 層模型與道具，以 Hunyuan3D-2.1 生成並經 Blender 整理"
+    },
+    "models/props/salt_handcart_cluster.glb": {
+      "revision": "7aad92305dc66cbd37263c186090970ba6e614f6",
+      "bytes": 157816,
+      "sha256": "8bd4fcac507d1ec9bc09bf5e5888c7a2d3539173b46275570353475bf9afa80e",
+      "blob": "a7e6516d3637e883466c3f4034492e2d96706751",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "第 15 層模型與道具，以 Hunyuan3D-2.1 生成並經 Blender 整理"
+    },
+    "models/props/salt_iron_node.glb": {
+      "revision": "7aad92305dc66cbd37263c186090970ba6e614f6",
+      "bytes": 188852,
+      "sha256": "8436f06d0527a7785ecd4b7ad8feaad47f83e9eed9ec11d1b1360ee1d84f3366",
+      "blob": "7a8baa187e7164b34847cdedb7a6bf97d0885c9e",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "第 15 層模型與道具，以 Hunyuan3D-2.1 生成並經 Blender 整理"
+    },
+    "models/props/salt_loot_chest.glb": {
+      "revision": "7aad92305dc66cbd37263c186090970ba6e614f6",
+      "bytes": 178756,
+      "sha256": "7f437e19b8fea8a64952ee70da882b7cab833b5f851305c04340ec3eaf46bf43",
+      "blob": "7db729e443dc6c972a88a9a5581503c538b38c85",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "第 15 層模型與道具，以 Hunyuan3D-2.1 生成並經 Blender 整理"
+    },
+    "models/props/tidal_gauge_pillar.glb": {
+      "revision": "7aad92305dc66cbd37263c186090970ba6e614f6",
+      "bytes": 99564,
+      "sha256": "36e50d515aa45b9c95bcb8dd7fd5bc727aa9d453a3f02ab7edac1bcd375df945",
+      "blob": "f8a0275c40f405a65ac6d12cfd5fe8d6d1616b9a",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "第 15 層模型與道具，以 Hunyuan3D-2.1 生成並經 Blender 整理"
+    },
+    "models/props/tide_shrine.glb": {
+      "revision": "7aad92305dc66cbd37263c186090970ba6e614f6",
+      "bytes": 171844,
+      "sha256": "e10a59eaa88cf2c59850d6dd0e9883c47d8fa074face21d26e53a4009ffddb41",
+      "blob": "99b7fa4eb1cbdf5efdff7a10622c2c5559d44ed7",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "第 15 層模型與道具，以 Hunyuan3D-2.1 生成並經 Blender 整理"
+    },
+    "models/salt_evaporation_pan.glb": {
+      "revision": "da09fd4ecde5904e870f5f3b012e253c08cc7366",
+      "bytes": 323676,
+      "sha256": "842515630f3d35ed5eb978247989991ea9f27067b71d70c9acb8116fd6fea73e",
+      "blob": "5a3e241ef3aed69388d2ba324fb9fdf51448bee5",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "第 15 層港口與鹽田道具，Blender 製作"
+    },
+    "models/salt_harbor_dock_crane.glb": {
+      "revision": "da09fd4ecde5904e870f5f3b012e253c08cc7366",
+      "bytes": 208328,
+      "sha256": "09fdd210acbe6950ff9802e7307871eade998d9218c564ecf72e6e5711951d0e",
+      "blob": "369824a47bdf786e562eaedf7a09e8c2ffb41fbf",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "第 15 層港口與鹽田道具，Blender 製作"
+    },
+    "models/scene/boardwalk_stilt_curved.glb": {
+      "revision": "1becb06d9c2b5ae1da71a0dcff7d504576bec4b1",
+      "bytes": 156236,
+      "sha256": "0fd2c5ef9a4bf4dde9bcb35af7dadaa1cac3f448bca6e59b8687772f0769bc35",
+      "blob": "0fcab0afaddedc11abeac92c05d5a8576ec0847b",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "第 15 層峽谷場景：岩壁、海閘、渡口與城鎮"
+    },
+    "models/scene/brinehold_town_kit.glb": {
+      "revision": "1becb06d9c2b5ae1da71a0dcff7d504576bec4b1",
+      "bytes": 2187980,
+      "sha256": "d95a979865deebe31c109f6c1fb889b8ecfd675ecdb1f90bc018370728ae395e",
+      "blob": "8bc8af09589a068b66ff606b7bce6fca27ff23fa",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "第 15 層峽谷場景：岩壁、海閘、渡口與城鎮"
+    },
+    "models/scene/cliff_stair_house.glb": {
+      "revision": "1becb06d9c2b5ae1da71a0dcff7d504576bec4b1",
+      "bytes": 145696,
+      "sha256": "4b09ff5cf3d34757b86029ff02a71aa79646e33ef42caa497527edcbb1e8fdb2",
+      "blob": "51f87904e76d7f4798ddc940e7abb9a598884456",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "第 15 層峽谷場景：岩壁、海閘、渡口與城鎮"
+    },
+    "models/scene/cliff_stilt_house.glb": {
+      "revision": "1becb06d9c2b5ae1da71a0dcff7d504576bec4b1",
+      "bytes": 334504,
+      "sha256": "9e715438290eaf627be6a15db4e9ca8c6e60f5f75d7f1b651dc89aa4c0b62c18",
+      "blob": "d9b0dcade43572fe36392bda80ec38fe87aad09e",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "第 15 層峽谷場景：岩壁、海閘、渡口與城鎮"
+    },
+    "models/scene/cliff_stone_stairs.glb": {
+      "revision": "1becb06d9c2b5ae1da71a0dcff7d504576bec4b1",
+      "bytes": 147096,
+      "sha256": "6fc05b61cd5c6833afee214cfab4d2bacc04e232a5d1984b61842bfaf8a65c96",
+      "blob": "d393fe5fd4c567a48974826ccd5af47d9405b993",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "第 15 層峽谷場景：岩壁、海閘、渡口與城鎮"
+    },
+    "models/scene/ferry_stage.glb": {
+      "revision": "1becb06d9c2b5ae1da71a0dcff7d504576bec4b1",
+      "bytes": 156472,
+      "sha256": "102918be0a735435abb497f4939d7f3f14b4f086ae1be293c90e6bad243aecd4",
+      "blob": "cf91da2b6d96891d1fb8bc19858bfec0e58102be",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "第 15 層峽谷場景：岩壁、海閘、渡口與城鎮"
+    },
+    "models/scene/ferry_winch_tower_east.glb": {
+      "revision": "1becb06d9c2b5ae1da71a0dcff7d504576bec4b1",
+      "bytes": 904376,
+      "sha256": "c6e32c9f316a5b5509b70e4740d5b98414185485511f57e70267ce5e0fce0141",
+      "blob": "e51ff3902df131f19aac295256a20e2d36e11ba0",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "第 15 層峽谷場景：岩壁、海閘、渡口與城鎮"
+    },
+    "models/scene/ferry_winch_tower_west.glb": {
+      "revision": "1becb06d9c2b5ae1da71a0dcff7d504576bec4b1",
+      "bytes": 949036,
+      "sha256": "e41738f8a1ed28fa6b4aa844766fd88f6b6bd6b9ad7123c2521fa9062ccfb86e",
+      "blob": "9ded46acc1f31eb9e1e3b88153cd2272bbdc21ee",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "第 15 層峽谷場景：岩壁、海閘、渡口與城鎮"
+    },
+    "models/scene/gorge_east_cliff.glb": {
+      "revision": "1becb06d9c2b5ae1da71a0dcff7d504576bec4b1",
+      "bytes": 1067072,
+      "sha256": "f2822beac22dbb7f6175382c515ef50093dce2d5914c2ddd8ec33a3ec6bf12d7",
+      "blob": "b892db6620a941a86537d0fdf14318bd1dbef0bf",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "第 15 層峽谷場景：岩壁、海閘、渡口與城鎮"
+    },
+    "models/scene/gorge_height.bin": {
+      "revision": "1becb06d9c2b5ae1da71a0dcff7d504576bec4b1",
+      "bytes": 193444,
+      "sha256": "94300340d6b4bf64248c3943e2c019869549bedb46ce5b5da023d247151a4c84",
+      "blob": "8742c5ab921a9eec918512c8cad4aefba9bf6407",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "第 15 層峽谷場景：岩壁、海閘、渡口與城鎮"
+    },
+    "models/scene/gorge_seabed_plateaus.glb": {
+      "revision": "1becb06d9c2b5ae1da71a0dcff7d504576bec4b1",
+      "bytes": 739992,
+      "sha256": "99d12423b234ff59386506de17fd4e857348ff2535c42835fbc5ce120ad524e4",
+      "blob": "cf558e012e9a0d70a91ded026c0a5f1e53bc1584",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "第 15 層峽谷場景：岩壁、海閘、渡口與城鎮"
+    },
+    "models/scene/gorge_west_cliff.glb": {
+      "revision": "1becb06d9c2b5ae1da71a0dcff7d504576bec4b1",
+      "bytes": 997264,
+      "sha256": "97eaaa91067ab6216134d48677165f958905c60bcd1681f80c09ec45ce41c8e3",
+      "blob": "5aba9a46e55b03bfac1f35fcb00b94745df46b58",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "第 15 層峽谷場景：岩壁、海閘、渡口與城鎮"
+    },
+    "models/scene/sea_gate_fortress.glb": {
+      "revision": "1becb06d9c2b5ae1da71a0dcff7d504576bec4b1",
+      "bytes": 673372,
+      "sha256": "b197e03d1967c6ef620fb562a80af1a11c8e2cea3642376c6bf3a82667296c9a",
+      "blob": "853c44d33d9ffc8a1f5e6c06337ff28a8d007a28",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "第 15 層峽谷場景：岩壁、海閘、渡口與城鎮"
+    },
+    "models/scene/trestle_bridge_cave.glb": {
+      "revision": "1becb06d9c2b5ae1da71a0dcff7d504576bec4b1",
+      "bytes": 167396,
+      "sha256": "7a2052aee31693163f52dd39340e198342add633ae214a1889119e3355f9afc9",
+      "blob": "30e0a7714c4e599fea534517714ece9adc32c92d",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "第 15 層峽谷場景：岩壁、海閘、渡口與城鎮"
+    },
+    "models/scene/walk_mask.bin": {
+      "revision": "1becb06d9c2b5ae1da71a0dcff7d504576bec4b1",
+      "bytes": 26941,
+      "sha256": "e0a4c415499dc5699fef446b46f7328ed3b744205f3faf009b4da867acf85364",
+      "blob": "bc14eb7f13168461107ffffc376ee09c0e62c9a4",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "第 15 層峽谷場景：岩壁、海閘、渡口與城鎮"
+    },
+    "models/scene/wood_jetty_dock.glb": {
+      "revision": "1becb06d9c2b5ae1da71a0dcff7d504576bec4b1",
+      "bytes": 162692,
+      "sha256": "c34cab15f90133dafdacde75bdda8faae2347e46d08974c3c8391cc7d14afe42",
+      "blob": "c7fe3a15388bde571b5743d8f3109115e2e559d2",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "第 15 層峽谷場景：岩壁、海閘、渡口與城鎮"
+    },
+    "models/sluice_gate.glb": {
+      "revision": "7aad92305dc66cbd37263c186090970ba6e614f6",
+      "bytes": 406108,
+      "sha256": "0f550072eddd21675a13e4ae6755f2f7ad3406b4d601d2e83d88edb7e0d993ee",
+      "blob": "97b3cf9f99437e89710795795fa37306e3dd61af",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "第 15 層模型與道具，以 Hunyuan3D-2.1 生成並經 Blender 整理"
+    },
+    "models/steel_pillar_8m.glb": {
+      "revision": "7aad92305dc66cbd37263c186090970ba6e614f6",
+      "bytes": 215644,
+      "sha256": "ded4127a8afe2de18c17b4b8c3186c65cce900f0073a3e2e6cc701ea98dd67b3",
+      "blob": "eebe2f0402e2968f84d051226e8469c09388eb04",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "第 15 層模型與道具，以 Hunyuan3D-2.1 生成並經 Blender 整理"
+    },
+    "models/tide_cleaver.glb": {
+      "revision": "7aad92305dc66cbd37263c186090970ba6e614f6",
+      "bytes": 120660,
+      "sha256": "8918411a26c709bcbc64a59e95af252bfdf6be49044052cb60a52bfa21b07825",
+      "blob": "813bbae2a8aeb884aa6a3837b153e8b4efb692ed",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "第 15 層模型與道具，以 Hunyuan3D-2.1 生成並經 Blender 整理"
     },
     "textures/disc/ashlar_a.webp": {
       "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
@@ -1744,6 +2122,33 @@
       "license": "CC-BY-SA-4.0",
       "author": "Lun8211",
       "note": "風化木材（法線貼圖）。以 Claude Code 協助製作"
+    },
+    "textures/fishing_shore.webp": {
+      "revision": "82b338feb68de57da0c76c965a8302769431569c",
+      "bytes": 46896,
+      "sha256": "9afe2d220db7f6b819eb6fbc748416ab2e9c0357e7d7e8ac895140f5aacd766e",
+      "blob": "0cb7181970164fc6cb34151e696d2c54773788e8",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "第 15 層地面與釣場貼圖"
+    },
+    "textures/ground_lo_a.webp": {
+      "revision": "82b338feb68de57da0c76c965a8302769431569c",
+      "bytes": 170080,
+      "sha256": "c332d5017de6b8b58a16f1e41f146320a357f753e42b339def0c15bce709d52d",
+      "blob": "f8c5b5f2b514d74e08d581c19a00555f2b0e3d19",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "第 15 層地面與釣場貼圖"
+    },
+    "textures/ground_lo_n.webp": {
+      "revision": "82b338feb68de57da0c76c965a8302769431569c",
+      "bytes": 265086,
+      "sha256": "799aca531d8d4e247dfed8e4388c757c64bf8bed9dcf4169103d461a3939bb25",
+      "blob": "3821e98db04ee8f14826e4086e4f14af48cdd6ae",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "第 15 層地面與釣場貼圖"
     }
   }
 }
