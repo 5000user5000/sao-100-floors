@@ -424,6 +424,24 @@ test('資料庫整個清掉重建，或序號壞掉：不用回舊號碼，仍�
   }
 });
 
+test('資料庫整個清掉，時鐘又往回撥：序號變小也擋得住', async (t) => {
+  const a = memoryAdapter(), other = at(15, a);
+  await other.replace(await backup(1), YES);
+  const old = await oldTab(a), no = Number(a.map.get(SWAP_KEY)), real = Date.now;
+  t.after(() => { Date.now = real; });
+  a.map.clear();
+  Date.now = () => real() - 86400000;
+  await other.replace(await backup(77), YES);
+  Date.now = real;
+  assert.ok(Number(a.map.get(SWAP_KEY)) < no);
+  assert.equal('restarted_at' in (stored(a).save_meta ?? {}), false); // 只能靠序號分辨
+  refused(await old.save());
+  refused(await old.save());
+  assert.deepEqual([stored(a).player.col, old.calls.length], [77, 1]);
+  assert.equal((await old.s.load()).status, 'ok');
+  assert.equal((await old.save()).ok, true);
+});
+
 test('自己換檔後沒等結果就接著存：照常寫進新進度', async () => {
   const a = memoryAdapter(), old = await oldTab(a);
   old.s.replace(null, YES);
