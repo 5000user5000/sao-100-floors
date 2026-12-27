@@ -663,14 +663,14 @@ const ecoMode = perfTier.eco;
 // eco 明示降級（UI＋註解）：不載共用天空、也不生成 sky 反射（PMREM scene.environment），
 // 改用漸層天空球；金屬／水面反射變弱是刻意取捨，不是載入失敗。主選單 hint 同步明示。
 if (ecoMode) document.getElementById('f007MenuEco')?.removeAttribute('hidden');
-// S25 dynres（預設開，共用 docs/shared/dynres：p90 / rates / 停頓重置 / 回退加倍）：
+// S25 dynres（預設開，共用 docs/shared/dynres：p90 / 螢幕更新率清單 rates / 停頓重置 pause / 回退加倍 backoff）：
 // 取代 L3 像素降檔，level 最高 L2；?dynres=0 回滾舊行為（maxLevel=3、L3 像素上限 1）。
 const dynresEnabled = new URLSearchParams(location.search).get('dynres') !== '0';
 const fpsDowngrader = createFpsDowngrader({ maxLevel: dynresEnabled ? 2 : 3 });
 const dynres = createDynres({
   on: dynresEnabled,
-  highMs: 18,
-  lowMs: 12,
+  high: 18,
+  low: 12,
   floor: 0.6,
   apply: () => applyDynres(),
 });
@@ -3605,8 +3605,8 @@ function animate() {
       base: dynresBase,
       pixelRatio: dynresPixelRatioValue,
       floor: dynres.config.floor,
-      highMs: dynres.config.highMs,
-      lowMs: dynres.config.lowMs,
+      high: dynres.config.high,
+      low: dynres.config.low,
       warmupFrames: dynresWarmupFrames,
       adjustments: dynresAdjustments,
     },
