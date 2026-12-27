@@ -68,4 +68,4 @@ shared_assets:
   sword_trail: "docs/shared/sword-trail"
   see_through: "docs/shared/camera/see-through.js"
   fps_meter: "docs/shared/fps-meter"
-  packaging_note: "私人版把共用模組放在 vendor/，投稿時要改回引用計畫的 docs/shared"
+  packaging_note: "3D 版直接引用計畫的 docs/shared"
