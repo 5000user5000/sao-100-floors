@@ -30,7 +30,9 @@ export function createFerretPack({ scene, count, ground, on = () => null }) {
         const f = ferrets[i], d = Math.hypot(f.x - player.x, f.z - player.z), e = 0.5, y = ground(f.x, f.z);
         root.visible = d < 110; if (!root.visible) return; root.position.set(f.x, y + f.up, f.z);
         up.set(ground(f.x - e, f.z) - ground(f.x + e, f.z), 2 * e, ground(f.x, f.z - e) - ground(f.x, f.z + e)).normalize(); body.root.quaternion.slerp(tilt.setFromUnitVectors(Y, f.up > 0.1 ? Y : up).multiply(turn.setFromAxisAngle(Y, f.yaw)), Math.min(1, dt * 14));
-        body.update(dt, { speed: f.state === 'glide' || f.state === 'rest' ? 0 : f.speed, crouch: f.state === 'crouch' ? 1 : 0, glide: f.state === 'glide' ? 1 : 0, flat: f.state === 'rest' && f.t < f.long - 0.6 ? 1 : 0 });
+        const far = Math.atan2(player.x - f.x, player.z - f.z) - f.yaw, now = body.now ??= { yaw: f.yaw, up: f.up, turn: 0, climb: 0 }; // how fast it turns and climbs
+        if (dt > 0) { const k = Math.min(1, dt * 14), y0 = f.yaw - now.yaw; now.turn += (Math.atan2(Math.sin(y0), Math.cos(y0)) / dt - now.turn) * k; now.climb += ((f.up - now.up) / dt / FERRET.flight - now.climb) * k; now.yaw = f.yaw; now.up = f.up; }
+        if (d < 70) body.update(dt, { state: f.state, t: f.t, hit: !!f.hit, speed: f.speed, turn: now.turn, climb: now.climb, look: f.state === 'graze' ? 0 : Math.atan2(Math.sin(far), Math.cos(far)) });
         for (const [state, m] of marks) m.visible = f.state === state;
       });
     }

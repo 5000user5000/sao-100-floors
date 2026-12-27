@@ -7,7 +7,7 @@ export const FERRET = {
   sight: 25, hear: 34, keen: 1.25, // metres; hear: someone who runs; keen: as many times further when one carries the shard
   lose: 42, pace: 7.6, against: 0.42, // m/s down the wind, and what is left of it straight against the wind
   near: 4.5, reach: 14, cone: 0.6, // from how near to how far it takes off; cone: least cosine between its course and the wind
-  alert: 0.8, crouch: 0.9, aim: 0.45, glide: 15, flight: 17, bite: 0.95, rest: 3.2, tumble: 3.6, // seconds; aim: when the spot it will leap at is settled; glide: metres; flight: m/s; bite: metres
+  alert: 0.8, crouch: 0.9, aim: 0.45, glide: 15, flight: 17, bite: 0.95, rest: 3.2, tumble: 3.6, gain: 24, brake: 34, slide: 62, // seconds; aim: when the spot it will leap at is settled; glide: metres; flight: m/s; bite: metres; gain, brake, slide: m/s²
   stun: 1.1, bites: 3, heal: 25 // so many bites within `heal` seconds of each other drive one back to the stone
 };
 const local = (x, z) => ({ x: ISLE.x + x, z: ISLE.z + z });
@@ -34,10 +34,13 @@ export function createFerrets(homes = HOMES) {
     for (const h of HAVENS) { const dx = f.x - h.x, dz = f.z - h.z, d = Math.hypot(dx, dz); if (d < h.r && d > 1e-6) { f.x = h.x + dx / d * h.r; f.z = h.z + dz / d * h.r; } }
     const s = share(f.x, f.z), most = WALK - 0.03; if (s > most) { f.x = ISLE.x + (f.x - ISLE.x) * most / s; f.z = ISLE.z + (f.z - ISLE.z) * most / s; }
   }
+  /** Runs on by itself, slower and slower. */
+  function coast(f, dt, dir, brake) { f.speed = Math.max(0, f.speed - brake * dt); if (f.speed > 0) { f.x += dir.x * f.speed * dt; f.z += dir.z * f.speed * dt; push(f); } }
+  const ahead = (f) => ({ x: Math.sin(f.yaw), z: Math.cos(f.yaw) });
   function run(f, x, z, dt, pace = FERRET.pace) {
-    let dx = x - f.x, dz = z - f.z; const d = Math.hypot(dx, dz); if (d < 0.3) { f.speed = 0; return true; } dx /= d; dz /= d;
+    let dx = x - f.x, dz = z - f.z; const d = Math.hypot(dx, dz); if (d < 0.3 || d < 1.2 && f.speed < 0.2 && pace < 3) { coast(f, dt, ahead(f), 8); return true; } dx /= d; dz /= d;
     for (const o of TRUNKS) { const ox = o.x - f.x, oz = o.z - f.z, along = ox * dx + oz * dz; if (along > 0 && along < 3 && along < d) { const off = ox * dz - oz * dx; if (Math.abs(off) < o.r + 0.4) { const s = off > 0 ? 1 : -1, k = 0.9; dx -= dz * s * k; dz += (x - f.x) / d * s * k; const n = Math.hypot(dx, dz); dx /= n; dz /= n; break; } } }
-    const w = dx * WIND.x + dz * WIND.z, v = Math.min(d / dt, pace * (w >= 0 ? 1 : 1 + (1 - FERRET.against) * w));
+    const w = dx * WIND.x + dz * WIND.z, top = Math.min(d / dt, 0.4 + 5 * d, pace * (w >= 0 ? 1 : 1 + (1 - FERRET.against) * w)), v = f.speed + Math.min(FERRET.gain * dt, Math.max(-FERRET.brake * dt, top - f.speed));
     f.x += dx * v * dt; f.z += dz * v * dt; f.speed = v; f.yaw = turn(f.yaw, Math.atan2(dx, dz), 9 * dt); push(f); return false;
   }
   /** Where it will meet one who goes on as now, seen from the ferret, if it takes off in `wait` seconds; and how far that is. */
@@ -47,18 +50,19 @@ export function createFerrets(homes = HOMES) {
     f.t += dt; f.cool = Math.max(0, f.cool - dt); const dx = p.x - f.x, dz = p.z - f.z, d = Math.hypot(dx, dz), v = Math.hypot(p.vx, p.vz), keen = carrying ? FERRET.keen : 1, hidden = safe(p.x, p.z, -0.5);
     switch (f.state) {
       case 'graze': {
-        if (!hidden && f.cool === 0 && (d < FERRET.sight * keen || v > 6 && d < FERRET.hear * keen)) { set(f, 'alert'); f.speed = 0; return 'alert'; }
+        if (!hidden && f.cool === 0 && (d < FERRET.sight * keen || v > 6 && d < FERRET.hear * keen)) { set(f, 'alert'); return 'alert'; }
         if (run(f, f.at.x, f.at.z, dt, 1.6) && f.t > 3.5) { const a = f.id * 2.1 + t * 0.37, r = 2 + 3.5 * Math.abs(Math.sin(t * 0.21 + f.id)); f.at = { x: f.home.x + Math.cos(a) * r, z: f.home.z + Math.sin(a) * r }; f.t = 0; } return null;
       }
-      case 'alert': f.yaw = turn(f.yaw, Math.atan2(dx, dz), 6 * dt); if (f.t > FERRET.alert) { set(f, 'stalk'); f.gone = 0; } return null;
+      case 'alert': coast(f, dt, ahead(f), FERRET.brake); f.yaw = turn(f.yaw, Math.atan2(dx, dz), 6 * dt); if (f.t > FERRET.alert) { set(f, 'stalk'); f.gone = 0; } return null;
       case 'stalk': {
         f.gone = hidden || d > FERRET.lose ? f.gone + dt : 0; if (f.gone > 2.5) { set(f, 'graze'); f.at = { ...f.home }; f.cool = 3; return null; }
         const [mx, mz, m] = meet(dx, dz, p, FERRET.crouch), w = (mx * WIND.x + mz * WIND.z) / m; // what counts is where they will meet, not where one is now: so it can lie in wait ahead of one who runs
-        if (!hidden && m > FERRET.near && m < FERRET.reach && d < FERRET.glide + 3 && w > FERRET.cone + 0.06 && !others(f) && !barred(f.x, f.z, f.x + mx, f.z + mz)) { set(f, 'crouch'); f.speed = 0; return 'crouch'; }
+        if (!hidden && m > FERRET.near && m < FERRET.reach && d < FERRET.glide + 3 && w > FERRET.cone + 0.06 && !others(f) && !barred(f.x, f.z, f.x + mx, f.z + mz)) { set(f, 'crouch'); f.run = ahead(f); return 'crouch'; }
         const a = f.side * (0.12 + 0.42 * Math.abs(Math.sin(t * 0.6 + f.id * 1.3))), c = Math.cos(a), s = Math.sin(a), r = 8; // a place to windward of the player, now a little left, now a little right
         run(f, p.x + p.vx - (WIND.x * c - WIND.z * s) * r, p.z + p.vz - (WIND.x * s + WIND.z * c) * r, dt); return null;
       }
       case 'crouch': {
+        coast(f, dt, f.run, FERRET.brake);
         if (hidden || d > FERRET.glide + 4) { set(f, 'stalk'); return null; }
         if (f.t < FERRET.aim) { // until now it follows one with its eyes; then the spot is settled, where one would be if one just went on
           const [ax, az, n] = meet(dx, dz, p, FERRET.crouch - FERRET.aim); f.dir = { x: ax / n, z: az / n }; f.yaw = turn(f.yaw, Math.atan2(ax, az), 7 * dt); return null;
@@ -70,11 +74,11 @@ export function createFerrets(homes = HOMES) {
       case 'glide': {
         const parts = Math.ceil(FERRET.flight * dt / 0.3); for (let i = 0; i < parts; i++) {
           const s = FERRET.flight * dt / parts; f.x += f.dir.x * s; f.z += f.dir.z * s; f.flown += s; f.up = Math.sin(Math.PI * Math.min(1, f.flown / FERRET.glide)) * 1.15;
-          if (stun === 0 && !safe(p.x, p.z) && Math.hypot(p.x - f.x, p.z - f.z) < FERRET.bite) { f.up = 0; f.long = FERRET.rest; set(f, 'rest'); return 'bite'; }
-          const hit = TRUNKS.some((o) => Math.hypot(o.x - f.x, o.z - f.z) < o.r); if (hit || f.flown >= FERRET.glide || safe(f.x, f.z) || share(f.x, f.z) > WALK - 0.03) { f.up = 0; f.long = hit ? FERRET.tumble : FERRET.rest; f.side = -f.side; push(f); set(f, 'rest'); return 'miss'; }
+          if (stun === 0 && !safe(p.x, p.z) && Math.hypot(p.x - f.x, p.z - f.z) < FERRET.bite) { f.up = 0; f.hit = false; f.speed = 7; f.long = FERRET.rest; set(f, 'rest'); return 'bite'; }
+          const hit = TRUNKS.some((o) => Math.hypot(o.x - f.x, o.z - f.z) < o.r); if (hit || f.flown >= FERRET.glide || safe(f.x, f.z) || share(f.x, f.z) > WALK - 0.03) { f.up = 0; f.hit = hit; if (hit) { f.speed = 3.5; f.dir = { x: -f.dir.x, z: -f.dir.z }; } f.long = hit ? FERRET.tumble : FERRET.rest; f.side = -f.side; push(f); set(f, 'rest'); return 'miss'; }
         } return null;
       }
-      case 'rest': f.speed = Math.max(0, f.speed - 40 * dt); if (f.t > f.long) set(f, 'stalk'); return null;
+      case 'rest': coast(f, dt, f.dir, f.hit ? 9 : FERRET.slide); if (f.t > f.long) set(f, 'stalk'); return null;
     }
   }
   return {
