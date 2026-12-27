@@ -2,6 +2,7 @@
 quest_id: "quest-f029-unfinished-crossing"
 floor: 29
 strata_act: 3
+recommended_level: 43
 title_zh: "未完的渡線"
 title_en: "The Unfinished Crossing"
 quest_type: "主線戰役"

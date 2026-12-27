@@ -2,6 +2,7 @@
 quest_id: "quest-f029-eight-nameplates"
 floor: 29
 strata_act: 3
+recommended_level: 44
 title_zh: "八塊船牌"
 title_en: "Eight Nameplates"
 quest_type: "支線任務"

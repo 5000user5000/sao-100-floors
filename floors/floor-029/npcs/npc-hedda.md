@@ -30,11 +30,14 @@ human_reviewed: false
 ```yaml
 persona:
   speech_style: "用重量和火候打比方"
-  knowledge_scope: ["黑岩鋼與素材強化", "導冷樁和釘鞋的做法", "霜鬃狼與鑿冰蟹的素材"]
-  does_not_know: ["守層 Boss 的招式", "其他樓層的礦脈"]
+  knowledge_scope:
+    knows: ["黑岩鋼與素材強化", "導冷樁和釘鞋的做法", "霜鬃狼與鑿冰蟹的素材"]
+    does_not_know: ["守層 Boss 的招式", "其他樓層的礦脈"]
   values: ["剛剛好勝過最好", "不替趕時間的人趕工"]
+  boundaries: ["不猜守層 Boss 的招式", "不賣超出本層材質的武器", "不替貝蘭轉述渡隊的事", "不談其他樓層未定稿的內容"]
   daily_routine:
     morning: "生火，挑素材"
     afternoon: "接強化的單"
     evening: "收爐，把工具照大小掛回去"
+    night: "封爐睡覺，工具留一把在床邊"
 ```

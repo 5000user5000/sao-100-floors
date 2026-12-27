@@ -2,6 +2,7 @@
 quest_id: "quest-f029-old-ice-crab"
 floor: 29
 strata_act: 3
+recommended_level: 46
 title_zh: "沉舟灣的老鑿冰蟹"
 title_en: "The Old Crab of Wreck Bay"
 quest_type: "隱藏事件"
