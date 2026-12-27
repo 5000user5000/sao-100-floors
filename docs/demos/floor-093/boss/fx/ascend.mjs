@@ -9,7 +9,7 @@ import { MIST } from '../../core/aurora.mjs';
 import { CFG } from '../rules/config.mjs';
 import { sin, cos, PI, min, max, smooth, clamp, ease } from '../../core/math.mjs';
 const N = CFG.arena.pillars;
-export const might = (bar, lit) => (bar > 2 ? 0 : min(1.25, [0.06, 0.26, 0.46][bar] + (lit ? 0.34 + 0.2 * lit : 0))); // 第一根樁就跳很大一步：兩個人打，常常只會看到一根
+const might = (bar, lit) => (bar > 2 ? 0 : min(1.25, [0.06, 0.26, 0.46][bar] + (lit ? 0.34 + 0.2 * lit : 0))); // 第一根樁就跳很大一步：兩個人打，常常只會看到一根
 
 export function createAscend({ root, cap, phone = false, flash }) {
   const u = v => ({ value: v }),

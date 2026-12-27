@@ -15,6 +15,7 @@ function startGame(){
   kernel.audioInit();kernel.SFX.ui();
   kernel.camFrom=kernel.camera.position.clone();kernel.lookFrom=kernel.camLook.clone();kernel.camBlend=0;
   kernel.P.started=true;
+  if(document.activeElement&&document.activeElement.blur)document.activeElement.blur(); // 焦點離開按鈕，方向鍵/Space 回遊戲
   kernel.$("intro").classList.add("gone");
   ["plate","ftitle","help"].forEach(id=>kernel.$(id).classList.add("on"));
   setTimeout(()=>kernel.toast("第 56 層 · 帕尼村 — 西門外有東西在等",4),600);

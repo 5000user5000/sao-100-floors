@@ -2,7 +2,7 @@
 // 外觀和 docs/demos/floor-093/zones/court.mjs 相同，走路的地圖都用這一份。
 // parent：掛在哪個群組；camera：火花與提示圈面向它；calm()：是否減少閃爍
 import * as THREE from 'three';
-import { sin, cos, PI, max, min, atan2, hypot, smooth, clamp } from './math.mjs';
+import { sin, cos, PI, max, min, atan2, hypot, smooth } from './math.mjs';
 
 // 躍進時留在身後的殘影：幾道細長、越往後越淡的風痕。原本是一整條又寬又亮的光，看起來像光束，而這個世界沒有光束
 export function softTrail(mesh) {

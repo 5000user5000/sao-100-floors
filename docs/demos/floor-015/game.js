@@ -28,16 +28,19 @@ import * as THREE from 'three';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { createAincradCinemaPipeline } from '../floor-001/aincrad-lighting.js';
 import { Floor015AudioEngine } from './audio-engine.js';
-import { loadSharedGlb, getSharedGltfLoader } from './shared-rig-loader.js';
+import { loadSharedGlb } from './shared-rig-loader.js';
 import { loadFloor15Kirito } from './hero-kirito-loader.js';
 import { createFollowCamera } from '../../shared/camera/follow-camera.js';
 import { createBossCameraState } from './boss-camera.js';
 import { createBossAttackFx } from './attack-fx.js';
 import { sight } from './sight.js';
 import { createFloor15Stats } from './floor-systems.js';
-import { loadFloor15Model } from './world-assets.js';
+import { loadFloor15Model, getFloor15ModelLoader } from './world-assets.js';
+import { closeFiles } from './disc/files.js';
+import './phone-lite.js'; // 手機上縮小模型貼圖
 
 const SLIDE_SPEED = 22.5;  // m/s across the wet floor
+const JUMP = { up: 7.4, fall: 22 }; // m/s off the ground, m/s² back down: 1.2 m high, two thirds of a second
 const LOCK_DISTANCE = 8.6; // metres the lock-on camera stays behind the hero
 
 const PBR_BASE = new URL('../floor-001/textures/pbr/', import.meta.url).href;
@@ -823,8 +826,9 @@ function buildCrassusBossRig(ironPbr, saltPbr) {
  * MAIN FLOOR 015 3D BOSS ENGINE
  * ========================================================= */
 export class Floor015BossGame {
-  constructor({ canvas, hud, enhance }) {
+  constructor({ canvas, hud, enhance, hero = 'kirito' }) {
     this.enhance = enhance;
+    this.hero = hero; // chosen in the field, saved with the world
     this.canvas = canvas;
     this.hud = hud;
     this.audio = new Floor015AudioEngine();
@@ -855,7 +859,6 @@ export class Floor015BossGame {
 
     this.keys = {};
     this.bridgeMoves = { forward: false, back: false, left: false, right: false };
-    this.bridgeSprint = false;
     this.touchMove = { x: 0, z: 0 };
     this.statsSys = null;
     this.derivedStats = null;
@@ -1014,9 +1017,9 @@ export class Floor015BossGame {
     if (kind === 'attack') this._queueAction('attack');
     else if (kind === 'skill') this._queueAction('skill');
     else if (kind === 'parry') this._queueAction('parry');
-    else if (kind === 'dodge') {
-      if (!this._tryQuickClimb(false)) this._queueAction('dodge');
-    } else if (kind === 'climb') this._tryQuickClimb(true);
+    else if (kind === 'dodge') this._queueAction('dodge');
+    else if (kind === 'jump') this.triggerJump();
+    else if (kind === 'climb') this._tryQuickClimb(true);
     else if (kind === 'switch') this._triggerSwitch();
     else if (kind === 'crystal') this._useCrystal();
   }
@@ -1677,8 +1680,8 @@ export class Floor015BossGame {
   }
 
   async _loadCrassusBossGlb() {
-    const loader = getSharedGltfLoader();
-    const url = new URL('./models/boss_crassus.glb?v=2', import.meta.url).href;
+    const loader = getFloor15ModelLoader();
+    const url = new URL('./models/boss_crassus.glb', import.meta.url).href;
     return new Promise((resolve) => {
       loader.load(
         url,
@@ -1796,7 +1799,6 @@ export class Floor015BossGame {
     this.bridgeMoves.back = false;
     this.bridgeMoves.left = false;
     this.bridgeMoves.right = false;
-    this.bridgeSprint = false;
     if (this.player) this.player.held = false;
     this.touchMove.x = 0;
     this.touchMove.z = 0;
@@ -1811,14 +1813,16 @@ export class Floor015BossGame {
   triggerParry() { if (this.state === 'playing') this._queueAction('parry'); }
   triggerSwitch() { if (this.state === 'playing') this._triggerSwitch(); }
   triggerCrystal() { if (this.state === 'playing') this._useCrystal(); }
-  triggerJumpOrDodge() {
+  triggerDodge() { if (this.state === 'playing') this._queueAction('dodge'); }
+  /** Next to a rope ladder at high tide the jump becomes a climb. */
+  triggerJump() {
     if (this.state !== 'playing') return;
-    if (!this._tryQuickClimb(false)) this._queueAction('dodge');
+    if (!this._tryQuickClimb(false)) this._queueAction('jump');
   }
 
   async _loadSharedCharacterGlbs() {
     const [avatar, allyGlb, swordGlb, rapierGlb, falchionGlb] = await Promise.all([
-      loadFloor15Kirito({ form: 'combat', targetHeight: 1.74, weaponPreset: 'elucidator' }).catch(() => null),
+      loadFloor15Kirito({ form: 'combat', targetHeight: 1.74, weaponPreset: 'elucidator', character: this.hero }).catch(() => null),
       loadSharedGlb('ally_rapier_fencer.glb', { targetHeight: 1.64, role: 'ally' }),
       loadSharedGlb('weapon_straight_sword.glb', { targetHeight: 1.20, role: 'weapon_sword' }),
       loadSharedGlb('weapon_rapier.glb', { targetHeight: 1.25, role: 'weapon_rapier' }),
@@ -1868,7 +1872,14 @@ export class Floor015BossGame {
     const holder = new THREE.Group();
     this._heldWeapon = holder;
 
-    if (this.weaponKey === 'hammer') {
+    // A hero with a sword of their own fights with that one; it waits in its scabbard while another weapon is out
+    const own = this.playerGlbRig.ownWeapon, theirs = own && this.weaponKey === 'sword' ? own : null;
+    if (theirs) {
+      own.mesh.position.set(0, 0, 0);
+      own.mesh.quaternion.identity();
+      holder.add(own.mesh);
+    } else own?.sheathe();
+    if (theirs) { /* already in the holder */ } else if (this.weaponKey === 'hammer') {
       const wh = buildWarhammerMesh();
       holder.add(wh.group);
     } else {
@@ -1887,7 +1898,7 @@ export class Floor015BossGame {
 
     // Rebind Sword Skill trail tip & base directly to the active held weapon!
     const tip = new THREE.Object3D();
-    tip.position.set(0, spec.bladeLen + 0.05, 0);
+    tip.position.set(0, theirs ? theirs.length : spec.bladeLen + 0.05, 0);
     holder.add(tip);
     const base = new THREE.Object3D();
     base.position.set(0, 0.16, 0);
@@ -1895,7 +1906,7 @@ export class Floor015BossGame {
     this.playerRig.bladeTip = tip;
     this.playerRig.bladeBase = base;
 
-    if (this.playerGlbRig.holdWeapon) this.playerGlbRig.holdWeapon(holder, this.weaponKey === 'hammer' ? 0.2 : 0.13);
+    if (this.playerGlbRig.holdWeapon) this.playerGlbRig.holdWeapon(holder, theirs ? theirs.grip : this.weaponKey === 'hammer' ? 0.2 : 0.13);
     else {
       holder.rotation.set(Math.PI * 0.44, 0, 0);
       this.playerGlbRig.rightHandBone.add(holder);
@@ -1945,7 +1956,7 @@ export class Floor015BossGame {
         this.keys[e.code] = true;
       }
       if (this.state !== 'playing' || e.repeat) return;
-      // WASD, Space, KeyF, Escape are owned by shared action-bridge (bindKeyboard) in boss.html
+      // WASD, ShiftLeft, Space, KeyF, Escape are owned by shared action-bridge (bindKeyboard) in boss.html
       if (e.code === 'KeyC') {
         this._tryQuickClimb(true);
       } else if (e.code === 'KeyE') {
@@ -2036,6 +2047,7 @@ export class Floor015BossGame {
       parryWindow: 0,
       switchCooldown: 0,
       move: null, kind: '', moveK: 0, part: 0, // the move from hero-moves.js being played, and how far (0–1)
+      air: 0, airV: 0,                         // height above whatever the hero stands on
       chain: 0, chainLeft: 0,                  // next step of the light string, and how long it is remembered
       held: false, chargeT: 0, chargeAuto: false,
       secondCd: 0, counterLeft: 0, riposteLeft: 0, struggle: 0,
@@ -2161,15 +2173,21 @@ export class Floor015BossGame {
   _consumeBuffer() {
     if (!this.inputBuffer.type || performance.now() > this.inputBuffer.expire) return;
     const p = this.player;
+    if (p.air > 0) return; // feet first; a key pressed just before landing still counts
     const act = this.inputBuffer.type;
     // A move may be left once its last blow is out; a charge can always be dropped for a dodge or a parry
-    const free = p.action === 'idle' || (p.action === 'move' && p.moveK >= (p.move.next ?? 1)) || (p.action === 'charge' && act !== 'attack');
+    const free = p.action === 'idle' || (p.action === 'move' && p.moveK >= (p.move.next ?? 1)) || (p.action === 'charge' && act !== 'attack' && act !== 'jump');
     if (!free) return;
     this.inputBuffer.type = null;
 
     const spec = WEAPONS[this.weaponKey];
     if (act === 'dodge') {
       this._startDodge(p);
+    } else if (act === 'jump') {
+      p.action = 'idle';
+      p.air = 0.001;
+      p.airV = JUMP.up;
+      this.playerAvatar?.playAction?.('Jump', { fadeIn: 0.08, duration: 2 * JUMP.up / JUMP.fall, loop: false });
     } else if (act === 'attack') {
       if (p.riposteLeft > 0) this._startMove(HERO_MOVES.riposte, 'riposte');
       else if (p.counterLeft > 0) this._startMove(HERO_MOVES.counter, 'counter');
@@ -2869,6 +2887,10 @@ export class Floor015BossGame {
       p.y = Math.max(surfY, p.y - 16 * dt);
     }
     p.onPlatform = p.y >= 4.8;
+    if (p.air > 0) {
+      p.airV -= JUMP.fall * dt;
+      p.air = Math.max(0, p.air + p.airV * dt);
+    }
 
     // Gentle buoyancy float if player falls into 4.2m deep water
     const renderY = (p.y < this.waterLevel - 0.9 && this.waterLevel > 2.0)
@@ -2877,7 +2899,7 @@ export class Floor015BossGame {
 
     this._constrainEntity(p, 0.55, false);
     this._keepOffBoss(p, dt);
-    this.playerRig.root.position.set(p.x, renderY, p.z);
+    this.playerRig.root.position.set(p.x, renderY + p.air, p.z);
     this.playerRig.root.rotation.y = p.yaw;
     this.playerRig.cape.rotation.x = 0.18 + (mag > 0 ? 0.35 : 0.05) + Math.sin(this.elapsedFight * 5.2) * 0.06;
 
@@ -2895,7 +2917,7 @@ export class Floor015BossGame {
         walkPhase: p.walkPhase,
         time: this.elapsedFight,
         wade: inKneeWater ? 0.8 : 0,
-        grounded: p.y <= 0.1 || p.onPlatform,
+        grounded: p.air <= 0 && p.y - surfY < 0.6, // the south stairs are ground too
         target: this.lockOn && this.boss.state !== 'dead' && !this.boss.under ? this._lookAt.set(this.boss.x, this.boss.y + 3.2 * BOSS_SIZE, this.boss.z) : null
       });
     } else if (this.playerGlbRig && this.playerGlbRig.updatePose) {
@@ -3592,7 +3614,7 @@ export class Floor015BossGame {
       sw.r += dt * 13.0;
       sw.mesh.scale.setScalar(sw.r);
       sw.mesh.material.opacity = Math.max(0, 1 - sw.r / sw.maxR);
-      if (!sw.hitPlayer && Math.abs(this.player.y - sw.y) < 2.2) {
+      if (!sw.hitPlayer && this.player.air < 0.5 && Math.abs(this.player.y - sw.y) < 2.2) { // a jump clears the ring
         const pd = Math.hypot(this.player.x - sw.mesh.position.x, this.player.z - sw.mesh.position.z);
         if (Math.abs(pd - sw.r) < 1.2) {
           sw.hitPlayer = true;
@@ -3792,6 +3814,7 @@ export class Floor015BossGame {
     this.audio?.dispose?.();
     this.bossMixer?.stopAllAction?.();
     this.fpsMeter?.dispose();
+    closeFiles();
     this.warnings?.dispose();
     this.attackFx?.dispose();
     this.bossMotion?.dispose();

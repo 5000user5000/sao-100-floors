@@ -824,6 +824,7 @@ function startFight() {
       onReveal: () => { ui.bar.classList.add("on"); ui.hints.classList.add("on"); },
       onDone: () => {
         S.introDone = true;
+        P().iframes = Math.min(P().iframes || 0, .6); // 跳過演出清剩餘無敵，只留開戰緩衝
         if (S.state === "intro") { S.state = "idle"; S.t = 0; S.cool = 1.1; }
       },
     });
@@ -883,6 +884,7 @@ function finishVictory() {
     if (!records.best || S.fightT < records.best) records.best = S.fightT;
     saveRecords();
     P().col += kernel.BOSS.col;
+    if (kernel.weaponShop) kernel.weaponShop.grant('flora-crown'); // Boss 掉落：繁花女王之冠（也可商店購買）
     P().hp = Math.min(P().maxhp, P().hp + P().maxhp * .5);
     kernel.updateHUD();
   }
@@ -1128,12 +1130,14 @@ function bossSwordHit(combo) {
     return hit;
   }
   const d = distP();
-  if (d > 5.0) return hit;
-  if (d > 3.0 && Math.abs(kernel.angDiff(p.yaw, Math.atan2(S.pos.x - p.pos.x, S.pos.z - p.pos.z))) > 1.3) return hit;
+  const wm = kernel.weaponShop ? kernel.weaponShop.mods(combo) : { dmg: 1, range: 1, arc: 1.3 };
+  if (d > 5.0 * wm.range) return hit;
+  if (d > 3.0 * wm.range && Math.abs(kernel.angDiff(p.yaw, Math.atan2(S.pos.x - p.pos.x, S.pos.z - p.pos.z))) > wm.arc) return hit;
   const crit = Math.random() < .2;
   const core = S.coreT > 0;
   const base = [300, 350, 500][combo - 1] || 350;
-  const dmg = Math.round(base * kernel.rr(.88, 1.14) * (crit ? 1.65 : 1) *
+  const dmg = Math.round(base * wm.dmg * (kernel.weaponShop ? kernel.weaponShop.bossMul() : 1) *
+    kernel.rr(.88, 1.14) * (crit ? 1.65 : 1) *
     (p.buff > 0 ? 1.25 : 1) * (core ? kernel.BOSS.coreMul : 1));
   S.hp = Math.max(0, S.hp - dmg); S.hurtT = .5;
   kernel.spawnDmg(S.pos.x, A().y + 5.4, S.pos.z,

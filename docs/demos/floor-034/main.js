@@ -446,6 +446,11 @@ addEventListener("keydown", e => {
   }
   if (e.code === "KeyQ") { equipWeapon(weaponIdx + 1); keyFeedback("Q", "切換武器"); }
   if (e.code === "KeyM") { toggleMap(); keyFeedback("M", "地圖"); }
+  if (e.code === "KeyB") { // 背包：系統選單背包頁（觸控由選單分頁開啟）
+    if ($("menu-panel").classList.contains("open") && menuTab === "bag") closePanels();
+    else openMenu("bag");
+    keyFeedback("B", "背包");
+  }
   if (e.code === "Escape") {
     if (document.querySelector(".panel.open, .overlay-panel.open")) closePanels();
     else openMenu();
@@ -909,9 +914,19 @@ function interactCandidates() {
     range: 5.2, bias: 1 });
   list.push({ kind: "teleport", label: "開啟傳送選單", short: "轉移門",
     dist: Math.hypot(player.pos.x, player.pos.z), range: 8.5, bias: 2 });
+  // 鍛造判定以工坊正面全寬為準（2026-12-26 層主實玩：原以建築中心距 range 9，
+  // 可見工坊 GLB 偏移中心 8.9m，正面中/右超距無法訂做、只有左側可以）。
+  // 距離＝玩家到正面牆線段（寬 11、進深 9，正面朝鎮心）的最短距離，
+  // 正面左/中/右貼牆皆約 1m；range 5 涵蓋門前場院站位。
+  const ws = LANDMARKS.workshop, wsLen = Math.hypot(ws.x, ws.z);
+  const wfx = -ws.x / wsLen, wfz = -ws.z / wsLen; // 正面朝鎮心
+  const wcx = ws.x + wfx * 4.5, wcz = ws.z + wfz * 4.5; // 正面牆中心
+  const wsx = -wfz, wsz = wfx; // 牆面切線方向
+  const wLat = Math.max(-5.5, Math.min(5.5,
+    (player.pos.x - wcx) * wsx + (player.pos.z - wcz) * wsz));
   list.push({ kind: "forge", label: "圖克工坊・皮革防具訂製", short: "圖克工坊",
-    dist: Math.hypot(LANDMARKS.workshop.x - player.pos.x, LANDMARKS.workshop.z - player.pos.z),
-    range: 9, bias: 2 });
+    dist: Math.hypot(player.pos.x - (wcx + wsx * wLat), player.pos.z - (wcz + wsz * wLat)),
+    range: 5, bias: 2 });
   if (field && field.cub.state !== "shelter")
     list.push({ kind: "cub", label: "查看受傷幼獸（支線《幼獸》）", short: "受傷幼獸",
       dist: Math.hypot(field.cub.pos.x - player.pos.x, field.cub.pos.z - player.pos.z),
@@ -1629,7 +1644,7 @@ function toggleMap() {
 }
 
 /* ---------- 系統選單（角色／任務／道具／設定，接真實狀態） ---------- */
-const MENU_TABS = ["char", "quest", "items", "settings"];
+const MENU_TABS = ["char", "quest", "items", "bag", "settings"];
 let menuTab = "char";
 function renderMenu() {
   const hasLicense = !!flags.flag_f034_hunting_license_issued;
@@ -1699,8 +1714,9 @@ function renderMenu() {
      ["古森琥珀樹脂", "珀", "E 區邊緣古森的樹脂，採集計入獵壓，須有許可。"]]
       .map(([t, ico, d]) => `<div class="item-row"><div class="item-ico">${ico}</div><div>` +
         `<div class="q-head"><b>${t}</b><span class="pill amber">圖鑑</span></div><p>${d}</p></div></div>`).join("");
-  document.querySelectorAll(".equip-btn").forEach(b =>
+  document.querySelectorAll(".equip-btn[data-weapon]").forEach(b =>
     b.onclick = () => equipWeapon(Number(b.dataset.weapon)));
+  renderBagPage();
   document.querySelectorAll("#quality-seg button").forEach(b =>
     b.classList.toggle("active", b.dataset.quality === qualityMode));
   $("menu-music-btn").textContent = $("music-btn").textContent;
@@ -2065,6 +2081,139 @@ const invAdapter = {
   add(id, n) { inventory[id] = invCount(id) + n; return true; },
   remove(id, n) { if (invCount(id) < n) return false; inventory[id] -= n; return true; }
 };
+/* 背包格位（2026-12-26 層主核准新增）：初始 20 格、同種素材疊加一格上限 99
+   （超過自動占新格）、訂製裝備每件 1 格、Col 為貨幣不占格。掉落自動入包；
+   滿格時進「待拾清單」暫存不遺失，騰出空間後於背包頁一鍵領取。擴充在
+   圖克工坊購買：+10 格遞增價 500→1000→2000→4000，上限 60 格。
+   格位由 inventory 計數推導（單一真相來源，鍛造扣料自動一致）；
+   舊存檔無 bag 欄位時素材計數直接遷移，超量部分轉待拾不遺失。 */
+const BAG_STACK = 99, BAG_MAX = 60;
+const BAG_EXPAND_PRICE = { 20: 500, 30: 1000, 40: 2000, 50: 4000 };
+const bag = { capacity: 20, pending: [] }; // pending: [{id, n}] 待拾掉落
+function bagSlotsUsed() {
+  let used = forgeGear().length;
+  for (const id of Object.keys(MATERIALS))
+    if (invCount(id) > 0) used += Math.ceil(invCount(id) / BAG_STACK);
+  return used;
+}
+function bagRoomFor(id) { // 該素材還能入包的數量（現有疊格餘量＋空格×99）
+  const cur = invCount(id);
+  const stackRoom = cur > 0 ? Math.ceil(cur / BAG_STACK) * BAG_STACK - cur : 0;
+  return stackRoom + Math.max(0, bag.capacity - bagSlotsUsed()) * BAG_STACK;
+}
+function bagAdd(id, n) { // 入包；滿格餘量進待拾。回傳 {added, pending}
+  const added = Math.min(n, bagRoomFor(id));
+  if (added > 0) inventory[id] = invCount(id) + added;
+  const rest = n - added;
+  if (rest > 0) {
+    const p = bag.pending.find(x => x.id === id);
+    if (p) p.n += rest; else bag.pending.push({ id, n: rest });
+  }
+  return { added, pending: rest };
+}
+function bagClaimPending() { // 騰出空間後領取待拾（能領多少領多少）
+  let claimed = 0;
+  for (const p of bag.pending) {
+    const take = Math.min(p.n, bagRoomFor(p.id));
+    if (take > 0) { inventory[p.id] = invCount(p.id) + take; p.n -= take; claimed += take; }
+  }
+  bag.pending = bag.pending.filter(p => p.n > 0);
+  if (claimed > 0) { toast(`待拾掉落已入背包 ×${claimed}`); scheduleSave("領取待拾"); }
+  else toast("背包仍滿——先丟棄素材或到圖克工坊擴充背包");
+  renderMenu(); if ($("forge-panel").classList.contains("open")) renderForge();
+  return claimed;
+}
+function bagDiscard(id, n) {
+  const drop = Math.min(n, invCount(id));
+  if (drop <= 0) return 0;
+  inventory[id] -= drop;
+  toast(`丟棄 ${MATERIALS[id]?.name || id} ×${drop}`);
+  scheduleSave("丟棄素材");
+  renderMenu();
+  return drop;
+}
+function bagExpandPrice() { return BAG_EXPAND_PRICE[bag.capacity] ?? null; }
+function expandBag() { // 圖克工坊購買擴充
+  const price = bagExpandPrice();
+  if (price === null) { toast(`背包已達上限 ${BAG_MAX} 格`); return { ok: false, reason: "max" }; }
+  if (invCount("col") < price) {
+    sfxBank.play("denied", { gain: 0.5 });
+    toast(`Col 不足：擴充背包需 ${price.toLocaleString()} Col`);
+    return { ok: false, reason: "missing-col" };
+  }
+  inventory.col -= price;
+  bag.capacity += 10;
+  sfxBank.play("pickup", { gain: 0.5 });
+  toast(`背包擴充完成：${bag.capacity} 格（-${price.toLocaleString()} Col）`);
+  scheduleSave("背包擴充");
+  renderForge(); if ($("menu-panel").classList.contains("open")) renderMenu();
+  return { ok: true, capacity: bag.capacity, col: inventory.col };
+}
+function applyBagData(data) { // 讀檔/舊檔遷移：容量與待拾還原，超量素材轉待拾不遺失
+  bag.capacity = [20, 30, 40, 50, 60].includes(data?.capacity) ? data.capacity : 20;
+  bag.pending = Array.isArray(data?.pending)
+    ? data.pending.filter(p => MATERIALS[p?.id] && p.n > 0)
+        .map(p => ({ id: p.id, n: Math.floor(p.n) })) : [];
+  // 舊存檔素材量可能超過容量：先把容量自動抬到容得下（上限 60，免費遷移），
+  // 仍超量者把超出疊格的素材轉入待拾，總量不遺失。
+  const used = bagSlotsUsed();
+  if (used > bag.capacity)
+    bag.capacity = Math.min(BAG_MAX, Math.max(bag.capacity, Math.ceil(used / 10) * 10));
+  for (const id of Object.keys(MATERIALS)) {
+    while (bagSlotsUsed() > bag.capacity && invCount(id) > 0) {
+      const excess = Math.min(invCount(id), BAG_STACK);
+      inventory[id] -= excess;
+      const p = bag.pending.find(x => x.id === id);
+      if (p) p.n += excess; else bag.pending.push({ id, n: excess });
+    }
+  }
+}
+let bagFilter = "all"; // all/material/consumable/equipment
+function renderBagPage() {
+  const el = $("page-bag"); if (!el) return;
+  const used = bagSlotsUsed();
+  const stacks = [];
+  for (const [id, m] of Object.entries(MATERIALS)) {
+    let left = invCount(id);
+    while (left > 0) { const n = Math.min(BAG_STACK, left); stacks.push({ id, name: m.name, n, cat: "material" }); left -= n; }
+  }
+  for (const g of forgeGear())
+    stacks.push({ id: g.uid, name: ARMOR_DEFS[g.base].name + (g.level ? " +" + g.level : ""),
+      n: 1, cat: "equipment", sub: `耐久 ${Math.ceil(g.durability)}/${g.maxDurability}` });
+  const shown = stacks.filter(s => bagFilter === "all" || s.cat === bagFilter);
+  const cells = shown.map(s =>
+    `<div class="bag-cell"><b>${escapeHtml(s.name)}</b><span class="bag-n">×${s.n}</span>` +
+    `<span class="bag-cat">${s.cat === "material" ? "素材" : "裝備"}${s.sub ? "・" + s.sub : ""}</span>` +
+    (s.cat === "material"
+      ? `<span class="bag-acts"><button type="button" class="equip-btn" data-discard1="${s.id}">丟1</button>` +
+        `<button type="button" class="equip-btn" data-discardall="${s.id}">丟全部</button></span>` : "") +
+    `</div>`).join("");
+  const emptyCells = bagFilter === "all"
+    ? Array.from({ length: Math.max(0, bag.capacity - used) },
+        () => `<div class="bag-cell empty"></div>`).join("") : "";
+  const pendingLine = bag.pending.length
+    ? `<div class="side-label">待拾掉落（背包滿格暫存，不會遺失）</div>` +
+      bag.pending.map(p => `<div class="kv"><b>${MATERIALS[p.id].name}</b><span class="val">× ${p.n}</span></div>`).join("") +
+      `<button type="button" class="equip-btn" id="bag-claim">領取待拾（需先騰出格位）</button>` : "";
+  el.innerHTML =
+    `<div class="side-label">背包 ${used} / ${bag.capacity} 格（同種素材疊加一格上限 ${BAG_STACK}，Col 不占格）</div>` +
+    `<div class="kv"><b>Col</b><span class="val">${invCount("col").toLocaleString()}</span></div>` +
+    `<div class="bag-filters">${[["all", "全部"], ["material", "素材"], ["consumable", "消耗"], ["equipment", "裝備"]]
+      .map(([k, label]) => `<button type="button" class="equip-btn${bagFilter === k ? " active" : ""}" data-bagfilter="${k}">${label}</button>`).join("")}</div>` +
+    (shown.length || emptyCells
+      ? `<div class="bag-grid">${cells}${emptyCells}</div>`
+      : `<p class="map-note">${bagFilter === "consumable" ? "尚無消耗品。" : "背包是空的——出城獵區擊破魔物，掉落素材會自動入包。"}</p>`) +
+    pendingLine +
+    `<p class="map-note">擴充背包（+10 格，上限 ${BAG_MAX} 格）在圖克工坊購買：20→30 格 500 Col、30→40 格 1,000 Col、40→50 格 2,000 Col、50→60 格 4,000 Col。滿格時掉落進待拾清單暫存，不會遺失。</p>`;
+  el.querySelectorAll("[data-bagfilter]").forEach(b =>
+    b.onclick = () => { bagFilter = b.dataset.bagfilter; renderBagPage(); });
+  el.querySelectorAll("[data-discard1]").forEach(b =>
+    b.onclick = () => bagDiscard(b.dataset.discard1, 1));
+  el.querySelectorAll("[data-discardall]").forEach(b =>
+    b.onclick = () => bagDiscard(b.dataset.discardall, invCount(b.dataset.discardall)));
+  const claim = $("bag-claim");
+  if (claim) claim.onclick = () => bagClaimPending();
+}
 const ARMOR_DEFS = {
   "f34-hunter-leather": { name: "獵手皮甲", def: 42 },
   "f34-scale-weave": { name: "鱗紋獵甲", def: 68 },
@@ -2145,6 +2294,20 @@ function forgeGear() {
 function isPlainObj(v) { return !!v && typeof v === "object" && !Array.isArray(v); }
 function craftArmor(recipeId) {
   if (!forge) return { ok: false, reason: "forge-unavailable" };
+  // 訂製成品占 1 格：先算扣料後淨格位，滿格擋下不扣料
+  const recipe = FORGE_RECIPES.find(x => x.id === recipeId);
+  if (recipe) {
+    let usedAfter = forgeGear().length + 1;
+    for (const id of Object.keys(MATERIALS)) {
+      const left = invCount(id) - (recipe.inputs[id] || 0);
+      if (left > 0) usedAfter += Math.ceil(left / BAG_STACK);
+    }
+    if (usedAfter > bag.capacity) {
+      sfxBank.play("denied", { gain: 0.5 });
+      toast(`背包已滿（${bagSlotsUsed()}/${bag.capacity} 格）——訂製成品無處放，先丟棄素材或擴充背包`);
+      return { ok: false, reason: "bag-full" };
+    }
+  }
   const r = forge.craft(recipeId, { maker: "圖克・皮" });
   if (r.ok) {
     sfxBank.play("anvil", { gain: 0.7 });
@@ -2161,6 +2324,11 @@ function craftArmor(recipeId) {
 }
 function buyMaterial(id) {
   const m = MATERIALS[id]; if (!m) return { ok: false };
+  if (bagRoomFor(id) < 1) { // 滿格不扣款擋下（掉落才進待拾，購買不暫存）
+    sfxBank.play("denied", { gain: 0.5 });
+    toast(`背包已滿（${bagSlotsUsed()}/${bag.capacity} 格）——先丟棄素材或擴充背包再買`);
+    return { ok: false, reason: "bag-full" };
+  }
   if (invCount("col") < m.price) { sfxBank.play("denied", { gain: 0.5 }); toast("Col 不足"); return { ok: false, reason: "missing-col" }; }
   inventory.col -= m.price; inventory[id] = invCount(id) + 1;
   sfxBank.play("pickup", { gain: 0.5 });
@@ -2204,11 +2372,20 @@ function renderForge() {
       <button type="button" class="equip-btn" data-enhance="${escapeHtml(g.uid)}">強化</button>
       <button type="button" class="equip-btn" data-repair="${escapeHtml(g.uid)}">修理</button></div>
       <p>${escapeHtml(g.uid)}・防禦 ${ARMOR_DEFS[g.base].def + g.level * 6}</p></div></div>`).join("");
+  const expandPrice = bagExpandPrice();
+  const expandLine = `<div class="kv"><b>背包 ${bagSlotsUsed()} / ${bag.capacity} 格</b>` +
+    (expandPrice !== null
+      ? `<button type="button" class="equip-btn" id="bag-expand">擴充 +10 格（${expandPrice.toLocaleString()} Col）</button>`
+      : `<span class="val">已達上限 ${BAG_MAX} 格</span>`) + `</div>` +
+    `<p class="map-note">背包擴充在圖克工坊購買：+10 格遞增價 500→1,000→2,000→4,000 Col，上限 ${BAG_MAX} 格。滿格時掉落進待拾清單暫存不遺失，選單「背包」頁領取。</p>`;
   wrap.innerHTML =
     `<p class="map-note">「皮不會說謊，秤會。素材帶獵照印記我才收——磨邊鱗別拿來。」初始背包為 demo 訂製體驗素材；素材售價依 economy.md 收購帶中值。</p>` +
+    `<div class="side-label">背包擴充（圖克工坊）</div>${expandLine}` +
     `<div class="side-label">背包／向圖克買素材</div>${invLine}` +
     `<div class="side-label">訂製防具</div>${recipes}` +
     (gear ? `<div class="side-label">已訂製（強化成功率 90/75/60%，失敗不降級）</div>${gear}` : "");
+  const expandBtn = wrap.querySelector("#bag-expand");
+  if (expandBtn) expandBtn.onclick = () => expandBag();
   wrap.querySelectorAll("[data-buy]").forEach(b => b.onclick = () => buyMaterial(b.dataset.buy));
   wrap.querySelectorAll("[data-craft]").forEach(b => b.onclick = () => craftArmor(b.dataset.craft));
   wrap.querySelectorAll("[data-enhance]").forEach(b => b.onclick = () => enhanceArmor(b.dataset.enhance));
@@ -2240,8 +2417,10 @@ function onMonsterKilled(m) {
   else if (m.kind === "wolf" && roll < 0.32) dropId = "earth-dragon-scale";
   else if (m.kind === "flytrap" && roll < 0.38) dropId = "ancient-amber-resin";
   else if (m.kind === "boar" && roll < 0.3) dropN = 2;
-  inventory[dropId] = invCount(dropId) + dropN;
-  toast(`擊破${m.spec.name}：${MATERIALS[dropId].name} ×${dropN} 入背包・${m.zone} 區獵壓 +${m.spec.weight}（告示板結算反映）`, 4600);
+  const got = bagAdd(dropId, dropN); // 自動入包；滿格餘量進待拾暫存不遺失
+  toast(got.pending > 0
+    ? `⚠ 背包已滿（${bagSlotsUsed()}/${bag.capacity} 格）：${MATERIALS[dropId].name} ×${got.pending} 進待拾清單暫存，不會遺失——騰出格位後到選單「背包」領取，或去圖克工坊擴充`
+    : `擊破${m.spec.name}：${MATERIALS[dropId].name} ×${dropN} 入背包・${m.zone} 區獵壓 +${m.spec.weight}（告示板結算反映）`, 5600);
   if (!sfxBank.play("pickup", { gain: 0.5 })) sfx(880, 1320, 0.14, 0.04);
   syncEcologyUI();
   scheduleSave("擊殺掉落");
@@ -2330,6 +2509,7 @@ function serializeSave() {
       objectiveStage, objectiveText: $("objective-text").textContent, gameMinutes
     },
     inventory: { ...inventory },
+    bag: { capacity: bag.capacity, pending: bag.pending.map(p => ({ ...p })) },
     forge: forge ? forge.toJSON() : pendingForgeData,
     ecology: { day: ecology.day, pop: { ...ecology.pop },
       kills: { ...ecology.kills }, rest: { ...ecology.rest } },
@@ -2389,6 +2569,7 @@ function applySaveData(data) {
     } catch (e) { notice("存檔防具還原失敗，其餘照常：" + e.message, true); }
     pendingForgeData = null;
   }
+  applyBagData(data.bag); // 背包容量/待拾還原；舊存檔無 bag 時素材計數遷移不遺失
   equipWeapon(data.player.weaponIdx, false);
   if (field) {
     field.setCubState(flags.flag_f034_cub_reported ? "shelter"
@@ -2438,6 +2619,7 @@ function resetGameToDefaults() {
     player: { x: 0, z: 14, yaw: Math.PI, camYaw: Math.PI, camPitch: 0.34, camDist: 9.5,
       hp: PLAYER_MAX_HP, weaponIdx: 0, objectiveStage: 0, objectiveText: "", gameMinutes: 480 },
     inventory: { ...SAVE_DEFAULTS.inventory },
+    bag: { capacity: 20, pending: [] },
     forge: emptyForgeData ? structuredClone(emptyForgeData) : null,
     ecology: { day: 0, pop: { ...SAVE_DEFAULTS.ecology.pop },
       kills: { ...SAVE_DEFAULTS.ecology.kills },
@@ -2693,6 +2875,7 @@ window.__f034 = {
   get skyNight() { return sharedSky?.lighting?.night ?? null; },
   setSkyHour(h) { const hh = clampSkyHour(h); if (skyClock && hh !== null) { skyClock.setHours(hh); skyClock.setSpeed(0); updateSharedSky(0.016, true); } },
   inventory, forgeGear, surfaceAt,
+  bag, bagSlotsUsed, bagRoomFor, bagAdd, bagClaimPending, bagDiscard, expandBag, applyBagData,
   get field() { return field; },
   get playerHp() { return playerHp; },
   setPlayerHp,

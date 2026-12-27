@@ -1,5 +1,5 @@
-// 4x MSAA + DepthTexture 14-tap Contact AO + 1/4 Bloom + Hermite S-curve tone mapping
-export function createGlassTidePipeline(T, renderer, cam, twilightUniform) {
+// 4x MSAA + DepthTexture 14-tap Contact AO + 1/4 Bloom + Hermite S-curve tone mapping with exposure control
+export function createGlassTidePipeline(T, renderer, cam, twilightUniform, exposureUniform) {
   const surface = new T.WebGLRenderTarget(2, 2, {
     samples: Math.min(renderer.capabilities.maxSamples, 4),
   });
@@ -37,7 +37,7 @@ export function createGlassTidePipeline(T, renderer, cam, twilightUniform) {
       for (int i = 0; i < 4; i++) {
         vec2 p = vec2(i % 2, i / 2) * 2. - 1.;
         vec3 c = texture2D(picture, coord + texel * p).rgb;
-        acc += c * smoothstep(.53, .91, dot(c, vec3(.32, .52, .16)));
+        acc += c * smoothstep(.58, .95, dot(c, vec3(.32, .52, .16)));
       }
       gl_FragColor = vec4(acc * .25, 1.);
     }
@@ -50,7 +50,7 @@ export function createGlassTidePipeline(T, renderer, cam, twilightUniform) {
     varying vec2 coord;
     uniform sampler2D picture, depth, light;
     uniform vec2 texel, stretch, frustum;
-    uniform float dusk;
+    uniform float dusk, exposure;
 
     float zAt(vec2 uv) {
       float d = texture2D(depth, uv).r;
@@ -80,7 +80,7 @@ export function createGlassTidePipeline(T, renderer, cam, twilightUniform) {
       return 1. - min(.62, occ * .154) * (1. - smoothstep(45., 95., -p.z));
     }
     void main() {
-      vec3 c = texture2D(picture, coord).rgb;
+      vec3 c = texture2D(picture, coord).rgb * exposure;
       vec3 glow = texture2D(light, coord).rgb * 2.;
       for (int j = 0; j < 10; j++) {
         float a = float(j) * 2.39996;
@@ -89,13 +89,16 @@ export function createGlassTidePipeline(T, renderer, cam, twilightUniform) {
       glow /= 12.;
       float ao = contactAO();
       c *= mix(vec3(.92, .95, 1.), vec3(1.), ao) * ao;
-      c += glow * (.14 + .24 * dusk) * (1. - c * .81);
+      c += glow * (.11 + .18 * dusk) * (1. - c * .82);
+      // Soft shoulder rolloff prevents dusk yellow washout on white stone
+      c = c / (vec3(1.) + c * 0.22);
       c = pow(max(vec3(0.), c), vec3(.45455));
-      c = mix(c, c * c * (3. - 2. * c), .23);
-      c += vec3(.018, .024, .055) * (1. - c) * (1. - .56 * dusk);
-      c *= vec3(1.012, 1., .978);
+      c = mix(c, c * c * (3. - 2. * c), .20);
+      c += vec3(.012, .018, .042) * (1. - c) * (1. - .52 * dusk);
+      // Neutral cool-clean balance at noon, gentle warmth only toward dusk
+      c *= mix(vec3(0.99, 1.0, 1.015), vec3(1.015, 0.99, 0.965), dusk);
       vec2 r = coord - .5;
-      c *= 1.03 - .34 * dot(r, r);
+      c *= 1.02 - .30 * dot(r, r);
       gl_FragColor = vec4(c, 1.);
     }
     `,
@@ -105,6 +108,7 @@ export function createGlassTidePipeline(T, renderer, cam, twilightUniform) {
       light: { value: light.texture },
       frustum: { value: new T.Vector2(cam.near, cam.far) },
       dusk: twilightUniform,
+      exposure: exposureUniform || { value: 1.0 },
       texel,
       stretch,
     }

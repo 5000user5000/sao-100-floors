@@ -1,4 +1,4 @@
-// 花影與碎裂的畫面（本機試做）。模型沿用團長戰的分身；花瓣往身體聚攏，散開時往外飛。
+// 花影的畫面（本機試做）。模型沿用團長戰的分身；花瓣往身體聚攏，散開時往外飛。
 import * as THREE from 'three';
 import { buildCaptain } from '../models/captain.mjs';
 import { fighterPose } from '../core/poses.mjs'; // 和玩家同一份，模仿的起手式才會一樣
@@ -58,48 +58,21 @@ export function createShadeView({ scene, env, CFG, height }) {
       return [id, o];
     }),
   );
-  // 碎裂：發光的多邊形碎片，沒有流血
-  const N = 120,
-    shards = new THREE.InstancedMesh(
-      new THREE.TetrahedronGeometry(0.062),
-      new THREE.MeshBasicMaterial({ color: '#2f9fd6', transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }),
-      N,
-    );
-  shards.frustumCulled = false;
-  shards.visible = false;
-  shards.name = 'shards';
-  scene.add(shards);
-  const seeds = Array.from({ length: N }, (_, i) => {
-    const h = k => {
-      const v = sin(i * 127.1 + k * 311.7) * 43758.5;
-      return v - Math.floor(v);
-    };
-    return {
-      x: (h(1) - 0.5) * 0.55, y: 0.15 + h(2) * 1.6, z: (h(3) - 0.5) * 0.4, a: h(4) * PI * 2, v: 0.4 + h(5) * 1.5,
-      up: 0.5 + h(6) * 1.5, s: 0.5 + h(7) * 1.3, r: h(8) * 6,
-    };
-  });
   const O = new THREE.Object3D(),
     burst = SPOTS.map(() => 9);
-  let shatter = null;
   return {
     bodies,
     scatter(i) {
       burst[i] = 0;
     },
-    shatter(x, y, z) {
-      shatter = { t: 0, x, y, z };
-    },
     reset() {
-      shatter = null;
-      shards.visible = false;
       burst.fill(9);
       for (const b of bodies) {
         b.gone.value = 1;
         b.reset();
       }
     },
-    update(g, dt, clock, calm) {
+    update(g, dt, clock) {
       const p = g.player;
       for (const id in zones) zones[id].visible = false;
       g.shades.forEach((e, i) => {
@@ -200,23 +173,6 @@ export function createShadeView({ scene, env, CFG, height }) {
         }
       });
       petals.instanceMatrix.needsUpdate = true;
-      if (shatter) {
-        const q = shatter;
-        q.t += dt;
-        const k = q.t;
-        shards.visible = k < 1.9;
-        shards.material.opacity = (calm ? 0.5 : 0.8) * smooth(k / 0.12) * (1 - smooth((k - 0.9) / 1));
-        seeds.forEach((s, i) => {
-          const w = max(0, k - 0.12);
-          O.position.set(q.x + s.x + sin(s.a) * s.v * w, q.y + s.y + s.up * w * 0.8, q.z + s.z + cos(s.a) * s.v * w);
-          O.rotation.set(s.r + k * 3, s.r * 2 + k * 2, 0);
-          O.scale.setScalar(s.s * (1 - 0.5 * smooth(k / 1.9)));
-          O.updateMatrix();
-          shards.setMatrixAt(i, O.matrix);
-        });
-        shards.instanceMatrix.needsUpdate = true;
-        if (k > 1.9) shatter = null;
-      }
     },
   };
 }

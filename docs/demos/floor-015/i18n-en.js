@@ -525,6 +525,16 @@ export const CORE_RUMORS_EN = {
 };
 
 export const CORE_NPC_EN = {
+  ivo: {
+    name: 'Ivo the Rope-Runner',
+    role: 'Cable Courier & Cliff Rescuer (System Native)',
+    catchphrase: '“The cage makes you wait. I don’t. If it’s urgent, catch me before I finish breakfast.”'
+  },
+  nerys: {
+    name: 'Nerys the Bell-Keeper',
+    role: 'Night Keeper of the Brinehold Tide Bell (System Native)',
+    catchphrase: '“Before the bell, the water goes quiet. If you can’t hear that quiet, stay where I can hear you.”'
+  },
   heinz: {
     name: 'Heinz the Tide-Listener',
     role: 'Floor Keeper @Lun8211 Avatar · Cartographer & Tide Notary',

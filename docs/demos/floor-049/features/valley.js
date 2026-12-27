@@ -2,9 +2,10 @@
 import {glareStep, spiderGrabs, shadowBand, stoneAt, totalMetres} from '../world-engine.js';
 import {inHollow} from './hollow.js';
 import {SPIDER_EVERY_S} from '../world-data.js';
-import {walkEnd} from '../render/terrain.js';
+import {walkEnd, rampHeadX, roadZ} from '../render/terrain.js';
 import {makeValleyScene3D} from '../scenes/valley3d.js';
 import {spawnSpider, stepSpider} from '../scenes/sword.js';
+import {place as placePlayer} from '../walk3d.js';
 
 const $ = id => document.getElementById(id);
 let inShadow = false;
@@ -31,6 +32,11 @@ export const towerWarnM = spec => (totalMetres(spec) + walkEnd(spec)) / 2;
 
 export const valley = {
   id: 'valley',
+
+  /** from 'ridge': the player walked back out through Myujen's transfer gate, so they land at the head of the cargo ramp. */
+  enter(G, params){
+    if (params && params.from === 'ridge'){ placePlayer(G, rampHeadX() + 8, roadZ(rampHeadX() + 8)); G.state.player.moving = false; G.setMsg('core.msg.rampDown'); }
+  },
 
   update(G, {dtSim, phase: p}){
     const {spec, state: s} = G, pl = s.player, ext = s.ext.valley, total = totalMetres(spec), warn = towerWarnM(spec), end = walkEnd(spec);
@@ -91,7 +97,7 @@ export const valley = {
     $('glabel').textContent = t('core.hud.glare', {max: spec.glare.max});
     $('gnum').textContent = t('core.hud.glareValue', {n: pl.glare.toFixed(1)});
     $('gfill').style.width = (pl.glare / spec.glare.max * 100) + '%';
-    const counted = Math.min(pl.metres, total);   // the counted road ends at stone 8; the tower stretch past it is not part of the count
+    const counted = Math.max(0, Math.min(pl.metres, total));   // the counted road ends at stone 8; the tower stretch past it is not part of the count, and the ramp east of stone 1 is before it
     $('pnum').textContent = counted.toFixed(0) + ' / ' + total + ' m';
     $('pfill').style.width = (counted / total * 100) + '%';
     $('state').textContent = t(pl.moving ? 'core.hud.moving' : 'core.hud.idle');

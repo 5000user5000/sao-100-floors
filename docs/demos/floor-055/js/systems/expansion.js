@@ -38,18 +38,22 @@ function today() {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 function loadState() {
-  const def = { collected: { crystal: [], badge: [], ice: [], chest: [], view: [] }, fish: {}, supplyDay: null, revealed: false };
+  const def = { collected: { crystal: [], badge: [], ice: [], chest: [], view: [] }, fish: {}, supplyDay: null, revealed: false, col: null };
   try {
     const raw = localStorage.getItem(SAVE_KEY);
     if (raw) {
       const p = JSON.parse(raw);
       def.collected = { ...def.collected, ...(p.collected || {}) };
       def.fish = p.fish || {}; def.supplyDay = p.supplyDay || null; def.revealed = !!p.revealed;
+      if (Number.isFinite(p.col)) def.col = p.col; // 柯爾持久化（舊存檔無此欄＝用預設值）
     }
   } catch (e) { /* 存檔損壞就用預設，不擋遊戲 */ }
   return def;
 }
-function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {} }
+function save() {
+  if (S && kernel?.player && Number.isFinite(kernel.player.col)) S.col = kernel.player.col; // 每次存檔同步柯爾，買武器扣款不因重整回復
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) { /* 儲存空間不足/隱私模式：略過，不擋遊戲 */ }
+}
 
 function totals() {
   const c = kernel.xProps.collectibles;
@@ -86,9 +90,9 @@ function openSupply() {
     claim() {
       const c2 = canClaimSupply({ supplyDay: S.supplyDay, questTaken: kernel.quest.supplyTaken }, today());
       if (!c2.ok) { kernel.toast("軍需庫", "今天的份額領過了。奧黛特的帳本記得清清楚楚。", 3); return; }
-      S.supplyDay = today(); save();
+      S.supplyDay = today();
       kernel.quest.supply = true; kernel.quest.supplyTaken = true;
-      p.heal += EXP_CFG.supply.heal; p.col += EXP_CFG.supply.rationCol;
+      p.heal += EXP_CFG.supply.heal; p.col += EXP_CFG.supply.rationCol; save();
       kernel.sfx("heal"); kernel.refreshHUD(); kernel.checkQuestReady();
       kernel.toast("軍需領取", `回復結晶 ×${EXP_CFG.supply.heal} ＋ 乾糧折現 ${EXP_CFG.supply.rationCol.toLocaleString("en-US")} 柯爾 · 已登記`, 3.4);
       openSupply();
@@ -100,7 +104,7 @@ function openSupply() {
     },
     repair() {
       if (p.col < 2000) return;
-      p.col -= 2000;
+      p.col -= 2000; save();
       addBuff("repair", "研磨鋒利 攻擊+6%", { atk: 1.06 }, 150);
       kernel.sfx("dummy"); kernel.refreshHUD(); applyBuffs();
       kernel.toast("修理完成", "過火研磨，攻擊 +6%（150 秒）。", 3);
@@ -116,7 +120,7 @@ function openDiner() {
   }, {
     eat(m) {
       if (kernel.player.col < m.col || expT < mealCdUntil) return;
-      kernel.player.col -= m.col;
+      kernel.player.col -= m.col; save();
       mealCdUntil = expT + EXP_CFG.diner.mealCdSec;
       addBuff("meal", `${m.name}`, m.buff, m.sec);
       if (m.heal) kernel.player.hp = Math.min(kernel.player.maxHp, kernel.player.hp + m.heal);
@@ -157,6 +161,7 @@ function expansionInteractables() {
   const P = kernel.xPlaces, list = [];
   const add = (x, z, y, r, label, fn) => list.push({ x, z, y, r, label, fn });
   add(-30.6, 16.2, 0, 3.2, "鍛造鋪 · 打鐵節奏小遊戲", () => mg.startForge());
+  add(-26.4, 18.2, 0, 3.2, "鍛造鋪武器架 · 購買武器", () => kernel.openWeaponShop?.());
   add(30.2, 18.6, 0, 2.4, "軍需庫 · 領補給 / 整理裝備", openSupply);
   add(-7.7, 29.6, 0, 3.2, "鐵砧食堂 · 點餐（限時 Buff）", openDiner);
   add(30.5, -3.4, 0, 3.4, mg?.type() === "training" ? "訓練挑戰進行中……" : "訓練場 · 30 秒木樁連擊挑戰",
@@ -550,12 +555,14 @@ function updateExpansion(t, dt) {
 export function register(context) {
   kernel = context;
   kernel.updateExpansion = updateExpansion;
+  kernel.persistCol = () => { if (S) save(); }; // 供 weapon-shop 買武器後同步扣款
   kernel.expansionInteractables = expansionInteractables;
 }
 
 export async function init(context) {
   kernel = context;
   S = loadState();
+  if (Number.isFinite(S.col)) kernel.player.col = S.col; // 還原持久化柯爾
   S.buffs = {};
   tmpM = _m4(); tmpQ = new kernel.THREE.Quaternion();
   tmpE = new kernel.THREE.Euler(); tmpV = new kernel.V3(); tmpS = new kernel.V3(1, 1, 1);

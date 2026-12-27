@@ -1,0 +1,849 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="description" content="SAO 100 Floors 第 25 層《最初的慘劇之層》免安裝瀏覽器 3D 要塞地圖（黑磐鎮、斷風峽谷、黑鐵鐘塔）。" />
+<title>第 25 層：最初的慘劇之層 — 3D 要塞地圖</title>
+<style>
+  :root {
+    --bg-panel: rgba(10, 14, 20, 0.78);
+    --border-steel: rgba(148, 163, 184, 0.28);
+    --accent-amber: #f59e0b;
+    --accent-alert: #ef4444;
+    --accent-ok: #22c55e;
+    --text-main: #e2e8f0;
+    --text-muted: #94a3b8;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: #080b10;
+    color: var(--text-main);
+    font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif;
+  }
+  #scene { width: 100%; height: 100%; display: block; }
+
+  .loader {
+    position: fixed; inset: 0; z-index: 40;
+    background: radial-gradient(circle at 50% 42%, #18202c 0%, #090d14 75%);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 14px; transition: opacity 0.45s ease, visibility 0.45s ease;
+    padding: 20px; text-align: center;
+  }
+  .loader.done { opacity: 0; visibility: hidden; pointer-events: none; }
+  .loader-kicker { font-size: 11px; letter-spacing: 0.22em; color: var(--accent-amber); font-weight: 700; }
+  .loader-title { font-size: 24px; font-weight: 700; letter-spacing: 0.04em; }
+  .loader-bar {
+    width: min(340px, 76vw); height: 4px; border-radius: 999px;
+    background: rgba(148, 163, 184, 0.2); overflow: hidden;
+  }
+  .loader-fill {
+    height: 100%; width: 0%;
+    background: linear-gradient(90deg, #b45309, #f59e0b, #fde68a);
+    transition: width 0.2s ease;
+  }
+  .loader-sub { font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; max-width: 440px; line-height: 1.5; }
+
+  /* WebGL Fallback Error Box */
+  .webgl-error {
+    position: fixed; inset: 0; z-index: 60;
+    display: none; flex-direction: column; align-items: center; justify-content: center;
+    background: radial-gradient(circle at 50% 42%, #1e293b 0%, #090d14 75%);
+    padding: 24px; text-align: center; gap: 12px;
+  }
+  .webgl-error.show { display: flex; }
+  .webgl-error h1 { font-size: 20px; color: #fde68a; }
+  .webgl-error p { max-width: 420px; font-size: 13px; color: #cbd5e1; line-height: 1.6; }
+
+  .hud-top {
+    position: fixed; top: 14px; left: 16px; right: 16px;
+    display: flex; justify-content: space-between; align-items: flex-start;
+    pointer-events: none; gap: 12px; z-index: 10; flex-wrap: wrap;
+  }
+  .panel {
+    background: var(--bg-panel);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid var(--border-steel);
+    border-radius: 10px;
+    padding: 10px 14px;
+    pointer-events: auto;
+    box-shadow: 0 10px 28px rgba(0,0,0,0.48);
+  }
+  .title-badge { display: flex; flex-direction: column; gap: 2px; }
+  .title-kicker { font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--accent-amber); font-weight: 700; }
+  .title-main { font-size: 16px; font-weight: 700; letter-spacing: 0.03em; }
+  .title-sub { font-size: 11px; color: var(--text-muted); }
+
+  .telemetry { display: flex; align-items: center; gap: 14px; font-size: 11px; font-variant-numeric: tabular-nums; }
+  .metric { display: flex; flex-direction: column; align-items: flex-end; }
+  .metric-label { font-size: 9px; color: var(--text-muted); letter-spacing: 0.08em; }
+  .metric-val { font-weight: 700; color: var(--text-main); }
+
+  .weather-bar { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+  .btn {
+    border: 1px solid var(--border-steel);
+    background: rgba(30, 41, 59, 0.72);
+    color: var(--text-main);
+    font-size: 11px; padding: 5px 9px; border-radius: 6px;
+    cursor: pointer; transition: all 0.18s ease;
+    font-family: inherit;
+  }
+  .btn:hover { border-color: rgba(245, 158, 11, 0.65); background: rgba(51, 65, 85, 0.85); }
+  .btn.active { background: rgba(245, 158, 11, 0.22); border-color: var(--accent-amber); color: #fde68a; }
+  .btn.alert.active { background: rgba(239, 68, 68, 0.25); border-color: var(--accent-alert); color: #fecaca; }
+
+  .hud-left { position: fixed; left: 16px; bottom: 16px; width: 242px; max-height: 58vh; overflow-y: auto; z-index: 10; }
+  .section-label { font-size: 10px; letter-spacing: 0.12em; color: var(--text-muted); margin-bottom: 6px; text-transform: uppercase; font-weight: 700; }
+  .node-list { display: grid; grid-template-columns: 1fr; gap: 4px; }
+  .node-btn { display: flex; justify-content: space-between; align-items: center; text-align: left; width: 100%; }
+  .node-tag { font-size: 9px; color: var(--text-muted); }
+
+  .hud-right { position: fixed; right: 16px; bottom: 16px; width: 274px; z-index: 10; display: flex; flex-direction: column; gap: 8px; }
+  .card-title { font-size: 13px; font-weight: 700; color: #f8fafc; margin-bottom: 4px; }
+  .card-body { font-size: 11px; line-height: 1.5; color: #cbd5e1; }
+  .chip-row { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 6px; }
+  .chip {
+    font-size: 10px; padding: 2px 6px; border-radius: 4px;
+    background: rgba(15, 23, 42, 0.85); border: 1px solid var(--border-steel);
+    color: #cbd5e1; font-variant-numeric: tabular-nums;
+  }
+  .chip.ok { border-color: rgba(34, 197, 94, 0.5); color: #bbf7d0; }
+  .chip.warn { border-color: rgba(245, 158, 11, 0.5); color: #fde68a; }
+
+  .boss-controls { display: flex; gap: 5px; margin-top: 6px; flex-wrap: wrap; }
+  .audio-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .status-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #64748b; margin-right: 5px; }
+  .status-dot.on { background: var(--accent-ok); box-shadow: 0 0 8px var(--accent-ok); }
+
+  .flash-overlay { position: fixed; inset: 0; pointer-events: none; background: rgba(226, 232, 240, 0); transition: background 0.08s ease; z-index: 5; }
+  .hint-bar {
+    position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%);
+    font-size: 10px; color: rgba(203, 213, 225, 0.78);
+    background: rgba(9, 13, 20, 0.62); padding: 4px 12px; border-radius: 999px;
+    border: 1px solid rgba(148, 163, 184, 0.18); pointer-events: none; z-index: 8;
+  }
+  @media (max-width: 720px) {
+    .hud-top { top: 8px; left: 8px; right: 8px; gap: 6px; }
+    .panel { padding: 7px 10px; }
+    .title-main { font-size: 14px; }
+    .title-sub { display: none; }
+    .hud-left { left: 8px; right: 8px; bottom: 8px; width: auto; max-height: 22vh; }
+    .node-list { grid-template-columns: repeat(2, 1fr); }
+    .hud-right { display: none; }
+    .hint-bar { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="loader" id="loader">
+  <div class="loader-kicker">AINCRAD · ACT III · FLOOR 025</div>
+  <div class="loader-title">黑石要塞地圖載入中</div>
+  <div class="loader-bar"><div class="loader-fill" id="loaderFill"></div></div>
+  <div class="loader-sub" id="loaderSub">準備漸進式載入 9 組 3D 模型與 PBR 材質…</div>
+</div>
+
+<div class="webgl-error" id="webglError">
+  <h1>無法啟動 3D 畫面（不支援 WebGL）</h1>
+  <p>你的瀏覽器或裝置目前無法建立 WebGL 繪圖環境，因此無法載入第 25 層的 3D 要塞地圖。</p>
+  <p>請確認已開啟「硬體加速」，或改用最新版的 Chrome、Edge、Firefox 或 Safari 再重新整理頁面。</p>
+</div>
+
+<canvas id="scene"></canvas>
+<div class="flash-overlay" id="flash"></div>
+
+<div class="hud-top">
+  <div class="panel title-badge">
+    <div class="title-kicker">AINCRAD · ACT III · FLOOR 025</div>
+    <div class="title-main">第 25 層：最初的慘劇之層</div>
+    <div class="title-sub">黑磐鎮・斷風峽谷・黑鐵鐘塔（Ø 7.6 km · Lv.39–43 · @Complexcattt-1105）</div>
+    <div class="weather-bar" id="weatherBar">
+      <button class="btn active" data-weather="overcast">陰雲低壓 45%</button>
+      <button class="btn" data-weather="sudden_squall">突發暴雨 30%</button>
+      <button class="btn" data-weather="light_rain">細雨 15%</button>
+      <button class="btn" data-weather="clear_cold">乾冷晴天 10%</button>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="telemetry">
+      <div class="metric"><span class="metric-label">風向 / 風速</span><span class="metric-val" id="windVal">NW 7.5 m/s</span></div>
+      <div class="metric"><span class="metric-label">濕度 / 溫度</span><span class="metric-val" id="envVal">78% · 13.5°C</span></div>
+      <div class="metric"><span class="metric-label">鋼鐵結構可見度</span><span class="metric-val">25%</span></div>
+    </div>
+    <div class="audio-row" style="margin-top:8px;">
+      <span style="font-size:10px;color:#cbd5e1;"><span class="status-dot" id="audioDot"></span><span id="audioLabel">聲景待機（點擊啟用）</span></span>
+      <button class="btn" id="audioToggle">啟用雨風與鐵砧聲景</button>
+    </div>
+  </div>
+</div>
+
+<div class="panel hud-left">
+  <div class="section-label">空間節點跳轉（items.yaml）</div>
+  <div class="node-list" id="nodeList"></div>
+</div>
+
+<div class="hud-right">
+  <div class="panel" id="detailCard">
+    <div class="section-label" id="detailKicker">目前觀測區域</div>
+    <div class="card-title" id="detailTitle">全境俯瞰：黑石要塞</div>
+    <div class="card-body" id="detailBody">烏雲裂縫間懸著第 26 層的巨型鉚接鋼樑桁架。左側可平滑飛往 8 個空間節點，上方可即時切換 environment.yaml 四種氣候狀態。</div>
+    <div class="chip-row" id="detailChips">
+      <span class="chip">無魔法鐵律</span>
+      <span class="chip">黑岩鋼 / 銀紋合金</span>
+      <span class="chip" id="assetStatus">資產載入中…</span>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="section-label">守層 Boss：鐵壁暴君・阿爾卡斯（6 HP）</div>
+    <div class="card-body" id="bossStatus">待機狀態：6.5m 蒸汽機關巨像鎮守黑鐵鐘塔頂層。</div>
+    <div class="boss-controls">
+      <button class="btn active" data-boss="1">P1 重裝陣地</button>
+      <button class="btn" data-boss="2">P2 棄盾狂飆</button>
+      <button class="btn alert" data-boss="3">P3 過載處決</button>
+    </div>
+  </div>
+</div>
+
+<div class="hint-bar">拖曳旋轉 · 滾輪縮放 · 右鍵平移 · 點擊左側節點平滑飛行觀測</div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+
+const loaderEl = document.getElementById('loader');
+const loaderFill = document.getElementById('loaderFill');
+const loaderSub = document.getElementById('loaderSub');
+const assetStatusEl = document.getElementById('assetStatus');
+const webglErrorEl = document.getElementById('webglError');
+const prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function showWebGLError() {
+  loaderEl.classList.add('done');
+  webglErrorEl.classList.add('show');
+}
+
+const canvas = document.getElementById('scene');
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+} catch {
+  showWebGLError();
+  throw new Error('WebGL initialization failed');
+}
+if (!renderer || !renderer.getContext()) {
+  showWebGLError();
+  throw new Error('WebGL context unavailable');
+}
+
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.08;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+const SPATIAL_NODES = [
+  { id: 'overview', name: '全境俯瞰', tag: 'OVERVIEW', pos: [48, 32, 58], target: [0, 4.5, -4], kicker: '第 25 層全境觀測', desc: '直徑 7.6 km 的第三幕轉折核心。下方為黑磐鎮火盆暖光與轉移門拱門，中央是斷風峽谷機械風標，遠景 22m 黑鐵鐘塔與貫穿頂層的巨型鉚接鋼樑桁架直抵第 26 層底盤。', chips: ['Ø 7.6 km', '鋼鐵可見度 25%', 'Act 3'] },
+  { id: 'bastion', name: '黑磐鎮（主城）', tag: '加爾文', pos: [11, 8.8, 41], target: [-1, 3.0, 24], kicker: '安全區主城 · NPC：鐵匠・加爾文', desc: '粗鑿玄武岩條石與鑄鐵防風火盆構築的要塞主城。鍛造工坊持續處理黑岩鋼與銀紋合金，轉移門拱門鎮守廣場南端。', chips: ['旅店 520 Col', '鍛造工坊', '84 BPM C小調'] },
+  { id: 'ashwedge', name: '灰楔哨站', tag: '瑪麗娜', pos: [19, 8.2, 16], target: [9, 2.8, 7], kicker: '前哨補給 · NPC：哨站長・瑪麗娜', desc: '配備純機械風標與石造瞭望屋的最後前哨。瑪麗娜持有黃銅懷錶與真實巡邏紀錄簿，觸發支線《沉默的風向旗》。', chips: ['機械風標', '紀錄簿證據', 'bgm-guild-hall'] },
+  { id: 'quarry', name: '斷崖礦營', tag: '托比亞斯', pos: [-36, 13.0, 22], target: [-24, 3.2, 14], kicker: '西側採石聚落 · NPC：礦營工頭・托比亞斯', desc: '被巨大玄武岩山塊環抱的採石營地。暴雨夜會觸發《雨夜的轉移結晶》救援事件與臨時避難石屋。', chips: ['玄武岩山塊', '黑岩重鐵', '避風石屋'] },
+  { id: 'moor', name: '鐵雨荒原', tag: 'FIELD', pos: [-28, 10.2, -2], target: [-16, 2.0, -6], kicker: '野外生態區 · Lv.39–42', desc: '散落碎石、苔岩與玄武岩柱群的泥濘荒原，棲息黑岩甲蟲與會借暴雨聲包抄的鐵鬃荒原狼群。', chips: ['泥濘濕岩', 'Lv.39–42', '野生怪物區'] },
+  { id: 'gorge', name: '斷風峽谷', tag: 'CHOKE', pos: [12, 10.5, -2], target: [0, 3.2, -10], kicker: '主幹道隘口 · NW 強風帶', desc: '兩側高聳玄武岩壁夾出狹窄通道，機械風標持續測報陣風強度。突發暴雨時風速可飆升至 NW 14.0 m/s。', chips: ['風速 4.5–14 m/s', '濕滑岩石', '隘口戰場'] },
+  { id: 'spire', name: '黑鐵鐘塔迷宮', tag: 'DUNGEON', pos: [24, 17.5, -22], target: [0, 10.0, -34], kicker: '攻略迷宮 · 地標高度 22 m', desc: '高聳的玄武岩與黑鐵鉚接鐘塔，內部結構嚴密，是第 25 層最遠距離的視覺錨點。', chips: ['迷宮地標', '鉚接黑鐵', 'bgm-requiem'] },
+  { id: 'boss', name: '鐵壁暴君大廳', tag: 'BOSS 6 HP', pos: [-26, 17.5, -16], target: [0, 7.0, -34], kicker: '守層 Boss 區 · Ø 80 m 圓形競技場', desc: '建議 48 人聯軍攻略。從競技場側前方俯瞰整圈石板陣地與聳立的黑鐵鐘塔。', chips: ['48 人聯軍', 'LA 大徽章盾', '≥ 0.8s 前搖'] },
+  { id: 'catwalk', name: '外緣鐵橋夾層', tag: 'SECRET', pos: [-44, 23.0, -30], target: [-18, 11.0, -22], kicker: '高空隱藏觀測點', desc: '懸掛在斷崖外側的檢修通道，仰望可直視貫穿天際的第 26 層鋼鐵支撐桁架與暴風雲層。', chips: ['隱藏路徑', '高空視角', '鋼樑陰影'] }
+];
+
+const WEATHER_PRESETS = {
+  overcast: { label: 'NW 7.5 m/s', env: '78% · 13.5°C', fogColor: 0x1b232e, fogDensity: 0.0102, hemiSky: 0x8ea4be, hemiGround: 0x201d1b, hemiInt: 1.08, sunColor: 0xcbd5e1, sunInt: 1.55, rainOpacity: 0.0, rainSpeed: 0, windX: -0.05, skyBright: 0.72, cobRough: 0.52 },
+  sudden_squall: { label: 'NW 14.0 m/s', env: '94% · 10.2°C', fogColor: 0x111720, fogDensity: 0.0155, hemiSky: 0x627387, hemiGround: 0x14171c, hemiInt: 0.85, sunColor: 0x94a3b8, sunInt: 1.08, rainOpacity: 0.58, rainSpeed: 1.75, windX: -0.45, skyBright: 0.42, cobRough: 0.30 },
+  light_rain: { label: 'NW 5.5 m/s', env: '86% · 12.0°C', fogColor: 0x18202b, fogDensity: 0.0122, hemiSky: 0x7b90a8, hemiGround: 0x1a1a1d, hemiInt: 0.96, sunColor: 0xb6c4d4, sunInt: 1.32, rainOpacity: 0.30, rainSpeed: 1.0, windX: -0.18, skyBright: 0.58, cobRough: 0.38 },
+  clear_cold: { label: 'NW 4.5 m/s', env: '58% · 6.0°C', fogColor: 0x283546, fogDensity: 0.0068, hemiSky: 0xb4cbe3, hemiGround: 0x2d2926, hemiInt: 1.2, sunColor: 0xf8fafc, sunInt: 2.1, rainOpacity: 0.0, rainSpeed: 0, windX: -0.02, skyBright: 0.94, cobRough: 0.68 }
+};
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x1b232e);
+scene.fog = new THREE.FogExp2(0x1b232e, 0.0102);
+
+const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.4, 400);
+camera.position.set(48, 32, 58);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.06;
+controls.target.set(0, 4.5, -4);
+controls.minDistance = 5;
+controls.maxDistance = 122;
+controls.maxPolarAngle = Math.PI * 0.485;
+
+const hemiLight = new THREE.HemisphereLight(0x8ea4be, 0x201d1b, 1.08);
+scene.add(hemiLight);
+
+const sunLight = new THREE.DirectionalLight(0xcbd5e1, 1.55);
+sunLight.position.set(-42, 68, 38);
+sunLight.castShadow = true;
+sunLight.shadow.mapSize.set(1024, 1024);
+sunLight.shadow.camera.near = 10;
+sunLight.shadow.camera.far = 185;
+const d = 58;
+sunLight.shadow.camera.left = -d;
+sunLight.shadow.camera.right = d;
+sunLight.shadow.camera.top = d;
+sunLight.shadow.camera.bottom = -d;
+sunLight.shadow.bias = -0.0005;
+scene.add(sunLight);
+
+const rimLight = new THREE.DirectionalLight(0x60a5fa, 0.48);
+rimLight.position.set(32, 26, -68);
+scene.add(rimLight);
+
+const totalAssets = 9 + 13;
+let loadedCount = 0, modelsLoaded = 0, texturesLoaded = 0;
+
+function tickProgress(label) {
+  loadedCount++;
+  const pct = Math.min(100, Math.round((loadedCount / totalAssets) * 100));
+  loaderFill.style.width = `${pct}%`;
+  loaderSub.textContent = `${label}（模型 ${modelsLoaded}/9 · 貼圖 ${texturesLoaded}/13）`;
+  assetStatusEl.textContent = `模型 ${modelsLoaded}/9 · 貼圖 ${texturesLoaded}/13`;
+  if (modelsLoaded === 9 && texturesLoaded >= 1) {
+    assetStatusEl.classList.add('ok');
+    assetStatusEl.classList.remove('warn');
+  }
+  // Progressive reveal: hide overlay as soon as the first model or textures arrive
+  if (modelsLoaded >= 1 || loadedCount >= 14) {
+    loaderEl.classList.add('done');
+  }
+}
+
+const texLoader = new THREE.TextureLoader();
+const pmrem = new THREE.PMREMGenerator(renderer);
+pmrem.compileEquirectangularShader();
+
+function loadTex(file, isColor = false, repeatX = 1, repeatY = 1) {
+  return new Promise((resolve) => {
+    texLoader.load(
+      `./assets/textures/${file}`,
+      (t) => {
+        t.wrapS = THREE.RepeatWrapping;
+        t.wrapT = THREE.RepeatWrapping;
+        t.repeat.set(repeatX, repeatY);
+        t.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+        t.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+        texturesLoaded++;
+        tickProgress(`已載入貼圖 ${file}`);
+        resolve(t);
+      },
+      undefined,
+      () => { tickProgress(`略過貼圖 ${file}`); resolve(null); }
+    );
+  });
+}
+
+let skyEnvMesh = null, cobMat = null, bossTopMat = null;
+
+async function setupEnvironmentAndTerrain() {
+  const skyTex = await loadTex('overcast_soil_puresky.webp', true, 1, 1);
+  if (skyTex) {
+    skyTex.mapping = THREE.EquirectangularReflectionMapping;
+    skyTex.wrapS = THREE.ClampToEdgeWrapping;
+    skyTex.wrapT = THREE.ClampToEdgeWrapping;
+    const envRT = pmrem.fromEquirectangular(skyTex);
+    scene.environment = envRT.texture;
+    scene.environmentIntensity = 0.88;
+    scene.background = skyTex;
+    scene.backgroundIntensity = 0.72;
+    skyEnvMesh = skyTex;
+  }
+
+  const [
+    mudDiff, mudNor, mudRough,
+    cobDiff, cobNor, cobRough,
+    rockDiff, rockNor, rockRough,
+    wallDiff, wallNor, wallRough
+  ] = await Promise.all([
+    loadTex('brown_mud_03_diff.webp', true, 26, 26),
+    loadTex('brown_mud_03_nor_gl.webp', false, 26, 26),
+    loadTex('brown_mud_03_rough.webp', false, 26, 26),
+    loadTex('cobblestone_floor_06_diff.webp', true, 8, 8),
+    loadTex('cobblestone_floor_06_nor_gl.webp', false, 8, 8),
+    loadTex('cobblestone_floor_06_rough.webp', false, 8, 8),
+    loadTex('aerial_rocks_01_diff.webp', true, 18, 18),
+    loadTex('aerial_rocks_01_nor_gl.webp', false, 18, 18),
+    loadTex('aerial_rocks_01_rough.webp', false, 18, 18),
+    loadTex('rock_wall_16_diff.webp', true, 10, 1.5),
+    loadTex('rock_wall_16_nor_gl.webp', false, 10, 1.5),
+    loadTex('rock_wall_16_rough.webp', false, 10, 1.5),
+  ]);
+
+  const groundGeo = new THREE.PlaneGeometry(290, 290, 72, 72);
+  groundGeo.rotateX(-Math.PI / 2);
+  const posAttr = groundGeo.attributes.position;
+  for (let i = 0; i < posAttr.count; i++) {
+    const x = posAttr.getX(i), z = posAttr.getZ(i);
+    const inTown = Math.abs(x) < 20 && z > 10 && z < 39;
+    const inRoad = Math.abs(x) < 7.5 && z > -24 && z <= 12;
+    const inBoss = Math.hypot(x, z + 34) < 20.5;
+    let h = 0;
+    if (!inTown && !inRoad && !inBoss) {
+      const dist = Math.hypot(x, z);
+      const ridge = Math.sin(x * 0.065) * Math.cos(z * 0.06) * 2.4 + Math.sin((x + z) * 0.11) * 0.9;
+      const bowl = Math.max(0, (dist - 42) * 0.22);
+      h = Math.max(-0.2, ridge + bowl);
+    }
+    posAttr.setY(i, h);
+  }
+  groundGeo.computeVertexNormals();
+
+  const ground = new THREE.Mesh(groundGeo, new THREE.MeshStandardMaterial({
+    color: mudDiff ? 0xc2cbd6 : 0x262b33,
+    map: mudDiff || null, normalMap: mudNor || null, normalScale: new THREE.Vector2(1.25, 1.25),
+    roughnessMap: mudRough || null, roughness: 0.80, metalness: 0.08
+  }));
+  ground.receiveShadow = true;
+  scene.add(ground);
+
+  const skirtGeo = new THREE.RingGeometry(64, 150, 48, 1);
+  skirtGeo.rotateX(-Math.PI / 2);
+  const skirt = new THREE.Mesh(skirtGeo, new THREE.MeshStandardMaterial({
+    color: rockDiff ? 0x8e98a6 : 0x1e242c,
+    map: rockDiff || null, normalMap: rockNor || null, roughnessMap: rockRough || null,
+    roughness: 0.92, metalness: 0.04
+  }));
+  skirt.position.y = -0.35;
+  scene.add(skirt);
+
+  // Lightweight procedural distant mountain silhouettes (replaces 16x 30k-tri clones!)
+  const peakGeo = new THREE.ConeGeometry(16, 26, 6);
+  const peakMat = new THREE.MeshStandardMaterial({ color: 0x1c232d, roughness: 0.95, metalness: 0.05 });
+  const peaks = new THREE.InstancedMesh(peakGeo, peakMat, 18);
+  const dummy = new THREE.Object3D();
+  for (let i = 0; i < 18; i++) {
+    const a = (i / 18) * Math.PI * 2;
+    const rad = 86 + (i % 3) * 11;
+    dummy.position.set(Math.cos(a) * rad, 8 + (i % 4) * 2.5, Math.sin(a) * rad);
+    dummy.rotation.set(0, a * 1.7, 0);
+    dummy.scale.set(1.2 + (i % 3) * 0.45, 0.9 + (i % 4) * 0.35, 1.1 + (i % 2) * 0.5);
+    dummy.updateMatrix();
+    peaks.setMatrixAt(i, dummy.matrix);
+  }
+  peaks.instanceMatrix.needsUpdate = true;
+  scene.add(peaks);
+
+  cobMat = new THREE.MeshStandardMaterial({
+    color: cobDiff ? 0xcbd2da : 0x333942,
+    map: cobDiff || null, normalMap: cobNor || null, normalScale: new THREE.Vector2(1.4, 1.4),
+    roughnessMap: cobRough || null, roughness: 0.52, metalness: 0.16
+  });
+  const plaza = new THREE.Mesh(new THREE.BoxGeometry(36, 0.24, 26), cobMat);
+  plaza.position.set(0, -0.02, 24); plaza.receiveShadow = true; scene.add(plaza);
+
+  const road = new THREE.Mesh(new THREE.BoxGeometry(10, 0.20, 44), cobMat);
+  road.position.set(0, -0.03, -4); road.receiveShadow = true; scene.add(road);
+
+  const wallMat = new THREE.MeshStandardMaterial({
+    color: wallDiff ? 0xb4bdc9 : 0x2a313b,
+    map: wallDiff || null, normalMap: wallNor || null, roughnessMap: wallRough || null,
+    roughness: 0.68, metalness: 0.18
+  });
+  for (const side of [-1, 1]) {
+    const curb = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.36, 44), wallMat);
+    curb.position.set(side * 5.2, 0.06, -4); curb.receiveShadow = true; scene.add(curb);
+    const rw = new THREE.Mesh(new THREE.BoxGeometry(2.2, 4.2, 26), wallMat);
+    rw.position.set(side * 18.8, 2.0, 24); rw.castShadow = true; rw.receiveShadow = true; scene.add(rw);
+  }
+
+  bossTopMat = new THREE.MeshStandardMaterial({
+    color: cobDiff ? 0xbcc5cf : 0x2f353f,
+    map: cobDiff || null, normalMap: cobNor || null, normalScale: new THREE.Vector2(1.45, 1.45),
+    roughnessMap: cobRough || null, roughness: 0.50, metalness: 0.18
+  });
+  const bossPlinth = new THREE.Mesh(new THREE.CylinderGeometry(19, 21.2, 1.0, 48), [wallMat, bossTopMat, wallMat]);
+  bossPlinth.position.set(0, 0.12, -34); bossPlinth.receiveShadow = true; scene.add(bossPlinth);
+}
+
+// Upgraded Steel Lattice Truss Pillars (Instanced geometry for minimal draw calls)
+const steelMat = new THREE.MeshStandardMaterial({ color: 0x27303c, roughness: 0.56, metalness: 0.76 });
+const pillarCoords = [[-64, -58, 0.35], [66, -54, -0.4], [-74, 34, 0.6], [72, 36, -0.55]];
+const beamParts = [];
+for (const [px, pz, rotY] of pillarCoords) {
+  const half = 2.8, h = 115;
+  const g = new THREE.Group();
+  [[-half, -half], [half, -half], [-half, half], [half, half]].forEach(([cx, cz]) => {
+    const col = new THREE.Mesh(new THREE.BoxGeometry(1.15, h, 1.15), steelMat);
+    col.position.set(cx, h / 2, cz); g.add(col);
+  });
+  for (let y = 12; y < h; y += 16) {
+    const c1 = new THREE.Mesh(new THREE.BoxGeometry(half * 2 + 1.2, 0.75, 0.75), steelMat); c1.position.set(0, y, half);
+    const c2 = c1.clone(); c2.position.z = -half;
+    const b1 = new THREE.Mesh(new THREE.BoxGeometry(half * 2.5, 0.5, 0.5), steelMat); b1.position.set(0, y + 7, half); b1.rotation.z = 0.78;
+    const b2 = b1.clone(); b2.position.z = -half; b2.rotation.z = -0.78;
+    g.add(c1, c2, b1, b2);
+  }
+  g.position.set(px, -1, pz); g.rotation.y = rotY; scene.add(g);
+}
+const overheadBeam = new THREE.Mesh(new THREE.BoxGeometry(190, 3.8, 5.6), steelMat);
+overheadBeam.position.set(0, 76, -24); overheadBeam.rotation.y = 0.22; scene.add(overheadBeam);
+
+// =========================================================
+// Progressive InstancedMesh Loader (places each GLB ASAP!)
+// =========================================================
+const dracoLoader = new DRACOLoader();
+dracoLoader.setDecoderPath('https://www.gstatic.com/draco/versioned/decoders/1.5.6/');
+const gltfLoader = new GLTFLoader();
+gltfLoader.setDRACOLoader(dracoLoader);
+
+const fireLights = [];
+function addBrazierFire(x, y, z) {
+  const ember = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 8), new THREE.MeshBasicMaterial({ color: 0xff8c24 }));
+  ember.position.set(x, y + 1.28, z); scene.add(ember);
+  const pt = new THREE.PointLight(0xff7b1a, 9.2, 18, 1.75);
+  pt.position.set(x, y + 1.85, z); scene.add(pt);
+  fireLights.push({ light: pt, base: 9.2, phase: Math.random() * Math.PI * 2 });
+}
+
+// Convert any multi-mesh GLTF scene into batched InstancedMeshes (massive draw call drop!)
+function placeInstanced(root, transforms, castShadow = true) {
+  const meshList = [];
+  root.updateMatrixWorld(true);
+  root.traverse((obj) => {
+    if (obj.isMesh && obj.geometry && obj.material) {
+      meshList.push({ geo: obj.geometry, mat: obj.material, local: obj.matrixWorld.clone() });
+    }
+  });
+  const dummy = new THREE.Object3D();
+  const finalMat = new THREE.Matrix4();
+  meshList.forEach(({ geo, mat, local }) => {
+    mat.envMapIntensity = 0.92;
+    const im = new THREE.InstancedMesh(geo, mat, transforms.length);
+    im.castShadow = castShadow;
+    im.receiveShadow = true;
+    transforms.forEach((tr, i) => {
+      dummy.position.set(tr.x, tr.y, tr.z);
+      dummy.rotation.set(0, tr.r || 0, 0);
+      dummy.scale.set(tr.sx ?? tr.s ?? 1, tr.sy ?? tr.s ?? 1, tr.sz ?? tr.s ?? 1);
+      dummy.updateMatrix();
+      finalMat.multiplyMatrices(dummy.matrix, local);
+      im.setMatrixAt(i, finalMat);
+    });
+    im.instanceMatrix.needsUpdate = true;
+    scene.add(im);
+  });
+}
+
+const PLACEMENT_SPEC = [
+  {
+    file: 'medieval_bell_tower.glb', castShadow: true,
+    items: [{ x: 0, y: 0.52, z: -34, r: 0, s: 1.0 }]
+  },
+  {
+    file: 'medieval_fortress_gate.glb', castShadow: true,
+    items: [{ x: 0, y: 0.08, z: 35.5, r: 0, s: 1.02 }]
+  },
+  {
+    file: 'medieval_blacksmith_house.glb', castShadow: true,
+    items: [{ x: -9.8, y: 0.1, z: 23.5, r: Math.PI * 0.42, s: 1.0 }],
+    onReady: () => {
+      const forgeLight = new THREE.PointLight(0xff6b1a, 18, 24, 1.55);
+      forgeLight.position.set(-5.6, 2.2, 23.5);
+      scene.add(forgeLight);
+      fireLights.push({ light: forgeLight, base: 18, phase: 0.7 });
+    }
+  },
+  {
+    file: 'medieval_townhouse.glb', castShadow: true,
+    items: [
+      { x: 10.8, y: 0.1, z: 26.5, r: -Math.PI * 0.5, s: 0.96 },
+      { x: 11.0, y: 0.1, z: 17.0, r: -Math.PI * 0.5, s: 1.04 }
+    ]
+  },
+  {
+    file: 'medieval_stone_house.glb', castShadow: true,
+    items: [
+      { x: -11.5, y: 0.1, z: 16.0, r: Math.PI * 0.48, s: 1.0 },
+      { x: -12.0, y: 0.1, z: 31.2, r: Math.PI * 0.35, s: 0.92 },
+      { x: 10.5, y: 0.0, z: 6.2, r: -Math.PI * 0.72, s: 0.95 },
+      { x: -25.0, y: 0.0, z: 14.5, r: Math.PI * 0.2, s: 1.05 },
+      { x: -21.5, y: 0.0, z: 18.8, r: Math.PI * 0.85, s: 0.85 }
+    ]
+  },
+  {
+    file: 'steampunk_weathervane.glb', castShadow: true,
+    items: [
+      { x: 7.2, y: 0.0, z: 9.2, r: 0.35, s: 1.05 },
+      { x: -6.8, y: 0.0, z: -6.5, r: -0.4, s: 1.0 },
+      { x: 6.8, y: 0.0, z: -13.5, r: 0.2, s: 1.0 }
+    ]
+  },
+  {
+    file: 'medieval_iron_brazier.glb', castShadow: false,
+    items: [
+      { x: -4.8, y: 0.1, z: 30.8, r: 0.4 }, { x: 4.8, y: 0.1, z: 30.8, r: 1.2 },
+      { x: -4.8, y: 0.1, z: 22.5, r: 2.1 }, { x: 4.8, y: 0.1, z: 22.5, r: 0.9 },
+      { x: -4.6, y: 0.08, z: 12.2, r: 1.7 }, { x: 4.6, y: 0.08, z: 12.2, r: 2.8 },
+      { x: -5.0, y: 0.05, z: -2.5, r: 0.2 }, { x: 5.0, y: 0.05, z: -2.5, r: 1.5 },
+      { x: -5.6, y: 0.05, z: -17.5, r: 2.5 }, { x: 5.6, y: 0.05, z: -17.5, r: 0.6 },
+      { x: -12.5, y: 0.62, z: -24.5, r: 1.1 }, { x: 12.5, y: 0.62, z: -24.5, r: 2.2 },
+      { x: -20.5, y: 0.0, z: 12.5, r: 0.8 }
+    ],
+    onReady: (items) => items.forEach(({ x, y, z }) => addBrazierFire(x, y, z))
+  },
+  {
+    // Distant rock massifs do NOT cast shadows -> huge perf boost!
+    file: 'basalt_rock_massif.glb', castShadow: false,
+    items: [
+      { x: -12.8, y: -0.8, z: 37.2, r: 0.65, sx: 1.25, sy: 1.08, sz: 1.05 },
+      { x: 13.0, y: -0.8, z: 37.0, r: 2.35, sx: 1.22, sy: 1.02, sz: 1.1 },
+      { x: -18.5, y: -0.6, z: -5, r: 0.4, sx: 1.25, sy: 1.1, sz: 1.0 },
+      { x: 18.2, y: -0.5, z: -6, r: 2.2, sx: 1.05, sy: 1.18, sz: 1.2 },
+      { x: -20.5, y: -0.7, z: -16, r: 1.6, sx: 1.38, sy: 1.25, sz: 1.1 },
+      { x: 20.2, y: -0.7, z: -17, r: 3.8, sx: 1.22, sy: 1.3, sz: 1.15 },
+      { x: -34, y: -0.8, z: 18, r: 0.9, sx: 1.45, sy: 1.35, sz: 1.2 },
+      { x: 32, y: -0.6, z: 22, r: 1.1, sx: 1.32, sy: 1.18, sz: 1.15 },
+      { x: -32, y: -0.9, z: -40, r: 0.3, sx: 1.55, sy: 1.5, sz: 1.3 },
+      { x: 32, y: -0.9, z: -40, r: 2.9, sx: 1.5, sy: 1.45, sz: 1.35 },
+      { x: 0, y: -1.2, z: -62, r: 1.5, sx: 1.85, sy: 1.65, sz: 1.4 }
+    ]
+  },
+  {
+    file: 'basalt_rock_formation.glb', castShadow: false,
+    items: [
+      { x: -13.5, y: -0.35, z: -2, r: 0.2, sx: 1.0, sy: 0.88, sz: 1.1 },
+      { x: -16.5, y: -0.5, z: -10, r: 1.4, sx: 1.15, sy: 1.2, sz: 0.95 },
+      { x: -10.6, y: -0.4, z: -12, r: 2.8, sx: 0.85, sy: 0.78, sz: 0.9 },
+      { x: 12.5, y: -0.3, z: -1, r: 0.9, sx: 0.95, sy: 1.05, sz: 0.85 },
+      { x: 14.5, y: -0.45, z: -10, r: 3.3, sx: 1.12, sy: 0.92, sz: 1.05 },
+      { x: -26, y: -0.6, z: -8, r: 1.9, sx: 1.3, sy: 1.18, sz: 1.0 },
+      { x: 24, y: -0.5, z: 4, r: 2.4, sx: 1.22, sy: 1.1, sz: 0.95 },
+      { x: -15, y: -0.3, z: -25, r: 1.7, sx: 1.02, sy: 0.9, sz: 1.08 },
+      { x: 16, y: -0.35, z: -25, r: 0.3, sx: 1.08, sy: 1.02, sz: 0.92 },
+      { x: -6.6, y: -0.85, z: 6.2, r: 0.8, sx: 0.55, sy: 0.38, sz: 0.55 },
+      { x: 6.7, y: -0.85, z: 1.4, r: 2.1, sx: 0.52, sy: 0.34, sz: 0.6 },
+      { x: -6.9, y: -0.85, z: -14.2, r: 1.5, sx: 0.58, sy: 0.42, sz: 0.52 },
+      { x: 6.8, y: -0.85, z: -8.8, r: 3.2, sx: 0.5, sy: 0.35, sz: 0.55 }
+    ]
+  }
+];
+
+function startProgressiveModelLoading() {
+  PLACEMENT_SPEC.forEach((spec) => {
+    gltfLoader.load(
+      `./assets/models/${spec.file}`,
+      (gltf) => {
+        placeInstanced(gltf.scene, spec.items, spec.castShadow);
+        if (spec.onReady) spec.onReady(spec.items);
+        modelsLoaded++;
+        tickProgress(`已放上場景：${spec.file}`);
+      },
+      undefined,
+      () => {
+        tickProgress(`略過失敗模型：${spec.file}`);
+      }
+    );
+  });
+}
+
+// Rain streaks & Boss ring & Forge steam
+const RAIN_COUNT = 2200;
+const rainGeo = new THREE.BufferGeometry();
+const rainPos = new Float32Array(RAIN_COUNT * 6);
+for (let i = 0; i < RAIN_COUNT; i++) {
+  const x = (Math.random() - 0.5) * 115, y = Math.random() * 48, z = (Math.random() - 0.5) * 115;
+  const idx = i * 6;
+  rainPos[idx] = x; rainPos[idx + 1] = y; rainPos[idx + 2] = z;
+  rainPos[idx + 3] = x - 0.2; rainPos[idx + 4] = y - 1.5; rainPos[idx + 5] = z;
+}
+rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPos, 3));
+const rainMat = new THREE.LineBasicMaterial({ color: 0xcbd5e1, transparent: true, opacity: 0.0, depthWrite: false });
+scene.add(new THREE.LineSegments(rainGeo, rainMat));
+
+const bossRingMat = new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.24, side: THREE.DoubleSide });
+const bossRing = new THREE.Mesh(new THREE.RingGeometry(15.5, 16.4, 56), bossRingMat);
+bossRing.rotation.x = -Math.PI / 2; bossRing.position.set(0, 0.65, -34); scene.add(bossRing);
+
+const steamSprites = [];
+const steamGeo = new THREE.SphereGeometry(0.42, 6, 6);
+for (let i = 0; i < 24; i++) {
+  const m = new THREE.Mesh(steamGeo, new THREE.MeshBasicMaterial({ color: 0xcbd5e1, transparent: true, opacity: 0.16, depthWrite: false }));
+  m.position.set(-11.2, 8.2 + Math.random() * 6, 22.8);
+  m.userData = { age: Math.random() * 4, speed: 1.0 + Math.random() * 0.7 };
+  scene.add(m); steamSprites.push(m);
+}
+
+let activeWeather = WEATHER_PRESETS.overcast;
+let flyTargetPos = null, flyTargetLook = null, bossPhase = 1;
+const nodeListEl = document.getElementById('nodeList');
+const detailKicker = document.getElementById('detailKicker');
+const detailTitle = document.getElementById('detailTitle');
+const detailBody = document.getElementById('detailBody');
+const detailChips = document.getElementById('detailChips');
+
+SPATIAL_NODES.forEach((n, idx) => {
+  const btn = document.createElement('button');
+  btn.className = 'btn node-btn' + (idx === 0 ? ' active' : '');
+  btn.innerHTML = `<span>${n.name}</span><span class="node-tag">${n.tag}</span>`;
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.node-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    flyTargetPos = new THREE.Vector3(...n.pos);
+    flyTargetLook = new THREE.Vector3(...n.target);
+    detailKicker.textContent = n.kicker;
+    detailTitle.textContent = n.name;
+    detailBody.textContent = n.desc;
+    const statusChip = assetStatusEl;
+    detailChips.innerHTML = '';
+    n.chips.forEach(c => { const s = document.createElement('span'); s.className = 'chip'; s.textContent = c; detailChips.appendChild(s); });
+    detailChips.appendChild(statusChip);
+  });
+  nodeListEl.appendChild(btn);
+});
+
+document.querySelectorAll('[data-weather]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('[data-weather]').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    activeWeather = WEATHER_PRESETS[btn.dataset.weather];
+    scene.fog.color.setHex(activeWeather.fogColor);
+    scene.fog.density = activeWeather.fogDensity;
+    hemiLight.color.setHex(activeWeather.hemiSky);
+    hemiLight.groundColor.setHex(activeWeather.hemiGround);
+    hemiLight.intensity = activeWeather.hemiInt;
+    sunLight.color.setHex(activeWeather.sunColor);
+    sunLight.intensity = activeWeather.sunInt;
+    rainMat.opacity = activeWeather.rainOpacity;
+    if (cobMat) cobMat.roughness = activeWeather.cobRough;
+    if (bossTopMat) bossTopMat.roughness = activeWeather.cobRough;
+    if (skyEnvMesh) scene.backgroundIntensity = activeWeather.skyBright;
+    else scene.background.setHex(activeWeather.fogColor);
+    document.getElementById('windVal').textContent = activeWeather.label;
+    document.getElementById('envVal').textContent = activeWeather.env;
+  });
+});
+
+const bossStatusEl = document.getElementById('bossStatus');
+const bossTexts = {
+  1: 'P1 重裝陣地：持巨盾緩步壓制，所有重擊前搖 ≥ 0.8s，適合多人 Switch 輪轉。',
+  2: 'P2 棄盾狂飆：蒸汽哨響起 1.1s 後高速衝鋒，地面橘紅警示環急速脈動。',
+  3: 'P3 過載處決：核心過熱進入 1.4s 處決前搖，請留意蒸汽尖鳴與紅光擴散！'
+};
+document.querySelectorAll('[data-boss]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('[data-boss]').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    bossPhase = Number(btn.dataset.boss);
+    bossStatusEl.textContent = bossTexts[bossPhase];
+    bossRingMat.color.setHex(bossPhase === 3 ? 0xef4444 : bossPhase === 2 ? 0xf97316 : 0xf59e0b);
+  });
+});
+
+let audioCtx = null, audioOn = false, rainGain = null;
+const audioBtn = document.getElementById('audioToggle');
+const audioDot = document.getElementById('audioDot');
+const audioLabel = document.getElementById('audioLabel');
+audioBtn.addEventListener('click', () => {
+  if (!audioCtx) {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const bufSize = audioCtx.sampleRate * 2;
+    const buf = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < bufSize; i++) data[i] = Math.random() * 2 - 1;
+    const noise = audioCtx.createBufferSource(); noise.buffer = buf; noise.loop = true;
+    const filter = audioCtx.createBiquadFilter(); filter.type = 'bandpass'; filter.frequency.value = 620; filter.Q.value = 0.55;
+    rainGain = audioCtx.createGain(); rainGain.gain.value = 0.0;
+    noise.connect(filter); filter.connect(rainGain); rainGain.connect(audioCtx.destination);
+    noise.start();
+  }
+  audioOn = !audioOn;
+  if (audioOn && audioCtx.state === 'suspended') audioCtx.resume();
+  rainGain.gain.setTargetAtTime(audioOn ? 0.09 : 0.0, audioCtx.currentTime, 0.25);
+  audioDot.classList.toggle('on', audioOn);
+  audioLabel.textContent = audioOn ? '雨風聲景播放中' : '聲景已靜音';
+  audioBtn.textContent = audioOn ? '靜音' : '啟用雨風與鐵砧聲景';
+});
+
+const clock = new THREE.Clock();
+let thunderTimer = 7;
+const flashEl = document.getElementById('flash');
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  const t = clock.elapsedTime;
+  if (flyTargetPos && flyTargetLook) {
+    camera.position.lerp(flyTargetPos, 0.065);
+    controls.target.lerp(flyTargetLook, 0.065);
+    if (camera.position.distanceTo(flyTargetPos) < 0.25) { flyTargetPos = null; flyTargetLook = null; }
+  }
+  controls.update();
+
+  for (let i = 0; i < fireLights.length; i++) {
+    const f = fireLights[i];
+    f.light.intensity = f.base + Math.sin(t * 7.3 + f.phase) * 1.4 + Math.cos(t * 13.1 + f.phase) * 0.8;
+  }
+  for (let i = 0; i < steamSprites.length; i++) {
+    const s = steamSprites[i];
+    s.userData.age += dt * s.userData.speed;
+    if (s.userData.age > 4.0) { s.userData.age = 0; s.position.set(-11.2, 8.2, 22.8); }
+    const p = s.userData.age / 4.0;
+    s.position.y += dt * 1.8;
+    s.position.x += dt * (activeWeather.windX * 2.2);
+    s.scale.setScalar(0.6 + p * 2.1);
+    s.material.opacity = (1 - p) * 0.16;
+  }
+  if (activeWeather.rainOpacity > 0.01) {
+    const arr = rainGeo.attributes.position.array;
+    const fall = 32 * activeWeather.rainSpeed * dt;
+    const drift = activeWeather.windX * 26 * dt;
+    for (let i = 0; i < RAIN_COUNT; i++) {
+      const idx = i * 6;
+      arr[idx] += drift; arr[idx + 1] -= fall;
+      if (arr[idx + 1] < 0) { arr[idx] = (Math.random() - 0.5) * 115; arr[idx + 1] = 44 + Math.random() * 8; arr[idx + 2] = (Math.random() - 0.5) * 115; }
+      arr[idx + 3] = arr[idx] + activeWeather.windX * 0.8;
+      arr[idx + 4] = arr[idx + 1] - 1.5;
+      arr[idx + 5] = arr[idx + 2];
+    }
+    rainGeo.attributes.position.needsUpdate = true;
+  }
+  if (activeWeather === WEATHER_PRESETS.sudden_squall && !prefersReducedMotion) {
+    thunderTimer -= dt;
+    if (thunderTimer <= 0) {
+      thunderTimer = 6 + Math.random() * 8;
+      flashEl.style.background = 'rgba(226, 232, 240, 0.24)';
+      setTimeout(() => { flashEl.style.background = 'rgba(226, 232, 240, 0)'; }, 95);
+    }
+  }
+  const pulseSpeed = bossPhase === 3 ? 6.5 : bossPhase === 2 ? 4.2 : 2.1;
+  bossRingMat.opacity = (bossPhase === 3 ? 0.34 : 0.2) + Math.sin(t * pulseSpeed) * 0.14;
+  bossRing.scale.setScalar(1.0 + Math.sin(t * pulseSpeed) * 0.025);
+  renderer.render(scene, camera);
+}
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+controls.addEventListener('start', () => { flyTargetPos = null; flyTargetLook = null; });
+
+// Run environment + progressive per-model loading in parallel
+setupEnvironmentAndTerrain();
+startProgressiveModelLoading();
+setTimeout(() => loaderEl.classList.add('done'), 4500);
+animate();
+</script>
+</body>
+</html>

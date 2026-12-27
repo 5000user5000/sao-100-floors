@@ -1144,7 +1144,7 @@
         <span class="key-pair"><span class="cap">LMB</span>連擊・按住蓄力</span>
         <span class="key-pair"><span class="cap">E</span>劍技</span><span class="key-pair"><span class="cap">R</span>第二劍技</span>
         <span class="key-pair"><span class="cap">RMB</span>彈反</span>
-        <span class="key-pair"><span class="cap">SPACE</span>翻滾／攀梯</span>
+        <span class="key-pair"><span class="cap">SHIFT</span>閃避</span><span class="key-pair"><span class="cap">SPACE</span>跳躍／攀梯</span>
         <span class="key-pair"><span class="cap">Q</span>SWITCH</span>
         <span class="key-pair"><span class="cap">F</span>回復結晶</span>
         <span class="key-pair"><span class="cap">TAB</span>鎖敵</span>
@@ -1275,6 +1275,7 @@
   <script type="module">
     import { devMode, floorQuery, openProgress, progressSettled, readProgress } from './progress.js';
     import { enhanceLevel } from './world-crafts.js';
+    import { HEROES, savedHero } from './hero-cast.js';
     import { phoneReady } from './phone-ready.js';
     import { Floor015BossGame } from './game.js?v=8';
     import { initSaoVfx } from '../../sao-vfx.js?v=3';
@@ -1298,7 +1299,7 @@
     try {
       savedId = localStorage.getItem('sao_player_id');
       const nameEl = document.querySelector('.sao-hp-name');
-      if (savedId && nameEl) nameEl.textContent = savedId;
+      if (nameEl) nameEl.textContent = savedId || HEROES[savedHero(readProgress())].en;
     } catch {}
     const menuOverlayEarly = document.getElementById('menu-overlay');
     const hasLoginOverlay = () => !!document.querySelector('[data-link-start], .sao-ls-overlay, #link-start-overlay');
@@ -1383,7 +1384,7 @@
         victoryTitle: '斷潮重螯・克萊斯已化為多邊形消散',
         p1: 'PHASE I · 低潮鹽灘', p2: 'PHASE II · 湧潮齊膝', p3: 'PHASE III · 滿潮孤柱',
         climbWarn: (cd) => `⚠ 滿潮 4.2m${cd} — 按 C 鍵抓繩梯急攀（或走南側石階／按 SPACE）登上 +5.5m 懸台！`,
-        controls: '<span class="key-pair"><span class="cap">WASD</span>移動</span><span class="key-pair"><span class="cap">LMB</span>連擊・按住蓄力</span><span class="key-pair"><span class="cap">E</span>劍技</span><span class="key-pair"><span class="cap">R</span>第二劍技</span><span class="key-pair"><span class="cap">RMB</span>彈反</span><span class="key-pair"><span class="cap">SPACE</span>翻滾／攀梯</span><span class="key-pair"><span class="cap">Q</span>SWITCH</span><span class="key-pair"><span class="cap">F</span>回復結晶</span><span class="key-pair"><span class="cap">TAB</span>鎖敵</span>',
+        controls: '<span class="key-pair"><span class="cap">WASD</span>移動</span><span class="key-pair"><span class="cap">LMB</span>連擊・按住蓄力</span><span class="key-pair"><span class="cap">E</span>劍技</span><span class="key-pair"><span class="cap">R</span>第二劍技</span><span class="key-pair"><span class="cap">RMB</span>彈反</span><span class="key-pair"><span class="cap">SHIFT</span>閃避</span><span class="key-pair"><span class="cap">SPACE</span>跳躍／攀梯</span><span class="key-pair"><span class="cap">Q</span>SWITCH</span><span class="key-pair"><span class="cap">F</span>回復結晶</span><span class="key-pair"><span class="cap">TAB</span>鎖敵</span>',
         langBtn: 'EN',
         bossNameBar: '斷潮重螯・克萊斯',
         sec01L: '01 / 選擇 Act II 純冷兵器（無弓無魔法）',
@@ -1428,7 +1429,7 @@
         victoryTitle: 'Crassus the Tide-Breaker Shattered!',
         p1: 'PHASE I · LOW TIDE CRUST', p2: 'PHASE II · KNEE-DEEP SURGE', p3: 'PHASE III · HIGH TIDE PILLARS',
         climbWarn: (cd) => `⚠ HIGH TIDE 4.2m${cd} — Press C / SPACE or take South Ramp to climb +5.5m Platforms!`,
-        controls: '<span class="key-pair"><span class="cap">WASD</span>Move</span><span class="key-pair"><span class="cap">LMB</span>Combo · hold to charge</span><span class="key-pair"><span class="cap">E</span>Skill</span><span class="key-pair"><span class="cap">R</span>Skill 2</span><span class="key-pair"><span class="cap">RMB</span>Parry</span><span class="key-pair"><span class="cap">SPACE</span>Dodge/Climb</span><span class="key-pair"><span class="cap">Q</span>Switch</span><span class="key-pair"><span class="cap">F</span>Crystal</span><span class="key-pair"><span class="cap">TAB</span>Lock</span>',
+        controls: '<span class="key-pair"><span class="cap">WASD</span>Move</span><span class="key-pair"><span class="cap">LMB</span>Combo · hold to charge</span><span class="key-pair"><span class="cap">E</span>Skill</span><span class="key-pair"><span class="cap">R</span>Skill 2</span><span class="key-pair"><span class="cap">RMB</span>Parry</span><span class="key-pair"><span class="cap">SHIFT</span>Dodge</span><span class="key-pair"><span class="cap">SPACE</span>Jump/Climb</span><span class="key-pair"><span class="cap">Q</span>Switch</span><span class="key-pair"><span class="cap">F</span>Crystal</span><span class="key-pair"><span class="cap">TAB</span>Lock</span>',
         langBtn: '繁中',
         bossNameBar: 'Crassus the Tide-Breaker',
         sec01L: '01 / Choose Act II Weapon (Magic-Free · No Bows)',
@@ -1488,7 +1489,8 @@
         const w = T.weapons[btn.dataset.weapon];
         if (!w) return;
         const nm = btn.querySelector('.weapon-name'), enEl = btn.querySelector('.weapon-en'), mt = btn.querySelector('.weapon-meta');
-        if (nm) nm.textContent = w[0];
+        const own = btn.dataset.weapon === 'sword' ? HEROES[savedHero(readProgress())].weapon : null;
+        if (nm) nm.textContent = own ? (lang === 'en' ? own.en : own.name) : w[0];
         if (enEl) enEl.textContent = w[1];
         if (mt) mt.innerHTML = w[2];
       });
@@ -1773,10 +1775,12 @@
 
     let game = null;
     let initError = null;
+    const hero = savedHero(readProgress());
     try {
       const forged = readProgress()?.floor015_world?.forge;
       game = new Floor015BossGame({
         enhance: (weaponId) => enhanceLevel(forged, weaponId),
+        hero,
         canvas: $('game-canvas'),
         hud
       });
@@ -1800,6 +1804,8 @@
         game?.setWeapon?.(btn.dataset.weapon);
       });
     });
+
+    if (HEROES[hero].weapon) document.querySelector('.weapon-btn[data-weapon="sword"]')?.click(); // starts with the sword they bring
 
     document.querySelectorAll('[data-armor]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -1886,13 +1892,11 @@
           return 'accepted';
         }
         if (e.id === 'move.sprint') {
-          if (e.phase === 'tap') return 'accepted';
-          if (e.phase === 'hold') { game.bridgeSprint = true; return 'accepted'; }
-          if (e.phase === 'stop') { game.bridgeSprint = false; return 'accepted'; }
-          return 'rejected';
+          if (e.phase === 'tap') game.triggerDodge(); // on the press; there is no run in this hall
+          return 'accepted';
         }
         if (e.id === 'move.jump') {
-          if (e.phase === 'start') { game.triggerJumpOrDodge(); return 'accepted'; }
+          if (e.phase === 'start') { game.triggerJump(); return 'accepted'; }
           return 'accepted';
         }
         if (e.id === 'combat.attack') { game.triggerAttack(); return 'accepted'; }
@@ -1904,7 +1908,7 @@
         return 'unsupported';
       },
       reset() { game?.resetInput?.(); }
-    }, { scheme: 'a', holdMs: 0, deadzone: 0.18 });
+    }, { scheme: 'b', deadzone: 0.18 });
 
     const touchHud = createTouchHud({
       bridge,

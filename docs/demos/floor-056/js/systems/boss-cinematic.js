@@ -133,6 +133,7 @@ function fire(name) {
 /** 進場演出：full 約 5.2s（遠推近＋介紹視窗），short 約 2.4s（重打） */
 function bossCineIntro(opts) {
   opts = opts || {};
+  if (opts.bossLocal) C.bossLocal = opts.bossLocal;
   const cfg = kernel.BOSS56, R = cfg.arena.radius;
   const bx = C.bossLocal.x, bz = C.bossLocal.z;
   const keys = opts.short ? [
@@ -158,6 +159,7 @@ function bossCineIntro(opts) {
 /** 擊殺演出：約 3.0s 慢動作＋鏡頭拉近核心（起點=當前相機位） */
 function bossCineKill(opts) {
   opts = opts || {};
+  if (opts.bossLocal) C.bossLocal = opts.bossLocal; // 先更新Boss位置再算鏡頭（勿用舊出生點）
   const a = kernel.BOSS56.arena;
   const bx = C.bossLocal.x, bz = C.bossLocal.z;
   const cam = kernel.camera.position;

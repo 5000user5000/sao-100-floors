@@ -16,6 +16,7 @@ import { createFlora } from './world-flora.js';
 import { installFloor15Grade, setGradeMood, updateGrade } from './world-grade.js';
 import { loadSharedGlb } from './shared-rig-loader.js';
 import { loadFloor15Kirito } from './hero-kirito-loader.js';
+import { HEROES, heroId } from './hero-cast.js';
 import { createFollowCamera } from '../../shared/camera/follow-camera.js';
 import { sight } from './sight.js';
 import { hostAlmanac, bindAlmanac, HOLIDAY_NAMES } from './almanac.js';
@@ -29,6 +30,7 @@ import { createFrameGovernor } from './frame-governor.js';
 import { createCombatFeel, createWarnings, createBurst } from './combat-kit.js';
 import { createFloorTravel } from './world-travel.js';
 import { createBrineholdCrowd } from './world-crowd.js';
+import { RIGGED_NPCS, loadRiggedNpc } from './npc-rigged.js';
 import { personaForTownCrowd } from './npc-persona.js';
 import { createSmithy, enhanceLevel, enhanceMult, yieldOf, FISHING_SPOT } from './world-crafts.js';
 import { createFpsMeter } from '../../shared/fps-meter/fps-meter.js';
@@ -69,6 +71,11 @@ import {
   createSwordSkillFx, createTrainingDummies
 } from './world-combat-fx.js';
 import { createWorldAttackFx } from './attack-fx.js';
+import { createNpcRegistry, PRIO, NERYS_RADIUS } from './npc-walk.js';
+import { createCoreNpcLife, CORE_WALK_ROLES } from './npc-core.js';
+import { loadModelFromUrl } from '../../shared/models/rig-loader.js';
+import { npcUrl } from './phone-lite.js';
+import { HERO_MOVES } from './hero-moves.js';
 import { WEAPON_PROFILES, WORLD_SKILL_FX, WORLD_ARC_SECONDS, WORLD_LIGHT_ARCS, arcBlade } from './attack-fx-config.js';
 
 const PBR_BASE = new URL('../floor-001/textures/pbr/', import.meta.url).href;
@@ -260,6 +267,7 @@ class ZeroGcVfxParticlePool {
 }
 
 /** Tower-clock hour of the clear-day mood: the sun stands in the south-east and lights the west cliff. */
+const DODGE_TIME = HERO_MOVES.dodge.forward.dur; // seconds a roll lasts, and nothing hits meanwhile
 const CLEAR_DAY_HOUR = 10.2;
 
 /** Named places of the central gorge (the outer ring keeps its own list) */
@@ -476,6 +484,8 @@ export class Floor015WorldEngine {
     this._sharedSlimeMat = new THREE.MeshBasicMaterial({ color: 0x3b8b7c, transparent: true, opacity: 0.45 });
 
     this.npcs = [];
+    this.npcRegistry = createNpcRegistry();
+    this.talkingNpcId = null; // set by the talk box, so the one who speaks moves like it
     this.monsters = [];
     this.interactables = [];
     this.slimePatches = [];
@@ -1252,15 +1262,19 @@ export class Floor015WorldEngine {
 
     // Load official Shared Avatar v2 (46-bone kirito-anims.glb + automatic 11-bone fallback)
     this.walkPhase = 0;
+    this._weaponKit = {}; // the floor's own weapons, whoever carries them
+    this._heroLoad = 0;
     const mountWeaponOnRig = (rig, id, group, rx = Math.PI * 0.46, px = 0, py = -0.02, pz = 0.06) => {
+      if (rig.holdWeapon) {
+        this._weaponKit[id] = group;
+        this._holdWeapon(id);
+        return;
+      }
       const sock = rig.rightHandSocket || rig.rightHandBone;
       if (!sock) return;
-      if (rig.holdWeapon) rig.holdWeapon(group, id === 'hammer' ? 0 : 0.13);
-      else {
-        group.rotation.set(rx, 0, 0);
-        group.position.set(px, py, pz);
-        sock.add(group);
-      }
+      group.rotation.set(rx, 0, 0);
+      group.position.set(px, py, pz);
+      sock.add(group);
       group.visible = this.state.weaponId === id;
       this.weaponMeshes[id] = group;
       this.menuDirty = true;
@@ -1291,7 +1305,8 @@ export class Floor015WorldEngine {
     loadFloor15Kirito({
       form: 'combat',
       targetHeight: 1.78,
-      weaponPreset: 'elucidator'
+      weaponPreset: 'elucidator',
+      character: this.state.character
     })
       .then((avatar) => {
         if (!avatar || !avatar.group) return;
@@ -1301,6 +1316,8 @@ export class Floor015WorldEngine {
         this.playerGroup.add(avatar.group);
         this._syncPlayerAvatarVisibility();
         this.menuDirty = true;
+        if (avatar.character && avatar.character !== this.state.character) this._heroMissing();
+        this._holdWeapon('sword');
         // Hide built-in preset mesh only when Floor 015 mounts its own weapons
         if (avatar.sockets?.rightHandSocket) {
           for (const ch of avatar.sockets.rightHandSocket.children) ch.visible = false;
@@ -1337,6 +1354,51 @@ export class Floor015WorldEngine {
           })
           .catch(() => {});
       });
+  }
+
+  /** Puts one weapon of the kit into the hero's fist. A hero with a sword of their own carries that one instead of the floor's. */
+  _holdWeapon(id) {
+    const hero = this.playerAvatar, own = id === 'sword' ? hero?.ownWeapon : null, mesh = own?.mesh || this._weaponKit[id];
+    if (!mesh || !hero?.holdWeapon) return;
+    if (own) this._weaponKit.sword?.removeFromParent();
+    this.weaponMeshes[id] = mesh;
+    if (own && this.state.weaponId !== id) { own.sheathe(); mesh.visible = true; }
+    else {
+      hero.holdWeapon(mesh, own ? own.grip : id === 'hammer' ? 0 : 0.13);
+      mesh.visible = this.state.weaponId === id;
+    }
+    this.menuDirty = true;
+  }
+
+  _heroMissing() {
+    this.state.character = 'kirito';
+    this.cb.onToast?.(say('⚠ 角色模型載入失敗，先由桐人上場。', '⚠ That hero could not be loaded, so Kirito takes the field.'), 'warn');
+  }
+
+  /** Changes the playable hero on the spot; the one on screen stays until the next one is ready. Resolves to true when done. */
+  async chooseHero(id) {
+    const want = heroId(id), turn = ++this._heroLoad;
+    if (this.heroLoading === want || (!this.heroLoading && this.playerAvatar?.character === want)) return false;
+    this.heroLoading = want;
+    const next = await loadFloor15Kirito({ form: this.playerAvatar?.getState?.().form || 'combat', targetHeight: 1.78, weaponPreset: 'elucidator', character: want }).catch(() => null);
+    if (turn !== this._heroLoad || this._disposed) { next?.dispose?.(); return false; }
+    this.heroLoading = null;
+    if (!next?.group || next.character !== want) {
+      next?.dispose?.();
+      this.cb.onToast?.(say('⚠ 角色模型載入失敗，請檢查網路後再試一次。', '⚠ That hero could not be loaded. Check the connection and try again.'), 'warn');
+      return false;
+    }
+    const old = this.playerAvatar;
+    for (const mesh of Object.values(this._weaponKit)) mesh.removeFromParent();
+    if (old?.group) { old.group.removeFromParent(); old.dispose?.(); }
+    this.playerAvatar = this.playerRig = next;
+    this.playerGroup.add(next.group);
+    this.state.character = want;
+    if (next.ownWeapon && this.started) this.equipWeapon('sword', { quiet: true });
+    for (const k of new Set([...Object.keys(this._weaponKit), ...(next.ownWeapon ? ['sword'] : [])])) this._holdWeapon(k);
+    this._syncPlayerAvatarVisibility();
+    if (this.started) persistState(this.state);
+    return true;
   }
 
   /**
@@ -1492,7 +1554,7 @@ export class Floor015WorldEngine {
     ];
     this._perfStats.ecology = this.ecology.stats;
 
-    // 1. SPAWN ALL 11 FLOOR 015 NPCs (covering ALL 7 shared NPC GLBs with 3-tier Zero-GC Distance LOD!)
+    // 1. SPAWN ALL 13 FLOOR 015 NPCs (11 on the 7 shared NPC GLBs, 2 on rigged models of our own, 3-tier Zero-GC Distance LOD!)
     const SHARED_NPC_BASE = '../../shared/models/npcs/';
     const NPC_GLB_MAP = {
       heinz:  { url: `${SHARED_NPC_BASE}npc_intel_ranger.glb`,            height: 1.74 },
@@ -1513,8 +1575,9 @@ export class Floor015WorldEngine {
       mesh.position.set(def.x, y, def.z);
       mesh.rotation.y = def.rotY;
       this.scene.add(mesh);
-      const npcEntry = { def, mesh, y, rig: null, glbVisual: null, radius: 0.68 };
+      const npcEntry = { def: { ...def }, mesh, y, rig: null, glbVisual: null, radius: 0.68, _radius: def.id === 'nerys' ? NERYS_RADIUS : 0.35 };
       this.npcs.push(npcEntry);
+      this.npcRegistry.upsert(`core:${def.id}`, { group: 'core', x: def.x, y, z: def.z, yaw: def.rotY || 0, r: npcEntry._radius, priority: PRIO.STATIONARY, stationary: true, active: true });
       this.interactables.push({
         id: `npc_${def.id}`,
         type: 'npc',
@@ -1525,8 +1588,18 @@ export class Floor015WorldEngine {
         labelEn: `[E] Talk to ${def.en || def.name}`
       });
 
+      if (RIGGED_NPCS[def.id]) {
+        loadRiggedNpc(def.id).then((rig) => {
+          if (this._disposed) return rig.dispose();
+          npcEntry.rig = rig;
+          npcEntry.glbVisual = rig.group;
+          rig.group.visible = false; // the distance check below shows it
+          mesh.add(rig.group);
+          this.menuDirty = true;
+        }).catch((err) => console.warn(`[Floor015] ${def.id} keeps the plain figure:`, err));
+      }
       const glbSpec = NPC_GLB_MAP[def.id];
-      if (glbSpec) {
+      if (glbSpec && !CORE_WALK_ROLES[def.id]) {
         loadExternalModel(glbSpec.url, {
           targetHeight: glbSpec.height,
           sinkY: 0.02,
@@ -1559,9 +1632,9 @@ export class Floor015WorldEngine {
       proxy.rotation.y = gd.rotY;
       if (proxy.userData.questMarker) proxy.userData.questMarker.visible = false;
       this.scene.add(proxy);
-      const entry = { def: { ...gd, questIds: [] }, mesh: proxy, y: gy, rig: null, glbVisual: null, radius: 0.65 };
+      const entry = { def: { ...gd, questIds: [] }, mesh: proxy, y: gy, rig: null, glbVisual: null, radius: 0.65, _radius: 0.35 };
       this.npcs.push(entry);
-      loadExternalModel(`${SHARED_NPC_BASE}npc_town_gate_guard.glb`, {
+      if (!CORE_WALK_ROLES[gd.id]) loadExternalModel(`${SHARED_NPC_BASE}npc_town_gate_guard.glb`, {
         targetHeight: 1.82, sinkY: 0.02, envMapIntensity: 0.95, castShadow: false
       }).then((res) => {
         if (!res?.group) return;
@@ -1678,9 +1751,11 @@ export class Floor015WorldEngine {
       getFloor15WalkableHeight,
       addCircleCollider: (x, z, r, minY, maxY) => this.colliders.push({ type: 'circle', x, z, r, minY, maxY }),
       town: this.town,
+      engine: this,
       onAsyncUpdate: () => { this._shadowDirty = true; this.menuDirty = true; }
     });
     this.colliders.push(...this.town.colliders);
+    this.npcCore = createCoreNpcLife(this, { registry: this.npcRegistry, loadModel: (url, options) => loadModelFromUrl(npcUrl(url), options), getWalkableHeight: getFloor15WalkableHeight });
     this.town.build();
     this.flames.build();
     this.flora.build(this.renderer).then(assetReady);
@@ -2169,64 +2244,77 @@ export class Floor015WorldEngine {
     this.camPitch = THREE.MathUtils.clamp(this.camPitch + dy * 0.0048, minP, maxP);
   }
 
-  triggerJump() {
-    if (this.onGround && !this.ridingCage && this.isPlayCam() && !this.paused && !this.burst.cutting) {
-      if (this.statsSys && this.staminaState && this.derivedStats) {
-        const res = this.statsSys.trySpend(this.staminaState, 'jump', this.derivedStats);
-        if (!res.ok) {
-          this.cb.onToast?.(say('⚡ 體力不足，無法跳躍！', '⚡ Not enough stamina to jump!'), 'warn');
-          return false;
-        }
-        this.staminaState = res.state;
-      }
-      this.playerVel.y = 7.4;
-      this.onGround = false;
-      this.dodgeTimer = 0.42;
-      let dashX = 0, dashZ = 0;
-      const ix = (this.touchMove.x || 0) + (this.bridgeMoves.right || this.keys['ArrowRight'] ? 1 : 0) - (this.bridgeMoves.left || this.keys['ArrowLeft'] ? 1 : 0);
-      const iz = (this.touchMove.z || 0) + (this.bridgeMoves.forward || this.keys['ArrowUp'] ? 1 : 0) - (this.bridgeMoves.back || this.keys['ArrowDown'] ? 1 : 0);
-      if (Math.hypot(ix, iz) > 0.05) {
-        const fwdX = -Math.sin(this.camYaw), fwdZ = -Math.cos(this.camYaw);
-        const rightX = Math.cos(this.camYaw), rightZ = -Math.sin(this.camYaw);
-        dashX = fwdX * iz + rightX * ix;
-        dashZ = fwdZ * iz + rightZ * ix;
-      } else {
-        dashX = Math.sin(this.playerYaw);
-        dashZ = Math.cos(this.playerYaw);
-      }
-      const dLen = Math.hypot(dashX, dashZ) || 1;
-      this._dodgeDashDir.set(dashX / dLen, 0, dashZ / dLen);
-      this._dodgeDashTimer = 0.22;
-      this.worldAttackFx?.onFootwork({
-        x: this.playerPos.x, y: this.playerPos.y, z: this.playerPos.z,
-        vx: this._dodgeDashDir.x * 10, vz: this._dodgeDashDir.z * 10,
-        waterY: this.waterY
-      });
-      this.playerAvatar?.playAction?.('Jump', { fadeIn: 0.08, duration: 0.55, loop: false });
+  /** Spends stamina for a jump or a dodge; false when there is not enough. */
+  _spendFootwork(action) {
+    if (!this.statsSys || !this.staminaState || !this.derivedStats) return true;
+    const res = this.statsSys.trySpend(this.staminaState, action, this.derivedStats);
+    if (res.ok) {
+      this.staminaState = res.state;
+      return true;
+    }
+    this.cb.onToast?.(action === 'jump'
+      ? say('⚡ 體力不足，無法跳躍！', '⚡ Not enough stamina to jump!')
+      : say('⚡ 體力不足，無法閃避！', '⚡ Not enough stamina to dodge!'), 'warn');
+    return false;
+  }
 
-      // Perfect Dodge / Just-Evade check against any nearby monster in crimson attack windup!
-      for (let i = 0; i < this.monsters.length; i++) {
-        const m = this.monsters[i];
-        if (!m.alive || !m.isWindingUp) continue;
-        const dist = Math.hypot(m.pos.x - this.playerPos.x, m.pos.z - this.playerPos.z);
-        if (dist < m.def.attackRange + 2.8) {
-          m.isWindingUp = false;
-          m.windupTimer = 0;
-          m.atkTimer = 2.6;
-          this.attackTokenPool.releaseToken(m.idx);
-          this.counterBuffTimer = 3.0;
-          this._land({ crit: true });
-          this.vfxPool?.spawnSparks(this.playerPos.x, this.playerPos.y + 1.1, this.playerPos.z, 42, 0x7deaff, 1.2);
-          this.audio.playParryClash?.();
-          this._spawnFloatingText(this.playerPos.x, this.playerPos.y + 2.35, this.playerPos.z, 'JUST EVADE! +35%', '#7deaff');
-          this.cb.onToast?.(say(
-            '⚡ 完美側閃（Just Evade）！觸發 3 秒反擊增傷 +35%！',
-            '⚡ JUST EVADE! +35% counter damage for 3 seconds!'
-          ), 'skill');
-          break;
-        }
+  _canStep() {
+    return this.onGround && !this.ridingCage && this.isPlayCam() && !this.paused && !this.burst.cutting;
+  }
+
+  /** Straight up; whatever speed the hero already has carries on through the air. */
+  triggerJump() {
+    if (!this._canStep() || this._dodgeDashTimer > 0 || !this._spendFootwork('jump')) return false;
+    this.playerVel.y = 7.4;
+    this.onGround = false;
+    this.playerAvatar?.playAction?.('Jump', { fadeIn: 0.08, duration: 0.74, loop: false }); // as long as the flight: 2 × 7.4 / 20
+    return true;
+  }
+
+  /** A roll along the stick, or the way the hero faces when it rests. */
+  triggerDodge() {
+    if (!this._canStep() || this.dodgeTimer > 0 || !this._spendFootwork('dodge')) return false;
+    const ix = (this.touchMove.x || 0) + (this.bridgeMoves.right || this.keys['ArrowRight'] ? 1 : 0) - (this.bridgeMoves.left || this.keys['ArrowLeft'] ? 1 : 0);
+    const iz = (this.touchMove.z || 0) + (this.bridgeMoves.forward || this.keys['ArrowUp'] ? 1 : 0) - (this.bridgeMoves.back || this.keys['ArrowDown'] ? 1 : 0);
+    if (Math.hypot(ix, iz) > 0.05) {
+      const s = Math.sin(this.camYaw), c = Math.cos(this.camYaw);
+      this.playerYaw = Math.atan2(c * ix - s * iz, -s * ix - c * iz);
+    }
+    this._dodgeDashDir.set(Math.sin(this.playerYaw), 0, Math.cos(this.playerYaw));
+    this.dodgeTimer = DODGE_TIME;
+    this._dodgeDashTimer = DODGE_TIME;
+    this.worldAttackFx?.onFootwork({
+      x: this.playerPos.x, y: this.playerPos.y, z: this.playerPos.z,
+      vx: this._dodgeDashDir.x * 10, vz: this._dodgeDashDir.z * 10,
+      waterY: this.waterY
+    });
+    const roll = HERO_MOVES.dodge.forward;
+    if (this.playerAvatar?.playMove) this.playerAvatar.playMove(roll);
+    else this.playerAvatar?.playAction?.(roll.clip, { fadeIn: 0.06, duration: roll.dur, loop: false });
+
+    // Perfect Dodge / Just-Evade check against any nearby monster in crimson attack windup!
+    for (let i = 0; i < this.monsters.length; i++) {
+      const m = this.monsters[i];
+      if (!m.alive || !m.isWindingUp) continue;
+      const dist = Math.hypot(m.pos.x - this.playerPos.x, m.pos.z - this.playerPos.z);
+      if (dist < m.def.attackRange + 2.8) {
+        m.isWindingUp = false;
+        m.windupTimer = 0;
+        m.atkTimer = 2.6;
+        this.attackTokenPool.releaseToken(m.idx);
+        this.counterBuffTimer = 3.0;
+        this._land({ crit: true });
+        this.vfxPool?.spawnSparks(this.playerPos.x, this.playerPos.y + 1.1, this.playerPos.z, 42, 0x7deaff, 1.2);
+        this.audio.playParryClash?.();
+        this._spawnFloatingText(this.playerPos.x, this.playerPos.y + 2.35, this.playerPos.z, 'JUST EVADE! +35%', '#7deaff');
+        this.cb.onToast?.(say(
+          '⚡ 完美側閃（Just Evade）！觸發 3 秒反擊增傷 +35%！',
+          '⚡ JUST EVADE! +35% counter damage for 3 seconds!'
+        ), 'skill');
+        break;
       }
     }
+    return true;
   }
 
   toggleFirstPerson(forceMode = null) {
@@ -2419,7 +2507,7 @@ export class Floor015WorldEngine {
     this.cb.onZoneBanner?.(lmName, lmNote);
   }
 
-  equipWeapon(weaponId) {
+  equipWeapon(weaponId, { quiet = false } = {}) {
     if (!this.started) return;
     if (!WEAPONS[weaponId]) return;
     if (weaponId === 'falchion' && !this.state.hasFalchion) return;
@@ -2428,13 +2516,16 @@ export class Floor015WorldEngine {
     for (const [id, mesh] of Object.entries(this.weaponMeshes)) {
       if (mesh) mesh.visible = id === weaponId;
     }
+    if (this.playerAvatar?.ownWeapon) this._holdWeapon('sword'); // in the hand or in the scabbard, never gone
     this._refreshDerivedStats(false);
     this.menuDirty = true;
+    if (quiet) return void this._emitHud();
     persistState(this.state);
     this.audio.playUiPing(960);
-    const wEn = WEAPON_EN[weaponId];
+    const own = weaponId === 'sword' && this.playerAvatar?.ownWeapon ? HEROES[this.state.character]?.weapon : null;
+    const wEn = own ? { ...WEAPON_EN[weaponId], name: own.en } : WEAPON_EN[weaponId];
     this.cb.onToast?.(say(
-      `⚔ 已裝備：${WEAPONS[weaponId].name}（${WEAPONS[weaponId].dmgLabel}）`,
+      `⚔ 已裝備：${own?.name || WEAPONS[weaponId].name}（${WEAPONS[weaponId].dmgLabel}）`,
       `⚔ Equipped: ${wEn?.name || WEAPONS[weaponId].en} (${wEn?.dmgLabel || WEAPONS[weaponId].dmgLabel})`
     ), 'info');
     this._emitHud();
@@ -2607,6 +2698,14 @@ export class Floor015WorldEngine {
             }
             hit = true;
           }
+        }
+        // Solid capsule separation against moving East villagers & patrols (mapFill)
+        const xNpcs = this.mapFill?.extraNpcs;
+        if (xNpcs) for (let i = 0; i < xNpcs.length; i++) {
+          const n = xNpcs[i];
+          if (Math.abs(y - n.y) > 2.2) continue;
+          const dx = px - n.def.x, dz = pz - n.def.z, minD = 0.65 + entityRadius, dSq = dx * dx + dz * dz;
+          if (dSq < minD * minD) { const d = Math.sqrt(dSq); if (d > 1e-4) { px += (dx / d) * (minD - d); pz += (dz / d) * (minD - d); } else px += minD; hit = true; }
         }
         // Solid capsule separation against living ground monsters
         for (let i = 0; i < this.monsters.length; i++) {
@@ -4702,16 +4801,17 @@ export class Floor015WorldEngine {
     }
 
     const accel = 4.0 + effFriction * 16.0; // Low friction (0.24) = tangible slide momentum!
-    if (lungeSpeed > 0.1) {
+    if (this._dodgeDashTimer > 0) {
+      // Fast out of the start, easing into the walk again; the stick does not bend a roll
+      const k = this._dodgeDashTimer / DODGE_TIME;
+      const pace = (4 + 8.5 * Math.sqrt(k)) * speedMult;
+      this.playerVel.x = this._dodgeDashDir.x * pace;
+      this.playerVel.z = this._dodgeDashDir.z * pace;
+      if (this.camMode !== 'first') this.playerYaw = Math.atan2(this._dodgeDashDir.x, this._dodgeDashDir.z);
+    } else if (lungeSpeed > 0.1) {
       // Collision-safe Sword Skill Root-Motion Lunge (resolved against all colliders below!)
       this.playerVel.x = Math.sin(this.playerYaw) * lungeSpeed;
       this.playerVel.z = Math.cos(this.playerYaw) * lungeSpeed;
-    } else if (this._dodgeDashTimer > 0) {
-      const dashBoost = 11.5 * (this._dodgeDashTimer / 0.22);
-      const targetVx = moveX * baseSpeed + this._dodgeDashDir.x * dashBoost;
-      const targetVz = moveZ * baseSpeed + this._dodgeDashDir.z * dashBoost;
-      this.playerVel.x = THREE.MathUtils.lerp(this.playerVel.x, targetVx, Math.min(1, dt * 18));
-      this.playerVel.z = THREE.MathUtils.lerp(this.playerVel.z, targetVz, Math.min(1, dt * 18));
     } else {
       const delaySlow = this.combatPhase === 'post_motion_delay' ? 0.28 : 1.0;
       this.playerVel.x = THREE.MathUtils.lerp(this.playerVel.x, moveX * baseSpeed * delaySlow, Math.min(1, dt * accel));
@@ -4937,7 +5037,7 @@ export class Floor015WorldEngine {
         this.lastFoeAt = this.elapsed;
         m.mesh.rotation.y = Math.atan2(dx, dz);
         if (m.isWindingUp) {
-          // 0.55s Crimson Telegraph Windup (dodge with Space for Just-Evade or strike to Clash Parry!)
+          // 0.55s Crimson Telegraph Windup (dodge with Shift for Just-Evade or strike to Clash Parry!)
           m.windupTimer -= dt;
           this.warnings.progress(m, 1 - m.windupTimer / 0.55);
           if (m.windupTimer <= 0) {
@@ -5146,7 +5246,9 @@ export class Floor015WorldEngine {
         continue;
       }
       n.mesh.visible = true;
-      const showGlb = !!n.glbVisual && !isOrbit && bestDSq < 28 * 28;
+      const reach = n.rig ? 45 : 28;
+      const showGlb = !!n.glbVisual && !isOrbit && bestDSq < reach * reach;
+      if (showGlb && n.rig) n.rig.update(dt, this.playerPos, this.talkingNpcId === n.def.id);
       if (n.glbVisual) n.glbVisual.visible = showGlb;
       if (n.mesh.userData.procBody) n.mesh.userData.procBody.visible = !showGlb;
 
@@ -5566,6 +5668,8 @@ export class Floor015WorldEngine {
     this.combatFx?.update(simDt, this.camera);
     this.worldAttackFx?.update(simDt, this.camera, this.playerPos.y);
     if (this.started) {
+      this.npcRegistry.upsert('player', { group: 'player', x: this.playerPos.x, y: this.playerPos.y, z: this.playerPos.z, yaw: this.playerYaw || 0, r: 0.38, priority: PRIO.PLAYER, moving: true, active: true });
+      this.npcCore?.update(simDt);
       (this.townCrowd ??= createBrineholdCrowd(this)).update(simDt);
       this._syncTownCrowdInteractables(simDt);
     }
@@ -6252,6 +6356,7 @@ export class Floor015WorldEngine {
     this.burst.dispose();
     this.travel.dispose();
     this.townCrowd?.dispose();
+    for (const n of this.npcs) n.rig?.dispose();
     this.fpsMeter?.dispose();
     this.warnings?.dispose();
     this.audio?.dispose?.();

@@ -76,6 +76,9 @@ export function patchLatest(fn, done) {
   return turn.run;
 }
 
+/** No floor has paid this player yet, so a floor may hand out its starting money. A placeholder character alone does not prove that. */
+export const unpaid = (d) => d.save_meta?.placeholder_player === true && !d.player.col && !d.player.exp;
+
 /** Resolves once everything asked for so far is written, or after `ms`. Await it before leaving the page. */
 export const progressSettled = (ms = 1500) => within(tail, ms);
 

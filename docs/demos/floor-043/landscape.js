@@ -1,12 +1,12 @@
 import { Batch, T, random, sin, cos, mesh } from './kit.js';
 import { tower } from './layout.js';
-import { noise, time, vertexShader } from './sky.js';
+import { noise, time, vertexShader, underMoon } from './sky.js';
 
 // 迎風面多層沙幕，遠層比近層高。俯視時淡出以露出地貌，
 // 人在其中時近處散開，看得見後方的天門。
 export function sandFront(g) {
   for (let k = 0; k < 4; k++) {
-    const mat = new T.ShaderMaterial({
+    const mat = underMoon({
       transparent: true,
       depthWrite: false,
       side: T.DoubleSide,

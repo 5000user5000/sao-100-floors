@@ -1,9 +1,10 @@
 // 五境各有一座遠遠就能認出方向的地標。都立在世界遠側，不圍場地，也不佔用平地。
 import { T, Batch, random, sin, cos, pi, tau, mesh, metal, matte, round, leaf, ball, box, cone } from './kit.js';
+import { stand } from './realm-plan.js';
 import { bronze } from './artisan.js';
 import { clock } from './field-events.js';
 import { tower } from './layout.js';
-import { noise } from './sky.js';
+import { noise, underMoon } from './sky.js';
 import { realmFloor } from './wild.js';
 import { strata } from './frontier.js';
 import { spreadRoots, limb } from './understory.js';
@@ -57,7 +58,7 @@ function column(parent, x, y, z, w, h, body, uniforms = {}) {
   const m = mesh(
     parent,
     geo,
-    new T.ShaderMaterial({
+    underMoon({
       transparent: true,
       depthWrite: false,
       side: T.DoubleSide,
@@ -104,6 +105,7 @@ function spire(seed) {
 // 巨晶用大塊的明暗分層，不放細碎紋理，遠看才不會閃爍。
 function crystal() {
   const m = new T.MeshStandardMaterial({ roughness: 0.3, metalness: 0.38, flatShading: true });
+  m.userData.local = true;
   m.onBeforeCompile = (s) => {
     s.vertexShader =
       'varying vec3 rise;\n' +
@@ -154,6 +156,7 @@ function goldSpires(root) {
   ]) {
     const x = x0 + dx,
       r = r0 + dr;
+    stand(0, x, r, w * 0.92, base + h);
     b.add(
       forms[n++ % 3],
       ore,
@@ -175,6 +178,7 @@ function goldSpires(root) {
       x = x0 + sin(a) * d,
       r = r0 + cos(a) * d * 0.8,
       h = 4 + rng() ** 2 * 22;
+    stand(0, x, r, 0.9 + h * 0.1, realmFloor(0, x, r) + h);
     b.add(
       forms[k % 3],
       ore,
@@ -303,6 +307,7 @@ function elderTree(root) {
   }
   g.computeVertexNormals();
   b.add(g, bark, 0x8d6242, x, y - 2, -r, wide, h, wide);
+  stand(2, x, r, wide * 1.8, y + h);
   spreadRoots(b, bark, x, y - 0.4, -r, 5.6, 5);
   for (let k = 0; k < 9; k++) {
     const a = k * 2.4,
@@ -390,6 +395,7 @@ function volcano(root) {
     -r,
   );
   cone.scale.set(wide, h, wide);
+  stand(3, x, r, wide * 0.9, h);
   column(
     root,
     x,
@@ -458,12 +464,15 @@ function skyArch(root) {
   const rough = g.toNonIndexed();
   rough.computeVertexNormals();
   b.add(rough, clay, 0xc47a48, 0, 0, 0, 1, 1, 1);
+  stand(4, x0 - 61, r - 3, 18, left + 40);
+  stand(4, x0 + 59, r - 4, 18, right + 40);
   // 崩落的岩板散在門腳。
   for (let k = 0; k < 64; k++) {
     const s = k % 2 ? 1 : -1,
       x = x0 + s * (44 + rng() * 34),
       z = r - 22 + rng() * 34,
       w = 1.2 + rng() ** 2 * 6;
+    if (w > 1.8) stand(4, x, z, w * 0.85, realmFloor(4, x, z) + w * 0.45);
     b.add(
       ball,
       clay,

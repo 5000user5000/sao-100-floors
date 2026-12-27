@@ -8,23 +8,35 @@
 // 非代理房子 17 棟共用 9 個 instanced draw；零二進位資產，貼圖全為 CanvasTexture 程序生成。
 import { ZONE_DEFS, bandOf, bossRoute } from "./ecology.js";
 import { groundHeightAt, enhanceGroundMaterial } from "./ground.js";
+import { makePineGeo, makeBroadleafGeo, treeMaterial, TREE_CROWN_R } from "./trees.js";
 
 export const SCALE = 0.38;
 const P = (x, y) => ({ x: x * SCALE, z: -y * SCALE });
 export const LANDMARKS = {
   plaza:   { ...P(0, 0),       name: "轉移門廣場" },
   board:   { ...P(30, 40),     name: "獵場告示板" },
-  auction: { ...P(120, 80),    name: "競標所" },
-  scale:   { ...P(160, -60),   name: "獵獲秤重所" },
-  workshop:{ ...P(200, -110),  name: "皮革工坊" },
-  inn:     { ...P(-90, -70),   name: "旅店" },
+  // 道路淨空微調（2026-12-25 層主回報建築在路中間）：原 map 縮放座標落在後加的
+  // 環街（r57/87）與西南城門大道上，整棟壓路；以下座標為最小位移避路版
+  // （位移 2–11.5m、方位/拓撲不變），NPC/道路端點/場院皆引用 LANDMARKS 自動跟隨。
+  // 遷移版（2026-12-25 層主紅圈後改遷移不刪）：前緣對齊 r45.9 排屋退縮線 42.15，
+  // 目的地道路止於門前（見 DOOR_END），不再畫到建築中心下方壓路。
+  auction: { x: 39.4, z: -25.0, name: "競標所" },   // 原 (38.7,-24.6)，外移 0.81m
+  scale:   { x: 62.8, z: 23.1,  name: "獵獲秤重所" }, // 原 P(160,-60) 屋角侵環街 r57
+  workshop:{ x: 64.9, z: 38.8,  name: "皮革工坊" },   // 原 P(200,-110) r86.7 正壓環街 r87
+  inn:     { x: -39.6, z: 22.1, name: "旅店" },       // 原 P(-90,-70) 壓西南城門大道
   record:  { ...P(-180, 60),   name: "生態紀錄所" },
-  office:  { ...P(60, 130),    name: "獵場監辦公室" },
+  office:  { x: 21.3, z: -40.9, name: "獵場監辦公室" }, // 原 (21.3,-41.0)，前緣對齊退縮線 42.15
   tower:   { ...P(-350, 350),  name: "哨塔" },
   gateN:   { x: 0, z: -168,    name: "北獸道門（B 區）" },
   gateNW:  { x: -119, z: -119, name: "西北獸道門（A 區）" },
   gateSW:  { x: -119, z: 119,  name: "西南獸道門（D 區）" },
   market:  { x: -20, z: 18,    name: "市場" }
+};
+// 目的地道路門前端點距建築中心距離（進深/2＋0.8m 門前空地）：道路止於門前不壓建築
+export const DOOR_END = { auction: 5.3, office: 4.8 };
+export const doorPoint = (lm, dist) => {
+  const len = Math.hypot(lm.x, lm.z);
+  return { x: lm.x - lm.x / len * dist, z: lm.z - lm.z / len * dist };
 };
 export const FENCE_R = 171; // 城牆半徑（安全區判定與橫幅/切曲共用）
 export const CITY_GATES = [ // 三城門（對齊獸道出口）
@@ -32,11 +44,13 @@ export const CITY_GATES = [ // 三城門（對齊獸道出口）
   { key: "gateNW", name: "西北門", zone: "A 區・疏林", ang: -Math.PI * 3 / 4, color: 0x3f6e5a },
   { key: "gateSW", name: "西南門", zone: "D 區・岩脊", ang: Math.PI * 3 / 4, color: 0xa84a3a }
 ];
-export const CITY_SHOPS = [ // 分區招牌建築（規劃圖位置）
-  { name: "武器店", x: 88, z: 8, kind: "weapon" }, { name: "防具店", x: 95, z: 38, kind: "armor" },
+export const CITY_SHOPS = [ // 分區招牌建築（規劃圖位置；武器店/民宿/獸欄為道路淨空微調版，見下）
+  // 武器店原 (88,8) r88.4 正壓環街 r87 內移；民宿原 (-55,62) 壓環街＋西南大道東移；
+  // 獸欄原 (30,120) 屋角侵環街 r117 外移（2026-12-25 建築壓路修復）
+  { name: "武器店", x: 77, z: 9, kind: "weapon" }, { name: "防具店", x: 95, z: 38, kind: "armor" },
   { name: "道具店", x: 70, z: 72, kind: "item" }, { name: "雜貨店", x: 105, z: -8, kind: "general" },
-  { name: "酒吧", x: -88, z: 40, kind: "bar" }, { name: "民宿", x: -55, z: 62, kind: "inn2" },
-  { name: "獸欄・倉庫", x: 30, z: 120, kind: "stable" }
+  { name: "酒吧", x: -88, z: 40, kind: "bar" }, { name: "民宿", x: -45, z: 62.9, kind: "inn2" },
+  { name: "獸欄・倉庫", x: 30.9, z: 122.3, kind: "stable" }
 ];
 
 // art-prompts.md PBR 調色盤
@@ -1210,11 +1224,13 @@ export function buildTown(THREE, scene, onNotice) {
       line(width + 2.4, "rgba(56,47,35,.62)");
       line(width + 0.9, "rgba(104,88,64,.9)");
     };
-    roadUnder(0, 0, LANDMARKS.auction.x, LANDMARKS.auction.z, 6.4);
+    const auctionDoor = doorPoint(LANDMARKS.auction, DOOR_END.auction);
+    const officeDoor = doorPoint(LANDMARKS.office, DOOR_END.office);
+    roadUnder(0, 0, auctionDoor.x, auctionDoor.z, 6.4);
     roadUnder(0, 0, LANDMARKS.inn.x, LANDMARKS.inn.z, 6.4);
-    roadUnder(0, 0, LANDMARKS.office.x, LANDMARKS.office.z, 5.6);
+    roadUnder(0, 0, officeDoor.x, officeDoor.z, 5.6);
     roadUnder(0, 0, LANDMARKS.market.x, LANDMARKS.market.z, 6);
-    roadUnder(LANDMARKS.auction.x, LANDMARKS.auction.z, LANDMARKS.scale.x, LANDMARKS.scale.z, 5);
+    roadUnder(auctionDoor.x, auctionDoor.z, LANDMARKS.scale.x, LANDMARKS.scale.z, 5);
     roadUnder(LANDMARKS.scale.x, LANDMARKS.scale.z, LANDMARKS.workshop.x, LANDMARKS.workshop.z, 5);
     roadUnder(0, 0, LANDMARKS.record.x, LANDMARKS.record.z, 4.6);
     roadUnder(0, 0, LANDMARKS.board.x, LANDMARKS.board.z, 4.6);
@@ -1350,50 +1366,66 @@ export function buildTown(THREE, scene, onNotice) {
   // 共 9 個 draw；窗與半木構畫在牆面貼圖（emissiveMap 保發光窗），不再用實體窗件。
   // 代理房子（inn/auction/workshop，GLB 熱替換要能整組隱藏）維持獨立群組。
   const houseSpecs = [];
+  // 建築佈局統一規則（2026-12-25 層主回報「有的在前有的在後、兩棟黏著、有的是斜的」）：
+  // 全鎮建築正面一律朝鎮心＝牆面平行環街切線（faceCenter），消除固定建築任意斜角
+  // （修前 18 棟偏差 >5°、最大 90°）；城區每排固定半徑＋固定進深＝統一前緣退縮線，
+  // 消除半徑抖動 ±1.5m 與進深差造成的前後參差；候選加 OBB 最小棟距 2m，
+  // 消除修前 42 對重疊、119 對間距 <2m 的黏著。buildingLayoutAudit() 可稽核。
+  const faceCenter = (x, z) => Math.atan2(-x, -z);
   function addHouse(x, z, w, d, hgt, wallColor, roofColor, ry = 0, sign = null, opts = {}) {
     const s = { x, z, w, d, h: hgt, wall: wallColor, roof: roofColor, ry, sign,
       roofStyle: opts.roofStyle || "gable", chimney: !!opts.chimney,
-      landmark: !!opts.landmark, proxy: opts.proxy || null };
+      landmark: !!opts.landmark, proxy: opts.proxy || null,
+      kind: opts.kind || "city", row: opts.row ?? null };
     houseSpecs.push(s);
     if (opts.box) boxColliders.push({ x, z, hw: w / 2, hd: d / 2, ry });
     else colliders.push({ x, z, r: Math.hypot(w, d) / 2 * 0.82 });
     return s;
   }
-  addHouse(LANDMARKS.inn.x, LANDMARKS.inn.z, 13, 10, 6.4, PAL.plaster, PAL.roof, 0.5, "旅店",
-    { proxy: "inn", landmark: true, chimney: true });
-  addHouse(LANDMARKS.auction.x, LANDMARKS.auction.z, 12, 9, 5.8, 0xdcc8a8, 0x5e4a6e, -0.6, "競標所",
-    { proxy: "auction", landmark: true });
-  addHouse(LANDMARKS.office.x, LANDMARKS.office.z, 10, 8, 5.2, PAL.plaster, 0x4a5a6e, 0.25, "獵場監辦公室",
-    { landmark: true, roofStyle: "pyramid", chimney: true });
-  addHouse(LANDMARKS.scale.x, LANDMARKS.scale.z, 11, 8, 4.6, 0xcbb894, PAL.roof, -0.35, "獵獲秤重所",
-    { landmark: true, chimney: true });
-  addHouse(LANDMARKS.workshop.x, LANDMARKS.workshop.z, 11, 9, 5.0, 0xb59a78, 0x5e4030, -0.9, "皮革工坊",
-    { proxy: "workshop", landmark: true, roofStyle: "pyramid", chimney: true });
-  addHouse(LANDMARKS.record.x, LANDMARKS.record.z, 10, 8, 4.8, 0xd8e0cc, 0x3f5a4a, 0.7, "生態紀錄所",
-    { landmark: true, chimney: true });
+  addHouse(LANDMARKS.inn.x, LANDMARKS.inn.z, 13, 10, 6.4, PAL.plaster, PAL.roof,
+    faceCenter(LANDMARKS.inn.x, LANDMARKS.inn.z), "旅店",
+    { proxy: "inn", landmark: true, chimney: true, kind: "landmark" });
+  // 遷移保留（2026-12-25）：競標所/獵場監辦公室還原，前緣對齊退縮線、道路止於門前
+  addHouse(LANDMARKS.auction.x, LANDMARKS.auction.z, 12, 9, 5.8, 0xdcc8a8, 0x5e4a6e,
+    faceCenter(LANDMARKS.auction.x, LANDMARKS.auction.z), "競標所",
+    { proxy: "auction", landmark: true, kind: "landmark" });
+  addHouse(LANDMARKS.office.x, LANDMARKS.office.z, 10, 8, 5.2, PAL.plaster, 0x4a5a6e,
+    faceCenter(LANDMARKS.office.x, LANDMARKS.office.z), "獵場監辦公室",
+    { landmark: true, roofStyle: "pyramid", chimney: true, kind: "landmark" });
+  addHouse(LANDMARKS.scale.x, LANDMARKS.scale.z, 11, 8, 4.6, 0xcbb894, PAL.roof,
+    faceCenter(LANDMARKS.scale.x, LANDMARKS.scale.z), "獵獲秤重所",
+    { landmark: true, chimney: true, kind: "landmark" });
+  addHouse(LANDMARKS.workshop.x, LANDMARKS.workshop.z, 11, 9, 5.0, 0xb59a78, 0x5e4030,
+    faceCenter(LANDMARKS.workshop.x, LANDMARKS.workshop.z), "皮革工坊",
+    { proxy: "workshop", landmark: true, roofStyle: "pyramid", chimney: true, kind: "landmark" });
+  addHouse(LANDMARKS.record.x, LANDMARKS.record.z, 10, 8, 4.8, 0xd8e0cc, 0x3f5a4a,
+    faceCenter(LANDMARKS.record.x, LANDMARKS.record.z), "生態紀錄所",
+    { landmark: true, chimney: true, kind: "landmark" });
   // 民居群（填充鎮容，避開主路；雙坡/錐頂交錯、半數有煙囪）
-  const homes = [
-    [-46, -34, 0.4], [-58, 6, 1.1], [-30, 48, -0.3], [8, 58, 0.15], [44, 34, -0.8],
-    [66, -6, 0.9], [34, -66, 0.2], [-16, -58, -0.5], [92, 18, 0.6], [-88, -44, 0.9],
-    [104, -44, -0.2], [-104, 34, 0.3], [58, 78, 0.5], [-52, 84, -0.6]
+  // 民居座標道路淨空版（2026-12-25）：原 14 棟有 9 棟落在後加環街 r57/87/117 上
+  // （中心 r55.6–60.2 等正壓路面），逐棟最小位移（1.5–9m）移至街區帶，朝向不變。
+  const homes = [ // 朝向統一 faceCenter（原任意角度 12 棟偏差 8–89°，2026-12-25 統一）
+    [-54.2, -37.8], [-65.7, 8.1], [-26, 41.1], [10.1, 63.6], [37.1, 30],
+    [66, -6], [34, -66], [-19.3, -63.6], [94.8, 19], [-88, -44],
+    [99.1, -40.6], [-102.5, 34], [58, 78], [-52, 84]
   ];
-  homes.forEach(([hx, hz, ry], i) =>
+  homes.forEach(([hx, hz], i) =>
     addHouse(hx, hz, 7 + (Math.abs(hx * 7) % 3), 6, 4.2 + (Math.abs(hz) % 3) * 0.5,
       [PAL.plaster, 0xdcc8a8, 0xcdbb9c][Math.abs(hx + hz) % 3],
-      [PAL.roof, 0x6e4a3a, 0x54604e][Math.abs(hx) % 3], ry, null,
-      { roofStyle: i % 2 ? "pyramid" : "gable", chimney: i % 2 === 0 }));
+      [PAL.roof, 0x6e4a3a, 0x54604e][Math.abs(hx) % 3], faceCenter(hx, hz), null,
+      { roofStyle: i % 2 ? "pyramid" : "gable", chimney: i % 2 === 0, kind: "home" }));
 
   /* ---------- 繁榮城市：分區招牌建築＋環形街區約 200 棟（規劃圖，種子亂數固定佈局） ---------- */
   let citySeed = 34034;
   const crnd = () => (citySeed = (citySeed * 1103515245 + 12345) % 2147483648) / 2147483648;
   const shopSpecs = [];
   for (const shop of CITY_SHOPS) {
-    const ry = Math.atan2(-shop.x, -shop.z); // 正面朝鎮心街道
+    const ry = faceCenter(shop.x, shop.z); // 正面朝鎮心街道（切線對齊）
     const s = addHouse(shop.x, shop.z, shop.kind === "stable" ? 15 : 12.5, 9.5,
       shop.kind === "bar" || shop.kind === "inn2" ? 6.8 : 5.8,
       [0xe6dcc4, 0xdcc8a8, 0xe2d2b2][shop.name.length % 3],
       [0x7a4a3a, 0x5e4a6e, 0x3f6e5a, 0x8a5a34][shop.name.charCodeAt(0) % 4],
-      ry, shop.name, { landmark: true, chimney: true, box: true,
+      ry, shop.name, { landmark: true, chimney: true, box: true, kind: "shop",
         roofStyle: shop.kind === "stable" ? "pyramid" : "gable" });
     s.shopKind = shop.kind; shopSpecs.push(s);
   }
@@ -1408,6 +1440,82 @@ export function buildTown(THREE, scene, onNotice) {
     const tt = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L2));
     return Math.hypot(x - (ax + dx * tt), z - (az + dz * tt));
   };
+  /* 建築—道路淨空（2026-12-25 層主回報「好幾棟建築物在路中間」後新增）：
+     道路幾何與地板貼花一致——環街 r57/87/117/144 石板寬 ±3.6、放射路/城門大道
+     段寬見下、廣場圓盤 r21.5。固定建築（地標/民居/招牌店）座標已逐棟避路；
+     城區生成候選加 OBB 檢查；buildingRoadAudit() 全鎮稽核應為空。
+     地標自身的目的地道路（路端止於門前）與競標→秤重→工坊鏈路端點不計侵入。 */
+  const RING_STREETS = [57, 87, 117, 144];
+  const ROAD_SEGS = [];
+  for (const [key, width] of [["auction", 6.4], ["inn", 6.4], ["office", 5.6],
+      ["market", 6], ["record", 4.6], ["board", 4.6]]) {
+    const lm = LANDMARKS[key], len = Math.hypot(lm.x, lm.z), ux = lm.x / len, uz = lm.z / len;
+    const endDist = DOOR_END[key] ?? 3; // 競標所/辦公室道路止於門前
+    ROAD_SEGS.push({ key, a: [ux * 19, uz * 19], b: [lm.x - ux * endDist, lm.z - uz * endDist], hw: width / 2 });
+  }
+  const auctionDoorPt = doorPoint(LANDMARKS.auction, DOOR_END.auction);
+  ROAD_SEGS.push({ key: "auction-scale", a: [auctionDoorPt.x, auctionDoorPt.z],
+    b: [LANDMARKS.scale.x, LANDMARKS.scale.z], hw: 2.5 });
+  ROAD_SEGS.push({ key: "scale-workshop", a: [LANDMARKS.scale.x, LANDMARKS.scale.z],
+    b: [LANDMARKS.workshop.x, LANDMARKS.workshop.z], hw: 2.5 });
+  for (const g of CITY_GATES) {
+    const dx = Math.cos(g.ang), dz = Math.sin(g.ang);
+    ROAD_SEGS.push({ key: g.key, a: [dx * 19, dz * 19], b: [dx * 197, dz * 197], hw: 4.75 });
+  }
+  const obbCorners = (x, z, w, d, ry) => {
+    const hw = w / 2, hd = d / 2, pts = [];
+    for (const [lx, lz] of [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]])
+      pts.push([x + lx * Math.cos(ry) + lz * Math.sin(ry),
+                z - lx * Math.sin(ry) + lz * Math.cos(ry)]);
+    return pts;
+  };
+  const segSegDist = (p1, p2, p3, p4) => {
+    const orient = (a, b, c) => (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+    const d1 = orient(p3, p4, p1), d2 = orient(p3, p4, p2),
+          d3 = orient(p1, p2, p3), d4 = orient(p1, p2, p4);
+    if ((d1 > 0) !== (d2 > 0) && (d3 > 0) !== (d4 > 0)) return 0;
+    return Math.min(segDist(p1[0], p1[1], p3, p4), segDist(p2[0], p2[1], p3, p4),
+                    segDist(p3[0], p3[1], p1, p2), segDist(p4[0], p4[1], p1, p2));
+  };
+  const obbSegDist = (x, z, w, d, ry, a, b) => {
+    for (const [px, pz] of [a, b]) { // 段端點落在建築內 → 距離 0
+      const dx = px - x, dz = pz - z;
+      const lx = dx * Math.cos(ry) - dz * Math.sin(ry),
+            lz = dx * Math.sin(ry) + dz * Math.cos(ry);
+      if (Math.abs(lx) <= w / 2 && Math.abs(lz) <= d / 2) return 0;
+    }
+    const cs = obbCorners(x, z, w, d, ry);
+    return Math.min(...cs.map((c, i) => segSegDist(c, cs[(i + 1) % 4], a, b)));
+  };
+  // 兩建築 OBB 間距（重疊 = 0）；佈局統一最小棟距與稽核共用
+  const obbGap = (a, b) => {
+    const ca = obbCorners(a.x, a.z, a.w, a.d, a.ry), cb = obbCorners(b.x, b.z, b.w, b.d, b.ry);
+    let separated = false;
+    for (const s of [a, b])
+      for (const [ax, az] of [[Math.cos(s.ry), -Math.sin(s.ry)], [Math.sin(s.ry), Math.cos(s.ry)]]) {
+        const pa = ca.map(p => p[0] * ax + p[1] * az), pb = cb.map(p => p[0] * ax + p[1] * az);
+        if (Math.max(...pa) < Math.min(...pb) || Math.max(...pb) < Math.min(...pa)) separated = true;
+      }
+    if (!separated) return 0;
+    let m = Infinity;
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++)
+      m = Math.min(m, segSegDist(ca[i], ca[(i + 1) % 4], cb[j], cb[(j + 1) % 4]));
+    return m;
+  };
+  // 回傳侵入清單（空 = 淨空）；ownKeys 為該建築自身目的地道路，不計
+  const buildingRoadHits = (x, z, w, d, ry, ownKeys = []) => {
+    const hits = [], cs = obbCorners(x, z, w, d, ry);
+    const rs = cs.map(([cx, cz]) => Math.hypot(cx, cz));
+    const minR = Math.min(...rs, ...cs.map((c, i) => segDist(0, 0, c, cs[(i + 1) % 4])));
+    if (minR < 21.5) hits.push("plaza");
+    for (const rr of RING_STREETS)
+      if (minR < rr + 3.6 && Math.max(...rs) > rr - 3.6) hits.push("ring" + rr);
+    for (const seg of ROAD_SEGS) {
+      if (ownKeys.includes(seg.key)) continue;
+      if (obbSegDist(x, z, w, d, ry, seg.a, seg.b) < seg.hw) hits.push(seg.key);
+    }
+    return hits;
+  };
   const districtOf = a => a > -0.75 && a <= 0.85 ? "commercial" : a > 0.85 && a <= 1.95 ? "leisure"
     : a > -1.55 && a <= -0.75 ? "hunter" : a > -2.75 && a <= -1.55 ? "admin" : "residential";
   const districtPalette = {
@@ -1417,25 +1525,68 @@ export function buildTown(THREE, scene, onNotice) {
     admin: [[0xd8e0cc, 0x4a5a6e], [0xe0e2d4, 0x3f5a4a], [0xd4d8c8, 0x5a6a72]],
     residential: [[0xe6dcc4, 0x7a4a3a], [0xdcc8a8, 0x6e4a3a], [0xcdbb9c, 0x54604e], [0xe2d2b2, 0x8a6a4a]]
   };
+  // 市場攤位定義（生成建築前先定，攤位本體在下方市場段建立）：
+  // 2026-12-26 維護者回報廣場旁 (18,24) 攤位與攤販被新排屋蓋住——生成時未
+  // 避開攤位。全部 8 攤列入排除區：候選建築 OBB 與攤位 OBB（含攤旁木桶/
+  // 麻袋，5.6×3.4）間距 <0.6m 即跳過；stallBuildingAudit() 稽核交集應為 0。
+  const STALL_DEFS = [
+    [LANDMARKS.market.x, LANDMARKS.market.z, 0.7, 0xa84a3a, 0],
+    [-27, 8, 1.25, 0x3f6e5a, 1],
+    [-14, 27, 0.15, 0xc47b2b, 2],
+    [18, 24, -0.5, 0x5e4a6e, 3],
+    [56, 45.5, -0.9, 0xa84a3a, 1],    // 商業街口（2026-12-26 外移：原 (58,44) 與工坊屋牆間距僅 0.2m、與偏移的工坊 GLB 重疊）
+    [76, 58, -2.2, 0x3f6e5a, 2],
+    [-44, 52, 0.9, 0xc47b2b, 3],      // 酒吧民宿區
+    [8, -58, 0.1, 0x5e4a6e, 0]        // 北大街
+  ];
+  const STALL_OBBS = STALL_DEFS.map(([x, z, ry]) => ({ x, z, w: 5.6, d: 3.4, ry }));
   let cityBuildings = 0;
-  for (const [ringR, step] of [[34, 11], [42, 11], [72, 10.5], [102, 9.5], [132, 9], [156, 8.5]]) {
-    const n = Math.floor(2 * Math.PI * ringR / step);
-    for (let i = 0; i < n; i++) {
-      if (crnd() < 0.02) continue; // 巷口/空地
-      const a = i / n * Math.PI * 2 + (crnd() - 0.5) * 0.02;
-      const r = ringR + (crnd() - 0.5) * 3;
-      const x = Math.cos(a) * r, z = Math.sin(a) * r;
-      const w = 7.5 + crnd() * 3, d = 6.5 + crnd() * 2.5;
-      if (houseSpecs.some(s => Math.hypot(s.x - x, s.z - z) <
-          (Math.max(w, d) + Math.max(s.w, s.d)) / 2 - 0.4)) continue;
-      if (corridors.some(([p1, p2], ci) => segDist(x, z, p1, p2) < (ci < 3 ? 11 : 7.4))) continue; // 城門動線加寬淨空
-      if (Math.hypot(x + 20, z - 18) < 17) continue; // 市場淨空
-      const dist = districtOf(a);
-      const [wallC, roofC] = districtPalette[dist][Math.floor(crnd() * districtPalette[dist].length)];
-      const tall = dist === "commercial" || dist === "leisure" ? 5.2 + crnd() * 2.6 : 4.2 + crnd() * 2.2;
-      addHouse(x, z, w, d, tall, wallC, roofC, Math.atan2(-x, -z), null,
-        { box: true, chimney: crnd() < 0.55, roofStyle: crnd() < 0.45 ? "pyramid" : "gable" });
-      cityBuildings++;
+  // 統一排屋生成（2026-12-25）：每排固定半徑＋固定進深＝前緣退縮線一致
+  // （內圈雙排背靠背間距由修前約 0.5m 拉開至 8.4m 巷道）；角度等距格點無抖動；
+  // 寬 7.2–8.4、步距 11 → 同排側距 ≥2.6m；再以 OBB 最小棟距 2m 對全鎮建築把關
+  // （含地標/民居/招牌店），不重疊、不黏著。總數維持約 236 棟繁榮感。
+  const CITY_ROWS = [[29.75, 7.5], [45.9, 7.5], [72, 8], [102, 8], [132, 8], [156, 8]];
+  function tryCityHouse(ringR, dep, i, n, randomSkip) {
+    if (randomSkip && crnd() < 0.02) return false; // 巷口/空地
+    const a = (i + 0.5) / n * Math.PI * 2;
+    const x = Math.cos(a) * ringR, z = Math.sin(a) * ringR;
+    const w = 7.2 + crnd() * 1.2, d = dep;
+    const cand = { x, z, w, d, ry: faceCenter(x, z) };
+    if (houseSpecs.some(s2 => obbGap(s2, cand) < 2.0)) return false; // 最小棟距 2m
+    if (corridors.some(([p1, p2], ci) => segDist(x, z, p1, p2) < (ci < 3 ? 11 : 7.4))) return false; // 城門動線加寬淨空
+    if (buildingRoadHits(x, z, w, d, cand.ry).length) return false; // OBB 不壓環街/放射路/大道/廣場
+    if (Math.hypot(x + 20, z - 18) < 17) return false; // 市場淨空
+    if (STALL_OBBS.some(s2 => obbGap(s2, cand) < 0.6)) {
+      // 攤位排除區：本會被接受的候選改跳過；消耗與接受時相同的 4 次 crnd
+      // （色盤/高度/煙囪/屋頂），保持後續種子序列與原佈局完全一致，
+      // 只少蓋住攤位的那 1 棟（補位段再補回 236）。
+      crnd(); crnd(); crnd(); crnd();
+      return false;
+    }
+    const dist = districtOf(a);
+    const [wallC, roofC] = districtPalette[dist][Math.floor(crnd() * districtPalette[dist].length)];
+    const tall = dist === "commercial" || dist === "leisure" ? 5.2 + crnd() * 2.6 : 4.2 + crnd() * 2.2;
+    addHouse(x, z, w, d, tall, wallC, roofC, cand.ry, null,
+      { box: true, chimney: crnd() < 0.55, roofStyle: crnd() < 0.45 ? "pyramid" : "gable",
+        kind: "city", row: ringR });
+    cityBuildings++;
+    return true;
+  }
+  for (const [ringR, dep] of CITY_ROWS) {
+    const n = Math.floor(2 * Math.PI * ringR / 11);
+    for (let i = 0; i < n; i++) tryCityHouse(ringR, dep, i, n, true);
+  }
+  // 補位（2026-12-26）：攤位排除區移除蓋住 (18,24) 攤位的 1 棟後，以同格點
+  // 同規則（棟距/攤位/動線/道路全檢）補回至 236 棟，繁榮感不減；補位只用
+  // 原本隨機跳過的空槽，已有建築的槽位跳過。
+  for (const [ringR, dep] of CITY_ROWS) {
+    if (houseSpecs.length >= 236) break;
+    const n = Math.floor(2 * Math.PI * ringR / 11);
+    for (let i = 0; i < n && houseSpecs.length < 236; i++) {
+      const a = (i + 0.5) / n * Math.PI * 2;
+      const x = Math.cos(a) * ringR, z = Math.sin(a) * ringR;
+      if (houseSpecs.some(s2 => Math.hypot(s2.x - x, s2.z - z) < 5)) continue;
+      tryCityHouse(ringR, dep, i, n, false);
     }
   }
 
@@ -1520,9 +1671,26 @@ export function buildTown(THREE, scene, onNotice) {
           { geo: new THREE.ConeGeometry(0.3, 0.62, 9), p: [0, s.h + roofH + 0.24, 0], c: roofC },
           { geo: new THREE.SphereGeometry(0.15, 9, 7), p: [0, s.h + roofH + 0.62, 0], c: 0xc9a45c });
       }
-      // 石基壓頂（牆腳一圈凸緣，接觸陰影落在壓頂下）
-      roofTrimLocal.push({ geo: new THREE.BoxGeometry(s.w + 0.72, 0.16, s.d + 0.72),
-        p: [0, 0.84, 0], c: 0x84898e });
+      // 石基＋壓頂（2026-12-26 層主截圖：下圍牆擋住所有建築的門下半截）。
+      // 原石基為實心盒（前緣 d/2+0.25 凸出門面 d/2+0.14、高 0.8）＋壓頂實心板
+      // （前緣 d/2+0.36、y0.76–0.92），正面整段橫擋門。改周邊牆裙＋壓頂分段，
+      // 正面中央開 DOOR_GAP 缺口（門寬 1.25＋門框外緣 1.62 < 缺口 1.9），
+      // 門口石階銜接；doorClearanceAudit() 稽核門面淨空應為 0 交集。
+      const DOOR_GAP = 1.9, segW = (s.w + 0.5 - DOOR_GAP) / 2, segX = DOOR_GAP / 2 + segW / 2;
+      const baseLocal = [ // 牆裙：正面兩段（門口缺口）＋背面＋兩側
+        { geo: new THREE.BoxGeometry(segW, 0.8, 0.5), p: [-segX, 0.4, s.d / 2] },
+        { geo: new THREE.BoxGeometry(segW, 0.8, 0.5), p: [segX, 0.4, s.d / 2] },
+        { geo: new THREE.BoxGeometry(s.w + 0.5, 0.8, 0.5), p: [0, 0.4, -s.d / 2] },
+        { geo: new THREE.BoxGeometry(0.5, 0.8, s.d - 0.5), p: [-s.w / 2, 0.4, 0] },
+        { geo: new THREE.BoxGeometry(0.5, 0.8, s.d - 0.5), p: [s.w / 2, 0.4, 0] }
+      ];
+      const capSegW = (s.w + 0.72 - DOOR_GAP) / 2, capSegX = DOOR_GAP / 2 + capSegW / 2;
+      roofTrimLocal.push( // 壓頂分段（正面同開門口缺口）
+        { geo: new THREE.BoxGeometry(capSegW, 0.16, 0.72), p: [-capSegX, 0.84, s.d / 2], c: 0x84898e },
+        { geo: new THREE.BoxGeometry(capSegW, 0.16, 0.72), p: [capSegX, 0.84, s.d / 2], c: 0x84898e },
+        { geo: new THREE.BoxGeometry(s.w + 0.72, 0.16, 0.72), p: [0, 0.84, -s.d / 2], c: 0x84898e },
+        { geo: new THREE.BoxGeometry(0.72, 0.16, s.d - 0.72), p: [-s.w / 2, 0.84, 0], c: 0x84898e },
+        { geo: new THREE.BoxGeometry(0.72, 0.16, s.d - 0.72), p: [s.w / 2, 0.84, 0], c: 0x84898e });
       if (s.proxy) { // 代理建築：獨立群組，GLB 載入後整組隱藏
         const g = new THREE.Group();
         g.position.set(s.x, 0, s.z); g.rotation.y = s.ry;
@@ -1530,8 +1698,8 @@ export function buildTown(THREE, scene, onNotice) {
         const walls = new THREE.Mesh(houseBox, wm);
         walls.scale.set(s.w, s.h, s.d);
         walls.castShadow = walls.receiveShadow = true;
-        const base = new THREE.Mesh(new THREE.BoxGeometry(s.w + 0.5, 0.8, s.d + 0.5), stoneBaseMat);
-        base.position.y = 0.4; base.receiveShadow = true;
+        const base = new THREE.Mesh(mergeGeo(baseLocal), stoneBaseMat); // 牆裙正面開門口缺口
+        base.receiveShadow = true;
         const rm = (shingle ? roofShingleMat : roofMat).clone(); rm.color.set(roofC);
         const roof = new THREE.Mesh(s.roofStyle === "gable" ? gableGeo() : pyramidGeo(), rm);
         roof.scale.set(s.w + 1.1, roofH, s.d + 1.1);
@@ -1593,7 +1761,7 @@ export function buildTown(THREE, scene, onNotice) {
       // 非代理：收集 instanced transform（牆/屋頂/門各分兩型）
       (variantB ? wallsBL : wallsAL).push(
         { p: [s.x, 0, s.z], r: [0, s.ry, 0], s: [s.w, s.h, s.d], c: wallC });
-      baseL.push({ p: [s.x, 0, s.z], r: [0, s.ry, 0], s: [s.w + 0.5, 0.8, s.d + 0.5] });
+      baseL.push(...placeParts(baseLocal, s.x, s.z, s.ry)); // 牆裙分段（門口缺口）合併 1 draw
       (s.roofStyle === "gable" ? (shingle ? gableShingleL : gableTileL)
         : (shingle ? pyrShingleL : pyrTileL)).push(
         { p: [s.x, s.h - 0.05, s.z], r: [0, s.ry, 0], s: [s.w + 1.1, roofH, s.d + 1.1], c: roofC });
@@ -1662,7 +1830,7 @@ export function buildTown(THREE, scene, onNotice) {
     }
     instanced(houseBox, wallMatA, wallsAL);
     instanced(houseBox, wallMatB, wallsBL);
-    instanced(unitBox, stoneBaseMat, baseL, false);
+    mergedMesh(baseL, stoneBaseMat, false, true); // 石基牆裙（正面門口缺口）
     instanced(gableGeo(), roofMat, gableTileL);
     instanced(gableGeo(), roofShingleMat, gableShingleL);
     instanced(pyramidGeo(), roofMat, pyrTileL);
@@ -1765,6 +1933,7 @@ export function buildTown(THREE, scene, onNotice) {
         c: [0x9a7a52, 0x7a5a3e, 0xb59a78, 0x8a6a44][i] });
     const shed = mergedMesh(shedParts);
     shed.position.set(LANDMARKS.record.x - 9, 0, LANDMARKS.record.z + 5);
+    shed.rotation.y = faceCenter(LANDMARKS.record.x, LANDMARKS.record.z); // 與紀錄所同向
     // 曬皮架兩座（合併 1 件）：雙柱＋橫桿＋垂掛獸皮
     const rackParts = [];
     const rack = (x, z, ry) => {
@@ -1779,8 +1948,8 @@ export function buildTown(THREE, scene, onNotice) {
           c: [0xb59a78, 0x9a7a52, 0xc4ab84][i] });
       rackParts.push(...placeParts(parts, x, z, ry));
     };
-    rack(LANDMARKS.workshop.x + 13, LANDMARKS.workshop.z + 9, 0.5);
-    rack(LANDMARKS.workshop.x + 17, LANDMARKS.workshop.z + 2, 1.15);
+    rack(LANDMARKS.workshop.x + 13, LANDMARKS.workshop.z + 9, faceCenter(LANDMARKS.workshop.x, LANDMARKS.workshop.z));
+    rack(LANDMARKS.workshop.x + 17, LANDMARKS.workshop.z + 2, faceCenter(LANDMARKS.workshop.x, LANDMARKS.workshop.z));
     mergedMesh(rackParts);
   }
 
@@ -2157,14 +2326,10 @@ export function buildTown(THREE, scene, onNotice) {
     colliders.push({ x, z, r: 1.9 });
     return g;
   }
-  proxies.cart = stall(LANDMARKS.market.x, LANDMARKS.market.z, 0.7, 0xa84a3a, 0);
-  stall(-27, 8, 1.25, 0x3f6e5a, 1);
-  stall(-14, 27, 0.15, 0xc47b2b, 2);
-  stall(18, 24, -0.5, 0x5e4a6e, 3);
-  stall(58, 44, -0.9, 0xa84a3a, 1);      // 商業街口
-  stall(76, 58, -2.2, 0x3f6e5a, 2);
-  stall(-44, 52, 0.9, 0xc47b2b, 3);      // 酒吧民宿區
-  stall(8, -58, 0.1, 0x5e4a6e, 0);       // 北大街
+  STALL_DEFS.forEach(([x, z, ry, color, variant], i) => {
+    const g = stall(x, z, ry, color, variant);
+    if (i === 0) proxies.cart = g;
+  });
 
   /* ---------- 城牆環＋三城門（取代護欄；安全區＝城牆內，FENCE_R=171） ---------- */
   const exitAngles = CITY_GATES.map(g => g.ang);
@@ -2301,37 +2466,72 @@ export function buildTown(THREE, scene, onNotice) {
   }
   proxies.gate = null; // 城門 GLB 若載入成功，置於北門外側作獸道門樓
 
-  /* ---------- 植被與岩石（InstancedMesh） ---------- */
+  /* ---------- 植被與岩石（InstancedMesh） ----------
+     樹木精細化（2026-12-26）：針葉松/闊葉兩型共用合併幾何（trees.js），
+     取代單圓錐樹冠；鎮內樹位置以樹冠半徑對建築 OBB/攤位/環街淨空，
+     treeBuildingAudit() 稽核交集應為 0（原固定座標未避建築，樹冠插入牆面）。 */
+  const pineGeo = makePineGeo(THREE), broadGeo = makeBroadleafGeo(THREE);
+  const treeMat = treeMaterial(THREE);
   const treeCount = 340;
-  const trunkI = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.16, 0.26, 2.6, 7), mat(0x5e4630, 1), treeCount);
-  const crownI = new THREE.InstancedMesh(new THREE.ConeGeometry(1.9, 5.6, 8), mat(PAL.pineDark, 1), treeCount);
-  const crown2I = new THREE.InstancedMesh(new THREE.ConeGeometry(1.35, 4.2, 8), mat(0x3a5e3e, 1), treeCount);
-  let placed = 0, guard = 0;
-  while (placed < treeCount && guard++ < 6000) {
+  const pineI = new THREE.InstancedMesh(pineGeo, treeMat, treeCount);
+  const broadI = new THREE.InstancedMesh(broadGeo, treeMat, treeCount);
+  let pinePlaced = 0, broadPlaced = 0, guard = 0;
+  const treeTint = new THREE.Color();
+  while (pinePlaced + broadPlaced < treeCount && guard++ < 6000) {
     const a = Math.random() * Math.PI * 2;
     const r = 186 + Math.pow(Math.random(), 0.7) * 330;
     const x = Math.cos(a) * r, z = Math.sin(a) * r;
     if (gateCorridorHit(x, z, 9)) continue; // 三城門走廊淨空（樹）
-    const s = 0.8 + Math.random() * 1.15;
+    const s = 0.85 + Math.random() * 1.1;
     dummy.rotation.set(0, Math.random() * 6.28, 0);
-    dummy.position.set(x, 1.3 * s, z); dummy.scale.setScalar(s); dummy.updateMatrix();
-    trunkI.setMatrixAt(placed, dummy.matrix);
-    dummy.position.y = (2.6 + 2.6) * s; dummy.updateMatrix();
-    crownI.setMatrixAt(placed, dummy.matrix);
-    dummy.position.y = (2.6 + 4.6) * s; dummy.updateMatrix();
-    crown2I.setMatrixAt(placed, dummy.matrix);
-    placed++;
+    dummy.position.set(x, 0, z);
+    dummy.scale.set(s * (0.9 + Math.random() * 0.25), s, s * (0.9 + Math.random() * 0.25));
+    dummy.updateMatrix();
+    treeTint.setHSL(0.32 + Math.random() * 0.04, 0.32, 0.5 + Math.random() * 0.16);
+    if (Math.random() < 0.58) { pineI.setMatrixAt(pinePlaced, dummy.matrix); pineI.setColorAt(pinePlaced++, treeTint); }
+    else { broadI.setMatrixAt(broadPlaced, dummy.matrix); broadI.setColorAt(broadPlaced++, treeTint); }
   }
-  trunkI.count = crownI.count = crown2I.count = placed;
-  crownI.castShadow = crown2I.castShadow = true;
-  trunkI.frustumCulled = crownI.frustumCulled = crown2I.frustumCulled = false;
-  group.add(trunkI, crownI, crown2I);
-  // 鎮內零星樹（instanced 樹幹＋雙層樹冠）
-  const townTreePos = [[-38, -18], [28, 44], [-64, 40], [72, -38], [-24, -44], [52, 8], [-96, -8], [88, 58]];
-  const townTrunkI = instanced(new THREE.CylinderGeometry(0.2, 0.32, 3, 8), mat(0x5e4630, 1),
-    townTreePos.map(([tx, tz]) => ({ p: [tx, 1.5, tz] })));
-  const townCrownI = instanced(new THREE.ConeGeometry(2.3, 6.4, 9), mat(PAL.pineDark, 1),
-    townTreePos.map(([tx, tz], i) => ({ p: [tx, 6, tz], s: [1, 0.92 + (i % 3) * 0.14, 1] })));
+  pineI.count = pinePlaced; broadI.count = broadPlaced;
+  pineI.castShadow = broadI.castShadow = true;
+  pineI.frustumCulled = broadI.frustumCulled = false;
+  group.add(pineI, broadI);
+  const perimeterTrees = { pineI, broadI, pineFull: pinePlaced, broadFull: broadPlaced };
+  // 鎮內樹：針葉/闊葉交錯，種子搜尋淨空位置（原固定座標未避建築，
+  // 樹冠插入牆面屋簷——層主截圖）。候選落在排屋間隙帶，樹冠 OBB 對
+  // 建築/攤位間距 ≥0.6、避環街與放射動線才接受；treeBuildingAudit 驗證。
+  const townTrees = [];
+  {
+    let tSeed = 34026;
+    const trnd = () => (tSeed = (tSeed * 1103515245 + 12345) % 2147483648) / 2147483648;
+    const bands = [37.5, 64, 94, 124, 149];
+    let guard2 = 0;
+    while (townTrees.length < 14 && guard2++ < 4000) {
+      const type = townTrees.length % 2 ? "pine" : "broad";
+      const s = 0.92 + trnd() * 0.28;
+      const a = trnd() * Math.PI * 2;
+      const r = bands[Math.floor(trnd() * bands.length)] + (trnd() - 0.5) * 2.4;
+      const x = Math.cos(a) * r, z = Math.sin(a) * r;
+      const crownR = TREE_CROWN_R[type] * s;
+      const crown = { x, z, w: crownR * 2, d: crownR * 2, ry: 0 };
+      if (houseSpecs.some(h => obbGap(crown, h) < 0.6)) continue;
+      if (STALL_OBBS.some(st => obbGap(crown, st) < 0.6)) continue;
+      if (RING_STREETS.some(rr => Math.abs(r - rr) < 3.6 + crownR + 0.4)) continue;
+      if (corridors.some(([p1, p2]) => segDist(x, z, p1, p2) < crownR + 2.2)) continue;
+      if (townTrees.some(([tx, tz]) => Math.hypot(tx - x, tz - z) < 16)) continue;
+      townTrees.push([+x.toFixed(1), +z.toFixed(1), type, +s.toFixed(2)]);
+    }
+  }
+  const townTreePos = townTrees.map(([tx, tz]) => [tx, tz]);
+  const townTreeIms = [];
+  for (const type of ["pine", "broad"]) {
+    const list = townTrees.filter(t => t[2] === type).map(([tx, tz, , s], i) => ({
+      p: [tx, 0, tz], r: [0, i * 1.7 + (type === "pine" ? 0.4 : 1.1), 0],
+      s: [s, s * (0.94 + (i % 3) * 0.09), s],
+      c: [0xffffff, 0xe8f0dc, 0xd8e8c8][i % 3] }));
+    const im = instanced(type === "pine" ? pineGeo : broadGeo, treeMat, list);
+    im.castShadow = true;
+    townTreeIms.push(im);
+  }
   for (const [tx, tz] of townTreePos) colliders.push({ x: tx, z: tz, r: 0.55 });
   const rockI = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), mat(0x7d7f7c, 1), 130);
   for (let i = 0; i < 130; i++) {
@@ -2416,10 +2616,10 @@ export function buildTown(THREE, scene, onNotice) {
 
     // 場院：市場/工坊木板棧道、競標所石板場、秤重所木板、旅店土場（邊緣羽化）
     yardMesh(plankTex, 4, -20, 17, 37, 27, 0.18, 0.019);
-    yardMesh(plankTex, 4, LANDMARKS.workshop.x, LANDMARKS.workshop.z, 27, 19, -0.9, 0.019, 0xe2d2b8);
-    yardMesh(pavingTex, 3.6, LANDMARKS.auction.x, LANDMARKS.auction.z, 26, 19, -0.6, 0.019, 0xead9bc);
-    yardMesh(plankTex, 4, LANDMARKS.scale.x, LANDMARKS.scale.z, 21, 15, -0.35, 0.019, 0xd8c8ac);
-    yardMesh(dirtTex, 5, LANDMARKS.inn.x, LANDMARKS.inn.z, 24, 17, 0.5, 0.018, 0xcbb894);
+    yardMesh(plankTex, 4, LANDMARKS.workshop.x, LANDMARKS.workshop.z, 27, 19, faceCenter(LANDMARKS.workshop.x, LANDMARKS.workshop.z), 0.019, 0xe2d2b8);
+    yardMesh(pavingTex, 3.6, LANDMARKS.auction.x, LANDMARKS.auction.z, 26, 19, faceCenter(LANDMARKS.auction.x, LANDMARKS.auction.z), 0.019, 0xead9bc);
+    yardMesh(plankTex, 4, LANDMARKS.scale.x, LANDMARKS.scale.z, 21, 15, faceCenter(LANDMARKS.scale.x, LANDMARKS.scale.z), 0.019, 0xd8c8ac);
+    yardMesh(dirtTex, 5, LANDMARKS.inn.x, LANDMARKS.inn.z, 24, 17, faceCenter(LANDMARKS.inn.x, LANDMARKS.inn.z), 0.018, 0xcbb894);
     flushYards();
     floorStats.yards = 5;
 
@@ -2429,18 +2629,19 @@ export function buildTown(THREE, scene, onNotice) {
     for (const [r0, r1] of [[62, 82], [92, 112], [122, 139], [149, 164]]) {
       const cands = [];
       for (let a = 0; a < Math.PI * 2; a += 0.045) {
+        // OBB 精確距離（2026-12-26：原中心距近似會漏判建築角落，
+        // buildingRoadAudit 巷弄項出現 2 處侵入）；門檻 1.9 > 稽核 1.7
+        const pa = [Math.cos(a) * (r0 - 3), Math.sin(a) * (r0 - 3)];
+        const pb = [Math.cos(a) * (r1 + 3), Math.sin(a) * (r1 + 3)];
         let minD = 1e9;
-        for (let r = r0; r <= r1; r += 4) {
-          const x = Math.cos(a) * r, z = Math.sin(a) * r;
-          for (const s of houseSpecs)
-            minD = Math.min(minD, Math.hypot(s.x - x, s.z - z) - Math.max(s.w, s.d) / 2);
-        }
+        for (const s of houseSpecs)
+          minD = Math.min(minD, obbSegDist(s.x, s.z, s.w, s.d, s.ry, pa, pb));
         cands.push({ a, minD });
       }
       cands.sort((p1, p2) => p2.minD - p1.minD);
       let picked = 0;
       for (const c of cands) {
-        if (picked >= 3 || c.minD < 1.1) break;
+        if (picked >= 3 || c.minD < 1.9) break;
         const midR = (r0 + r1) / 2;
         if (nearCorridor(Math.cos(c.a) * midR, Math.sin(c.a) * midR, 8)) continue;
         if (alleySegments.some(sg => sg.r0 === r0 &&
@@ -2487,10 +2688,10 @@ export function buildTown(THREE, scene, onNotice) {
         part.c = 0xd8c8ac; shoulderParts.push(part);
       }
     };
-    for (const [lm, width] of [[LANDMARKS.auction, 6.4], [LANDMARKS.inn, 6.4],
-        [LANDMARKS.office, 5.6], [LANDMARKS.market, 6], [LANDMARKS.record, 4.6], [LANDMARKS.board, 4.6]]) {
+    for (const [lm, width, endDist] of [[LANDMARKS.auction, 6.4, DOOR_END.auction], [LANDMARKS.inn, 6.4, 3],
+        [LANDMARKS.office, 5.6, DOOR_END.office], [LANDMARKS.market, 6, 3], [LANDMARKS.record, 4.6, 3], [LANDMARKS.board, 4.6, 3]]) {
       const len = Math.hypot(lm.x, lm.z), ux = lm.x / len, uz = lm.z / len;
-      shoulderStrip(ux * 20, uz * 20, lm.x - ux * 3, lm.z - uz * 3, width / 2);
+      shoulderStrip(ux * 20, uz * 20, lm.x - ux * endDist, lm.z - uz * endDist, width / 2);
     }
     for (const gateDef of CITY_GATES) {
       const dx = Math.cos(gateDef.ang), dz = Math.sin(gateDef.ang);
@@ -2503,15 +2704,16 @@ export function buildTown(THREE, scene, onNotice) {
     shoulder.renderOrder = 1;
     floorStats.streetShoulders = shoulderParts.length;
     const radialDefs = [
-      [LANDMARKS.auction, 6.4], [LANDMARKS.inn, 6.4], [LANDMARKS.office, 5.6],
-      [LANDMARKS.market, 6], [LANDMARKS.record, 4.6], [LANDMARKS.board, 4.6]
+      [LANDMARKS.auction, 6.4, DOOR_END.auction], [LANDMARKS.inn, 6.4, 3], [LANDMARKS.office, 5.6, DOOR_END.office],
+      [LANDMARKS.market, 6, 3], [LANDMARKS.record, 4.6, 3], [LANDMARKS.board, 4.6, 3]
     ];
     const radialParts = [];
-    for (const [lm, width] of radialDefs) {
+    for (const [lm, width, endDist] of radialDefs) {
       const len = Math.hypot(lm.x, lm.z), ux = lm.x / len, uz = lm.z / len;
-      radialParts.push(roadPart(ux * 19, uz * 19, lm.x - ux * 3, lm.z - uz * 3, width, 0.028));
+      radialParts.push(roadPart(ux * 19, uz * 19, lm.x - ux * endDist, lm.z - uz * endDist, width, 0.028));
     }
-    radialParts.push(roadPart(LANDMARKS.auction.x, LANDMARKS.auction.z,
+    const auctionDoor2 = doorPoint(LANDMARKS.auction, DOOR_END.auction);
+    radialParts.push(roadPart(auctionDoor2.x, auctionDoor2.z,
       LANDMARKS.scale.x, LANDMARKS.scale.z, 5, 0.028));
     radialParts.push(roadPart(LANDMARKS.scale.x, LANDMARKS.scale.z,
       LANDMARKS.workshop.x, LANDMARKS.workshop.z, 5, 0.028));
@@ -2673,9 +2875,9 @@ export function buildTown(THREE, scene, onNotice) {
         pushCurb(x, z, ry);
       }
     };
-    for (const [lm, width] of radialDefs) {
+    for (const [lm, width, endDist] of radialDefs) {
       const len = Math.hypot(lm.x, lm.z), ux = lm.x / len, uz = lm.z / len;
-      curbAlong(ux * 22, uz * 22, lm.x - ux * 4, lm.z - uz * 4, width / 2 + 0.35);
+      curbAlong(ux * 22, uz * 22, lm.x - ux * (endDist + 1), lm.z - uz * (endDist + 1), width / 2 + 0.35);
     }
     for (const gateDef of CITY_GATES) {
       const dx = Math.cos(gateDef.ang), dz = Math.sin(gateDef.ang);
@@ -3031,8 +3233,8 @@ export function buildTown(THREE, scene, onNotice) {
     };
     flagPole(18, 14, 7.2, 0xc47b2b, 0.5);           // 廣場南側（避開道路與路燈）
     flagPole(-14, 18, 7.2, 0x3f6e5a, 2.4);
-    flagPole(46.3, -22.7, 6.6, 0xa84a3a, 1.1);      // 競標所前
-    flagPole(38.1, -28.3, 6.6, 0x5e4a6e, 3.6);
+    flagPole(47.0, -23.1, 6.6, 0xa84a3a, 1.1);      // 競標所前
+    flagPole(38.8, -28.7, 6.6, 0x5e4a6e, 3.6);
     mergedMesh(poleParts, vcMat, false); // 細旗杆不投陰影
   }
   /* ---------- 繁榮感：街道人流（instanced 程序小人）＋燈籠串/晾衣/水井裝飾 ---------- */
@@ -3742,10 +3944,14 @@ export function buildTown(THREE, scene, onNotice) {
       return glbStatus;
     }
     const jobs = [
-      ["inn", "env_tudor_tavern_blue.glb", LANDMARKS.inn, 10.5, 0.5],
-      ["auction", "env_tudor_shop_red.glb", LANDMARKS.auction, 9.5, -0.6],
+      ["inn", "env_tudor_tavern_blue.glb", LANDMARKS.inn, 10.5, faceCenter(LANDMARKS.inn.x, LANDMARKS.inn.z)],
+      ["auction", "env_tudor_shop_red.glb", LANDMARKS.auction, 9.5, faceCenter(LANDMARKS.auction.x, LANDMARKS.auction.z)],
       ["cart", "env_market_cart.glb", LANDMARKS.market, 3.4, 0.7],
-      ["workshop", "env_blacksmith_stall.glb", { x: LANDMARKS.workshop.x - 8, z: LANDMARKS.workshop.z + 4 }, 4.2, -0.9],
+      // 工坊 GLB 必須與地標中心重合（2026-12-26 層主實玩回報）：原偏移 (-8,+4)
+      // 使可見工坊距地標/碰撞/鍛造判定點 8.9m，正壓商業街攤位 (58,44)（中心距
+      // 僅 1.6m）且正面中/右超出鍛造 range 9 無法訂做。置於中心、放大至工坊
+      // 棚架尺度，視覺/碰撞/互動/地圖四者一致；stallBuildingAudit 涵蓋此代理。
+      ["workshop", "env_blacksmith_stall.glb", LANDMARKS.workshop, 6.0, faceCenter(LANDMARKS.workshop.x, LANDMARKS.workshop.z)],
       ["gate", "env_south_gatehouse.glb", { x: 17, z: -190 }, 13, -0.35] // 側置北門外，不擋城門走廊軸線
     ];
     for (const [key, file, pos, targetHeight, ry] of jobs) {
@@ -3781,11 +3987,136 @@ export function buildTown(THREE, scene, onNotice) {
       const hits = [];
       for (const c of colliders) if (gateCorridorHit(c.x, c.z, 4.75, c.r)) // 門柱 lateral 5.9-r1.15=4.75 不侵入
         hits.push({ kind: "collider", x: +c.x.toFixed(1), z: +c.z.toFixed(1), r: c.r });
-      for (const b of boxColliders) if (gateCorridorHit(b.x, b.z, 4.75, Math.hypot(b.hw, b.hd)))
-        hits.push({ kind: "building", x: +b.x.toFixed(1), z: +b.z.toFixed(1) });
+      // 建築改 OBB 精確判定（舊版以半對角圓近似，2026-12-25 佈局微調後誤報 1 棟：
+      // 中心 lateral 11.0、半對角 6.4 → 圓近似侵入，但 OBB 實際距大道 ≥4.75m）
+      for (const b of boxColliders) if (CITY_GATES.some(g => {
+        const dx = Math.cos(g.ang), dz = Math.sin(g.ang);
+        return obbSegDist(b.x, b.z, b.hw * 2, b.hd * 2, b.ry,
+          [dx * (FENCE_R - 30), dz * (FENCE_R - 30)],
+          [dx * (FENCE_R + 30), dz * (FENCE_R + 30)]) < 4.75;
+      })) hits.push({ kind: "building", x: +b.x.toFixed(1), z: +b.z.toFixed(1) });
       for (const tw of cornerTowers) if (gateCorridorHit(tw.x, tw.z, 4.75, 4.1))
         hits.push({ kind: "cornerTower", x: +tw.x.toFixed(1), z: +tw.z.toFixed(1), angDeg: tw.angDeg });
       return hits;
+    },
+    // 建築—道路交集稽核：全鎮建築 OBB 對環街/放射路/城門大道/廣場/巷弄，應為空
+    buildingRoadAudit() {
+      const ownBySign = { "旅店": ["inn"], "競標所": ["auction", "auction-scale"],
+        "獵場監辦公室": ["office"], "獵獲秤重所": ["auction-scale", "scale-workshop"],
+        "皮革工坊": ["scale-workshop"], "生態紀錄所": ["record"] };
+      const hits = [];
+      for (const s of houseSpecs) {
+        const roads = buildingRoadHits(s.x, s.z, s.w, s.d, s.ry, ownBySign[s.sign] || []);
+        for (const sg of floorStats.alleySegments || []) { // 巷弄土路寬 3.4
+          const a = [Math.cos(sg.a) * (sg.r0 - 3), Math.sin(sg.a) * (sg.r0 - 3)],
+                b = [Math.cos(sg.a) * (sg.r1 + 3), Math.sin(sg.a) * (sg.r1 + 3)];
+          if (obbSegDist(s.x, s.z, s.w, s.d, s.ry, a, b) < 1.7) roads.push("alley");
+        }
+        if (roads.length) hits.push({ sign: s.sign, x: +s.x.toFixed(1), z: +s.z.toFixed(1), roads });
+      }
+      return hits;
+    },
+    // 建築佈局統一稽核：斜置（偏離環街切線 >5°）/棟距 <2m 對數/每排前緣半徑範圍
+    buildingLayoutAudit() {
+      const devDeg = s2 => {
+        let d = Math.abs(((s2.ry - faceCenter(s2.x, s2.z)) % (Math.PI * 2) + Math.PI * 3) % (Math.PI * 2) - Math.PI);
+        d = Math.min(d, Math.PI * 2 - d) * 180 / Math.PI;
+        return Math.min(d, Math.abs(180 - d));
+      };
+      let slanted = 0, maxDev = 0, gapLt2 = 0, overlap = 0, minGap = Infinity;
+      for (const s2 of houseSpecs) { const dv = devDeg(s2); if (dv > 5) slanted++; maxDev = Math.max(maxDev, dv); }
+      for (let i = 0; i < houseSpecs.length; i++)
+        for (let j = i + 1; j < houseSpecs.length; j++) {
+          const g = obbGap(houseSpecs[i], houseSpecs[j]);
+          if (g < minGap) minGap = g;
+          if (g === 0) overlap++;
+          if (g < 2) gapLt2++;
+        }
+      const rows = {};
+      for (const s2 of houseSpecs) if (s2.row) {
+        const front = Math.hypot(s2.x, s2.z) - s2.d / 2;
+        const r = rows[s2.row] || (rows[s2.row] = { n: 0, frontMin: front, frontMax: front });
+        r.n++; r.frontMin = Math.min(r.frontMin, front); r.frontMax = Math.max(r.frontMax, front);
+      }
+      for (const k in rows) { rows[k].frontMin = +rows[k].frontMin.toFixed(2); rows[k].frontMax = +rows[k].frontMax.toFixed(2); }
+      return { total: houseSpecs.length, slanted, maxDevDeg: +maxDev.toFixed(2),
+        overlapPairs: overlap, gapLt2Pairs: gapLt2, minGap: +minGap.toFixed(2), rows };
+    },
+    // 攤位—建築交集稽核（2026-12-26）：全部攤位 OBB 對全鎮建築 OBB，
+    // 交集（間距 0）與攤販站位落在建築內都應為 0；回報最小間距。
+    // 同日擴大：GLB 代理（旅店/競標所/工坊，宣告足跡＝代理屋規格；推車代理
+    // 即市場攤本身不計）與地標附屬設施（工坊曬皮架×2、紀錄所收容棚）一併
+    // 對攤位稽核——工坊 GLB 原偏移壓攤位正是舊稽核只查程序建築而漏抓。
+    stallBuildingAudit() {
+      const hits = [];
+      let minGap = Infinity;
+      const glbProxies = [
+        { name: "旅店GLB", x: LANDMARKS.inn.x, z: LANDMARKS.inn.z, w: 13, d: 10, ry: faceCenter(LANDMARKS.inn.x, LANDMARKS.inn.z) },
+        { name: "競標所GLB", x: LANDMARKS.auction.x, z: LANDMARKS.auction.z, w: 12, d: 9, ry: faceCenter(LANDMARKS.auction.x, LANDMARKS.auction.z) },
+        { name: "工坊GLB", x: LANDMARKS.workshop.x, z: LANDMARKS.workshop.z, w: 11, d: 9, ry: faceCenter(LANDMARKS.workshop.x, LANDMARKS.workshop.z) }
+      ];
+      const fixtures = [
+        { name: "曬皮架1", x: LANDMARKS.workshop.x + 13, z: LANDMARKS.workshop.z + 9, w: 5.2, d: 0.8, ry: faceCenter(LANDMARKS.workshop.x, LANDMARKS.workshop.z) },
+        { name: "曬皮架2", x: LANDMARKS.workshop.x + 17, z: LANDMARKS.workshop.z + 2, w: 5.2, d: 0.8, ry: faceCenter(LANDMARKS.workshop.x, LANDMARKS.workshop.z) },
+        { name: "收容棚", x: LANDMARKS.record.x - 9, z: LANDMARKS.record.z + 5, w: 7, d: 5, ry: faceCenter(LANDMARKS.record.x, LANDMARKS.record.z) }
+      ];
+      STALL_OBBS.forEach((s2, i) => {
+        for (const h of [...houseSpecs, ...glbProxies, ...fixtures]) {
+          const g = obbGap(s2, h);
+          if (g < minGap) minGap = g;
+          if (g === 0) hits.push({ stall: i, x: s2.x, z: s2.z,
+            building: { x: +h.x.toFixed(1), z: +h.z.toFixed(1), sign: h.sign || h.name } });
+        }
+      });
+      vendorSpots.forEach((v, i) => {
+        for (const h of houseSpecs) {
+          const dx = v.x - h.x, dz = v.z - h.z;
+          const lx = dx * Math.cos(h.ry) - dz * Math.sin(h.ry),
+                lz = dx * Math.sin(h.ry) + dz * Math.cos(h.ry);
+          if (Math.abs(lx) <= h.w / 2 && Math.abs(lz) <= h.d / 2)
+            hits.push({ vendor: i, x: +v.x.toFixed(1), z: +v.z.toFixed(1),
+              building: { x: +h.x.toFixed(1), z: +h.z.toFixed(1), sign: h.sign } });
+        }
+      });
+      return { stalls: STALL_OBBS.length, hits, minGap: +minGap.toFixed(2) };
+    },
+    // 門面淨空稽核（2026-12-26）：全鎮建築門（寬 1.25＋門框外緣 1.62）對
+    // 石基牆裙/壓頂正面分段的橫向交集應為 0（正面缺口 1.9 對齊門中心）。
+    doorClearanceAudit() {
+      const DOOR_GAP = 1.9, doorHalf = 0.81; // 門框柱外緣
+      const hits = [];
+      for (const s of houseSpecs) {
+        for (const [kind, totalW] of [["skirt", s.w + 0.5], ["cap", s.w + 0.72]]) {
+          const segW = (totalW - DOOR_GAP) / 2, segX = DOOR_GAP / 2 + segW / 2;
+          for (const cx of [-segX, segX]) {
+            const overlap = Math.min(doorHalf, cx + segW / 2) - Math.max(-doorHalf, cx - segW / 2);
+            if (overlap > 0) hits.push({ sign: s.sign, kind: s.kind, part: kind,
+              x: +s.x.toFixed(1), z: +s.z.toFixed(1), overlap: +overlap.toFixed(2) });
+          }
+        }
+      }
+      return { houses: houseSpecs.length, doorGap: DOOR_GAP, hits };
+    },
+    // 樹—建築交集稽核（2026-12-26）：鎮內樹以樹冠半徑（非只樹幹點）對
+    // 全鎮建築 OBB/攤位 OBB/環街，間距應 >0；外圍/獵區樹在城牆外無建築。
+    treeBuildingAudit() {
+      const hits = [];
+      let minGap = Infinity;
+      for (const [tx, tz, type, s] of townTrees) {
+        const crown = { x: tx, z: tz, w: TREE_CROWN_R[type] * s * 2, d: TREE_CROWN_R[type] * s * 2, ry: 0 };
+        for (const h of houseSpecs) {
+          const g = obbGap(crown, h);
+          if (g < minGap) minGap = g;
+          if (g === 0) hits.push({ tree: [tx, tz, type], building: { x: +h.x.toFixed(1), z: +h.z.toFixed(1), sign: h.sign } });
+        }
+        for (const st of STALL_OBBS)
+          if (obbGap(crown, st) === 0) hits.push({ tree: [tx, tz, type], stall: [st.x, st.z] });
+        const r = Math.hypot(tx, tz);
+        for (const rr of RING_STREETS)
+          if (Math.abs(r - rr) < 3.6 + TREE_CROWN_R[type] * s)
+            hits.push({ tree: [tx, tz, type], ringStreet: rr });
+      }
+      return { townTrees: townTrees.length, trees: townTrees, hits, minGap: +minGap.toFixed(2) };
     },
     crowdAgents, stallSpots, vendorSpots, crowdAudit, crowdStats, updateCrowd,
     setCityQuality(level) {
@@ -3795,6 +4126,10 @@ export function buildTown(THREE, scene, onNotice) {
         level === "low" ? Math.floor(floorGrassFull * 0.45) : floorGrassFull;
       for (const m of floorScatter) m.visible = level !== "low";
       if (chimneySmoke) chimneySmoke.visible = level !== "low";
+      // 外圍樹畫質減量（均衡 85%、流暢 55%）
+      const treeK = level === "low" ? 0.55 : level === "medium" ? 0.85 : 1;
+      perimeterTrees.pineI.count = Math.floor(perimeterTrees.pineFull * treeK);
+      perimeterTrees.broadI.count = Math.floor(perimeterTrees.broadFull * treeK);
       updateCrowd(0);
     },
     floorStats, buildingStats,
@@ -3807,8 +4142,8 @@ export function buildTown(THREE, scene, onNotice) {
       }
     },
     setVegetationVisible(v) {
-      crownI.visible = crown2I.visible = trunkI.visible = v;
-      townCrownI.visible = townTrunkI.visible = v;
+      perimeterTrees.pineI.visible = perimeterTrees.broadI.visible = v;
+      for (const im of townTreeIms) im.visible = v;
     },
     update(dt, playerPos) {
       t += dt;

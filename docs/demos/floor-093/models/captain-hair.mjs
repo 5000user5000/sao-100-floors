@@ -63,7 +63,7 @@ const SLOPE = [
     return SLOPE.at(-1)[1];
   };
 // a：方向，0 是正前方、正的往她的左邊；y：高度；k：離頭皮多遠（1 是最外層）
-export function onHair(a, y, k = 1) {
+function onHair(a, y, k = 1) {
   const [w, f, b] = ringAt(y),
     x = sin(a),
     z = cos(a),
@@ -509,7 +509,6 @@ function groom(low) {
   for (const [, k0, k1, y0, tips] of [...BACK_TIPS].reverse())
     for (const [x, y] of tips) {
       const a = PI - solve(-PI / 2, PI / 2, v => onHair(PI - v, y, k1).x < x),
-        s = x < 0 ? -1 : 1,
         end = onHair(a, y, k1),
         root = y0 ? onHair(PI - (PI - a) * 0.86, y0, k0) : partAt(0.97, x * 0.12, k0),
         side = step(60, 100, abs(x));

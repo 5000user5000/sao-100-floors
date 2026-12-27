@@ -149,6 +149,21 @@ function sanitizeInventory(input, defaults) {
   return out;
 }
 
+/* 背包（2026-12-26 新增）：容量 20–60（10 的倍數）、待拾掉落清單上限 32 筆。
+   舊存檔無 bag 欄位 → 預設 20 格/無待拾，主程式再做素材計數遷移不遺失。 */
+function sanitizeBag(input) {
+  const cap = isObj(input) && Number.isFinite(input.capacity)
+    ? Math.min(60, Math.max(20, Math.round(input.capacity / 10) * 10)) : 20;
+  const pending = [];
+  if (isObj(input) && Array.isArray(input.pending))
+    for (const p of input.pending.slice(0, 32)) {
+      if (!isObj(p) || !/^[a-z0-9][a-z0-9-]*$/.test(p.id || "") || !Number.isFinite(p.n)) continue;
+      const n = Math.min(999999999, Math.max(0, Math.floor(p.n)));
+      if (n > 0) pending.push({ id: p.id, n });
+    }
+  return { capacity: cap, pending };
+}
+
 /* 壓縮存檔欄位（不改原物件）：數值四捨五入到夠用精度、省略等於預設值的欄位
    （validateSave 讀檔時會補回同一預設值，不遺失進度）。背包 0 與生態各區值
    不省略——省略會被預設值「復活」。只保留已知欄位，避免未知大欄位累積膨脹；
@@ -211,6 +226,8 @@ export function compactSaveData(data) {
   if (savedAt > 0) out.savedAt = savedAt;
   const playerId = str(data.playerId, "", 40).replace(/[\u0000-\u001f\u007f]/g, "");
   if (playerId && playerId !== "PLAYER") out.playerId = playerId;
+  const bag = sanitizeBag(data.bag);
+  if (bag.capacity !== 20 || bag.pending.length) out.bag = bag; // 預設值省略省空間
   if (isObj(data.forge)) out.forge = deepRoundNumbers(data.forge, 0);
   if (Object.keys(flags).length) out.flags = flags;
   if (Object.keys(settings).length) out.settings = settings;
@@ -254,6 +271,7 @@ export function validateSave(raw, defaults) {
       gameMinutes: num(p.gameMinutes, 480, 0, 10000000)
     },
     inventory: sanitizeInventory(raw.inventory, defaults.inventory),
+    bag: sanitizeBag(raw.bag),
     // 鍛造共用模組 toJSON() 原樣保存（其自身 version 由 forge.load 驗證）；
     // M13/H2: gear 筆數上限（內容驗證在 main forgeGear，顯示時跳過未知 base）
     forge: isObj(raw.forge)

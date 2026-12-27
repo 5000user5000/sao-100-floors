@@ -1,6 +1,7 @@
 import { relief } from './relief.js';
 import { march } from './bounce.js';
 import { slab } from './sheets.js';
+import { letter } from './lettering.js';
 
 // 配方常要讀回像素。畫布放在記憶體裡，不必每讀一次就排隊等顯示卡。
 let inMemory = false;
@@ -19,10 +20,11 @@ const jobs = {
     // 部分配方以 document 取得畫布，這裡換成離屏畫布。
     self.document ??= { createElement: () => new OffscreenCanvas(300, 150) };
     drawInMemory();
-    return (await import('./forge.js')).forge(name);
+    return (await import('./fuse.js')).craft(name);
   },
   sheet: (input) => slab(input),
   bounce: march,
+  letter,
 };
 function buffers(o, found = new Set()) {
   if (ArrayBuffer.isView(o)) found.add(o.buffer);

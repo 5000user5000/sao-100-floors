@@ -120,6 +120,16 @@ function plants() {
       return pose(r * k * sin(a), r * y, r * k * cos(a), size, size, size, a, -Math.asin(y) + tip, rand() * tau);
     });
   const topiary = { leaf: around(46, 0.43, 0.46, 0), bloom: around(9, 0.57, 0.3, 0) };
+  // 貼著球心再鋪一層深色的葉，縫隙裡看到的是枝葉，不是光滑的球面。自備亂數，不影響其他花木的位置。
+  const own = random(4371);
+  topiary.deep = leaves(84, (i) => {
+    const y = 1 - (2 * (i + 0.5)) / 84,
+      a = i * 2.39996 + 0.7,
+      k = Math.sqrt(1 - y * y),
+      s = 0.27 + 0.1 * own(),
+      r = 0.425 + 0.035 * own();
+    return pose(r * k * sin(a), r * y, r * k * cos(a), s, s, s, a + 0.5 * (own() - 0.5), -Math.asin(y) + 0.6 * (own() - 0.5), own() * tau);
+  });
   // 垂掛的藤花，上緣在原點。
   const drape = {
     leaf: leaves(18, (i) => {
@@ -149,7 +159,7 @@ function arbor(h, want, flower) {
   for (const { geo, mat, items } of raw.data.values()) {
     const foliage = geo === spray,
       as = foliage ? (mat === pink ? blossoming : leafage) : mat;
-    if (!parts.has(as)) parts.set(as, { foliage, tone: items[0][1], list: [] });
+    if (!parts.has(as)) parts.set(as, { foliage, tone: items.tone(0), list: [] });
     const shape = foliage ? blade : geo.parameters?.radialSegments === 7 ? stick : geo;
     for (const [m, color] of items)
       parts.get(as).list.push({ geo: shape, matrix: m.premultiply(shift), ...(foliage && { color, lift: 0.18 }) });
@@ -162,9 +172,7 @@ function arbor(h, want, flower) {
 // ---------------------------------------------------------------------------
 class Yard extends Batch {
   put(geo, mat, color, matrix) {
-    const key = geo.id + '-' + mat.id;
-    if (!this.data.has(key)) this.data.set(key, { geo, mat, items: [] });
-    this.data.get(key).items.push([matrix, color]);
+    this.rows(geo, mat).push([matrix, color]);
   }
   stamp(proto, matrix, swap = {}) {
     for (const { geo, mat, items } of proto.data.values())
@@ -395,6 +403,7 @@ export function plantGarden(parent, spots) {
       b.b(marble, 0xffe9c4, x, FLOOR + 0.56, z, 0.86, 0.09, 0.86, pi / 4);
       const m = pose(x, FLOOR + 1.06, z, 1, 1, 1, rand() * tau);
       b.put(topiary.leaf, vineMat, pick(greens), m);
+      b.put(topiary.deep, vineMat, 0x3f6a2c, m);
       b.put(topiary.bloom, blossomMat, tones[0], m);
       b.add(ball, matte, 0x35522a, x, FLOOR + 1.06, z, 0.42, 0.42, 0.42);
       block(x, z, 0.7);

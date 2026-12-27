@@ -397,6 +397,13 @@ export function arcade(b, x, z, w) {
         b.beam(metal, iron, [u, 3.55, z], [u + s * 1.45, 4.92, z], 0.12);
         b.add(ring, metal, brass, u + s * 0.49, 4.52, z, 0.31, 0.31, 0.31);
       }
+    // 後排立柱。拱廊四面臨空，只有前排時屋頂後半懸在空中。
+    b.add(post, bronze, iron, u, 2.48, z - 4, 0.154, 5, 0.154);
+    b.b(limestone, 0xf7e0bd, u, 0.35, z - 4, 0.6, 0.68, 0.6);
+    for (let y of [0.76, 4.35, 4.85]) b.add(post, metal, brass, u, y, z - 4, 0.225, 0.13, 0.225);
+    for (let s of [-1, 1])
+      if (j + s >= 0 && j + s <= n) b.beam(metal, iron, [u, 3.75, z - 4], [u + s * 1.2, 4.88, z - 4], 0.1);
+    b.beam(metal, iron, [u, 4.98, z], [u, 4.98, z - 4], 0.13);
     for (let i = 0; i < 16; i++) {
       const a = ((i + 0.5) * pi) / 16;
       b.b(bronze, brass, u, 5 + sin(a) * 2.09, z - 2 + cos(a) * 2.09, 0.1, 0.109, 0.43, 0, pi / 2 - a);
@@ -416,7 +423,7 @@ export function arcade(b, x, z, w) {
   }
   for (let j = 0; j < 48; j++)
     b.add(ball, metal, brass, x - w / 2 + (j * w) / 48, 5, z + 0.13, 0.051, 0.051, 0.051);
-  for (let y of [4.88, 5.08]) b.b(metal, iron, x, y, z, w + 0.5, 0.17, 0.24);
+  for (let y of [4.88, 5.08]) for (const d of [0, 4]) b.b(metal, iron, x, y, z - d, w + 0.5, 0.17, 0.24);
 }
 export function stalls(parent) {
   for (const s of [-1, 1]) {

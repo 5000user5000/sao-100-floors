@@ -1,0 +1,294 @@
+{
+  "schema_version": 1,
+  "prefix": "floor-043/",
+  "files": {
+    "models/boss/realm-earth-targon.glb": {
+      "revision": "9d80690d7904f0795ba75c3da65cb3d99ce6a7fe",
+      "bytes": 2084248,
+      "sha256": "76fbbcfa02213132b15e4a355a3b697a527650bac6762ff3bfd1f299376342e1",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層土世界（階硯臺）野外首領：縛岩重刑官・塔爾貢（Targon, the Bound Earth Executioner）3D 模型"
+    },
+    "models/boss/realm-fire-kaelthas.glb": {
+      "revision": "9d80690d7904f0795ba75c3da65cb3d99ce6a7fe",
+      "bytes": 1640904,
+      "sha256": "f270beafac7409282f26713f402ba8862840423a6dfcbf21606e2432d30448cf",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層火世界（鳴汽谷）野外首領：熾骸骨翼・燼炎裁決者 凱爾薩斯（Kael'thas, the Cinder Adjudicator）3D 模型"
+    },
+    "models/boss/realm-metal-geng-jun.glb": {
+      "revision": "9d80690d7904f0795ba75c3da65cb3d99ce6a7fe",
+      "bytes": 1679156,
+      "sha256": "7708bf026575986b7bfd9a6c36b06d6550e050f1201fd7c412467c3367a01fd9",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層金世界（鳴鉚嶺）野外首領：鎏金重鎧龍・庚鈞（Geng Jun）3D 模型"
+    },
+    "models/boss/realm-water-serentis.glb": {
+      "revision": "9d80690d7904f0795ba75c3da65cb3d99ce6a7fe",
+      "bytes": 1577984,
+      "sha256": "789eb8ac304c37f4580111702c8c34e735d14567abb386b0c902c55dba97c51a",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層水世界（鏡堤）野外首領：潮汐裁決者・塞壬提斯（Tide-Arbiter Serentis）3D 模型"
+    },
+    "models/boss/realm-wood-canggu.glb": {
+      "revision": "9d80690d7904f0795ba75c3da65cb3d99ce6a7fe",
+      "bytes": 1773464,
+      "sha256": "44712fe22c9a7f6d0e3f002eb12fe2174245a156fd2bc751369cea69e9116812",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層木世界（軸木林）野外首領：朽林武尊・蒼骨（Canggu, Warlord of the Withered Grove）3D 模型"
+    },
+    "models/boss/tower-phase1-gorgon.glb": {
+      "revision": "9d80690d7904f0795ba75c3da65cb3d99ce6a7fe",
+      "bytes": 1919640,
+      "sha256": "ec19bbbfa50b859c4bbe64efa8942b843284ca0f1708419e0cbd09995425fd18",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層孤塔守層 Boss 第一形態（惡魔）：重枷惡魔・戈爾貢（Gorgon, the Chained Juggernaut）3D 模型"
+    },
+    "models/boss/tower-phase2-seraphina.glb": {
+      "revision": "9d80690d7904f0795ba75c3da65cb3d99ce6a7fe",
+      "bytes": 2329916,
+      "sha256": "46b33cc2090254fbc7d766b67d20afa243b0735ca4fbdcdc1697c29f7d5f3b11",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層孤塔守層 Boss 第二形態（天使）：折光雙刃・瑟拉菲娜（Seraphina, the Refracted Twin-Blades）3D 模型"
+    },
+    "models/boss/tower-phase3-azrael.glb": {
+      "revision": "9d80690d7904f0795ba75c3da65cb3d99ce6a7fe",
+      "bytes": 2395552,
+      "sha256": "d6dd1bb5c5af12b0da2a39ebf74db1fba14dae6c15516aa045900b3f67a2234d",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層孤塔守層 Boss 第三形態（終極雙翼）：五行墮神・阿茲拉爾（Azrael, Sovereign of the Fivefold Abyss）3D 模型"
+    },
+    "models/monsters/blue-caged-chick.glb": {
+      "revision": "9d80690d7904f0795ba75c3da65cb3d99ce6a7fe",
+      "bytes": 765624,
+      "sha256": "ac4bcd21a5cc1cdc7f773eea43482b2cb2f68bd858c22dffa71ce2638d9c0ce7",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層淺藍色花海小野怪：囚羽雛怪（Caged Chick）3D 模型"
+    },
+    "models/monsters/blue-gallows-feather.glb": {
+      "revision": "9d80690d7904f0795ba75c3da65cb3d99ce6a7fe",
+      "bytes": 1228532,
+      "sha256": "ad4a8ba31feb7f69c98e4c3816d3b1a72a7423997d421e2136d8ef74790bea46",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層淺藍色花海精英大野怪：判罪鴉羽（Gallows Feather）3D 模型"
+    },
+    "models/monsters/orange-porcelain-hound.glb": {
+      "revision": "9d80690d7904f0795ba75c3da65cb3d99ce6a7fe",
+      "bytes": 748952,
+      "sha256": "8f202486e001f2efddd33eecb62326bbed568994731176b1b651fdce9dd221a2",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層淺橙色花海小野怪：白瓷獵犬（Porcelain Hound）3D 模型"
+    },
+    "models/monsters/orange-porcelain-lancer.glb": {
+      "revision": "9d80690d7904f0795ba75c3da65cb3d99ce6a7fe",
+      "bytes": 1241404,
+      "sha256": "31f7f3abe440a470495921f62a84af518105b1a7722fe2ff1c09273d4312cc2c",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層淺橙色花海精英大野怪：白瓷王庭槍騎（Porcelain Royal Lancer）3D 模型"
+    },
+    "models/monsters/pink-gilded-hornet-scorpion.glb": {
+      "revision": "9d80690d7904f0795ba75c3da65cb3d99ce6a7fe",
+      "bytes": 1221360,
+      "sha256": "829551a157039232d2786f774028200129ec943e2b78e6b9e9f542947d99d055",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層淺粉色花海精英大野怪：鎏金蜂蠍督軍（Gilded Hornet-Scorpion Commander）3D 模型"
+    },
+    "models/monsters/pink-twin-needle-vialbug.glb": {
+      "revision": "9d80690d7904f0795ba75c3da65cb3d99ce6a7fe",
+      "bytes": 751632,
+      "sha256": "c5620b7fa11cff483a90f66168b42c2d2683f2897a237f9aa6dd884abe6e7b3f",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層淺粉色花海小野怪：雙針藥罐蟲（Twin-Needle Vialbug）3D 模型"
+    },
+    "models/monsters/purple-crimson-shears.glb": {
+      "revision": "9d80690d7904f0795ba75c3da65cb3d99ce6a7fe",
+      "bytes": 1239136,
+      "sha256": "db0bf51e62327bcc9d91e4ed8105499b34d86635ff7660870da724ad9c3b866e",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層淺紫色花海精英大野怪：紅綢剪娘（Crimson Shears）3D 模型"
+    },
+    "models/monsters/purple-spool-puppet.glb": {
+      "revision": "9d80690d7904f0795ba75c3da65cb3d99ce6a7fe",
+      "bytes": 837084,
+      "sha256": "57ef60b896c112933b7b46f40d8bfbc928dd9f7f9211b23d0da9199204a6bfc2",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層淺紫色花海小野怪：線軸木傀（Spool Puppet）3D 模型"
+    },
+    "models/monsters/white-astrolabe-fawn.glb": {
+      "revision": "9d80690d7904f0795ba75c3da65cb3d99ce6a7fe",
+      "bytes": 780716,
+      "sha256": "d640b1867581f4600cc9261a2efb578f800fac4c311003377e0f7463d1921b15",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層淺白色花海小野怪：星盤幼鹿（Astrolabe Fawn）3D 模型"
+    },
+    "models/monsters/white-eclipse-stag.glb": {
+      "revision": "9d80690d7904f0795ba75c3da65cb3d99ce6a7fe",
+      "bytes": 1194708,
+      "sha256": "1930be15a35a2a38088f1512d7ebfeacefb7d4da2c038e223f9c9a3103309143",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層淺白色花海精英大野怪：蝕星重甲鹿神（Eclipse Armoured Stag）3D 模型"
+    },
+    "ui/boss/realm-earth-targon.webp": {
+      "revision": "9d80690d7904f0795ba75c3da65cb3d99ce6a7fe",
+      "bytes": 118198,
+      "sha256": "423921040f4eaa291475b9f875f78590c34851469b1ee81b541b6e5a2f73851d",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層土世界（階硯臺）野外首領：縛岩重刑官・塔爾貢（Targon, the Bound Earth Executioner）預覽圖"
+    },
+    "ui/boss/realm-fire-kaelthas.webp": {
+      "revision": "9d80690d7904f0795ba75c3da65cb3d99ce6a7fe",
+      "bytes": 111464,
+      "sha256": "299eba25ad5c607fd2aee3e89750c28ce62f7b1a575aec84e3d0718e3f395b0a",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層火世界（鳴汽谷）野外首領：熾骸骨翼・燼炎裁決者 凱爾薩斯（Kael'thas, the Cinder Adjudicator）預覽圖"
+    },
+    "ui/boss/realm-metal-geng-jun.webp": {
+      "revision": "9d80690d7904f0795ba75c3da65cb3d99ce6a7fe",
+      "bytes": 106010,
+      "sha256": "ccd810406762ff957ecd3abbdd33abc8bcceb7072bc05c8aa4aac5b5449ae9ca",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層金世界（鳴鉚嶺）野外首領：鎏金重鎧龍・庚鈞（Geng Jun）預覽圖"
+    },
+    "ui/boss/realm-water-serentis.webp": {
+      "revision": "9d80690d7904f0795ba75c3da65cb3d99ce6a7fe",
+      "bytes": 102170,
+      "sha256": "9ec96a741791ad01d86204d4cb95effa58f796da710cbeaef60cd990cb157520",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層水世界（鏡堤）野外首領：潮汐裁決者・塞壬提斯（Tide-Arbiter Serentis）預覽圖"
+    },
+    "ui/boss/realm-wood-canggu.webp": {
+      "revision": "9d80690d7904f0795ba75c3da65cb3d99ce6a7fe",
+      "bytes": 93462,
+      "sha256": "af68a3fc05803667947acc08d2b5fbc2c198ad36d20dfaf9cec2bb43dfde5dd7",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層木世界（軸木林）野外首領：朽林武尊・蒼骨（Canggu, Warlord of the Withered Grove）預覽圖"
+    },
+    "ui/boss/tower-phase1-gorgon.webp": {
+      "revision": "9d80690d7904f0795ba75c3da65cb3d99ce6a7fe",
+      "bytes": 129364,
+      "sha256": "78400599eb0c70798cc10fbb9ec6be0e6ef548e64fe5919c369b2209b2ab1d04",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層孤塔守層 Boss 第一形態（惡魔）：重枷惡魔・戈爾貢（Gorgon, the Chained Juggernaut）預覽圖"
+    },
+    "ui/boss/tower-phase2-seraphina.webp": {
+      "revision": "9d80690d7904f0795ba75c3da65cb3d99ce6a7fe",
+      "bytes": 94642,
+      "sha256": "b8d8df4cb653aa32040a4a886dac8958fc6eb9385a1c653af877cbbe7a306230",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層孤塔守層 Boss 第二形態（天使）：折光雙刃・瑟拉菲娜（Seraphina, the Refracted Twin-Blades）預覽圖"
+    },
+    "ui/boss/tower-phase3-azrael.webp": {
+      "revision": "9d80690d7904f0795ba75c3da65cb3d99ce6a7fe",
+      "bytes": 121752,
+      "sha256": "2a4fe02eb249b1e02390a2d876ecdc19d2e95b4c9e441515451dec29d675a9df",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層孤塔守層 Boss 第三形態（終極雙翼）：五行墮神・阿茲拉爾（Azrael, Sovereign of the Fivefold Abyss）預覽圖"
+    },
+    "ui/monsters/blue-caged-chick.webp": {
+      "revision": "9d80690d7904f0795ba75c3da65cb3d99ce6a7fe",
+      "bytes": 63956,
+      "sha256": "22b42badef219cb0873381b4a2794777846d00712aea0bf4a1ed112af12408aa",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層淺藍色花海小野怪：囚羽雛怪（Caged Chick）預覽圖"
+    },
+    "ui/monsters/blue-gallows-feather.webp": {
+      "revision": "9d80690d7904f0795ba75c3da65cb3d99ce6a7fe",
+      "bytes": 90328,
+      "sha256": "de44ec18dbe1e60b8cf7489793d6f83b8c9e37b0c9f914f360a6343e6d2eca88",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層淺藍色花海精英大野怪：判罪鴉羽（Gallows Feather）預覽圖"
+    },
+    "ui/monsters/orange-porcelain-hound.webp": {
+      "revision": "9d80690d7904f0795ba75c3da65cb3d99ce6a7fe",
+      "bytes": 62334,
+      "sha256": "54f89a0539127e3293097fc1c0b175e47774ee89dbaad29d82a8de9c7fa22436",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層淺橙色花海小野怪：白瓷獵犬（Porcelain Hound）預覽圖"
+    },
+    "ui/monsters/orange-porcelain-lancer.webp": {
+      "revision": "9d80690d7904f0795ba75c3da65cb3d99ce6a7fe",
+      "bytes": 69158,
+      "sha256": "da683d0b18244addd7a33ce875567dabad012adc975a847a5e72847e13e81e06",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層淺橙色花海精英大野怪：白瓷王庭槍騎（Porcelain Royal Lancer）預覽圖"
+    },
+    "ui/monsters/pink-gilded-hornet-scorpion.webp": {
+      "revision": "9d80690d7904f0795ba75c3da65cb3d99ce6a7fe",
+      "bytes": 92786,
+      "sha256": "7032bc66457db5161ff7b66c282258350fbba43336bb89f2615ff99d6251e47c",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層淺粉色花海精英大野怪：鎏金蜂蠍督軍（Gilded Hornet-Scorpion Commander）預覽圖"
+    },
+    "ui/monsters/pink-twin-needle-vialbug.webp": {
+      "revision": "9d80690d7904f0795ba75c3da65cb3d99ce6a7fe",
+      "bytes": 68448,
+      "sha256": "572c6036d3bf595f183b5dff34917997c354b262435f7b6440d5e1c8112241a1",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層淺粉色花海小野怪：雙針藥罐蟲（Twin-Needle Vialbug）預覽圖"
+    },
+    "ui/monsters/purple-crimson-shears.webp": {
+      "revision": "9d80690d7904f0795ba75c3da65cb3d99ce6a7fe",
+      "bytes": 91636,
+      "sha256": "feed0f00183e29e40e88d2679a001378c9f162e04464b271fe477a2a4c6c7fec",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層淺紫色花海精英大野怪：紅綢剪娘（Crimson Shears）預覽圖"
+    },
+    "ui/monsters/purple-spool-puppet.webp": {
+      "revision": "9d80690d7904f0795ba75c3da65cb3d99ce6a7fe",
+      "bytes": 58892,
+      "sha256": "a2e32ebfb33943c70b4bce17021deaae9fca5b98b332e42a7227abc380ba9656",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層淺紫色花海小野怪：線軸木傀（Spool Puppet）預覽圖"
+    },
+    "ui/monsters/white-astrolabe-fawn.webp": {
+      "revision": "9d80690d7904f0795ba75c3da65cb3d99ce6a7fe",
+      "bytes": 67774,
+      "sha256": "88b94e3ee04e1caa5441d9c8bf7d32f64293b336a4422d4070f68912c57f8386",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層淺白色花海小野怪：星盤幼鹿（Astrolabe Fawn）預覽圖"
+    },
+    "ui/monsters/white-eclipse-stag.webp": {
+      "revision": "9d80690d7904f0795ba75c3da65cb3d99ce6a7fe",
+      "bytes": 84924,
+      "sha256": "b7aca05d444a9b74c5ce8aab8405ad540a23d43ec921818a0e76ee87ac5fa3b5",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層淺白色花海精英大野怪：蝕星重甲鹿神（Eclipse Armoured Stag）預覽圖"
+    }
+  }
+}

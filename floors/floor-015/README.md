@@ -34,7 +34,7 @@ human_curator: "@Lun8211"
 | **核心四件套與雙語總覽** | [`README.md`](./README.md) · [`README.en.md`](./README.en.md) · [`boss.md`](./boss.md) · [`environment.yaml`](./environment.yaml) · [`audio.md`](./audio.md) | 空間拓撲（中英雙語完整版）、5 血條海閘 Boss、全感官與 3D 物理參數、動態潮汐配樂 |
 | **狀態機劇本（5 篇）** | [`主線：搶在鐘響之前`](./quests/quest-f015-before-the-bell.md) · [`支線：鹽道渡口的第一班籠`](./quests/quest-f015-salt-convoy.md) · [`支線：聽鐘的測潮人`](./quests/quest-f015-bell-listener.md) · [`隱藏：退潮底谷的鍛造鐵印`](./quests/quest-f015-quench-seal.md) · [`支線：鐘響之前，先把梯子修好（@bruceko）`](./quests/quest-tide-niche-keeper.md) | 5 篇以 `world_flags` 互相聯動、具真實代價的多分支互動劇本（含 Tier 2 社群共創） |
 | **外圈地誌與外圈支線（17 篇）** | [`外圈地誌：53 個地點`](./outer-disc.md) · 支線索引見該頁 | 直徑 8.6 公里圓盤在 3D Demo 的實作內容：各聚落座標、居民代表、專屬建築與 17 條外圈支線。AI 起草，層主已逐字審校（`human_reviewed: true`） |
-| **AI NPC 人格卡（5 張）** | [`測潮人・海因茨（層主代表）`](./npcs/npc-heinz-tide-listener.md) · [`渡口鐵索匠・瑪爾塔`](./npcs/npc-marta-cable-master.md) · [`雲帆商隊鹽官・托比亞斯`](./npcs/npc-tobias-salt-factor.md) · [`防鏽鐵匠・克勞斯`](./npcs/npc-klaus-brine-smith.md) · [`避潮石龕巡查員・洛緹（@bruceko）`](./npcs/npc-lotti-niche-keeper.md) | 2 位被困玩家 × 3 位系統原住民 NPC，全數通過 Link Start 引擎 5/5 載入、邊界與全時段作息檢驗 |
+| **AI NPC 人格卡（7 張）** | [`測潮人・海因茨（層主代表）`](./npcs/npc-heinz-tide-listener.md) · [`渡口鐵索匠・瑪爾塔`](./npcs/npc-marta-cable-master.md) · [`雲帆商隊鹽官・托比亞斯`](./npcs/npc-tobias-salt-factor.md) · [`防鏽鐵匠・克勞斯`](./npcs/npc-klaus-brine-smith.md) · [`避潮石龕巡查員・洛緹（@bruceko）`](./npcs/npc-lotti-niche-keeper.md) · [`渡索人・伊沃`](./npcs/npc-ivo-rope-runner.md) · [`潮鐘守・妮莉絲`](./npcs/npc-nerys-bell-keeper.md) | 2 位被困玩家 × 5 位系統原住民 NPC；前 5 張已通過 Link Start 引擎載入、邊界與全時段作息檢驗，伊沃與妮莉絲由 AI 起草，層主已審校 |
 | **專屬物產（6 件）** | [`LA 碎潮曲刃`](./items/item-f015-tide-cleaver-falchion.md) · [`粗麻防滑縛鞋`](./items/item-f015-hemp-cleat-boots.md) · [`礁霧防潮大衣`](./items/item-f015-brine-mist-coat.md) · [`鹽浴防鏽油`](./items/item-f015-salt-bath-oil.md) · [`煙燻峽鹽魚排`](./items/item-f015-smoked-fjord-fillet.md) · [`潮汐刻度尺`](./items/item-f015-tide-gauge-dial.md) | 全數對齊 Act II 高碳精鋼與經濟曲線，純物理特化無魔法 |
 | **引擎機讀深化大包（v1.1）** | [`design-spec.yaml`](./design-spec.yaml) · [`skills/frame-data.json`](./skills/frame-data.json) | 1:1 座標節點＋`demo_scale` 對照、Lv.26–30 HP/EXP 表、Boss %HP 矩陣、60fps 劍技幀數據與互斥 Mod（參考 Issue #36） |
 | **異聞、考據與藍圖** | [`考據分層與辨偽錄`](./rumors/canon-and-rumors.md) · [`潮痕亭酒館異聞錄`](./rumors/tavern-rumors-tidemark-inn.md) · [`平面圖`](./assets/floor-015-map.svg) · [`潮汐剖面圖`](./assets/floor-015-tide-cross-section.svg) · [`Boss 戰術圖`](./assets/floor-015-boss-arena.svg) | 原作／遊戲／原創三層考據表＋3 則酒館傳聞＋3 張建築藍圖 SVG |
@@ -133,13 +133,15 @@ human_curator: "@Lun8211"
 
 ## 3. 關鍵人物與 NPC（Characters）
 
-五位常駐角色皆已建立完整 AI 人格卡（含 `daily_routine`、知識邊界與旗標動態回饋）：
+七位常駐角色皆已建立完整 AI 人格卡（含 `daily_routine`、知識邊界與旗標動態回饋）：
 
 - **[`測潮人・海因茨（Heinz）`](./npcs/npc-heinz-tide-listener.md)** — 被困生活玩家（層主 `@Lun8211` 代表角色）。現實原為因眼疾退休的船舶工程師，靠聽 `68 Hz → 132 Hz` 鋼柱共鳴精準報時，駐守鐘樓南階與酒館潮痕亭。
 - **[`渡口鐵索匠・瑪爾塔（Marta）`](./npcs/npc-marta-cable-master.md)** — 系統原住民技師。掌管東緣主懸索渡口 6 具吊籠，死守「超重不發、強風停駛、斷股必檢」三條紅線。
 - **[`雲帆商隊鹽官・托比亞斯（Tobias）`](./npcs/npc-tobias-salt-factor.md)** — 跨層商盟生活玩家。串聯 F008 嵐台鎮麵粉與本層峽鹽／煙燻魚排，扛起東岸採鹽村數十名低等生活玩家的生計。
 - **[`防鏽鐵匠・克勞斯（Klaus）`](./npcs/npc-klaus-brine-smith.md)** — 系統原住民鍛造師。鹽崖鍛造街老師傅，專精高碳「風蝕精鋼」與失傳的鹽浴回火抗鏽工藝。
 - **[`避潮石龕巡查員・洛緹（Lotti）`](./npcs/npc-lotti-niche-keeper.md)** — 系統原住民巡查員（Tier 2 社群共創 · `@bruceko`，專屬支線見 [`quest-tide-niche-keeper.md`](./quests/quest-tide-niche-keeper.md)）。常駐索橋鎮南側崖壁巡查小屋，以刻號黃銅牌管理各座避潮石龕退路，與瑪爾塔合稱「峽谷的兩條退路」。
+- **[`渡索人・伊沃（Ivo Sorrel）`](./npcs/npc-ivo-rope-runner.md)** — 系統原住民。西站的懸索信差與崖壁搜救手，用退潮鉤掛在副索上過岸，替瑪爾塔跑急件，也接鐘響後來不及撤離的人。
+- **[`潮鐘守・妮莉絲（Nerys Bellwyn）`](./npcs/npc-nerys-bell-keeper.md)** — 系統原住民。鐘樓的值夜守鐘人，以 68 Hz 音叉長戟「六八」核對鋼柱音高，只守一條規則：寧可早敲，不可補敲。
 
 ---
 

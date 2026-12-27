@@ -17,7 +17,7 @@
 | `review` | `DISCORD_REVIEW_WEBHOOK` | 💻 開發心得與 PR 審核 | 正式 PR 待審、建立滿 48 小時仍未見他人審核、衝突、驗證失敗或需人工處理 |
 | `monument` | `DISCORD_MONUMENT_WEBHOOK` | 🏛️ 生命之碑動態 | 新建造者與玩家卡、首次取得稱號、首次進入建設階段 |
 | `demo` | `DISCORD_DEMO_WEBHOOK` | 📸 3D 實機與截圖展示 | 已部署的可玩樓層新增或檔案更新，附試玩連結 |
-| `assets` | `DISCORD_ASSETS_WEBHOOK` | 💻 3D 技術與資產交流 | 共用模型、角色動畫或音訊資產有變更 |
+| `assets` | `DISCORD_ASSETS_WEBHOOK` | 💻 3D 技術與資產交流 | 共用模型、角色動畫或音訊資產有變更；或 Hugging Face 資產倉出現尚未寫入 README「樓層索引」的樓層目錄 |
 | `seed` | `DISCORD_SEED_WEBHOOK` | 🌱 the-seed 引擎區 | The Seed 正式 Release 或主線 feat、fix、perf、refactor、BREAKING CHANGE |
 | `weekly` | `DISCORD_WEEKLY_WEBHOOK` | 🏛️ 生命之碑動態或排行榜 | 每週日 21:00（UTC+8）起彙整本週一至公開快照的合併 PR 數與四榜領先者，週一補送 |
 

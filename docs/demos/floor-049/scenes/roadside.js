@@ -90,7 +90,48 @@ export function hollowLights(T, spec){
 const HOT = 8, HALO_K = 4;
 const dim = (hex, k) => ((((hex >> 16) & 255) * k) << 16) | ((((hex >> 8) & 255) * k) << 8) | ((hex & 255) * k);
 const C = {wood: 0x4a3b2a, wood2: 0x2f251a, dark: 0x15181d, hide: 0x3b3a36, skin: 0x8a7a68, crate: 0x5a4630, crate2: 0x3f3224, stone: 0x6e6a62, stone2: 0x56524b,
-  paint: 0xd9dde2, black: 0x0b0d10, tarp: 0x2a3340, pack: 0x4d4436, roof: 0x232019, roof2: 0x2f2b22, wall: 0x3a342b, iron: 0x242a32};
+  paint: 0xd9dde2, black: 0x0b0d10, tarp: 0x2a3340, pack: 0x4d4436, roof: 0x232019, roof2: 0x2f2b22, wall: 0x3a342b, iron: 0x242a32, brass: 0xba8046};
+
+// An open cage around the existing light bead, so the glass can still be
+// seen from either approach. Only the shop lanterns get polished fittings.
+function lantern(B, x, y, z, trim){
+  for (const s of [-1, 1]){
+    B.box(trim, x, y + s * 0.165, z, 0.33, 0.045, 0.33);
+    B.box(C.iron, x + s * 0.13, y, z, 0.025, 0.31, 0.045);
+  }
+  B.box(C.iron, x, y + 0.22, z, 0.2, 0.075, 0.2);
+}
+
+function shopFront(B, x, y, z, tarp){
+  // Three cloth spans form a bowed awning. The front rail and hem run
+  // above the lanterns, leaving the five coloured samples unobstructed.
+  const seams = [[-0.5, 3.04], [0.56, 3.09], [2.24, 3.45], [3.42, 3.92]];
+  for (let i = 1; i < seams.length; i++){
+    const [za, ya] = seams[i - 1], [zb, yb] = seams[i];
+    const depth = Math.hypot(zb - za, yb - ya), tilt = -Math.atan2(yb - ya, zb - za);
+    const cy = y + (ya + yb) / 2, cz = z + (za + zb) / 2;
+    B.box(tarp, x, cy, cz, 6.16, 0.065, depth, tilt);
+    for (const dx of [-3, -1.32, 1.32, 3]) B.box(0xb39669, x + dx, cy, cz, 0.11, 0.09, depth, tilt);
+  }
+  for (let k = -3; k <= 3; k++){
+    const drop = k % 2 ? 0.23 : 0.31;
+    B.box(tarp, x + 0.88 * k, y + 3.04 - drop / 2, z - 0.5, 0.86, drop, 0.05);
+    B.box(0xb39669, x + 0.88 * k, y + 3.04 - drop, z - 0.5, 0.86, 0.04, 0.06);
+  }
+  B.box(0x93613e, x, y + 0.92, z + 0.5, 5.35, 0.1, 0.94);
+  for (let k = -2; k <= 2; k++){
+    B.box(C.wood2, x + k * 1.2, y + 0.44, z + 0.08, 0.11, 0.86, 0.1);
+    B.box(C.brass, x + k * 1.2, y + 0.75, z + 0.02, 0.07, 0.07, 0.03);
+  }
+  for (const s of [-1, 1]){
+    const px = x + s * 2.7;
+    B.box(C.wood, px, y + 1.51, z + 0.2, 0.17, 3.02, 0.17);
+    B.box(C.wood, px, y + 1.91, z + 3.2, 0.17, 3.82, 0.17);
+    B.box(C.wood2, px, y + 3.34, z + 1.7, 0.16, 0.16, 3.18, -0.25);
+    B.box(C.wood, px - s * 0.34, y + 2.62, z + 0.2, 0.95, 0.12, 0.12, 0, 0, -s * Math.PI / 4);
+    B.box(C.brass, px, y + 2.24, z + 0.2, 0.2, 0.12, 0.2);
+  }
+}
 
 // a halo cloud of additive points whose colour is >1 at the core (so only the core passes the bloom threshold), faded out by distance
 function haloMaterial(THREE, map, near, far){
@@ -160,21 +201,22 @@ export function buildRoadside(ctx, halo){
     const {x0, x1, z0, z1} = sp.rect, x = (x0 + x1) / 2, zc = (z0 + z1) / 2, y = Y(x, zc), tarp = dim(CARAVAN_COL[sp.kind % 4], 0.38);
     B.box(C.wood, x, y + 0.45, z0 + 0.5, 5.2, 0.9, 0.8);                        // counter, on the road side
     B.box(C.wall, x, y + 1.4, z1 - 0.2, 5.6, 2.8, 0.3);                         // back wall
-    for (const sx of [-1, 1]) for (const z of [z0 + 0.2, z1 - 0.2]) B.cyl(x + sx * 2.75, y + 1.7, z, 0.08, 3.4, C.wood2);
-    B.box(tarp, x, y + 3.3, zc - 0.2, 6.2, 0.1, 3.9, 0.16);                     // awning, tilted down to the road
+    shopFront(B, x, y, z0, tarp);
     B.box(C.wood2, x, y + 2.95, z0 + 0.1, 5.6, 0.1, 0.1);                       // the rail the sample lamps hang from
     for (let row = 0; row < 3; row++){
       const sy = y + 0.95 + row * 0.62;
       B.box(C.wood, x, sy, z1 - 0.6, 5.0, 0.06, 0.5);
       for (let k = 0; k < 6; k++){
         const lx = x - 2.15 + k * 0.86, col = (k + row + sp.kind) % 7 === 0 ? WHITE : CARAVAN_COL[(k + row + sp.kind) % 4];
-        B.box(C.dark, lx, sy + 0.14, z1 - 0.6, 0.24, 0.22, 0.24);
+        B.box(C.iron, lx, sy + 0.06, z1 - 0.6, 0.24, 0.06, 0.24);
+        B.box(C.brass, lx, sy + 0.25, z1 - 0.6, 0.19, 0.04, 0.19);
         beacons.add(lx, sy + 0.14, z1 - 0.6, col, 0.9, 0.09);
       }
     }
     for (let k = 0; k < 5; k++){
       const lx = x - 2.2 + k * 1.1, col = CARAVAN_COL[(k + sp.kind) % 4];
-      B.rod([lx, y + 2.95, z0 + 0.1], [lx, y + 2.55, z0 + 0.1], 0.015, C.iron);
+      B.rod([lx, y + 2.95, z0 + 0.1], [lx, y + 2.65, z0 + 0.1], 0.015, C.iron);
+      lantern(B, lx, y + 2.4, z0 + 0.1, C.brass);
       beacons.add(lx, y + 2.4, z0 + 0.1, col, 1.2, 0.12);
     }
     B.cyl(x0 - 0.2, y + 2.4, z0 + 0.4, 0.07, 4.8, C.iron);                      // the sign mast: a big lamp, so a stall reads from far away
@@ -185,9 +227,12 @@ export function buildRoadside(ctx, halo){
   /* ---- lamp posts ---- */
   for (const p of sites.posts){
     const y = Y(p.x, p.z);
-    B.cyl(p.x, y + 1.6, p.z, 0.07, 3.2, C.iron);
-    B.rod([p.x, y + 3.1, p.z], [p.x, y + 3.1, p.z - 0.5], 0.03, C.iron);
-    B.box(C.dark, p.x, y + 3.0, p.z - 0.5, 0.26, 0.3, 0.26);
+    B.cyl(p.x, y + 1.75, p.z, 0.07, 3.5, C.iron);
+    B.box(C.stone2, p.x, y + 0.22, p.z, 0.36, 0.44, 0.36);
+    B.box(C.brass, p.x, y + 0.48, p.z, 0.2, 0.08, 0.2);
+    B.box(C.iron, p.x, y + 3.31, p.z - 0.29, 0.09, 0.11, 0.72);
+    B.box(C.brass, p.x, y + 3.12, p.z - 0.15, 0.06, 0.06, 0.43, -Math.PI / 4);
+    lantern(B, p.x, y + 3, p.z - 0.5, C.wood);
     if (p.lit) near.add(p.x, y + 3.0, p.z - 0.5, 0xffc060, 1.6, 0.1);
   }
 

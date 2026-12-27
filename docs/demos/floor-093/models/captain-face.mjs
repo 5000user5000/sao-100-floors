@@ -3,6 +3,7 @@
 // 五官的畫面是 textures/captain/face-low.webp（眼瞼半垂）與 face-open.webp（睜開），五官的左右、高低都對到下面這些數字。
 import * as THREE from 'three';
 import { mix, smooth, clamp } from '../core/math.mjs';
+import { retire } from '../core/retire.mjs';
 import { PAINT, picture, drop } from './captain-paint.mjs';
 
 const { sin, cos, PI, pow, abs, exp, max, min, hypot } = Math,
@@ -436,7 +437,7 @@ export function buildCaptainFace(cap, env, { low = false } = {}) {
   mesh.name = 'captain.face';
   mesh.position.copy(old.position);
   old.parent.add(mesh);
-  old.visible = false;
+  retire(old);
   let now = 0;
   return {
     mesh,

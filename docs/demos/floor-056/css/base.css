@@ -38,8 +38,8 @@
   #ambientBubble{z-index:9;max-width:230px;padding:7px 10px;font-size:11.5px;line-height:1.55;pointer-events:none}
   #ambientBubble b{color:#9fd8e8;letter-spacing:.1em;margin-right:5px}
   #loot{margin-top:4px;font-size:10px;letter-spacing:.1em;color:#c8d9e2;text-shadow:0 1px 4px #000;min-height:14px}
-  #lore{position:fixed;z-index:18;top:calc(62px + env(safe-area-inset-top,0px));right:12px;
-    width:min(372px,calc(100vw - 24px));max-height:calc(100dvh - 86px - max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
+  #lore{position:fixed;z-index:18;top:calc(104px + env(safe-area-inset-top,0px));right:12px;
+    width:min(372px,calc(100vw - 24px));max-height:calc(100dvh - 128px - max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));
     overflow:auto;display:none;padding:18px 19px 16px;color:#dce9f0;
     background:linear-gradient(155deg,rgba(6,15,23,.96),rgba(10,27,39,.92));
     border:1px solid rgba(127,212,232,.55);box-shadow:0 16px 48px rgba(0,0,0,.55);

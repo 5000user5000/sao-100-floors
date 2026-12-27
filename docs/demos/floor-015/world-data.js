@@ -5,7 +5,8 @@
  * 100% Magic-Free Physical Spec (Act II · Lv. 26-30 · Steel Visibility 20%).
  */
 
-import { readProgress, patchLatest } from './progress.js';
+import { readProgress, patchLatest, unpaid } from './progress.js';
+import { heroId } from './hero-cast.js';
 import { discCatalog, discQuestState, backfillOuterQuestFlags } from './disc/story.js';
 
 export const DEFAULT_WORLD_FLAGS = {
@@ -639,6 +640,26 @@ export const MONSTER_DEFS = {
 
 export const NPC_DEFS = [
   {
+    id: 'ivo',
+    name: '渡索人・伊沃',
+    en: 'Ivo Sorrel the Rope-Runner',
+    role: '懸索信差與崖壁搜救手（系統原住民）',
+    x: -50, z: 9, elev: 32, rotY: -1.75,
+    coatHex: 0x1f6f73, trimHex: 0xc9a24a, hairHex: 0xd9b65c,
+    catchphrase: '「吊籠一趟要等，我不用。你要是有急件，趁我還沒把早餐吃完。」',
+    questIds: []
+  },
+  {
+    id: 'nerys',
+    name: '潮鐘守・妮莉絲',
+    en: 'Nerys Bellwyn the Bell-Keeper',
+    role: '布萊恩港值夜守鐘人（系統原住民）',
+    x: -86.5, z: 19.5, elev: 32, rotY: 2.7,
+    coatHex: 0x4a3f86, trimHex: 0xc8953c, hairHex: 0x232a5c,
+    catchphrase: '「鐘響之前，水會先安靜。你如果聽不見那段安靜，就待在我聽得見你的地方。」',
+    questIds: []
+  },
+  {
     id: 'heinz',
     name: '測潮人・海因茨',
     en: 'Heinz the Tide-Listener',
@@ -879,6 +900,7 @@ export function createDefaultState() {
     oilTimerMin: 0,
     filletBuffMin: 0,
     weaponId: 'hammer',
+    character: 'kirito',
     hasBoots: false,
     hasCoat: false,
     hasDial: false,
@@ -989,6 +1011,7 @@ export function loadPersistedState() {
       if (typeof w.oilTimerMin === 'number' && Number.isFinite(w.oilTimerMin)) st.oilTimerMin = w.oilTimerMin;
       if (typeof w.filletBuffMin === 'number' && Number.isFinite(w.filletBuffMin)) st.filletBuffMin = w.filletBuffMin;
       if (w.weaponId && WEAPONS[w.weaponId]) st.weaponId = w.weaponId;
+      st.character = heroId(w.character);
       if (typeof w.hasBoots === 'boolean') st.hasBoots = w.hasBoots;
       if (typeof w.hasCoat === 'boolean') st.hasCoat = w.hasCoat;
       if (typeof w.hasDial === 'boolean') st.hasDial = w.hasDial;
@@ -1097,6 +1120,7 @@ export function persistState(st) {
       oilTimerMin: st.oilTimerMin,
       filletBuffMin: st.filletBuffMin,
       weaponId: st.weaponId,
+      character: heroId(st.character),
       hasBoots: st.hasBoots,
       hasCoat: st.hasCoat,
       hasDial: st.hasDial,
@@ -1127,8 +1151,9 @@ export function writeWorld(w, snap, now, before = base) {
   w.raiseLevel(snap.lv);
   const handle = playerId();
   if (handle) w.setPlayer({ handle });
-  if (fresh || !before) w.setPlayer({ col: now.col, exp: now.exp });
-  else {
+  // Another tab may have paid into the save since this page opened: add this page's own change to it, never replace it
+  if (unpaid(cur)) w.setPlayer({ col: now.col, exp: now.exp });
+  else if (before) {
     if (!w.addCol(now.col - before.col)) w.setPlayer({ col: 0 });
     if (!w.addExp(now.exp - before.exp)) w.setPlayer({ exp: 0 });
   }

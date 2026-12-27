@@ -12,14 +12,14 @@ export function buildGlassTideCitadel({ T, scene, box, cyl, ball, twilight, text
 
   const { noiseField, stoneNormal, stoneBump, stoneRoughness, clockFaceTex, stainedGlassTex } = textures;
 
-  // Tiny Safe-Zone Brazier Ring surrounding Tide Temple forecourt (nudged clear of pillar corners)
+  // Tiny Safe-Zone Brazier Ring (Dominic's brazier moved safely clear to 13.0, -22.8, >3m from Dominic!)
   const brazierCenters = [
     new T.Vector3(-5.8, 2.0, -9.8),
     new T.Vector3(5.8, 2.0, -9.8),
     new T.Vector3(-7.0, 2.0, -17.5),
     new T.Vector3(7.0, 2.0, -17.5),
     new T.Vector3(24.5, 0.9, 2.0),   // Auction Hall entry brazier
-    new T.Vector3(11.5, 2.0, -22.0), // Dominic workshop brazier
+    new T.Vector3(13.8, 2.0, -22.8), // Workshop edge brazier (clear of Dominic at 10.2, -19.2)
   ];
 
   const stoneMat = new T.MeshStandardMaterial({
@@ -34,9 +34,12 @@ export function buildGlassTideCitadel({ T, scene, box, cyl, ball, twilight, text
     side: T.DoubleSide,
   });
 
+  const floodWetUniform = { value: 0.0 };
+
   stoneMat.onBeforeCompile = (sh) => {
     sh.uniforms.uNoise = { value: noiseField };
     sh.uniforms.uEvening = twilight;
+    sh.uniforms.uFloodWet = floodWetUniform;
     sh.uniforms.uBraziers = { value: brazierCenters };
 
     sh.vertexShader =
@@ -49,7 +52,7 @@ export function buildGlassTideCitadel({ T, scene, box, cyl, ball, twilight, text
       );
 
     sh.fragmentShader =
-      'varying vec3 vWorldPos;\nvarying vec3 vWorldNorm;\nuniform sampler2D uNoise;\nuniform float uEvening;\nuniform vec3 uBraziers[6];\n' +
+      'varying vec3 vWorldPos;\nvarying vec3 vWorldNorm;\nuniform sampler2D uNoise;\nuniform float uEvening;\nuniform float uFloodWet;\nuniform vec3 uBraziers[6];\n' +
       sh.fragmentShader
         .replace(
           '#include <color_fragment>',
@@ -75,25 +78,29 @@ export function buildGlassTideCitadel({ T, scene, box, cyl, ball, twilight, text
             float tileHash = fract(sin(dot(tileId, vec2(127.1, 311.7))) * 43758.5453);
             diffuseColor.rgb *= mix(0.86 + 0.24 * tileHash, 0.46, mortar * 0.92);
           }
-          // 0.02m - 1.20m tidal wet band + green-grey moss gradient + white salt-frost rim
-          float wetBand = 1.0 - smoothstep(0.02, 1.20, vWorldPos.y);
+          // 0.02m - 1.20m tidal wet band + dynamic flood wetness film + green-grey moss + white salt-frost rim
+          float wetCeiling = mix(1.20, 2.05, uFloodWet);
+          float wetBand = 1.0 - smoothstep(0.02, wetCeiling, vWorldPos.y);
           float mossBand = (1.0 - smoothstep(-0.15, 0.72, vWorldPos.y)) * smoothstep(0.32, 0.78, wNoise.b);
           float frostRim = smoothstep(0.82, 1.05, vWorldPos.y) * (1.0 - smoothstep(1.05, 1.38, vWorldPos.y)) * wNoise.g;
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.36, 0.40, 0.44), wetBand * (0.55 + 0.25 * wNoise.g));
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.36, 0.40, 0.44), wetBand * (0.52 + 0.25 * wNoise.g));
+          // Dynamic surface darkening from flood-tide water film on horizontal bridges & plaza
+          float topFlood = uFloodWet * smoothstep(0.5, 0.9, abs(vWorldNorm.y)) * (1.0 - smoothstep(1.4, 2.4, vWorldPos.y));
+          diffuseColor.rgb *= (1.0 - topFlood * 0.24);
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.28, 0.36, 0.30), mossBand * 0.52);
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.87, 0.88, 0.89), frostRim * 0.60);`
         )
         .replace(
           '#include <roughnessmap_fragment>',
           `#include <roughnessmap_fragment>
-          float wetR = 1.0 - smoothstep(0.02, 1.20, vWorldPos.y);
-          // Wet specular sheen on tidal band & damp middle bridge span
+          float wetR = 1.0 - smoothstep(0.02, mix(1.20, 2.05, uFloodWet), vWorldPos.y);
           float bridgeDamp = smoothstep(10.0, 22.0, vWorldPos.z) * (1.0 - smoothstep(26.0, 32.0, vWorldPos.z)) * smoothstep(-3.5, 0.0, vWorldPos.y);
-          roughnessFactor = mix(roughnessFactor, 0.18, max(wetR * 0.8, bridgeDamp * 0.48));
+          float topFloodR = uFloodWet * smoothstep(0.5, 0.9, abs(vWorldNorm.y)) * (1.0 - smoothstep(1.5, 2.6, vWorldPos.y));
+          roughnessFactor = mix(roughnessFactor, 0.14, max(max(wetR * 0.8, bridgeDamp * 0.48), topFloodR * 0.85));
           if (abs(vWorldNorm.y) > 0.65) {
             vec2 rTileF = fract(vWorldPos.xz * 0.48);
             float rMortar = max(1.0 - smoothstep(0.0, 0.062, min(rTileF.x, 1.0 - rTileF.x)), 1.0 - smoothstep(0.0, 0.062, min(rTileF.y, 1.0 - rTileF.y)));
-            roughnessFactor = mix(roughnessFactor, 0.96, rMortar * 0.88);
+            roughnessFactor = mix(roughnessFactor, 0.96, rMortar * (0.88 - topFloodR * 0.4));
           }`
         )
         .replace(
@@ -141,8 +148,8 @@ export function buildGlassTideCitadel({ T, scene, box, cyl, ball, twilight, text
   const boxColliders = [];
   const addSolid = (x, z, w, d) => boxColliders.push({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2 });
 
-  // 1. NORTH HIGHLAND (Y = 1.2m): Tide Temple Safe Zone Forecourt & Grand Tide Bell Tower
-  block(0, 0.6, -22, 34, 1.2, 30, WHITE_STONE);
+  // 1. NORTH HIGHLAND (Y = 1.2m, deeply grounded skirt down to y = -2.2m so zero floating even at drain tide)
+  block(0, -0.5, -22, 34, 3.4, 30, WHITE_STONE);
   // Terrace coping trim edges
   block(0, 1.24, -7.1, 34.4, 0.16, 0.48, WARM_STONE);
   block(-17.1, 1.24, -22, 0.48, 0.16, 30.2, WARM_STONE);
@@ -246,10 +253,14 @@ export function buildGlassTideCitadel({ T, scene, box, cyl, ball, twilight, text
   block(23.5, -0.25, -4.0, 12.0, 0.5, 6.0, WHITE_STONE);
   block(30.0, -0.25, 17.5, 6.0, 0.5, 18.0, WHITE_STONE);
   block(16.0, -0.25, 23.0, 32.0, 0.5, 5.5, WHITE_STONE);
-  // Causeway piers descending into lake with wet moss band
-  for (const [px, pz] of [[30.0, 13.0], [30.0, 21.0], [20.0, 23.0], [10.0, 23.0], [-10.0, 23.0], [-20.0, 23.0]]) {
-    block(px, -1.2, pz, 2.6, 2.0, 2.6, MOSS_STONE);
+  // Causeway piers deeply grounded down to y = -3.4m so zero gaps appear at drained tide
+  for (const [px, pz] of [[30.0, 13.0], [30.0, 21.0], [20.0, 23.0], [10.0, 23.0], [-10.0, 23.0], [-20.0, 23.0], [0.0, 8.0], [0.0, 17.0], [-34.0, 12.0]]) {
+    block(px, -1.8, pz, 2.8, 3.2, 2.8, MOSS_STONE);
   }
+  // Grounded skirts under Auction Hall, West Outpost & Lighthouse down to y = -2.4m
+  block(32, -1.5, 2, 24.4, 2.0, 24.4, MOSS_STONE);
+  block(-30.0, -1.5, 0.0, 20.4, 2.0, 20.4, MOSS_STONE);
+  block(-38.0, -1.5, 24.0, 16.4, 2.0, 16.4, MOSS_STONE);
 
   // 3. WEST ROUTE: West-Reef Colonnade Outpost (-30, 0, 0, Ambush A) + Cliff Lighthouse (-38, 0, 24, Step 2 + Ambush C)
   block(-24.0, -0.25, -2.0, 14.0, 0.5, 6.0, WHITE_STONE);
@@ -293,7 +304,7 @@ export function buildGlassTideCitadel({ T, scene, box, cyl, ball, twilight, text
   block(0, -0.25, 9.5, 11.0, 0.5, 22.0, WHITE_STONE);
   block(-20.0, -0.25, 23.0, 32.0, 0.5, 5.5, WHITE_STONE);
 
-  // 4. Distant Sculpted Sea-Eroded Reef Islands & Act VI Upper Steel-Castle Truss
+  // 4. Distant Grounded Sea-Eroded Reef Islands, Archipelago Ruin Spires & Grounded Act VI Steel Truss
   const rockMat = new T.MeshStandardMaterial({
     color: SALT_STONE,
     normalMap: stoneNormal,
@@ -302,27 +313,39 @@ export function buildGlassTideCitadel({ T, scene, box, cyl, ball, twilight, text
     roughness: 0.9,
   });
   const reefs = [
-    [76, -54, 11, 5.5, 9],
-    [-82, -74, 14, 7.2, 12],
-    [108, 48, 12, 4.8, 10],
-    [-95, 76, 10, 6.4, 8.5],
-    [45, -145, 17, 8.8, 13],
+    [76, -54, 12, 6.0, 10, true],
+    [-82, -74, 15, 7.6, 13, true],
+    [108, 48, 13, 5.2, 11, false],
+    [-95, 76, 11, 6.8, 9.5, true],
+    [45, -145, 18, 9.2, 14, true],
   ];
-  for (const [rx, rz, rw, rh, rd] of reefs) {
+  for (const [rx, rz, rw, rh, rd, hasSpire] of reefs) {
+    // Broad submerged coastal base firmly anchored below water
+    block(rx, -1.6, rz, rw * 1.9, 3.2, rd * 1.9, MOSS_STONE);
     const rock = new T.Mesh(new T.DodecahedronGeometry(1, 0), rockMat);
-    rock.position.set(rx, rh * 0.25 - 0.8, rz);
+    rock.position.set(rx, rh * 0.22 - 0.5, rz);
     rock.scale.set(rw, rh, rd);
-    rock.rotation.set(0.18, rx * 0.23, 0.12);
+    rock.rotation.set(0.14, rx * 0.23, 0.09);
     rock.receiveShadow = true;
     scene.add(rock);
+    // Grounded salt-rock boulders around shoreline
     for (let k = 0; k < 4; k++) {
       const a = (k / 4) * Math.PI * 2 + rx * 0.1;
-      box(WHITE_STONE, rx + Math.cos(a) * rw * 0.88, -0.05, rz + Math.sin(a) * rd * 0.88, 1.4, 0.55, 1.1, 0.1, a, 0.12);
+      box(SALT_STONE, rx + Math.cos(a) * rw * 0.82, -0.35, rz + Math.sin(a) * rd * 0.82, 2.1, 1.4, 1.8, 0.06, a, 0.08);
+    }
+    // Distant white-stone archipelago ruin silhouettes for mirrored skyline depth
+    if (hasSpire) {
+      block(rx - 1.5, rh * 0.5 + 4.5, rz, 2.2, 11.0, 2.2, WHITE_STONE);
+      block(rx + 2.8, rh * 0.5 + 2.8, rz + 1.2, 1.8, 7.5, 1.8, WARM_STONE);
     }
   }
-  block(0, 74, -220, 260, 5.0, 9.0, STEEL_DARK);
-  block(-96, 44, -220, 5.0, 64, 5.0, STEEL_DARK);
-  block(96, 44, -220, 5.0, 64, 5.0, STEEL_DARK);
+  // Grounded Act VI Upper Steel-Castle Truss — pushed higher (y=118) & deeper (z=-320) with diagonal struts
+  // so it never cuts as a translucent grey horizontal bar right behind the Teleport Gate Arch!
+  block(0, 118, -320, 260, 4.2, 7.0, STEEL_DARK);
+  block(-108, 56, -320, 5.5, 128, 5.5, STEEL_DARK);
+  block(108, 56, -320, 5.5, 128, 5.5, STEEL_DARK);
+  block(-108, -1.0, -320, 14.0, 4.5, 14.0, MOSS_STONE);
+  block(108, -1.0, -320, 14.0, 4.5, 14.0, MOSS_STONE);
 
   const geo = new T.BufferGeometry();
   geo.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
@@ -433,12 +456,18 @@ export function buildGlassTideCitadel({ T, scene, box, cyl, ball, twilight, text
   clockBack.rotation.y = Math.PI;
   scene.add(clockFront, clockBack);
 
-  const brassMat = new T.MeshStandardMaterial({ color: BRASS, metalness: 0.72, roughness: 0.28 });
+  const brassMat = new T.MeshStandardMaterial({
+    color: BRASS,
+    metalness: 0.55,
+    roughness: 0.30,
+    emissive: 0x3b2a14,
+    emissiveIntensity: 0.22,
+  });
   const pendulumPivot = new T.Group();
   pendulumPivot.position.set(0, 17.7, -32);
   const pRod = new T.Mesh(new T.CylinderGeometry(0.1, 0.1, 11.2, 8), brassMat);
   pRod.position.y = -5.6;
-  const pDisc = new T.Mesh(new T.CylinderGeometry(1.35, 1.35, 0.35, 20), brassMat);
+  const pDisc = new T.Mesh(new T.CylinderGeometry(1.15, 1.15, 0.35, 20), brassMat);
   pDisc.rotation.x = Math.PI / 2;
   pDisc.position.y = -11.4;
   pendulumPivot.add(pRod, pDisc);
@@ -744,6 +773,111 @@ export function buildGlassTideCitadel({ T, scene, box, cyl, ball, twilight, text
     }
   });
 
+  // --- Continuous Stone Pathways, Dark Curbstones, Brass Guide Strips, Bollard Lights & Environmental Lore Props ---
+  const CURB_DARK = 0x3b444f;
+  // North Highland -> Central South Approach -> Auction Hall -> West Outpost continuous inlaid walkway
+  box(CURB_DARK, 0, 1.21, -14.8, 0.24, 0.04, 15.0);
+  box(BRASS, -2.1, 1.215, -14.5, 0.10, 0.03, 14.2);
+  box(BRASS, 2.1, 1.215, -14.5, 0.10, 0.03, 14.2);
+  // Corner inlaid compass mosaic square in Tide Temple forecourt
+  box(CURB_DARK, 0, 1.212, -16.0, 5.6, 0.03, 5.6);
+  box(WARM_STONE, 0, 1.218, -16.0, 4.6, 0.03, 4.6);
+  // Continuous curbstones & brass guide lines along East & West bridge axes
+  box(CURB_DARK, -2.6, 0.02, 9.5, 0.28, 0.06, 21.0);
+  box(CURB_DARK, 2.6, 0.02, 9.5, 0.28, 0.06, 21.0);
+  box(BRASS, 0, 0.025, 9.5, 0.10, 0.04, 20.5);
+  box(CURB_DARK, 16.0, 0.02, 20.5, 31.0, 0.06, 0.28);
+  box(CURB_DARK, 16.0, 0.02, 25.5, 31.0, 0.06, 0.28);
+  box(BRASS, 16.0, 0.025, 23.0, 30.0, 0.04, 0.10);
+  box(CURB_DARK, -20.0, 0.02, 20.5, 31.0, 0.06, 0.28);
+  box(CURB_DARK, -20.0, 0.02, 25.5, 31.0, 0.06, 0.28);
+  box(BRASS, -20.0, 0.025, 23.0, 30.0, 0.04, 0.10);
+
+  // Bronze low bollard lights along the continuous pathways
+  const bollardGlowMat = new T.MeshBasicMaterial({ color: 0xffd27d });
+  for (const [lx, ly, lz] of [
+    [-3.4, 1.2, -10.0], [3.4, 1.2, -10.0], [-3.4, 1.2, -20.5], [3.4, 1.2, -20.5],
+    [16.0, 0.0, 20.8], [24.0, 0.0, 20.8], [-16.0, 0.0, 20.8], [-28.0, 0.0, 20.8],
+    [-31.6, 0.0, 12.0], [-36.4, 0.0, 12.0],
+  ]) {
+    cyl(lx, ly + 0.42, lz, 0.11, 0.84, BRONZE);
+    box(BRASS, lx, ly + 0.88, lz, 0.28, 0.08, 0.28);
+    const gl = new T.Mesh(new T.BoxGeometry(0.16, 0.18, 0.16), bollardGlowMat);
+    gl.position.set(lx, ly + 0.72, lz);
+    scene.add(gl);
+  }
+
+  // Rope bollards along safe-zone edge (with open path gaps!)
+  for (const [rx, rz] of [[-10.2, -8.2], [-13.0, -8.2], [10.2, -8.2], [13.0, -8.2]]) {
+    cyl(rx, 1.55, rz, 0.12, 0.7, STEEL_DARK);
+    ball(BRASS, rx, 1.94, rz, 0.12, 0.12, 0.12);
+  }
+
+  // 3 Interactive Environmental Lore Props (Rubbing Table / Auction Ledger / Red-Player Scratchings)
+  const loreRubbingPos = new T.Vector3(10.2, 1.2, -17.6);
+  box(WARM_STONE, 10.2, 1.58, -17.6, 1.55, 0.76, 0.92);
+  box(WHITE_STONE, 10.2, 1.98, -17.6, 1.28, 0.06, 0.72);
+  box(BRASS, 10.2, 2.02, -17.6, 0.48, 0.04, 0.34); // Salt-etched rubbing sheet
+  addSolid(10.2, -17.6, 1.55, 0.92);
+
+  const loreLedgerPos = new T.Vector3(28.0, 0.5, 4.6);
+  box(WOOD_DARK, 28.0, 1.02, 4.6, 0.95, 1.04, 0.65);
+  box(0xe2d8c5, 28.0, 1.56, 4.6, 0.62, 0.07, 0.44); // Open auction ledger
+  addSolid(28.0, 4.6, 0.95, 0.65);
+
+  const loreScratchPos = new T.Vector3(-28.0, 0.0, -6.8);
+  box(0x8c2828, -28.0, 0.95, -7.02, 1.2, 0.22, 0.06); // Red-player warning marks on outpost wall
+
+  // Carved Stone Benches with brass armrests flanking Tide Temple safe zone
+  for (const [bx, bz, rot] of [[-12.5, -12.0, Math.PI / 2], [-12.5, -18.5, Math.PI / 2], [12.5, -12.0, Math.PI / 2], [-3.8, -22.2, 0]]) {
+    box(WARM_STONE, bx, 1.48, bz, 2.2, 0.18, 0.68, 0, rot, 0);
+    box(SALT_STONE, bx - Math.cos(rot) * 0.8, 1.30, bz - Math.sin(rot) * 0.8, 0.24, 0.28, 0.62, 0, rot, 0);
+    box(SALT_STONE, bx + Math.cos(rot) * 0.8, 1.30, bz + Math.sin(rot) * 0.8, 0.24, 0.28, 0.62, 0, rot, 0);
+    box(BRASS, bx - Math.cos(rot) * 1.0, 1.66, bz - Math.sin(rot) * 1.0, 0.12, 0.22, 0.68, 0, rot, 0);
+    box(BRASS, bx + Math.cos(rot) * 1.0, 1.66, bz + Math.sin(rot) * 1.0, 0.12, 0.22, 0.68, 0, rot, 0);
+  }
+  // 6 Iron Hanging-Lantern Posts along North Highland steps & bridge approaches
+  const lanternBulbMat = new T.MeshBasicMaterial({ color: 0xffd27d });
+  for (const [lx, ly, lz] of [[-6.8, 1.2, -7.8], [6.8, 1.2, -7.8], [-15.2, 1.2, -8.8], [15.2, 1.2, -8.8], [-4.8, 0.0, 6.0], [4.8, 0.0, 6.0]]) {
+    cyl(lx, ly + 1.55, lz, 0.08, 3.1, STEEL_DARK);
+    box(BRASS, lx, ly + 3.12, lz, 0.42, 0.12, 0.42);
+    const bulb = new T.Mesh(new T.OctahedronGeometry(0.18, 0), lanternBulbMat);
+    bulb.position.set(lx, ly + 2.86, lz);
+    scene.add(bulb);
+  }
+  // Carved Safe-Zone Tide Bulletin Stele + Salt-Merchant Cargo Crates
+  box(SALT_STONE, 5.2, 2.05, -13.2, 1.35, 1.7, 0.34);
+  box(BRASS, 5.2, 2.95, -13.2, 1.48, 0.12, 0.42);
+  box(WOOD_DARK, -14.2, 1.58, -14.5, 1.05, 0.78, 0.95);
+  box(WOOD_DARK, -13.2, 1.52, -15.2, 0.78, 0.66, 0.78);
+  box(WHITE_STONE, -14.1, 2.04, -14.5, 0.42, 0.16, 0.42); // Salt crystal tray on crate
+  // Graduated Tide-Gauge Stone Markers (brass 1.15m & copper 2.0m bands) beside causeway water edge
+  for (const [gx, gz] of [[6.2, 12.0], [-6.2, 12.0], [26.2, 14.0]]) {
+    cyl(gx, 0.2, gz, 0.24, 3.6, SALT_STONE);
+    box(BRASS, gx, 0.85, gz, 0.56, 0.09, 0.56);
+    box(COPPER, gx, 1.65, gz, 0.56, 0.09, 0.56);
+  }
+
+  // --- 3D Dynamic Quest Objective Beacon (tracks current step: 1 -> 2 -> 3 -> Boss Entrance) ---
+  const beaconGroup = new T.Group();
+  const beaconBeamMat = new T.MeshBasicMaterial({
+    color: 0x4ca3dd,
+    transparent: true,
+    opacity: 0.24,
+    side: T.DoubleSide,
+    depthWrite: false,
+    blending: T.AdditiveBlending,
+  });
+  const beaconBeam = new T.Mesh(new T.CylinderGeometry(0.28, 0.52, 26, 12, 1, true), beaconBeamMat);
+  beaconBeam.position.y = 13.0;
+  const beaconDiamond = new T.Mesh(
+    new T.OctahedronGeometry(0.55, 0),
+    new T.MeshBasicMaterial({ color: 0x9be2ff, wireframe: false, transparent: true, opacity: 0.9 })
+  );
+  beaconDiamond.position.y = 4.2;
+  beaconGroup.add(beaconBeam, beaconDiamond);
+  scene.add(beaconGroup);
+
   // Causeway balustrades trimmed strictly to bridge span (z = 14..20), leaving North/South entry intersections completely open!
   for (let z = 14.5; z <= 19.5; z += 2.5) {
     box(WHITE_STONE, 27.1, 0.55, z, 0.24, 1.1, 0.24);
@@ -756,6 +890,9 @@ export function buildGlassTideCitadel({ T, scene, box, cyl, ball, twilight, text
     tokenPos,
     lighthousePos,
     valvePos,
+    loreRubbingPos,
+    loreLedgerPos,
+    loreScratchPos,
     getFloorHeight(x, z) {
       if (x >= -17 && x <= 17 && z >= -37 && z <= -7) return 1.2;
       if (x >= -8 && x <= 8 && z > -7 && z <= -2) {
@@ -780,22 +917,40 @@ export function buildGlassTideCitadel({ T, scene, box, cyl, ball, twilight, text
         }
       }
     },
-    update(t, dt, { tokenObtained, beamLocked, calibrated, dusk }) {
+    update(t, dt, { tokenObtained, beamLocked, calibrated, dusk, floodWetness = 0 }) {
+      floodWetUniform.value = floodWetness;
       const stutter = !calibrated && Math.sin(t * 2.1) > 0.88 ? 0.15 : 1.0;
-      pendulumPivot.rotation.z = Math.sin(t * 1.45) * 0.26 * stutter;
+      pendulumPivot.rotation.z = Math.sin(t * 1.45) * 0.16 * stutter;
       gear1.rotation.z += dt * 0.55 * stutter;
       gear2.rotation.z -= dt * 0.73 * stutter;
       valveWheel.rotation.z = calibrated ? t * 0.4 : 0;
+
+      // Update 3D Quest Objective Beacon to active step
+      if (!tokenObtained) {
+        beaconGroup.position.set(36.2, 0.5, 2.0);
+        beaconBeamMat.color.setHex(0x4ca3dd);
+      } else if (!beamLocked) {
+        beaconGroup.position.set(-33.5, 0.0, 24.0);
+        beaconBeamMat.color.setHex(0xffc966);
+      } else if (!calibrated) {
+        beaconGroup.position.set(0.0, 1.2, -25.8);
+        beaconBeamMat.color.setHex(0x52e0a8);
+      } else {
+        beaconGroup.position.set(0.0, -0.3, 34.0);
+        beaconBeamMat.color.setHex(0xc9a96e);
+      }
+      beaconDiamond.rotation.y = t * 2.1;
+      beaconDiamond.position.y = 4.2 + Math.sin(t * 3.0) * 0.35;
+      beaconBeamMat.opacity = 0.18 + 0.08 * Math.sin(t * 2.4);
 
       // Step 1 token animation
       tokenCrystal.visible = !tokenObtained;
       tokenCrystal.rotation.y = t * 1.4;
       tokenCrystal.position.y = 2.08 + Math.sin(t * 2.6) * 0.12;
 
-      // Step 2 lighthouse beam orientation (strictly outward toward South/SW open water when patrolling!)
+      // Step 2 lighthouse beam orientation (smooth turn to lock onto South lake center, strictly South/SW when patrolling!)
       if (beamLocked) {
-        // Locked directly onto South lake center "Sunken Mirror Hall" entrance (0, 0.8, 38)
-        beamTargetVec.set(0.0, 0.8, 38.0);
+        beamTargetVec.lerp(new T.Vector3(0.0, 0.8, 38.0), Math.min(1, dt * 1.8));
         beamMat.color.setHex(0x88d4ff);
         beamMat.opacity = 0.28 + 0.14 * dusk;
         beamCoreMat.color.setHex(0xd4f2ff);
@@ -804,7 +959,6 @@ export function buildGlassTideCitadel({ T, scene, box, cyl, ball, twilight, text
         beamSpot.intensity = 4.2;
         lighthouseWheel.rotation.z += dt * 0.6;
       } else {
-        // Visible sweep across South/SW open mirror lake (-58, 1.5, 58) <-> (8, 1.5, 76), never toward North land
         const s = 0.5 + 0.5 * Math.sin(t * 0.45);
         beamTargetVec.set(-58.0 + s * 66.0, 1.5, 58.0 + s * 18.0);
         beamMat.color.setHex(0xffd27d);

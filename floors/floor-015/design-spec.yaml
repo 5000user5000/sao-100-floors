@@ -157,6 +157,8 @@ npcs:
   - { id: char-f015-tobias, name_zh: "雲帆商隊鹽官・托比亞斯", role: merchant_caravan, is_ai_npc: false, package_stack: true, knowledge_levels: 3 }
   - { id: char-f015-klaus, name_zh: "防鏽鐵匠・克勞斯", role: shopkeeper_smith, is_ai_npc: true, package_stack: true, knowledge_levels: 3 }
   - { id: char-f015-lotti, name_zh: "避潮石龕巡查員・洛緹", role: quest_resident, is_ai_npc: true, contributor: "@bruceko #46", package_stack: true, knowledge_levels: 3 }
+  - { id: char-f015-ivo, name_zh: "渡索人・伊沃", role: courier_rescuer, is_ai_npc: true, package_stack: true, knowledge_levels: 3 }
+  - { id: char-f015-nerys, name_zh: "潮鐘守・妮莉絲", role: bell_keeper, is_ai_npc: true, package_stack: true, knowledge_levels: 3 }
 
 cross_floor_links:
   reads_from: ["F008 (雲帆商隊麵粉/雲莓)", "F014 (無名鍛造大師試作刃『風切』餘脈)"]

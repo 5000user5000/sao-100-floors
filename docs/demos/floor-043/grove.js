@@ -357,11 +357,11 @@ export function crown(b, x, z, h, flower = false, tree = null) {
             matte,
             kind === 7 ? 0xfca32c : 0xe1d77a,
             fruit.x,
-            fruit.y - 0.061,
+            fruit.y - 0.035,
             fruit.z,
-            0.095,
-            kind === 7 ? 0.092 : 0.124,
-            0.095,
+            0.046,
+            kind === 7 ? 0.044 : 0.06,
+            0.046,
           );
         }
       }

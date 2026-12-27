@@ -26,7 +26,7 @@ This edition follows the Chinese README section by section, and adds a short bos
 
 **Act:** Act III, "Hearth & First Tragedy" (F021–F030). 7.5 km across, recommended level 40–43, about 25% steel visibility. The story follows the Floor 25 disaster (2023-03-31), and the first people up the stairs are the ones who survived it. `lore/STRATA_BIBLE.md` places Floor 26 among the transition floors, so it starts by letting them catch their breath. **No magic:** the ground collapses because the roots under the turf have rotted, and the goats give warning because their hooves feel it first.
 
-**Status:** v0.1 written skeleton that sets the theme, the map and the direction of the boss. There are no character cards, quest files, item files, `map.yaml` or 3D scenes yet. Numbers marked **[provisional]** have no upstream source and still need tuning.
+**Status:** v0.2 written spec. The theme, the map, the direction of the boss, the main characters, the main story, three side quests, the special items and [`map.yaml`](./map.yaml) are all written. Nobody has checked the Chinese yet, and the original music and 3D scenes haven't been made. Numbers marked **[provisional]** have no upstream source and still need tuning.
 
 **Original work:** the project index lists this floor as free original space. A public search on 2026-12-24 found no named description of Floor 26 in the original story, but the books and the full SAO Wiki tables were not checked. Everything here is original to this project. If a conflict turns up later, the original work takes priority and this floor will be revised.
 
@@ -53,7 +53,7 @@ The floor is rolling grassland that rises toward the middle. The Great Tree stan
 | Northern ridge | `(-0.6, 3.4)` | 3.45 km | Bare rock, out of reach of the tree's roots (see the choice in section 3) |
 | Labyrinth tower (the Hollow Tower) | `(0.8, -2.8)` | 2.91 km | 0.84 km from this floor's rim, and 0.79 km from the rim of Floor 27's disc (7.4 km across) |
 
-Floor 27's stair exit is set to the same position (see section 8).
+Floor 27's stair exit is set to the same position (see section 8). For routes, landmarks inside the villages, where the hollow ground is, and where each character is at each time of day, see [`map.yaml`](./map.yaml).
 
 ```text
                    [Stairhead] (from Floor 25)
@@ -121,7 +121,7 @@ A full day lasts two hours: 50 minutes of it are afternoon, and the night is onl
 
 At night the flocks and birds are asleep, so the first three warnings don't happen. Players can stay in town or under the tree until morning. Or, once Halden is asleep, they can borrow Burr. He goes with one party at a time, returns at dawn, and stops and whines when there is hollow ground within 30 m. Players who have the crook can also tap the ground to test what lies within 2 m.
 
-**Why this floor sets its own time (shared sky rule):** the heart of this floor is sitting under the tree while the light goes through a whole day. If it followed real time, people who can only play in the evening would never see the afternoon or the sunset, so this floor plans a permanent two-hour cycle. It changes only what the player sees. Quests, saves and cross-floor sync still follow the JST tower clock ([decision in #305](https://github.com/waterdolphinkiller/sao-100-floors/issues/305#issuecomment-7880816217)). The shared sky can't override the outer sky yet, so a playable version will wait for that. The flocks' routine, the night-time warnings and the sunset that ends the main story all follow this floor's own cycle, which conflicts with "quests follow the tower clock". A maintainer needs to rule on it (see section 9).
+**Why this floor sets its own time (shared sky rule):** the heart of this floor is sitting under the tree while the light goes through a whole day. If it followed real time, people who can only play in the evening would never see the afternoon or the sunset, so this floor plans a permanent two-hour cycle. An override like this normally changes only what the player sees, while quests follow the JST tower clock ([decision in #305](https://github.com/waterdolphinkiller/sao-100-floors/issues/305#issuecomment-7880816217)). This floor has an approved exception: the flocks' routine, the night-time warnings and the sunset that ends the main story follow its own cycle (see section 9). Everything else, including saves and cross-floor sync, still follows the tower clock. The shared sky can't override the outer sky yet, so a playable version will wait for that.
 
 ### Under the tree
 
@@ -137,7 +137,7 @@ There are no monsters here, no quest prompts and no timers, and nobody talks abo
 |---:|:---|
 | 0 s | The wind, and the leaves of the whole tree |
 | 20 s | Goat bells far off, and someone chopping wood in town |
-| 45 s | A goat wanders over and lies down beside you |
+| 45 s | A goat wanders over and lies down beside you. Once you've brought back the lost lamb, it's the lamb that comes |
 | 90 s | Birds return to the branches overhead, and cloud shadows drift from the shepherds' village in the west to the wheat fields in the east |
 
 This is a daytime visit while the flocks are still here. At night there is only the wind, the stars and that one slow lantern. Once the flocks have moved away, there are no bells, and no goat comes over.
@@ -154,10 +154,10 @@ This is a daytime visit while the flocks are still here. At night there is only 
 
 ## 3. Main Arc & Quests
 
-**Main story: "Walk Where They Walk"**
+**Main story: ["Walk Where They Walk"](./quests/quest-f026-walk-where-they-walk.md)** (quest files are in Chinese)
 
 1. **Sit for a while:** climb the hill, see the whole floor from under the tree for the first time, then go on to Bellwether. There is no combat in this part.
-2. **One missing:** one of Halden's lambs has wandered off the flock's path. Players meet their first collapse, and at the bottom they find riveted steel plate and snapped, dead roots.
+2. **One missing:** one of Halden's lambs has wandered off the flock's path. Players meet their first collapse, and at the bottom they find riveted steel plate and snapped, dead roots. When they bring the lamb back, they get to name it.
 3. **Three villages:** Eastfallow's fields are sinking. Beamwright fills holes every day, always finds dead roots in them, and has always assumed the holes broke the roots. Longfold says the goats are unusually fond of the east slope this year. Put together, the truth is this: the tree's living roots hold the soil of the hills in place, the goats strip its bark and exposed roots, and wherever the roots die, the ground goes hollow.
 4. **The meeting under the tree:** Eastfallow is sure the flocks have trampled its fields into the ground, and wants them gone. Longfold refuses, and Beamwright only cares about evidence. The three villages meet under the tree to decide what happens to the flocks. Eastfallow is blaming the right animals for the wrong reason, and the player is holding the proof.
 5. **The Hollow Tower:** Halden gives the player his crook. At the tower door Wren, who refused to guide anyone again, says, "Follow me." At the top waits the Old Ram.
@@ -194,11 +194,13 @@ All three paths work, and none is the right answer. The choice doesn't change ho
 
 Waiting for Halden to say it first requires the trust of all three villages: `flag_f026_trust_longfold`, `flag_f026_trust_eastfallow` and `flag_f026_trust_beamwright`. In that order, they come from bringing back the lamb, "The Sinking Field" and "The Holes Every Morning".
 
+The side quests' flags, the lamb's name (`flag_f026_lamb_name`), and showing Halden a dead root before the meeting (`flag_f026_halden_shown_root`) are in the quest files.
+
 ### Side quests
 
-- **"The Sinking Field"** (Eastfallow, Edda): this field won't last the night. Do you bring in the wheat before it's fully ripe, or carry out the seed chest her grandfather left? There is only time for one.
-- **"The Holes Every Morning"** (Beamwright): spend a morning with the crew that fills the holes. You can finish it without fighting, by hauling timber, laying turf and learning to tell dead roots from living ones.
-- **"The Lantern at Night"** (Wren): from the hilltop you can see a lantern that takes the same route every night. Follow it and you find Wren, alone, checking the flock's paths. Players who found the original patrol record on Floor 25 (`flag_f025_tampered_log_found`) can tell Wren that the report was false, which sets `flag_f026_wren_truth_told`; the record itself stays at Ashwedge Outpost. Halden then says to Wren: "You spoke, and were lied to. I knew, and said nothing." Players who never found the record hear this instead: "You said what you'd been told. I knew, and said nothing."
+- **["The Sinking Field"](./quests/quest-f026-the-sinking-field.md)** (Eastfallow, Edda): this field won't last the night. Do you bring in the wheat before it's fully ripe, or carry out the seed chest her grandfather left? There is only time for one.
+- **["The Holes Every Morning"](./quests/quest-f026-the-holes-every-morning.md)** (Beamwright, Bram the foreman): spend a morning with the crew that fills the holes. You can finish it without fighting, by hauling timber, laying turf and learning to tell dead roots from living ones.
+- **["The Lantern at Night"](./quests/quest-f026-the-lantern-at-night.md)** (Wren): from the hilltop you can see a lantern that takes the same route every night. Follow it and you find Wren, alone, checking the flock's paths. You can keep their secret or tell the town. If you tell, there's no lantern on the hills for three nights. After the meeting, players who found the original patrol record on Floor 25 (`flag_f025_tampered_log_found`) can tell Wren that the report was false, which sets `flag_f026_wren_truth_told`; the record itself stays at Ashwedge Outpost. Halden then says to Wren: "You spoke, and were lied to. I knew, and said nothing." Players who never found the record hear this instead: "You said what you'd been told. I knew, and said nothing."
 - **Days without fighting:** shear sheep, make cheese, bake bread, mend stone walls. Cracks appear in the walls outside town as the main story goes on, a little closer to the houses each time. Mended walls crack more slowly.
 
 ## 4. Characters
@@ -206,6 +208,7 @@ Waiting for Halden to say it first requires the trust of all three villages: `fl
 - **Halden and Burr** (system NPCs): an old shepherd who says little, and says more to his dog than to people. He walks his flock around the hill every day, so you meet him whichever path you take. The first time, he looks at your boots, then at the grass ahead, and says only, "Walk where they walk." Burr is his sheepdog, named after the little burrs that cling to wool.
 - **Wren** (a trapped player): a scout from the group that fought on Floor 25. They sit outside the inn all day telling jokes, but refuse to give anyone directions. "Welcome to Floor 26! The grass is soft, the soup is hot, and hardly anyone has died today." When Wren's jokes stop, something is about to happen. Only under the tree is their silence a sign of rest.
 - **Edda** (system NPC): a farmer in Eastfallow. Her grandparents cleared the field that began sinking this year. She and Halden have been friends for twenty years, and the hay his flock eats in winter comes from her family. This year, they are not speaking. When you first meet, she stops you: "Don't step there. It wasn't a pond yesterday."
+- **Bram** (system NPC): the foreman of the hole-filling crew in Beamwright. He's a big, loud, cheerful man who remembers every hole they've ever filled. All his evidence is right, but he has it in the wrong order: he thinks the holes broke the roots.
 
 | | Wants | Knows | Doesn't know |
 |:---|:---|:---|:---|
@@ -214,6 +217,8 @@ Waiting for Halden to say it first requires the trust of all three villages: `fl
 | **Edda** | For nobody else to lose their home to the sinking ground | Which field will sink next, and how fast | The fields sink because the roots are dying, not because the flocks trample them |
 
 Halden knew, and didn't say. Wren spoke, but the words had been changed by someone else. Once the truth is out, both feel they harmed other people, which is why they understand each other.
+
+Full character cards (in Chinese): [Halden and Burr](./npcs/npc-halden.md) | [Wren](./npcs/npc-wren.md) | [Edda](./npcs/npc-edda.md)
 
 ## 5. Ecosystem & Floor Boss
 
@@ -227,7 +232,7 @@ Halden knew, and didn't say. Wren spoke, but the words had been changed by someo
 
 - **Food chain:** dead roots → longhorn beetle → mole → badger; lambs → hill fox; small birds → falcon. The more of the tree that dies, the better the first chain does.
 - Sheep, goats and Burr are not monsters. There are no wolves here; those belong to Floor 28.
-- **Models:** v0.1 has none. Check the ACL creature library before making any. The closest entry today is Floor 56's highland goat (`proc_056_goat`), whose rights and cross-floor use still need checking.
+- **Models:** There are none yet. Check the ACL creature library before making any. The closest entry today is Floor 56's highland goat (`proc_056_goat`), whose rights and cross-floor use still need checking.
 
 **Floor boss: the Old Ram** (守塔公羊・蒼角). An old ram, 3.6 m tall at the shoulder. The iron bell around its neck has lost its clapper. It guards the tower and belongs to no flock. Five HP bars, recommended for 36 players at level 40–43.
 
@@ -261,9 +266,9 @@ The most comforting sounds on this floor are also its safety signal.
 
 | Item | Type | How you get it | What it does |
 |:---|:---|:---|:---|
-| **Seed of the Great Tree** | Story keepsake (`key_item: true`) | At the end, sitting under the tree at sunset | Has no stats. It can't be sold, dropped or destroyed. Its shape remembers the player's choice (see section 3). Later it can be planted on other floors |
-| **Halden's Crook** | Story tool | After the meeting, on all three paths | Tap for 1.5 seconds to test the ground within 2 m: solid ground sounds dull; hollow ground rings and makes loose grass jump. It is not a weapon or a magic staff, and can't go in a weapon slot |
-| **Ramhead Hammer** | One-handed blunt weapon, Last Attack bonus | The final hit on the Old Ram | The first blow after a running start hits harder: +12% after 3 m [provisional]. Weighs 2.6 kg |
+| **[Seed of the Great Tree](./items/item-f026-seed-of-the-great-tree.md)** | Story keepsake (`key_item: true`) | At the end, sitting under the tree at sunset | Has no stats. It can't be sold, dropped or destroyed. Its shape remembers the player's choice (see section 3). Later it can be planted on other floors |
+| **[Halden's Crook](./items/item-f026-haldens-crook.md)** | Story tool | After the meeting, on all three paths | Tap for 1.5 seconds to test the ground within 2 m: solid ground sounds dull; hollow ground rings and makes loose grass jump. It is not a weapon or a magic staff, and can't go in a weapon slot. It can't be sold, dropped or broken |
+| **[Ramhead Hammer](./items/item-f026-ramhead-hammer.md)** | One-handed blunt weapon, Last Attack bonus | The final hit on the Old Ram | The first blow after a running start hits harder: +12% after 3 m [provisional]. Weighs 2.6 kg |
 
 ## 8. Links to Other Floors, and Overlaps Avoided
 
@@ -291,8 +296,8 @@ The most comforting sounds on this floor are also its safety signal.
 
 ## 9. Open Questions and Declarations
 
-- **AI proposals, Chinese not yet checked:** the village names, Edda, the creatures, the boss mechanics, the cost of each choice and all the numbers are AI proposals. The keeper has read all of it in English. The Chinese still needs a bilingual check, and `human_reviewed` stays `false` until then.
-- **Planned for v0.2:** `npcs/` (Halden, Wren, Edda), `quests/` (the main story and three side quests), `items/` and `map.yaml`.
-- **Day-night cycle:** the [decision in #305](https://github.com/waterdolphinkiller/sao-100-floors/issues/305#issuecomment-7880816217) says an override changes only the picture, while quests follow the tower clock. Three things here run on the two-hour cycle and touch that line: the flocks' routine and the night-time warnings, the holes being filled each morning, and the quests tied to a time of day (the sunset ending, "The Sinking Field" and "The Lantern at Night"). A maintainer needs to rule on whether that is allowed. If not, the ending will work at any hour, and a temporary story override will switch the view to sunset when the player sits down.
+- **AI proposals, Chinese not yet checked:** the village names, Edda, Bram, the creatures, the boss mechanics, the quest details, the cost of each choice and all the numbers are AI proposals. The keeper has read all of it in English. The Chinese still needs a bilingual check, and `human_reviewed` stays `false` until then.
+- **Added in v0.2:** `npcs/` (Halden, Wren, Edda), `quests/` (the main story and three side quests), `items/` (the seed, the crook and the hammer) and `map.yaml`. **Still needed for Spec v1.0:** original music, and someone to check the Chinese.
+- **Day-night cycle (approved):** the [decision in #305](https://github.com/waterdolphinkiller/sao-100-floors/issues/305#issuecomment-7880816217) says an override changes only the picture, while quests follow the tower clock. On 2026-12-25 a maintainer [approved an exception](https://github.com/waterdolphinkiller/sao-100-floors/pull/905#issuecomment-8066900597) that lets this floor's flocks and quests follow the two-hour cycle. Three things rely on it: the flocks' routine and the night-time warnings, the holes being filled each morning, and the quests tied to a time of day (the sunset ending, "The Sinking Field" and "The Lantern at Night"). Everything else, including saves and cross-floor sync, still follows the tower clock.
 - **Multiplayer:** how to sync the two-hour cycle, and whether each player sees their own outcome of the choice or the whole floor shares one, are both undecided.
 - Released under CC BY-SA 4.0. No official game assets, anime screenshots or commercial music are used.

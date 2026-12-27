@@ -5,14 +5,16 @@ import {walkSpeed} from './world-engine.js';
 const RUN = 8;         // Shift. The road is 3 km: at a real 1.4 m/s it is a 36-minute walk, so the sprint is a game speed, not a human one (the boss arena already moves at 6.5).
 const STEP_M = 0.16;   // as floor 041: no single sub-step may be longer than the thinnest obstacle
 
-/** Pure. Move p={x,z} by (dx,dz) metres in sub-steps; X and Z are tested separately so a wall is slid along, not stuck on. */
+/** Pure. Move p={x,z} by (dx,dz) metres in sub-steps; X and Z are tested separately so a wall is slid along, not stuck on.
+ *  Only the west end has its own limit (xMax = walkEnd, the tower's face). The east end is the cargo ramp, which climbs from
+ *  stone 1 out to x = rampHeadX, so x goes negative there and terrain.walkBlocked owns the map edge in that direction. */
 export function moveBy(T, spec, p, dx, dz, xMax){
   const dist = Math.hypot(dx, dz), steps = Math.max(1, Math.ceil(dist / STEP_M));
   const vx = dx / steps, vz = dz / steps;
   for (let i = 0; i < steps; i++){
     const nx = Math.min(p.x + vx, xMax), nz = p.z + vz;   // the last sub-step lands on xMax itself, so a walk to the end really reaches it
     const x0 = p.x, z0 = p.z;   // "moved" means a coordinate really changed: a zero component must not count as a move
-    if (nx >= 0 && nx <= xMax && !T.walkBlocked(nx, p.z, spec)) p.x = nx;
+    if (nx <= xMax && !T.walkBlocked(nx, p.z, spec)) p.x = nx;
     if (!T.walkBlocked(p.x, nz, spec)) p.z = nz;
     if (p.x === x0 && p.z === z0) slide(T, spec, p, vx, vz, xMax);
   }
@@ -25,7 +27,7 @@ const TURNS = [15, 30, 45, 60, 75, 90].flatMap(d => [d, -d]).map(d => d * Math.P
 function slide(T, spec, p, vx, vz, xMax){
   for (const a of TURNS){
     const c = Math.cos(a), s = Math.sin(a), tx = p.x + (vx * c - vz * s) * c, tz = p.z + (vx * s + vz * c) * c;
-    if (tx >= 0 && tx <= xMax && !T.walkBlocked(tx, tz, spec)){ p.x = tx; p.z = tz; return; }
+    if (tx <= xMax && !T.walkBlocked(tx, tz, spec)){ p.x = tx; p.z = tz; return; }
   }
 }
 
@@ -68,6 +70,7 @@ export function createWalker(G, cam, T){
   /** Once per frame, before G.tick, only while the active 3D scene allows free walking. */
   return function walk(dtReal){
     const spec = G.spec, pl = G.state.player, end = T.walkEnd(spec);
+    if (cam.god){ held.clear(); pl.moving = false; wasKeys = false; return; }   // the god view owns WASD (it pans the camera); nobody walks while you are looking at the plan
     // z is unset (new game, old save) or the logic moved us (truss spider, restart): stand on the road at x
     const onPurpose = placed && placed.x === pl.metres && placed.z === pl.z;
     if (!onPurpose){

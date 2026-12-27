@@ -2,7 +2,7 @@
 // Deterministic names, roles, and personalities for Brinehold town passers-by,
 // East Saltledge villagers (Marin & Torren), and unnamed outer-disc residents.
 // Pure data & hash math (no Three.js dependency). Guaranteed zero collisions with
-// the 53 FOLK names (disc/story.js) and 11 core NPC_DEFS names (world-data.js).
+// the 53 FOLK names (disc/story.js) and 13 core NPC_DEFS names (world-data.js).
 
 export const ROLE_META = Object.freeze({
   guard:     { zh: '衛兵',     en: 'Guard' },
@@ -21,7 +21,7 @@ export const ROLE_META = Object.freeze({
   townsfolk: { zh: '主城行人', en: 'Townsfolk' }
 });
 
-// All pools strictly disjoint from the 53 FOLK + 11 NPC_DEFS + Marin/Torren names
+// All pools strictly disjoint from the 53 FOLK + 13 NPC_DEFS + Marin/Torren names
 const NAMES_KID = [
   ['米洛', 'Milo'], ['蒂娜', 'Tina'], ['波比', 'Poppy'], ['魯卡', 'Luka'],
   ['小貝', 'Bebe'], ['托比', 'Toby'], ['莉莉', 'Lily'], ['諾亞', 'Noah'],

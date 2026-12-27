@@ -1,14 +1,14 @@
 // 團長前三條血的動作（批次 3 起改成時間軸）：每一招都有起手、出劍、收勢，中間不停頓。只管看起來怎麼動，判定在 combat.mjs。
 // 時間以「劍落下的那一刻」為 0：負的是前兆，正的是出劍之後。+z 正前方、+x 她的左手邊；dx dy dz 是劍尖方向。
-// open 雙翼張開、wrap 往前合、raise 往上抬；air 離地；spin 整個人轉身（弧度）。腳步與各部位先後由 core/motion.mjs 處理。
+// open 雙翼張開、wrap 往前合、raise 往上抬；air 離地；spin 整個人轉身、dive 整個人以腰為軸往前翻（弧度，1.57 是趴平）。腳步與各部位先後由 core/motion.mjs 處理。
 import { REST } from '../../models/captain.mjs';
 import { timeline } from '../../core/motion.mjs';
 import { rebound } from '../../core/rebound.mjs';
-import { smooth, clamp, sin, cos, PI, min } from '../../core/math.mjs';
+import { smooth, clamp, sin, cos, PI, min, max } from '../../core/math.mjs';
 
 const B = {
     open: 0, wrap: 0, raise: 0, re: -0.3, le: -0.35, hz: 0, hyaw: 0, side: 0, nod: 0, look: 0, lfx: 0.14, lfz: 0.2, lfy: 0,
-    lfa: 0.15, rfx: -0.15, rfz: -0.2, rfy: 0, rfa: -0.45, air: 0, spin: 0,
+    lfa: 0.15, rfx: -0.15, rfz: -0.2, rfy: 0, rfa: -0.45, air: 0, spin: 0, dive: 0,
   },
   P = o => ({ ...REST, ...B, ...o });
 // 站定：劍低低指著對手的腳前，重心在後腳
@@ -319,23 +319,25 @@ const LIST = o => ({
     [0.9, { ...DRAG, open: 0.8 }],
   ],
   // —— 批次 3 ——
+  // 霜華三疊：右肩斜下、左肩斜下、當頭直劈，三道劍痕疊成一朵霜花（fx/weight.mjs 的 scar，方向要一致）
   triple: [
     [-0.95, READY],
-    [-0.6, { ...CR, twist: -0.7 }],
-    [-0.12, { ...CR, hz: -0.12, twist: -1, dz: -0.72 }],
+    [-0.6, { ...CR, twist: -0.74, ry: 1.42, dy: 0.5, dz: -0.5 }],
+    [-0.12, { ...CR, hz: -0.12, twist: -1.06, lean: 0, ry: 1.52, dy: 0.64, dz: -0.66, dx: -0.6 }],
     [0, CF],
-    [0.05, CL],
-    [0.16, { ...CL, dz: -0.3, dy: 0.12, ry: 1.12 }],
+    [0.05, { ...CL, hy: -0.25, lean: 0.36, ry: 0.86, dy: -0.52, dz: 0.1 }],
+    [0.16, { ...CL, hy: -0.27, lean: 0.38, ry: 0.82, dy: -0.58, dz: -0.2 }],
   ],
   triple2: [
-    [-0.5, { ...CL, dz: -0.3, dy: 0.12, ry: 1.12 }],
-    [-0.14, { ...CL, hy: -0.2, twist: 1.02, dz: -0.5, dy: 0.14, ry: 1.14, lfz: 0.3 }],
+    [-0.5, { ...CL, hy: -0.27, lean: 0.38, ry: 0.82, dy: -0.58, dz: -0.2 }],
+    [-0.28, { ...CL, hy: -0.09, lean: 0.08, twist: 0.92, ry: 1.42, dy: 0.5, dz: -0.3 }],
+    [-0.12, { ...CL, hy: -0.1, hz: -0.05, lean: -0.02, twist: 1.08, ry: 1.54, dy: 0.62, dz: -0.56, dx: 0.6, lfz: 0.3 }],
     [0, { ...CF, twist: -0.04 }],
-    [0.05, ER],
-    [0.16, { ...ER, dy: 0.16, dz: -0.2, ry: 1.16 }],
+    [0.05, { ...ER, hy: -0.27, lean: 0.38, ry: 0.84, dy: -0.52, dz: 0.2 }],
+    [0.16, { ...ER, hy: -0.28, lean: 0.38, ry: 0.8, dy: -0.56, dz: 0 }],
   ],
   triple3: [
-    [-0.8, { ...ER, dy: 0.16, dz: -0.2, ry: 1.16 }],
+    [-0.8, { ...ER, hy: -0.28, lean: 0.38, ry: 0.8, dy: -0.56, dz: 0 }],
     [-0.5, lift({ ...OH, ry: 1.68, lean: -0.08, dz: -0.4, dy: 0.9 })],
     [-0.34, plant({ ...OH, hy: -0.13, hz: -0.1, lean: -0.24, ry: 1.72, dz: -0.95, dy: 0.42 })],
     [-0.13, plant({ ...OH, hy: -0.13, hz: -0.05, lean: -0.31, ry: 1.76, dz: -1, dy: 0.16 })],
@@ -343,9 +345,12 @@ const LIST = o => ({
   ],
   spin: [
     [-0.9, READY],
-    [-0.5, { ...CL, hy: -0.26, ry: 0.98, dz: -0.4, open: o * 0.6 }],
-    [-0.1, { ...CL, hy: -0.37, hyaw: 0.56, twist: 1.08, ry: 0.92, dz: -0.6, lfz: 0.26, rfz: -0.26, open: o * 0.5 }],
-    // 判定的那一刻，劍正好掃過正前方：腰先帶、人跟著轉。原本這時劍已經轉到背後，過 0.07 秒才又掃回來（tools/lab/contact.mjs）
+    [-0.5, { ...CL, hy: -0.26, ry: 0.98, dz: -0.4, open: o * 0.6, spin: PI * 0.1 }],
+    [
+      -0.1,
+      { ...CL, hy: -0.37, hyaw: 0.56, twist: 1.08, ry: 0.92, dz: -0.6, lfz: 0.26, rfz: -0.26, open: o * 0.5, spin: PI * 0.26 },
+    ],
+    // 蓄力時整個人先往反方向擰一點，放開時才甩得快。判定的那一刻，劍正好掃過正前方：腰先帶、人跟著轉。原本這時劍已經轉到背後，過 0.07 秒才又掃回來（tools/lab/contact.mjs）
     [
       0,
       {
@@ -353,11 +358,11 @@ const LIST = o => ({
         ...AXIS, rfz: -0.2, rfy: 0.1,
       },
     ],
-    [0.1, { ...CF, hy: -0.26, lean: 0.2, twist: 0.1, spin: -PI * 0.98, ...AXIS }],
-    [0.2, { ...ER, hy: -0.26, spin: -PI * 1.8, ...AXIS, lfz: 0.1, rfz: -0.24, rfy: 0.08 }],
-    [0.27, { ...ER, hy: -0.3, spin: -PI * 2, lfz: 0.36, rfz: -0.32 }],
-    [0.35, { ...ER, hy: -0.34, hyaw: -0.5, twist: -1, lean: 0.32, spin: -PI * 2, lfz: 0.38, rfz: -0.34 }],
-    [0.56, { ...ER, hy: -0.26, dy: -0.3, spin: -PI * 2, lfz: 0.36, rfz: -0.32 }],
+    [0.13, { ...CF, hy: -0.26, lean: 0.2, twist: 0.1, spin: -PI * 0.98, ...AXIS }],
+    [0.26, { ...ER, hy: -0.26, spin: -PI * 1.8, ...AXIS, lfz: 0.1, rfz: -0.24, rfy: 0.08 }],
+    [0.35, { ...ER, hy: -0.3, spin: -PI * 2, lfz: 0.36, rfz: -0.32 }],
+    [0.43, { ...ER, hy: -0.34, hyaw: -0.5, twist: -1, lean: 0.32, spin: -PI * 2, lfz: 0.38, rfz: -0.34 }],
+    [0.62, { ...ER, hy: -0.26, dy: -0.3, spin: -PI * 2, lfz: 0.36, rfz: -0.32 }],
     [1, { ...READY, spin: -PI * 2 }],
   ],
   rush: [
@@ -412,42 +417,45 @@ const LIST = o => ({
     [0.68, { ...DRAG, twist: 0.4, rx: 0.1, dx: 0.56 }],
     [1.08, READY],
   ],
+  // 散華：五劍疊成一朵五瓣花，最後一刺穿過花心，整朵碎掉
   flurry: [
     [-0.95, READY],
-    [-0.55, { ...CR, twist: -0.7, open: o * 0.8 }],
-    [-0.12, { ...CR, twist: -1, dz: -0.7, open: o * 0.8 }],
+    [-0.55, { ...CR, twist: -0.7, ry: 1.28, dy: 0.28, open: o * 0.8 }],
+    [-0.12, { ...CR, twist: -1, ry: 1.34, dy: 0.34, dz: -0.66, open: o * 0.8 }],
     [0, CF],
-    [0.05, CL],
-    [0.16, { ...CL, dz: -0.34 }],
+    [0.05, { ...CL, ry: 0.96, dy: -0.26 }],
+    [0.16, { ...CL, ry: 0.94, dy: -0.3, dz: -0.34 }],
   ],
   flurry2: [
-    [-0.42, { ...CL, dz: -0.34 }],
-    [-0.13, { ...CL, twist: 1, dz: -0.5, dy: 0.1, lfz: 0.28 }],
+    [-0.42, { ...CL, ry: 0.94, dy: -0.3, dz: -0.34 }],
+    [-0.13, { ...CL, twist: 1, ry: 1.32, dy: 0.34, dz: -0.5, lfz: 0.28 }],
     [0, { ...CF, twist: -0.04 }],
-    [0.05, ER],
-    [0.16, { ...ER, dy: -0.24, dz: -0.3, ry: 0.92 }],
+    [0.05, { ...ER, ry: 0.94, dy: -0.3 }],
+    [0.16, { ...ER, ry: 0.9, dy: -0.38, dz: -0.3 }],
   ],
   flurry3: [
-    [-0.42, { ...ER, dy: -0.24, dz: -0.3, ry: 0.92 }],
-    [-0.13, { ...CR, hy: -0.26, ry: 0.8, dy: -0.55, dz: -0.5, dx: -0.7 }],
+    [-0.42, { ...ER, ry: 0.9, dy: -0.38, dz: -0.3 }],
+    [-0.13, { ...CR, hy: -0.3, lean: 0.24, ry: 0.76, dy: -0.7, dz: -0.42, dx: -0.56 }],
     [0, { ...CF, dy: 0.12 }],
-    [0.05, { ...CL, hy: -0.06, lean: 0.06, ry: 1.52, dy: 0.66, dx: 0.72 }],
-    [0.16, { ...CL, hy: -0.05, lean: 0.02, ry: 1.56, dy: 0.66, dz: -0.36, dx: 0.66 }],
+    [0.05, { ...CL, hy: -0.04, lean: 0.02, ry: 1.6, dy: 0.84, dx: 0.5 }],
+    [0.16, { ...CL, hy: -0.03, lean: -0.04, ry: 1.66, dy: 0.86, dz: -0.36, dx: 0.42 }],
   ],
+  // 第四劍從頭頂繞到右肩再劈下來，和第三劍不在同一條線上
   flurry4: [
-    [-0.36, { ...CL, hy: -0.05, lean: 0.02, ry: 1.56, dy: 0.66, dz: -0.36, dx: 0.66 }],
-    [-0.12, { ...CL, hy: -0.04, lean: -0.04, ry: 1.62, dy: 0.6, dz: -0.56, dx: 0.6, lfz: 0.3 }],
+    [-0.36, { ...CL, hy: -0.03, lean: -0.04, ry: 1.66, dy: 0.86, dz: -0.36, dx: 0.42 }],
+    [-0.22, { ...OH, ry: 1.78, dy: 0.8, dz: -0.55, dx: 0.04 }],
+    [-0.1, { ...CR, hz: -0.06, lean: -0.04, twist: -0.86, ry: 1.62, dy: 0.8, dz: -0.5, dx: -0.46 }],
     [0, { ...CF, twist: -0.06 }],
-    [0.05, { ...ER, hy: -0.3, lean: 0.4, ry: 0.74, dy: -0.6, dz: 0.3, dx: -0.76 }],
-    [0.16, { ...ER, hy: -0.29, lean: 0.36, ry: 0.78, dy: -0.4, dz: 0.5, dx: -0.7 }],
+    [0.05, { ...CL, hy: -0.29, lean: 0.36, rx: 0.18, ry: 0.8, rz: 0.5, dy: -0.72, dz: 0.3, dx: 0.6 }],
+    [0.16, { ...CL, hy: -0.29, lean: 0.34, rx: 0.18, ry: 0.8, rz: 0.5, dy: -0.68, dz: 0.2, dx: 0.6 }],
   ],
   flurry5: [
-    [-0.92, { ...ER, hy: -0.29, lean: 0.36, ry: 0.78, dy: -0.4, dz: 0.5, dx: -0.7 }],
+    [-0.92, { ...CL, hy: -0.29, lean: 0.34, rx: 0.18, ry: 0.8, rz: 0.5, dy: -0.68, dz: 0.2, dx: 0.6 }],
     [-0.62, { ...TC, open: o }],
     [-0.44, lift({ ...TC, hz: -0.18, open: o }, 0.1)],
     [-0.32, plant({ ...TC, hy: -0.3, hz: -0.2, rfz: -0.48, open: Math.min(1, o + 0.3), raise: 0.2 }, 0.4)],
     [
-      -0.14,
+      -0.1,
       {
         ...TC,
         hy: -0.36, hz: -0.23, rz: -0.3, twist: -0.94, lean: 0.06, lfz: 0.4, rfz: -0.5,
@@ -455,9 +463,10 @@ const LIST = o => ({
         raise: 0.2,
       },
     ],
-    [0, { ...TE, hz: 0.12, rz: 0.5, open: o }],
-    [0.06, { ...TE, hz: 0.21 }],
-    [0.15, { ...TE, hy: -0.42, hz: 0.23, lean: 0.66, rz: 0.68, lfz: 0.6 }],
+    // 命中的那一格手還在往前送，不是已經伸到底
+    [0.03, { ...TE, hz: 0.14, rz: 0.52, open: o }],
+    [0.08, { ...TE, hz: 0.21 }],
+    [0.17, { ...TE, hy: -0.42, hz: 0.23, lean: 0.66, rz: 0.68, lfz: 0.6 }],
     [0.42, { ...TE, hy: -0.33, hz: 0.22, lean: 0.54 }],
     [0.8, { ...DRAG, hy: -0.18 }],
     [1.25, READY],
@@ -490,6 +499,14 @@ const LIST = o => ({
       {
         hy: -0.04, lean: 0.34, nod: 0.5, twist: 0, rx: -0.1, ry: 1.8, rz: 0.16, dx: 0, dy: 0.5, dz: -0.9, lx: 0.02, ly: 1.72,
         lz: 0.16, lfx: 0.14, lfz: 0.34, rfx: -0.12, rfz: -0.44, open: 0.9, wrap: -0.8, raise: 0.7, air: 1,
+      },
+    ],
+    // 落地前一瞬劍才從頭頂翻到身前，一口氣插到底：最快的那一刻就是命中
+    [
+      -0.07,
+      {
+        hy: -0.12, lean: 0.36, nod: 0.44, twist: 0.02, rx: -0.06, ry: 1.7, rz: 0.4, dx: 0, dy: 0.94, dz: 0.3, lx: 0.03, ly: 1.62,
+        lz: 0.34, lfx: 0.14, lfz: 0.36, rfx: -0.12, rfz: -0.42, open: 0.9, wrap: -0.4, raise: 0.5, air: 1,
       },
     ],
     [
@@ -532,10 +549,10 @@ const LIST = o => ({
     ],
     [0.02, { ...CF, ...FLY, hy: -0.28, lean: 0.62, air: 1, open: o, wrap: -1 * o }],
     [0.16, { ...CL, ...FLY, hy: -0.28, lean: 0.54, air: 1, open: o, wrap: -0.9 * o }],
-    [0.28, { ...CL, ...HOP, hy: -0.3, lean: 0.4, air: 0.7, open: o, wrap: -0.4 * o }],
+    [0.28, { ...CL, ...HOP, hy: -0.16, lean: 0.4, lfz: 0.26, lfy: 0.1, air: 0.9, open: o, wrap: -0.4 * o }],
   ],
   cross2: [
-    [-0.62, { ...CL, ...HOP, hy: -0.3, lean: 0.36, air: 0.8, open: o, wrap: -0.4 * o }],
+    [-0.62, { ...CL, ...HOP, hy: -0.16, lean: 0.36, lfz: 0.26, lfy: 0.1, air: 0.9, open: o, wrap: -0.4 * o }],
     [
       -0.34,
       {
@@ -543,7 +560,8 @@ const LIST = o => ({
         rfx: -0.34, rfz: -0.1, rfy: 0.16, rfa: -0.7, open: o, wrap: -0.3 * o,
       },
     ],
-    [-0.1, { ...CL, hy: -0.34, lean: 0.4, twist: 1.02, dz: -0.6, air: 0.1, open: o, wrap: -0.7 * o }],
+    // 還沒衝出去腳就先離地：不然身體往前走，腳還釘在原地
+    [-0.1, { ...CL, ...HOP, hy: -0.3, lean: 0.4, twist: 1.02, dz: -0.6, lfz: 0.36, air: 0.8, open: o, wrap: -0.7 * o }],
     [0.02, { ...CF, ...FLY, hy: -0.28, lean: 0.62, air: 1, open: o, wrap: -1 * o }],
     [0.16, { ...ER, ...FLY, hy: -0.28, lean: 0.54, air: 1, open: o, wrap: -0.9 * o }],
     [0.3, { ...ER, hy: -0.36, lean: 0.36, open: o, wrap: -0.3 * o }],
@@ -564,17 +582,19 @@ const made = {},
     })());
 export const ready = bar => P({ ...READY, open: bar ? 0.62 : 0, raise: bar ? 0.05 : 0 });
 
-// 落櫻斬：前兆完全不動，不能洩漏方向；出劍時沿著縫的角度劃過整個身體
+// 落櫻斬：前兆不動，方向只看花瓣讓開的縫；出劍時沿著縫的角度劃過整個身體。
+// 落劍前 PULL 秒才把劍拉到縫的一頭，由 SWEEP[0] 起花 SWEEP[1] 秒劃完：命中那一格正好是最快的時候。原本命中之後才開始加速，看起來沒有砍下去
+const PULL = 0.13,
+  SWEEP = [-0.03, 0.1];
 function petal(b) {
   const a = b.petal?.ang ?? 0,
     x = cos(a),
     y = sin(a),
-    t = b.state === 'strike' ? b.t : 0.2 + b.t,
-    s =
-      -1 +
-      2 *
-        smooth(b.met && b.state === 'strike' ? min(t, 0.055) / 0.11 - 0.2 * sin(PI * 0.62 * clamp((t - 0.09) / 0.19)) : t / 0.11),
-    rest = smooth((t - 0.42) / 0.55),
+    t = b.state === 'tele' ? b.t - b.dur : b.state === 'strike' ? b.t : 0.2 + b.t,
+    go = (t - SWEEP[0]) / SWEEP[1],
+    s = -1 + 2 * smooth(b.met && b.state === 'strike' ? min(go, 0.5) - 0.2 * sin(PI * 0.62 * clamp((t - 0.05) / 0.19)) : go),
+    // 還沒拉開之前、收勢之後，都是平常的架式
+    rest = max(1 - smooth((t + PULL) / (PULL + SWEEP[0])), smooth((t - 0.42) / 0.55)),
     after = Math.sin(PI * clamp((t - 0.1) / 0.34)) * 0.06,
     r = ready(b.bar),
     up = 1 - s * s,
@@ -649,6 +669,8 @@ const hurt = (b, long) =>
 const SD = k =>
   k === 'stance' ? 0 : ['dash', 'rush', 'cross', 'cross2'].includes(k) ? 0.28 : /^(triple2?|flurry[234]?)$/.test(k) ? 0.16 : 0.2; // 出劍狀態多長（和 combat.mjs 相同）
 const AFTER = { aurora: 0.72, wing: 0.3, dash: 0.3, cross2: 0.3 };
+// 轉暗時，這一招的餘勢還要做幾秒
+export const afterglow = b => (b.met && !PASSING.includes(b.move) ? 0 : (AFTER[b.move] ?? 0));
 // 回傳 [姿勢, 速率]；不歸這裡管就回傳 null
 // 從身邊衝過去、或不是用劍打的招
 const PASSING = ['dash', 'cross', 'cross2', 'wing', 'roots', 'embrace', 'stance'];
@@ -664,9 +686,9 @@ export function artPose(b) {
     return left < 0.45 ? [{ ...ready(b.bar), act: 1 }, 7] : [hurt(b, long)(b.t), 60];
   }
   if (k === 'petal')
-    return st === 'tele'
+    return st === 'tele' && b.dur - b.t > PULL
       ? [ready(b.bar), 9]
-      : st === 'strike' || (st === 'recover' && b.t < 0.95 && !b.met)
+      : st === 'tele' || st === 'strike' || (st === 'recover' && b.t < 0.95 && !b.met)
         ? [petal(b), 60]
         : [ready(b.bar), 8];
   if (!T) return null;
@@ -674,7 +696,10 @@ export function artPose(b) {
   if (st === 'tele') {
     if (k === 'shadow' && b.dur - b.t > 0.66)
       return [P({ open: 0.3, hy: -0.12, lean: 0.4, twist: -0.2, rx: -0.42, ry: 0.9, rz: -0.1, dx: -0.3, dy: -0.2, dz: -1 }), 14];
-    return [T(b.t - b.dur), 60];
+    const o = T(b.t - b.dur);
+    // 十字霜第一劍衝到底，規則讓她瞬間轉半圈再繞回來（前兆的第二格才轉）。畫面花 0.26 秒轉過去，不然整個人會彈一下
+    if (k === 'cross2' && b.t > 0) o.spin += PI * (1 - smooth(b.t / 0.26));
+    return [o, 60];
   }
   // 被擋住：劍停在對方的劍上彈回去，接著直接收回架式，不把剩下的半劍揮完。衝過身邊的招不停
   const met = b.met && !PASSING.includes(k);

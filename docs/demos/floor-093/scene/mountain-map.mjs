@@ -109,10 +109,6 @@ export function ceiling(x, z) {
     k = clamp((wall - n.out) / (n.half + wall));
   return k <= 0 ? -0.3 : tall(n.half) * Math.sqrt(1 - (1 - k) ** 2) - (rough(x * 6, z * 6) - 0.5) * 1.7 * smooth(k * 3);
 }
-export const inMine = p => {
-  const l = local(p);
-  return l.w > wl - 0.5 ? 1 : 0;
-};
 export const PLACES = [
   [45, 'w.westGate'],
   [slagS, 'w.slag'],

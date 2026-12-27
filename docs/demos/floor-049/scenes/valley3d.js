@@ -1,19 +1,16 @@
-// Owner: valley-floor builder. 3D half of scene "valley": road, the traffic and roadside props (scenes/roadside.js), four riveted pillars, the night beam, the low brace
-// (truss-spider nest), the sawn-off ladders, truss spiders, moths, the held lantern, the west gate and the east cargo ramp.
-// It only DRAWS. The rules (glare, spider clock, grabs) stay in features/valley.js / world-engine.js; every number the setting files give
-// is read from G.spec or render/terrain.js (STRUCTURE, pillarSites, stoneSites, laybySites). The few constants below are stage choices
-// the setting files do not give (how deep the beam truss is, how many panels a pillar has ...).
-// The valley's night fog is the point of this floor: nothing here is lit or glows beyond the fog except where a pillar or beam rises above it.
+import {buildLowlands} from './lowlands.js';
+import {buildWilds} from './wild-landmarks.js';
+import {shadeGrove,span,dock} from './gorge.js';
 import {lookAt} from '../daycycle.js';
 import {shadowBand} from '../world-engine.js';
 import {swingPhase, swingHits, SWING_TOTAL, SPIDER_R, DEATH_S} from './sword.js';
-import {buildPillars, makePillarMaterial, rng} from './pillars.js';
+import {makePillarMaterial, rng} from './pillars.js';
 import {buildRoadside} from './roadside.js';
 import {buildGroundwork} from './groundwork.js';
+import {buildRavine} from './ravine3d.js';
 import {buildProps} from './props.js';
 import {buildCanopy} from './canopy.js';
 
-const BEAM_DEPTH = 18, BRACE_DEPTH = 12, BRACE_WIDTH = 9;   // truss heights/widths the setting does not give
 const HUNTER_SCALE = 0.85;       // the spider that crawls in at you is a little smaller than the nest spiders (presentation)
 const CARAVAN = [0xffb44a, 0x7a86ff, 0x3fd1b0, 0xff5a4a];   // amber, indigo, teal, scarlet (environment.yaml night_ambient_source)
 const HOT = 8;
@@ -32,39 +29,21 @@ export function makeValleyScene3D(){
   /* ------------------------------------------------------------------ build */
   function build(ctx){
     const {THREE, group, G, batcher: B, terrain: T, material, spec} = ctx;
-    const ST = T.STRUCTURE, pillars = T.pillarSites(spec), rand = rng(49), glow = [];
+    const rand = rng(49), glow = [];
     S = {ctx, THREE, t: 0, glow, lastLost: 0, prev: null, haul: null, moth: 0, lampFlick: 0};
-    group.add(T.buildTerrain(THREE, spec, material, {roadMarks: true}));
+    S.runoffTime={value:0};
+    const ground=T.buildTerrain(THREE, spec, material, {roadMarks:true,runoffTime:S.runoffTime});
+    group.add(ground);
+    S.wilds=buildWilds(THREE,ground);
+    S.ravine=buildRavine(ctx,ground.userData.apronY);
 
     const high = makePillarMaterial(material);
 
-    const {nests} = buildPillars(B, T, spec, {rand});
-
-    /* ---- trusses: night beam (nightBeamY, nightBeamWidth) and low brace (lowBraceY) between neighbouring pillars ---- */
-    function truss(a, b, y0, width, depth, bay, chordR, webR, col, slab){
-      const dx = b.x - a.x, dz = b.z - a.z, len = Math.hypot(dx, dz), ux = dx / len, uz = dz / len, nx = -uz, nz = ux, w = width / 2, y1 = y0 + depth;
-      const P = (s, t, y) => [a.x + ux * s + nx * t, y, a.z + uz * s + nz * t], n = Math.max(1, Math.round(len / bay)), step = len / n;
-      for (const t of [-w, w]) for (const y of [y0, y1]) B.rod(P(0, t, y), P(len, t, y), chordR, col);
-      for (let k = 0; k <= n; k++){
-        const s = k * step; B.rod(P(s, -w, y0), P(s, w, y0), webR, col); B.rod(P(s, -w, y1), P(s, w, y1), webR, col);
-        for (const t of [-w, w]) B.rod(P(s, t, y0), P(s, t, y1), webR, col);
-      }
-      for (let k = 0; k < n; k++){
-        const s0 = k * step, s1 = s0 + step;
-        for (const t of [-w, w]) k % 2 ? B.rod(P(s0, t, y0), P(s1, t, y1), webR, col) : B.rod(P(s0, t, y1), P(s1, t, y0), webR, col);
-        B.rod(P(s0, -w, y0 - 0.3), P(s1, w, y0 - 0.3), webR, col); B.rod(P(s0, w, y0 - 0.3), P(s1, -w, y0 - 0.3), webR, col);
-        B.rod(P(s0, -w, y1), P(s1, w, y1), webR, col);
-      }
-      if (slab) B.box(slab, a.x + ux * len / 2, y0 + 0.35, a.z + uz * len / 2, len, 0.7, width, 0, Math.atan2(-uz, ux), 0);
-    }
-    const ring = [[0, 1], [1, 2], [2, 3], [3, 0]];   // pillarSites order: east-north, west-north, west-south, east-south
-    const endPt = (p, q) => { const d = Math.hypot(q.x - p.x, q.z - p.z), k = p.radius * 0.92 / d; return {x: p.x + (q.x - p.x) * k, z: p.z + (q.z - p.z) * k}; };
-    for (const [i, j] of ring){
-      const p = pillars[i], q = pillars[j];
-      truss(endPt(p, q), endPt(q, p), p.footY + ST.nightBeamY, ST.nightBeamWidth, BEAM_DEPTH, 20, 0.9, 0.45, C.truss, C.slab);
-      truss(endPt(p, q), endPt(q, p), p.footY + ST.lowBraceY - BRACE_DEPTH / 2, BRACE_WIDTH, BRACE_DEPTH, 18, 0.5, 0.28, C.truss, C.rib);
-    }
-    B.flush(group, high, {chunk: 64});
+    const nests=shadeGrove(B,T,spec);
+    S.span=span(THREE,group,ground.userData.apronY,B);
+    S.lowlands=buildLowlands(THREE,ground,B);
+    S.freight=dock(THREE,group,B,ground.userData.apronY);
+    B.flush(group,material,{chunk:96});
 
     /* ---- the three passing bays (避讓台) ---- */
     for (const l of T.laybySites(spec)){
@@ -287,6 +266,11 @@ export function makeValleyScene3D(){
     S.stoneLight.distance = vis * 0.6; S.stoneLight.intensity = (nd < vis * 2 ? 0.7 * reach : 0) * (1 - noon);
 
     S.canopy.update(L);
+    S.runoffTime.value=t;
+    S.wilds.update(t,ctx.camera);
+    S.lowlands.update(t);
+    S.freight.update(dt);
+    S.ravine(t,x,z,L.vis);
     S.road.update(t, noon, x, z); S.ground.update(t, x, z); S.props.update(noon, x, z);
 
     /* pillar shadow stretch, glare veil, under-beam gloom */

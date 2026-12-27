@@ -1,6 +1,6 @@
 import { T, mesh, group } from './kit.js';
 import { step, tower, gate, span, R } from './layout.js';
-import { time, dusk, swiftNoise } from './sky.js';
+import { time, dusk, sunAt, swiftNoise, underMoon } from './sky.js';
 
 // 城岸與塔前遠景採用各自加密的網格，兩者都使用原海域的精確外輪廓。
 function seaGrid(at) {
@@ -67,7 +67,7 @@ void main(){
 }`;
 const frag = `
 ${swiftNoise}
-uniform float time,dusk,origin;
+uniform float time,dusk,origin;uniform vec3 sunAt;
 varying vec3 point,gradient;
 void main(){
  vec2 uv=point.xz*vec2(1.,-1.);
@@ -83,10 +83,11 @@ void main(){
  vec3 N=normalize(vec3(-n.x,1.,-n.y));
  float F=.026+.73*pow(1.-clamp(dot(N,V),0.,1.),5.);
  vec3 R=reflect(-V,N);
- vec3 sun=normalize(mix(vec3(.72,.73,.09),vec3(-.582,.091,1.),dusk));
+ vec3 low=vec3(.309017*sunAt.x+.951057*sunAt.z,max(sunAt.y,.05),.951057*sunAt.x-.309017*sunAt.z);
+ vec3 sun=normalize(mix(vec3(.72,.73,.09),low,dusk));
  float hot=max(0.,dot(normalize(sun+V),N));
  float sheen=pow(hot,392.)*3.42+pow(hot,68.)*.51;
- float ray=exp(-abs(R.x/R.z+.582)*11.)*smoothstep(.0,.6,R.z);
+ float ray=exp(-abs(R.x/R.z-low.x/max(low.z,.2))*11.)*step(.2,low.z)*smoothstep(.0,.6,R.z);
  vec3 sky=mix(vec3(.18,.393,.756),vec3(.184,.226,.325),dusk);
  float cloud=fbm(R.xz/(.21+abs(R.y))*2.34+vec2(time*.012,0.));
  sky=mix(sky,mix(vec3(.47,.58,.69),vec3(.88,.43,.21),dusk),smoothstep(.42,.69,cloud)*.64);
@@ -131,9 +132,9 @@ export function openWater(scene) {
   const water = mesh(
     g,
     near,
-    new T.ShaderMaterial({
+    underMoon({
       side: T.DoubleSide,
-      uniforms: { origin, time, dusk },
+      uniforms: { origin, time, dusk, sunAt },
       vertexShader: vertex,
       fragmentShader: frag,
     }),

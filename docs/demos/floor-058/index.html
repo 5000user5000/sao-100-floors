@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Floor 058: 琉璃汐城・霧鎖鏡湖 | SAO 100 Floors</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23101824'/%3E%3Cpath d='M16 4l9 12-9 12-9-12z' fill='%234ca3dd' stroke='%23c9a96e' stroke-width='2'/%3E%3C/svg%3E" />
   <script type="importmap">
   {
     "imports": {
@@ -21,36 +22,74 @@
 
     .hud-panel {
       position: fixed; z-index: 20;
-      background: rgba(16, 22, 30, 0.72);
-      border: 1px solid rgba(201, 169, 110, 0.38);
-      backdrop-filter: blur(10px);
+      background: rgba(12, 18, 26, 0.78);
+      border: 1px solid rgba(201, 169, 110, 0.42);
+      backdrop-filter: blur(12px);
       color: #ebe7df;
       pointer-events: auto;
+      box-shadow: 0 8px 26px rgba(0, 0, 0, 0.34);
     }
     #hud-top {
-      top: 16px; left: 16px; padding: 12px 16px; min-width: 260px;
+      top: 16px; left: 16px; padding: 12px 16px; min-width: 280px;
       border-left: 3px solid #4ca3dd;
     }
     .hud-eyebrow { font-size: 10px; letter-spacing: 0.2em; color: #c9a96e; text-transform: uppercase; }
     .hud-title { font-size: 16px; font-weight: 700; letter-spacing: 0.08em; margin: 4px 0 6px; }
-    .hud-meta { font-size: 11px; color: #a8acb2; display: flex; gap: 12px; flex-wrap: wrap; }
+    .hud-meta { font-size: 11px; color: #b6bcc4; display: flex; gap: 12px; flex-wrap: wrap; }
 
     #hud-controls {
       top: 16px; right: 16px; padding: 10px 12px;
       display: flex; flex-direction: column; gap: 6px;
     }
-    .btn-row { display: flex; gap: 6px; flex-wrap: wrap; }
+    .btn-row { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
     .sao-btn {
-      background: rgba(26, 75, 132, 0.35);
-      border: 1px solid rgba(76, 163, 221, 0.45);
+      background: rgba(26, 75, 132, 0.38);
+      border: 1px solid rgba(76, 163, 221, 0.48);
       color: #ebe7df; font-size: 11px; padding: 5px 10px; cursor: pointer;
-      letter-spacing: 0.06em; transition: background 0.18s, border-color 0.18s;
+      letter-spacing: 0.05em; transition: background 0.18s, border-color 0.18s, opacity 0.18s;
     }
-    .sao-btn:hover { background: rgba(76, 163, 221, 0.45); }
-    .sao-btn.active { background: rgba(201, 169, 110, 0.32); border-color: #c9a96e; color: #fff8ec; }
+    .sao-btn:hover:not(:disabled) { background: rgba(76, 163, 221, 0.48); }
+    .sao-btn.active { background: rgba(201, 169, 110, 0.34); border-color: #c9a96e; color: #fff8ec; }
+    .sao-btn:disabled, .sao-btn.locked {
+      background: rgba(30, 38, 48, 0.55);
+      border-color: rgba(148, 163, 184, 0.28);
+      color: #8b95a3;
+      cursor: not-allowed;
+      opacity: 0.78;
+    }
+
+    /* Live Quest Waypoint Directional Indicator */
+    #hud-waypoint {
+      position: fixed; z-index: 21; pointer-events: none;
+      display: flex; align-items: center; gap: 8px;
+      padding: 6px 12px; font-size: 12px; font-weight: 600;
+      background: rgba(12, 18, 28, 0.84);
+      border: 1px solid rgba(76, 163, 221, 0.75);
+      border-left: 3px solid #c9a96e;
+      color: #f4f1ea;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+      transform: translate(-50%, -50%);
+      white-space: nowrap;
+      transition: border-color 0.2s;
+    }
+    #wp-arrow { color: #c9a96e; font-size: 14px; font-weight: 700; }
+    #wp-dist { color: #7ec8f2; font-family: 'JetBrains Mono', monospace; font-size: 11px; }
+
+    /* Key-feedback Toast */
+    #hud-toast {
+      position: fixed; bottom: 186px; left: 50%; transform: translateX(-50%) translateY(8px);
+      z-index: 30; pointer-events: none;
+      padding: 8px 16px; font-size: 12px; letter-spacing: 0.06em;
+      background: rgba(18, 24, 34, 0.92);
+      border: 1px solid #c9a96e;
+      color: #fde6b8;
+      opacity: 0; transition: opacity 0.22s ease, transform 0.22s ease;
+      max-width: min(520px, calc(100vw - 32px)); text-align: center;
+    }
+    #hud-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
     #hud-dialog {
-      bottom: 72px; left: 50%; transform: translateX(-50%);
+      bottom: 84px; left: 50%; transform: translateX(-50%);
       width: min(560px, calc(100vw - 32px)); padding: 14px 18px;
       display: none; border-top: 2px solid #c9a96e;
     }
@@ -59,15 +98,38 @@
     .dlg-text { font-size: 13px; line-height: 1.6; color: #ebe7df; }
 
     #hud-bottom {
-      bottom: 16px; left: 16px; padding: 8px 12px; font-size: 11px; color: #a8acb2;
+      bottom: 36px; left: 16px; padding: 8px 12px; font-size: 11px; color: #b6bcc4;
+      max-width: calc(100vw - 260px); line-height: 1.5;
     }
     #interact-prompt {
-      position: fixed; bottom: 140px; left: 50%; transform: translateX(-50%);
-      padding: 6px 14px; font-size: 12px; letter-spacing: 0.1em;
-      display: none; z-index: 20; border: 1px solid #4ca3dd;
-      background: rgba(16, 22, 30, 0.82); color: #ebe7df;
+      position: fixed; bottom: 146px; left: 50%; transform: translateX(-50%);
+      padding: 7px 16px; font-size: 12.5px; font-weight: 600; letter-spacing: 0.08em;
+      display: none; z-index: 22; border: 1px solid #4ca3dd;
+      background: rgba(12, 18, 28, 0.88); color: #f5f1e8;
+      box-shadow: 0 4px 18px rgba(76, 163, 221, 0.28);
     }
     #interact-prompt.show { display: block; }
+
+    /* Upgraded Large Topographic Mini-Map */
+    #hud-minimap {
+      bottom: 16px; right: 16px; padding: 10px;
+      display: flex; flex-direction: column; gap: 6px;
+      border-top: 2px solid #c9a96e;
+    }
+    .mm-head {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 11px; letter-spacing: 0.12em; color: #c9a96e; font-weight: 700;
+    }
+    #minimap-canvas {
+      width: 210px; height: 210px; display: block;
+      background: rgba(8, 14, 22, 0.92);
+      border: 1px solid rgba(76, 163, 221, 0.35);
+    }
+    .mm-legend {
+      display: flex; gap: 8px; flex-wrap: wrap; font-size: 10px; color: #a8b2be;
+      max-width: 210px;
+    }
+    .mm-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 3px; vertical-align: middle; }
   </style>
   <meta name="description" content="SAO 100 Floors 第 58 層「琉璃汐城・霧鎖鏡湖」瀏覽器實機世界（層主：@dominickwan1025）：高鹽度鏡面內海 / 白色石柱海上神殿群島 / 潮汐平流低霧迷宮。免安裝點擊即玩。" />
   <meta name="robots" content="index, follow, max-image-preview:large" />
@@ -84,6 +146,62 @@
   <meta name="twitter:image" content="https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg" />
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"Floor 058: 琉璃汐城・霧鎖鏡湖 | SAO 100 Floors","url":"https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-058/","description":"SAO 100 Floors 第 58 層「琉璃汐城・霧鎖鏡湖」瀏覽器實機世界（層主：@dominickwan1025）：高鹽度鏡面內海 / 白色石柱海上神殿群島 / 潮汐平流低霧迷宮。免安裝點擊即玩。","applicationCategory":"GameApplication","operatingSystem":"Web Browser (WebGL / WebGPU)","isAccessibleForFree":true,"image":"https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg","isPartOf":{"@type":"WebSite","url":"https://waterdolphinkiller.github.io/sao-100-floors/"}}</script>
   <link rel="stylesheet" href="../../shared/aincrad-ui/menu.css" />
+  <style>
+    /* Floor 058 Glass-Tide SAO Theme Polish layered cleanly over shared aincrad-ui/menu.css */
+    dialog#window.ac-menu {
+      --gold: #c9a96e;
+      background: transparent;
+      color: #ebe7df;
+    }
+    dialog#window.ac-menu::backdrop {
+      background: rgba(6, 10, 18, 0.62);
+      backdrop-filter: blur(8px);
+    }
+    dialog#window.ac-menu > section.panel {
+      background: linear-gradient(160deg, rgba(14, 22, 34, 0.92), rgba(10, 16, 26, 0.95));
+      border: 1px solid rgba(201, 169, 110, 0.55);
+      box-shadow: 0 22px 60px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      backdrop-filter: blur(18px);
+      color: #ebe7df;
+      min-width: min(520px, 88vw);
+    }
+    dialog#window.ac-menu > section.panel header {
+      border-bottom: 1px solid rgba(201, 169, 110, 0.28);
+      padding: 16px 20px;
+    }
+    dialog#window.ac-menu > section.panel #body-panel {
+      padding: 18px 22px;
+    }
+    dialog#window.ac-menu > section.panel footer {
+      border-top: 1px solid rgba(201, 169, 110, 0.24);
+      padding: 10px 20px;
+      color: #c9a96e;
+      font-size: 11px;
+      letter-spacing: 0.14em;
+    }
+    .f58-card {
+      background: rgba(20, 32, 48, 0.68);
+      border: 1px solid rgba(76, 163, 221, 0.32);
+      border-left: 3px solid #c9a96e;
+      padding: 12px 14px;
+      margin-bottom: 12px;
+      line-height: 1.75;
+      font-size: 13px;
+    }
+    .f58-card h3 {
+      font-size: 13.5px; color: #e6c88a; margin-bottom: 6px; letter-spacing: 0.06em;
+    }
+    .f58-badge {
+      display: inline-block; padding: 1px 8px; font-size: 11px; border-radius: 2px; margin-left: 6px;
+      border: 1px solid rgba(76, 163, 221, 0.5); color: #8ad2f5; background: rgba(26, 75, 132, 0.35);
+    }
+    .f58-badge.done {
+      border-color: rgba(82, 224, 168, 0.6); color: #6ee7b7; background: rgba(16, 185, 129, 0.18);
+    }
+    .f58-badge.warn {
+      border-color: rgba(239, 68, 68, 0.6); color: #fca5a5; background: rgba(239, 68, 68, 0.16);
+    }
+  </style>
 </head>
 <body>
   <div id="err"></div>
@@ -96,7 +214,7 @@
       <span id="status-tide">退潮無霧 (0.20m)</span>
       <span id="status-valve">鐘樓閥門：失調</span>
     </div>
-    <div class="hud-meta" id="status-unlock" style="margin-top:4px;color:#4ca3dd;">
+    <div class="hud-meta" id="status-unlock" style="margin-top:4px;color:#7ec8f2;">
       解鎖進度：1.拍賣信物[待] · 2.燈塔鎖心[待] · 3.鐘樓退潮[待]
     </div>
   </div>
@@ -108,17 +226,24 @@
       <button class="sao-btn" data-time="night">星夜</button>
     </div>
     <div class="btn-row">
-      <button class="sao-btn active" data-tide="ebb">退潮鏡湖</button>
+      <button class="sao-btn active" data-tide="ebb">退潮鏡湖 (0.2m)</button>
       <button class="sao-btn" data-tide="flood">漲潮濃霧 (2.0m)</button>
     </div>
     <div class="btn-row">
-      <button class="sao-btn" id="btn-valve">校準鐘樓排水閥門</button>
+      <button class="sao-btn locked" id="btn-valve" disabled title="需先完成步驟 1 與步驟 2，並靠近北側鐘樓閥門">步驟 3 閥門（需先完成 1・2）</button>
       <button class="sao-btn" id="btn-audio">開啟空間聲景</button>
       <button class="sao-btn" id="btn-boss-bgm">Boss 音軌測試</button>
       <button class="sao-btn" id="btn-menu">系統選單 [M]</button>
     </div>
   </div>
 
+  <div id="hud-waypoint">
+    <span id="wp-arrow">▶</span>
+    <span id="wp-label">步驟 1：拍賣行調律信物</span>
+    <span id="wp-dist">38m</span>
+  </div>
+
+  <div id="hud-toast"></div>
   <div id="interact-prompt">按 [E] 與角色對話</div>
 
   <div id="hud-dialog" class="hud-panel">
@@ -127,14 +252,28 @@
   </div>
 
   <div id="hud-bottom" class="hud-panel">
-    WASD 移動 · 拖曳視角 · V 切換第一/第三人稱 · M 系統選單 · Shift 衝刺（濕滑 0.40m 側滑）· E 互動（拍賣行信物→燈塔鎖心→鐘樓退潮）
+    WASD / 方向鍵移動 · 拖曳視角 · Shift 衝刺（濕滑 0.40m 側滑）· Space 跳躍 · V 第一/第三人稱 · M 系統選單 · E 互動／閱讀線索
+  </div>
+
+  <div id="hud-minimap" class="hud-panel">
+    <div class="mm-head">
+      <span>地圖</span>
+      <span id="mm-coords">0, -10</span>
+    </div>
+    <canvas id="minimap-canvas" width="420" height="420"></canvas>
+    <div class="mm-legend">
+      <span><i class="mm-dot" style="background:#52e0a8;"></i>玩家</span>
+      <span><i class="mm-dot" style="background:#facc15;"></i>目標</span>
+      <span><i class="mm-dot" style="background:#4ca3dd;"></i>安全圈</span>
+      <span><i class="mm-dot" style="background:#ef4444;"></i>紅名A/B/C</span>
+    </div>
   </div>
 
   <dialog id="window"></dialog>
 
   <script type="module">
     import { launchLinkStartLogin } from '../../shared/link-start-login.js';
-    import { startFloor058 } from './world.js?v=058-v8';
+    import { startFloor058 } from './world.js?v=058-v14';
 
     launchLinkStartLogin({
       floorNumber: 58,

@@ -7,6 +7,17 @@ import { crown } from './grove.js';
 import { tub, cascade } from './garden.js';
 import { oriel, arch } from './frontage.js';
 
+// 街樹立在人行道內側，樹冠避開店面的雨棚：[x, z, 高]。
+const trees = [
+  [-18.48, 29.57, 9.03],
+  [-17.28, 57.27, 11.27],
+  [-19.08, 71.12, 9.03],
+  [-18.48, 112.67, 9.03],
+  [19.12, 30.01, 9.03],
+  [18.51, 57.72, 11.27],
+  [17.91, 71.57, 9.03],
+  [19.44, 113.93, 9.03],
+];
 export function duskStreet(scene) {
   const pivot = group(scene, -step),
     stage = group(pivot, 0, 0, 0, -gate + 7.3);
@@ -26,6 +37,7 @@ export function duskStreet(scene) {
   const lamps = new T.MeshStandardMaterial({ color: 0xf7ad59, roughness: 0.31, emissive: 0xff9620 });
   const glass = lamps.clone();
   const copper = 0x587771;
+  for (const [x, z, h] of trees) crown(b, x, z, h);
   for (const side of [-1, 1]) {
     const block = group(stage, (-side * pi) / 2, side * 22.65, 0, 0);
     const face = new Batch();
@@ -51,7 +63,6 @@ export function duskStreet(scene) {
           );
         }
         cascade(face, x + 3.15, 5.77, z + 1.06, 2.18, 1.85, 6, j % 2 ? 0xff8faa : 0xfdcb53);
-        if (j % 3 === 0 || j === 2) crown(b, side * 21.48, dist + 5.67, 9.03 + (j % 3) * 1.12);
       }
       for (let k of [-1, 1]) {
         const a = x + 6.28 * k;

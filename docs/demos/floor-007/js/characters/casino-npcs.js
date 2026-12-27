@@ -703,6 +703,93 @@ export function createCasinoNpcs(THREE) {
   }
 
   const npcs = PEOPLE.map(buildPerson);
+
+  /* ---------- 效能：NPC 身體部件合併（降 draw calls） ----------
+     9 名 NPC 原本每人數十個小 mesh（髮束/手指/鈕扣…），大廳 draw calls
+     大部分耗在這裡。依「動畫節點」分組烘焙：group（軀幹/裙褲）、head、
+     左右 arm、左右 elbow（含手/手指）、左右 leg，各節點內同材質桶合併成
+     單一 mesh，節點本身的動畫（轉頭/擺臂/肘彎/擺腿/巡邏）完全保留。
+     一般標準材質統一成共用 vertexColors 材質、顏色烘進頂點色（布料紋理
+     保留）；髮（physical+sheen）、臉（透明貼圖）、頭皮（physical）、
+     黃銅（金屬）維持原材質分桶，不犧牲辨識度。
+     rollback：?npcmerge=0 停用（對照量測）。mock THREE（無矩陣/幾何
+     array）自動跳過，邏輯測試不受影響。 */
+  const npcMergeStats = { before: 0, after: 0, disabled: false };
+  (() => {
+    if (typeof location !== 'undefined' && new URLSearchParams(location.search).get('npcmerge') === '0') { npcMergeStats.disabled = true; return; }
+    if (!THREE.Matrix4?.prototype?.multiplyMatrices || !THREE.BufferGeometry?.prototype?.setAttribute) { npcMergeStats.disabled = true; return; }
+    const sharedStd = new THREE.MeshStandardMaterial({ vertexColors: true, map: clothTex, roughness: .85, metalness: 0, side: THREE.DoubleSide });
+    const bucketOf = (m) => {
+      if (m === hairMat || m.transparent || m.isMeshPhysicalMaterial || (m.metalness || 0) > .5) return m;
+      return sharedStd;
+    };
+    for (const n of npcs) {
+      const anim = [n.group, n.head, ...n.arms, ...n.elbows, ...n.legs];
+      const animSet = new Set(anim);
+      for (const node of anim) {
+        const items = []; // {mesh, parent, matrix(相對 node)}
+        const walk = (o, parent, acc, isRoot) => {
+          if (!isRoot && animSet.has(o)) return;
+          let m = acc;
+          if (!isRoot) {
+            if (!o.updateMatrix || !o.matrix) return;
+            o.updateMatrix();
+            m = new THREE.Matrix4().multiplyMatrices(acc, o.matrix);
+          }
+          if (o.isMesh) items.push({ mesh: o, parent, matrix: m });
+          for (const c of o.children || []) walk(c, o, m, false);
+        };
+        walk(node, null, new THREE.Matrix4(), true);
+        if (items.length < 2) continue;
+        if (items.some(({ mesh }) => !mesh.geometry?.attributes?.position?.array || !mesh.geometry.clone)) continue;
+        const buckets = new Map(); // material -> Map(renderOrder -> items)
+        for (const it of items) {
+          const mat = bucketOf(it.mesh.material);
+          if (!buckets.has(mat)) buckets.set(mat, new Map());
+          const byRo = buckets.get(mat), ro = it.mesh.renderOrder || 0;
+          if (!byRo.has(ro)) byRo.set(ro, []);
+          byRo.get(ro).push(it);
+        }
+        npcMergeStats.before += items.length;
+        for (const [mat, byRo] of buckets) for (const [ro, list] of byRo) {
+          const parts = list.map(({ mesh, matrix }) => {
+            const g = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
+            g.applyMatrix4(matrix);
+            if (!g.attributes.normal) g.computeVertexNormals();
+            const count = g.attributes.position.count;
+            if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(count * 2), 2));
+            // 顏色烘焙：原頂點色 × 材質色（共用材質靠頂點色區分衣著/膚色）
+            const src = g.attributes.color; // 用 getX/Y/Z：兼容 RGBA 四通道與 normalized 整數色，不假設 itemSize=3 的 Float32Array
+            const base = mesh.material.color || { r: 1, g: 1, b: 1 };
+            const col = new Float32Array(count * 3);
+            for (let i = 0; i < count; i++) {
+              col[i * 3] = (src ? src.getX(i) : 1) * base.r;
+              col[i * 3 + 1] = (src ? src.getY(i) : 1) * base.g;
+              col[i * 3 + 2] = (src ? src.getZ(i) : 1) * base.b;
+            }
+            g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+            return g;
+          });
+          const total = parts.reduce((sum, g) => sum + g.attributes.position.count, 0);
+          const merged = new THREE.BufferGeometry();
+          for (const attr of ['position', 'normal', 'uv', 'color']) {
+            const itemSize = parts[0].attributes[attr].itemSize;
+            const arr = new Float32Array(total * itemSize); let off = 0;
+            for (const g of parts) { arr.set(g.attributes[attr].array, off); off += g.attributes[attr].array.length; }
+            merged.setAttribute(attr, new THREE.BufferAttribute(arr, itemSize));
+          }
+          merged.computeBoundingSphere();
+          const m = new THREE.Mesh(merged, mat);
+          m.name = 'npc-merged-part'; m.renderOrder = ro;
+          m.castShadow = false; m.receiveShadow = false;
+          node.add(m);
+          npcMergeStats.after++;
+          for (const { mesh, parent } of list) (parent || node).remove(mesh);
+        }
+      }
+    }
+    if (npcMergeStats.before) console.info('[floor-007 perf] NPC 部件合併', `${npcMergeStats.before}→${npcMergeStats.after} mesh`);
+  })();
   group.traverse(m => { if (m.isMesh) { m.castShadow = false; m.receiveShadow = false; } }); // 避免室內陰影 acne 格紋
   // 對話泡泡：Canvas Sprite 浮在頭頂，talk() 輪替台詞、顯示 4 秒
   for (const n of npcs) {
@@ -791,5 +878,5 @@ export function createCasinoNpcs(THREE) {
       }
     }
   }
-  return { group, npcs, update, talk };
+  return { group, npcs, update, talk, mergeStats: npcMergeStats };
 }
