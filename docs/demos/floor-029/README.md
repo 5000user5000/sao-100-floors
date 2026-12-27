@@ -1,9 +1,9 @@
 # 第 29 層網頁展示：薄冰湖與繫舟鎮
 
 狀態：**可玩的 3D 世界**（主線從頭到守層 Boss 都能完成）
-`ai_assisted: true`・`human_reviewed: false`・`human_curator: @dick12339-arch`
+`ai_assisted: true`・`human_reviewed: true`・`human_curator: @dick12339-arch`
 
-程式、場景、文字由 AI 依層主方向製作，待層主審閱。規格在 `floors/floor-029/`，兩邊的數值以這裡的程式為準。
+程式、場景、文字由 AI 依層主方向製作，層主已讀過說明並實際玩過主線。程式碼沒有逐行人工審閱。規格在 `floors/floor-029/`，兩邊的數值以這裡的程式為準。
 
 從轉移門走進繫舟鎮，到碼頭接下主線「未完的渡線」，過霜針林、在冰上打導冷樁，進湖心的升船塔，最後打守層 Boss「負舟霜犎」。
 
