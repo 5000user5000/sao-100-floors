@@ -11,6 +11,7 @@ import { loadHeroAvatar } from './hero-avatar.js';
 import { createRingCity } from './ring-city.js';
 import { createCityLife } from './city-life.js';
 import { loadProps } from './props.js';
+import { createCrownHall } from './crown-hall.js';
 import { createGuidance, createMenu, loadSettings } from './guidance.js';
 import { createVfx } from './vfx.js';
 import { createPhysics, surfaceAt } from './topology.js';
@@ -55,6 +56,7 @@ async function mount() {
     const ring = createRingCity(scene, materials, economical);
     const cityLife = createCityLife(scene, materials, economical);
     void loadProps(scene, materials);
+    const crownHall = createCrownHall(scene, materials);
     const physics = createPhysics();
     const mover = createMover(physics.world);
     const cameraRig = createCameraRig(camera);
@@ -446,6 +448,7 @@ async function mount() {
         art.tick(gameState.elapsed, at.x, wind, progress.story >= 2);
         ring.tick(gameState.elapsed);
         cityLife.tick(gameState.elapsed, dt, at.x);
+        crownHall.tick(gameState.elapsed);
         if (windZone && Math.abs(wind) < .11 && gameState.elapsed - lastWarning > 2.3) {
             lastWarning = gameState.elapsed;
             sound.effect('warning', -.2);
