@@ -282,12 +282,15 @@ function makeWriter(doc, me, floor, log, fail) {
       const was = wearable(item_id);
       let left = qty;
       const items = doc.inventory.items;
-      // 先扣一般物品；沒標記也沒分類的舊資料可能是劇情物品，最後才扣
-      for (const legacy of [false, true]) for (let i = items.length - 1; i >= 0 && left > 0; i--) {
-        if (items[i].item_id !== item_id || isUntagged(items[i]) !== legacy) continue;
-        const take = Math.min(left, items[i].qty);
-        items[i].qty -= take; left -= take;
-        if (items[i].qty === 0) items.splice(i, 1);
+      // 先扣一般物品；沒標記也沒分類的舊資料可能是劇情物品，最後才扣。
+      // 同名裝備先扣強化等級低的，免得扣掉強化過的那把；等級相同就從後面扣
+      const order = items.map((it, i) => ({ it, i })).filter(({ it }) => it.item_id === item_id)
+        .sort((a, b) => isUntagged(a.it) - isUntagged(b.it) || (a.it.enhance_level ?? 0) - (b.it.enhance_level ?? 0) || b.i - a.i);
+      for (const { it } of order) {
+        const take = Math.min(left, it.qty);
+        it.qty -= take; left -= take;
+        if (it.qty === 0) items.splice(items.indexOf(it), 1);
+        if (left === 0) break;
       }
       unequipGone(item_id, was);
       return true;
