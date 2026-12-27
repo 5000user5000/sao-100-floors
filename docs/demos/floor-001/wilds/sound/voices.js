@@ -1,3 +1,8 @@
+import { slices } from './contact.js';
+import { ROAD } from './road.js';
+import { CALLS } from './breath.js';
+import { BRACE, hurt, plantPaws } from './brace.js';
+import { OPENED } from './opening.js';
 // 每一種聲音怎麼發。每個函式收到 { noise(選項), voice(選項) }，選項裡的 after 是晚幾秒開始。
 const between = (low, high) => low + Math.random() * (high - low);
 const repeat = (count, visit) => {
@@ -10,10 +15,8 @@ const STEP_ON = {
   dirt: { pitch: 395, endPitch: 210, seconds: .095, volume: .23, sharpness: .7 },
   litter: { pitch: 760, endPitch: 225, seconds: .09, volume: .21, sharpness: .8 },
   leaves: { pitch: 1150, endPitch: 340, seconds: .085, volume: .19, sharpness: .7 },
-  moss: { filter: 'lowpass', pitch: 330, endPitch: 120, seconds: .13, volume: .11 },
   mud: { pitch: 500, endPitch: 160, seconds: 0.13, volume: 0.3, sharpness: 0.8 },
   road: { pitch: 900, endPitch: 420, seconds: 0.08, volume: 0.21, sharpness: 0.5 },
-  grass: { pitch: 2400, endPitch: 680, seconds: 0.115, volume: 0.145, sharpness: 0.5 },
 };
 
 import { FEEL } from '../fight/feel.js';
@@ -23,6 +26,16 @@ function impact({ noise, voice }, { surface, index, ratio = 1, gain = 1, last = 
   const pitch = sound.pitches[index] * ratio;
   const metal = surface === 'metal';
   const fur = surface === 'fur';
+  if (fur && !last) {
+    const speed = (pitch / 510) ** .42;
+    noise({ texture: slices[index], rate: speed, pitch: pitch * 1.4, seconds: .195, volume: gain * sound.noise, sharpness: .85,
+      sweep: [[.009, 6.6], [.035, 4.6], [.049, 4.1], [.055, .61], [.084, .86], [.118, 2.32], [.152, 1.31], [.195, .57]],
+      pressure: [[.006, .98], [.032, 1.03], [.058, 1.05], [.08, .76], [.092, 1.07], [.138, .71], [.195, 0]] });
+    voice({ pitches: [pitch, pitch * .36, pitch * .19, pitch * .13], seconds: sound.lasts,
+      volume: gain * sound.ring, wave: 'triangle', mouth: pitch * .46,
+      pressure: [[.018, .13], [.042, 1.28], [.079, .46], [sound.lasts, 0]] });
+    return;
+  }
   noise({ filter: fur ? 'lowpass' : 'bandpass', pitch: pitch * 1.4, endPitch: sound.end * ratio, seconds: metal ? .05 : sound.lasts, volume: gain * sound.noise });
   voice({ pitches: [pitch, pitch * (metal ? .98 : fur ? .32 : .81)], seconds: sound.lasts, volume: gain * sound.ring, wave: metal ? 'square' : 'triangle', mouth: pitch, strike: true });
   if (last) voice({ pitches: [145, 58], seconds: .18, volume: FEEL.sound.thump, wave: 'sine', mouth: 115, strike: true });
@@ -47,7 +60,10 @@ export const VOICES = {
     noise({ after: .052 + i * between(.025, .045), pitch: between(1800, 3600), endPitch: 680, volume: .09, seconds: .043 })),
 
   step: ({ noise }, surface) => {
-    const step = STEP_ON[surface] ?? STEP_ON.grass;
+    if (surface === 'paws') return plantPaws({ noise });
+    if (surface === 'moss') return ROAD.moss({ noise });
+    const step = STEP_ON[surface];
+    if (!step) return ROAD.grass({ noise });
     noise({ ...step, pitch: step.pitch * between(0.9, 1.1), volume: step.volume * between(0.9, 1.1) });
     if (surface === 'dirt') noise({ after: .033, pitch: between(1150, 1600), endPitch: 430, volume: .085, seconds: .096 });
     if (surface === 'road') noise({ pitch: 2600, endPitch: 1270, volume: .15, seconds: .032 });
@@ -66,45 +82,46 @@ export const VOICES = {
   gulp: ({ voice }) => repeat(3, i => voice({ after: .1 + i * .3, pitches: [150, 250, 120], seconds: .11, volume: .24, wave: 'sine', mouth: 420 })),
   // 火堆：木頭劈啪一聲，有時連著兩三下
   crackle: ({ noise }) => repeat(1 + Math.floor(Math.random() * 2.6), i => noise({ after: i * between(.02, .09), pitch: between(1300, 4200), endPitch: 500, seconds: between(.012, .04), volume: between(.07, .3), sharpness: 1.4 })),
-  hit: ({ noise, voice }, { pitch = 1, bite, thud } = {}) => {
-    noise({ filter: 'lowpass', pitch: 400 * pitch, endPitch: 80 * pitch, seconds: 0.18, volume: 1.3 });
-    if (bite) noise({ pitch: 1950 * pitch, endPitch: 480, seconds: .055, volume: bite, sharpness: 1.2 });
-    if (thud) voice({ pitches: [116, 48], seconds: .23, wave: 'sine', volume: thud, mouth: 110, strike: true });
-  },
+  hit: hurt,
+  ...BRACE,
+  ...OPENED,
 
   // 野豬
-  grunt: ({ voice }) =>
-    repeat(2 + Math.floor(Math.random() * 2), i =>
-      voice({
-        after: i * 0.17,
-        pitches: [between(95, 125), between(70, 85)],
-        seconds: 0.13,
-        volume: 0.35,
-        mouth: 420,
-        roughness: 38,
-      }),
-    ),
+  // 獨牙：漏風的短哼、緊接著長長一聲。坡下聽不到擦牙和鼻音的高頻。
+  tusk: ({ voice, noise }, action) => {
+    if (action === 'roar') {
+      voice({ pitches: [65, 172, 126, 54], mouth: 710, volume: .92, roughness: 36, seconds: 1.08 });
+      noise({ pitch: 1420, endPitch: 240, seconds: .85, volume: .46 });
+    } else if (action === 'fall' || action === 'rush') {
+      const fall = action === 'fall';
+      repeat(fall ? 2 : 5, i => {
+        noise({ after: i * .135, filter: 'lowpass', pitch: fall ? 240 : 320, endPitch: 65, seconds: fall ? .55 : .13, volume: .85 });
+        voice({ after: i * .135, wave: 'sine', pitches: [105, 44], seconds: .16, volume: .42, mouth: 175 });
+      });
+    } else if (action === 'grind' || action === 'pant') {
+      repeat(2, i => noise({ after: i * .23, pitch: action === 'pant' ? 700 : 1700, endPitch: 320, seconds: .22, volume: .48 }));
+    } else {
+      if (action === 'far') {
+        voice({ pitches: [88, 77], mouth: 290, volume: .4, throat: 'coarse', seconds: .18 }); // 短哼，隔一下，長長一聲：和畫面上那句一樣
+        voice({ after: .42, pitches: [77, 88, 84, 79], mouth: 290, volume: .46, throat: 'coarse', seconds: .58 });
+        return;
+      }
+      const call = action === 'wind' ? [77, 130, 189, 224] : [77, 94, 53];
+      repeat(2, i => {
+        const after = i * .3, seconds = i ? .76 : .18;
+        voice({ after, pitches: i ? call : [95, 65], mouth: 520, volume: .62, roughness: 23, seconds });
+        noise({ after, seconds, pitch: 980, endPitch: 350, volume: .28 });
+      });
+    }
+  },
+  ...CALLS,
   root: ({ noise, voice }) => {
     noise({ pitch: 420, endPitch: 180, seconds: 0.22, volume: 0.35 });
     voice({ after: 0.1, pitches: [90, 70], seconds: 0.16, volume: 0.25, mouth: 350, roughness: 30 });
   },
   snort: ({ noise, voice }) => {
-    noise({ pitch: 900, endPitch: 300, seconds: 0.28, volume: 0.8, sharpness: 0.6 });
-    voice({ after: 0.3, pitches: [130, 100, 75], seconds: 0.55, volume: 0.5, mouth: 380, roughness: 42 });
-  },
-  // 撐住一刀：青野豬短短一聲重的噴氣；老野豬跺地，接著低吼
-  huff: ({ noise, voice }) => {
-    noise({ pitch: 1050, endPitch: 260, seconds: 0.17, volume: 1.15, sharpness: 0.6 });
-    voice({ pitches: [118, 74], seconds: 0.15, volume: 0.42, mouth: 340, roughness: 40 });
-  },
-  stomp: ({ noise, voice }) => {
-    noise({ after: 0.23, filter: 'lowpass', pitch: 300, endPitch: 55, seconds: 0.17, volume: 1.5 });
-    voice({ after: 0.23, pitches: [104, 42], seconds: 0.19, volume: 0.62, wave: 'sine', mouth: 105, strike: true });
-    voice({ after: 0.45, pitches: [96, 74, 62], seconds: 0.72, volume: 0.6, mouth: 290, roughness: 33 });
-  },
-  squeal: ({ voice }) => {
-    voice({ pitches: [820, 1250, 900], seconds: 0.28, volume: 0.22, mouth: 1700, roughness: 60 });
-    voice({ after: 0.32, pitches: [900, 1300, 800], seconds: 0.22, volume: 0.18, mouth: 1800, roughness: 55 });
+    noise({ pitch: 460, endPitch: 1890, seconds: .28, volume: .51, sharpness: .9, pressure: [[.15, .48], [.24, 1], [.28, 0]] });
+    voice({ after: 0.3, pitches: [80, 124, 161, 236, 275], seconds: .55, volume: .47, mouth: 680, roughness: 32, pressure: [[.09, .29], [.49, 1], [.55, 0]] });
   },
   charge: ({ noise, voice }) => {
     voice({ pitches: [150, 210, 120], seconds: 0.6, volume: 0.5, mouth: 520, roughness: 48 });
@@ -113,11 +130,8 @@ export const VOICES = {
 
   // 打鬥（fight/fight.js）。揮、砍、碎的聲音照第 28 層的寫法（@clktease）
   swish: ({ noise }, pitch = 1) => noise({ pitch: 700 * pitch, endPitch: 2600 * pitch, seconds: 0.2 / pitch, volume: 0.5, sharpness: 1.4 }),
-  draw: ({ noise, voice }) => {
-    noise({ pitch: 2600, endPitch: 4200, seconds: 0.16, volume: 0.12, sharpness: 2 });
-    voice({ after: 0.08, pitches: [2100, 2300], seconds: 0.22, volume: 0.04, wave: 'triangle', mouth: 2300, strike: true });
-  },
-  dodge: ({ noise }) => noise({ pitch: 1500, endPitch: 420, seconds: 0.2, volume: 0.3, sharpness: 0.7 }),
+  draw: ROAD.draw,
+  dodge: ROAD.dodge,
   skill: ({ voice }, id = 0) => {
     const pitch = [523, 659, 784][id];
     voice({ pitches: [pitch, pitch], seconds: 0.45, volume: 0.2, wave: 'triangle', mouth: pitch, strike: true });
@@ -128,14 +142,21 @@ export const VOICES = {
     voice({ pitches: [1480, 2200], seconds: 0.5, volume: 0.22, wave: 'triangle', mouth: 1900, strike: true });
     repeat(4, i => voice({ after: i * 0.06, pitches: [1800 + i * 420, 1800 + i * 420], seconds: 0.25, volume: 0.1, wave: 'sine', mouth: 1800 + i * 420, strike: true }));
   },
-  clang: impact,
+  // 打不動：刀卡在原處，力道傳回劍柄就斷。材質只改鈍響的厚薄，不借命中的刃擦或金屬尾音。
+  clang({ noise, voice }, { surface, index, ratio = 1, gain = 1 }) {
+    const pitch = { fur: 130, shell: 145, metal: 158 }[surface] * [.94, 1, 1.06][index] * ratio;
+    const force = .8 + .2 * gain;
+    noise({ filter: 'lowpass', pitch: pitch * 10, seconds: .055, volume: 1.42 * force,
+      sweep: [[.014, .86], [.03, .31], [.055, .14]],
+      pressure: [[.002, 1], [.013, .71], [.032, .25], [.055, 0]] });
+    voice({ wave: 'triangle', pitches: [pitch, pitch * .74, pitch * .67], mouth: pitch, seconds: .083, volume: .425 * force,
+      pressure: [[.004, 1], [.026, .74], [.053, .32], [.083, 0]] });
+  },
 
   // 狼、蟲、蜂
-  growl: ({ voice }) => voice({ pitches: [92, 84, 88, 78], seconds: 1.7, volume: 0.55, mouth: 330, roughness: 27 }),
-  snarl: ({ voice }) => voice({ pitches: [78, 104, 158, 172], seconds: 0.62, volume: 0.62, mouth: 520, roughness: 29 }), // 撐住一刀：從低變高
   rumble: ({ noise }) => noise({ filter: 'lowpass', pitch: 90, endPitch: 150, seconds: 1, volume: 1.6 }),
   burst: ({ noise }) => noise({ filter: 'lowpass', pitch: 700, endPitch: 120, seconds: 0.45, volume: 1.2 }),
-  angry: ({ voice }) => voice({ pitches: [180, 260, 240], seconds: 1.2, volume: 0.3, mouth: 900, roughness: 31 }),
+  angry: ROAD.angry,
 
   // 城裡：打皮革的槌子、山羊、石頭放下
   tap: ({ noise, voice }) => {
@@ -144,11 +165,7 @@ export const VOICES = {
   },
   bleat: ({ voice }) => voice({ pitches: [410, 470, 455, 390], seconds: between(0.5, 0.9), volume: 0.24, mouth: 1150, roughness: 19 }),
   // 坐在車上聽到的：四個蹄子一輪，加上輪子
-  trot: ({ noise, voice }) => {
-    noise({ filter: 'lowpass', pitch: 150, endPitch: 95, seconds: 0.62, volume: 0.55 });
-    repeat(4, i => noise({ after: i * 0.15 + between(0, 0.02), filter: 'lowpass', pitch: i % 2 ? 620 : 760, endPitch: 190, seconds: 0.06, volume: i % 2 ? 0.55 : 0.7 }));
-    if (Math.random() < 0.35) voice({ after: 0.2, pitches: [between(180, 210), between(230, 260), 190], seconds: 0.3, volume: 0.07, mouth: 900 });
-  },
+  trot: ROAD.trot,
   thud: ({ noise }) => noise({ filter: 'lowpass', pitch: 260, endPitch: 70, seconds: 0.2, volume: 1.1 }),
 
   // 林子裡會走路的草、泥炭田的沼蟹、渡口
@@ -157,8 +174,8 @@ export const VOICES = {
       noise({ after: i * between(0.11, 0.2), pitch: between(1500, 2600), endPitch: 900, seconds: 0.12, volume: 0.1, sharpness: 0.7 }),
     ),
   hiss: ({ noise, voice }) => {
-    noise({ pitch: 2600, endPitch: 4200, seconds: 0.9, volume: 0.26, sharpness: 1.2 });
-    voice({ after: 0.1, pitches: [120, 165, 150], seconds: 0.8, volume: 0.2, mouth: 500, roughness: 22 });
+    noise({ pitch: 2600, endPitch: 4200, seconds: .9, volume: .38, sharpness: 1.2, pressure: [[.13, .18], [.78, 1], [.9, 0]] });
+    voice({ after: 0.1, pitches: [120, 165, 245, 340], seconds: .8, volume: .29, mouth: 720, roughness: 22 });
   },
   // 小株的：短短一聲，尾巴往上
   peep: ({ voice }) =>
@@ -167,19 +184,6 @@ export const VOICES = {
     noise({ pitch: 1200, endPitch: 4200, seconds: 0.09, volume: 0.6, sharpness: 0.9 });
     noise({ after: 0.09, filter: 'lowpass', pitch: 900, endPitch: 200, seconds: 0.08, volume: 0.7 });
   },
-  // 撐住一刀：草的袋子裡咕嚕一聲；繩圈越轉越快；遺跡的短短哼一聲；巡邏的身上木片響一下
-  gurgle: ({ voice, noise }) => {
-    voice({ pitches: [96, 168, 74], seconds: 0.26, volume: 0.42, wave: 'sine', mouth: 260 });
-    voice({ after: 0.17, pitches: [120, 210, 88], seconds: 0.2, volume: 0.3, wave: 'sine', mouth: 320 });
-    noise({ filter: 'lowpass', pitch: 300, endPitch: 120, seconds: 0.3, volume: 0.4 });
-  },
-  whirr: ({ noise }) => repeat(8, i => noise({ after: i * 0.075, pitch: 980 + 150 * i, endPitch: 1900 + 260 * i, seconds: 0.075, volume: 0.3, sharpness: 1.6 })),
-  huh: ({ voice }) => voice({ pitches: [150, 118, 92], seconds: 0.17, volume: 0.55, mouth: 480, roughness: 36 }),
-  clack: ({ voice, noise }) =>
-    repeat(2, i => {
-      voice({ after: i * 0.06, pitches: [920 - 170 * i, 700 - 130 * i], seconds: 0.07, volume: 0.34, wave: 'triangle', mouth: 1500, strike: true });
-      noise({ after: i * 0.06, pitch: 2300, endPitch: 900, seconds: 0.03, volume: 0.24 });
-    }),
   // 沼地和谷口
   whirl: ({ noise }) =>
     repeat(4, i =>
@@ -347,6 +351,13 @@ export const VOICES = {
     }),
 
   // 背景
+  // 先撥草，再聽到兩道錯開的拍翅，飛高後只剩羽尖的沙聲。
+  wingbeats: ({ noise }) => {
+    for (const [i, after] of [0, .066, .15, .214, .31, .39, .49, .66].entries()) {
+      noise({ after, pitch: i % 2 ? 2100 : 1250, endPitch: 420 + 60 * i, sharpness: .68,
+        seconds: .115, volume: .22 - .021 * i, pressure: [[.026, 1], [.063, .5], [.115, 0]] });
+    }
+  },
   bird: ({ voice }) => {
     const pitch = between(2300, 3600);
     repeat(2 + Math.floor(Math.random() * 3), i =>

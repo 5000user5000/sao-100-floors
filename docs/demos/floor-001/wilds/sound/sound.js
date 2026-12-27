@@ -1,4 +1,9 @@
-// 聲音總管。全部現算，不載入音檔；玩家第一次動手之後才開聲。
+// 聲音總管。玩家第一次動手之後才開聲；錄音未到時沿用既有合成聲或略過。
+import { exhale, loadBreaths } from './winded.js';
+import { Footfalls, loadBank } from './foley.js';
+import { Calls } from './calls.js';
+import { strike } from './strikes.js';
+import { rainSheet } from './road.js';
 import { FEEL, reactionOf, variant } from '../fight/feel.js';
 import { createNoiseBuffer, createValleyEcho, panToward, playNoise, playVoice, shapeVolume } from './synth.js';
 import { BELL_PARTIALS, BELL_PITCH, HOUR_TUNE, HOWL_CONTOUR, PLAZA_TUNE, TOWN_BELLS, TUNE_BEAT, VOICES } from './voices.js';
@@ -12,15 +17,21 @@ const AIR = {
 };
 const LOG_LENGTH = 80;
 const SPEED_OF_SOUND = 343;
-const HUM_PITCHES = [118, 121.6, 176, 239];
+const HUM_PITCHES = [212, 213.5, 239, 316];
 
 export class WildSound {
   constructor() {
     this.context = null;
     this.muted = false;
+    this.doublePaws = false; // 北狼撐住時試用兩步草聲
     this.ear = { x: 0, y: 0, heading: 0 };
     this.hits = [];
+    this.calls = new Calls();
+    this.footfalls = new Footfalls();
     this.shatters = [];
+    this.openingUntil = {};
+    this.stops = new WeakMap();
+    this.lastBreath = new WeakMap();
     this.charges = new WeakMap();
     this.lastHit = {};
     this.log = []; // 最近發過的聲音，給檢查用
@@ -41,6 +52,10 @@ export class WildSound {
     }
     try {
       this.#build();
+      this.loadingBreaths = loadBreaths(this.context).then(bank => { this.breaths = bank; });
+      this.loadingCalls = loadBank(this.context, './calls.mp3', 7.07).then(bank => { this.callBank = bank; });
+      this.loadingStrikes = loadBank(this.context, './strikes.mp3', 4.14).then(bank => { this.strikes = bank; });
+      this.loadingFoley = loadBank(this.context, './steps.mp3', 6.96).then(bank => { this.foley = bank; });
     } catch (error) {
       // 沒有聲音也要能走
       this.context = null;
@@ -70,7 +85,11 @@ export class WildSound {
     const limiter = audio.createDynamicsCompressor();
     limiter.threshold.value = -12;
     this.gate = audio.createGain();
-    this.output.connect(limiter).connect(this.gate).connect(audio.destination);
+    this.mute = audio.createGain(); // 只管「關聲音」：已經排進去的也一起收掉
+    this.mute.gain.value = this.muted ? 0 : 1;
+    this.output.connect(limiter).connect(this.gate).connect(this.mute).connect(audio.destination);
+    this.opening = audio.createGain();
+    this.opening.connect(this.output);
     this.air = audio.createGain();
     this.air.connect(this.output);
     this.echo = createValleyEcho(audio);
@@ -84,7 +103,7 @@ export class WildSound {
     this.beds = {
       wind: this.#noiseBed('bandpass', 380, 0.6),
       grass: this.#noiseBed('bandpass', 2600, 0.5),
-      rain: this.#noiseBed('highpass', 1500, 0.3, true),
+      rain: this.#noiseBed('highpass', 1500, 0.3, true, rainSheet(audio, this.noise)),
       brook: this.#noiseBed('bandpass', 900, 0.7, true),
       gust: this.#noiseBed('bandpass', 350, 0.9, true),
       fire: this.#noiseBed('bandpass', 700, 0.8),
@@ -92,8 +111,47 @@ export class WildSound {
     };
   }
 
+  // 只收風聲和草聲等環境底音，不吞掉玩家動作與稍後碎散的聲音。
+  hush(seconds) {
+    if (!this.#isPlaying) return;
+    const now = this.context.currentTime;
+    const { gain } = this.air;
+    gain.cancelScheduledValues(now);
+    gain.setTargetAtTime(.015, now, .045);
+    gain.setTargetAtTime(1, now + seconds, .26);
+  }
+
+  // 醒來時借風的噪音源給門廊木板，不多啟一條播放。走過門廊後拆掉分支。
+  porch() {
+    if (!this.#isPlaying || this.muted || this.board) return;
+    const audio = this.context;
+    const start = audio.currentTime + .01;
+    const filter = audio.createBiquadFilter();
+    const gain = audio.createGain();
+    const stride = .42 + Math.random() * .07;
+    const steps = [];
+    for (const [at, force] of [[0, .51], [stride, .43]]) {
+      const heel = start + at;
+      filter.frequency.setValueAtTime(1140 + Math.random() * 240, heel);
+      filter.frequency.exponentialRampToValueAtTime(230, heel + .045);
+      filter.frequency.linearRampToValueAtTime(570, heel + .081);
+      steps.push([at, 0], [at + .005, force], [at + .045, force * .33],
+        [at + .063, .03], [at + .081, force * .39], [at + .16, 0]);
+    }
+    gain.gain.value = 0;
+    shapeVolume(gain, start, steps);
+    this.beds.wind.source.connect(filter).connect(gain).connect(this.output);
+    this.board = { filter, end: start + stride + .16 };
+  }
+
   toggleMute() {
     this.muted = !this.muted;
+    if (this.context) {
+      const { mute: { gain }, context: { currentTime: now } } = this;
+      gain.cancelScheduledValues(now);
+      if (this.muted) gain.setValueAtTime(0, now);
+      else gain.setTargetAtTime(1, now, 0.02);
+    }
     return this.muted;
   }
 
@@ -164,9 +222,16 @@ export class WildSound {
   // 每一格更新背景聲。scene 的各項見 main.js
   update(dt, scene) {
     this.ear = scene.ear;
+    if (this.board && this.context.currentTime > this.board.end) {
+      this.beds.wind.source.disconnect(this.board.filter);
+      this.board = null;
+    }
     if (!this.#isPlaying) return;
     const { gust, quietness, hush, rain, wood, night } = scene;
     this.road = scene;
+    if (!this.muted && this.foley) this.footfalls.track(scene, this);
+    if (!this.muted && this.callBank) this.calls.track(scene.foes, scene.ear, this.context.currentTime,
+      (foe, mood) => this.at('animal', foe, mood));
     const [wind, tone, blades] = AIR[scene.leg] ?? [1, 1, 1];
     const open = 1 - wood;
     const near = (metres, reach) => Math.exp(-metres / reach);
@@ -225,12 +290,12 @@ export class WildSound {
     this.at(kind, { x: this.ear.x + offset(), y: this.ear.y + offset() });
   }
 
-  #noiseBed(type, pitch, sharpness, directional = false) {
+  #noiseBed(type, pitch, sharpness, directional = false, buffer = this.noise) {
     const { context: audio } = this;
     const source = audio.createBufferSource();
     const filter = audio.createBiquadFilter();
     const gain = audio.createGain();
-    source.buffer = this.noise;
+    source.buffer = buffer;
     source.loop = true;
     filter.type = type;
     filter.frequency.value = pitch;
@@ -240,7 +305,7 @@ export class WildSound {
     source.connect(filter).connect(gain);
     (pan ? gain.connect(pan) : gain).connect(this.air);
     source.start(0, Math.random() * 2);
-    return { gain, filter, pan };
+    return { gain, filter, pan, source };
   }
 
   // 蜂巢：幾個相近的低音一起抖
@@ -254,7 +319,8 @@ export class WildSound {
     gain.gain.value = 0;
     filter.frequency.value = 900;
     flutter.frequency.value = 23;
-    flutterDepth.gain.value = 0.35;
+    // 平常是鋪底的翅聲，不要像蓄力時整群一起加速。
+    flutterDepth.gain.value = .095;
     flutter.connect(flutterDepth);
     for (const pitch of HUM_PITCHES) {
       const oscillator = audio.createOscillator();
@@ -279,7 +345,7 @@ export class WildSound {
   }
 
   // 遠的聲音比較小、比較悶、有方向
-  #placeSource(where, loudWithin) {
+  #placeSource(where, loudWithin, bus = this.output) {
     const { context: audio, ear } = this;
     const away = Math.hypot(where.x - ear.x, where.y - ear.y);
     const input = audio.createBiquadFilter();
@@ -288,8 +354,13 @@ export class WildSound {
     input.frequency.value = Math.max(700, 16000 * Math.exp(-away / 90));
     level.gain.value = loudWithin / (loudWithin + Math.max(0, away - 2));
     pan.pan.value = panToward(ear, where) * 0.85;
-    input.connect(level).connect(pan).connect(this.output);
+    input.connect(level).connect(pan).connect(bus);
     return { input, level, pan };
+  }
+
+  stopBreath(foe) {
+    this.stops.get(foe)?.();
+    this.stops.delete(foe);
   }
 
   #speak(kind, where, detail) {
@@ -303,10 +374,58 @@ export class WildSound {
       const index = this.lastHit[surface] = variant(this.lastHit[surface]);
       const pitch = reactionOf(where)?.sound?.pitch ?? 1;
       const ratio = pitch * (1 + (Math.random() * 2 - 1) * FEEL.sound.variation);
-      detail = { surface, index, last, ratio: last ? ratio * FEEL.sound.low : ratio, gain: FEEL.sound.gain[detail?.weight] ?? 1 };
+      const secondary = audio.currentTime < this.sweepUntil;
+      this.sweepUntil = audio.currentTime + .035;
+      detail = { surface, index, last, secondary, weight: detail?.weight, ratio: last ? ratio * FEEL.sound.low : ratio, gain: FEEL.sound.gain[detail?.weight] ?? 1 };
     }
-    const reach = kind === 'wash' || kind === 'mooring' ? 24 : kind === 'step' ? 20 : kind === 'sail' ? 29 : 9;
-    const { input, pan, level: volume } = this.#placeSource(where, reach);
+    const reach = kind === 'tusk' && detail === 'far' ? 110 : kind === 'wash' || kind === 'mooring' ? 24 : kind === 'step' ? 20 : kind === 'sail' ? 29 : 9;
+    // 預告優先：已經排進去的喘氣、裂聲和碰撞尾音一起退到後面，其他聲音不動。
+    const now = audio.currentTime;
+    if ((kind === 'animal' && detail === 'warn') || ['snort', 'growl', 'angry', 'hiss'].includes(kind) || (kind === 'tusk' && detail === 'wind')) {
+      const { gain } = this.opening;
+      gain.cancelScheduledValues(now);
+      gain.setTargetAtTime(.23, now, .006);
+      gain.setTargetAtTime(1, now + .66, .12);
+    }
+    const opening = kind === 'pant' || kind === 'crack' || kind === 'crash';
+    const { input, pan, level: volume } = this.#placeSource(where, reach, opening ? this.opening : this.output);
+    // 三隻同時喘、或一刀掃到好幾隻時，別把同一聲疊三次。
+    if (opening) {
+      if (now < this.openingUntil[kind]) volume.gain.value *= .28;
+      else this.openingUntil[kind] = now + .18;
+    }
+    // 同一隻連喘，第二口起弱下來；不能像出招前等強的節拍。
+    let repeating = kind === 'pant' && now - this.lastBreath.get(where) < .8;
+    if (kind === 'pant') {
+      const note = where.breath?.note;
+      if (note) repeating = note.index > 0;
+      const synth = note?.offset === null;
+      if (repeating) volume.gain.value *= synth ? .49 : .59;
+      this.lastBreath.set(where, now);
+      this.stopBreath(where);
+      if (!synth) {
+        const stop = exhale(audio, this.breaths, note, input);
+        if (stop) this.stops.set(where, stop);
+        return;
+      }
+      // 狗頭人、草與蜂沿用原有合成。每口各自淡出，不截掉同時的預告。
+      const { gain } = volume;
+      gain.setValueAtTime(gain.value, now + note.seconds * .8);
+      gain.linearRampToValueAtTime(0, now + note.seconds);
+      this.stops.set(where, () => {
+        const t = audio.currentTime;
+        if (t >= now + note.seconds) return;
+        gain.cancelScheduledValues(t);
+        gain.setTargetAtTime(0, t, .005);
+      });
+    }
+    // 裂聲跟在刀聲後面。同一刀又掃到破綻，連刀口也要收，否則低音還沒散就會削波。
+    if (kind === 'cut' && !last && where.isOpen && now < this.openingUntil.crack) volume.gain.value *= .28;
+    // 一刀掃到一叢草，後面的植株別讓同一段抵劍聲疊到削波。
+    if (kind === 'gurgle') {
+      if (audio.currentTime < this.weedUntil) volume.gain.value *= .35;
+      else this.weedUntil = audio.currentTime + .04;
+    }
     if (kind === 'charge') this.charges.set(where, volume.gain);
     // 耳朵的位置晚更新一格，橫著走會把自己的腳聲全送到一邊。只取左右靴的間距。
     if (kind === 'step' && where.figure) {
@@ -323,16 +442,25 @@ export class WildSound {
         pan.connect(send).connect(bus);
       }
     }
-    const start = audio.currentTime + (last ? FEEL.sound.hush : .01);
+    const start = audio.currentTime + (last ? FEEL.sound.hush : kind === 'pant' ? 0 : .01);
     const source = {
       noise: ({ after = 0, ...options }) => playNoise(audio, noise, input, start + after, options),
       voice: ({ after = 0, ...options }) => playVoice(audio, input, start + after, options),
     };
-    VOICES[kind](source, detail);
+    if (kind === 'animal') {
+      this.calls.play(audio, input, this.callBank, start, where, detail);
+      return;
+    }
+    const mood = kind === 'snort' ? 'warn' : kind === 'growl' ? 'notice' : kind === 'grunt' ? 'idle' : null;
+    if (mood && this.calls.play(audio, input, this.callBank, start, where, mood)) return;
+    if (kind === 'cut') this.calls.play(audio, input, this.callBank, start + (last ? .12 : .072), where, last ? 'fall' : 'pain');
+    if (kind === 'cut' && strike(audio, input, this.strikes, start, detail)) return;
+    if (kind !== 'step' || !this.footfalls.play(audio, input, this.foley, start, where, detail))
+      VOICES[kind](source, detail, repeating);
     if (kind === 'step' && this.road?.leg === 'north-road' && detail === 'dirt') VOICES.grit(source);
   }
 
-  #howl(where, { pitch = 300, seconds = 5, volume = 0.5 } = {}) {
+  #howl(where, { lead = false, night = false, pitch = 300, seconds = 5, volume = 0.5 } = {}) {
     const { context: audio } = this;
     const { input, level } = this.#placeSource(where, 120);
     const start = audio.currentTime + 0.03;
@@ -345,13 +473,24 @@ export class WildSound {
     muzzle.frequency.value = 760;
     muzzle.gain.value = 7;
 
-    const vibrato = audio.createOscillator();
-    const vibratoDepth = audio.createGain();
-    vibrato.frequency.value = 5.1;
-    vibratoDepth.gain.setValueAtTime(0, start);
-    vibratoDepth.gain.linearRampToValueAtTime(pitch * 0.018, start + seconds * 0.5);
-    vibrato.connect(vibratoDepth);
-
+    // 首聲把規律顫音換成同一口氣的起伏和尾端漏氣，不多開聲源。
+    let vibrato, vibratoDepth;
+    if (!lead) {
+      vibrato = audio.createOscillator();
+      vibratoDepth = audio.createGain();
+      vibrato.frequency.value = 5.1;
+      vibratoDepth.gain.setValueAtTime(0, start);
+      vibratoDepth.gain.linearRampToValueAtTime(pitch * 0.018, start + seconds * 0.5);
+      vibrato.connect(vibratoDepth);
+    }
+    // 草原夜裡的長嚎不要像警報一路拔高；狼群領唱和回應仍用原曲線。
+    const contour = lead ? [
+      [0, .78], [.044, 1.03], [.078, 1.01], [.16, 1.33], [.2, 1.38], [.32, 1.41],
+      [.39, 1.37], [.51, 1.39], [.58, 1.36], [.73, 1.33], [.79, 1.25], [.85, 1.24], [1, .94],
+    ].map(([time, ratio]) => [time, ratio * (.98 + Math.random() * .04)]) : night ? [
+      [0, 1.04], [.09, 1.21], [.28, 1.24], [.55, 1.2], [.79, 1.09], [1, .86],
+    ] : HOWL_CONTOUR;
+    if (night) volume *= .52;
     const oscillators = [
       ['triangle', 1],
       ['sawtooth', 0.16],
@@ -360,14 +499,19 @@ export class WildSound {
       const mix = audio.createGain();
       oscillator.type = wave;
       mix.gain.value = share;
-      HOWL_CONTOUR.forEach(([progress, multiple], i) => {
+      contour.forEach(([progress, multiple], i) => {
         if (i === 0) oscillator.frequency.setValueAtTime(pitch * multiple, start);
         else oscillator.frequency.linearRampToValueAtTime(pitch * multiple, start + progress * seconds);
       });
-      vibratoDepth.connect(oscillator.frequency);
+      vibratoDepth?.connect(oscillator.frequency);
       oscillator.connect(mix).connect(throat);
       return oscillator;
     });
+    if (lead) {
+      volume *= .56;
+      playNoise(audio, this.noise, input, start, { pitch: 1130, endPitch: 680, seconds, volume, sharpness: .7,
+        pressure: [[.16, .41], [.52, .16], [seconds * .73, .09], [seconds * .89, .44], [seconds, 0]] });
+    }
     shapeVolume(gain, start, [
       [0.35, volume * 0.45],
       [seconds * 0.28, volume],
@@ -376,7 +520,7 @@ export class WildSound {
     ]);
     throat.connect(muzzle).connect(gain).connect(input);
     level.connect(this.echo);
-    for (const oscillator of [...oscillators, vibrato]) {
+    for (const oscillator of lead ? oscillators : [...oscillators, vibrato]) {
       oscillator.start(start);
       oscillator.stop(start + seconds + 0.1);
     }
