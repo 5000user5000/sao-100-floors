@@ -3,7 +3,8 @@ floor: 80
 name_zh: "第 80 層：雲層穿破點（高空強風與外殼鋼架之層）"
 name_en: "Floor 80: Cloudbreak Point — High-Altitude Gale & Outer Steel Truss"
 status: "draft"
-floor_keeper: "@jeffery0103"
+floor_keeper: "community-open"
+pioneer_draft: "@jeffery0103"
 canon_anchor: false
 hero_floor: true
 act: 8
