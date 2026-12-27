@@ -4,7 +4,7 @@ import { loadStones } from '../core/stone.mjs';
 export const ZONES = {
   castle: { kind: 'safe', load: () => import('./castle.mjs') }, avenue: { kind: 'field', load: () => import('./avenue.mjs') },
   mountain: { kind: 'field', load: () => import('./mountain.mjs') },
-  court: { kind: 'boss', load: () => import('../boss/court.mjs') },
+  court: { kind: 'boss', load: () => import('../boss/court.mjs').then(m => m.painted().then(() => m)) },
 };
 export const pickZone = (search = '') => {
   const z = new URLSearchParams(search).get('zone');
@@ -21,9 +21,10 @@ export async function warmUp() {
           .catch(() => {});
     };
   await Promise.all([line(), line(), line(), line()]);
+  for (const id in ZONES) await loadStones(id);
 }
 export async function load(id) {
-  // 石頭的貼圖四張地圖都用：和程式同時抓，抓不到也會繼續
-  const [zone] = await Promise.all([ZONES[id].load(), loadStones()]);
+  // 貼圖和程式同時抓，只等這張地圖要用的；抓不到也會繼續
+  const [zone] = await Promise.all([ZONES[id].load(), loadStones(id)]);
   return zone.createZone;
 }

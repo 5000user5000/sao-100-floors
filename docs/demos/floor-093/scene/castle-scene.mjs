@@ -2,16 +2,18 @@
 import * as THREE from 'three';
 import {
   V, at, merge, limb, kit, canvas, instances, materials, paving, halos, masonry, metric, tiled, shrubs, cherries, auroraRiver,
-  starDust, walkable, NOISE, uN2,
+  starDust, walkable, NOISE, uN2, gem, barkMap,
 } from '../core/build.mjs';
 import { sin, cos, PI, max, abs, hypot, atan2, mix, smooth, lehmer, hash, slots, closest } from '../core/math.mjs';
 import { createFarHill } from './far-hill.mjs';
-import { LAMP } from '../core/look.mjs';
+import { GL, LAMP } from '../core/look.mjs';
 import { stones } from '../core/stone.mjs';
 import { quality } from '../core/env.mjs';
 import { buildHall } from './warm-hall.mjs';
 import { raiseHouses } from './castle-houses.mjs';
 import { gearUp, span } from './castle-gear.mjs';
+import { plazaInlay } from './plaza-inlay.mjs';
+import { createCloudSea } from './cloud-sea.mjs';
 import {
   CITY, SHAPES, BLOCKS, TOMBS, VOWS, PORTAL, ANVIL, FURNACE, LAMPS, TREES, STREET, LANE, LOOK, SPANS,
 } from './castle-map.mjs';
@@ -96,25 +98,8 @@ export function buildCastle({ env, dawn = false }) {
     o.name = 'outland';
     put(createFarHill({ dawn }));
   }
-  // 廣場的圖紋：兩圈銀線與十二道刻線（十二騎士）
-  {
-    const l = [
-      { g: new THREE.RingGeometry(28.6, 28.9, 72) },
-      { g: new THREE.RingGeometry(9.2, 9.5, 64) },
-      { g: new THREE.RingGeometry(9.9, 10, 64) },
-    ];
-    for (let i = 0; i < 12; i++)
-      l.push({ g: new THREE.PlaneGeometry(0.14, 17.5).translate(0, 19.4, 0).rotateZ((i / 12) * PI * 2) });
-    const o = put(
-      new THREE.Mesh(
-        merge(l)
-          .rotateX(-PI / 2)
-          .translate(0, 0.045, 320),
-        std('#7f93a8', { metalness: 0.8, roughness: 0.45, envMap: env, emissive: '#26407a', emissiveIntensity: 0.6 }),
-      ),
-    );
-    o.name = 'plaza-inlay';
-  }
+  // 廣場的圖紋：兩圈花環與十二把劍（十二騎士）
+  put(plazaInlay({ mats, env }));
 
   // 房屋與花燈在 castle-houses.mjs。亂數接著用同一串，搬出去之後城裡每一棟都還在原位
   const { lanterns, plan, taken } = raiseHouses({ mats, env, dawn, rnd, area, put });
@@ -241,7 +226,7 @@ export function buildCastle({ env, dawn = false }) {
     k.box(0.5, 0.07, 0.5, x, 3.46, z);
   }
   const crystal = new THREE.OctahedronGeometry(0.17).scale(1, 1.75, 1),
-    cyan = new THREE.MeshBasicMaterial({ color: dawn ? LAMP.off : LAMP.core });
+    cyan = gem(dawn ? LAMP.off : LAMP.core, 0.17);
   put(
     instances(
       crystal,
@@ -606,29 +591,18 @@ export function buildCastle({ env, dawn = false }) {
         };
       }),
     );
-    const bark = canvas(128, 256, (g, w, h) => {
-      g.fillStyle = '#6e5a52';
-      g.fillRect(0, 0, w, h);
-      for (let i = 0; i < 240; i++) {
-        const v = rr(30, 120) | 0;
-        g.strokeStyle = `rgba(${v + 14},${v},${v - 4},.5)`;
-        g.lineWidth = rr(1, 4);
-        const y = rr(0, h),
-          x = rr(0, w);
-        g.beginPath();
-        g.moveTo(x, y);
-        g.bezierCurveTo(x + 30, y + rr(-9, 9), x + 60, y + rr(-9, 9), x + rr(50, 120), y + rr(-7, 7));
-        g.stroke();
-      }
-    });
-    bark.repeat.set(9, 2);
+    // 和其他地方的主根同一種黑樹皮；一條根將近五十公尺，沿著長度多鋪幾次
+    const bark = barkMap(lehmer(93551), 2, 11);
     const o = put(
       new THREE.Mesh(
         merge(roots),
-        std('#d8c6be', {
-          map: bark, bumpMap: bark, bumpScale: 5, roughness: 0.9, envMap: env, envMapIntensity: 0.9, emissive: '#2c3a40',
-          emissiveMap: bark, emissiveIntensity: 0.8,
-        }),
+        mats.emit(
+          std('#a39aa6', {
+            map: bark, roughness: 0.95, envMap: env, envMapIntensity: 0.6, emissive: '#2b2a33', emissiveIntensity: 0.5,
+          }),
+          `{ vec3 wn = inverseTransformDirection(normal, viewMatrix); diffuseColor.rgb = mix(diffuseColor.rgb, ${GL.frost} * .5, smoothstep(.62, .97, wn.y) * smoothstep(.42, .7, n2(vW.xz * 1.1 + vW.y) * .5 + n2(vW.xz * 6.) * .5) * .7); }`,
+          'edge-root',
+        ),
       ),
     );
     o.name = 'edge-roots';
@@ -636,23 +610,7 @@ export function buildCastle({ env, dawn = false }) {
   }
 
   /* ---------- 雲海、遠處的北方巨櫻、光幕 ---------- */
-  {
-    const o = put(
-      new THREE.Mesh(
-        new THREE.PlaneGeometry(2600, 1500).rotateX(-PI / 2).translate(0, -46, 1290),
-        new THREE.ShaderMaterial({
-          uniforms: { uT, uN2, uDim },
-          vertexShader:
-            'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }',
-          fragmentShader:
-            NOISE.replace('varying vec3 vW;', '') +
-            'varying vec3 vP; void main(){ vec2 p = vP.xz * .012; float n = n2(p + uT * .012) * .5 + n2(p * 2.3 - uT * .017) * .3 + n2(p * 5.) * .2, d = smoothstep(1100., 100., length(vP.xz - cameraPosition.xz)); vec3 c = mix(vec3(.07, .11, .16), vec3(.42, .52, .64), smoothstep(.3, .75, n)); c += vec3(.06, .3, .26) * smoothstep(.5, .8, n) * .5; gl_FragColor = vec4(mix(vec3(.06, .11, .17), c, d), 1.); }',
-        }),
-      ),
-    );
-    o.name = 'cloud-sea';
-    o.frustumCulled = false;
-  }
+  const sea = put(createCloudSea({ uT, low: quality.low, dawn }));
   if (!dawn)
     put(
       starDust({
@@ -719,6 +677,7 @@ export function buildCastle({ env, dawn = false }) {
       uT.value = clock;
       uDim.value = dawn ? dim * 0.05 : dim;
       uFocus.value.copy(focus);
+      sea.visible = p.z > 380; // 只有南門附近、望台與門外的平台看得到
       gateLight.intensity = uGate.value * 40;
       ember.intensity = 118 + sin(clock * 9.1) * 9 + sin(clock * 14.7) * 7;
       closest(near, LAMPS, l => hypot(l[0] - p.x, l[1] - p.z));

@@ -1,7 +1,7 @@
 // 櫻花山：渣堆、開滿櫻花的黑色山坡、礦口平台與主礦道。平面與高度在 mountain-map.mjs。
 import * as THREE from 'three';
 import {
-  V, at, merge, limb, kit, canvas, instances, materials, cherries, auroraRiver, starDust, NOISE, uN2,
+  V, at, merge, limb, kit, canvas, instances, materials, cherries, auroraRiver, starDust, NOISE, uN2, gem,
 } from '../core/build.mjs';
 import { tile } from '../core/tile.mjs';
 import { clearOf } from '../core/clear-view.mjs';
@@ -458,7 +458,7 @@ export function buildMountain({ env, dawn = false }) {
   const steel = put(k.mesh(black, 'steel'));
   steel.frustumCulled = false;
   const crystal = new THREE.OctahedronGeometry(0.16).scale(1, 1.75, 1),
-    cyan = new THREE.MeshBasicMaterial({ color: dawn ? LAMP.off : LAMP.core });
+    cyan = gem(dawn ? LAMP.off : LAMP.core, 0.16);
   put(
     instances(
       crystal,

@@ -64,7 +64,8 @@ export const createZone = ctx =>
     build({ env, ctx }) {
       const dawn = ctx.world.cleared;
       const a = buildAvenue({ env });
-      a.scene.add(createFarHill({ dawn }));
+      // 櫻花山的山腳離路只有幾十公尺：從路旁慢慢升起
+      a.scene.add(createFarHill({ dawn, foot: x => smooth((-46 - x) / 150) }));
       if (dawn)
         // 打贏團長之後：極光墜下、晶燈熄滅、櫻花落盡
         a.scene.traverse(o => {
