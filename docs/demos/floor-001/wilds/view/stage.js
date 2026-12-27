@@ -18,6 +18,7 @@ import { createRain } from './rain.js';
 import { createGrassTexture, createNoiseTexture } from './textures.js';
 import { createCanopyMap, shadeHandover, softenShadowEdges } from './shadows.js';
 import { createTrees } from './trees.js';
+import { hideEmpty, isPlanted } from './scatter.js';
 import { createUndergrowth } from './undergrowth.js';
 
 const FIELD_OF_VIEW = 48; // 跟主城一樣
@@ -121,6 +122,7 @@ export async function createStage(renderer, quality, { startHour, onTooSlow, bui
   const grass = createGrass(scene, quality, uniforms, grassTexture);
   const trees = createTrees({ scene, renderer, quality, uniforms, forest, farHeightAt });
   const undergrowth = createUndergrowth(scene, quality, uniforms, grassTexture);
+  const plants = scene.children.filter(isPlanted);
   const puffs = createPuffs(scene, quality.puffs);
   // 編過的材質只認得那時候有的欄位：之後只能改 value，再加欄位會畫錯，所以在這裡鎖起來
   Object.preventExtensions(uniforms);
@@ -229,11 +231,13 @@ export async function createStage(renderer, quality, { startHour, onTooSlow, bui
       for (const mark of trail) mark.z += dt;
       if (trail[0].z >= .22) trail.unshift(trail.pop().set(feet.x, feet.y, 0));
     }
-    grass.update(eye, frustum);
+    grass.update(eye, frustum, options.guest);
     trees.update(eye, frustum);
     undergrowth.update(eye, frustum);
+    hideEmpty(plants); // 開場暖機時 revealAll 會全部打開，著色器照樣先編好
     places.update(eye, atmosphere.light, snap);
     puffs.update(dt, atmosphere.light);
+    trees.calm(dt);
     shafts.update(atmosphere.light, atmosphere.wetness);
     if (isDrawing) rain.update(camera, atmosphere.wetness, atmosphere.light.fogColor);
     lightLamps(walker, blaze);
@@ -248,6 +252,8 @@ export async function createStage(renderer, quality, { startHour, onTooSlow, bui
     puffs,
     atmosphere,
     footingSound: (x, y) => footingSound(uniforms, x, y),
+    stoneTop: undergrowth.stoneTop,
+    shakeTree: trees.shake,
     wind: uniforms.windStrength,
     clock: uniforms.clock,
     quietSlope: { x: uniforms.quietSlope.value.x, y: uniforms.quietSlope.value.y },

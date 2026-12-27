@@ -6,6 +6,13 @@ import * as THREE from 'three';
 
 export const RECORD_LENGTH = 8;
 
+// 這一格一株都沒有的那幾批不送去畫：送了畫不出東西，卻照樣要換一次著色器，手機上每張白跑十幾次。
+// 名單挑好以後、畫之前叫一次。plants：名字是下面這幾種開頭的網格
+export const isPlanted = ({ name, geometry }) => /^(grass|trees|undergrowth)-/.test(name) && Boolean(geometry?.isInstancedBufferGeometry);
+export function hideEmpty(plants) {
+  for (const plant of plants) plant.visible = plant.geometry.instanceCount > 0;
+}
+
 class Chunk {
   constructor(records, { top }) {
     records.sort((a, b) => a[7] - b[7]);
@@ -68,7 +75,7 @@ export class ScatterField {
 export class ScatterList {
   constructor(geometry, capacity = 256) {
     this.geometry = geometry;
-    this.signature = '';
+    this.lastPicks = null;
     this.#allocate(capacity);
   }
 
@@ -83,7 +90,7 @@ export class ScatterList {
 
   // 一筆一筆挑好的名單。records：[{ chunk, i }]
   fillOneByOne(records) {
-    this.signature = '';
+    this.lastPicks = null;
     this.geometry.instanceCount = records.length;
     if (records.length > this.capacity) {
       this.geometry.dispose();
@@ -100,11 +107,16 @@ export class ScatterList {
 
   // picks：[{ chunk, count }]。跟上一格相同就不用重傳
   fill(picks) {
-    const signature = picks.map(({ chunk, count }) => `${chunk.id ??= nextId++}:${count}`).join();
+    // 比對塊的身分和筆數，不必為每一格產生上千個臨時字串。
+    const last = this.lastPicks;
+    if (last && last.length === picks.length &&
+        picks.every(({ chunk, count }, i) => last[i].chunk === chunk && last[i].count === count)) {
+      this.geometry.instanceCount = this.total;
+      return this.total;
+    }
     const total = picks.reduce((sum, pick) => sum + pick.count, 0);
-    this.geometry.instanceCount = total;
-    if (signature === this.signature) return total;
-    this.signature = signature;
+    this.total = this.geometry.instanceCount = total;
+    this.lastPicks = picks;
     if (total > this.capacity) {
       this.geometry.dispose(); // 換一塊大一點的緩衝
       this.#allocate(Math.ceil(total * 1.5));
@@ -120,4 +132,3 @@ export class ScatterList {
     return total;
   }
 }
-let nextId = 0;

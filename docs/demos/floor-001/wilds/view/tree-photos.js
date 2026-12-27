@@ -6,7 +6,15 @@ import { TAU } from '../lib/math.js';
 export const VIEWS = 8;
 const COLUMNS = 4;
 const ROWS = VIEWS / COLUMNS;
-const CELL_PIXELS = 256;
+// 九副枝架共用原來三副的圖集預算。
+export const CELL_PIXELS = 144;
+
+// 手機沼地有五副闊葉（含枯木）、四副杉和一副灌木，雙圖含 mip 共約 18.46 MiB。
+export function photoPixels(quality, kind) {
+  if (quality === 'phone') return kind === 'fir' ? 160 : CELL_PIXELS;
+  if (quality === 'laptop' && kind !== 'shrub') return kind === 'fir' ? 256 : 192;
+  return CELL_PIXELS;
+}
 
 // 取景框（公尺）
 export const FRAME = {
@@ -40,7 +48,7 @@ void main() {
 }`;
 
 // 邊緣平滑的底片很占顯存，所以拍完沖印到一般貼圖，底片就丟掉
-const createFilm = () => new THREE.WebGLRenderTarget(CELL_PIXELS * COLUMNS, CELL_PIXELS * ROWS, { samples: 4 });
+const createFilm = pixels => new THREE.WebGLRenderTarget(pixels * COLUMNS, pixels * ROWS, { samples: 4 });
 
 function print(renderer, film) {
   const paper = new THREE.WebGLRenderTarget(film.width, film.height, {
@@ -64,7 +72,7 @@ function print(renderer, film) {
   return paper.texture;
 }
 
-export function photographPlant(renderer, geometry, leaves, kind) {
+export function photographPlant(renderer, geometry, leaves, kind, pixels = CELL_PIXELS) {
   const { halfWidth, bottom, top } = FRAME[kind];
   const material = new THREE.ShaderMaterial({
     vertexShader, fragmentShader, side: THREE.DoubleSide, uniforms: { leaves: { value: leaves }, wantsNormal: { value: false } },
@@ -78,7 +86,7 @@ export function photographPlant(renderer, geometry, leaves, kind) {
   renderer.autoClear = false;
 
   const shoot = (wantsNormal, background) => {
-    const target = createFilm();
+    const target = createFilm(pixels);
     material.uniforms.wantsNormal.value = wantsNormal;
     target.viewport.set(0, 0, target.width, target.height);
     renderer.setClearColor(background, 0);
@@ -88,13 +96,13 @@ export function photographPlant(renderer, geometry, leaves, kind) {
       const angle = (view / VIEWS) * TAU;
       camera.position.set(Math.sin(angle) * 30, 0, Math.cos(angle) * 30);
       camera.lookAt(0, 0, 0);
-      target.viewport.set((view % COLUMNS) * CELL_PIXELS, Math.floor(view / COLUMNS) * CELL_PIXELS, CELL_PIXELS, CELL_PIXELS);
+      target.viewport.set((view % COLUMNS) * pixels, Math.floor(view / COLUMNS) * pixels, pixels, pixels);
       renderer.setRenderTarget(target);
       renderer.render(scene, camera);
     }
     return print(renderer, target);
   };
-  const photos = { colors: shoot(false, BACKGROUND[kind]), normals: shoot(true, '#80c080') };
+  const photos = { pixels, colors: shoot(false, BACKGROUND[kind]), normals: shoot(true, '#80c080') };
   renderer.setRenderTarget(null);
   renderer.setClearColor(oldColor, oldAlpha);
   renderer.autoClear = oldAutoClear;

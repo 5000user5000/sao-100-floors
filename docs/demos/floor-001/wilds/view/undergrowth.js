@@ -26,6 +26,27 @@ const KINDS = {
   stone: { shape: isPhone => rock(0.55, 95, { flatness: 0.62, detail: isPhone ? 0 : 1 }), low: [0.20, 0.194, 0.18], high: [0.33, 0.32, 0.297], stays: 1 },
 };
 
+// 大小是 1、沒有轉的石頭，從正上方往下看，(x, z) 那裡的面多高；不在石頭上是 -Infinity
+function topOf(geometry) {
+  const at = geometry.attributes.position;
+  const order = geometry.index ? Array.from(geometry.index.array) : Array.from({ length: at.count }, (_, i) => i);
+  const corner = i => [at.getX(i), at.getY(i), at.getZ(i)];
+  const faces = [];
+  for (let i = 0; i < order.length; i += 3) faces.push([corner(order[i]), corner(order[i + 1]), corner(order[i + 2])]);
+  return (x, z) => {
+    let top = -Infinity;
+    for (const [a, b, c] of faces) {
+      const area = (b[2] - c[2]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[2] - c[2]);
+      if (Math.abs(area) < 1e-9) continue;
+      const u = ((b[2] - c[2]) * (x - c[0]) + (c[0] - b[0]) * (z - c[2])) / area;
+      const v = ((c[2] - a[2]) * (x - c[0]) + (a[0] - c[0]) * (z - c[2])) / area;
+      if (u < 0 || v < 0 || u + v > 1) continue;
+      top = Math.max(top, u * a[1] + v * b[1] + (1 - u - v) * c[1]);
+    }
+    return top;
+  };
+}
+
 function buildClump(cards, width, height, textureCell) {
   const builder = new MeshBuilder();
   for (let i = 0; i < cards; i++) {
@@ -202,8 +223,10 @@ function reedIn(x, y, { roll, shade, size, road }) {
 export function createUndergrowth(scene, quality, uniforms, grassTexture) {
   const { within } = quality.undergrowth;
   const lists = {};
+  let stoneShape;
   for (const [name, kind] of Object.entries(KINDS)) {
     const source = kind.shape(quality.name === 'phone');
+    if (name === 'stone') stoneShape = topOf(source);
     const geometry = new THREE.InstancedBufferGeometry();
     geometry.index = source.index;
     for (const [key, attribute] of Object.entries(source.attributes)) geometry.setAttribute(key, attribute);
@@ -219,6 +242,33 @@ export function createUndergrowth(scene, quality, uniforms, grassTexture) {
     mesh.receiveShadow = Boolean(quality.shadows);
     scene.add(mesh);
     lists[name] = new ScatterList(geometry);
+  }
+
+  // 腳下的石頭：跟畫出來的同一顆、同一個面。只看身邊九格，算過的記著
+  const stones = new Map();
+  function stoneInCell(i, j) {
+    const key = `${i},${j}`;
+    if (!stones.has(key)) {
+      if (stones.size > 400) stones.clear();
+      const plant = plantInCell(i, j);
+      const isStone = plant?.kind === 'stone' && !isBuiltOn(plant.x, plant.y);
+      stones.set(key, isStone ? { ...plant, height: groundHeight(plant.x, plant.y), turn: hash(i, j, 104) * TAU } : null);
+    }
+    return stones.get(key);
+  }
+  function stoneTop(x, y) {
+    const [ci, cj] = [Math.floor(x / CELL), Math.floor(y / CELL)];
+    let top = -Infinity;
+    for (let j = cj - 1; j <= cj + 1; j++) {
+      for (let i = ci - 1; i <= ci + 1; i++) {
+        const stone = stoneInCell(i, j);
+        if (!stone || Math.hypot(x - stone.x, y - stone.y) > stone.size) continue;
+        const [dx, dz] = [(x - stone.x) / stone.size, (stone.y - y) / stone.size];
+        const [c, s] = [Math.cos(stone.turn), Math.sin(stone.turn)];
+        top = Math.max(top, stone.height + stone.size * stoneShape(dx * c - dz * s, dx * s + dz * c));
+      }
+    }
+    return top;
   }
 
   // 走近才種。種的時候還在縮成零的距離，所以看不到它出現
@@ -246,6 +296,7 @@ export function createUndergrowth(scene, quality, uniforms, grassTexture) {
 
   let isFirst = true;
   return {
+    stoneTop,
     update(eye, frustum) {
       const picks = Object.fromEntries(Object.keys(KINDS).map(name => [name, []]));
       let budget = isFirst ? Infinity : NEW_CHUNKS_PER_FRAME;

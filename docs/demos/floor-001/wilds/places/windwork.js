@@ -14,6 +14,10 @@ const rust = '#b95439',
 const above = (x, y, h) => [x, groundHeight(x, y) + h, -y];
 
 export function windwork(uniforms, quality) {
+  return windBatch(uniforms, quality);
+}
+
+export function windBatch(uniforms, quality, draw) {
   const moves = [],
     colors = [],
     pts = [],
@@ -43,10 +47,10 @@ export function windwork(uniforms, quality) {
     }
     triangles.push(j, j + 1, j + 2, j, j + 2, j + 3);
   }
-  function pole(at, h, r) {
+  function pole(at, h, r, color = wood) {
     for (let j = 0; j < 4; j++) {
       const atY = (k, y) => at(r * Math.cos(k * 1.571), y, r * Math.sin(k * 1.571));
-      quad([atY(j, 0), atY(j + 1, 0), atY(j + 1, h), atY(j, h)], wood);
+      quad([atY(j, 0), atY(j + 1, 0), atY(j + 1, h), atY(j, h)], color);
     }
   }
   function cross(at, l, r, h, thick) {
@@ -110,7 +114,8 @@ export function windwork(uniforms, quality) {
       );
     }
   }
-  if (LEG_ID === 'river-road') {
+  if (draw) part('verge', () => draw({ frame, pole, pennant, sample, quad, cross }));
+  else if (LEG_ID === 'river-road') {
     moorings((_, spot, floor, draw, id) => {
       const at = Sketch.placer(spot, floor);
       if (id === 0) part('mast', () => pennant(at(1.36, 17.93, 0), 1.14, 5.2, 1.36, rust, 1));

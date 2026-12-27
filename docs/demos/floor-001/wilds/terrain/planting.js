@@ -29,9 +29,9 @@ let QUIET;
 
 const spotTree = ({ spot, kind, scale }) => ({ x: SPOTS[spot].x, y: SPOTS[spot].y, kind, scale, turn: 1.3, tint: 0.35 });
 // 依里程定位，毋須新增會排擠路邊小物的命名地點。樹幹、遮蔭和照片仍共用同一株。
-const roadOak = ([along, right, scale, turn]) => {
+const roadOak = ([along, right, scale, turn, form = 0, tint = 0.35]) => {
   const { x, y } = pointOnRoad(along, right);
-  return { x, y, scale, turn, tint: 0.35, kind: 'oak' };
+  return { x, y, scale, turn, form, tint, kind: 'oak' };
 };
 // 路兩旁靠得很近的大樹，枝葉在頭頂上碰在一起：{ from, to 兩個停點, every 幾公尺一棵, right 離路多遠, scale }
 function avenueTrees({ from, to, every, right, scale }) {
@@ -125,10 +125,10 @@ export function treeInCell(i, j) {
 export function trunksNear(x, y) {
   const ci = Math.floor(x / TREE_CELL);
   const cj = Math.floor(y / TREE_CELL);
-  const trunks = LANDMARK_TREES.filter(tree => Math.hypot(tree.x - x, tree.y - y) < 9).map(({ x: tx, y: ty, scale }) => ({
+  const trunks = LANDMARK_TREES.filter(tree => Math.hypot(tree.x - x, tree.y - y) < 9).map(({ x: tx, y: ty, scale, kind, form }) => ({
     x: tx,
     y: ty,
-    radius: 0.42 * scale,
+    radius: 0.42 * scale * formOf({ kind, form }).wide,
   }));
   for (let j = cj - 1; j <= cj + 1; j++) {
     for (let i = ci - 1; i <= ci + 1; i++) {

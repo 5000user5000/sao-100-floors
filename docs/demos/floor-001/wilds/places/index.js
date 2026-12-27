@@ -1,4 +1,5 @@
 import { deckRails } from './floors.js';
+import { vergeWork } from './verge-work.js';
 import { windwork } from './windwork.js';
 // 把所有地點擺進場景，並依距離決定要不要畫。
 import { bakeApproaches } from '../view/approaches.js';
@@ -32,7 +33,8 @@ export async function createPlaces(scene, quality, uniforms, buildPlaces) {
   if (roadside) parts.push(roadside);
   if (MAP.oldWalls) parts.push(createOldWalls(quality, materials));
   const moving = windwork(uniforms, quality);
-  if (moving) parts.push(moving);
+  const wind = [...vergeWork(uniforms, quality), ...(moving ? [moving] : [])];
+  parts.push(...wind);
   const places = [...parts, horizon];
   const entries = places.flatMap(place => place.meshes);
 
@@ -88,7 +90,7 @@ export async function createPlaces(scene, quality, uniforms, buildPlaces) {
         mesh.castShadow = Boolean(castsShadow) && away < shadowWithin;
         if (fade) fade.value = shown;
       }
-      moving?.update();
+      for (const batch of wind) batch.update();
       horizon.update(light, eye);
     },
   };

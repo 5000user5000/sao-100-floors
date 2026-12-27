@@ -1,4 +1,5 @@
 import { dye } from './dye.js';
+import { FLOODED_GLSL, SHORE_GLSL } from './shoreline.js';
 import { squareStones } from './square.js';
 // 地面：依距離分層的方塊，越遠越粗，邊緣漸漸變成粗一級，所以不裂也不跳。
 import * as THREE from 'three';
@@ -70,6 +71,7 @@ float reliefStrength;
 float treeShade;
 vec2 stoneTilt;
 ${LAND_GLSL}
+${SHORE_GLSL}
 // 散在地上的小石子：每格最多一顆，大小、位置、方向都不同。回傳 [是不是石子, 深淺, 石子邊緣的影子]，傾斜記在 stoneTilt
 vec3 pebbles(vec2 p, float size, float share) {
   vec2 id = floor(p / size), f = fract(p / size) - .5;
@@ -170,7 +172,9 @@ float worn = smoothstep(.10, .89, thresholdWear(p) * (.18 + 1.12*fine.g + .52*gr
 
 // 樹林底下是落葉
 vec3 litter = mix(vec3(.092, .084, .042), vec3(.262, .190, .096), grain.b * .6 + fine.b * .4);
-float underTrees = smoothstep(.16, .55, wood);
+// 林外也有樹。從未偏移的樹蔭圖取樹腳，草縫中露出的落葉漸漸接到草原。
+float rootMat = smoothstep(.45, .91, texture2D(canopyMap, (p - BOX_ORIGIN) / BOX_SIZE).r) * inside;
+float underTrees = max(smoothstep(.16, .55, wood), rootMat * (.36 + .44 * fine.g));
 vec3 floor_ = mix(litter, color * vec3(.80, .70, .74), smoothstep(.45, .74, fine.g) * .55);
 // 有的地方是紅褐色的針葉，有的地方潮，長一片青苔
 floor_ = mix(floor_, vec3(.215, .112, .052) * (.55 + .8 * grain.b), smoothstep(.50, .64, blotch.b * .7 + fine.r * .3) * .7);
@@ -186,7 +190,7 @@ if (leavesFade > .02) {
   floor_ *= 1. - .42 * leavesFade * max(big.z, small.z) * (1. - step(.05, one.x));
   floor_ = mix(floor_, dead * (.62 + .62 * grain.a) * one.x * 1.05, step(.05, one.x) * leavesFade * mix(.9, .55, mossy));
 }
-color = mix(color, floor_, underTrees);
+color = mix(color, floor_, underTrees) * (1. - .23 * rootMat);
 
 // 城裡
 float city = (1. - inside) * (1. - smoothstep(.985, 1., far.b));
@@ -241,8 +245,23 @@ float edge = toCentre + ((fine.b - .5) * 1.5 + (grain.b - .5) * .7) * mix(1., .5
 float road = (1. - smoothstep(roadHalf - .6, roadHalf + .55, edge)) * inside;
 float rut = 1. - smoothstep(.10, .52, abs(toCentre - .88 - (fine.r - .5) * .3));
 rut *= 1. - footpath;
+${['north-road', 'meadow', 'marsh'].includes(LEG_ID) ? `
+float track = smoothstep(.39, .61, .52 * blotch.r + .38 * fine.b + .10 * grain.g);
+float channel = abs(toCentre - .88 + .43 * (.5 - fine.r) + .27 * (.5 - blotch.b));
+rut = track * (1. - footpath) * (1. - smoothstep(.06, .37, channel)) * .74;` : ''}
 vec3 roadColor = dirt * (1.02 - .36 * rut) * (.86 + .28 * blotch.g);
 roadColor = mix(roadColor, gravel * 1.05, smoothstep(.60, .72, grain.b) * .5);
+// 同樣的土，西野走出的是窄窄的硬底，邊緣混進碎石和草屑；北大路是車輪反覆壓出的深槽。
+${LEG_ID === 'rim-road' ? `
+float lip = smoothstep(.26, .78, toCentre + .29 * (fine.r - .5));
+float grit = smoothstep(.46, .67, grain.a * .69 + fine.g * .31);
+roadColor = mix(roadColor * vec3(1.19, 1.02, .83), gravel * (.78 + .48 * grain.g), lip * grit);
+roadColor *= 1.08 - lip * .21 - .18 * smoothstep(.54, .74, blotch.b + .26 * (grain.g - .5));` : ''}
+${LEG_ID === 'north-road' ? `
+float shoulder = track * (1. - footpath) * smoothstep(.1, .23, channel) * (1. - smoothstep(.26, .4, channel));
+roadColor *= 1. + .12 * shoulder - .10 * rut * (1. - smoothstep(.07, .17, channel)) * (.47 + fine.g);
+roadColor = mix(roadColor, gravel * (.65 + .55 * grain.g), shoulder * smoothstep(.48, .69, grain.a) * .51);
+color = mix(color, dirt * vec3(1.25, 1.12, .92), worn * .49 * smoothstep(2., 4., toCentre));` : ''}
 float centreGrass = (1. - smoothstep(.08, .46, toCentre + (grain.b - .5) * .35)) * smoothstep(.40, .62, fine.g) * (1. - footpath);
 color = mix(color, mix(roadColor, meadowColor(p) * .9, centreGrass * .8), road);
 color = mix(color * (1. - .45 * stones.z), stoneColor, stones.x);
@@ -377,6 +396,7 @@ if (isPaved < .5 && shine > .01) {
   }
   outgoingLight += skyReflection * (.11 * grazing * grazing * shine * (1. - pool));
 }
+${FLOODED_GLSL}
 #include <opaque_fragment>`;
 
 // 用雜訊的坡度推歪法線，斜光下地面才有顆粒

@@ -202,6 +202,29 @@ class PatchList {
   }
 }
 
+// 偶爾有一批別的東西要一起畫。把代價最小的一級併到較密的一級，
+// 多送的草原本就縮成零，不動密度和形狀。借不到就不畫客人。
+export function lendDraw(levels) {
+  let cost = Infinity, from, into, previous;
+  for (const level of levels) {
+    if (!level.count) continue;
+    if (previous && level.count + previous.count <= previous.capacity) {
+      const extra = level.count * (previous.geometry.index.count - level.geometry.index.count);
+      if (extra < cost) {
+        cost = extra;
+        from = level;
+        into = previous;
+      }
+    }
+    previous = level;
+  }
+  if (!from) return false;
+  into.attribute.array.set(from.attribute.array.subarray(0, from.count * 2), into.count * 2);
+  into.count += from.count;
+  from.count = 0;
+  return true;
+}
+
 export function createGrass(scene, quality, uniforms, texture) {
   const { rowsPerPatch, fullWithin, reach } = quality.grass;
   const material = createGrassMaterial(texture, uniforms, quality.grass);
@@ -256,7 +279,7 @@ export function createGrass(scene, quality, uniforms, texture) {
   }
 
   return {
-    update(eye, frustum) {
+    update(eye, frustum, guest) {
       for (const level of levels) level.count = 0;
       for (let bj = Math.floor((eye.y - reach) / BLOCK); bj * BLOCK < eye.y + reach; bj++) {
         for (let bi = Math.floor((eye.x - reach) / BLOCK); bi * BLOCK < eye.x + reach; bi++) {
@@ -264,6 +287,7 @@ export function createGrass(scene, quality, uniforms, texture) {
           if (insideBox(...middle, -BLOCK) && nearestTo(eye, bi * BLOCK, bj * BLOCK, BLOCK) < reach) addBlock(bi, bj, eye, frustum);
         }
       }
+      if (guest) guest.visible = lendDraw(levels);
       for (const level of levels) level.send();
     },
   };

@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { MAP } from '../legs/current.js';
 import { TAU, distance, hash, lerp } from '../lib/math.js';
 import { ROAD_LENGTH, SPOTS, STOP_AT, distanceToStream, groundHeight, isInLake, pointOnRoad, waterDepth } from '../terrain/land.js';
+import { patchMaterial } from '../view/land-shader.js';
 import { FacadeBatch } from './facades.js';
 import { Sketch } from './house-sketch.js';
 import { raise } from './houses.js';
@@ -223,13 +224,10 @@ export const KINDS = {
           '#8a7a68',
           { out: [side * up, up, 0] },
         );
-    s.drum(0.06, 0.07, 0.15, 'plain', '#e6dcc0', [0, 0.62, 0.02], { sides: 7 });
-    s.lights.push([
-      [-0.09, 0.7, 0.08],
-      [0.09, 0.7, 0.08],
-      [0.09, 0.98, 0.08],
-      [-0.09, 0.98, 0.08],
-    ]);
+    // 燈身和小火都進原來的網格。火心的紅色超過 1，作為不受日照影響的記號。
+    s.drum(0.075, 0.085, 0.17, 'plain', '#e6dcc0', [0, 0.6, 0.12], { sides: 7, level: 0 });
+    s.drum(0.085, 0.04, 0.08, 'plain', new THREE.Color(3, 0.6, 0.05), [0, 0.77, 0.12], { sides: 6, level: 0 });
+    s.drum(0, 0.085, 0.18, 'plain', new THREE.Color(4, 1.6, 0.22), [0, 0.85, 0.12], { sides: 6, level: 0 });
     for (let i = 0; i < 5; i++)
       s.solid(
         new THREE.IcosahedronGeometry(0.05, 0),
@@ -280,13 +278,13 @@ export const KINDS = {
   chair(s) {
     const at = (x, z) => [x, 0, z];
     for (const x of [-0.22, 0.22])
-      for (const z of [-0.22, 0.22]) s.box(0.06, z > 0 ? 1.0 : 0.44, 0.06, 'timber', DARK, at(x, z), { level: 0 });
+      for (const z of [-0.22, 0.22]) s.box(0.06, z < 0 ? 1.0 : 0.44, 0.06, 'timber', DARK, at(x, z), { level: 0 });
     s.box(0.52, 0.06, 0.5, 'board', WOOD, [0, 0.43, 0], { level: 0 });
-    for (const up of [0.62, 0.82]) s.box(0.48, 0.1, 0.04, 'board', WOOD, [0, up, 0.23], { level: 1 });
+    for (const up of [0.62, 0.82]) s.box(0.48, 0.1, 0.04, 'board', WOOD, [0, up, -0.23], { level: 0 });
     s.drum(0.05, 0.04, 0.09, 'plain', '#c9b48e', [0.42, 0, -0.1], { sides: 7, level: 2 });
-    s.seat([0, 0.49, 0], Math.PI);
+    s.seat([0, 0.49, 0]);
   },
-  // 石縫裡接出來的水，杯子用繩子綁著
+  // 石縫裡接出來的水，杯子擱在槽邊
   spring(s, seed) {
     for (let i = 0; i < 5; i++)
       stone(s, 0.4 + 0.12 * hash(i, seed, 724), seed + i, [-0.8 + i * 0.4, 0.2 + 0.12 * (i % 2), -0.45], { level: 0 });
@@ -300,7 +298,7 @@ export const KINDS = {
       s.box(w, 0.42, d, 'stone', STONE, [x, -0.05, z], { level: 0 });
     s.box(1.0, 0.02, 0.45, 'plain', '#7fa7a6', [0, 0.28, 0.22], { level: 0 });
     s.pole([0.02, 0.54, 0.12], [0.02, 0.28, 0.16], 0.014, 'plain', '#cfe4e4', { sides: 4 });
-    s.drum(0.06, 0.05, 0.1, 'timber', '#a08058', [0.62, 0.36, 0.52], { sides: 7, level: 2 });
+    s.drum(0.06, 0.05, 0.1, 'timber', '#a08058', [0.57, 0.37, 0.49], { sides: 7, level: 0 });
   },
   // 一排草編的蜂箱
   hives(s) {
@@ -397,6 +395,7 @@ export const KINDS = {
     for (let i = 0; i < 4; i++) stone(s, 0.17, seed + i, [Math.cos(i * 1.6) * 0.25, 0.06, Math.sin(i * 1.6) * 0.25], { level: 1 });
   },
 };
+const STONE_KINDS = new Set(['cairn', 'stile']); // 野豬正面撞上會露出破綻
 const WIDTH = { hay: 1.9, cart: 1.5, stile: 1.2, doorway: 0.7, trunk: 1.1, hives: 1.2, boat: 1.2, camp: 0.6 };
 
 // 兩個停點之間太空的地方，每隔一段放一樣；左右輪流
@@ -434,6 +433,17 @@ function isFree(p, avoid) {
   ].every(([dx, dy]) => Math.abs(groundHeight(p.x + dx, p.y + dy) - here) < 0.55);
 }
 
+// 不另畫燈光；手機、筆電併在整座龕裡，桌機併在燈身和供品裡。
+function withFlame(material) {
+  const key = material.customProgramCacheKey();
+  return patchMaterial(material.clone(), {}, key + '-flame', shader => {
+    material.onBeforeCompile(shader);
+    shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', `
+      if (vColor.r > 1.) outgoingLight = vColor.rgb;
+      #include <opaque_fragment>`);
+  });
+}
+
 export function createRoadside(quality, materials, kinds, solidsAround) {
   const finest = { desktop: 2, laptop: 1, phone: 0 }[quality.name];
   const within = { desktop: 300, laptop: 130, phone: 95 }[quality.name];
@@ -452,11 +462,13 @@ export function createRoadside(quality, materials, kinds, solidsAround) {
     const place = { x, y, turn };
     if (finest > 1) raise(batch, glow, sketch, place, groundHeight(x, y));
     else facades.addSketch(sketch, place, groundHeight(x, y), glow);
-    for (const mesh of [...batch.build(`roadside-${kind}`, materials), ...facades.build(`roadside-${kind}`)])
+    for (const mesh of [...batch.build(`roadside-${kind}`, materials), ...facades.build(`roadside-${kind}`)]) {
+      if (kind === 'shrine' && (finest < 2 || mesh.material === materials.plain)) mesh.material = withFlame(mesh.material);
       meshes.push({ mesh, within, castsShadow: true });
+    }
     for (const mesh of glow.build(`roadside-${kind}-lamp`, materials)) meshes.push({ mesh, within });
     const radius = WIDTH[kind] ?? 0.55;
-    solids.push({ x, y, radius });
+    solids.push({ x, y, radius, isStone: STONE_KINDS.has(kind) });
     spots.push({ x, y, radius, kind, seed, faces: Math.atan2(-Math.cos(turn), Math.sin(turn)) });
   }
   return { solids, meshes, spots };

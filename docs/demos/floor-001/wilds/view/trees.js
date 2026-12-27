@@ -1,3 +1,4 @@
+import { LEG_ID } from '../legs/current.js';
 // 樹有兩種畫法：立體的，和一片面向鏡頭、從八個方向拍好的照片。中間一段交錯淡入。
 // 每棵樹的位置固定，鏡頭怎麼轉、玩家怎麼跑都不會重排。
 import * as THREE from 'three';
@@ -9,8 +10,8 @@ import { DITHER_GLSL } from './fade.js';
 import { BRUSH_GLSL, patchMaterial } from './land-shader.js';
 import { RECORD_LENGTH, ScatterField, ScatterList } from './scatter.js';
 import { createFoliageTexture } from './textures.js';
-import { buildFir, buildOak, buildShrub } from './tree-models.js';
-import { FRAME, READ_PHOTO_GLSL, VIEWS, photographPlant } from './tree-photos.js';
+import { buildFir, buildOak, buildShrub, crownIndex, treeTurn } from './tree-models.js';
+import { photoPixels, FRAME, READ_PHOTO_GLSL, VIEWS, photographPlant } from './tree-photos.js';
 
 const CHUNK = 56;
 const MOVES = 2; // 輕的兩檔：走這麼多公尺，才重挑一次立體的樹
@@ -24,6 +25,7 @@ const FIR = {
 };
 const LEAF_CARDS = { desktop: 44, laptop: 12, phone: 17 }; // 檢查頁用，遊戲裡照 quality.js
 const TRANSLUCENCY = '.8';
+const SHAKES = { by: 0.24, settles: 3.4 }; // 樹冠最多晃幾公尺、多快停
 
 // 每種體型寫成著色器裡的一張表
 const formTable = kind => {
@@ -40,9 +42,10 @@ attribute vec4 look;
 uniform vec2 eye;
 uniform vec2 blendBetween; // 立體在這兩個距離之間換成照片
 uniform float thinBeyond;
-uniform float vanishAt;    // 太小而不必畫的距離；樹是無限遠
+uniform float vanishAt;    // 太小而不必畫的距離；灌木用負號表示按順位提早縮小
 uniform float castWithin;  // 再遠的樹不投影子
 uniform float clock, windStrength;
+uniform vec4 shaken; // 被野豬撞到的那一棵：x、z、往哪邊晃（弧度）、還晃多大。沒有就是 0
 #ifdef SHRUB
 ${BRUSH_GLSL}
 #endif
@@ -57,7 +60,8 @@ float solidShare(float away) { return 1. - smoothstep(blendBetween.x, blendBetwe
 float growth(float away) {
   float density = min(1., pow(thinBeyond / max(away, 1.), 1.5));
   float kept = 1. - smoothstep(.75, 1., look.w / (density * ${SPREAD_MARGIN}));
-  float small = 1. - smoothstep(.7, 1., away / (vanishAt * (.55 + .45 * (1. - look.w))));
+  float small = vanishAt > 0. ? 1. - smoothstep(vanishAt - 75., vanishAt, away)
+    : 1. - smoothstep(.7, 1., away / (-vanishAt * (.55 + .45 * (1. - look.w))));
   return kept * small * min(1.9, pow(density, -.32));
 }
 int formId() { return int(look.x / 10.); }
@@ -80,9 +84,14 @@ const SOLID_POSITION = /* glsl */ `
 float away = distance(vec2(place.x, -place.z), eye);
 float size = place.w * growth(away);
 vec3 transformed = turned(formed(position) * vec3(size, size * tallness(), size), look.y) + place.xyz;
-float bend = max(0., position.y - 1.2) * windStrength;
+float bend = max(0., position.y - 1.2) * windStrength * solidShare(away);
 float phase = place.x * .13 + place.z * .09;
 transformed.xz += vec2(.05, .018) * bend * (sin(clock * 1.3 + phase) + .4 * sin(clock * 3.1 + phase * 2. + position.x));
+// 同一根枝上的點共用低頻擺動，葉片另有一層短促的翻動。深度材質也有 uv。
+float twig = dot(position.xz, vec2(1.21, .73));
+float flutter = sin(clock * 4.7 + twig * 2. + phase);
+transformed.y += bend * (.008 * sin(clock * 2. + twig + phase) + .013 * (1. - step(.66, uv.x)) * flutter);
+if (shaken.w > 0. && distance(place.xz, shaken.xy) < .3) transformed.xz += vec2(cos(shaken.z), -sin(shaken.z)) * shaken.w * smoothstep(1.2, 5., position.y) * (sin(clock * 21.) + .35 * sin(clock * 34. + position.x * 2.));
 #ifdef SHRUB
   vec2 parted = brush(vec2(place.x, -place.z));
   float tip = smoothstep(.05, 1.4, position.y) * size * solidShare(away);
@@ -94,7 +103,7 @@ if (solidShare(away) <= 0. || size <= 0.) transformed = vec3(0., -9999., 0.);`;
 // 逆光時葉子透一點光；樹幹不透光
 const BACKLIGHT = /* glsl */ `
 float facingSun = pow(max(dot(normalize(vViewPosition), -(viewMatrix * vec4(sunDirection, 0.)).xyz), 0.), 4.);
-outgoingLight += backlight * diffuseColor.rgb * facingSun * ${TRANSLUCENCY} * leafy;
+outgoingLight += backlight * diffuseColor.rgb * facingSun * (${TRANSLUCENCY} + .85 * (1. - abs(dot(normal, normalize(vViewPosition))))) * leafy;
 #include <opaque_fragment>`;
 
 function createSolidMaterials(leaves, uniforms, kind) {
@@ -153,7 +162,7 @@ function createPhotoMaterial(photos, uniforms, kind) {
   const { bottom, top } = FRAME[kind];
   const knee = ((TRUNK_TOP - bottom) / (top - bottom)).toFixed(4); // 照片裡樹幹頂端在多高
   const own = { ...uniforms, photoColors: { value: photos.colors }, photoNormals: { value: photos.normals } };
-  return patchMaterial(material, own, `wilds-tree-photo-${kind}`, shader => {
+  return patchMaterial(material, own, `wilds-tree-photo-${kind}-${photos.pixels}`, shader => {
     shader.vertexShader = `${treeGlsl(kind)}\n${PHOTO_VARYINGS}\n${shader.vertexShader}`
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = vec3(0., 1., 0.);')
       .replace('#include <begin_vertex>', photoVertex(FRAME[kind]));
@@ -170,7 +179,7 @@ function createPhotoMaterial(photos, uniforms, kind) {
         vec2 frame = vec2(onQuad.x, onQuad.y < knee ? onQuad.y / knee * ${knee} : 1. - (1. - onQuad.y) / (1. - knee) * (1. - ${knee}));
         vec4 photo = readPhoto(photoColors, frame, slot);
         // 縮得越小，透明的邊會把葉子吃掉；依縮小的程度補回來
-        vec2 pixels = fwidth(frame) * 256.;
+        vec2 pixels = fwidth(frame) * ${photos.pixels}.;
         photo.a *= 1. + .22 * max(0., log2(max(pixels.x, pixels.y)));
         float leafy = smoothstep(.97, .91, photo.r / max(photo.g, .01));
         diffuseColor = vec4(photo.rgb * photo.rgb * mix(barkTint, photoTint, leafy), photo.a);`)
@@ -210,17 +219,25 @@ function intoField(trees, heightAt) {
     if (!byChunk.has(key)) byChunk.set(key, []);
     const rank = hash(Math.round(tree.x * 8), Math.round(tree.y * 8), 19);
     const height = heightAt(tree.x, tree.y) - 0.15;
-    byChunk.get(key).push([tree.x, height, -tree.y, tree.scale, 10 * (tree.form ?? 0) + 0.86 + 0.32 * tree.tint, tree.turn, tree.tint, rank]);
+    byChunk.get(key).push([tree.x, height, -tree.y, tree.scale, 10 * (tree.form ?? 0) + 0.86 + 0.32 * tree.tint, treeTurn(tree), tree.tint, rank]);
   }
   for (const records of byChunk.values()) field.addChunk(records);
   return field;
 }
 
 // 三檔的樹長什麼樣
+const oakHabit = () => ({
+  meadow: 'meadow',
+  marsh: 'willow',
+  'north-road': 'wind',
+  'river-road': 'river',
+  'west-wood': 'wood',
+})[LEG_ID] ?? 'open';
+
 export function shapesFor(name, leafCards = LEAF_CARDS[name]) {
   const rich = name !== 'phone';
   return {
-    oak: buildOak({ cards: leafCards, sides: rich ? 7 : 5, salt: 3 }),
+    oak: buildOak({ cards: leafCards, sides: rich ? 7 : 5, salt: 3, habit: oakHabit() }),
     fir: buildFir(FIR[name]),
     shrub: buildShrub({ cards: rich ? 13 : 7 }),
   };
@@ -234,31 +251,52 @@ export function createTrees({ scene, renderer, quality, uniforms, forest, farHei
   const castWithin = quality.shadows && quality.treesCast !== false ? quality.shadows.radius + 8 : 0;
   const updateBark = roadsideTrunks(scene,quality,forest);
   const leaves = createFoliageTexture();
-  const shapes = shapesFor(quality.name, leafCards);
-  const kinds = Object.entries(shapes).map(([kind, shape]) => {
+  // 各枝架共用著色器，分別拍照。分組只做一次，近景、遠林同一套規則。
+  const first = shapesFor(quality.name, leafCards);
+  const shapes = Object.entries(first).flatMap(([kind, original]) => {
+    const variants = [original];
+    if (kind !== 'shrub') for (let variant = 1; variant < 4; variant++) {
+      variants.push(kind === 'fir' ? buildFir({ ...FIR[quality.name], variant })
+        : buildOak({ cards: leafCards, sides: 5, salt: 3, habit: oakHabit(), variant }));
+    }
+    if (kind === 'oak' && LEG_ID === 'marsh') {
+      variants.push(buildOak({ cards: leafCards, sides: 5, salt: 3, habit: 'snag', variant: 2 }));
+    }
+    return variants.map((shape, variant) => ({ kind, shape, variant, near: [], far: [] }));
+  });
+  for (const field of ['near', 'far']) {
+    const lookup = Object.fromEntries(Object.keys(first).map(k => [k, shapes.filter(s => s.kind === k)]));
+    for (const tree of forest[field]) {
+      const group = lookup[tree.kind];
+      const snag = group.length === 5 && tree.form !== undefined && tree.tint < .095;
+      group[snag ? 4 : group.length === 1 ? 0 : crownIndex(tree)][field].push(tree);
+    }
+  }
+  const kinds = shapes.map(({ kind, shape, variant, near, far }) => {
     const shared = {
       ...uniforms,
       blendBetween: { value: new THREE.Vector2(blendStart, blendEnd) },
       thinBeyond: { value: thinBeyond },
       castWithin: { value: castWithin },
-      vanishAt: { value: kind === 'shrub' ? shrubsWithin : 1e7 },
+      vanishAt: { value: kind === 'shrub' ? -shrubsWithin : visibleWithin },
     };
     const { material, shadow } = createSolidMaterials(leaves, shared, kind);
     if (kind === 'shrub') material.defines.SHRUB = 1;
     const solid = new THREE.Mesh(instanced(shape), material);
-    solid.name = `trees-solid-${kind}`;
+    solid.name = `trees-solid-${kind}` + (variant || '');
     solid.customDepthMaterial = shadow;
     solid.receiveShadow = Boolean(quality.shadows);
     solid.castShadow = castWithin > 0 && kind !== 'shrub'; // 灌木的影子幾乎看不到，省下來
-    const photos = photographPlant(renderer, shape, leaves, kind);
+    // 輕量檔在眼前就會換成照片，冷杉窄長，需要留足針葉的解析度。
+    const pixels = photoPixels(quality.name, kind);
+    const photos = photographPlant(renderer, shape, leaves, kind, pixels);
     const photo = new THREE.Mesh(instanced(createQuad()), createPhotoMaterial(photos, shared, kind));
-    photo.name = `trees-photo-${kind}`;
+    photo.name = `trees-photo-${kind}` + (variant || '');
     for (const mesh of [solid, photo]) {
       mesh.frustumCulled = false;
       scene.add(mesh);
     }
-    const ofKind = tree => tree.kind === kind;
-    const fields = [intoField(forest.near.filter(ofKind), groundHeight), intoField(forest.far.filter(ofKind), farHeightAt)];
+    const fields = [intoField(near, groundHeight), intoField(far, farHeightAt)];
     // 名單前段是影子範圍內的樹，畫影子時只畫那一段
     let casters = 0;
     let shown = 0;
@@ -276,6 +314,12 @@ export function createTrees({ scene, renderer, quality, uniforms, forest, farHei
     };
   });
 
+  // 只快取名單，位置、光、風、遠近混合仍由著色器逐格算。轉頭或跨步前多留一圈。
+  const directions = Array.from({ length: 6 }, () => new THREE.Vector3());
+  const padded = new THREE.Box3();
+  const pad = 1.25;
+  const turnMargin = .032;
+  const lastEye = new THREE.Vector2(Infinity, Infinity);
   // 立體的樹一棵一棵挑：太遠的（那裡只看得到照片）、畫面外又不投影子的，都不交給顯示卡。挑的範圍留一點餘地，不必每一格重挑
   const sphere = new THREE.Sphere();
   function pickSolid(picks, eye, frustum) {
@@ -302,6 +346,14 @@ export function createTrees({ scene, renderer, quality, uniforms, forest, farHei
   const densityAt = distance => Math.min(1, (thinBeyond / Math.max(distance, 1)) ** 1.5);
 
   return {
+    // 被撞到，樹冠晃一下就停。heading：往哪個方向撞的
+    shake({ x, y }, heading) {
+      uniforms.shaken.value.set(x, -y, heading, SHAKES.by);
+    },
+    calm(dt) {
+      const { value } = uniforms.shaken;
+      if (value.w > 0) value.w = value.w < 0.01 ? 0 : value.w * Math.exp(-dt * SHAKES.settles);
+    },
     update(eye, frustum) {
       updateBark?.(eye, frustum);
       const look = frustum.planes[5].normal; // 遠近兩面的方向就是看的方向
@@ -310,21 +362,26 @@ export function createTrees({ scene, renderer, quality, uniforms, forest, farHei
         Object.assign(pickedAt, { x: eye.x, y: eye.y });
         pickedAt.look.copy(look);
       }
+      if (Math.hypot(eye.x - lastEye.x, eye.y - lastEye.y) < 1 &&
+          !isStale && frustum.planes.every((p, i) => p.normal.dot(directions[i]) > .9996)) return;
+      frustum.planes.forEach((p, i) => directions[i].copy(p.normal));
+      lastEye.set(eye.x, eye.y);
       for (const kind of kinds) {
         const casting = [];
         const solid = [];
         const photo = [];
         for (const chunk of kind.chunks) {
-          const nearest = chunk.nearestTo(eye);
+          const nearest = Math.max(0, chunk.nearestTo(eye) - pad);
           if (nearest > kind.vanishAt) continue;
+          const farthest = chunk.farthestFrom(eye) + pad;
           const casts = nearest < castWithin; // 背後的樹也要留，影子才不會轉頭就不見
-          const inView = frustum.intersectsBox(chunk.bounds);
+          const inView = frustum.intersectsBox(padded.copy(chunk.bounds).expandByScalar(pad + turnMargin * farthest));
           if (!casts && !inView) continue;
           const count = chunk.countUpTo(densityAt(nearest) * SPREAD_MARGIN);
           if (count === 0) continue;
           if (casts) casting.push({ chunk, count });
           else if (nearest < blendEnd) solid.push({ chunk, count });
-          if (inView && chunk.farthestFrom(eye) > blendStart) photo.push({ chunk, count });
+          if (inView && farthest > blendStart) photo.push({ chunk, count });
         }
         kind.photoList.fill(photo);
         if (picksOneByOne) {

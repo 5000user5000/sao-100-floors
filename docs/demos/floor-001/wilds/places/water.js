@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { MAP } from '../legs/current.js';
 import { land, STREAM, ROAD_STEP } from '../terrain/land.js';
+import { SHORE_GLSL, STREAM_TINT } from '../view/shoreline.js';
 
 const fragmentShader = /* glsl */ `
 uniform sampler2D noiseMap;
@@ -17,12 +18,18 @@ uniform vec3 lampsAt[LAMPS];
 varying vec2 across; // 溪：x 是 -1～1 的橫向；塘：離中心
 varying vec3 at;
 #include <fog_pars_fragment>
+${SHORE_GLSL}
 
 void main() {
   vec3 view = normalize(cameraPosition - at);
   bool isStream = flow > 0.;
   vec2 q = isStream ? vec2(across.x * halfWidth * .10, (across.y - clock * flow) * .065) : at.xz * .10;
   float ripple = texture2D(noiseMap, q).b * .6 + texture2D(noiseMap, q * 2.7 + vec2(clock * .02, -clock * .013)).b * .4;
+#ifdef RIVER
+  vec2 ground = vec2(at.x, -at.z);
+  float off = abs(across.x) * halfWidth - (halfWidth - 5.); // 跟地形記的一樣：多出來的寬度先扣掉
+  ripple = mix(.5, ripple, calmAt(ground, off));
+#endif
   float glancing = pow(1. - abs(view.y), 3.);
   float reflected = clamp(.05 + .62 * glancing + (ripple - .5) * (isStream ? .34 : .5), 0., .82) * (isStream ? 1. : .55);
   reflected *= shine;
@@ -33,8 +40,8 @@ void main() {
   color += skyReflection * glint * (isStream ? .16 : .05);
 #ifdef RIVER
   // 岸邊淺水先碎成短線。沿著溪的座標取樣，水痕才會順著彎道走。
-  float bank = (1. - abs(across.x)) * halfWidth;
-  float foam = .34 * (1. - smoothstep(.05, .55, abs(bank - 1.95 + (ripple - .5) * .8)));
+  float inward = shoreAt(ground) - off;
+  float foam = .34 * (1. - smoothstep(.05, .45, abs(inward - .3 + (ripple - .5) * .8)));
 #ifdef OBSTACLES
   vec2 dir = normalize(downstream);
   for (int i = 0; i < OBSTACLES; i++) {
@@ -67,6 +74,9 @@ void main() {
   if (wetness > .1) color += skyReflection * step(.93, texture2D(noiseMap, at.xz * .9 + floor(clock * 9.) * .37).a) * wetness * .4;
   float edge = isStream ? smoothstep(1., .74, abs(across.x)) : smoothstep(1., .80, length(across));
   gl_FragColor = vec4(color, edge * .88);
+#ifdef RIVER
+  gl_FragColor.a = waterAt(ground, off);
+#endif
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   vec3 clear = gl_FragColor.rgb;
@@ -154,7 +164,7 @@ export function createStream(uniforms, { lamps, obstacles = [] } = {}) {
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   geometry.setIndex(index);
-  return createWater(geometry, 'stream', uniforms, { flow: MAP.stream.flow ?? 1.3, tint: '#33534c', halfWidth, lamps, obstacles });
+  return createWater(geometry, 'stream', uniforms, { flow: MAP.stream.flow ?? 1.3, tint: STREAM_TINT, halfWidth, lamps, obstacles });
 }
 
 // 湖：很大的一片水，邊緣和地形的湖盆對得上（terrain/heights.js 的 LAKES）

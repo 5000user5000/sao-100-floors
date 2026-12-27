@@ -1,3 +1,4 @@
+import { crownIndex, trunkAt, treeTurn } from './tree-models.js';
 // 各段路旁的樹和苗圃周圍的老樹。從原樹幹頂端一路放樣至地底，樹根不另外接圓柱。
 import * as THREE from 'three';
 import { TAU, hash, smoothstep } from '../lib/math.js';
@@ -61,7 +62,8 @@ export function roadsideTrunks(scene, quality, forest) {
     triangles = [],
     seams = [];
   function grow(tree, seed) {
-    const { x, y, turn, tint } = tree;
+    const { x, y, tint } = tree;
+    const turn = treeTurn(tree);
     const form = formOf(tree);
     const scale = tree.scale * form.wide;
     const fir = tree.kind === 'fir';
@@ -69,7 +71,9 @@ export function roadsideTrunks(scene, quality, forest) {
     const tall = tree.scale * (0.86 + 0.32 * tint) * form.trunk;
     const start = positions.length / 3;
     const here = groundHeight(x, y);
+    const variant = crownIndex(tree);
     for (const [j, h] of heights.entries()) {
+      const [dx, , dz] = fir ? [0, h, 0] : trunkAt(h, variant);
       const fall = 1 - smoothstep(0, 1.05, h);
       const base = fir ? 0.305 - 0.036 * h : 0.38 - 0.039 * h;
       for (let i = 0; i <= n; i++) {
@@ -83,9 +87,8 @@ export function roadsideTrunks(scene, quality, forest) {
           scale *
           (base + 0.026 + foot + 0.023 * flutes + 0.028 * Math.sin(phase * 6)) *
           (1 - 0.25 * smoothstep(3.14, 3.56, h));
-        const lean = fir ? 0 : Math.max(0, h) * scale * 0.05;
-        const px = x + Math.cos(a - turn) * r + lean * Math.cos(turn),
-          pz = -y + Math.sin(a - turn) * r - lean * Math.sin(turn);
+        const px = x + Math.cos(a - turn) * r + scale * (dx * Math.cos(turn) + dz * Math.sin(turn)),
+          pz = -y + Math.sin(a - turn) * r + scale * (dz * Math.cos(turn) - dx * Math.sin(turn));
         const lift = (h - 0.02 - 0.12 * fall * (1 - ridges)) * tall;
         const py = floor + lift + fall * (groundHeight(px, -pz) - here);
         positions.push(px, py, pz);

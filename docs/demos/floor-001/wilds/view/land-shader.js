@@ -99,6 +99,7 @@ export function createLandUniforms(noiseTexture) {
     trail: { value: Array.from({ length: 10 }, () => new THREE.Vector3()) },
     lampLight: { value: 0 }, // 點燈了沒有：0～1
     windStrength: { value: 1 },
+    shaken: { value: new THREE.Vector4(0, 0, 0, 0) }, // 正在晃的那一棵樹，見 trees.js
     eye: { value: new THREE.Vector2() },
     quietSlope: { value: new THREE.Vector3(quietAt.x, quietAt.y, quiet?.radius ?? 1) },
     wolfCrest: { value: new THREE.Vector2(crest.x, crest.y) },
