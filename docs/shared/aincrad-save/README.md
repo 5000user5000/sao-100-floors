@@ -44,7 +44,11 @@ import { openSave, getFlag } from '../../shared/aincrad-save/save.js';
 
 // showNotice 由樓層 UI 提供。收到的 notice 是 { zh, en } 物件，不是字串，要自己挑語言顯示。
 // 載入時和玩家按「重試」時，都呼叫同一個 startFloor()。
-const save = openSave({ floor: 80, onStorageIssue: ({ notice }) => showNotice(notice) });
+const save = openSave({
+  floor: 80,
+  onStorageIssue: ({ notice }) => showNotice(notice),
+  onReplaced: () => location.reload(), // 別的分頁重新開始或匯入了存檔：這一頁的進度已經過期，重新載入
+});
 const off = save.onChange(() => { /* 別的分頁寫入了，重新 load() 並更新畫面 */ });
 addEventListener('pagehide', () => { off(); save.close(); }, { once: true }); // 卸載時先取消訂閱，再關掉 BroadcastChannel
 addEventListener('pageshow', (e) => { if (e.persisted) location.reload(); }); // 按上一頁回來時頁面可能是從快取恢復的，頻道已經關了：重新載入
@@ -100,6 +104,7 @@ await startFloor();
 
 - **`save` 的方法除了 `onChange()` 和 `close()`，都回傳 Promise，要 `await`。** 例如 `if (!(await save.isUnlocked(80)))`；少了 `await`，條件永遠不成立。`patch` 回呼裡的 `w` 則全部是同步的。
 - **有進度就存，不要等玩家離開頁面。** 寫入是非同步的，在 `pagehide`、`visibilitychange` 裡才 `patch`，多半來不及寫完。換頁前先 `await save.patch(…)`，看過 `ok` 再換頁。
+- **建議加上 `onReplaced`。** 沒有加時，玩家在別的分頁重新開始或匯入存檔後，這個還沒重新整理的分頁下次存檔，會把舊的旗標、樓層狀態和通關紀錄寫進新存檔。說明見「[其他](#其他)」。
 - **每次 `patch` 都要看 `ok`。** 有一個欄位不合格（例如 HP 是小數、寫了別層的旗標），整筆都不會寫入，也不會丟錯；原因在 `reason`。
 - 網址帶 `?dev=1` 或用 `readOnly: true` 時，`patch` 一律回 `{ ok: false, status: 'readonly', reason: 'session' }`，畫面不會有進度。要在這種模式試玩，樓層要自己留一份畫面用的狀態。
 - 在 Node 裡用完要 `close()`，否則頻道開著，程式不會結束。Node 沒有 IndexedDB，測試時用 `openSave({ floor, adapter: memoryAdapter(), legacy: null })`（`memoryAdapter` 也從 `save.js` 匯入）；兩個 session 共用同一個 `memoryAdapter()`，就等於兩個分頁。`exportFile()` 要下載檔案，只能在瀏覽器裡用。
@@ -246,6 +251,12 @@ await save.patch((w) => {
 - 網址帶 `?dev=1`：略過解鎖檢查，整個 session 只讀不寫（開發用），`patch` 一律失敗。
 - `await save.isUnlocked(n)`、`isUnlocked(doc, n)`（匯入的函式，同步）：第 n 層是否已解鎖。第 1 層永遠開放；在 `unlocked_floors` 裡，或第 n−1 層的 Boss 已經打倒，也算解鎖。要不要擋玩家進入，由各層自己決定。
 - `save.onChange(cb)`：別的分頁寫入時會通知（BroadcastChannel `aincrad-save`），回傳取消函式。換層或卸載時先呼叫取消函式，再呼叫 `save.close()` 關掉模組自己開的 channel；樓層自己用 `openSave({ channel })` 傳進來的 channel，模組不會替它關。只存在記憶體的寫入不廣播。
+- `openSave({ floor, onReplaced })`：不讓舊分頁把舊進度寫回來。別的分頁呼叫 `replace()` 或 `importFile()` 之後，這個 session 的 `patch()` 整筆不寫，回 `{ ok: false, status: 'rejected', reason: 'replaced', notice }`，並呼叫 `onReplaced({ notice })`；`notice` 是中英文提示（`REPLACED_NOTICE`）。
+  - 每次換掉只呼叫一次。有 BroadcastChannel 時，別的分頁一換掉就會呼叫，不用等到下次存檔。
+  - 最簡單的做法是 `location.reload()`。不想整頁重新載入時，先 `await save.load()`，再用讀到的內容重設畫面和遊戲狀態；`load()` 成功後就可以再寫入。只呼叫 `load()` 而沒有重設遊戲狀態，仍會把舊進度寫回去。
+  - **一定要處理這個通知**：只顯示提示、讓玩家繼續玩，之後的進度都不會保存。自己這個 session 重新開始或匯入，不會通知自己。
+  - 沒有給 `onReplaced` 時行為不變，舊分頁照常寫入。
+  - 擋不住的情況：還開著、載入的是舊版模組的分頁；以及匯入的檔案從來沒有重新開始過（沒有 `save_meta.restarted_at`）時，通知送到之前剛好送出的那一次存檔，或沒有 BroadcastChannel 的環境。
 - `openSave({ floor, adapter: localStorageAdapter() })`：改存 `localStorage['aincrad-save.main']`（例如沒有 IndexedDB 的測試環境），API 不變。不能拿舊鍵 `sao_save_state` 當主鍵。**只給單一分頁或測試用，不要用在正式樓層**：兩個分頁共用同一份主檔時，存檔可能少一筆，而且兩邊都回報成功（預設的 IndexedDB 沒有這個問題）。另外，localStorage 的多個鍵**不是** IndexedDB 那樣的原子交易。模組先寫隔離副本，主檔最後寫；隔離副本寫不進去（例如空間不足）時主檔不變、回報失敗，但可能留下一份多餘的隔離副本。
 
 ## 防止存檔遺失
