@@ -266,7 +266,8 @@ function makeWriter(doc, me, floor, log, fail) {
       // 不併進沒標記也沒分類的舊資料：那可能是劇情物品，不能替它補分類或混進數量
       const stack = !unique && doc.inventory.items.find((it) =>
         it.item_id === item_id && !isUntagged(it) && !('durability' in it) && !('enhance_level' in it)
-        && (!extra.category || !it.category || it.category === extra.category)); // 分類不同就分成兩筆
+        && (!extra.category || !it.category || it.category === extra.category) // 分類不同就分成兩筆
+        && (it.crafted_by ?? null) === (extra.crafted_by ?? null)); // 製作者不同也分開，免得弄丟署名
       if (stack) {
         stack.qty += qty;
         for (const [k, v] of Object.entries({ ...extra, key_item: false })) if (!(k in stack)) stack[k] = v; // 只補缺的欄位

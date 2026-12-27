@@ -2774,6 +2774,15 @@ test('removeItem 先扣一般物品，最後才扣沒標記也沒分類的舊物
   assert.deepEqual(await left([gear, { ...gear, durability: 5 }], 1), [gear], '同是一般物品時照舊從後面扣');
 });
 
+test('addItem 製作者不同就分開放，署名不會弄丟；同一個人做的照樣疊', async () => {
+  const { adapter, s } = seeded();
+  await okPatch(s, (w) => {
+    for (const crafted_by of ['A', 'B', 'A', null, undefined]) w.addItem('x', 1, { category: 'equipment', ...(crafted_by === undefined ? {} : { crafted_by }) });
+  });
+  const items = (await reopen(s, adapter)).inventory.items.filter((it) => it.item_id === 'x');
+  assert.deepEqual(items.map((it) => [it.crafted_by, it.qty]), [['A', 2], ['B', 1], [null, 2]]);
+});
+
 test('removeItem 同名裝備先扣強化等級低的，和排列順序無關；要扣到夠為止', async () => {
   const gear = (level, durability = 100) => ({ item_id: 'x', qty: 1, category: 'equipment', durability, key_item: false, ...(level == null ? {} : { enhance_level: level }) });
   const left = async (items, qty = 1) => {
