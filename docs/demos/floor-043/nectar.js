@@ -2,6 +2,7 @@ import { T, sin, cos } from './kit.js';
 import { pitch, sample, hash, species, recipes } from './field-plan.js';
 import { patches, clock, cooldown, pollinate } from './field-events.js';
 import { soil } from './wild.js';
+import { swift } from './temporal.js';
 
 // 選一株盛開的花作為落點。相機、粉蝶和花田共用相同種子。
 export function blossom(i, x, r, radius = 1.12) {
@@ -87,6 +88,10 @@ function wings() {
   const mat = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide });
   mat.onBeforeCompile = (s) => {
     s.uniforms.fieldTime = clock;
+    s.uniforms.swift = swift;
+    s.fragmentShader =
+      'uniform float swift;\n' +
+      s.fragmentShader.replace('#include <opaque_fragment>', '#include <opaque_fragment>\n gl_FragColor.a=swift;');
     s.vertexShader =
       'uniform float fieldTime;\n' +
       s.vertexShader.replace(

@@ -12,15 +12,17 @@ import {
   strikeWorld,
   durations,
 } from './field-events.js';
-import { windowOf, culled, fieldEye, layer, material, setMark, footing } from './bloom.js';
+import { windowOf, culled, fieldEye, layer, material, setMark, footing, understudy } from './bloom.js';
 import { breeze } from './field-wind.js';
 import { climateBand } from './realm-air.js';
+import { bridgeAt, sparse } from './quarry-plan.js';
 import { realmFloor } from './wild.js';
 export function floorAt(id, p) {
   const i = worlds.indexOf(id);
   if (i < 0) return footing(id, p);
   const [x, r] = local(i, p);
-  return region(i, x, r) ? realmFloor(i, x, r) : null;
+  if (!region(i, x, r)) return null;
+  return (i === 4 ? bridgeAt(x, r) : null) ?? realmFloor(i, x, r);
 }
 export function arrive(i, camera, pivot, spot = starts[i]) {
   const [x, z] = spot,
@@ -62,6 +64,8 @@ export function realmScenes(scene, landforms) {
       for (let d = v * 16; d < v * 16 + 16; d++) {
         const p = {};
         if (!plant(i, a, d, p)) continue;
+        // 石台和運石道上只剩縫裡長得出花。
+        if (i === 4 && sparse(p.x, p.r, ((p.gene >>> 18) & 255) / 255)) continue;
         const h = realmFloor(i, p.x, p.r);
         p.h = h;
         const axis = (n) => T.MathUtils.clamp(Math.round(n * 96 + 128), 0, 255);
@@ -126,6 +130,11 @@ export function realmScenes(scene, landforms) {
       bytes: 32 * visible.size,
     });
   }
+  function wardrobe(i) {
+    const shape = profiles[i][6];
+    if (!mats.has(i)) mats.set(i, [material(shape, false, i), material(shape, true, i)]);
+    return mats.get(i);
+  }
   function update(i, p, budget, camera) {
     root.visible = i >= 0;
     if (i < 0) return;
@@ -135,8 +144,7 @@ export function realmScenes(scene, landforms) {
     if (index !== i) {
       root.rotation.y = -i * step;
       const shape = profiles[i][6];
-      if (!mats.has(i)) mats.set(i, [material(shape, false, i), material(shape, true, i)]);
-      for (const b of batches) b.mount(root, shape, ...mats.get(i), i === 1);
+      for (const b of batches) b.mount(root, shape, ...wardrobe(i), i === 1);
     }
     fieldEye.value.set(x, p.y, -r);
     breeze.value = weather() * (i === 2 ? 0.63 : 1);
@@ -182,7 +190,7 @@ export function realmScenes(scene, landforms) {
       fx(i, x, p.y, r, budget, reset),
     );
   }
-  function hit(i, h, animate) {
+  function hit(i, h, animate, landmarks = true) {
     if (
       !Number.isInteger(i) ||
       !worlds[i] ||
@@ -202,10 +210,12 @@ export function realmScenes(scene, landforms) {
     if (len > 40) return 0;
     const flowers = strikeWorld(i, h);
     let count = 0;
+    if (h.kind === 'step' && i === 1) clusters.shove(i, h);
     if (h.kind !== 'step') {
       count += clusters.hit(i, h);
-      const n = Math.max(1, Math.ceil(len / 1.6));
-      for (let k = 0; k <= (len ? n : 0); k++)
+      // 步行時大樹和礦柱仍有碰撞，只折斷路旁的花草和小灌叢。
+      const n = landmarks ? Math.max(1, Math.ceil(len / 1.6)) : 0;
+      for (let k = 0; landmarks && k <= (len ? n : 0); k++)
         count += landforms.at(
           worlds[i],
           {
@@ -222,6 +232,7 @@ export function realmScenes(scene, landforms) {
   }
   return {
     update,
+    understudies: () => worlds.map((_, i) => understudy(profiles[i][6], wardrobe(i), i * step, i === 1)),
     hit,
     stats,
     reset(i) {

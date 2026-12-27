@@ -169,6 +169,237 @@ class TestReferenceFloor(unittest.TestCase):
         self.assertEqual(floor.differences, [])
 
 
+class TestAreas(Base):
+    """One floor, several zones: floors/<floor>/areas/<area>/."""
+
+    def setUp(self):
+        super().setUp()
+        write_floor(self.floors)
+        self.area = self.add("green-hills", extra={"npcs/npc-guide.md": NPC_SRC, "quests/quest-test.md": QUEST_SRC})
+
+    def add(self, name, **more):
+        return write_floor(self.floors / "floor-001" / "areas", name=name,
+                           env={**ENV, "zone_id": f"floor-001-{name}"}, **more)
+
+    def convert(self):
+        return run("--floors", str(self.floors), "--out", str(self.out), "--no-audit")
+
+    def test_an_area_becomes_its_own_zone_and_is_not_copied_into_the_floor(self):
+        code, text = self.convert()
+        self.assertEqual(code, 0, text)
+        zone = self.out / "zones" / "floor-001-green-hills"
+        self.assertEqual(env_of(self.out, "floor-001-green-hills")["zone_id"], "floor-001-green-hills")
+        self.assertEqual(quest_of(zone / "quests/quest-test.md")[0]["zone_id"], "floor-001-green-hills")
+        self.assertFalse((self.out / "zones" / "floor-001" / "areas").exists())
+
+    def test_every_generated_file_names_the_file_it_came_from(self):
+        self.convert()
+        zone = self.out / "zones" / "floor-001-green-hills"
+        for rel in ("README.md", "environment.yaml", "npcs/npc-guide.md"):
+            self.assertIn(f"從 floors/floor-001/areas/green-hills/{rel} 產生", (zone / rel).read_text(encoding="utf-8"))
+        for rel, source in extras_of(self.out, "floor-001-green-hills")["source_paths"].items():
+            self.assertTrue((self.root / "repo" / source).is_file(), (rel, source))
+
+    def test_a_bad_area_refuses_everything(self):
+        (self.area / "environment.yaml").unlink()
+        code, text = self.convert()
+        self.assertEqual(code, 1)
+        self.assertIn("floor-001-green-hills", text)
+        self.assertFalse(self.out.exists())
+
+    def test_the_zone_id_is_the_floor_and_the_name_of_the_area(self):
+        write_floor(self.floors / "floor-001" / "areas", name="lake", env={**ENV, "zone_id": "floor-001-green-hills"})
+        code, text = self.convert()
+        self.assertEqual(code, 1)
+        self.assertIn("zone_id must be 'floor-001-lake'", text)
+
+    def test_an_area_name_is_checked_and_a_link_is_not_followed(self):
+        areas = self.floors / "floor-001" / "areas"
+        for name in ("Bad Name", "01-gate"):
+            (areas / name).mkdir()
+            code, text = self.convert()
+            self.assertEqual(code, 1)
+            self.assertIn(f"areas/'{name}': an area's name begins with a lower-case letter", text)
+            (areas / name).rmdir()
+        for name, target in (("linked", self.area), ("broken", areas / "nowhere")):
+            (areas / name).symlink_to(target)
+            code, text = self.convert()
+            self.assertEqual(code, 1)
+            self.assertIn(f"areas/'{name}': a link (this converter reads no links)", text)
+            (areas / name).unlink()
+        (areas / "notes").write_text("筆記\n", encoding="utf-8")
+        code, text = self.convert()
+        self.assertEqual(code, 1)
+        self.assertIn("areas/'notes': must be a directory", text)
+
+    def test_the_longest_name_an_area_may_have(self):
+        longest = self.add("a" * 54)
+        self.assertEqual(self.convert()[0], 0)
+        longest.rename(longest.with_name("a" * 55))
+        code, text = self.convert()
+        self.assertEqual(code, 1)
+        self.assertIn("has at most 54; this one has 55", text)
+        self.assertNotIn("environment.yaml", text)
+
+    def test_one_area_that_cannot_be_inspected_is_named(self):
+        real = Path.lstat
+
+        def lstat(path):
+            if path == self.area:
+                raise PermissionError(13, "Permission denied")
+            return real(path)
+
+        with mock.patch.object(cf, "_first_symlink_ancestor", lambda path: None), mock.patch.object(Path, "lstat", lstat):
+            code, text = self.convert()
+        self.assertEqual(code, 1)
+        self.assertIn("areas/'green-hills': cannot be inspected (Permission denied)", text)
+
+    def test_one_fault_is_said_once(self):
+        files = [self.area / "environment.yaml", self.add("lake") / "environment.yaml"]
+        right = [f.read_bytes() for f in files]
+        for f in files:
+            f.write_text("zone_id: [\n", encoding="utf-8")
+        text = self.convert()[1]
+        self.assertEqual(text.count("environment.yaml:"), 2, text)              # each: does not parse
+        for f in files:
+            f.unlink()
+        self.assertEqual([d for f in self.read() for d in f.differences], ["[Seed required] environment.yaml: missing"] * 2)
+        for f, data in zip(files, right):
+            f.write_bytes(data)
+        (self.area / "areas").write_text("筆記\n", encoding="utf-8")
+        self.assertEqual([d for f in self.read() for d in f.differences], ["[source contract] areas: must be a directory"])
+
+    def read(self):
+        floors = cf.read_floors(self.floors / "floor-001", self.floors)
+        cf.refuse_shared_ids(floors)
+        return floors
+
+    def test_a_zone_says_where_it_comes_from_whatever_the_directory_is_called(self):
+        self.assertEqual([cf.source_of(f) for f in self.read()], ["floors/floor-001", "floors/floor-001/areas/green-hills"])
+        self.assertEqual(cf.source_of(cf.read_floor(write_floor(self.floors, name="odd-name"))), "floors/odd-name")
+
+    def test_numbers_that_sort_wrongly_are_pointed_out(self):
+        self.add("w2-river")
+        self.assertNotIn("in this order", self.convert()[1])
+        self.add("w10-rim")
+        self.out = self.root / "again"
+        code, text = self.convert()
+        self.assertEqual(code, 0, text)
+        self.assertIn("  notes (1; only said here):\n    - areas: listed by their directories in this order: "
+                      "green-hills, w10-rim, w2-river;", text)
+        self.assertNotIn("preserved extras", text.split("notes (1", 1)[0])      # there is no such file for this floor
+        self.assertFalse((self.out / "zones/floor-001/cardinal-extras.yaml").exists())
+
+    def test_only_an_order_that_longer_numbers_would_change_is_pointed_out(self):
+        for names, said in ((("a-gate", "a1-gate"), False), (("a-gate", "a01-gate", "a10-gate"), False), (("a1", "a1-gate", "ab"), False),
+                            (("w02", "w10"), False), (("w2", "w10"), True), (("a-gate", "a2-gate", "a10-gate"), True),
+                            (("w1-b2", "w1-b10"), True)):
+            for order in (names, names[::-1]):
+                floors = [cf.Floor(name="floor-001", path=Path("floor-001"))]
+                floors += [cf.Floor(name=f"floor-001-{name}", path=Path(name), parent="floor-001") for name in order]
+                cf._note_area_order(floors)
+                self.assertEqual(bool(floors[0].notes), said, order)
+
+    def test_two_zones_that_state_no_id_are_one_to_a_save(self):
+        bare = {key: value for key, value in ENV.items() if key != "zone_id"}
+        for name in ("floor-002", "floor-003"):
+            write_floor(self.floors, name=name, env={**bare, "floor": int(name[-1])}, meta={**README_META, "floor": int(name[-1])})
+        only = ["--floors", str(self.floors), "--out", str(self.out), "--no-audit", "--only"]
+        code, text = run(*only, "floor-002", "floor-003")
+        self.assertEqual(code, 1)
+        self.assertIn("✗ floor-003", text)
+        self.assertIn("zone_id is missing, as it is in floors/floor-002", text)
+        self.assertEqual(run(*only, "floor-002", "floor-001")[0], 0)          # one that states none can be told from the others
+
+    def test_two_places_of_one_name_are_pointed_out(self):
+        readme = self.area / "README.md"
+        self.assertNotIn("is written", self.convert()[1])
+        readme.write_text(readme.read_text(encoding="utf-8").replace("- **北方草原**", "- **石橋鎮**：另一段。\n- **北方草原**"), encoding="utf-8")
+        self.out = self.root / "again"
+        code, text = self.convert()
+        self.assertEqual(code, 0, text)
+        self.assertRegex(text, r"the place '石橋鎮' is written 2 times \(lines \d+, \d+ below the frontmatter\)")
+
+    @NEEDS_SDK
+    def test_places_are_read_as_the_seed_reads_them(self):
+        later_seed = 42                    # it reads places with a Markdown parser, which is not compared here; anything else fails
+        code = ("import sys, json; sys.path[:0] = json.loads(sys.argv[1])\n"
+                f"import importlib.util; importlib.util.find_spec('theseed.pack.places') and sys.exit({later_seed})\n"
+                "from theseed.world.state import extract_places\n"
+                "print(json.dumps([list(extract_places(body)) for body in json.load(sys.stdin)]))")
+        paths = [str(p) for p in Path(SEED_SDK).glob("sdk/python/*/src")]
+        odd = ("## 空間\n\n- **石橋鎮（Stone Bridge）**\n-  **石橋鎮**：第二筆\n*\t**渡口／碼頭**\n  - **主城：鐘樓**\n- **塔**：一個字\n"
+               "- 沒有粗體\n## 其他\n- **不是地點**\n## map\n- **小寫的標題**\n")
+        bodies = [odd] + [cf.split_frontmatter(p.read_text(encoding="utf-8-sig"))[1] for p in sorted((REPO / "floors").glob("floor-*/README.md"))]
+        done = subprocess.run([sys.executable, "-c", code, json.dumps(paths)], input=json.dumps(bodies), capture_output=True, text=True, check=False)
+        if done.returncode == later_seed:
+            self.skipTest("this Seed SDK reads places elsewhere")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        for body, names in zip(bodies, json.loads(done.stdout)):
+            self.assertEqual(list(dict.fromkeys(name for name, _ in cf.seed_places(body))), names)
+        self.assertEqual([name for name, _ in cf.seed_places(odd)], ["石橋鎮", "石橋鎮", "渡口", "鐘樓", "小寫的標題"])
+
+    def test_a_zone_id_is_one_zones_alone(self):
+        env = {**ENV, "zone_id": "floor-001-green-hills"}
+        (self.floors / "floor-001" / "environment.yaml").write_text(yaml.safe_dump(env, allow_unicode=True), encoding="utf-8")
+        code, text = self.convert()
+        self.assertEqual(code, 1)
+        self.assertIn("zone_id 'floor-001-green-hills' is already that of floors/floor-001", text)
+
+    def test_an_area_within_an_area_is_refused_and_not_passed_over(self):
+        (self.area / "areas").mkdir()
+        (self.area / "areas" / "notes.md").write_text("筆記\n", encoding="utf-8")
+        code, text = self.convert()
+        self.assertEqual(code, 1)
+        self.assertIn("an area has no areas of its own", text)
+
+    def test_nothing_is_looked_for_behind_a_link(self):
+        outside = write_floor(self.root / "outside", name="floor-002")
+        (outside / "areas" / "Secret Name").mkdir(parents=True)
+        (self.floors / "floor-002").symlink_to(outside)
+        code, text = run("--floors", str(self.floors), "--only", "floor-002", "--out", str(self.out), "--no-audit")
+        self.assertEqual(code, 1)
+        self.assertNotIn("Secret", text)
+
+    @unittest.skipIf(not hasattr(os, "geteuid") or os.geteuid() == 0, "root reads every directory")
+    def test_a_directory_that_cannot_be_listed_is_a_message(self):
+        areas = self.floors / "floor-001" / "areas"
+        areas.chmod(0o300)
+        try:
+            code, text = self.convert()
+        finally:
+            areas.chmod(0o755)
+        self.assertEqual(code, 1)
+        self.assertIn("areas/: cannot be listed", text)
+
+    def test_a_directory_that_cannot_even_be_looked_at_is_a_message(self):
+        """Python 3.11 lets a PermissionError of `is_dir` through."""
+        real = Path.is_dir
+
+        def is_dir(path, **more):
+            if path.name == "areas":
+                raise PermissionError(13, "Permission denied")
+            return real(path, **more)
+
+        with mock.patch.object(Path, "is_dir", is_dir):
+            code, text = self.convert()
+        self.assertEqual(code, 1)
+        self.assertIn("areas/: cannot be listed (Permission denied)", text)
+
+    def test_a_wrong_zone_id_is_said_and_stops_nothing_else(self):
+        for wrong in ("²", "9" * 5000):
+            (self.area / "environment.yaml").write_text(yaml.safe_dump({**ENV, "zone_id": wrong}, allow_unicode=True), encoding="utf-8")
+            code, text = self.convert()
+            self.assertEqual(code, 1)
+            self.assertIn("zone_id must be 'floor-001-green-hills'", text)
+
+    @NEEDS_SDK
+    def test_a_floor_with_an_area_passes_the_strict_audit(self):
+        code, text = run("--floors", str(self.floors), "--out", str(self.out), "--seed-sdk", SEED_SDK)
+        self.assertEqual(code, 0, text)
+        self.assertIn("## ✓ zones/floor-001-green-hills", text)
+
+
 class TestMapping(Base):
     def setUp(self):
         super().setUp()
@@ -262,7 +493,9 @@ class TestRefusal(Base):
             "[source contract] README.md: no places (a `## ` heading with 空間／地圖／Map／Layout and "
             "`- **地點**` bullets under it)",
             "[source contract] environment.yaml: climate.humidity_percent: must be a number",
-            "[source contract] npcs/a.md: no frontmatter (--- lines); expected character_id/name_zh and a persona yaml block",
+            "[source contract] npcs/a.md: no frontmatter (--- lines); expected character_id/name_zh and a persona yaml block; "
+            "a document about the residents needs a frontmatter that is not empty, with its heading as `title` and not `name` "
+            "(CONVERSION.md, section 1)",
         ])
         self.assertIn("map.yaml: copied unchanged", floor.extras)
         self.assertIn("README.md: extra fields preserved in cardinal-extras.yaml: human_curator", floor.extras)
@@ -3331,6 +3564,288 @@ class TestRound22NarrowRecursiveBodyCheck(Base):
         code, text = run("--floors", str(self.floors), "--out", str(self.out), "--no-audit")
         self.assertEqual(code, 1, text)
         self.assertFalse(self.out.exists())
+
+
+@unittest.skipUnless(cf.HAVE_DIR_FD, "no directory descriptors here")
+class TestListingADescriptor(Base):
+    def test_a_directory_is_listed_from_its_start_wherever_the_descriptor_stands(self):
+        """The staging descriptor is listed more than once; a listing that began where the last stopped would be empty."""
+        (self.root / "d").mkdir()
+        for name in "abc":
+            (self.root / "d" / name).touch()
+        fd = os.open(self.root / "d", os.O_RDONLY | os.O_DIRECTORY)
+        try:
+            with os.scandir(fd) as shares_the_position:             # (going back to the start only when it is closed)
+                next(shares_the_position)
+                self.assertNotEqual(os.lseek(fd, 0, os.SEEK_CUR), 0)
+                self.assertEqual(cf._list_dir_fd(fd), ["a", "b", "c"])
+        finally:
+            os.close(fd)
+
+
+class TestTildeFences(Base):
+    """~~~yaml is the same fence as ```yaml, in cards and in quests."""
+
+    def test_a_card_and_a_quest_body_with_tilde_fences(self):
+        card = NPC_SRC.replace("```", "~~~")
+        self.assertIn("~~~yaml", card)
+        quest = QUEST_SRC + "\n~~~yaml\nstate_machine: {start: S0}\n~~~\n"
+        write_floor(self.floors, extra={"npcs/npc-guide.md": card, "quests/quest-test.md": quest})
+        code, text = run("--floors", str(self.floors), "--out", str(self.out), "--no-audit")
+        self.assertEqual(code, 0, text)
+        with_tildes = card_of(self.out / "zones/floor-001/npcs/npc-guide.md")
+        (self.floors / "floor-001/npcs/npc-guide.md").write_text(NPC_SRC, encoding="utf-8")
+        run("--floors", str(self.floors), "--out", str(self.root / "b"), "--no-audit")
+        self.assertEqual(with_tildes, card_of(self.root / "b/zones/floor-001/npcs/npc-guide.md"))
+
+    def test_the_marks_must_match_and_the_rules_inside_a_block_still_hold(self):
+        cases = {
+            "other_mark": ("npcs/npc-guide.md", NPC_SRC.replace("```yaml", "~~~yaml"),
+                           "nested or misplaced fence marker inside a ~~~yaml block"),
+            "unclosed": ("quests/quest-test.md", QUEST_SRC + "\n~~~yaml\na: 1\n", "unclosed ~~~yaml block"),
+            "unclosed_backticks": ("quests/quest-test.md", QUEST_SRC + "\n```yaml\na: 1\n", "unclosed ```yaml block"),
+            "not_yaml": ("quests/quest-test.md", QUEST_SRC + "\n~~~text\na\n~~~\n",
+                         "must be at column 0 as a ```yaml or ~~~yaml block opener"),
+            "no_block": ("npcs/npc-guide.md", "---\nname_zh: 向導\n---\n", "must contain a ```yaml or ~~~yaml block"),
+            "rule_field": ("quests/quest-test.md", QUEST_SRC + "\n~~~yaml\nx: {requires_flags: [a]}\n~~~\n",
+                           "quest body YAML block defines quest field 'requires_flags'"),
+        }
+        for name, (rel, source, message) in cases.items():
+            with self.subTest(kind=name):
+                floors = make_repo(self.root / name / "repo")
+                write_floor(floors, extra={rel: source})
+                self.assertIn(message, "\n".join(cf.read_floor(floors / "floor-001").differences))
+
+
+class TestNpcDocuments(Base):
+    """A file in npcs/ that is about the residents and is not one of them."""
+
+    TIMETABLE = "---\nfloor: 1\ndoc_id: \"schedules\"\n---\n\n# 日程表\n\n| 時段 | 位置 |\n|---|---|\n| 早上 | 橋頭 |\n"
+
+    def test_a_timetable_is_kept_and_is_no_card(self):
+        write_floor(self.floors, extra={"npcs/npc-guide.md": NPC_SRC, "npcs/schedules.md": self.TIMETABLE})
+        code, text = run("--floors", str(self.floors), "--out", str(self.out), "--no-audit")
+        self.assertEqual(code, 0, text)
+        self.assertIn("npcs/schedules.md: not an NPC card", text)
+        self.assertEqual([p.name for p in (self.out / "zones/floor-001/npcs").iterdir()], ["npc-guide.md"])
+        kept = extras_of(self.out)["extra_fields"]["npcs/schedules.md"]
+        self.assertEqual(kept["frontmatter"], {"floor": 1, "doc_id": "schedules"})
+        self.assertIn("| 早上 | 橋頭 |", kept["markdown_body"])
+
+    def test_a_key_that_only_ends_alike_is_none_of_a_cards(self):
+        text = self.TIMETABLE + "\n```yaml\ngroup-persona: {members: 4}\nnote: \"persona: 見各人的卡\"\n```\n"
+        write_floor(self.floors, extra={"npcs/npc-guide.md": NPC_SRC, "npcs/schedules.md": text})
+        floor = cf.read_floor(self.floors / "floor-001")
+        self.assertEqual(floor.differences, [])
+        self.assertEqual(list(floor.generated_npcs), ["npcs/npc-guide.md"])
+
+    def test_a_card_that_lost_something_is_still_refused(self):
+        cases = {
+            "only_a_name": "---\nname_zh: \"向導\"\n---\n\n# 向導\n",
+            "only_a_role": "---\nrole: \"向導\"\n---\n\n# 向導\n",
+            "only_a_persona": "---\nfloor: 1\n---\n\n```yaml\npersona:\n  speech_style: \"短\"\n```\n",
+            "a_persona_in_braces": "---\nfloor: 1\n---\n\n```yaml\n{persona: {speech_style: \"短\"}}\n```\n",
+            "a_persona_spelt_out": "---\nfloor: 1\n---\n\n```yaml\n\"pers\\u006fna\": {speech_style: \"短\"}\n```\n",
+            "a_persona_further_in": "---\nfloor: 1\n---\n\n```yaml\npeople: [{persona: {values: [\"快\"]}}]\n```\n",
+            "a_role_in_a_block": "---\nfloor: 1\n---\n\n```yaml\nrole: \"向導\"\n```\n",
+            "a_misspelt_persona": "---\nfloor: 1\n---\n\n```yaml\npersoan: {values: [\"快\"]}\ndaily_routine: {morning: \"橋頭\"}\n```\n",
+            "a_synonym_without_its_persona": "---\nfloor: 1\n---\n\n```yaml\nknowledge_boundaries: [\"地下迷宮\"]\n```\n",
+            "a_synonym_in_the_frontmatter": "---\nfloor: 1\nunknown_scope: [\"地下迷宮\"]\n---\n\n# 向導\n",
+            "values_under_a_misspelt_persona": "---\nfloor: 1\n---\n\n# 商店老闆\n\n```yaml\npersoan: {}\nvalues: [誠信]\nboundaries: [不賒帳]\n```\n",
+            "boundaries_in_the_frontmatter": "---\nfloor: 1\nboundaries: [不賒帳]\n---\n\n# 商店老闆\n",
+            "a_persona_without_its_key": "---\nfloor: 1\n---\n\n```yaml\nspeech_style: \"短\"\n```\n",
+            "a_block_that_does_not_parse": "---\nfloor: 1\n---\n\n```yaml\npersona: [\n```\n",
+            "a_block_in_a_quote": "---\nfloor: 1\n---\n\n> ```yaml\n> persona: {speech_style: \"短\"}\n> ```\n",
+            "no_frontmatter": "# 日程表\n",
+        }
+        for name, source in cases.items():
+            with self.subTest(kind=name):
+                floors = make_repo(self.root / name / "repo")
+                write_floor(floors, extra={"npcs/npc-guide.md": source})
+                floor = cf.read_floor(floors / "floor-001")
+                self.assertTrue(floor.differences)
+                self.assertTrue(all("npcs/npc-guide.md:" in said for said in floor.differences), floor.differences)
+                self.assertNotIn("kept as a document", "\n".join(floor.extras))
+
+    def test_every_key_a_card_is_read_by_makes_it_one(self):
+        """At the top of the frontmatter or of a block; a timetable may well list names and routines further in."""
+        keys = ("character_id", "npc_id", "name_zh", "name", "name_en", "role", "is_ai_npc", "aliases", "height_m", "appears_when", "persona",
+                "speech_style", "knowledge_scope", "daily_routine", "does_not_know", "knowledge_boundaries", "knowledge_boundary", "unknown_scope",
+                "values", "boundaries", "knowledge_tiers", "deepening")
+        self.assertEqual(cf.CARD_TOP_KEYS, set(keys))
+        for key in keys:
+            self.assertFalse(cf.is_npc_document({"floor": 1, key: "x"}, "# 日程表\n"), key)
+            self.assertFalse(cf.is_npc_document({"floor": 1}, f"```yaml\n{key}: x\n```\n"), key)
+        listed = "```yaml\nresidents:\n- {name_zh: 向導, role: 帶路, daily_routine: {morning: 橋頭}}\n```\n"
+        self.assertTrue(cf.is_npc_document({"floor": 1}, listed))
+
+    def test_a_condition_further_in_is_not_kept_as_a_document(self):
+        """Nobody would be held back by it: refused, as it is in a card."""
+        for name, text in (("block", self.TIMETABLE + "\n```yaml\nnotes: {appears_when: {requires_flags: [gate_open]}}\n```\n"),
+                           ("frontmatter", self.TIMETABLE.replace("floor: 1\n", "floor: 1\nnotes: [{appears_when: {requires_flags: [gate_open]}}]\n"))):
+            with self.subTest(where=name):
+                floors = make_repo(self.root / name / "repo")
+                write_floor(floors, extra={"npcs/npc-guide.md": NPC_SRC, "npcs/schedules.md": text})
+                floor = cf.read_floor(floors / "floor-001")
+                (said,) = floor.differences
+                self.assertIn("npcs/schedules.md: ", said)
+                where = "a block" if name == "block" else "its frontmatter, however deep"
+                self.assertIn(f"a document about the residents has no key of a card in {where}", said)
+                self.assertNotIn("kept as a document", "\n".join(floor.extras))
+
+    def test_a_document_is_told_to_call_its_heading_title(self):
+        named = self.TIMETABLE.replace("floor: 1\n", "floor: 1\nname: 日程表\n")
+        table = "\n```yaml\nmorning: 橋頭\n```\n"
+        hint = "a document about the residents gives its heading as `title`, not `name`"
+        for name, text, reason in (("no_block", named, "found 0 yaml blocks"), ("no_persona", named + table, "no yaml block holds a persona"),
+                                   ("unread", named + "\n離橋<5m\n", "raw HTML tag"),
+                                   ("no_frontmatter", "# 日程表\n", "no frontmatter"), ("empty_frontmatter", "---\n---\n# 日程表\n", "found 0 yaml blocks")):
+            with self.subTest(kind=name):
+                (said,) = self.refusals(name, text)
+                self.assertIn("npcs/schedules.md:", said)
+                self.assertIn(reason, said)
+                self.assertIn("needs a frontmatter that is not empty, with its heading as `title`" if name.endswith("frontmatter") else hint, said)
+        in_block = self.TIMETABLE + "\n```yaml\nname: 日程表\n%s```\n"
+        (said,) = self.refusals("name_in_a_block", in_block % "")
+        self.assertIn(hint + " (", said)                       # and nothing else is wrong with it
+        (said,) = self.refusals("name_and_more", in_block % "role: 帶路\n")
+        self.assertIn(hint + ", and has no key of a card in a block (", said)
+        self.assertEqual(self.refusals("title", named.replace("name:", "title:") + table), [])
+        for name, text in (("card", "---\nname_zh: 向導\nname: 向導\n---\n"), ("card_unread", NPC_SRC + "\n離橋<5m\n")):
+            (said,) = self.refusals(name, text)
+            self.assertNotIn("a document about the residents", said)
+
+    def refusals(self, name, text):
+        floors = make_repo(self.root / name / "repo")
+        write_floor(floors, extra={"npcs/npc-guide.md": NPC_SRC, "npcs/schedules.md": text})
+        return cf.read_floor(floors / "floor-001").differences
+
+    def test_a_document_that_cannot_be_read_is_told_it_goes_by_a_cards_rules(self):
+        for name, text, told in (("document", self.TIMETABLE + "\n離橋<5m\n", True), ("card", NPC_SRC + "\n離橋<5m\n", False)):
+            floors = make_repo(self.root / name / "repo")
+            write_floor(floors, extra={"npcs/a.md": text})
+            (said,) = cf.read_floor(floors / "floor-001").differences
+            self.assertIn("raw HTML tag", said)
+            self.assertEqual("a document about the residents" in said, told)
+
+
+class TestCardInParts(Base):
+    """One card, its persona written in two blocks; and what an NPC does not know, given as `unaware`."""
+
+    FIRST = """---
+character_id: "char-f001-guide"
+name_zh: "向導"
+---
+
+```yaml
+persona:
+  speech_style: "簡短"
+  knowledge_scope: ["石橋鎮的路"]
+  daily_routine: {morning: "在橋頭"}
+```
+"""
+    TIERS = 'knows_well: [{scope: own_floor, topics: [roads]}], unaware: [real_world, "地下迷宮"]'
+
+    def card(self, source, name="a"):
+        floors = make_repo(self.root / name / "repo")
+        write_floor(floors, extra={"npcs/npc-guide.md": source})
+        floor = cf.read_floor(floors / "floor-001")
+        return floor, (yaml.safe_load(cf.split_yaml_blocks(floor.generated_npcs["npcs/npc-guide.md"].decode())[0])
+                       if floor.generated_npcs else None)
+
+    def second(self, inner):
+        return self.FIRST + "\n```yaml\npersona:\n" + inner + "\n```\n"
+
+    def test_a_later_block_adds_what_the_first_lacks(self):
+        floor, card = self.card(self.second(
+            '  daily_routine: {evaluation: package_stack, evening: "收路標"}\n  knowledge_boundary: {' + self.TIERS + "}"))
+        self.assertEqual(floor.differences, [])
+        self.assertEqual(card["persona"]["daily_routine"], {"morning": "在橋頭", "evening": "收路標"})
+        self.assertEqual(card["persona"]["knowledge_scope"],
+                         {"knows": ["石橋鎮的路"], "does_not_know": ["real_world", "地下迷宮"]})
+        extra = floor.extra_fields["npcs/npc-guide.md"]
+        self.assertEqual(extra["persona"]["knowledge_boundary"],
+                         {"knows_well": [{"scope": "own_floor", "topics": ["roads"]}], "unaware": ["real_world", "地下迷宮"]})
+        self.assertEqual(extra["unmapped"]["persona.daily_routine"], [{"key": "evaluation", "value": "package_stack"}])
+
+    def test_blocks_that_disagree_are_refused_and_said_where(self):
+        for inner, where in (('  daily_routine: {morning: "在家"}', "persona.daily_routine.morning"),
+                             ('  speech_style: "囉嗦"', "persona.speech_style")):
+            floor, card = self.card(self.second(inner), where)
+            self.assertIsNone(card)
+            self.assertIn(f"yaml blocks 1, 2 disagree on {where}", "\n".join(floor.differences))
+
+    def test_only_the_blocks_that_disagree_are_named(self):
+        parts = ['  values: ["快"]', '  boundaries: ["不進塔"]', '  values: ["慢"]']
+        source = self.FIRST + "".join(f"\n```yaml\npersona:\n{part}\n```\n" for part in parts)
+        self.assertIn("yaml blocks 2, 4 disagree on persona.values;", "\n".join(self.card(source)[0].differences))
+
+    def test_blocks_are_compared_with_their_types_all_the_way_down(self):
+        traits = self.FIRST.replace("persona:\n", "persona:\n  traits: [{weight: true}]\n")
+        for name, second, clash in (("same", "[{weight: true}]", False), ("other_type", "[{weight: 1}]", True)):
+            floor, _ = self.card(traits + "\n```yaml\npersona:\n  traits: " + second + "\nknowledge_boundary: {" + self.TIERS + "}\n```\n", name)
+            self.assertEqual(len(floor.differences), int(clash), floor.differences)
+            self.assertEqual("disagree on persona.traits" in "\n".join(floor.differences), clash, floor.differences)
+
+    def test_a_wrong_unaware_is_refused_though_another_field_says_it(self):
+        in_persona = NPC_SRC.replace("  values:", "  knowledge_boundary: {unaware: %s}\n  values:", 1)
+        block = NPC_SRC + "\n```yaml\n%s\n```\n"
+        for where, source in (("persona.knowledge_boundary", in_persona),
+                              ("knowledge_boundary", block % "knowledge_boundary: {unaware: %s}"),
+                              ("knowledge_tiers", block % "knowledge_tiers: {unaware: %s}"),
+                              ("deepening.knowledge_boundary", block % "deepening: {knowledge_boundary: {unaware: %s}}")):
+            for number, wrong in enumerate(("false", "[]")):
+                floor, _ = self.card(source % wrong, f"{where}{number}")
+                self.assertEqual([d.split(": ", 1)[1] for d in floor.differences], [f"{where}.unaware must be a non-empty list of text"])
+            self.assertEqual(self.card(source % "[real_world]", where)[0].differences, [])
+
+    def test_unaware_is_read_where_floors_write_it(self):
+        for name, inner in (("own", "knowledge_boundary: {%s}"), ("tiers", "knowledge_tiers: {%s}"),
+                            ("deepening", "deepening: {knowledge_boundary: {%s}}")):
+            floor, card = self.card(self.FIRST + "\n```yaml\n" + inner % self.TIERS + "\n```\n", name)
+            self.assertEqual(floor.differences, [])
+            self.assertEqual(card["persona"]["knowledge_scope"]["does_not_know"], ["real_world", "地下迷宮"])
+
+    def test_what_the_author_wrote_as_does_not_know_comes_first(self):
+        source = NPC_SRC + "\n```yaml\nknowledge_boundary: {" + self.TIERS + "}\n```\n"
+        self.assertEqual(self.card(source)[1]["persona"]["knowledge_scope"]["does_not_know"], ["不知道地下迷宮的秘密"])
+
+    def test_unaware_is_never_taken_from_elsewhere_or_guessed(self):
+        for name, block in (("other_place", "notes: {unaware: [real_world]}"),
+                            ("empty", "knowledge_boundary: {unaware: []}"),
+                            ("not_a_list", 'knowledge_boundary: {unaware: "real_world"}'),
+                            ("only_known", "knowledge_boundary: {knows_well: [roads]}")):
+            floor, card = self.card(self.FIRST + "\n```yaml\n" + block + "\n```\n", name)
+            self.assertIsNone(card, name)
+            self.assertIn("does_not_know", "\n".join(floor.differences))
+
+
+class TestQuestLevelRangeAndRepeatedId(Base):
+    def quest(self, name, source):
+        floors = make_repo(self.root / name / "repo")
+        write_floor(floors, extra={"quests/quest-test.md": source})
+        return cf.read_floor(floors / "floor-001")
+
+    def test_a_range_of_levels_is_kept_and_no_level_is_chosen(self):
+        floor = self.quest("range", QUEST_SRC.replace("floor: 1\n", 'floor: 1\nrecommended_level: "17-21"\n'))
+        self.assertEqual(floor.differences, [])
+        meta = yaml.safe_load(cf.split_frontmatter(floor.generated_quests["quests/quest-test.md"].decode())[0])
+        self.assertNotIn("recommended_level", meta)
+        self.assertEqual(floor.extra_fields["quests/quest-test.md"]["frontmatter"]["recommended_level"], "17-21")
+
+    def test_what_is_no_range_is_still_refused(self):
+        self.assertEqual(self.quest("widest", QUEST_SRC.replace("floor: 1\n", 'floor: 1\nrecommended_level: "1-999"\n')).differences, [])
+        for number, value in enumerate(('"21-17"', '"0-0"', '"0-5"', '"01-05"', '"1-05"', '"1-1000"', '"1000-999999999"', '"17~21"', '"Lv.17"', "[17, 21]", "0")):
+            floor = self.quest(f"bad{number}", QUEST_SRC.replace("floor: 1\n", f"floor: 1\nrecommended_level: {value}\n"))
+            self.assertIn("recommended_level must be", "\n".join(floor.differences), value)
+
+    def test_the_body_may_repeat_the_quest_id_and_not_change_it(self):
+        block = '\n```yaml\nquest_id: "%s"\nquest_state_machine: {initial_state: S0}\n```\n'
+        self.assertEqual(self.quest("same", QUEST_SRC + block % "quest-f001-test").differences, [])
+        self.assertIn("defines quest field 'quest_id'",
+                      "\n".join(self.quest("other", QUEST_SRC + block % "quest-f001-other").differences))
+        source = QUEST_SRC.replace('"quest-f001-test"', '"true"') + "\n```yaml\nquest_id: true\n```\n"
+        self.assertIn("defines quest field 'quest_id'", "\n".join(self.quest("type", source).differences))
 
 
 if __name__ == "__main__":

@@ -3,7 +3,8 @@ floor: 94
 name_zh: "第 94 層：熄爐階城與孤煙工坊【暫名】"
 name_en: "Floor 94: The Cold-Forge Terraces & the Lone-Smoke Workshop (working title)"
 status: "draft"
-floor_keeper: "@jeffery0103"
+floor_keeper: "community-open"
+pioneer_draft: "@jeffery0103"
 canon_anchor: false
 diameter_km: 1.35
 recommended_level: "117-119"
@@ -20,7 +21,7 @@ ai_role: "依三層主線交接（第 21、80、94 層，人物與傳說相連�
 
 - **所屬大幕**：Act IX《蒼穹古紀與極限試煉》（F086–F095，直徑 1.75 → 1.3 km，鋼鐵可見度 90%；`lore/STRATA_BIBLE.md` 第 32 行）。
 - **跨層長線**：長線一《無名鍛造大師的五把試作劍》終點，第五把「歸零」（`lore/CROSS_FLOOR_THREADS.md` 第 17 行）。承接第 90 層《零度調音室的 38 Hz 刻痕》的留言（`floors/floor-090/quests/quest-f090-zero-degree-resonance.md` 第 3 幕）。
-- **三層主線**：同一位層主的第 21、80 層的人物與傳說在這裡收尾（見第 6 節）。**不依賴任何貫穿全塔的機關或物理現象**；沒有玩過第 21、80 層也能完整玩完本層。
+- **三層主線**：第 21、80 層（同一位初稿作者）的人物與傳說在這裡收尾（見第 6 節）。**不依賴任何貫穿全塔的機關或物理現象**；沒有玩過第 21、80 層也能完整玩完本層。
 
 ---
 
@@ -152,7 +153,7 @@ ai_role: "依三層主線交接（第 21、80、94 層，人物與傳說相連�
 
 ### 本層和第 21、80 層怎麼連
 
-只靠人物和傳說，不靠任何機關。三層由同一位樓主（@jeffery0103）維護，主線的細節寫在各層自己的檔案裡。
+只靠人物和傳說，不靠任何機關。三層的初稿都由 @jeffery0103 撰寫，現已開放認領；主線的細節寫在各層自己的檔案裡。
 
 | 線 | 埋在哪裡 | 本層怎麼收 |
 |---|---|---|

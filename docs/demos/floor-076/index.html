@@ -52,7 +52,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#060a12;color:var(--
 #objective{left:18px;bottom:18px;max-width:min(420px,78vw);background:transparent;border:none;padding:11px 14px;pointer-events:none;text-shadow:0 1px 6px rgba(0,0,0,.8)}
 #objective .tag{font-size:11px;letter-spacing:.3em;color:var(--brass);font-family:ui-monospace,monospace}
 #objectiveText{font-size:14px;line-height:1.6;margin-top:3px}
-#controlsHint{left:50%;transform:translateX(-50%);bottom:16px;font-size:12.5px;color:var(--muted);letter-spacing:.08em;text-shadow:0 1px 8px #000;pointer-events:none;white-space:nowrap}
+#controlsHint{left:50%;transform:translateX(-50%);bottom:44px; /* 44px: 錯開底部置中的觀測塔返回連結 */font-size:12.5px;color:var(--muted);letter-spacing:.08em;text-shadow:0 1px 8px #000;pointer-events:none;white-space:nowrap}
 @media(max-width:760px){#controlsHint{display:none}#objective{bottom:196px;max-width:min(300px,58vw)}#objectiveText{font-size:12.5px;line-height:1.5}}
 #phaseBtns{right:18px;bottom:18px;display:flex;gap:6px}
 #phaseBtns button,#muteBtn{background:var(--panel);color:var(--ivory);border:1px solid var(--line);border-radius:99px;padding:8px 13px;font-size:12.5px;letter-spacing:.14em;cursor:pointer;font-family:inherit;backdrop-filter:blur(8px)}
@@ -122,14 +122,14 @@ button:focus-visible{outline:2px solid var(--arc);outline-offset:3px;box-shadow:
 <div class="hud" id="bossBox"><div class="name">失控的遠征旗艦</div><div class="sub">FLOOR BOSS // RUNAWAY EXPEDITION FLAGSHIP</div><div id="bossBarWrap"><div id="bossBar"></div></div></div>
 <div class="hud" id="hpBox"><div class="row"><span>HP</span><span id="hpNum">100 / 100</span><span id="crystalNum">蒼穹風晶 0 / 18</span></div><div id="hpBarWrap"><div id="hpBar"></div></div></div>
 <canvas class="hud" id="minimap" width="256" height="256" role="img" aria-label="小地圖：爐心市、名冊牆、風晶山、迷宮塔位置與目前任務目標"></canvas>
-<button id="dashBtn">閃避</button>
+<button id="dashBtn" inert>閃避</button>
 <div class="hud" id="objective"><div class="tag">QUEST</div><div id="objectiveText">《遠征隊名冊的第一頁》——先去廣場北側的名冊牆前，找測弧員伊恩・維爾。</div></div>
 <div class="hud" id="controlsHint">WASD 移動・拖曳視角・Shift 奔跑・Q 閃避衝刺・E 互動・點擊/F 揮劍・空白鍵跳躍</div>
-<div class="hud" id="phaseBtns">
+<div class="hud" id="phaseBtns" inert>
   <button data-phase="0">靜弧</button><button data-phase="1">漲弧</button><button data-phase="2">滿弧</button><button data-phase="3">退弧</button>
 </div>
-<button id="muteBtn">音效：開</button>
-<button id="bossBtn" title="跳過前置，直接挑戰失控的遠征旗艦（試玩用）">⚔ 直接進 Boss 戰</button>
+<button id="muteBtn" inert>音效：開</button>
+<button id="bossBtn" inert title="跳過前置，直接挑戰失控的遠征旗艦（試玩用）">⚔ 直接進 Boss 戰</button>
 <div class="hud" id="prompt"></div>
 <div class="hud" id="dialogue"><div id="dlgName"></div><div id="dlgText"></div><div id="dlgNext">E / 點擊 ▸</div></div>
 <div class="hud" id="banner"><div class="big" id="bannerBig"></div><div class="small" id="bannerSmall"></div></div>
@@ -143,7 +143,7 @@ button:focus-visible{outline:2px solid var(--arc);outline-offset:3px;box-shadow:
 </div></div>
 
 <div id="joy"><div id="joyKnob"></div></div>
-<button id="interactBtn">E</button>
+<button id="interactBtn" inert>E</button>
 
 <div id="start">
   <div class="sys">[ SYSTEM NOTICE ] FLOOR 076 UNLOCKED</div>
@@ -3437,6 +3437,7 @@ function enterWorld(playerId){
   started=true;initAudio();
   const startEl=document.getElementById('start');
   startEl.classList.add('gone');startEl.setAttribute('aria-hidden','true');startEl.inert=true;
+  ['phaseBtns','muteBtn','bossBtn','dashBtn','interactBtn','sao-seo-backlink'].forEach(id=>{const el=document.getElementById(id);if(el)el.inert=false;}); /* 進場後才開放背後 HUD 的鍵盤/指標操作 */
   setTimeout(()=>{startEl.style.visibility='hidden';},950); /* 淡出後徹底移出渲染/Tab 順序，不只靠 transition */
   if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();
   showBanner('第 76 層',playerId?`歡迎，${playerId} — 風晶是旗艦之懼`:'弧光之層 — 風晶是旗艦之懼');
@@ -3472,6 +3473,6 @@ document.getElementById('bossStartBtn').addEventListener('click',()=>{
   if(entering||started)return;entering=true;enterWorld();jumpToBoss();
 });
 </script>
-  <a id="sao-seo-backlink" href="../../" style="position:fixed;bottom:8px;left:50%;transform:translateX(-50%);z-index:25;padding:4px 12px;border-radius:999px;background:rgba(8,10,14,0.72);border:1px solid rgba(201,169,110,0.38);color:#e6ce9e;font-family:monospace;font-size:11px;letter-spacing:0.06em;text-decoration:none;opacity:0.74;backdrop-filter:blur(8px);white-space:nowrap;" title="返回 SAO 100 Floors 百層觀測塔">🏰 SAO 100 Floors 觀測塔 ↗</a>
+  <a id="sao-seo-backlink" inert href="../../" style="position:fixed;bottom:8px;left:50%;transform:translateX(-50%);z-index:25;padding:4px 12px;border-radius:999px;background:rgba(8,10,14,0.72);border:1px solid rgba(201,169,110,0.38);color:#e6ce9e;font-family:monospace;font-size:11px;letter-spacing:0.06em;text-decoration:none;opacity:0.74;backdrop-filter:blur(8px);white-space:nowrap;" title="返回 SAO 100 Floors 百層觀測塔">🏰 SAO 100 Floors 觀測塔 ↗</a>
 </body>
 </html>

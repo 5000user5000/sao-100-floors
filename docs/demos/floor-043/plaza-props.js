@@ -44,7 +44,7 @@ function glassLayers(im) {
 }
 
 // 把背景做好的成品還原成網格材料。貼圖以像素送進顯示卡，不必再畫一次。
-async function restore(name, made) {
+export async function restore(name, made) {
   const { parts, instanced, materials, textures, images } = made,
     faces = await lite(name);
   const maps = textures.map((q) => {
@@ -609,9 +609,12 @@ const girth = {
   signposts: 0.45, mapLecterns: 0.85, wells: 1.35, sundials: 1.15, telescopes: 0.6, pushcarts: 1.5, handcarts: 1.4,
   marketProps: 1.2, bistros: 1.25, mailboxes: 0.45, musicians: 1.2, urns: 0.55,
 };
+// 花圃、噴泉、涼亭和攤位的佔地，步行時也用這一份。花園做好以後才有內容。
+export const plazaBlocks = [];
 function terrain(spots, solid) {
   const blocks = [...solid];
   for (const [name, r] of Object.entries(girth)) for (const { x, z } of spots[name]) blocks.push({ x, z, r });
+  plazaBlocks.push(...blocks);
   // 轉移門的台階、店前的花壇和幾棵沒有樹池的大樹。
   blocks.push(
     { x: 0, z: 0, r: 5.7 },

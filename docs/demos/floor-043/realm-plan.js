@@ -91,6 +91,21 @@ export function bed(i, x, r, config = planting[i]) {
       return 0.31 + 0.26 * terrace + spot + 0.13 * sin(x * 1.9 + 0.13 * z);
   }
 }
+// 軸木林裡花長得少的地方：營火旁有人踩，祭壇邊被樹根搶走養分。由裡往外漸漸變密，不留整齊的邊。
+// 每項是局部的 x、r，幾乎不長的半徑，恢復原樣的半徑。
+export const worn = [
+  [32 * Math.sin(0.012 * (1206 - gate)) - 7, 1206, 2, 5.5],
+  [32 * Math.sin(0.012 * (1262 - gate)) - 13, 1262, 1.1, 3.8],
+  [32 * Math.sin(0.012 * (1452 - gate)) + 14, 1452, 1.1, 3.8],
+  [4, tower - 68, 2.5, 17],
+];
+function thin(x, r, luck) {
+  for (const [a, b, near, far] of worn) {
+    const d = Math.hypot(x - a, r - b);
+    if (d < far && luck > ((d - near) / (far - near)) ** 0.8) return true;
+  }
+  return false;
+}
 export function plant(i, u, v, q, c = planting[i]) {
   const bits = hash(u, v, c.seed + i * 47),
     x = spacing * (u + 0.05 + (0.9 * (bits & 1023)) / 1024),
@@ -99,6 +114,7 @@ export function plant(i, u, v, q, c = planting[i]) {
   const cluster = bed(i, x, r, c);
   if ((bits >>> 20) / 4096 >= cluster * c.density) return false;
   const gene = hash(v, u, c.seed + 29);
+  if (i === 2 && thin(x, r, ((gene >>> 18) & 255) / 255)) return false;
   q.id = key(u, v);
   q.x = x;
   q.r = r;
@@ -106,4 +122,12 @@ export function plant(i, u, v, q, c = planting[i]) {
   q.size = profiles[i][7] * (0.62 + (0.39 * (gene & 255)) / 255 + 0.23 * cluster);
   q.tone = Math.max(0, Math.min(255, 67 + cluster * 85 + (((gene >>> 8) & 255) - 105) * 0.86));
   return true;
+}
+
+// 城外擋路的樹幹、岩塊和巨石，搭景物時順手登記，步行時繞開。那一區搭好才有內容。
+// turn 為第幾條街的方向，花海在兩街之間，填 i + 0.5。x、r 為該方向上的局部位置，top 為頂端高度。
+export const standing = [];
+export function stand(turn, x, r, size, top) {
+  const a = turn * step;
+  standing.push({ x: r * Math.sin(a) + x * Math.cos(a), z: -r * Math.cos(a) + x * Math.sin(a), r: size, top, base: 0, reach: size });
 }

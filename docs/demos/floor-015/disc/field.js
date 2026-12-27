@@ -1,11 +1,12 @@
 // 8.6 km 圓盤的高度場：地形網格、水面、植被與角色站立共用同一份資料。無 THREE 依賴，可在 Node 測試。
 // 核心峽谷（半徑 338 m 內）仍由 world-assets.js 的公式負責，這裡只回答外圈。
 // ai_assisted: true
+import { readBytes } from './files.js';
 export const DISC_R = 4300, FIELD_N = 2048, CELL = (2 * DISC_R) / FIELD_N, CORE_R = 338;
 const N = FIELD_N, CS = 4;
 export const field = { ready: false, H: null, C: null, meta: null, tris: new Map(), cols: new Map(), triCount: 0, deck: null };
 async function inflate(buf) { return new Uint8Array(await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); }
-export async function gunzip(url) { const r = await fetch(url); if (!r.ok) throw new Error(`${r.status} ${url}`); return inflate(await r.arrayBuffer()); }
+export const gunzip = async (url) => inflate(await readBytes(url));
 /** 位元組平面＋二維差分還原 */
 export function decodeHeight(b) {
   const n = N * N, H = new Float32Array(n), prev = new Uint16Array(N), cur = new Uint16Array(N);
@@ -15,8 +16,8 @@ export function decodeHeight(b) {
 export function decodeControl(b) { const n = N * N, C = new Uint8Array(n * 4); for (let c = 0; c < 4; c++) { let k = c * n; for (let j = 0; j < N; j++) { let v = 0; for (let i = 0; i < N; i++, k++) { v = (v + b[k]) & 255; C[(j * N + i) * 4 + c] = v; } } } return C; }
 /** 只載入資料；整個外圈備妥後才由 DiscWorld 把 field.ready 設為 true */
 export async function loadField(base) {
-  const get = async (f, t) => { const r = await fetch(new URL(f, base)); if (!r.ok) throw new Error(`${f} ${r.status}`); return r[t](); };
-  const [h, c, meta] = await Promise.all([get('height.bin', 'arrayBuffer').then(inflate), get('control.bin', 'arrayBuffer').then(inflate), get('meta.json', 'json')]);
+  const json = async (f) => { const r = await fetch(new URL(f, base)); if (!r.ok) throw new Error(`${f} ${r.status}`); return r.json(); };
+  const [h, c, meta] = await Promise.all([gunzip(new URL('height.bin', base)), gunzip(new URL('control.bin', base)), json('meta.json')]);
   field.H = decodeHeight(h); field.C = decodeControl(c); field.meta = meta; for (const r of RIM_ROADS) stampRoad(...r); return field;
 }
 /** 核心區聯外道路跨過接縫的兩小段（對應 world-gorge.js 的 TOWN_ROADS） */

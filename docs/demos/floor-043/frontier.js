@@ -1,4 +1,5 @@
 import { limb, spreadRoots, fern } from './understory.js';
+import { stand } from './realm-plan.js';
 import {
   T,
   pi,
@@ -95,6 +96,14 @@ export function strata(i, instanced = false) {
  #include <normal_fragment_maps>
  normal=normalize(normal+vec3(dFdx(vein),dFdy(vein),0.)*.94);`,
         );
+    // 金屬反光只留在陡壁上。平地也反光的話，走在上面對著低垂的太陽會白成一片。
+    if (i === 0 && !instanced)
+      s.fragmentShader = s.fragmentShader
+        .replace(
+          '#include <roughnessmap_fragment>',
+          '#include <roughnessmap_fragment>\nfloat levelGround=smoothstep(.55,.88,abs(normalize(cross(dFdx(strataPos),dFdy(strataPos))).y));\nroughnessFactor=mix(roughnessFactor,.94,levelGround);',
+        )
+        .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor*=1.-.7*levelGround;');
   };
   return m;
 }
@@ -182,6 +191,7 @@ export function ancient(g, height) {
     const y = height(2, false, x, r) - 1.4;
     const h = 22 + rng() * 28;
     b.add(bough, bark, 0x825733, x, y + h * 0.46, -r, 2.48, h, 2.8, rng(), 0.077, rng() * 0.18 - 0.09);
+    stand(2, x, r, 2.9, y + h);
     spreadRoots(b, bark, x, y + 1.33, -r, 1.1, j);
     for (let k = 0; k < 13; k++) {
       const a = (k * tau) / 13;
@@ -210,6 +220,7 @@ export function ancient(g, height) {
     const r = 975 + rng() * 27,
       x = 32 * sin(0.012 * (r - gate)) + rng() * 36 - 18,
       y = height(2, false, x, r);
+    stand(2, x, r, 1.5, y + 18);
     b.add(
       bough,
       bark,

@@ -1,7 +1,7 @@
 // A nap under the Quiet Elm: one lies down beside the road, two adventurers come along it, stop, say what they think of it and go
 // on. No drawing here: danac-world.js supplies the bodies, the camera and the text box. Metres and seconds.
-export const BED = { x: 3, z: 84.2, yaw: Math.atan2(-0.857, -0.51) }; // the feet; the head lies by the trunk
-export const EYE = { from: [8.4, 2.7, 77.6], to: [1.2, 0.8, 85] }; // y above the ground by the elm
+export const BED = { x: 3, z: 244.2, yaw: Math.atan2(-0.857, -0.51) }; // the feet; the head lies by the trunk
+export const EYE = { from: [8.4, 2.7, 237.6], to: [1.2, 0.8, 245] }; // y above the ground by the elm
 export const NAMES = ['路過的輕甲劍士', '路過的斥候'];
 // AI-written, not yet reviewed by a human. `rested`: only while Klaus sleeps here too.
 export const TALKS = [

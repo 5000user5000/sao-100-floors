@@ -1,0 +1,98 @@
+---
+quest_id: "quest-f026-the-lantern-at-night"
+floor: 26
+strata_act: 3
+title_zh: "夜裡的燈籠"
+title_en: "The Lantern at Night"
+quest_type: "支線任務"
+estimated_duration_min: 40
+cross_floor_thread: ""
+prerequisites:
+  - "夜晚時段，從山頂看見丘陵上移動的燈籠"
+  - "第三幕要等樹下會議以後"
+world_flags_set:
+  - "flag_f026_wren_secret_kept"
+  - "flag_f026_wren_secret_told"
+  - "flag_f026_chalk_marks_learned"
+  - "flag_f026_wren_truth_told"
+flag_rules:
+  flag_f026_wren_secret_kept:
+    excludes_flags: ["flag_f026_wren_secret_told"]
+    phases: ["night"]
+    trigger: "沒有告訴任何人，隔天夜裡再來，跟芮恩走完一圈"
+  flag_f026_wren_secret_told:
+    excludes_flags: ["flag_f026_wren_secret_kept"]
+    trigger: "把芮恩每晚做的事告訴鎮上的人"
+  flag_f026_chalk_marks_learned:
+    phases: ["night"]
+    trigger: "陪芮恩把整條路走完一圈"
+  flag_f026_wren_truth_told:
+    phases: ["morning"]
+    trigger: "樹下會議以後，清晨在牧鈴村外，已經在第 25 層查到報告被改過的玩家告訴芮恩"
+ai_assisted: true
+ai_role: "層主定下芮恩用玩笑藏住難過，並選定玩家可以說出祕密、但有代價；其餘劇情與規則由 AI 補寫，層主已讀完英文版，中文稿待雙語核對"
+ai_workflow: "依 README.md 第 3 節與 npc-wren.md 擴寫；與第 25 層的銜接只寫『被改過』，不寫是誰改的"
+human_curator: "@justatipfromthedeadsequoiatree"
+human_reviewed: false
+---
+
+# 📜 劇本與任務：夜裡的燈籠
+
+> 白天說自己是最爛的嚮導，夜裡一個人把整條路走完。
+
+## 1. 劇情核心與情感張力（Synopsis & Stakes）
+
+夜裡的丘陵上，有一盞燈慢慢移動，每晚走同一條路。跟上去，才知道芮恩在檢查羊走的路。
+
+玩家撞見的，是別人的祕密。樹下會議之前，這裡先問一次小一點的問題：有些話是真的，但不是你的，你說不說？
+
+## 2. 觸發條件與感官開場（Trigger & Sensory Opening）
+
+- **觸發**：夜晚在山頂附近，看見丘陵上的燈。燈的把手會輕輕碰出聲音，看不清的玩家也能循著聲音走。
+- **感官**：4°C，羊和鳥都睡了，只剩風，和很遠、很輕的腳步聲。
+
+## 3. 分幕劇本與有代價的分支矩陣（Scenes & Meaningful Branches）
+
+### 第一幕：跟上去
+
+燈的路線每晚都一樣：旅店、南坡、東坡、山頂外圍、北坡，天快亮時經過牧鈴村外，再回鎮上。
+
+跟到 30 m 以內，燈忽然熄了 [暫定]。過了一會兒，芮恩的聲音從背後傳來：
+
+> 「跟了這麼久，走得比羊還響。」
+
+地上有一道剛裂開的縫，旁邊已經畫好了粉筆記號。芮恩把燈重新點起來：
+
+> 「別跟別人說。我還有爛名聲要顧。」
+
+### 第二幕：說，還是不說
+
+- **替芮恩保密**（寫入 `flag_f026_wren_secret_kept`）
+  - 隔天夜裡再來，芮恩多帶了一盞燈。整條路走下來，芮恩沒有開玩笑，只教玩家看記號：畫一圈，別踩；畫一橫，走這邊。寫入 `flag_f026_chalk_marks_learned`。
+  - 芮恩只說了一句：「路要有人先走過，才算安全。」
+  - **之後**：玩家看得懂空響塔枯根階上的記號，也能在自己走過的裂縫旁畫記號，讓別的玩家看見。
+- **告訴鎮上的人**（寫入 `flag_f026_wren_secret_told`）
+  - 旅店裡的人開始向芮恩道謝，把熱湯放在門口，有人請芮恩帶路。笑話沒有人笑了，因為大家都知道那不是真的。
+  - 接下來三個夜晚（本層的夜晚），丘陵上沒有燈，新的裂縫沒有記號。從山頂看下去，少了那一盞。霍登清晨帶羊出門時說：「刺果，那盞燈三天沒亮了。」
+  - 第四個夜晚，燈又亮了。在路上遇見時，芮恩說：「你毀了我的名聲。開心了嗎？」
+  - **之後**：等燈回來了，還是可以陪芮恩走一圈，學會記號（`flag_f026_chalk_marks_learned`）。
+
+兩個選擇都不會鎖住主線，也不影響第三幕。
+
+### 第三幕：天快亮
+
+樹下會議以後，整片山丘都在問同一件事：誰早就知道？清晨在牧鈴村外，霍登正帶羊出門，芮恩剛走完一圈。芮恩停下來，沒有開玩笑，把第 25 層的事說了出來：那份說 Boss 又慢又鈍的報告，是自己交給隊伍的，大家照著它換了輕裝。這是芮恩第一次說給別人聽。
+
+- **找到過原始紀錄**（`flag_f025_tampered_log_found`）：玩家可以告訴芮恩，那份報告在傳到芮恩手上以前，就已經被人改過了。原件還在灰楔哨站，玩家只能轉述；是誰改的，玩家不知道，也沒有人問。
+  - 芮恩安靜了很久，說：「所以路沒有帶錯。是有人改了地圖。」
+  - 霍登看著芮恩說：「你說了，是別人騙你。我知道，卻沒說。」
+  - 寫入 `flag_f026_wren_truth_told`。
+- **沒有找到過**：霍登看著芮恩說：「你把聽到的說出來了。我知道，卻沒說。」
+
+芮恩想開個玩笑，想了很久，想不出來。刺果在兩個人中間坐下。過了一會兒，霍登帶羊上坡，芮恩提著燈回鎮上。天已經亮了，那盞燈還沒有熄。
+
+## 4. 世界狀態變更、獎勵與跨層伏筆（World Flags & Ripple Effects）
+
+- **旗標**：`flag_f026_wren_secret_kept` 與 `flag_f026_wren_secret_told` 二選一；兩條路都能得到 `flag_f026_chalk_marks_learned`。`flag_f026_wren_truth_told` 改變芮恩之後的說話方式，見 [`npc-wren.md`](../npcs/npc-wren.md)。
+- **獎勵**：粉筆記號的讀法與畫法。沒有裝備，也沒有經驗值以外的數值 [暫定]。
+- **跨層**：芮恩的過去接第 25 層《第 25 層的誤算》，已獲該層層主同意（[#860](https://github.com/waterdolphinkiller/sao-100-floors/issues/860)）。本層不寫是誰改了報告。

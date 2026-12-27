@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>第 59 層：丹納克與風之高原（3D 實機世界）| SAO 100 Floors</title>
-  <meta name="description" content="SAO 100 Floors 第 59 層丹納克與風之高原瀏覽器 3D 實機世界：漫步巨型冷鋼風車陣、暖石餐館、南坡靜憩大榆樹與風浪草海，仰望第 60 層鋼鐵底盤。" />
+  <title>第 59 層：達納克與風之高原（3D 實機世界）| SAO 100 Floors</title>
+  <meta name="description" content="SAO 100 Floors 第 59 層達納克與風之高原瀏覽器 3D 實機世界：漫步風車小鎮與城外田野、暖石餐館、南坡靜憩大榆樹與風浪草海，仰望第 60 層鋼鐵底盤。" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Noto+Serif+TC:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -220,20 +220,47 @@
       .controls-bar { align-items: flex-start; }
       .hud-bottom { flex-direction: column; align-items: flex-start; gap: 8px; }
     }
+
+    /* Touch screens: joystick, one button, and the panels behind a menu button */
+    #touch, #hud-toggle { display: none; }
+    #world-canvas { touch-action: none; }
+    #dialogue-box { max-height: calc(100dvh - 40px); overflow: auto; }
+    @media (pointer: coarse) {
+      body { -webkit-user-select: none; -webkit-touch-callout: none; }
+      #touch { display: block; } #hud-toggle { display: block; }
+      body:is(.talking, .hud-open) #touch { display: none; }
+      #touch button, #hud-toggle { color: var(--ivory); background: rgba(11,18,28,.86); border: 1px solid var(--cyan); font: 600 15px var(--font-serif); touch-action: none; }
+      #stick { position: fixed; z-index: 13; left: calc(22px + env(safe-area-inset-left)); bottom: calc(44px + env(safe-area-inset-bottom)); width: 116px; height: 116px; border-radius: 50%; background: rgba(11,18,28,.4); border: 1px solid #8babae; touch-action: none; }
+      #stick i { position: absolute; left: 34px; top: 34px; width: 46px; height: 46px; border-radius: 50%; background: rgba(223,243,238,.65); }
+      #use { position: fixed; z-index: 13; right: calc(20px + env(safe-area-inset-right)); bottom: calc(58px + env(safe-area-inset-bottom)); min-width: 110px; max-width: min(46vw, 230px); min-height: 66px; padding: 8px 18px; border-radius: 33px; line-height: 1.35; } #use[hidden] { display: none; }
+      #hud-toggle { position: fixed; z-index: 21; top: calc(12px + env(safe-area-inset-top)); right: calc(12px + env(safe-area-inset-right)); min-width: 64px; min-height: 44px; border-radius: 6px; border-color: var(--border); }
+      .hud-top { top: calc(12px + env(safe-area-inset-top)); left: calc(12px + env(safe-area-inset-left)); right: calc(88px + env(safe-area-inset-right)); }
+      .brand-card { padding: 9px 13px; } .title { font-size: 17px; } .meta-row { margin-top: 4px; }
+      .hud-bottom, #interact-hint { display: none; } body:is(.talking, .hud-open) #sao-seo-backlink { display: none; }
+      @media (orientation: portrait) { .btn-group { justify-content: flex-start; } }
+      body:not(.hud-open) :is(.controls-bar, .sao-hp-panel, .quest-panel, .eyebrow) { display: none; }
+      body.hud-open .hud-top { z-index: 20; max-height: calc(100dvh - 24px); overflow: auto; pointer-events: auto; }
+      button.hud-btn, .quest-reset-btn, a.back-link { min-height: 44px; font-size: 14px; } a.back-link { display: flex; align-items: center; }
+      .dlg-choice-btn { min-height: 44px; font-size: 15px; } #dialogue-text { font-size: 15px; } #zone-banner { width: calc(100vw - 24px); padding: 8px 12px; }
+    }
+
+    #load-error { position: fixed; inset: 0; z-index: 100000; display: grid; place-content: center; justify-items: center; gap: 14px; padding: 24px; text-align: center; background: var(--bg); line-height: 1.7; }
+    #load-error[hidden] { display: none; } #load-error h1 { font-size: 20px; } #load-error p { max-width: 30em; color: var(--muted); font-size: 15px; } #load-error small { color: var(--muted); font-family: var(--font-mono); overflow-wrap: anywhere; }
+    #load-error div { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; } #load-error :is(button, a) { min-height: 44px; padding: 9px 18px; color: var(--ivory); background: none; border: 1px solid var(--gold); border-radius: 5px; font: 600 15px var(--font-serif); text-decoration: none; cursor: pointer; }
   </style>
   <meta name="robots" content="index, follow, max-image-preview:large" />
   <link rel="canonical" href="https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-059/" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="SAO 100 Floors" />
   <meta property="og:url" content="https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-059/" />
-  <meta property="og:title" content="第 59 層：丹納克與風之高原（3D 實機世界）| SAO 100 Floors" />
-  <meta property="og:description" content="SAO 100 Floors 第 59 層「丹納克與風之高原（Danac）」瀏覽器實機世界（層主：@andyy0216）：高空風車高原主城、青翠微風草坡、強風剪裂峽谷與鍛鐵風脊迷宮塔。免安裝點擊即玩。" />
+  <meta property="og:title" content="第 59 層：達納克與風之高原（3D 實機世界）| SAO 100 Floors" />
+  <meta property="og:description" content="SAO 100 Floors 第 59 層「達納克與風之高原（Danac）」瀏覽器實機世界（層主：@andyy0216）：高空風車高原主城、青翠微風草坡、強風剪裂峽谷與鍛鐵風脊迷宮塔。免安裝點擊即玩。" />
   <meta property="og:image" content="https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="第 59 層：丹納克與風之高原（3D 實機世界）| SAO 100 Floors" />
-  <meta name="twitter:description" content="SAO 100 Floors 第 59 層「丹納克與風之高原（Danac）」瀏覽器實機世界（層主：@andyy0216）：高空風車高原主城、青翠微風草坡、強風剪裂峽谷與鍛鐵風脊迷宮塔。免安裝點擊即玩。" />
+  <meta name="twitter:title" content="第 59 層：達納克與風之高原（3D 實機世界）| SAO 100 Floors" />
+  <meta name="twitter:description" content="SAO 100 Floors 第 59 層「達納克與風之高原（Danac）」瀏覽器實機世界（層主：@andyy0216）：高空風車高原主城、青翠微風草坡、強風剪裂峽谷與鍛鐵風脊迷宮塔。免安裝點擊即玩。" />
   <meta name="twitter:image" content="https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg" />
-  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"第 59 層：丹納克與風之高原（3D 實機世界）| SAO 100 Floors","url":"https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-059/","description":"SAO 100 Floors 第 59 層「丹納克與風之高原（Danac）」瀏覽器實機世界（層主：@andyy0216）：高空風車高原主城、青翠微風草坡、強風剪裂峽谷與鍛鐵風脊迷宮塔。免安裝點擊即玩。","applicationCategory":"GameApplication","operatingSystem":"Web Browser (WebGL / WebGPU)","isAccessibleForFree":true,"image":"https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg","isPartOf":{"@type":"WebSite","url":"https://waterdolphinkiller.github.io/sao-100-floors/"}}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"第 59 層：達納克與風之高原（3D 實機世界）| SAO 100 Floors","url":"https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-059/","description":"SAO 100 Floors 第 59 層「達納克與風之高原（Danac）」瀏覽器實機世界（層主：@andyy0216）：高空風車高原主城、青翠微風草坡、強風剪裂峽谷與鍛鐵風脊迷宮塔。免安裝點擊即玩。","applicationCategory":"GameApplication","operatingSystem":"Web Browser (WebGL / WebGPU)","isAccessibleForFree":true,"image":"https://waterdolphinkiller.github.io/sao-100-floors/og-image.jpg","isPartOf":{"@type":"WebSite","url":"https://waterdolphinkiller.github.io/sao-100-floors/"}}</script>
 </head>
 <body>
   <canvas id="world-canvas"></canvas>
@@ -242,7 +269,7 @@
   <div class="hud-top">
     <div class="brand-card">
       <div class="eyebrow">ACT VI // FLOOR 059 · DANAC</div>
-      <div class="title">丹納克與風之高原</div>
+      <div class="title">達納克與風之高原</div>
       <div class="meta-row">
         <span id="hud-zone">區域：風車轉移門廣場</span>
         <span id="hud-wind">WSW 6.4 m/s</span>
@@ -272,6 +299,7 @@
         <button class="hud-btn" data-spot="tavern">暖石餐館・赫爾嘉</button>
         <button class="hud-btn" data-spot="elm">靜憩大榆樹</button>
         <button class="hud-btn" data-spot="outpost">蓄風哨站・索倫</button>
+        <button class="hud-btn" data-spot="isle">往傘狀島</button>
         <button class="hud-btn" data-spot="northeast">東北門・往迷宮塔</button>
         <button class="hud-btn" data-spot="overlook">北側觀景台</button>
       </div>
@@ -302,6 +330,16 @@
     <div id="dialogue-choices"></div>
   </div>
 
+  <button id="hud-toggle" type="button" aria-expanded="false">選單</button>
+  <div id="touch"><div id="stick"><i></i></div><button id="use" type="button" hidden></button></div>
+
+  <div id="load-error" role="alert" hidden>
+    <h1>第 59 層沒有載入成功</h1>
+    <p id="load-error-text"></p>
+    <small id="load-error-detail"></small>
+    <div><button type="button" id="load-retry">重新載入</button><a href="../../index.html">返回 100 層互動塔圖</a></div>
+  </div>
+
   <div class="hud-bottom">
     <div class="key-hint">
       <b>WASD / 方向鍵</b> 移動 · <b>Shift</b> 衝刺 · <b>Space</b> 跳躍 · <b>拖曳滑鼠 / Q</b> 旋轉視角 · <b>滾輪</b> 縮放 · <b>E</b> 對話／小憩
@@ -310,17 +348,24 @@
   </div>
 
   <script type="module">
-    import { launchLinkStartLogin } from '../../shared/link-start-login.js';
-    import { startDanacWorld } from './danac-world.js';
-
-    const worldPromise = startDanacWorld(document.getElementById('world-canvas'));
+    // Imported here and not at the top, so that a missing file or export shows a message and not a black page
+    const failed = (error) => {
+      console.error(error);
+      const canDraw = !!document.createElement('canvas').getContext('webgl2');
+      document.getElementById('load-error-text').textContent = canDraw ? '可能是網路中斷，或網站剛好在更新。請重新載入；若一直失敗，請把下面的訊息回報給我們。' : '這個瀏覽器目前無法顯示 3D 畫面（WebGL 2）。請開啟硬體加速，或換一個瀏覽器再試。';
+      document.getElementById('load-error-detail').textContent = String(error?.message ?? error).slice(0, 300);
+      document.getElementById('load-error').hidden = false;
+    };
+    document.getElementById('load-retry').addEventListener('click', () => location.reload());
+    const worldPromise = import('./danac-world.js').then(({ startDanacWorld }) => startDanacWorld(document.getElementById('world-canvas')));
+    worldPromise.catch(failed);
 
     // Back from the road (?spot=northeast): already logged in
     const spot = document.querySelector(`#teleport-btns [data-spot="${CSS.escape(new URLSearchParams(location.search).get('spot') ?? '')}"]`);
-    if (spot) worldPromise.then(() => spot.click());
-    else launchLinkStartLogin({
+    if (spot) worldPromise.then(() => spot.click()).catch(() => {});
+    else import('../../shared/link-start-login.js').then(({ launchLinkStartLogin }) => launchLinkStartLogin({
       floorNumber: 59,
-      floorTitle: '丹納克與風之高原',
+      floorTitle: '達納克與風之高原',
       floorSubtitle: 'FLOOR 059 // DANAC & THE WIND PLATEAU',
       allowCustomId: true,
       onComplete: async ({ playerId }) => {
@@ -329,7 +374,7 @@
         const world = await worldPromise;
         if (world && world.onLoginComplete) world.onLoginComplete(playerId);
       }
-    });
+    })).catch(failed);
   </script>
   <a id="sao-seo-backlink" href="../../" style="position:fixed;bottom:8px;left:50%;transform:translateX(-50%);z-index:25;padding:4px 12px;border-radius:999px;background:rgba(8,10,14,0.72);border:1px solid rgba(201,169,110,0.38);color:#e6ce9e;font-family:monospace;font-size:11px;letter-spacing:0.06em;text-decoration:none;opacity:0.74;backdrop-filter:blur(8px);white-space:nowrap;" title="返回 SAO 100 Floors 百層觀測塔">🏰 SAO 100 Floors 觀測塔 ↗</a>
 </body>

@@ -3,18 +3,19 @@ import * as THREE from 'three';
 import { createTimingBar } from '../../shared/puzzles/puzzles.js';
 import { createGears, createSails, HOOKS, SAIL_NAMES } from './danac-puzzles.js';
 import { MILLS } from './danac-city.js';
+import { MILL_FACING } from './danac-outside.js';
 import { bakeStatic } from './danac-batch.js';
 
 // mill: index in MILLS. limp: the sails still turn, but shake; otherwise they stand still.
 export const JOBS = [
   { id: 'west', mill: 0, level: 'gears_west', name: '西郊風車', what: '齒輪箱',
     text: '齒輪箱的蓋子敞著，兩根軸光禿禿的，拆下來的齒輪堆在工具箱裡。字條寫著：「換了新磨盤，要轉得比風軸快一倍。」' },
-  { id: 'lane', mill: 5, level: 'sails_lane', limp: true, name: '帆布巷風車', what: '葉片',
-    text: '葉片每轉一圈就頓一下，整座塔跟著輕輕發抖。新補的帆布比舊的重，四片葉片已經不平衡了。工具箱裡有幾個配重塊。' },
-  { id: 'east', mill: 8, level: 'gears_east', name: '磨坊街東風車', what: '齒輪箱',
+  { id: 'lane', mill: 5, level: 'sails_lane', limp: true, name: '南坡風車', what: '葉片',
+    text: '葉片每轉一圈就頓一下，整座塔跟著輕輕發抖。新換的木格條比舊的重，六片葉片已經不平衡了。工具箱裡有幾個配重塊。' },
+  { id: 'east', mill: 8, level: 'gears_east', name: '村口風車', what: '齒輪箱',
     text: '上回裝錯了齒輪，磨盤倒著轉，麥子全從進料口吐出來，只好整組拆掉重裝。軸架上多了一個空位，牌子上寫著「惰輪」。' },
-  { id: 'corner', mill: 10, level: 'sails_corner', limp: true, name: '東北角風車', what: '葉片',
-    text: '這裡風最亂，陣風扯掉了兩片葉片上的帆布。風車晃得厲害，得把上下、左右都重新配平。' }
+  { id: 'corner', mill: 10, level: 'sails_corner', limp: true, name: '西南坡風車', what: '葉片',
+    text: '這裡風最亂，陣風扯斷了兩片葉片上的木格條。風車晃得厲害，三組對面的葉片都得重新配平。' }
 ];
 const flagOf = (job) => `f059_mill_${job.id}_repaired`;
 
@@ -22,9 +23,9 @@ const TITLES = {
   brake: ['三號風車 · 冷鋼制動桿', '指針走到金色區時壓下制動桿。共三段，一段比一段快。沒對準不會損壞，再壓一次就好。'],
   gears_west: ['西郊風車 · 齒輪箱', '風軸每轉 1 圈，磨盤要轉 2 圈。大齒輪帶小齒輪，小的會轉得比較快。'],
   gears_three: ['三號風車 · 齒輪箱', '新軸承裝好了。風軸每轉 1 圈，磨盤要轉 6 圈。B 和 C 裝在同一根軸上，會一起轉。'],
-  gears_east: ['磨坊街東風車 · 齒輪箱', '磨盤要轉 4.5 圈，而且方向要和風軸相反。惰輪不影響速度，只會讓方向反過來。'],
-  sails_lane: ['帆布巷風車 · 葉片配重', '讓對面的兩片葉片拉力相同。拉力 = 重量 × 離軸心的距離，再加上葉片原本的數字。配重塊不一定要用完。'],
-  sails_corner: ['東北角風車 · 葉片配重', '上和下要相同，左和右也要相同。配重塊不一定要用完。']
+  gears_east: ['村口風車 · 齒輪箱', '磨盤要轉 4.5 圈，而且方向要和風軸相反。惰輪不影響速度，只會讓方向反過來。'],
+  sails_lane: ['南坡風車 · 葉片配重', '讓對面的兩片葉片拉力相同。拉力 = 重量 × 離軸心的距離，再加上葉片原本的數字。配重塊不一定要用完。'],
+  sails_corner: ['西南坡風車 · 葉片配重', '三組對面的葉片，兩邊拉力都要相同。']
 };
 
 const CSS = `
@@ -186,18 +187,18 @@ function createPanel() {
   function sails(level, { win, tell, button }) {
     const game = createSails(level), { weights } = game;
     let held = null, lean = 0;
-    const DIR = [[0, -1], [1, 0], [0, 1], [-1, 0]], at = (s, d) => [DIR[s][0] * d, DIR[s][1] * d];
-    const rotor = svg('g'), picture = svg('svg', { viewBox: '-210 -150 420 300', role: 'img', 'aria-label': '四片葉片與掛勾' }, rotor);
+    const N = SAIL_NAMES.length, at = (s, d) => [Math.sin(s * 2 * Math.PI / N) * d, -Math.cos(s * 2 * Math.PI / N) * d];
+    const rotor = svg('g'), picture = svg('svg', { viewBox: '-230 -178 460 356', role: 'img', 'aria-label': '六片葉片與掛勾' }, rotor);
     const hooks = [];
-    for (let s = 0; s < 4; s++) {
-      const [x, y] = at(s, 82), up = s % 2 === 0;
-      rotor.append(svg('rect', { x: x - (up ? 13 : 62), y: y - (up ? 62 : 13), width: up ? 26 : 124, height: up ? 124 : 26, rx: 3, fill: '#e9e2d2', opacity: 0.22, stroke: '#d8b87e' }));
+    for (let s = 0; s < N; s++) { // a sail of lattice
+      const lines = [-4.5, 4.5].map((x) => `M${x} -20V-144`); for (let y = -31; y > -144; y -= 11) lines.push(`M-13 ${y}H13`);
+      rotor.append(svg('g', { transform: `rotate(${s * 360 / N})`, opacity: 0.45, stroke: '#b59b74', fill: 'none' }, svg('rect', { x: -13, y: -144, width: 26, height: 124 }), svg('path', { d: lines.join('') })));
     }
     rotor.append(svg('circle', { r: 12, fill: '#8d9bab' }));
-    const pulls = SAIL_NAMES.map((name, s) => { const [x, y] = [[52, -112], [178, 6], [52, 124], [-178, 6]][s]; const t = svg('text', { x, y }); picture.append(t); return t; });
+    const pulls = SAIL_NAMES.map((name, s) => { const [x, y] = [[0, -156], [172, -78], [172, 90], [0, 170], [-172, 90], [-172, -78]][s]; const t = svg('text', { x, y }); picture.append(t); return t; });
     const paint = () => {
       const now = game.pull();
-      SAIL_NAMES.forEach((name, s) => { pulls[s].textContent = `${name} ${now[s]}`; pulls[s].style.fill = now[s] === now[(s + 2) % 4] ? '#6ee7b7' : '#fcd34d'; });
+      SAIL_NAMES.forEach((name, s) => { pulls[s].textContent = `${name} ${now[s]}`; pulls[s].style.fill = now[s] === now[(s + N / 2) % N] ? '#6ee7b7' : '#fcd34d'; });
       hooks.forEach(({ s, h, dot, b }) => {
         const i = game.put.findIndex((q) => q && q[0] === s && q[1] === h);
         dot.replaceChildren(svg('circle', { r: i < 0 ? 5 : 12, fill: i < 0 ? '#0a1019' : '#c98a5e', stroke: '#d8b87e', 'stroke-width': 2 }), ...(i < 0 ? [] : [svg('text', { y: 5 }, String(weights[i]))]));
@@ -220,10 +221,9 @@ function createPanel() {
       return b;
     })));
     const test = button('試轉', () => {
-      if (game.solved()) { win('四片葉片一片接一片滑過，不再發抖。塔身安靜下來，只剩帆布吃風的聲音。'); return; }
-      const [a, b, c, d] = game.pull(), off = [];
-      if (a !== c) off.push(`${a > c ? '上' : '下'}面重了 ${Math.abs(a - c)}`);
-      if (b !== d) off.push(`${b > d ? '右' : '左'}邊重了 ${Math.abs(b - d)}`);
+      if (game.solved()) { win('六片葉片一片接一片滑過，不再發抖。塔身安靜下來，只剩木格切過風的聲音。'); return; }
+      const now = game.pull(), off = [];
+      for (let s = 0; s < N / 2; s++) { const d = now[s] - now[s + N / 2]; if (d) off.push(`${SAIL_NAMES[d > 0 ? s : s + N / 2]}重了 ${Math.abs(d)}`); }
       tell(`還會抖：${off.join('，')}。`, 'no');
     }, 'go');
     const hint = button('提示', () => {
@@ -234,7 +234,7 @@ function createPanel() {
     return {
       game, first: picks[0], actions: [test, hint], parts: [picture, el('div', { className: 'row' }, el('span', { textContent: '配重塊' }), ...picks), el('div', { className: 'hooks' }, ...rows)],
       draw() { // hangs towards its heavy side
-        const [, r, , l] = game.pull();
+        const now = game.pull(), r = now[1] + now[2], l = now[4] + now[5];
         lean += (Math.max(-12, Math.min(12, (r - l) * 1.5)) - lean) * 0.08;
         rotor.setAttribute('transform', `rotate(${lean.toFixed(2)})`);
       }
@@ -249,18 +249,17 @@ function createPanel() {
 export function createRepairs({ scene, mats, cursor, quests, height, onRepaired }) {
   const panel = createPanel(), chests = new THREE.Group(), done = (job) => !!quests.flags[flagOf(job)];
   const spots = JOBS.map((job) => {
-    const [x, z] = MILLS[job.mill], y = height(x, z + 5.2), mark = cursor(0xfbbf24);
+    const [mx, mz] = MILLS[job.mill], c = Math.cos(MILL_FACING), s = Math.sin(MILL_FACING), front = (side, out) => { const x = mx + side * c + out * s, z = mz - side * s + out * c; return [x, height(x, z), z]; }, [x, y, z] = front(0, 5.2), mark = cursor(0xfbbf24);
     // The tool chest with a wheel leaning on it shows where to work
     const chest = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.6, 0.6), mats.matWood), wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.12, 12), mats.matColdsteel);
-    chest.position.set(x - 0.5, y + 0.3, z + 4.75);
-    wheel.position.set(x + 0.55, y + 0.44, z + 4.75);
-    wheel.rotation.x = Math.PI / 2 - 0.25;
+    { const [a, h, b] = front(-0.5, 4.85); chest.position.set(a, h + 0.3, b); chest.rotation.y = MILL_FACING; }
+    { const [a, h, b] = front(0.55, 4.85); wheel.position.set(a, h + 0.44, b); wheel.rotation.set(Math.PI / 2 - 0.25, MILL_FACING, 0, 'YXZ'); }
     chest.castShadow = wheel.castShadow = true;
     chests.add(chest, wheel);
-    mark.position.set(x, y + 1.7, z + 4.9);
+    mark.position.set(x, y + 1.7, z);
     mark.scale.setScalar(1.6);
     scene.add(mark);
-    return { job, mark, y, item: { id: `mill_${job.id}`, pos: new THREE.Vector3(x, y, z + 5.2), radius: 3.4 } };
+    return { job, mark, y, item: { id: `mill_${job.id}`, pos: new THREE.Vector3(x, y, z), radius: 3.4 } };
   });
   scene.add(bakeStatic(chests));
 

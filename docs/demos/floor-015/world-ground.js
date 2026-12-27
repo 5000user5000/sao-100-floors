@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { sendLayer } from './disc/tex-array.js';
+import { readBytesNow } from './disc/files.js';
 
 /**
  * Ground and prop materials of the core disc: turf, earth, cobbles, flagstones, heath, bark, timber and rubble in one
@@ -16,9 +17,8 @@ const STAND_IN = [[78, 84, 58], [112, 100, 66], [96, 86, 74], [92, 84, 72], [104
  */
 const LOW = 256;
 const lowStrips = Promise.all(['a', 'n'].map(async (k) => {
-  const res = await fetch(new URL(`./textures/ground_lo_${k}.webp`, import.meta.url), { priority: 'high' });
-  if (!res.ok) throw new Error(`${res.status} ground_lo_${k}`);
-  return createImageBitmap(await res.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+  const bytes = await readBytesNow(new URL(`./textures/ground_lo_${k}.webp`, import.meta.url));
+  return createImageBitmap(new Blob([bytes]), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
 })).catch(() => null);
 
 function lowArrays(bitmaps) {

@@ -5,7 +5,8 @@
  * 100% Magic-Free Physical Spec (Act II · Lv. 26-30 · Steel Visibility 20%).
  */
 
-import { readProgress, patchLatest } from './progress.js';
+import { readProgress, patchLatest, unpaid } from './progress.js';
+import { heroId } from './hero-cast.js';
 import { discCatalog, discQuestState, backfillOuterQuestFlags } from './disc/story.js';
 
 export const DEFAULT_WORLD_FLAGS = {
@@ -899,6 +900,7 @@ export function createDefaultState() {
     oilTimerMin: 0,
     filletBuffMin: 0,
     weaponId: 'hammer',
+    character: 'kirito',
     hasBoots: false,
     hasCoat: false,
     hasDial: false,
@@ -1009,6 +1011,7 @@ export function loadPersistedState() {
       if (typeof w.oilTimerMin === 'number' && Number.isFinite(w.oilTimerMin)) st.oilTimerMin = w.oilTimerMin;
       if (typeof w.filletBuffMin === 'number' && Number.isFinite(w.filletBuffMin)) st.filletBuffMin = w.filletBuffMin;
       if (w.weaponId && WEAPONS[w.weaponId]) st.weaponId = w.weaponId;
+      st.character = heroId(w.character);
       if (typeof w.hasBoots === 'boolean') st.hasBoots = w.hasBoots;
       if (typeof w.hasCoat === 'boolean') st.hasCoat = w.hasCoat;
       if (typeof w.hasDial === 'boolean') st.hasDial = w.hasDial;
@@ -1117,6 +1120,7 @@ export function persistState(st) {
       oilTimerMin: st.oilTimerMin,
       filletBuffMin: st.filletBuffMin,
       weaponId: st.weaponId,
+      character: heroId(st.character),
       hasBoots: st.hasBoots,
       hasCoat: st.hasCoat,
       hasDial: st.hasDial,
@@ -1147,8 +1151,9 @@ export function writeWorld(w, snap, now, before = base) {
   w.raiseLevel(snap.lv);
   const handle = playerId();
   if (handle) w.setPlayer({ handle });
-  if (fresh || !before) w.setPlayer({ col: now.col, exp: now.exp });
-  else {
+  // Another tab may have paid into the save since this page opened: add this page's own change to it, never replace it
+  if (unpaid(cur)) w.setPlayer({ col: now.col, exp: now.exp });
+  else if (before) {
     if (!w.addCol(now.col - before.col)) w.setPlayer({ col: 0 });
     if (!w.addExp(now.exp - before.exp)) w.setPlayer({ exp: 0 });
   }

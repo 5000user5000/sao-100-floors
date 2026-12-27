@@ -18,7 +18,7 @@ const START = 160,
   // 望塔街靠廣場一段另有自己的行道樹和店面。漫步時才補上街心的擺設，望塔街的構圖不變。
   QUARTER = 364;
 
-function placements() {
+export function placements() {
   const list = [],
     r = random(4311);
   const put = (kind, i, d, x, yaw, size = 1, extra = {}) => {

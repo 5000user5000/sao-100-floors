@@ -1,0 +1,163 @@
+/* 噴泉邊的五管銅鐘。 */
+#chimes {
+  position: fixed;
+  inset: auto 0 calc(12dvh + env(safe-area-inset-bottom));
+  margin: 0 auto;
+  width: min(560px, 92vw);
+  max-height: 84dvh;
+  padding: 0;
+  overflow: hidden auto;
+  font: 400 14px/1.4 'Segoe UI', 'Microsoft JhengHei UI', 'Microsoft JhengHei', sans-serif;
+  color: #3b4249;
+  background: #f7f9fbf0;
+  border: 0;
+  box-shadow: 0 16px 48px #06121c66;
+}
+#chimes[open] {
+  animation: f43-open 0.42s cubic-bezier(0.16, 1, 0.3, 1);
+}
+#chimes::backdrop {
+  background: #06121c1f;
+}
+#chimes :is(header, footer) {
+  position: static;
+  inset: auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 16px 24px 0;
+  transform: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: none;
+  backdrop-filter: none;
+  text-shadow: none;
+  letter-spacing: 0;
+}
+#chimes footer {
+  padding: 0 24px 16px;
+}
+#chimes footer p {
+  flex: 1;
+}
+#chimes :is(h2, p) {
+  margin: 0;
+  font: inherit;
+  letter-spacing: 0;
+  color: inherit;
+}
+#chimes h2 {
+  font-size: 18px;
+  font-weight: 600;
+}
+#chimes .pips {
+  display: flex;
+  gap: 10px;
+}
+#chimes .pips i {
+  width: 11px;
+  height: 11px;
+  rotate: 45deg;
+  border: 2px solid #a9b3bc;
+  transition: all 0.32s cubic-bezier(0.16, 1, 0.3, 1);
+}
+#chimes .pips .on {
+  border-color: #f5a623;
+  background: #f5a623;
+  scale: 1.15;
+}
+/* 橫樑下掛著五根銅管，長的低音，短的高音。 */
+#chimes .rack {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+  margin: 20px 24px 16px;
+  padding-top: 8px;
+  border-top: 6px solid #6b4c30;
+}
+#chimes .rack button {
+  display: grid;
+  grid-template-rows: 100px auto auto;
+  justify-items: center;
+  gap: 4px;
+  min-width: 0;
+  height: auto;
+  padding: 0 0 8px;
+  color: inherit;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background 0.2s;
+}
+#chimes .rack button:hover {
+  background: #e6ebef80;
+}
+#chimes .rack button:focus-visible {
+  outline: 0;
+  box-shadow: inset 0 0 0 2px #f5a623;
+}
+#chimes .rack i {
+  width: 18px;
+  border-radius: 2px 2px 4px 4px;
+  background: linear-gradient(90deg, #7a4a22, #e2a864 34%, #ffe0ae 46%, #b87333 70%, #6d3f1c);
+  box-shadow: 0 4px 8px #06121c33;
+  transform-origin: 50% 0;
+}
+#chimes .rung i {
+  animation: f43-chime 1.1s cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+#chimes .rack kbd {
+  min-width: 22px;
+  font: 600 12px/20px inherit;
+  text-align: center;
+  color: #66717b;
+  border: 1px solid #a9b3bc;
+}
+#chimes footer button {
+  flex: none;
+  height: 40px;
+  padding: 0 20px;
+  color: #3b4249;
+  background: #e6ebef;
+  border: 0;
+  border-radius: 20px;
+}
+#chimes.off .pips {
+  animation: f43-jolt 0.3s;
+}
+#chimes.whole .rack i {
+  box-shadow: 0 0 18px #ffc163;
+}
+@keyframes f43-chime {
+  0% { rotate: 0deg; filter: brightness(1.7); }
+  15% { rotate: 7deg; }
+  38% { rotate: -5deg; }
+  62% { rotate: 3deg; }
+  100% { rotate: 0deg; filter: none; }
+}
+@media (max-width: 560px) {
+  #chimes footer {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  #chimes footer p {
+    flex-basis: 100%;
+  }
+}
+@media (max-height: 480px) {
+  #chimes {
+    bottom: 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #chimes .rung i {
+    animation-duration: 0.01s;
+  }
+}

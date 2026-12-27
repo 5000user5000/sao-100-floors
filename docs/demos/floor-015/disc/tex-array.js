@@ -2,11 +2,12 @@
 // ai_assisted: true
 import * as THREE from 'three';
 import { readBytes } from './files.js';
+import { LITE } from '../phone-lite.js';
 /** 讀好一組「顏色＋法線」再交給執行緒解碼，內容直接轉移，不複製 */
 export const sendLayer = async (worker, job, base, name) => { const [a, n] = await Promise.all(['a', 'n'].map((k) => readBytes(new URL(`${name}_${k}.webp`, base)))); worker.postMessage({ ...job, a, n }, [a, n]); };
 export async function loadTextureArray({ renderer, base, names, size = 1024, onProgress = null, anisotropy = 8, threads = 4 }) {
   const ext = renderer.extensions, bc = !!(ext.has('WEBGL_compressed_texture_s3tc') && ext.has('WEBGL_compressed_texture_s3tc_srgb') && ext.has('EXT_texture_compression_rgtc'));
-  const px = bc ? size : Math.min(size, 512), n = names.length, workers = Math.max(1, Math.min(threads, (navigator.hardwareConcurrency || 4) - 2)), out = new Array(n);
+  const px = LITE ? 256 : bc ? size : Math.min(size, 512), n = names.length, workers = Math.max(1, Math.min(LITE ? 2 : threads, (navigator.hardwareConcurrency || 4) - 2)), out = new Array(n);
   // 檔案讀好就排進各執行緒的佇列，主執行緒忙著建場景或編譯著色器時，已排入的壓縮仍會繼續
   const pool = Array.from({ length: Math.min(workers, n) }, () => new Worker(new URL('./tex-worker.js', import.meta.url), { type: 'module' }));
   try {

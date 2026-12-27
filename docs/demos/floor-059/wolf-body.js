@@ -21,7 +21,7 @@ const TAIL = [[1.03, -0.7], [0.97, -0.86], [0.86, -0.99], [0.72, -1.07], [0.57, 
 const INDEX = Object.fromEntries(BONES.map((b, i) => [b.name, i]));
 
 // ── Flesh: round bones [bone, from, to, radius, radius, width, how softly it joins] on the left side; the right one mirrors it ──
-const P = (b, a, c, ra, rc, w = 1, k = 0.06) => ({ b, a, c, ra, rc, w, k, d: [c[0] - a[0], c[1] - a[1], c[2] - a[2]] });
+export const P = (b, a, c, ra, rc, w = 1, k = 0.06) => ({ b, a, c, ra, rc, w, k, d: [c[0] - a[0], c[1] - a[1], c[2] - a[2]] });
 const TRUNK = [
   P('hips', [0, 0.95, -0.62], [0, 0.96, -0.4], 0.135, 0.15, 0.86), P('spine', [0, 0.96, -0.4], [0, 0.93, -0.12], 0.14, 0.165, 0.84), P('chest', [0, 0.92, -0.05], [0, 0.9, 0.26], 0.2, 0.225, 0.74, 0.08), P('chest', [0, 1.03, 0.1], [0, 1.07, 0.3], 0.1, 0.105, 0.95, 0.09), P('chest', [0, 0.85, 0.3], [0, 0.92, 0.44], 0.15, 0.125, 0.8, 0.08),
   P('neck', [0, 1.0, 0.36], [0, 1.26, 0.66], 0.17, 0.115, 0.82, 0.09), P('neck', [0, 1.1, 0.3], [0, 1.3, 0.62], 0.11, 0.085, 0.8, 0.07), P('head', [0, 1.27, 0.66], [0, 1.35, 0.76], 0.105, 0.09, 0.9, 0.05),
@@ -36,11 +36,11 @@ const HEAD = [
 ];
 const JAW = [P('jaw', [0, 1.282, 0.8], [0, 1.272, 0.92], 0.046, 0.032, 1, 0.03), P('jaw', [0, 1.272, 0.92], [0, 1.281, 1.025], 0.03, 0.021, 1.05, 0.02)];
 
-function distance(p, ax, y, z) { const X = (ax - p.a[0]) / p.w, Y = y - p.a[1], Z = z - p.a[2], dx = p.d[0] / p.w, t = clamp((X * dx + Y * p.d[1] + Z * p.d[2]) / (dx * dx + p.d[1] ** 2 + p.d[2] ** 2)); return (Math.hypot(X - dx * t, Y - p.d[1] * t, Z - p.d[2] * t) - p.ra - (p.rc - p.ra) * t) * Math.min(1, p.w + 0.1); }
+export function distance(p, ax, y, z) { const X = (ax - p.a[0]) / p.w, Y = y - p.a[1], Z = z - p.a[2], dx = p.d[0] / p.w, t = clamp((X * dx + Y * p.d[1] + Z * p.d[2]) / (dx * dx + p.d[1] ** 2 + p.d[2] ** 2)); return (Math.hypot(X - dx * t, Y - p.d[1] * t, Z - p.d[2] * t) - p.ra - (p.rc - p.ra) * t) * Math.min(1, p.w + 0.1); }
 function field(parts, x, y, z) { let d = 1; const ax = Math.abs(x); for (const p of parts) { const e = distance(p, ax, y, z), h = Math.max(0, p.k - Math.abs(d - e)) / p.k; d = Math.min(d, e) - h * h * p.k * 0.25; } return d; }
 
 /** The skin where the field is nought, as a net of quads: one point in every cell that the skin crosses. */
-function skin(parts, [x0, y0, z0], [x1, y1, z1], cell) {
+export function skin(parts, [x0, y0, z0], [x1, y1, z1], cell) {
   const nx = Math.ceil((x1 - x0) / cell) + 1, ny = Math.ceil((y1 - y0) / cell) + 1, nz = Math.ceil((z1 - z0) / cell) + 1, f = new Float32Array(nx * ny * nz), id = (i, j, k) => i + nx * (j + ny * k);
   for (let k = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const m = nx - 1 - i; f[id(i, j, k)] = i > m ? f[id(m, j, k)] : field(parts, x0 + i * cell, y0 + j * cell, z0 + k * cell); }
   const point = new Int32Array(nx * ny * nz).fill(-1), p = [], index = [], C = [0, 1, nx, nx + 1, nx * ny, nx * ny + 1, nx * ny + nx, nx * ny + nx + 1];
@@ -155,7 +155,7 @@ function teethAndEyes() {
 }
 
 /** Hair by hair: streaks along the body in the shader, and a rim where the light comes through the fur. */
-function furMaterial() {
+export function furMaterial() {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide });
   m.onBeforeCompile = (s) => {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 rest; varying vec4 vRest;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = rest;');

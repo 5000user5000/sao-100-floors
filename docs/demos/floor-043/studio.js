@@ -5,7 +5,7 @@ import { dusk, moonlit } from './sky.js';
 import { shaderWarmup } from './warm.js';
 import { aerial } from './aerial.js';
 import { LAYER } from './critters.js';
-import { temporal } from './temporal.js';
+import { swift, temporal } from './temporal.js';
 // 深度兩側成對取樣，降低平坦路面誤判的遮蔽。僅在指定近景啟用。
 // 讀取畫面與深度。最後合成、半解析度遮蔽和輝光共用。
 const reading = `
@@ -221,7 +221,7 @@ export function studio(renderer, world, footY) {
   c=(c-.38)*1.121+.399;
   c=mix(vec3(dot(c,vec3(.21,.72,.07))),c,1.089);
   c*=1.-.247*dot(p-.5,p-.5);
-  gl_FragColor=vec4(c+(jitter-.5)*.012,1.);
+  gl_FragColor=vec4(c+(jitter-.5)*.012,texture2D(beauty,p).a);
  }`,
   });
   // 遮蔽與近處回光變化平緩，用四分之一的像素計算，省下的時間留給輝光。
@@ -264,6 +264,9 @@ export function studio(renderer, world, footY) {
   float d=depth(p);
   ivec2 spot=ivec2(gl_FragCoord.xy)&1;
   float jitter=.25*float(spot.x+2*spot.y)+.125;
+  // 遠方天空的兩項權重均為零，略過 18 次深度讀取。導數仍在分支外計算。
+  vec3 bounceLight=indirect(d,jitter);
+  if(skyline==1. && d>=460.){gl_FragColor=vec4(0.);return;}
   float ao=0.;
   // 近處把取樣放寬到約半公尺，家具、花台與地面的接觸更扎實。
   float reach=clamp(.2/(d*viewSlope.y*pixel.y),13.97,30.);
@@ -279,7 +282,7 @@ export function studio(renderer, world, footY) {
   }
   // 天際線不算遮蔽，否則遠山和高塔會多出一圈黑邊。頭上有鋼樑天頂的機位例外，樑間要靠它分出深淺。
   ao*=1.16*(1.-skyline*smoothstep(150.,460.,d));
-  gl_FragColor=vec4(indirect(d,jitter),ao);
+  gl_FragColor=vec4(bounceLight,ao);
  }`,
   });
   ambientScreen.add(new T.Mesh(new T.PlaneGeometry(2, 2), half));
@@ -318,7 +321,10 @@ export function studio(renderer, world, footY) {
   const composed = (active) => {
     renderer.getDrawingBufferSize(frameSize);
     size.copy(frameSize).multiplyScalar(share).round();
-    return active && frameSize.x * frameSize.y <= 4200000;
+    const on = active && frameSize.x * frameSize.y <= 4200000;
+    // 沒有疊合這道工序時，花瓣要畫成完全不透明。
+    swift.value = on ? 0.25 : 1;
+    return on;
   };
   // 等候其他準備工作時先開始算間接光。
   const light = (camera, active, id) => (composed(active) ? gi.ahead(camera, id) : null);
@@ -528,8 +534,8 @@ export function studio(renderer, world, footY) {
             [1, 1, 0, 0],
           ),
           both = before ? now.map((v, i) => (i < 2 ? Math.min(v, before[i]) : Math.max(v, before[i]))) : now,
-          // 底圖鋪得比下面蓋上去的範圍再大一圈。畫布剛換過大小時，沒鋪到的地方是雜訊。
-          [x, y, w, h] = box(both, 28).map((v) => Math.max(0, v));
+          // 底圖鋪得比下面蓋上去的範圍再大一圈，寬過遮蔽取樣的半徑。沒鋪到的地方是舊的深度，邊上會多一條暗線。
+          [x, y, w, h] = box(both, 64).map((v) => Math.max(0, v));
         before = now;
         model.scissor.set(x, y, w, h);
         model.scissorTest = true;
@@ -592,14 +598,17 @@ export function studio(renderer, world, footY) {
     draw(scene, camera, active, id, true, true);
     return true;
   };
-  return Object.assign(draw, {
+  // 有 get 和 set 的不能用 Object.assign 掛上，那只會留下當時的值。
+  const extras = {
     stir,
+    // 下一次整張重畫時，哪些範圍有人或怪物。brisk 表示正在交手，動作又快又大。
+    movers: (list, brisk) => blendIn.follow(list, brisk),
     warm,
     ahead,
     prime,
     async afar(scene, camera, active, alive, calm, extras) {
       if (!composed(active)) return;
-      while (alive() && !calm()) await new Promise((next) => setTimeout(next, 250));
+      for (const since = performance.now(); alive() && !calm() && performance.now() - since < 2000; ) await new Promise((next) => setTimeout(next, 250));
       await Promise.all(into(() => drift.each((s, c) => renderer.compileAsync(s, c))));
       await warmup.afar(scene, camera, true, alive, calm, extras);
     },
@@ -630,5 +639,6 @@ export function studio(renderer, world, footY) {
     get share() {
       return share;
     },
-  });
+  };
+  return Object.defineProperties(draw, Object.getOwnPropertyDescriptors(extras));
 }
