@@ -1562,6 +1562,8 @@ function openPuzzleModal({ kind, title, onSolved } = {}) {
         setTimeout(() => { if (d.open) d.close(); }, res.status === 'solved' ? 520 : 120);
       } else if (res?.status === 'failed') {
         addToast(say('⚠ 機關校準失敗，再試一次吧！', '⚠ Calibration failed—give it another try!'), 'warn');
+        // 燈陣用完步數後留在原盤面重試；換新局會讓失敗次數歸零，提示與略過永遠不出現。
+        if (game.retry?.().ok) { activePuzzlePanel?.refresh?.(); return; }
         setTimeout(() => { if (d.open) d.close(); }, 650);
       }
     }
