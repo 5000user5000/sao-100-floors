@@ -1,6 +1,6 @@
 // 外圈居民：約九百個站位，只畫玩家附近的數十人。骨架動作先烘成貼圖，同一種人一次繪製。
 // 模型沿用第 24 層鎮民與共用 NPC（tools 減面後打包成 data/people.bin），不另外下載原始檔。
-// ai_assisted: true · human_reviewed: true
+// ai_assisted: true · human_reviewed: false
 import * as THREE from 'three';
 import { loadTextureArray } from './tex-array.js';
 import { gunzip, walkHeight, fieldHeight, fieldControl, pushOut } from './field.js';
@@ -197,8 +197,21 @@ export class DiscCrowd {
     if (!Number.isFinite(h) || Math.abs(h - y) > 0.55) return null;
     if (h < 19 && fieldHeight(x, z) < 19 && h - fieldHeight(x, z) < 0.3 && site !== 'saltworks') return null;
     if (walkHeight(x, z, h + 1.2) - h > 0.65) return null; // 頭頂有平台擋著，鑽不過去
-    if (pushOut(x, z, h, Math.max(0.32, rad), _p) || treeBlocks(x, z, 0.45)) return null;
+    if (pushOut(x, z, h, Math.max(0.42, rad + 0.10), _p) || treeBlocks(x, z, 0.48)) return null;
     return h;
+  }
+  _nudgeFree(x, y, z, rad, site) {
+    const h0 = this._free(x, y, z, rad, site);
+    if (h0 !== null) return { x, y: h0, z };
+    for (const dist of [0.45, 0.85, 1.25, 1.65, 2.05]) {
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * T2;
+        const nx = x + Math.cos(a) * dist, nz = z + Math.sin(a) * dist;
+        const nh = this._free(nx, y, nz, rad, site);
+        if (nh !== null) return { x: nx, y: nh, z: nz };
+      }
+    }
+    return null;
   }
   _isUnrigged(q) {
     const T = this.types[q.type];
@@ -235,13 +248,18 @@ export class DiscCrowd {
     const clips = T?.h?.clips || null;
     const unrigged = this._isUnrigged(q);
     const isStat = Boolean(stationary || unrigged || !route || route.length < 0.25);
-    const startY = (!isStat && Number.isFinite(route?.pts?.[0]?.y)) ? route.pts[0].y : q.y0;
+    let sx = q.x, sz = q.z;
+    let startY = (!isStat && Number.isFinite(route?.pts?.[0]?.y)) ? route.pts[0].y : q.y0;
+    if (isStat) {
+      const clear = this._nudgeFree(sx, startY, sz, Math.max(0.44, q._radius || DEFAULT_RADIUS), q.site);
+      if (clear) { sx = clear.x; startY = clear.y; sz = clear.z; }
+    }
     const ws = createWalkerState({
       id: `disc:${q.idx}`,
       group: 'disc',
-      x: q.x,
+      x: sx,
       y: startY,
-      z: q.z,
+      z: sz,
       yaw: q.ry || 0,
       look: q.type,
       role: q.role,
