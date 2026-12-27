@@ -1,3 +1,4 @@
+// ai_assisted: true · human_reviewed: false
 /**
  * SAO 100 Floors — Floor 015 Linear 4× MSAA Depth Contact AO + Golden-Angle Bloom Pipeline
  * Modeled directly after Floor 041's lightweight 3-pass film composite architecture:
@@ -168,7 +169,9 @@ export function createFloor15PostPipeline(renderer, scene, camera) {
 
         // Linear -> sRGB gamma + anime-film Hermite S-curve contrast
         c = pow(max(vec3(0.0), c), vec3(0.45455));
-        c = mix(c, c * c * (3.0 - 2.0 * c), 0.22);
+        // Preserve the hue of shaded wood and skin through contact AO and the film curve.
+        float mid = smoothstep(0.055, 0.38, dot(c, vec3(0.2126, 0.7152, 0.0722)));
+        c = mix(c, c * c * (3.0 - 2.0 * c), mix(0.04, 0.22, mid));
 
         // Cool air-blue shadow lift + mood white-balance + subtle optical lens vignette
         c += uAirLift * (1.0 - c) * (1.0 - 0.52 * dusk);

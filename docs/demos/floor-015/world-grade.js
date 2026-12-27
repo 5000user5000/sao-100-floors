@@ -1,3 +1,4 @@
+// ai_assisted: true · human_reviewed: false
 import * as THREE from 'three';
 
 /**
@@ -23,7 +24,7 @@ const LOOK = /* glsl */ `
 	// contrast around mid grey
 	color = clamp( color, 0.0, 1.0 );
 	color = mix(
-		0.42 * pow( color / 0.42, vec3( 1.24 ) ),
+		0.42 * pow( color / 0.42, vec3( 1.04 ) ),
 		1.0 - 0.58 * pow( ( 1.0 - color ) / 0.58, vec3( 1.26 ) ),
 		step( 0.42, color )
 	);
@@ -43,6 +44,17 @@ export function installFloor15Grade() {
   if (installed) return;
   installed = true;
   const chunk = THREE.ShaderChunk;
+  // 塔鐘入夜時天光可能趨近零，但峽谷仍有很強的主光。為漫反射保留
+  // 方向性的天光與地面反彈光下限。保留材質色、法線、金屬度與後續 AO。
+  // 放在燈光計算內，讓直接輸出、電影後製與倒影使用相同的照明。
+  chunk.lights_fragment_begin += /* glsl */`
+#if defined( RE_IndirectDiffuse )
+  vec3 fjordNormal = geometryNormal * mat3(viewMatrix);
+  float skyShare = 0.5 + 0.5 * fjordNormal.y;
+  vec3 bounce = mix(vec3(0.29, 0.258, 0.23), vec3(0.55, 0.69, 0.87), skyShare);
+  irradiance = max(irradiance, bounce);
+#endif
+`;
   if (chunk.tonemapping_pars_fragment.includes(LOOK_HOOK)) {
     chunk.tonemapping_pars_fragment = chunk.tonemapping_pars_fragment.replace(LOOK_HOOK, LOOK);
   }

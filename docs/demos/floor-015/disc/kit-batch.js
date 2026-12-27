@@ -1,5 +1,7 @@
 // 大量靜態物件的批次繪製：同一份幾何、同一個材質，以 multi-draw 一次送出。自行做網格剔除、細節等級與陰影清單。
-// ai_assisted: true
+// ai_assisted: true · human_reviewed: false
+import { fittings } from './harbor-fittings.js';
+import { LITE } from '../phone-lite.js';
 import * as THREE from 'three';
 import { loadPacks } from './pack.js';
 import { THIN_PROPS } from '../sight.js';
@@ -9,14 +11,37 @@ export class KitLibrary {
   constructor(packs) {
     this.urls = packs.map((p) => p.url);
     let nv = 0, ni = 0; for (const p of packs) { nv += p.views[1].length / 4; ni += p.views[5].length; }
+    // 額外頂點放在所有封包之後，索引則緊接各自的 LOD，保留一次繪製。
+    const details = new Map();
+    let tail = nv;
+    for (const p of packs) for (const m of p.items) {
+      const part = fittings(m, LITE);
+      if (!part) continue;
+      details.set(m, part);
+      nv += part.vertices.length;
+      ni += part.indices.length;
+    }
     const P = new Uint16Array(nv * 4), N = new Int8Array(nv * 4), U = new Uint16Array(nv * 2), C = new Uint8Array(nv * 4), K = new Uint8Array(nv * 4), thin = new Uint8Array(nv), I = new Uint32Array(ni); let v = 0, q = 0; this.models = new Map();
     for (const p of packs) {
       P.set(p.views[0], v * 4); N.set(p.views[1], v * 4); U.set(p.views[2], v * 2); C.set(p.views[3], v * 4); K.set(p.views[4], v * 4);
       for (const m of p.items) {
-        const a = v + m.v0, s = q + m.i0, src = p.views[5], see = THIN_PROPS.has(m.label); for (let k = 0; k < m.ni; k++) { const w = I[s + k] = src[m.i0 + k] + a; if (see) thin[w] = 1; }
-        let M = this.models.get(m.label); if (!M) this.models.set(m.label, M = {}); let G = M[m.cls]; if (!G) G = M[m.cls] = { off: m.off, sc: m.sc, lods: [null, null, null], ext: [0, 0, 0] }; G.lods[m.lod] = { start: s * 4, count: m.ni }; for (let k = 0; k < 3; k++) G.ext[k] = Math.max(G.ext[k], m.ext[k] / 65535 * m.sc);
+        const a = v + m.v0, s = q, src = p.views[5], see = THIN_PROPS.has(m.label);
+        for (let k = 0; k < m.ni; k++) { const w = I[q++] = src[m.i0 + k] + a; if (see) thin[w] = 1; }
+        const part = details.get(m);
+        if (part) {
+          for (const i of part.indices) I[q++] = tail + i;
+          for (const pt of part.vertices) {
+            P.set(pt.p, tail * 4);
+            N.set(pt.normal, tail * 4);
+            U.set([Math.round(32768 + pt.s * 1024), Math.round(32768 + pt.t * 1024)], tail * 2);
+            C.set(pt.tint, tail * 4);
+            K[tail * 4] = pt.layer;
+            thin[tail++] = Number(see);
+          }
+        }
+        let M = this.models.get(m.label); if (!M) this.models.set(m.label, M = {}); let G = M[m.cls]; if (!G) G = M[m.cls] = { off: m.off, sc: m.sc, lods: [null, null, null], ext: [0, 0, 0] }; G.lods[m.lod] = { start: s * 4, count: q - s }; for (let k = 0; k < 3; k++) G.ext[k] = Math.max(G.ext[k], m.ext[k] / 65535 * m.sc);
       }
-      v += p.views[1].length / 4; q += p.views[5].length;
+      v += p.views[1].length / 4;
     }
     for (const M of this.models.values()) for (const G of Object.values(M)) { G.c = G.ext.map((e, k) => G.off[k] + e / 2); G.r = Math.hypot(...G.ext) / 2; }
     const g = this.geometry = new THREE.BufferGeometry(), drop = function () { this.array = null; }; // 上傳後釋放 CPU 副本
