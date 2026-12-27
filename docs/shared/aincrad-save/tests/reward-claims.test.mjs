@@ -128,6 +128,30 @@ test('搬舊進度和發獎同一份只算一次，先後都一樣（MIGRATION �
   }
 });
 
+test('以前用自己的旗標記領獎：照 MIGRATION 先補記，搬舊存檔、再領、只重來本層都不會多領', async (t) => {
+  const md = readFileSync(new URL('../MIGRATION.md', import.meta.url), 'utf8');
+  const code = [...md.matchAll(/```js\r?\n([\s\S]*?)```/g)].map((m) => m[1]).find((c) => c.includes('moveOldSave'));
+  const { moveOldSave } = await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'));
+  const line = md.match(/`(await save\.patch\(\(w\) => \{ if \(w\.world\(\)\?\.quest_paid[^`]*)`/)[1]; // 說明裡補記的那一行，直接拿來跑
+  const mark = new Function('save', `return (async () => { ${line} })()`);
+  const had = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  t.after(() => { if (had) Object.defineProperty(globalThis, 'localStorage', had); else delete globalThis.localStorage; });
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (k) => (k === 'sao_floor030_save' ? JSON.stringify({ col: 5000 + 2500 + 300, questStep: 7 }) : null) } });
+  const move = (s) => moveOldSave(s, () => assert.fail('不用問'));
+  const reset = (s) => s.patch((w) => w.setWorld({}));
+  for (const [what, paid, steps, col] of [
+    ['領過，再搬舊存檔', true, [mark, move, pay], 2800],
+    ['領過，只重來本層再領', true, [mark, reset, pay], 2500],
+    ['領過，每次載入都補記', true, [mark, mark, reset, mark, move, pay], 2800],
+    ['沒領過，補記不會讓玩家少領', false, [mark, pay, pay], 2500],
+  ]) {
+    const a = memoryAdapter(), s = at(30, a);
+    await s.patch((w) => { if (paid) w.addCol(2500); w.setWorld({ quest_paid: paid }); }); // 舊寫法留下的
+    for (const step of steps) await step(s);
+    assert.deepEqual(seen(a), [col, { f030: ['quest'] }], what);
+  }
+});
+
 test('沒有這個欄位的舊存檔照常讀寫，不會自己多出欄位；其他寫入不影響紀錄', async () => {
   const a = memoryAdapter(), old = createDefault(15, 'KIRITO');
   a.map.set(SLOT, JSON.stringify(old));
