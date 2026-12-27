@@ -2,7 +2,7 @@
 import * as THREE from 'three/webgpu';
 import {
   bumpMap, color as tslColor, float, fog, materialColor, mix, mrt, normalView, normalWorldGeometry,
-  output, pass, positionLocal, positionWorld, rangeFogFactor, texture, vec4, velocity,
+  output, pass, positionLocal, positionWorld, rangeFogFactor, screenUV, smoothstep, texture, vec3, vec4, velocity,
 } from 'three/tsl';
 import { SkyMesh } from 'three/addons/objects/SkyMesh.js';
 import { CSMShadowNode } from 'three/addons/csm/CSMShadowNode.js';
@@ -102,13 +102,15 @@ export async function createEnvironment(canvas: HTMLCanvasElement, camera: THREE
 
   const renderer = new THREE.WebGPURenderer({ canvas, antialias: false, forceWebGL: economical });
   renderer.toneMapping = THREE.AgXToneMapping;
-  renderer.toneMappingExposure = .88;
+  renderer.toneMappingExposure = .94;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   await renderer.init();
 
-  const sun = new THREE.DirectionalLight(0xffbc89, 3.15);
-  const elevation = THREE.MathUtils.degToRad(19);
+  // Golden hour (concept-02: the sun setting in the west): a low warm sun with
+  // long shadows, a cooler, weaker sky fill, so lit faces glow and shade stays blue.
+  const sun = new THREE.DirectionalLight(0xffb06a, 3.7);
+  const elevation = THREE.MathUtils.degToRad(14);
   const azimuth = THREE.MathUtils.degToRad(125);
   const direction = new THREE.Vector3(Math.cos(azimuth) * Math.cos(elevation), Math.sin(elevation), Math.sin(azimuth) * Math.cos(elevation));
   sun.position.copy(direction).multiplyScalar(115);
@@ -118,7 +120,7 @@ export async function createEnvironment(canvas: HTMLCanvasElement, camera: THREE
   sun.shadow.bias = -.0003;
   const csm = new CSMShadowNode(sun, { cascades: 3, maxFar: 180, mode: 'practical' });
   sun.shadow.shadowNode = csm;
-  scene.add(sun, sun.target, new THREE.HemisphereLight(0x97c6f9, 0x584536, .45));
+  scene.add(sun, sun.target, new THREE.HemisphereLight(0x8aa2cf, 0x6e4a30, .36));
 
   const sky = new SkyMesh();
   sky.scale.setScalar(470);
@@ -132,7 +134,7 @@ export async function createEnvironment(canvas: HTMLCanvasElement, camera: THREE
   const pmrem = new THREE.PMREMGenerator(renderer);
   const hdr = pmrem.fromScene(lightProbe, .045, .1, 580, { size: 128 });
   scene.environment = hdr.texture;
-  scene.environmentIntensity = .54;
+  scene.environmentIntensity = .42;
   const twilight = new THREE.MeshBasicNodeMaterial({ side: THREE.BackSide, depthWrite: false, fog: false });
   const directionNode = positionLocal.normalize();
   const high = directionNode.y.smoothstep(-.03, .72);
@@ -147,8 +149,20 @@ export async function createEnvironment(canvas: HTMLCanvasElement, camera: THREE
   const post = new THREE.RenderPipeline(renderer);
   const scenePass = pass(scene, camera);
   let disposeEffects = () => {};
+  // Grade (linear, before tone mapping): a touch more saturation, cool shadows and
+  // amber highlights, and a soft vignette. Same node on both backends.
+  const grade = (input: THREE.Node<'vec4'>) => {
+    const c = input.rgb;
+    const lum = c.dot(vec3(.2126, .7152, .0722));
+    const rich = mix(vec3(lum), c, 1.16);
+    const shade = float(1).sub(smoothstep(.02, .32, lum)).mul(.55);
+    const light = smoothstep(.22, 1.3, lum).mul(.5);
+    const toned = rich.mul(mix(vec3(1), vec3(.9, .98, 1.1), shade)).mul(mix(vec3(1), vec3(1.1, 1.0, .86), light));
+    const vignette = float(1).sub(smoothstep(.42, .9, screenUV.sub(.5).length().mul(1.25)).mul(.28));
+    return vec4(toned.mul(vignette), input.a);
+  };
   if (economical) {
-    post.outputNode = scenePass;
+    post.outputNode = grade(scenePass);
   } else {
     scenePass.setMRT(mrt({ output, normal: normalView, velocity }));
     const color = scenePass.getTextureNode();
@@ -164,7 +178,7 @@ export async function createEnvironment(canvas: HTMLCanvasElement, camera: THREE
     const integrated = vec4(color.rgb.mul(mix(.68, 1, ambientOcclusion.getTextureNode().r))
       .add(reflection.getTextureNode().rgb.mul(.11)), color.a);
     const antiAlias = traa(integrated, depth, scenePass.getTextureNode('velocity'), camera);
-    post.outputNode = antiAlias;
+    post.outputNode = grade(antiAlias);
     disposeEffects = () => { ambientOcclusion.dispose(); reflection.dispose(); antiAlias.dispose(); };
   }
 

@@ -88,7 +88,8 @@ export function createWorld(scene, materials) {
     // Three facades and three roofs, picked from their own seed so the rest of the
     // layout keeps its random sequence. Windows vary in size and only some are lit.
     const facadeRandom = seedRandom(8484);
-    const WALLS = [0x304057, 0x3b3f4f, 0x2c3a48];
+    // iron grey, rust-brick and slate: warmer than the old three blue-greys
+    const WALLS = [0x4a4c55, 0x6a4c3e, 0x3b4a5e];
     function tower(zone, x, z, w, h, y) {
         const arr = metal[zone];
         const fine = details[zone];
