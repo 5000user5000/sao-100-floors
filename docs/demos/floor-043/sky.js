@@ -443,6 +443,24 @@ export function climate(scene, renderer, camera) {
         if (scene.fog) scene.fog.density = 0.002;
         return;
       }
+      if (id === 'T04') {
+        // 塔裡：高窗斜照下來的光，越往上越亮，底下靠壁燈。
+        const high = Math.min(1, Math.max(0, p.y / 330)),
+          low = dusk.value;
+        light.target.position.copy(p);
+        light.position.copy(p).add(new T.Vector3(-88, 170, 96).applyAxisAngle(new T.Vector3(0, 1, 0), -step));
+        light.color.set(low ? 0xffa763 : 0xffd9a4);
+        light.intensity = (low ? 1.7 : 2.5) + 0.7 * high;
+        hemi.color.set(0x9fb2dd);
+        hemi.groundColor.set(0x8a6748);
+        hemi.intensity = 0.6 + 0.25 * high;
+        scene.environmentIntensity = 0.34 + 0.14 * high;
+        if (scene.fog) {
+          scene.fog.color.set(0x4a3f3d).lerp(new T.Color(0x8d8078), high);
+          scene.fog.density = 0.0052;
+        }
+        return;
+      }
       if (id === 'T01' || id === 'S06') {
         const inner = id === 'T01',
           warm = !!dusk.value;

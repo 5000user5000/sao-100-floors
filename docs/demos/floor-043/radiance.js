@@ -451,7 +451,7 @@ export function probes(scene, footY = () => 0) {
         // 進場的地方有現成的一份，優先採用。
         next = own.field ??= { tex: own.tex, unit: own.unit, span: own.span };
         own.field.gain = moonlit.value && shelf(id, true) ? 0.3 : 1;
-      } else if ((roamed || own || failed.has(key)) && camera.position.y - footY(camera.position) < 90) stream(camera, lampTime() + '-' + moonlit.value + '-' + aspect());
+      } else if (id !== 'T04' && (roamed || own || failed.has(key)) && camera.position.y - footY(camera.position) < 90) stream(camera, lampTime() + '-' + moonlit.value + '-' + aspect());
       if (next && next !== active && next !== coming) {
         // 剛進場直接換上，途中走回來才漸變。
         if (!active || !roaming) [active, coming] = [next, null];
@@ -467,7 +467,8 @@ export function probes(scene, footY = () => 0) {
         drop(active);
         [active, coming] = [coming, null];
       }
-      load(active, '');
+      // 塔裡走動時不取樣，直接用天光。
+      load(id === 'T04' ? null : active, '');
       load(coming, 'Next');
       uniforms.probeMix.value = coming ? mix : 0;
       return !!coming;

@@ -48,9 +48,48 @@ function away(caps) {
   }
   return best;
 }
+// 甲片、鏈子這類零碎的小塊各自是分開的。整塊跟著同一根骨頭，才不會被兩根骨頭扯成一條絲。
+function unite(geo, ids, weights, limit) {
+  const pos = geo.attributes.position,
+    list = geo.index.array,
+    spots = new Map(),
+    seat = new Uint32Array(pos.count);
+  for (let i = 0; i < pos.count; i++) {
+    const k = pos.getX(i).toFixed(4) + ',' + pos.getY(i).toFixed(4) + ',' + pos.getZ(i).toFixed(4);
+    if (!spots.has(k)) spots.set(k, spots.size);
+    seat[i] = spots.get(k);
+  }
+  const up = Uint32Array.from({ length: spots.size }, (_, i) => i),
+    top = (i) => {
+      while (up[i] !== i) i = up[i] = up[up[i]];
+      return i;
+    };
+  for (let i = 0; i < list.length; i += 3) {
+    const r = top(seat[list[i]]);
+    up[top(seat[list[i + 1]])] = r;
+    up[top(seat[list[i + 2]])] = r;
+  }
+  const parts = new Map();
+  for (let i = 0; i < pos.count; i++) {
+    const r = top(seat[i]);
+    if (!parts.has(r)) parts.set(r, []);
+    parts.get(r).push(i);
+  }
+  for (const part of parts.values()) {
+    if (part.length > limit) continue;
+    const votes = new Map();
+    for (const i of part) votes.set(ids[i * 4], (votes.get(ids[i * 4]) ?? 0) + 1);
+    if (votes.size < 2) continue;
+    const [win] = [...votes].sort((x, y) => y[1] - x[1])[0],
+      model = part.find((i) => ids[i * 4] === win) * 4;
+    for (const i of part) for (let s = 0; s < 4; s++) ((ids[i * 4 + s] = ids[model + s]), (weights[i * 4 + s] = weights[model + s]));
+  }
+}
 // 同一份模型只綁一次，每隻怪物共用幾何，各有自己的骨架。
-export function bind(kind, source) {
-  const plan = plans[kind],
+// custom 給不在這裡的骨架用：plan、soft（關節交融的寬度，可以依兩根骨頭而定）、
+// prep（先整理幾何，傳回哪些頂點固定歸哪根骨頭，一片翼膜可以由幾根骨頭分擔）。
+export function bind(kind, source, custom = null) {
+  const plan = custom?.plan ?? plans[kind],
     index = new Map(plan.map((q, i) => [q.name, i])),
     made = [];
   source.updateMatrixWorld(true);
@@ -60,8 +99,18 @@ export function bind(kind, source) {
       pos = geo.attributes.position,
       n = pos.count,
       ids = new Uint8Array(n * 4),
-      weights = new Float32Array(n * 4);
+      weights = new Float32Array(n * 4),
+      fixed = custom?.prep?.(geo);
     for (let i = 0; i < n; i++) {
+      if (Array.isArray(fixed?.[i])) {
+        fixed[i].forEach(([name, w], s) => ((ids[i * 4 + s] = index.get(name)), (weights[i * 4 + s] = w)));
+        continue;
+      }
+      if (fixed?.[i]) {
+        ids[i * 4] = index.get(fixed[i]);
+        weights[i * 4] = 1;
+        continue;
+      }
       p.fromBufferAttribute(pos, i);
       // 剪娘的手肘貼著裙甲，界線以外一定屬於手。
       const beyond = kind === 'shears' && p.y < 0.645 && p.y > 0.2 && abs(p.x) > min(0.15, 0.128 + (0.6 - p.y) * 0.6);
@@ -69,7 +118,7 @@ export function bind(kind, source) {
       let k = 0;
       for (let j = 1; j < near.length; j++) if (near[j] < near[k]) k = j;
       // 相連的兩根骨頭在關節處交融，其餘部位整塊跟著一根骨頭，像木偶一樣硬。
-      const kin = plan.map((q, j) => (j === k ? 1 : q.parent === plan[k].name || plan[k].parent === q.name ? exp((near[k] - near[j]) / (kind === 'shears' && plan[j].name !== 'head' ? 0.014 : 0.007)) : 0)),
+      const kin = plan.map((q, j) => (j === k ? 1 : q.parent === plan[k].name || plan[k].parent === q.name ? exp((near[k] - near[j]) / ((typeof custom?.soft === 'function' ? custom.soft(plan[k].name, q.name) : custom?.soft) ?? (kind === 'shears' && plan[j].name !== 'head' ? 0.014 : 0.007))) : 0)),
         order = kin.map((w, j) => [w, j]).sort((x, y) => y[0] - x[0]).slice(0, 4),
         sum = order.reduce((s, [w]) => s + w, 0);
       order.forEach(([w, j], s) => {
@@ -77,6 +126,7 @@ export function bind(kind, source) {
         weights[i * 4 + s] = w / sum;
       });
     }
+    if (custom?.whole) unite(geo, ids, weights, custom.whole);
     geo.setAttribute('skinIndex', new T.BufferAttribute(ids, 4));
     geo.setAttribute('skinWeight', new T.BufferAttribute(weights, 4));
     // 模型的手肘和裙甲黏著幾片面，手一抬就被拉長。跨在手和身體之間的面不要。
@@ -119,7 +169,7 @@ export function bind(kind, source) {
         });
       const bone = Object.fromEntries(plan.map((q, i) => [q.name, bones[i]])),
         rest = Object.fromEntries(plan.map((q) => [q.name, q.at]));
-      return { root, spin, bone, rest, skins, tall, kind, tip: new T.Vector3(...tips[kind]) };
+      return { root, spin, bone, rest, skins, tall, kind, tip: new T.Vector3(...(tips[kind] ?? [0, 0, 0])) };
     },
   };
 }

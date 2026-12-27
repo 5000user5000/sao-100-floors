@@ -1,5 +1,9 @@
 import { verdure, crownClump } from './verdure.js';
 import { stand } from './realm-plan.js';
+import { clearway } from './kiln-plan.js';
+import { clearway as railway } from './rail-plan.js';
+import { clearing, floorOf, hollow, survey } from './quarry-plan.js';
+import { quarryGround } from './quarry-scene.js';
 import { terrainVisibility } from './terrain-visibility.js';
 import { apart } from './apart.js';
 import { limb, fern } from './understory.js';
@@ -51,7 +55,7 @@ export function soil(i, x, r) {
   return y.getY(n + 230) * (a + b - 1) + (1 - b) * y.getY(n + 1) + (1 - a) * y.getY(n + 229);
 }
 import { flow, breeze, currentGLSL, swellGLSL, bands, gusts, vec } from './field-wind.js';
-import { fields, glades, tracks, species } from './field-plan.js';
+import { fields, tracks, species } from './field-plan.js';
 export { trail } from './field-plan.js';
 // 踩踏蒙版只覆蓋鏡頭附近，地表與植株共享同一組地圖座標。
 const pixels = new Uint8Array(512 * 512);
@@ -132,7 +136,6 @@ function meadow(i) {
       float b=noise(vMapUv*8.);
       float track=abs(soil.x-${tracks[i].toFixed(1).replace('-', '(-') + (tracks[i] < 0 ? ')' : '')}-2.2-2.45*sin((soil.y-1146.)*.138)-4.35*sin((soil.y-1146.)*.041));
       float d=${i === 0 ? 'abs(track-.77)' : i === 2 || i === 4 ? '30.' : 'track'};
-      ${i === 1 ? glades.map(([x, r, w]) => `d=min(d,length(soil-vec2(${vec([x, r])}))-${(w - 0.7).toFixed(1)}+2.2*(noise(soil*.61)-.5));`).join('') : ''}
       float sand=1.-smoothstep(${i === 0 ? '.12,.33' : '.42,.86'},d+warp.y*.2-.1);
       float distanceToGround=length(cameraPosition-vEarth);
       // 三十多米外全由花色蓋住，底下的泥土和貼圖不必算。
@@ -186,10 +189,7 @@ function meadow(i) {
       float sweep=current(vec2(soil.x,-soil.y));
       diffuseColor.rgb*=1.+(.083*sweep+.34*(swell(vec2(soil.x,-soil.y),${vec(gusts[i])})-${(0.31 * gusts[i][2]).toFixed(3)}*min(1.5,breeze)))*smoothstep(11.,53.,distanceToGround);
       }
- // 雲隙光在坡面掃過，亮處偏暖，陰面留冷色，沿用原本的雲影取樣。
- float cloud=smoothstep(.24,.76,shade)*smoothstep(16.,105.,distanceToGround);
- diffuseColor.rgb*=mix(.43,1.06,smoothstep(1.,26.,distanceToGround))*(.69+.46*shade);
- diffuseColor.rgb*=mix(vec3(.94,.97,1.04),vec3(1.28,1.15,1.02),cloud);
+ diffuseColor.rgb*=mix(.43,1.06,smoothstep(1.,26.,distanceToGround))*(.71+.49*shade);
  diffuseColor.rgb+=vec3(.106,.097,.04)*smoothstep(.69,.89,petals)*smoothstep(25.,64.,distanceToGround);
       vec2 markUV=(soil-scuffOrigin)/64.+.5;
       if(scuffZone==${i}.0 && max(abs(markUV.x-.5),abs(markUV.y-.5))<.5){
@@ -313,7 +313,18 @@ export function swatches(id, hide) {
     return o;
   });
 }
+// 讓開以前的高度。
+let raw = null;
 function ground(parent, i, field, { index, ends, position, normal, color, uv }) {
+  // 採石場的石台、深坑和運石道另有自己的地面，這裡的網格先往下讓。
+  if (i === 4 && !field) {
+    raw = Float32Array.from({ length: position.length / 3 }, (_, k) => position[3 * k + 1]);
+    survey((x, r) => slope(4, x, r, (n) => raw[n]));
+    for (let k = 0; k < position.length; k += 3) {
+      const low = hollow(position[k], -position[k + 2]);
+      if (low !== null && low < position[k + 1]) position[k + 1] = low;
+    }
+  }
   const geo = new T.BufferGeometry();
   for (const [name, data, n] of [
     ['position', position, 3],
@@ -414,6 +425,9 @@ function forest(g) {
 // 按侵蝕後的實際三角面反算高度，橫向擾動的格子也能貼地。
 export function realmFloor(i, x, r) {
   if (i === 1) return -2;
+  return i === 4 ? floorOf(x, r, () => slope(4, x, r)) : slope(i, x, r);
+}
+function slope(i, x, r, tall = (n) => peaks[i].attributes.position.getY(n)) {
   if (r <= gate || r >= R - 0.02 || Math.abs(x) >= ((R - r) * span) / (R - gate) || !peaks[i])
     return height(i, false, x, r);
   const v = ((r - gate) * rockY) / (R - gate),
@@ -434,14 +448,14 @@ export function realmFloor(i, x, r) {
   const d = x - plane.getX(n + 1) * (1 - b) - plane.getX(m) * b;
   if (d < 0)
     return (
-      (1 - b) * plane.getY(n + 1) +
-      b * plane.getY(m) +
-      (d * (plane.getY(n + 1) - plane.getY(n))) / (plane.getX(n + 1) - plane.getX(n))
+      (1 - b) * tall(n + 1) +
+      b * tall(m) +
+      (d * (tall(n + 1) - tall(n))) / (plane.getX(n + 1) - plane.getX(n))
     );
   return (
-    (1 - b) * plane.getY(n + 1) +
-    b * plane.getY(m) +
-    (d * (plane.getY(m + 1) - plane.getY(m))) / Math.max(0.00001, plane.getX(m + 1) - plane.getX(m))
+    (1 - b) * tall(n + 1) +
+    b * tall(m) +
+    (d * (tall(m + 1) - tall(m))) / Math.max(0.00001, plane.getX(m + 1) - plane.getX(m))
   );
 }
 function rockBase(i, x, r) {
@@ -504,8 +518,14 @@ function details(g, i) {
     if (Math.hypot(x, r - tower) < 42) continue;
     const y = rockBase(i, x, r),
       h = 3 + rand() ** 3 * 25;
+    if (i === 0 && railway(x, r, 1 + h * 0.4)) continue;
+    // 採石場和運石道上不放岩塊。先抽掉它的三個轉角，後面的岩塊才留在原位。
+    if (i === 4 && clearing(x, r, h * 0.7)) {
+      for (let k = 0; k < 3; k++) rand();
+      continue;
+    }
     if (i === 3) {
-      if (Math.hypot(x - 14, r - 1040) < 32) continue;
+      if (Math.hypot(x - 14, r - 1040) < 32 || clearway(x, r, h * 0.4)) continue;
       for (let k = 0; k < 2; k++)
         b.add(flame, plume, 0xffffff, x, y + h * 0.32, -r, h * 0.85, h * 0.85, 1, (k * pi) / 2 + 1);
     } else {
@@ -564,6 +584,7 @@ export async function wild(scene, reliefs, breathe = () => {}) {
     const g = group(scene, -a);
     ground(g, i, false, reliefs[5 + i]);
     terrain.push([g.children[0], i, false]);
+    if (i === 4) quarryGround(g);
     await breathe();
     const props = group(g);
     if (i === 2) forest(props);

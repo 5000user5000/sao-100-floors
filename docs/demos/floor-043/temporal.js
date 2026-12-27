@@ -15,6 +15,11 @@ const halton = (i, b) => {
 };
 const offsets = Array.from({ length: 16 }, (_, i) => [halton(i + 1, 2) - 0.5, halton(i + 1, 3) - 0.5]);
 
+// 花瓣、蝴蝶這類又小又快的東西，畫的時候把透明度寫成這個記號，疊合時就知道要用新的畫面。
+// 直接畫上螢幕時沒有這道工序，要寫回一。
+const MARK = 0.25;
+export const swift = { value: 1 };
+
 export function temporal(renderer) {
   const make = () =>
     new T.WebGLRenderTarget(1, 1, { type: T.HalfFloatType, depthBuffer: false, minFilter: T.LinearFilter, magFilter: T.LinearFilter });
@@ -73,7 +78,7 @@ export function temporal(renderer) {
  void main(){
    vec2 at=p/grain+nudge,base=floor(at);
    ivec2 far=textureSize(fresh,0)-1,home=ivec2(base);
-   vec3 sum=vec3(0.),m1=vec3(0.),m2=vec3(0.);float total=0.,near=1.,peak=0.,mass=0.;ivec2 front=home;bool coarse=grain.x>cell.x*1.02;
+   vec3 sum=vec3(0.),m1=vec3(0.),m2=vec3(0.);float total=0.,near=1.,peak=0.,mass=0.,hot=0.;ivec2 front=home;bool coarse=grain.x>cell.x*1.02;
    // 高斯權重可拆成兩軸，九格共用六個指數值。原生解析度不需計算第二組。
    vec2 delta=vec2(home)+.5-at;
    vec3 dx=delta.x+vec3(-1.,0.,1.),dy=delta.y+vec3(-1.,0.,1.);
@@ -82,9 +87,9 @@ export function temporal(renderer) {
    if(coarse){vx=exp(-.9*dx*dx);vy=exp(-.9*dy*dy);}
    for(int i=0;i<9;i++){
      ivec2 o=ivec2(i%3-1,i/3-1),q=clamp(home+o,ivec2(0),far);
-     vec3 c=toY(texelFetch(fresh,q,0).rgb);
+     vec4 raw=texelFetch(fresh,q,0);vec3 c=toY(raw.rgb);
      float w=wx[i%3]*wy[i/3];
-     sum+=c*w;total+=w;peak=max(peak,w);
+     sum+=c*w;total+=w;peak=max(peak,w);hot+=w*(1.-smoothstep(.01,.04,abs(raw.a-${MARK.toFixed(2)})));
      // 低解析度時按距離加權，否則同一格裡裁色的範圍都一樣，邊緣會變成一塊一塊。
      float v=vx[i%3]*vy[i/3];
      m1+=c*v;m2+=c*c*v;mass+=v;
@@ -93,7 +98,8 @@ export function temporal(renderer) {
      if(z<near){near=z;front=q;}
    }
    vec3 now=sum/total;
-   if(blank>.5){gl_FragColor=vec4(toRGB(now),1.);return;}
+   hot=smoothstep(.02,.4,hot/total);
+   if(blank>.5){gl_FragColor=vec4(toRGB(now),hot);return;}
    vec4 seen=vec4((vec2(front)+.5)*grain*2.-1.,near*2.-1.,1.),was=rewind*seen,spot=locate*seen;
    // 落在某個人身上的點，跟著那個人退回上一幀，而不是當成不動的景物。
    float own=0.;
@@ -105,7 +111,7 @@ export function temporal(renderer) {
    }
    vec4 here=vec4((vec2(front)+.5-nudge)*grain,0.,0.);
    vec2 shift=was.xy/was.w*.5+.5-here.xy,uv=p+shift;
-   if(was.w<=0.||any(lessThan(uv,vec2(0.)))||any(greaterThan(uv,vec2(1.)))){gl_FragColor=vec4(toRGB(now),1.);return;}
+   if(was.w<=0.||any(lessThan(uv,vec2(0.)))||any(greaterThan(uv,vec2(1.)))){gl_FragColor=vec4(toRGB(now),hot);return;}
    m1/=mass;
    float box=lively(p),live=box*brisk*(1.-own),calm=still*(1.-max(live,own));
    vec3 spread=sqrt(max(m2/mass-m1*m1,vec3(0.)))*mix(1.1,2.6,calm)*(1.-.25*live)+.002;
@@ -117,10 +123,13 @@ export function temporal(renderer) {
    rate=mix(rate,.24,smoothstep(1.2,4.,over)*(1.-calm*.7));
    // 手腳的擺動沒有逐點追蹤，人身上多用一點新的畫面。
    rate=max(rate,max(.42*live,mix(.12,.32,brisk)*own));
+   // 花瓣和蝴蝶直接用新的畫面。它們剛離開的地方也要換掉，才不會留下淡淡的影子。
+   float left=max(0.,texture2D(history,uv).a-hot);
+   rate=max(rate,(1.-calm)*max(.92*hot,.8*left));
    // 按亮度加權，細小的反光點不會一閃一閃。
    float wn=rate/(1.+now.x),wo=(1.-rate)/(1.+old.x);
    vec3 col=toRGB((now*wn+old*wo)/(wn+wo));
-   gl_FragColor=vec4(any(isnan(col))?toRGB(now):col,1.);
+   gl_FragColor=vec4(any(isnan(col))?toRGB(now):col,hot);
  }`,
   });
   const show = new T.ShaderMaterial({
@@ -198,7 +207,8 @@ export function temporal(renderer) {
       }
       calm = known && steady.equals(now) ? calm + 1 : 0;
       steady.copy(now);
-      uniforms.still.value = calm > 0 ? 1 : 0;
+      // 花海一直在動，每幀都會重新起算，第一幀還不能當作靜止。
+      uniforms.still.value = calm > 1 ? 1 : 0;
       uniforms.blank.value = known ? 0 : 1;
       uniforms.fresh.value = picture;
       uniforms.surface.value = depth;

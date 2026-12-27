@@ -1,0 +1,469 @@
+/* 守層戰的介面。間距以四像素為一格，外緣和動效沿用 duel.css 的變數。 */
+
+/* 六條血：打掉的留一道空槽，壓在底下的還沒亮。 */
+#duel.raid #lord div {
+  gap: 3px;
+}
+#duel.raid #lord i {
+  height: 7px;
+}
+#lord i.under {
+  opacity: 0.62;
+}
+#lord.come i:nth-child(5) {
+  animation-delay: 0.56s;
+}
+#lord.come i:nth-child(6) {
+  animation-delay: 0.7s;
+}
+
+/* 打頭目時任務面板先讓開，位置留給隊友。 */
+body:has(#duel.raid) #goal {
+  opacity: 0;
+}
+#duel #calls .ready kbd {
+  color: #fff;
+  background: #4a545d;
+}
+
+/* ---- 隊友，排在自己的血條下面 ---- */
+#duel #crew {
+  left: calc(var(--rim) + env(safe-area-inset-left));
+  top: calc(var(--rim) + 116px + env(safe-area-inset-top));
+  display: grid;
+  gap: 8px;
+  opacity: 0;
+  translate: -12px 0;
+  transition: opacity 0.2s, translate 0.32s var(--out);
+}
+#duel.raid #crew {
+  opacity: 1;
+  translate: 0;
+}
+#crew p {
+  --from: #7cc51f;
+  --to: #b9ea4c;
+  display: grid;
+  grid-template-columns: 56px 36px 128px;
+  align-items: center;
+  gap: 8px;
+  height: 24px;
+  padding: 0 12px 0 10px;
+  background: linear-gradient(90deg, #f4f7f9cc, #f4f7f97a);
+  color: var(--ink);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 8px) 100%, 0 100%);
+  transition: opacity 0.2s;
+}
+#duel #crew b {
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+#duel #crew small {
+  font-size: 11px;
+  opacity: 0.72;
+}
+#crew i {
+  position: relative;
+  height: 8px;
+  background: linear-gradient(#0f171ecc, #26313ab3);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 5px) 100%, 0 100%);
+}
+#crew :is(s, u) {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 50%;
+}
+#crew s {
+  background: #ff7a66;
+  transform: scaleX(var(--late, 1));
+}
+#crew u {
+  background: linear-gradient(#ffffff7a, #ffffff10 42%, #0000 44%), linear-gradient(90deg, var(--from), var(--to));
+  transform: scaleX(var(--now, 1));
+}
+#crew p[data-tone='hurt'] {
+  --from: #e2a40e;
+  --to: #ffdc4d;
+}
+#crew p[data-tone='dire'] {
+  --from: #c21f22;
+  --to: #ff5b4a;
+}
+#crew p.away {
+  opacity: 0.56;
+}
+#crew p.busy {
+  box-shadow: inset 3px 0 0 var(--amber);
+}
+
+/* ---- 三個指令 ---- */
+#duel #calls {
+  left: calc(var(--rim) + env(safe-area-inset-left));
+  bottom: calc(var(--rim) + 56px + env(safe-area-inset-bottom));
+  display: flex;
+  gap: 8px;
+  translate: 0 12px;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.2s, translate 0.32s var(--out), visibility 0s 0.2s;
+}
+#duel.raid #calls {
+  opacity: 1;
+  translate: 0;
+  visibility: visible;
+  transition-delay: 0s;
+}
+#calls button {
+  position: relative;
+  display: grid;
+  grid-template-columns: 20px 24px auto auto;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 16px 0 10px;
+  font: 600 14px/1 var(--ui);
+  color: #e9eef2;
+  background: #1a242cc7;
+  border: 0;
+  border-radius: 4px;
+  overflow: hidden;
+  pointer-events: auto;
+  cursor: pointer;
+  opacity: 0.72;
+  transition: opacity 0.2s, background 0.2s, color 0.2s, scale 0.12s;
+}
+#calls button[hidden] {
+  display: none;
+}
+#calls button:active {
+  scale: 0.96;
+}
+#calls button:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: 2px;
+}
+#calls button.ready {
+  opacity: 1;
+  color: var(--ink);
+  background: var(--sheet);
+}
+#calls em svg {
+  display: block;
+  width: 24px;
+  height: 24px;
+}
+#calls span,
+#duel #calls small {
+  position: relative;
+  white-space: nowrap;
+}
+#duel #calls small {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.78;
+}
+#calls small:empty {
+  display: none;
+}
+/* 還要等多久：由左往右退去的一層。 */
+#calls i {
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  background: var(--amber);
+  transform-origin: 0 50%;
+  scale: var(--wait, 0) 1;
+}
+#calls q {
+  display: none;
+  gap: 5px;
+  quotes: none;
+}
+#calls q u {
+  width: 7px;
+  height: 7px;
+  rotate: 45deg;
+  background: #8a7a4a66;
+  transition: background 0.1s, box-shadow 0.1s;
+}
+#calls q u.on {
+  background: #ffb400;
+  box-shadow: 0 0 6px #ffc94d;
+}
+#calls .fifth {
+  grid-template-columns: 20px 24px auto auto;
+  color: #4a3200;
+  background: linear-gradient(#fff6d6, #ffe08a);
+  box-shadow: 0 0 0 1px #fff1b8, 0 0 24px #ffcf5a80;
+}
+#calls .fifth q {
+  display: flex;
+}
+#calls .ring q u:last-child {
+  outline: 1px solid #7a5600;
+}
+#calls .ring {
+  animation: f43-chime 0.26s var(--out);
+}
+@keyframes f43-chime {
+  30% {
+    scale: 1.05;
+    filter: brightness(1.2);
+  }
+}
+
+/* ---- 五條銅線 ---- */
+#duel #lines {
+  right: calc(var(--rim) + env(safe-area-inset-right));
+  top: calc(var(--rim) + 212px + env(safe-area-inset-top));
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  opacity: 0;
+  translate: 12px 0;
+  transition: opacity 0.2s, translate 0.32s var(--out);
+}
+#duel #lines.on {
+  opacity: 1;
+  translate: 0;
+}
+#lines svg {
+  width: 104px;
+  height: 104px;
+  padding: 8px;
+  background: radial-gradient(closest-side, #131b22d9 92%, #0000 94%);
+}
+#lines .heat {
+  stroke: #ffffff70;
+  stroke-width: 2;
+  stroke-dasharray: 100;
+  rotate: -90deg;
+  transform-origin: 50% 50%;
+}
+#lines.hot .heat {
+  stroke: #ff8a2b;
+  stroke-width: 3;
+}
+#lines g {
+  --tint: #ffc43b;
+  stroke: var(--tint);
+}
+#lines [data-line='water'] {
+  --tint: #35bffc;
+}
+#lines [data-line='wood'] {
+  --tint: #73da61;
+}
+#lines [data-line='fire'] {
+  --tint: #ff5a33;
+}
+#lines [data-line='earth'] {
+  --tint: #d99264;
+}
+#lines path {
+  stroke-width: 2.4;
+}
+#lines .slot {
+  fill: var(--tint);
+  stroke: none;
+}
+#lines .hold {
+  stroke: #f7f9fb;
+  stroke-width: 1.4;
+  stroke-dasharray: 100;
+  opacity: 0;
+  rotate: -90deg;
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+}
+#lines.hot [data-state='live'] {
+  animation: f43-glow 0.5s ease-in-out infinite alternate;
+}
+#lines [data-state='cut'] path {
+  opacity: 0.2;
+}
+#lines [data-state='cut'] .slot {
+  fill: #6d777f;
+}
+#lines [data-state='cut'] .hold {
+  opacity: 1;
+}
+#lines [data-state='half'] .slot {
+  fill: #0000;
+  stroke: var(--tint);
+  stroke-width: 1.8;
+}
+#lines [data-state='caked'] .slot {
+  fill: #3a2420;
+  stroke: #ff6a3a;
+  stroke-width: 1;
+}
+@keyframes f43-glow {
+  to {
+    filter: brightness(1.7) drop-shadow(0 0 3px var(--tint));
+  }
+}
+#lines p {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  text-shadow: 0 0 6px #000c, 0 1px 2px #000;
+}
+#duel #lines b {
+  font-size: 18px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+#duel #lines small {
+  font-size: 12px;
+}
+
+/* ---- 蛋殼倒數 ---- */
+#duel #shell {
+  left: 50%;
+  top: calc(var(--rim) + env(safe-area-inset-top));
+  display: grid;
+  grid-template-columns: 56px auto;
+  align-items: center;
+  gap: 16px;
+  padding: 10px 28px 10px 12px;
+  color: var(--ink);
+  background: var(--sheet);
+  border-radius: 34px;
+  box-shadow: 0 6px 20px #06121c40;
+  opacity: 0;
+  translate: -50% -12px;
+  transition: opacity 0.2s, translate 0.32s var(--out);
+}
+#duel #shell.on {
+  opacity: 1;
+  translate: -50% 0;
+}
+#shell svg {
+  grid-area: 1 / 1;
+  width: 56px;
+  height: 56px;
+}
+#shell circle {
+  stroke: #d5dce1;
+  stroke-width: 4;
+}
+#shell .run {
+  stroke: var(--amber);
+  stroke-dasharray: 100;
+  rotate: -90deg;
+  transform-origin: 50% 50%;
+}
+#shell.late .run {
+  stroke: #d8303a;
+}
+#duel #shell > b {
+  grid-area: 1 / 1;
+  justify-self: center;
+  font-size: 20px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+#shell p {
+  display: grid;
+  gap: 4px;
+}
+#shell span {
+  font-size: 16px;
+  font-weight: 600;
+}
+#duel #shell small {
+  font-size: 13px;
+  opacity: 0.8;
+  white-space: nowrap;
+}
+
+/* ---- 齊踩踏板的倒數 ---- */
+#duel #tick {
+  left: 50%;
+  top: 34%;
+  translate: -50% -50%;
+  font: 300 84px/1 var(--ui);
+  text-shadow: 0 2px 18px #0a1a24cc;
+  opacity: 0;
+}
+#duel #tick.on {
+  animation: f43-tick 0.8s var(--out);
+}
+@keyframes f43-tick {
+  0% {
+    opacity: 0;
+    scale: 1.5;
+  }
+  18%,
+  60% {
+    opacity: 1;
+    scale: 1;
+  }
+}
+
+@media (max-width: 1100px) {
+  #duel #crew {
+    top: calc(196px + env(safe-area-inset-top));
+  }
+  #crew p {
+    grid-template-columns: 52px 84px;
+  }
+  #duel #crew small {
+    display: none;
+  }
+  #duel #shell {
+    top: calc(118px + env(safe-area-inset-top));
+  }
+  #duel #lines svg {
+    width: 84px;
+    height: 84px;
+  }
+}
+/* 窄畫面上道具列折成兩行，指令再往上讓一行。 */
+@media (max-width: 620px) {
+  #duel #calls {
+    bottom: calc(var(--rim) + 112px + env(safe-area-inset-bottom));
+  }
+}
+/* 觸控：指令直排在左側，讓開搖桿和右邊的按鈕。 */
+body.pad #duel #calls {
+  left: calc(var(--rim) + env(safe-area-inset-left));
+  bottom: 42%;
+  flex-direction: column;
+  translate: 0;
+}
+body.pad #calls kbd {
+  display: none;
+}
+body.pad #calls button {
+  grid-template-columns: 24px auto auto;
+  min-height: 44px;
+}
+@media (max-height: 540px) {
+  #duel #crew {
+    top: calc(104px + env(safe-area-inset-top));
+    gap: 4px;
+  }
+  #crew p {
+    grid-template-columns: 48px 72px;
+    height: 20px;
+  }
+  body.pad #duel #calls {
+    bottom: 34%;
+    flex-direction: row;
+  }
+  body.pad #calls span {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #duel :is(#crew, #lines) {
+    translate: none;
+  }
+  #lines.hot [data-state='live'],
+  #calls .ring {
+    animation: none;
+  }
+}

@@ -91,7 +91,7 @@ const shard = crystal(),
   ore = strata(0, true),
   clay = strata(4, true),
   bark = strata(2, true);
-const basalt = strata(3, true);
+export const basalt = strata(3, true);
 // 對相同座標使用相同位移，避免非索引網格在崩落時沿三角形邊緣開縫。
 function weathered(detail, terrace) {
   const geo = new T.IcosahedronGeometry(1, detail),
