@@ -58,13 +58,19 @@ a { color: #ffe0a3; }
 }
 #where.on { opacity: 1; }
 #where b { display: block; font-size: clamp(26px, 4.4vw, 44px); font-weight: 500; letter-spacing: .14em; text-indent: .14em; }
+/* 說明那一行：左右各留 16px，最多兩行。手機直拿時本來會頂到畫面兩邊 */
 #where span {
   display: block;
-  margin-top: .5em;
+  max-width: min(34em, 100% - 32px);
+  margin: .5em auto 0;
+  text-wrap: balance;
   font-size: clamp(15px, 1.7vw, 18px);
   font-weight: 600;
   text-shadow: 0 0 2px #1b1812, 0 1px 4px #1b1812, 0 0 16px var(--edge);
 }
+
+#where.short span { word-break: keep-all; overflow-wrap: anywhere; } /* 和 #tell.short 一樣：短的斷在標點後面 */
+@media (max-width: 340px) { #where span { font-size: 14px; } } /* 最長的一句 39 個字 */
 
 /* 一句話與生命 */
 #tell {
@@ -83,6 +89,8 @@ a { color: #ffe0a3; }
   text-shadow: 0 0 2px #1b1812, 0 1px 5px #1b1812, 0 0 14px var(--edge);
 }
 #tell.on { opacity: 1; }
+/* 短的話（hud.js 的 SHORT）：兩行差不多長，斷在標點後面，不讓最後一個字自己一行。三個要一起。長的不用，直拿會多出一行 */
+#tell.short { text-wrap: balance; word-break: keep-all; overflow-wrap: anywhere; }
 /* 路上的課：做到才收的那一句，要一眼看得到（play/lessons.js） */
 #tell.teaches { width: max-content; max-width: min(34em, 88vw); padding: 7px 18px; border-radius: 18px; background: rgba(21, 35, 55, .86); color: #fff; font-size: 18px; text-shadow: none; }
 #life {
@@ -108,7 +116,7 @@ a { color: #ffe0a3; }
 /* 右上角的時鐘 */
 #dial { position: fixed; top: max(14px, env(safe-area-inset-top)); right: 14px; text-align: right; }
 time { font-variant-numeric: tabular-nums; letter-spacing: .06em; }
-#dial-body { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin: 8px 0 0 auto; width: 184px; }
+#dial-body { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin: 8px 0 0 auto; width: 184px; max-height: calc(100dvh - max(14px, env(safe-area-inset-top)) - max(14px, env(safe-area-inset-bottom)) - 60px); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; } /* 矮的螢幕自己捲，不超出畫面 */
 #dial-body button { grid-column: span 3; padding-inline: 0; }
 #dial-body :is(.full, p) { grid-column: 1 / -1; }
 #dial-body .third { grid-column: span 2; }
@@ -253,12 +261,15 @@ body:has(#skills:not([hidden])) #act { bottom: max(22vh, 216px); }
 #potion.no { animation: no .28s; }
 #potion.calls { animation: calls 1s ease-in-out 3; }
 @keyframes calls { 50% { transform: scale(1.18); border-color: #ffe08a; box-shadow: 0 0 26px 6px #ff6f61; } }
+#thumbs .tc-pill.calls { animation: lights 1s ease-in-out 2; } /* 泥塘對峙的那一刻，「看牠」亮兩秒 */
+@keyframes lights { 50% { border-color: #ffe08a; box-shadow: 0 0 22px 6px rgba(255, 224, 138, .85); } }
 @keyframes turns { to { transform: rotate(1turn); } }
 @keyframes no { 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
 #sit { position: absolute; right: 0; top: calc(100% + 10px); width: 48px; height: 48px; background: var(--panel); }
 #sit[aria-pressed=true] { background: #e9d9b0; color: #241f15; }
 #sit svg { width: 66%; height: 66%; pointer-events: none; }
 .choosing #sit { visibility: hidden; }
+@media (max-height: 480px) { .touch #sit { top: 0; right: calc(100% + 10px); width: 44px; height: 44px; } } /* 橫拿：「設定」下面是右手那兩格鈕，坐下放它旁邊 */
 #seed-words .bar :is(.most, .soon) { top: 1px; bottom: 1px; }
 
 /* 課說到的那兩頭在畫面外：邊上一個箭頭（play/edge-arrow.js）。顏色和牠們頭上的小三角一樣 */
@@ -274,6 +285,8 @@ body:has(#skills:not([hidden])) #act { bottom: max(22vh, 216px); }
 @keyframes nudges { from { transform: translateX(-4px); } to { transform: translateX(4px); } }
 @media (prefers-reduced-motion: reduce) { #points { animation: none !important; } }
 
+/* 很矮的手機，劍技的弧線會伸到右上角：時鐘和坐下先收手指 */
+.touch:has(#welcome[hidden]):has(#trouble[hidden]) #dial { z-index: 1; }
 /* 觸控：搖桿和右手的鈕（play/thumbs.js）。位置與大小由 play/touch/ 算，這裡只換顏色 */
 #thumbs .tc { --tc-ink: 24, 22, 18; --tc-line: #f6f0e2; --tc-mark: #ffd58a; --tc-font: inherit; z-index: auto; }
 #thumbs .calm .tc-acts { display: none; }
@@ -281,7 +294,7 @@ body:has(#skills:not([hidden])) #act { bottom: max(22vh, 216px); }
 #thumbs .tc-pill { max-height: none; }
 #thumbs .tc-pill span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; text-wrap: balance; word-break: keep-all; overflow-wrap: anywhere; } /* 有些事要十幾個字：先在逗號換行 */
 .touch :is(#help, #act) { display: none; }
-.choosing #thumbs .tc-near { visibility: hidden; }
+.touch.choosing :is(#thumbs, #potion) { visibility: hidden; pointer-events: none; } /* 設定開著：遊戲的鈕整個收起來（play/thumbs.js 也不收手指） */
 .touch #tell { --under: max(env(safe-area-inset-bottom, 0px), var(--safe-bottom, 0px)); bottom: calc(28px + var(--under)); } /* 右手的鈕在它上面 */
 @media (max-width: 480px) and (orientation: portrait) { /* 直拿的手機，兩隻拇指中間沒有空：放在鈕的上面 */
   .touch #tell { bottom: calc(230px + var(--under)); }
@@ -289,7 +302,7 @@ body:has(#skills:not([hidden])) #act { bottom: max(22vh, 216px); }
   .touch:has(.tc:not(.calm)) #tell { bottom: calc(296px + var(--under)); } /* 劍技的弧線在下面 */
   .touch:has(:where(#potion:not([hidden]))) #tell { bottom: calc(296px + var(--under)); }
   .touch:has(.tc-pill:not([hidden])) #tell { bottom: calc(338px + var(--under)); }
-  .touch:has(.tc-pill:not([hidden]) + .tc-pill:not([hidden])) #tell { bottom: calc(394px + var(--under)); }
+  .touch:has(.tc-pill + .tc-pill:not([hidden])) #tell { bottom: calc(394px + var(--under)); } /* 上面那一格有鈕。下面那顆先收掉的時候，上面的不會掉下來 */
 }
 .touch #life { bottom: calc(14px + env(safe-area-inset-bottom, 0px)); }
 
@@ -320,7 +333,10 @@ body:has(#skills:not([hidden])) #act { bottom: max(22vh, 216px); }
 #welcome #how-long ~ dd { margin-top: -.6em; }
 #welcome button, #trouble button { flex: none; align-self: flex-start; min-width: 9em; font-size: 18px; min-height: 52px; }
 #welcome button:enabled { background: #e9d9b0; color: #241f15; }
-#trouble p, #no-script { font-size: 17px; line-height: 1.7; }
+#trouble p, #closed, #still, #no-script { font-size: 17px; line-height: 1.7; }
+#closed { color: #ffe0a3; }
+#still button { margin-left: .6em; vertical-align: middle; }
+#welcome.ready #still { display: none; } /* 好了 */
 #trouble .row { display: flex; align-items: center; gap: 1.4em; }
 .touch span.for-touch { display: inline; }
 .for-touch, .touch .for-keys { display: none; }
