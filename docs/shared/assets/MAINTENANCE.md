@@ -58,7 +58,7 @@ human_reviewed: false
 8. **確認已備份**：`node scripts/asset_backup.mjs --status docs/demos/floor-015` 要顯示「已備份」。備份每天一次，維護者也可以在 Actions 手動執行。
 9. **移除原檔**，保留別層借用的檔案。先在另一份副本移除，再用本機伺服器試玩，這時才會真的從資產倉讀取。
 10. **合併後再實測一次**，包括借用素材的樓層。
-11. **更新資產倉首頁的樓層表**：檔案數、大小、作者、授權和 PR 連結。
+11. **資產倉首頁的樓層表**：由 [hf-readme-sync.yml](../../../.github/workflows/hf-readme-sync.yml) 自動同步 `<!-- FLOOR_INDEX:START -->` 區間（需在 Repository Secrets 設定 `HF_ASSETS_TOKEN`），並由 Discord `assets` 頻道監控缺漏。若要為樓層保留自訂摘要或 PR 連結，可編輯 [`hf-index-notes.json`](hf-index-notes.json)。
 
 搬完的樓層，主倉可能還留著一部分原檔。**同一個檔案兩邊都有時，更新要一起改**，否則 `--check` 會報「與主倉裡的檔案不一致」。
 
@@ -105,7 +105,7 @@ human_reviewed: false
 
 - **隨時保持至少兩位 `admin`**。有人聯絡不上時，另一位才能接手。
 - **要離開的人**：先加入新的 `admin`，確認對方能登入，再移除舊的。最後撤銷自己的 token，並檢查上傳用的電腦有沒有留下登入。
-- **token 只留在自己的電腦**，不貼進聊天、issue、程式碼或 GitHub Secrets。備份只讀公開檔案，不需要 Hugging Face 的 token。
+- **個人 token 只留在自己的電腦**，不貼進聊天、issue 或程式碼。備份只讀公開檔案，不需要 Hugging Face 的 token。唯一的例外是自動化用的 Fine-grained secret `HF_ASSETS_TOKEN`（僅授權 `sao-100-floors/sao-100-floors-assets` 寫入，只給 `hf-readme-sync.yml` 在 `main` push、定時排程或手動執行時使用，絕不在 `pull_request` 中取用）。
 - **token 外洩**：立刻到 Hugging Face 的 [Access Tokens](https://huggingface.co/settings/tokens) 撤銷，再看資產倉的 commit 紀錄有沒有不明改動，並執行 `--check`。
 
 ## 絕對不要做

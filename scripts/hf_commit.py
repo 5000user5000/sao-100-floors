@@ -24,7 +24,7 @@ def commit(job, api, make_operation):
         try:
             return {"revision": send(False).oid}
         except Exception as error:
-            if getattr(getattr(error, "response", None), "status_code", None) != 403:
+            if not job.get("allow_pr", True) or getattr(getattr(error, "response", None), "status_code", None) != 403:
                 raise
     return {"pr": send(True).pr_url}
 
