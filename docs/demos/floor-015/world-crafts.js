@@ -1,10 +1,11 @@
-// ai_assisted: true · human_reviewed: true
+// ai_assisted: true · human_reviewed: false
 // Hands-on work of this floor: S24 minigames (ore veins, shore fishing, the smokehouse, the anvil) and
 // S20 weapon enhancement at Klaus's smithy, up to +8 as items/item-f015-tide-cleaver-falchion.md sets it.
 import { createForge } from '../../shared/forge/forge.js';
 import { createMinigame } from '../../shared/minigames/index.js';
 import { mountMinigamePanel } from '../../shared/minigames/panel.js';
 import { createMinigameSfx } from '../../shared/minigames/sfx.js';
+import { fileUrl, knownUrl } from './disc/files.js';
 import { isEn, say, CRAFT_FISH_EN, CRAFT_JOB_EN } from './i18n-en.js';
 
 const ART = new URL('../../shared/minigames/assets/', import.meta.url);
@@ -132,10 +133,12 @@ export function createCraftDialog({ lock, sound, still = () => false }) {
   };
   return {
     get open() { return !!dialog?.open; },
-    play(job, context = {}) {
+    async play(job, context = {}) {
       dialog ??= build();
-      if (dialog.open) return Promise.resolve(null);
+      if (dialog.open) return null;
       const { type, title, opts } = JOBS[job];
+      // The painted shore is optional: after a short wait the game opens with its own background.
+      if (type === 'fishing' && !knownUrl(SHORE)) { await Promise.race([fileUrl(SHORE).catch(() => {}), new Promise((r) => setTimeout(r, 3000))]); if (dialog.open) return null; }
       const game = createMinigame(type, { ...opts(context), seed: Math.floor(Math.random() * 1e9), assist: true });
       current = game;
       const { volume, muted } = sound();
@@ -150,7 +153,7 @@ export function createCraftDialog({ lock, sound, still = () => false }) {
       return new Promise((resolve) => {
         settle = resolve;
         panel = mountMinigamePanel(mount, game, {
-          art: type === 'fishing' ? { base: ART, background: SHORE } : ART, icons: false, reducedMotion: still() || undefined,
+          art: type === 'fishing' ? { base: ART, background: knownUrl(SHORE) || undefined } : ART, icons: false, reducedMotion: still() || undefined,
           onDone(result) {
             const done = settle;
             settle = null;
