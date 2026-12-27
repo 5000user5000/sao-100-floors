@@ -25,7 +25,7 @@ import { SKY_LOOKS, createDanacSky } from './danac-sky.js';
 import { buildHorizon, MEADOW } from './danac-horizon.js';
 import { loadModelFromUrl } from '../../shared/models/rig-loader.js';
 import { BED, EYE, createNap } from './danac-nap.js';
-import { ELM, MOUTH, OUTPOST, PATHS, SOREN, roadLift } from './danac-outside.js';
+import { ELM, ISLE_POST, MOUTH, OUTPOST, PATHS, SOREN, roadLift } from './danac-outside.js';
 import { canyonHeight, canyonLand, rock } from './canyon-rock.js';
 import { halfWidth, locate } from './canyon-rules.js';
 import { createMusic } from './danac-music.js';
@@ -40,6 +40,7 @@ const SPOTS = {
   elm:       { pos: [6, 0, 80],      yaw: Math.PI * 0.08,  zone: '南坡・靜憩大榆樹（原著錨點）' },
   northeast: { pos: [128, 0, -83],   yaw: Math.PI * 1.5,   zone: '東北攻略出征門' },
   outpost:   { pos: [-64, 0, 70],    yaw: Math.PI * 1.5,   zone: '大榆樹草坡西緣・蓄風哨站與剪風峽谷' },
+  isle:      { pos: [124.5, 0, 68.5], yaw: Math.PI * 0.5,   zone: '城外東側・往傘狀島' },
   overlook:  { pos: [0, 3.2, -108],  yaw: Math.PI,         zone: '北側石砌觀測廊道（鋼鐵可見度 50%）' }
 };
 
@@ -415,8 +416,12 @@ export async function startDanacWorld(canvas) {
   let dialogueOpen = false;
   const GATE = { id: 'gate-northeast', pos: new THREE.Vector3(130.5, 0, -83), radius: 4.5, label: '東北門・前往迷宮塔', dialogue: { speaker: '東北攻略出征門', text: '門外是風蝕幹道，通往風脊迷宮塔。路上沒有安全區，鐵骨狼會順著風聞到你的氣味。', choices: [{ label: '出征', action: () => { location.href = './road.html'; } }, { label: '再準備一下', action: () => {} }] } };
   const CANYON = { id: 'gate-canyon', pos: new THREE.Vector3(MOUTH.x + 1, walkHeight(MOUTH.x + 1, MOUTH.z), MOUTH.z), radius: 5, label: '谷口・進入剪風峽谷', dialogue: { speaker: '剪風峽谷谷口', text: '岩壁之間灌出一陣一陣的強風。谷裡有黑曜甲蟲和剪風鷹，沒有安全區。', choices: [{ label: '進入峽谷', action: () => { location.href = './canyon.html'; } }, { label: '先留在草坡', action: () => {} }] } };
+  const ISLAND = { id: 'gate-island', pos: new THREE.Vector3(ISLE_POST.x, walkHeight(ISLE_POST.x, ISLE_POST.z), ISLE_POST.z), radius: 5, label: '指路牌・前往傘狀島', dialogue: { speaker: '往傘狀島的指路牌', text: '小徑往東通到傘狀島的島柱下。柱前有一塊路石，碰一下就能上島。', choices: [{ label: '走到島下', action: () => { location.href = './island.html'; } }, { label: '先留在草坡', action: () => {} }] } };
+  { // the signpost, its board pointing at the island
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 2.5, 8), pbr.matWood), board = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.42, 0.09), pbr.matWood); post.position.copy(ISLAND.pos); post.position.y += 1.2; board.position.set(ISLAND.pos.x + 0.45, ISLAND.pos.y + 2.05, ISLAND.pos.z); for (const m of [post, board]) { m.castShadow = true; scene.add(m); }
+  }
   function openDialogue(item) {
-    const dlg = [GATE, CANYON].find((g) => g.id === item.id)?.dialogue ?? questSys.getDialogue(item.id) ?? folk.getDialogue(item.id) ?? repairs.getDialogue(item.id);
+    const dlg = [GATE, CANYON, ISLAND].find((g) => g.id === item.id)?.dialogue ?? questSys.getDialogue(item.id) ?? folk.getDialogue(item.id) ?? repairs.getDialogue(item.id);
     if (!dlg) return;
     dialogueOpen = true;
     dlgSpeaker.textContent = dlg.speaker;
@@ -804,7 +809,7 @@ export async function startDanacWorld(canvas) {
     activeTarget = null;
     let bestD = Infinity;
     // On the map, not in height (the elm stands on a hill). What the player faces wins over what is a step nearer.
-    for (const item of [...questSys.getActiveInteractables(klausTargetPos), ...folk.interactables, ...repairs.interactables(), GATE, CANYON]) {
+    for (const item of [...questSys.getActiveInteractables(klausTargetPos), ...folk.interactables, ...repairs.interactables(), GATE, CANYON, ISLAND]) {
       const dx = item.pos.x - p.x, dz = item.pos.z - p.z, d = Math.hypot(dx, dz);
       const score = d - 1.2 * (dx * Math.sin(p.yaw) + dz * Math.cos(p.yaw)) / (d || 1);
       if (d <= item.radius && score < bestD) { bestD = score; activeTarget = item; }

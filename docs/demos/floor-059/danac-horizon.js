@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { MILL_FACING, VILLAGE } from './danac-outside.js';
+import { ISLE, LEAN, TOP, rim } from './island-rules.js';
 
 const HALF = 190, FAR = 1700, TAU = Math.PI * 2; // half the side of the town's ground; how far the hills go
 /** Where the spire stands, seen from the town: north-east (map.yaml windspine-spire), nearer than on the map. */
@@ -25,10 +26,11 @@ export function landHeight(x, z, near) {
 }
 
 /** near: see above; without it the middle is filled too. y: height of the town's ground in this scene. centre: what lies at the origin.
- *  eye: how high above the town one looks from; carve(x, z): how far to let the land down where a page draws finer ground itself. High up the land ends below the horizon, and mist fills what is between. */
-export function buildHorizon(scene, { near = null, y = 0, centre = { x: 0, z: 0 }, spire = true, eye = 0, carve = null } = {}) {
+ *  eye: how high above the town one looks from; carve(x, z): how far to let the land down where a page draws finer ground itself; fine: more rings of the land, metres outside the town; parasols: which islands. High up the land ends below the horizon, and mist fills what is between. */
+export function buildHorizon(scene, { near = null, y = 0, centre = { x: 0, z: 0 }, spire = true, eye = 0, carve = null, parasols = PARASOLS, fine = null } = {}) {
   const group = new THREE.Group(), flat = near ?? (() => 0), N = 240, p = [], c = [], index = [], low = new THREE.Color(MEADOW), high = new THREE.Color(0x5f7358), rock = new THREE.Color(0x59616a), tint = new THREE.Color();
   const rings = near ? [-3, 0, 14, 34, 60, 95, 140, 195, 260, 340, 430, 540, 640, 740, 840, 940, 1040, 1150, 1270, 1450] : [-189, -120, -60, 0, 34, 80, 140, 200, 270, 350, 440, 550, 650, 750, 850, 950, 1050, 1160, 1280, 1450];
+  if (fine) { rings.push(...fine); rings.sort((a, b) => a - b); }
   for (const [j, d] of rings.entries()) for (let i = 0; i <= N; i++) {
     const a = i / N * TAU, square = HALF / Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a))), round = ease(0, 500, d), r = (square + (HALF * 1.2 - square) * round) * (d < 0 ? (HALF + d) / HALF : 1) + Math.max(0, d);
     const x = Math.cos(a) * Math.min(r, FAR), z = Math.sin(a) * Math.min(r, FAR), h = landHeight(x, z, flat) - (near && d < 0 ? 0.8 : 0) - (carve ? carve(x, z) : 0);
@@ -45,7 +47,7 @@ export function buildHorizon(scene, { near = null, y = 0, centre = { x: 0, z: 0 
     mist.setAttribute('color', new THREE.Float32BufferAttribute(rgba, 4));
     group.add(new THREE.Mesh(mist, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.BackSide })));
   }
-  for (const rock of PARASOLS) group.add(buildParasol(rock, landHeight(rock.x, rock.z, flat)));
+  for (const rock of parasols) group.add(buildParasol(rock, landHeight(rock.x, rock.z, flat)));
   if (near) group.add(farWoods((x, z) => landHeight(x, z, flat)));
   if (!near) group.add(farTown());
   if (spire) group.add(buildSpire());
@@ -55,24 +57,24 @@ export function buildHorizon(scene, { near = null, y = 0, centre = { x: 0, z: 0 
 }
 
 // The parasol islands: a flat wood on top of a funnel of blue-grey rock, thin at the rim, its foot not under the middle. A landform of
-// Aincrad's own, after the anime; one is meant to get up there. R: half its breadth, H: height of its top, size: scale of both.
-export const PARASOLS = [{ x: 462, z: 40, R: 124, H: 92, size: 1, seed: 1 }, { x: 400, z: 500, R: 124, H: 92, size: 0.8, seed: 4 }];
-function buildParasol({ x, z, R, H, size, seed }, ground) {
+// Aincrad's own, after the anime; one can get up on the first (island.html). R: half its breadth, H: height of its top, size: scale of both.
+export const PARASOLS = [{ ...ISLE, size: 1 }, { x: 400, z: 500, R: 124, H: 92, size: 0.8, seed: 4 }];
+/** bare: only the rock, its top let down, for a page that draws the top itself. */
+export function buildParasol({ x, z, R, H, size, seed }, ground, bare = false) {
   const group = new THREE.Group(), N = 120, p = [], c = [], index = [], pale = new THREE.Color(0x8da0ae), dark = new THREE.Color(0x3f5262), grass = new THREE.Color(MEADOW), tint = new THREE.Color();
   // [share of R, share of H], from the foot up over the rim to the middle of the top
-  const side = [[0.06, -0.2], [0.075, 0], [0.095, 0.14], [0.125, 0.28], [0.165, 0.4], [0.22, 0.51], [0.3, 0.61], [0.41, 0.7], [0.54, 0.78], [0.69, 0.86], [0.84, 0.925], [0.95, 0.968], [1, 0.99], [0.985, 1.003], [0.9, 1.012], [0.75, 1.03], [0.55, 1.07], [0.35, 1.115], [0.15, 1.14], [0.001, 1.145]], RIM = 12;
-  const edge = (a) => 1 + 0.07 * Math.sin(a * 2 + seed) + 0.035 * Math.sin(a * 5 + seed * 2) + 0.018 * Math.sin(a * 13);
+  const side = [[0.06, -0.2], [0.075, 0], [0.095, 0.14], [0.125, 0.28], [0.165, 0.4], [0.22, 0.51], [0.3, 0.61], [0.41, 0.7], [0.54, 0.78], [0.69, 0.86], [0.84, 0.925], [0.95, 0.968], ...TOP], RIM = 12, edge = (a) => rim(a, seed);
   side.forEach(([r, h], j) => { for (let i = 0; i <= N; i++) {
     const a = (i % N) / N * TAU, under = j <= RIM ? 1 - ease(0.8, 1, h) : 0, rib = Math.sin(a * 9 + seed + 1.2 * Math.sin(a * 2)) + 0.6 * Math.sin(a * 23 + seed), k = R * r * edge(a) * (1 + 0.055 * under * rib);
-    p.push(Math.cos(a) * k, H * h, Math.sin(a) * k + 0.24 * R * (1 - ease(0.1, 1, h))); // seen from Danac the northern side reaches out further
+    p.push(Math.cos(a) * k, H * h - (bare && j > RIM ? 3 : 0), Math.sin(a) * k + LEAN * R * (1 - ease(0.1, 1, h))); // seen from Danac the northern side reaches out further
     tint.copy(pale).lerp(dark, Math.min(1, Math.max(0, 0.45 - 0.38 * rib + 0.12 * Math.sin(i * 7.7)))); if (j > RIM) tint.copy(grass); else if (j === RIM) tint.lerp(grass, 0.5); c.push(tint.r, tint.g, tint.b);
     if (j && i < N) { const n = j * (N + 1) + i, o = n - N - 1; index.push(o, n, o + 1, n, n + 1, o + 1); }
   } });
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.setIndex(index); g.computeVertexNormals();
+  const rock = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 })); group.add(rock); group.position.set(x, ground, z); group.scale.setScalar(size); if (bare) return group;
   const spots = []; for (let i = 0; i < 210; i++) { // tall in the middle and towards the south, scrub at the rim
     const a = i * 2.39996, r = 0.93 * Math.sqrt((i + 0.5) / 210), tz = Math.sin(a) * r, tall = Math.max(0, 1 - Math.hypot(Math.cos(a) * r, tz - 0.22) / 0.85); spots.push([Math.cos(a) * r * R * edge(a) * 0.98, H * (1.01 + 0.135 * ease(0.9, 0.1, r)), tz * R * edge(a) * 0.98, 5 + 20 * tall * (0.75 + 0.45 * Math.abs(Math.sin(i * 7.3)))]); }
-  group.add(new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 })), crowns(spots));
-  group.position.set(x, ground, z); group.scale.setScalar(size); return group;
+  group.add(crowns(spots)); return group;
 }
 
 /** Trees as they look from afar: lumps of foliage, all in one draw call. [x, y of the ground, z, height] */

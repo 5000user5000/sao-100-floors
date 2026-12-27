@@ -3,6 +3,7 @@
 export const ELM = { x: 6, z: 86 };
 export const OUTPOST = { x: -78, z: 60 }, SOREN = { x: -72.6, z: 61.5 }, VEIN = { x: -87, z: 64 }, KITE = { x: -70, z: 56 };
 export const MOUTH = { x: -96, z: 78 }; // where the canyon begins (canyon-rules.js)
+export const ISLE_POST = { x: 128, z: 66.4 }; // the signpost where one sets out for the parasol island (island.html)
 export const WEST_GATE = { x: -74, z: 4 };
 // The first is the high road of yellow earth: out of the south gate and close past the elm, on into the south
 export const PATHS = [
@@ -10,9 +11,10 @@ export const PATHS = [
   [[-1, 84], [-8, 95], [-26, 94], [-42, 81], [-66, 73], [-82, 76], [-100, 78]], // elm – canyon
   [[-74, 4], [-84, 9], [-87, 24], [-80, 42], [-68, 54], [-66, 73]], // west gate – outpost
   [[2, 98], [12, 106], [30, 107], [52, 100], [74, 97], [102, 95]], // elm – the three houses
-  [[102, 95], [100, 80], [99, 66], [103, 57.5]] // on to the church
+  [[102, 95], [100, 80], [99, 66], [103, 57.5]], // on to the church
+  [[99.5, 72], [108, 71], [118, 69.5], [128, 68]] // towards the parasol island
 ].map(round);
-export const ROAD_HALF = [2.5, 1.5, 1.2, 1.5, 1]; // half the width of each
+export const ROAD_HALF = [2.5, 1.5, 1.2, 1.5, 1, 1]; // half the width of each
 // The country round the town, after the anime: white walls and red roofs. Only the three gabled houses stand wall to wall; the church, the
 // works and the farms lie scattered over the plain, one or two to a place. [x, z, rot, kind, w, d]; rot: 0 looks to +z
 export const VILLAGE = {

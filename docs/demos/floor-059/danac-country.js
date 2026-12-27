@@ -66,7 +66,7 @@ function factory(b, height) {
 
 let bark = null; const barkOf = (mats) => { if (!bark) { bark = mats.barkMat.clone(); bark.onBeforeCompile = mats.barkMat.onBeforeCompile; bark.customProgramCacheKey = mats.barkMat.customProgramCacheKey; bark.color.multiplyScalar(2.1); } return bark; };
 /** One great elm: a trunk that spreads at the foot, boughs, and a broad crown in clumps. For bakeStatic and joinInstanced. */
-function elm(mats, seed) {
+export function elm(mats, seed) {
   const g = new THREE.Group(), roll = dice(seed * 7919 + 13), TAU = Math.PI * 2, wood = [], H = 5.6;
   const trunk = new THREE.CylinderGeometry(0.5, 0.74, H, 16, 9, true).translate(0, H / 2, 0), P = trunk.attributes.position, lean = 0.5 * (roll() - 0.5);
   for (let i = 0; i < P.count; i++) { const y = P.getY(i), a = Math.atan2(P.getZ(i), P.getX(i)), k = 1 + 1.0 * Math.exp(-y * 1.7) * (1 + 0.5 * Math.sin(a * 5 + seed)) + 0.07 * Math.sin(a * 3 + y); P.setXYZ(i, P.getX(i) * k + lean * (y / H) ** 2, y, P.getZ(i) * k); }
