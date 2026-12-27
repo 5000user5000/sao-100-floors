@@ -9,9 +9,9 @@ recommended_raid_size: 30
 weaknesses: ["頭部（傷害 ×1.2）", "陷進灰冰時（傷害 ×1.6）", "撞上廢船暈眩時（傷害 ×1.6）"]
 last_attack_bonus: "不沉錨"
 ai_assisted: true
-ai_role: "AI 設計機制並製作，數值取自遊戲程式，待層主審閱"
+ai_role: "AI 設計機制並製作，數值取自遊戲程式，層主已審閱"
 human_curator: "@dick12339-arch"
-human_reviewed: false
+human_reviewed: true
 ---
 
 # 👹 Boss 檔案：負舟霜犎・洛德倫（Lodrun, the Hullbearer）

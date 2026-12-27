@@ -1,9 +1,9 @@
 ---
 floor: 29
 ai_assisted: true
-ai_role: "AI 依層主方向撰寫，待層主審閱"
+ai_role: "AI 依層主方向撰寫，層主已審閱"
 human_curator: "@dick12339-arch"
-human_reviewed: false
+human_reviewed: true
 ---
 
 # 第 29 層：查證與傳聞

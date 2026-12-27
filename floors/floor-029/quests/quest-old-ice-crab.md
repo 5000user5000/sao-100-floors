@@ -12,10 +12,10 @@ prerequisites: []
 world_flags_set:
   - "flag_f029_old_crab_defeated"
 ai_assisted: true
-ai_workflow: "AI 撰寫並製作，待層主審閱"
+ai_workflow: "AI 撰寫並製作，層主已審閱"
 human_curator: "@dick12339-arch"
-ai_role: "AI 依層主方向撰寫，待層主審閱"
-human_reviewed: false
+ai_role: "AI 依層主方向撰寫，層主已審閱"
+human_reviewed: true
 ---
 
 # 📜 隱藏事件：沉舟灣的老鑿冰蟹

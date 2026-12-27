@@ -12,9 +12,9 @@ enhance_slots: 0
 base_price_col: 0
 key_item: true
 ai_assisted: true
-ai_role: "AI 依層主方向撰寫，待層主審閱"
+ai_role: "AI 依層主方向撰寫，層主已審閱"
 human_curator: "@dick12339-arch"
-human_reviewed: false
+human_reviewed: true
 ---
 
 # 🚩 劇情信物：第三渡隊的旗

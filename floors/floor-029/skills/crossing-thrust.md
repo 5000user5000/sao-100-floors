@@ -22,9 +22,9 @@ combat_spec:
 balance_note: "倍率高於突進技建議值 2.0。代價是 22 點體力，而且落點固定在前方，在冰上容易衝進灰冰"
 floor_tuning: { cooldown_s: 2.5, stamina_cost: 22 }
 ai_assisted: true
-ai_role: "AI 依層主方向撰寫，待層主審閱"
+ai_role: "AI 依層主方向撰寫，層主已審閱"
 human_curator: "@dick12339-arch"
-human_reviewed: false
+human_reviewed: true
 ---
 
 # ⚔️ 技能規格：渡線突刺

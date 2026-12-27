@@ -8,8 +8,8 @@ faction_or_guild: "第三渡隊"
 is_ai_npc: false
 ai_assisted: true
 human_curator: "@dick12339-arch"
-ai_role: "AI 依層主方向撰寫，待層主審閱"
-human_reviewed: false
+ai_role: "AI 依層主方向撰寫，層主已審閱"
+human_reviewed: true
 ---
 
 # 🧑‍🎨 人物檔案：洛棠

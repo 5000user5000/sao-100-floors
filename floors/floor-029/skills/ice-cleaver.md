@@ -22,9 +22,9 @@ combat_spec:
 balance_note: "倍率高於基本技建議值 2.2。代價是 444 毫秒前搖、26 點體力，而且敲在白冰或灰冰上會把自己腳下的冰也敲薄"
 floor_tuning: { cooldown_s: 3, stamina_cost: 26 }
 ai_assisted: true
-ai_role: "AI 依層主方向撰寫，待層主審閱"
+ai_role: "AI 依層主方向撰寫，層主已審閱"
 human_curator: "@dick12339-arch"
-human_reviewed: false
+human_reviewed: true
 ---
 
 # ⚔️ 技能規格：破冰斬
