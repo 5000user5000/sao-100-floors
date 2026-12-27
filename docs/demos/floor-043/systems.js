@@ -13,7 +13,7 @@ import { coat } from './root-plan.js';
 import { FLOOR, actionAdapter, afterOil, grades, lastWalk, owesAct, record, recordAct, recordWalk, visited, writePrefs } from './passage.js';
 
 const by = (id) => document.getElementById(id);
-const tabs = { profile: ['角色', 'PLAYER'], journal: ['任務', 'QUESTS'], map: ['地圖', 'MAP'], settings: ['設定', 'SYSTEM'] };
+const tabs = { profile: ['角色', 'PLAYER'], journal: ['任務', 'QUESTS'], map: ['地圖', 'MAP'], skills: ['招式', 'MOVES'], settings: ['設定', 'SYSTEM'] };
 // 本層沒有環境音和觀測工具，對應的共用開關不顯示。
 const absent = ['.ac-observe'];
 
@@ -143,12 +143,34 @@ export function connect(host) {
       !kept && say('直達網址的任務進度不會保存。從首頁進入才會記錄。', 'Direct links do not keep quest progress. Start from the entry page to record it.'),
     ].filter(Boolean).join('\n');
   }
+  // 招式頁。點開才載入，影片放在資產倉。
+  let leave = null;
+  async function skills() {
+    menu.render({ id: 'skills', html: '<p class="f43-note"></p>', info: say('招式影像', 'MOVE FILMS'), animate: !prefs.quiet });
+    const note = sheet.querySelector('.f43-note');
+    note.textContent = say('載入中', 'Loading');
+    try {
+      const { artsPanel, openArts } = await import('./arts.js');
+      // 載入的途中可能已經換頁或關掉。
+      if (!note.isConnected || !sheet.open) return;
+      note.outerHTML = artsPanel;
+      leave = openArts(sheet.querySelector('.f43-arts'), { say, volume: () => (prefs.muted ? 0 : prefs.effects / 100) });
+    } catch (e) {
+      console.warn('[floor-043] arts', e);
+      note.textContent = say('招式頁沒有載入成功，請再開一次', 'The page did not load. Please open it again');
+    }
+  }
+  function quit() {
+    leave?.();
+    leave = null;
+  }
   errand.onChange(() => {
     refresh();
     bank();
   });
-  const pages = { profile, journal, map, settings };
+  const pages = { profile, journal, map, skills, settings };
   function open(id = page) {
+    quit();
     page = id;
     message = null;
     host.release();
@@ -207,9 +229,13 @@ export function connect(host) {
     paintVolume(e.target);
   });
   sheet.addEventListener('change', (e) => e.target.dataset.level === 'effects' && keep());
-  sheet.addEventListener('close', () => host.focus());
+  sheet.addEventListener('close', () => {
+    quit();
+    host.focus();
+  });
   function refresh() {
-    if (sheet.open && page !== 'settings') pages[page]();
+    // 設定和招式頁不顯示存檔，重畫會打斷操作和播放。
+    if (sheet.open && !['settings', 'skills'].includes(page)) pages[page]();
   }
 
   // ---- 桌面鍵位試行 ----
