@@ -4,7 +4,7 @@ import { createWolfBody } from './wolf-body.js';
 
 const MARK = { listen: ['?', '#ffd873'], hunt: ['!', '#ff6a55'] };
 
-function mark([text, color]) {
+export function mark([text, color]) {
   const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
   g.font = '700 54px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineWidth = 8; g.strokeStyle = '#10151b'; g.strokeText(text, 32, 34); g.fillStyle = color; g.fillText(text, 32, 34);
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false, transparent: true, fog: false })); s.scale.setScalar(0.75); s.position.y = 2.5; s.visible = false; return s;

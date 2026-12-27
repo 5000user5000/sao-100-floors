@@ -1,5 +1,5 @@
 // The parasol island: the clearing at its foot, the way-stone that carries one up (shared module S29), and the wood on top with a ring of old
-// columns in the middle. First stage: only the ground to walk on, no beasts yet. Shape and places in island-rules.js. North is −z.
+// columns in the middle. In the wood live the wind-glider ferrets (ferret-rules.js): one steps aside, there is no fight. Shape and places: island-rules.js. North is −z.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { createInteractTargets } from '../../shared/interact/target.js';
@@ -12,11 +12,13 @@ import { elm } from './danac-country.js';
 import { createDanacSky } from './danac-sky.js';
 import { MEADOW, PARASOLS, buildHorizon, buildParasol, landHeight } from './danac-horizon.js';
 import { createMusic } from './danac-music.js';
+import { createFerretPack } from './ferret-pack.js';
+import { FERRET, WIND, createFerrets, safe } from './ferret-rules.js';
 import { box, createWalker } from './danac-walker.js';
 import { COLUMN, ISLE, RUIN, START, STONES, TREES, WAY, hold, offWay, rim, share, topHeight } from './island-rules.js';
 
 const $ = (id) => document.getElementById(id), V = (x, y, z) => new THREE.Vector3(x, y, z), clamp = THREE.MathUtils.clamp, TAU = Math.PI * 2, ease = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
-const land = (x, z) => landHeight(x, z, () => 0), BASE = land(ISLE.x, ISLE.z), top = (x, z) => BASE + topHeight(x, z), WIND = { x: 0.924, z: -0.383 }, EAST = -Math.PI / 2;
+const land = (x, z) => landHeight(x, z, () => 0), BASE = land(ISLE.x, ISLE.z), top = (x, z) => BASE + topHeight(x, z), FLAGS = 'sao_f059_world_flags_v2', EAST = -Math.PI / 2;
 
 export async function startIsland(canvas) {
   const touch = matchMedia('(pointer: coarse)').matches, renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -96,27 +98,31 @@ export async function startIsland(canvas) {
   }
 
   // ── Play ────────────────────────────────────────────────────────────
-  let mode = 'menu', message = '', left = 0, audio = null, sound = true, held = false, up = false, t = 0, gone = false, seen = false;
+  let mode = 'menu', message = '', left = 0, audio = null, sound = true, held = false, up = false, t = 0, gone = false, seen = false, met = false, carrying = false, driven = 0;
+  let saved = {}; try { saved = JSON.parse(localStorage.getItem(FLAGS)) || {}; } catch { /* no storage: it is kept only here */ }
+  const ferrets = createFerrets(), beasts = createFerretPack({ scene, count: ferrets.all.length, ground: top, on: () => (sound && mode === 'play' ? audio : null) }), was = ferrets.all.map(() => 'graze');
+  // The shed membrane that lies on the stone in the ruin
+  const web = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.6, 8, 5).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xd58a3c, roughness: 0.75, side: THREE.DoubleSide })); { const q = web.geometry.attributes.position; for (let i = 0; i < q.count; i++) q.setY(i, 0.05 + 0.05 * Math.sin(q.getX(i) * 9) * Math.cos(q.getZ(i) * 11)); web.geometry.computeVertexNormals(); web.position.set(RUIN.x, top(RUIN.x, RUIN.z) + 1.36, RUIN.z); web.rotation.y = 0.5; web.castShadow = true; web.visible = !saved.f059_ferret_membrane; scene.add(web); }
   const say = (text, seconds = 5) => { message = text; left = seconds; };
   const sfx = createSharedSfx({ map: { stone: { file: 'gather-complete.ogg', gain: 0.6 } }, getContext: () => audio, isEnabled: () => sound }), music = createMusic(['plateau']);
   const wake = () => { if (audio) return; try { audio = new AudioContext(); sfx.preload(); } catch { audio = null; } };
-  const travel = createTravel({ stones: STONES, at: () => [p.x, p.z], move: (place) => { up = place.id === 'top'; const [x, z] = place.arrive; walker.put(x, up ? top(x, z) : land(x, z), z, up ? EAST : -EAST); if (up && !seen) { seen = true; say('往西走到崖邊，可以俯瞰達那庫。'); } } });
-  const targets = createInteractTargets({ range: 2.6, blocked: () => mode !== 'play' || travel.moving || gone }), use = () => { const id = targets.current?.id; if (id) targets.dispatch({ id: 'world.interact', target: id }); };
+  const travel = createTravel({ stones: STONES, at: () => [p.x, p.z], move: (place) => { up = place.id === 'top'; const [x, z] = place.arrive; walker.put(x, up ? top(x, z) : land(x, z), z, up ? EAST : -EAST); ferrets.calm(); if (!up && carrying) { carrying = false; saved.f059_ferret_membrane = true; try { localStorage.setItem(FLAGS, JSON.stringify({ ...JSON.parse(localStorage.getItem(FLAGS) || '{}'), f059_ferret_membrane: true })); } catch { /* as above */ } say('你把滑翔鼬褪下的皮膜帶下了島。', 7); } if (up && !seen) { seen = true; say('往西走到崖邊，可以俯瞰達那庫。'); } } });
+  const targets = createInteractTargets({ range: 2.6, blocked: () => mode !== 'play' || travel.moving || gone || driven > 0 }), use = () => { const id = targets.current?.id; if (id) targets.dispatch({ id: 'world.interact', target: id }); };
   const floors = [
     { x0: COLUMN.x - 60, x1: COLUMN.x + 60, z0: COLUMN.z - 60, z1: COLUMN.z + 60, y: 0, has: () => !up, at: land },
     { x0: ISLE.x - 150, x1: ISLE.x + 150, z0: ISLE.z - 150, z1: ISLE.z + 150, y: 0, has: () => up, at: top }
   ];
-  const walker = createWalker({ canvas, camera, scene, stick: $('stick'), boxes, floors, push: 0, windAt: () => ({ x: 0, z: 0, power: 0 }), keep: (q) => hold(q, up), active: () => mode === 'play' && !travel.moving && !gone, onUse: use }), { p } = walker;
+  const walker = createWalker({ canvas, camera, scene, stick: $('stick'), boxes, floors, push: 0, drag: 0.12, windAt: () => ({ x: 0, z: 0, power: ferrets.stun > 0 ? 1 : 0 }), keep: (q) => hold(q, up), active: () => mode === 'play' && !travel.moving && !gone && driven === 0, onUse: use }), { p } = walker;
   const near = (x, z) => Math.hypot(p.x - x, p.z - z), ride = (id) => { if (!travel.board(id)) sfx.play('stone'); };
   const candidates = () => [
     { id: 'foot', distance: near(...STONES[0].stone), range: 3.8, available: !up, prompt: '觸碰路石，登上傘狀島', use: () => ride('top') },
     { id: 'top', distance: near(...STONES[1].stone), range: 3.8, available: up, prompt: '觸碰路石，回到島下', use: () => ride('foot') },
     { id: 'town', distance: near(...START), range: 3.4, available: !up, prompt: '沿小徑回達那庫', use: () => { gone = true; location.href = './index.html?spot=isle'; } },
-    { id: 'ruin', distance: near(RUIN.x, RUIN.z), range: 3.4, available: up, prompt: '查看石柱遺跡', use: () => say('石柱圍成一圈，中央的石座是空的。柱面被風磨得很平，看不出刻過什麼。', 7) }
+    { id: 'ruin', distance: near(RUIN.x, RUIN.z), range: 3.4, available: up, prompt: web.visible ? '取下石座上的皮膜' : '查看石柱遺跡', use: () => { if (web.visible) { web.visible = false; carrying = true; sfx.play('stone'); say('一張滑翔鼬褪下的舊皮膜，被風吹得半乾。氣味很重，回程要小心。', 7); } else say('石柱圍成一圈，中央的石座是空的。柱面被風磨得很平，看不出刻過什麼。', 7); } }
   ];
   const hud = createStatusHud({ name: 'floor-059-island', foldAfter: 1e9 }), menu = $('menu');
   function show(title, text, button) { mode = 'menu'; walker.drop(); if (document.pointerLockElement) document.exitPointerLock(); $('menu-title').textContent = title; $('menu-text').textContent = text; $('go').textContent = button; if (!menu.open) menu.showModal(); $('go').focus(); document.body.dataset.mode = mode; }
-  const pause = () => { if (mode === 'play' && !gone) music.setIntensity(0.4), show('暫停', '傘狀島・島上目前沒有野怪。', '繼續'); };
+  const pause = () => { if (mode === 'play' && !gone) music.setIntensity(0.4), show('暫停', '滑翔鼬也會停下來等你。', '繼續'); };
   function enter() { wake(); music.unlock(); if (!music.activeId) music.play('plateau'); music.setIntensity(1); held = false; if (menu.open) menu.close(); mode = 'play'; document.body.dataset.mode = mode; canvas.focus(); if (!touch) try { canvas.requestPointerLock()?.catch?.(() => {}); } catch { /* drag to look */ } }
   $('go').addEventListener('click', enter); menu.addEventListener('cancel', (e) => { e.preventDefault(); enter(); }); $('pause').addEventListener('click', pause); $('use').addEventListener('click', use);
   $('sound').addEventListener('click', () => { sound = !sound; music.setMuted(!sound); $('sound').textContent = sound ? '聲音：開' : '聲音：關'; $('sound').setAttribute('aria-pressed', sound); });
@@ -124,13 +130,25 @@ export async function startIsland(canvas) {
   addEventListener('keydown', (e) => { if (e.code === 'KeyP') pause(); }); addEventListener('blur', pause);
   addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 
+  /** The wind as one feels it, looking where one looks. */
+  const blow = () => { const w = -Math.sin(walker.yaw) * WIND.x - Math.cos(walker.yaw) * WIND.z; return w > 0.6 ? '風從背後來' : w < -0.6 ? '風迎面來' : Math.cos(walker.yaw) * WIND.x - Math.sin(walker.yaw) * WIND.z > 0 ? '風從左邊來' : '風從右邊來'; };
+
   function step(dt, way) {
     t += dt; windTime.value = t; if (mode === 'play') left = Math.max(0, left - dt);
     travel.step(dt); $('fade').style.opacity = travel.view().dark; walker.step(dt, way);
+    if (mode === 'play' && up && !travel.moving && driven === 0) {
+      const e = ferrets.update(dt, p, { carrying });
+      ferrets.all.forEach((f, i) => { if (f.state !== was[i]) { was[i] = f.state; const d = near(f.x, f.z); if (d < 40) beasts.voice(f.state, 0.4 * (1 - d / 40)); } });
+      if (e === 'alert' && !met) { met = true; say('草裡有東西聞到你了。牠們只能順風滑翔，逆風就追不上。', 7); }
+      if (e === 'bite') say(`腳踝被咬了一口。（${ferrets.bites}／${FERRET.bites}）`, 4); if (e === 'driven') { driven = 1e-6; say('你被逼得一路退回路石旁。石柱圈裡和樹幹後面，牠們撲不進來。', 8); }
+      if (e === 'bite' || e === 'driven') beasts.voice('bite', 0.4);
+    }
+    if (up) beasts.update(mode === 'play' ? dt : 0, ferrets.all, p); beasts.group.visible = up;
+    if (driven > 0) { const before = driven; driven += dt / 1.1; $('fade').style.opacity = Math.max(0, 1.5 - Math.abs(driven - 0.5) * 3.2); if (before < 0.5 && driven >= 0.5) { const [x, z] = STONES[1].arrive; ferrets.calm(); walker.put(x, top(x, z), z, EAST); } if (driven >= 1) { driven = 0; $('fade').style.opacity = 0; } }
     gems.forEach((g, i) => { g.rotation.y = t * 0.8 + i; g.position.y = g.userData.y + 0.08 * Math.sin(t * 1.7 + i); });
     const target = targets.update(candidates()); $('prompt').hidden = $('use').hidden = !target; if (target) { $('prompt').textContent = `F・${target.prompt}`; $('use').textContent = target.prompt; }
-    $('facing').textContent = `面向${['北', '東北', '東', '東南', '南', '西南', '西', '西北'][((Math.round(-walker.yaw / (Math.PI / 4)) % 8) + 8) % 8]}`;
-    const far = Math.round(near(RUIN.x, RUIN.z)); hud.render({ place: up ? '傘狀島' : '傘狀島・島下', message: left > 0 ? message : '', ready: true, status: '', objective: mode !== 'play' ? '' : !up ? '觸碰島柱前的路石上島' : far > 12 ? `沿小徑走到中央的遺跡（${far} 公尺）` : '石柱遺跡', hints: mode === 'play' && !touch ? ['WASD 移動　Shift 奔跑　滑鼠轉視角', 'F 互動　P 暫停'] : [] });
+    $('facing').textContent = `面向${['北', '東北', '東', '東南', '南', '西南', '西', '西北'][((Math.round(-walker.yaw / (Math.PI / 4)) % 8) + 8) % 8]}${up ? `・${blow()}` : ''}`;
+    const far = Math.round(near(RUIN.x, RUIN.z)); hud.render({ place: up ? '傘狀島' : '傘狀島・島下', message: left > 0 ? message : '', ready: true, status: up && ferrets.hunting && !safe(p.x, p.z) ? `被 ${ferrets.hunting} 隻滑翔鼬盯上` : '', objective: mode !== 'play' ? '' : !up ? '觸碰島柱前的路石上島' : carrying ? `帶著皮膜回到路石（${Math.round(near(...STONES[1].stone))} 公尺）` : far > 12 ? `沿小徑走到中央的遺跡（${far} 公尺）` : '石柱遺跡', hints: mode === 'play' && !touch ? ['WASD 移動　Shift 奔跑　滑鼠轉視角', 'F 互動　P 暫停'] : [] });
   }
   walker.put(START[0] + 2, land(START[0] + 2, START[1]), START[1], EAST);
   const clock = new THREE.Clock();
@@ -139,7 +157,7 @@ export async function startIsland(canvas) {
     if (sky) sky.update(dt); sun.target.position.set(Math.round(p.x / 8) * 8, p.y - 4, Math.round(p.z / 8) * 8);
     renderer.render(scene, camera);
   }
-  show('傘狀島', '達那庫東方的傘狀島，頂上長著一片樹林。島柱前有一塊路石，碰一下就能上島。島上目前只有地形，還沒有野怪。', '走近島下');
+  show('傘狀島', '達那庫東方的傘狀島，頂上長著一片樹林。島柱前有一塊路石，碰一下就能上島。林子裡有滑翔鼬，牠們只順著風撲過來：看準牠伏低的方向，往側面閃開。', '走近島下');
   frame();
-  return { renderer, scene, camera, walker, travel, step, use, enter, get up() { return up; }, get mode() { return mode; } };
+  return { renderer, scene, camera, walker, travel, ferrets, step, use, enter, get up() { return up; }, get mode() { return mode; }, get carrying() { return carrying; } };
 }
