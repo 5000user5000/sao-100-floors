@@ -56,14 +56,6 @@ float o=pow(1.-at.y,1.7)*(.45+.8*w)+smoothstep(.1,0.,at.y)*1.2;
 vec3 c=tint;if(five>.5){float k=at.x*5.;int i=int(k);c=i==0?set[0]:i==1?set[1]:i==2?set[2]:i==3?set[3]:set[4];}
 gl_FragColor=vec4(c*o*power*smoothstep(.6,3.,-seen.z),1.);}`,
 };
-// 落地時衝上去的光：側邊淡掉，看不出圓筒的輪廓。
-const surge = {
-  vertexShader: 'varying vec2 at;varying vec3 seen,nor;void main(){at=uv;nor=normalMatrix*normal;vec4 p=modelViewMatrix*vec4(position,1.);seen=p.xyz;gl_Position=projectionMatrix*p;}',
-  fragmentShader: `varying vec2 at;varying vec3 seen,nor;uniform float now,power;uniform vec3 tint;
-${grain}
-void main(){float w=n(vec2(at.x*46.,at.y*1.6-now*5.)),f=abs(dot(normalize(nor),normalize(seen)));
-float o=pow(1.-at.y,2.2)*(.25+1.1*w)*pow(f,2.4);gl_FragColor=vec4(tint*o*power*smoothstep(.6,3.,-seen.z),1.);}`,
-};
 // 貼著地面飛的劍氣：一道彎弧，後面拖著淡影。
 const arc = {
   vertexShader: flat,
@@ -268,7 +260,6 @@ export function createRaidScene({ scene, sun, embers, shards, heightAt, admit, b
         const [list, hot] = { pit: [EMBER, 0.55], core: [HOLY, 0.1], cleave: [HOLY, 0.4], spear: [SILVER, 0] }[key];
         billow(p, 1, key === 'spear' ? 7 : 11, key === 'spear' ? 18 : 32, { tone: hot, big: key === 'spear' ? 1.2 : 1.9 });
         for (let k = 0; k < 5; k++) chips(ahead(area, random() * 6, random() * 2.5), 14, list, 8);
-        pillar(p, key === 'pit' ? EMBER[0] : key === 'spear' ? SILVER[0] : HOLY[0], key === 'spear' ? 0.7 : 1.15);
         if (key === 'pit') for (let k = 0; k < 16; k++) {
           // 火往外圈竄，中間看得見人。
           const q = ahead(area, random() * 6.3, 2 + random() * 1.8);
@@ -498,17 +489,6 @@ export function createRaidScene({ scene, sun, embers, shards, heightAt, admit, b
       chips(o, kind === 'slag' ? 22 : 12, kind === 'slag' || kind === 'scour' ? EMBER : SILVER, 3, 0.2);
     },
   };
-  // 重劍貫地時沖起來的一柱光。
-  function pillar(p, c, wide) {
-    const m = glowing(new T.CylinderGeometry(1, 1.25, 1, 32, 1, true).translate(0, 0.5, 0), surge, { tint: tint(c) });
-    m.position.set(p.x, y0(p), p.z);
-    hold(m, (t) => {
-      m.scale.set(wide * (0.5 + 1.1 * smooth(t / 0.3)), 6 * smooth(t / 0.12), wide * (0.5 + 1.1 * smooth(t / 0.3)));
-      m.material.uniforms.now.value = now;
-      m.material.uniforms.power.value = 0.9 * (1 - smooth(t / 0.42));
-      return t < 0.42;
-    });
-  }
   function stream(from, id, c, many) {
     const y = y0(from) + 1.2;
     for (let k = 0; k < many; k++) blades.put(c, (b, t) => {
