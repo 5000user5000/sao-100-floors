@@ -10,6 +10,7 @@ import { animateRig, createRig, createWorld, detachRigFromBatches, marker, point
 import { loadHeroAvatar } from './hero-avatar.js';
 import { createRingCity } from './ring-city.js';
 import { createGuidance, createMenu, loadSettings } from './guidance.js';
+import { createVfx } from './vfx.js';
 import { createPhysics, surfaceAt } from './topology.js';
 const sharedLogin = '../../../shared/link-start-login.js';
 const params = new URLSearchParams(location.search);
@@ -105,7 +106,9 @@ async function mount() {
     let backCollider;
     let exitCollider;
     let lastSave = Promise.resolve();
+    const vfx = createVfx(scene);
     const combat = createCombat(scene, materials, {
+        impact(heavy) { vfx.flash(settings.flash * (heavy ? .32 : .12)); },
         effect(kind, x, z) { sound.effect(kind, (z - mover.at.z) / 12 + (x - mover.at.x) / 42); },
         message: hud.message,
         damage: hud.damage,
@@ -118,7 +121,7 @@ async function mount() {
             sound.effect('chime', 0);
             persist();
         },
-    });
+    }, vfx);
     const party = combat.party;
     const near = (x, z, radius = 3.2) => (mover.at.x - x) ** 2 + (mover.at.z - z) ** 2 <= radius * radius;
     function persist() {
@@ -512,6 +515,7 @@ async function mount() {
         if (smithMiss && smithNeedle() <= .036)
             smithMiss = false;
         hud.tick(dt);
+        vfx.frame();
         updateRigBatches(scene);
         gameState.computeMs = gameState.computeMs * .94 + (performance.now() - before) * .06;
         if (!qaSoftware || gameState.frames % 6 === 0) {
@@ -634,6 +638,19 @@ async function mount() {
                 controls.state.yaw = yaw;
                 controls.state.pitch = pitch;
                 combat.repositionAlly(x, z);
+            },
+            // QA-only: pause the simulation and hold an effect still for a screenshot.
+            previewVfx(kind, amount) {
+                gameState.mode = 'preview';
+                const at = mover.at;
+                if (kind === 'crescent')
+                    vfx.crescent(at.x, at.y, at.z, controls.state.yaw, amount);
+                if (kind === 'shockwave') {
+                    vfx.shockwave(at.x + 4, at.y, at.z);
+                    vfx.tick(amount * .7);
+                }
+                if (kind === 'flash')
+                    vfx.flash(amount);
             },
         } : {}),
     };

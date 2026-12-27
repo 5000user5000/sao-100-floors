@@ -174,3 +174,5 @@ kbd { display: inline-block; font: 600 .70em/1.35 ui-monospace,monospace; color:
 @media (max-width: 760px) { .menu-panel { width: 92vw; } .menu-list li { font-size: .78rem; } }
 #ring-menu .ring-plate { width: min(94vw, 640px); min-height: 0; max-height: 92vh; overflow: auto;
   border-radius: 22px; padding: 1.4rem 1.6rem; }
+/* one-frame impact flash; strength comes from the 衝擊閃光強度 setting */
+#impact-flash { position: absolute; inset: 0; background: #fff4e2; opacity: 0; pointer-events: none; mix-blend-mode: screen; }

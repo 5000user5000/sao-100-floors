@@ -11,6 +11,7 @@ import { loadHeroAvatar } from './hero-avatar.js';
 import { createRingCity } from './ring-city.js';
 import { createGuidance, createMenu, loadSettings } from './guidance.js';
 import type { Waypoint } from './guidance.js';
+import { createVfx } from './vfx.js';
 import type { HeroAvatar } from './hero-avatar.js';
 import { createPhysics, surfaceAt } from './topology.js';
 
@@ -108,7 +109,9 @@ async function mount() {
   let exitCollider: RAPIER.Collider | undefined;
   let lastSave = Promise.resolve();
 
+  const vfx = createVfx(scene);
   const combat = createCombat(scene, materials, {
+    impact(heavy) { vfx.flash(settings.flash * (heavy ? .32 : .12)); },
     effect(kind, x, z) { sound.effect(kind, (z - mover.at.z) / 12 + (x - mover.at.x) / 42); },
     message: hud.message,
     damage: hud.damage,
@@ -120,7 +123,7 @@ async function mount() {
       sound.effect('chime', 0);
       persist();
     },
-  });
+  }, vfx);
   const party = combat.party;
 
   const near = (x: number, z: number, radius = 3.2) =>
@@ -426,6 +429,7 @@ async function mount() {
     hud.smith(smithStart >= 0 && gameState.mode === 'play', smithNeedle(), hitsAtSmith);
     if (smithMiss && smithNeedle() <= .036) smithMiss = false;
     hud.tick(dt);
+    vfx.frame();
     updateRigBatches(scene);
     gameState.computeMs = gameState.computeMs * .94 + (performance.now() - before) * .06;
     if (!qaSoftware || gameState.frames % 6 === 0) {
@@ -532,6 +536,14 @@ async function mount() {
         mover.warp(x, y, z); cameraRig.cut();
         controls.state.yaw = yaw; controls.state.pitch = pitch;
         combat.repositionAlly(x, z);
+      },
+      // QA-only: pause the simulation and hold an effect still for a screenshot.
+      previewVfx(kind: 'crescent' | 'shockwave' | 'flash', amount: number) {
+        gameState.mode = 'preview';
+        const at = mover.at;
+        if (kind === 'crescent') vfx.crescent(at.x, at.y, at.z, controls.state.yaw, amount);
+        if (kind === 'shockwave') { vfx.shockwave(at.x + 4, at.y, at.z); vfx.tick(amount * .7); }
+        if (kind === 'flash') vfx.flash(amount);
       },
     } : {}),
   };

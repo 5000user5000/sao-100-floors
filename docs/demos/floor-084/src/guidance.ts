@@ -13,7 +13,9 @@ export interface Waypoint { x: number; z: number; y: number; name: string }
 export interface Settings { flash: number; shake: boolean; look: number }
 const SETTINGS_KEY = 'floor-084-settings';
 export function loadSettings(): Settings {
-  const fallback: Settings = { flash: .6, shake: true, look: 1 };
+  // players who ask their system for reduced motion start with flash and shake off
+  const calm = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const fallback: Settings = { flash: calm ? 0 : .5, shake: !calm, look: 1 };
   try {
     const stored = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}') as Partial<Settings>;
     return {
