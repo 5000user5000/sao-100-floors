@@ -197,13 +197,14 @@ export class DiscCrowd {
     if (!Number.isFinite(h) || Math.abs(h - y) > 0.55) return null;
     if (h < 19 && fieldHeight(x, z) < 19 && h - fieldHeight(x, z) < 0.3 && site !== 'saltworks') return null;
     if (walkHeight(x, z, h + 1.2) - h > 0.65) return null; // 頭頂有平台擋著，鑽不過去
-    if (pushOut(x, z, h, Math.max(0.42, rad + 0.10), _p) || treeBlocks(x, z, 0.48)) return null;
+    if (pushOut(x, z, h, Math.max(0.32, rad), _p) || treeBlocks(x, z, 0.45)) return null;
     return h;
   }
+  /** 站著不動的人若卡在物件裡，挪到最近的空位（最多 1.5 公尺，免得離開自己的攤位） */
   _nudgeFree(x, y, z, rad, site) {
     const h0 = this._free(x, y, z, rad, site);
     if (h0 !== null) return { x, y: h0, z };
-    for (const dist of [0.45, 0.85, 1.25, 1.65, 2.05]) {
+    for (const dist of [0.2, 0.4, 0.6, 0.8, 1, 1.25, 1.5]) {
       for (let i = 0; i < 12; i++) {
         const a = (i / 12) * T2;
         const nx = x + Math.cos(a) * dist, nz = z + Math.sin(a) * dist;
@@ -251,7 +252,7 @@ export class DiscCrowd {
     let sx = q.x, sz = q.z;
     let startY = (!isStat && Number.isFinite(route?.pts?.[0]?.y)) ? route.pts[0].y : q.y0;
     if (isStat) {
-      const clear = this._nudgeFree(sx, startY, sz, Math.max(0.44, q._radius || DEFAULT_RADIUS), q.site);
+      const clear = this._nudgeFree(sx, startY, sz, 0.34, q.site);
       if (clear) { sx = clear.x; startY = clear.y; sz = clear.z; }
     }
     const ws = createWalkerState({
