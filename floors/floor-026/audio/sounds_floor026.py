@@ -302,6 +302,19 @@ def walking_bells():
     return distance(y, 6500, .30, rng, low=380)
 
 
+def few_bells():
+    """Half the goats are gone. Three bells, and long silences between them."""
+    rng, y = np.random.default_rng(12), np.zeros(LOOP)
+    for m, t in ((BELLS[1], 3.5), (BELLS[3], 13.0), (BELLS[4], 24.0)):
+        own = rng.uniform(.6, .95)
+        while t < 61:
+            for _ in range(rng.integers(1, 4)):
+                put(y, t, bell(m, rng.uniform(.3, .9), rng), own)
+                t += rng.uniform(.20, .52)
+            t += rng.uniform(13, 21)
+    return distance(y, 6500, .30, rng, low=380)
+
+
 def chop(rng, split):
     """An axe going into a log, and sometimes the two halves falling"""
     y = np.zeros(int(1.1 * SR))
@@ -324,6 +337,41 @@ def chopping():
     return distance(y, 1500, .6, rng)
 
 
+def mallet(rng, depth):
+    """A wooden mallet on a stake. The deeper the stake goes, the higher the knock."""
+    y, p = np.zeros(int(.6 * SR)), 1 + .045 * depth
+    put(y, 0, edges(ring(np.array([258, 427, 684, 1075, 1610]) * p, [1, .9, .65, .4, .25], [.11, .095, .07, .05, .035], .3, rng, .012), .0006, .06), 1, False)
+    put(y, 0, edges(ring([84, 131], [.3, .2], [.10, .08], .25, rng, .02), .001, .06), 1, False)
+    put(y, 0, puff(.02, rng, 500, 3200, .003), .4, False)
+    return y
+
+
+def fence_mending():
+    """Everyone gave a little: someone is mending the fence on the east slope, one stake after another"""
+    rng, y, t = np.random.default_rng(13), np.zeros(48 * SR), 1.2
+    while t < 44:
+        for i in range(rng.integers(4, 7)):
+            put(y, t, mallet(rng, i), rng.uniform(.7, 1))
+            t += rng.uniform(.80, .96)
+        t += rng.uniform(3.0, 5.5)  # on to the next stake
+    return distance(y, 3200, .45, rng)
+
+
+def shutter(seed):
+    """Evening in Bellwether: a wooden shutter swings to, and the latch drops"""
+    def make():
+        rng, y = np.random.default_rng(seed), np.zeros(int(1.4 * SR))
+        put(y, 0, level(creak(seed + 1, .22, 30, 70)(), 0), .10, False)
+        t = .30
+        for gain in (1, rng.uniform(.22, .34)):  # it claps shut and bounces once
+            put(y, t, edges(ring([205, 342, 498, 760, 1120], [1, .8, .6, .4, .22], [.13, .11, .08, .06, .04], .35, rng, .03), .0008, .08), gain, False)
+            put(y, t, puff(.05, rng, 250, 2600, .007), .55 * gain, False)
+            t += rng.uniform(.075, .10)
+        put(y, t + rng.uniform(.14, .24), edges(ring([1420, 2310, 3340, 4800], [1, .7, .5, .3], [.055, .042, .03, .02], .12, rng, .02), .0004, .03), .20, False)
+        return edges(distance(y, 7000, .25, rng, False), .001, .2)
+    return make
+
+
 def guitar_note(name, seed):
     """One soft note, heard after sitting under the tree for a while. Never a tune."""
     def make():
@@ -334,6 +382,66 @@ def guitar_note(name, seed):
         wet = np.fft.irfft(np.fft.rfft(x, size, axis=0) * np.fft.rfft(ir, size, axis=0), size, axis=0)[:len(x)]
         x = x + .34 * wet
         return x * np.clip((len(x) - np.arange(len(x))) / (1.5 * SR), 0, 1)[:, None]
+    return make
+
+
+# ================================================================ a dog and a lantern
+def glide(x, points):
+    """A smooth line through a few (when, how much) points"""
+    y = np.interp(x, *zip(*points))
+    w = np.hanning(max(3, len(x) // 7))
+    pad = len(w) // 2
+    return np.convolve(np.pad(y, pad, 'edge'), w / w.sum(), 'same')[pad:pad + len(x)]
+
+
+def whine(peak, seconds, rng):
+    """One whimper of a dog with its mouth shut: it leaps up, trembles, and sinks into breath"""
+    n = int(seconds * SR)
+    x, t = np.arange(n) / n, np.arange(n) / SR
+    shiver = np.sin(TAU * np.cumsum(rng.uniform(9.0, 11.5) * (1 + .12 * wander(n, 4801, rng))) / SR) * np.clip((t - .12) / .2, 0, 1)
+    f = peak * glide(x, [(0, .66), (.08, .92), (.22, 1), (.50, .95), (.80, .77), (1, .62)])
+    f = f * (1 + .035 * np.clip(seconds - .5, 0, .5) * np.sin(TAU * 2.3 * t + 1) + .013 * shiver + .007 * wander(n, 3601, rng) + .003 * wander(n, 301, rng))
+    loud = np.clip(glide(x, [(0, 0), (.10, .85), (.28, 1), (.62, .68), (.88, .25), (1, 0)]), 0, 1) * np.clip(t / .02, 0, 1) * np.clip((seconds - t) / .05, 0, 1)
+    def nose(g):
+        return sum(a / (1 + ((g - m) / w) ** 2) for m, w, a in ((620, 300, 1), (1560, 330, .62), (2560, 430, .40), (3500, 500, .16)))
+    phase = np.cumsum(f) / SR * TAU
+    y = sum(k ** -.7 * nose(k * f) * loud ** (.85 + .22 * k) * np.sin(k * phase + .4 * k) for k in range(1, 8))
+    air = noise(n, rng, band(1100, 5200, 3)) * (.022 * loud + .030 * np.exp(-t / .035) + .030 * np.clip((x - .72) / .2, 0, 1) * np.clip((1 - x) / .10, 0, 1))
+    return y * (1 - .24 * (.5 + .5 * shiver) * np.clip(x * 1.6, 0, 1)) + air * np.clip(t / .006, 0, 1)
+
+
+def sniff(rng):
+    """Nose to the grass"""
+    n = int(rng.uniform(.085, .115) * SR)
+    x = np.arange(n) / n
+    return .13 * noise(n, rng, band(1300, 5600, 3)) * np.sin(.5 * np.pi * np.clip(x / .55, 0, 1)) ** 1.6 * np.clip((1 - x) / .16, 0, 1)
+
+
+def burr(seed, sniffs, cries):
+    """Burr has stopped, and won't go on: the ground ahead is hollow. sniffs: when. cries: (when, how high, how long, how loud)"""
+    def make():
+        rng = np.random.default_rng(seed)
+        y = np.zeros(int((cries[-1][0] + cries[-1][2] + .25) * SR))
+        for at in sniffs:
+            put(y, at, sniff(rng), rng.uniform(.8, 1), False)
+        for at, peak, seconds, loud in cries:
+            put(y, at, whine(peak, seconds, rng), loud, False)
+        return edges(distance(y, 7500, .16, rng, False, low=250), .004, .15)
+    return make
+
+
+def clink(seed):
+    """The wire handle of Wren's lantern drops against the tin as it swings, and rattles to rest"""
+    def make():
+        rng, y = np.random.default_rng(seed), np.zeros(int(.7 * SR))
+        tin, t, hit, gap = np.array([1315, 2070, 2890, 4130, 5620, 7480]) * rng.uniform(.98, 1.02), 0.0, 1.0, rng.uniform(.085, .115)
+        for _ in range(rng.integers(3, 5)):
+            strength = np.array([.45, 1, .85, .6, .4, .22]) * rng.lognormal(0, .28, 6)
+            put(y, t, edges(ring(tin, strength, [.17, .16, .13, .09, .065, .045], .3, rng, .004), .0003, .06), hit, False)
+            put(y, t, edges(ring([560, 830], [.5, .35], [.05, .04], .09, rng, .03), .0004, .03), hit, False)  # the empty tin under it
+            put(y, t, puff(.006, rng, 3500, 12000, .0009), .45 * hit, False)
+            t, gap, hit = t + gap, gap * rng.uniform(.58, .72), hit * rng.uniform(.34, .52)
+        return edges(distance(y, 9500, .12, rng, False, low=420), .0003, .15)
     return make
 
 
@@ -453,6 +561,106 @@ def steel_groan(seed, scale):
     return make
 
 
+def root_beetle(seed):
+    """A beetle as big as a dog, clicking inside a dead root. The more of them you hear, the less you should trust the ground."""
+    def make():
+        rng, y, t = np.random.default_rng(seed), np.zeros(int(2.4 * SR)), 0.0
+        shell, root, gap, count = rng.uniform(.93, 1.07), rng.uniform(.92, 1.08), rng.uniform(.108, .132), rng.integers(9, 14)
+        for i in range(count):
+            for late, soft in ((0, 1), (rng.uniform(.024, .034), .45)):  # each click is a snap and its echo off the other wing case
+                own = soft * rng.uniform(.7, 1) * min(1, .55 + .15 * i)
+                put(y, t + late, edges(ring(np.array([1240, 2080, 3150, 4700]) * shell, [1, .8, .5, .3], [.022, .017, .012, .008], .06, rng, .02), .0003, .02), own, False)
+                put(y, t + late, edges(ring(np.array([310, 505, 790]) * root, [1, .7, .4], [.075, .058, .042], .16, rng, .02), .0006, .05), .50 * own, False)
+            t += gap * rng.uniform(.90, 1.10) * (1 - .015 * i)
+        return edges(distance(y[:int((t + .35) * SR)], 7500, .22, rng, False, low=150), .0005, .15)
+    return make
+
+
+# ================================================================ the Old Ram
+def hoof_tap(seed):
+    """He tests the ground with a front hoof before every charge. One dull tap; three in a row, 0.4 s apart, are the warning."""
+    def make():
+        rng, y = np.random.default_rng(seed), np.zeros(int(.8 * SR))
+        put(y, 0, edges(ring([54, 91, 143, 226, 338], [.9, 1, .8, .5, .25], [.30, .24, .17, .11, .07], .6, rng, .03), .0012, .15), 1, False)
+        put(y, 0, puff(.14, rng, 110, 900, .020), .42, False)
+        put(y, .004, puff(.10, rng, 1200, 5000, .014), .07, False)
+        return edges(y, .0005, .2)
+    return make
+
+
+def hoof_step(seed):
+    """One stride at full run. In the last phase his hooves make no sound, so this one has to be missed."""
+    def make():
+        rng, y = np.random.default_rng(seed), np.zeros(int(1.3 * SR))
+        x = np.arange(int(.6 * SR)) / SR
+        put(y, 0, edges(np.sin(TAU * np.cumsum(44 + 62 * np.exp(-x / .022)) / SR) * np.exp(-x / .085), .002, .1), 1, False)
+        put(y, 0, edges(ring([88, 137, 211, 322], [.8, .6, .4, .22], [.26, .19, .13, .09], .7, rng, .03), .0015, .15), .55, False)
+        put(y, 0, puff(.2, rng, 90, 800, .030), .45, False)
+        for _ in range(16):  # clods he throws up, coming down behind him
+            put(y, rng.uniform(.14, .75), puff(.06, rng, rng.uniform(160, 420), 1900, .009), .06 * rng.lognormal(0, .5), False)
+        return edges(y, .0005, .3)
+    return make
+
+
+def snort(seed, seconds, start, hold):
+    """Breath through a nose the size of a bucket: a rush of air, then nostrils that flutter as it runs out"""
+    def make():
+        rng, n = np.random.default_rng(seed), int((seconds + .2) * SR)
+        t = np.arange(n) / SR
+        u = np.clip(t / seconds, 0, 1)
+        push = np.clip(t / start, 0, 1) ** 1.2 * (1 - u) ** hold
+        flutter = .5 + .5 * np.sin(TAU * np.cumsum(np.interp(u, [0, 1], [36, 17]) * (1 + .12 * wander(n, 2401, rng))) / SR)
+        def nose(lo, hi):
+            return lambda f: band(lo, hi, 4)(f) * (.30 + sum(a / (1 + ((f - m) / 75) ** 2) for m, a in ((235, 1), (510, .9), (850, .7), (1260, .55), (1900, .4))))
+        y = sum(10 ** (db / 20) * noise(n, rng, nose(lo, hi)) * push ** power for lo, hi, db, power in
+                [(90, 240, -6, 1.0), (220, 560, 0, 1.2), (500, 1150, -2, 1.6), (1050, 2500, -8, 2.1), (2300, 6500, -15, 2.7)])
+        chest = sum(k ** -.8 * np.sin(k * TAU * np.cumsum(58 * (1 - .22 * u) * (1 + .03 * wander(n, 1201, rng))) / SR + k) for k in range(1, 7))
+        return edges((y + .34 * chest * push ** 1.3) * (1 - np.interp(u, [0, .25, 1], [.10, .45, .85]) * flutter ** 1.4), .003, .12)
+    return make
+
+
+def horn_scrape(seed):
+    """He winds up to swing, and the tip of a horn drags through the turf: grass tears and earth grinds"""
+    def make():
+        seconds, rng = .80, np.random.default_rng(seed)
+        n = int((seconds + .25) * SR)
+        t = np.arange(n) / SR
+        speed = np.sin(np.pi * np.clip(t / seconds, 0, 1) ** .85) ** 1.1
+        judder = np.clip(np.sin(TAU * np.cumsum((20 + 38 * speed) * (1 + .15 * wander(n, 1201, rng))) / SR), 0, 1) ** 1.6
+        def horn(lo, hi):
+            return lambda f: band(lo, hi, 4)(f) * (.5 + sum(1 / (1 + ((f - m) / 70) ** 2) for m in (330, 610, 990)))
+        y = noise(n, rng, horn(90, 480)) * speed ** 1.1 * (.35 + .65 * judder)
+        y += .60 * noise(n, rng, horn(420, 1700)) * crackle(n, rng, .65, 9) * speed ** 1.5
+        y += .26 * noise(n, rng, band(1800, 6800, 4)) * crackle(n, rng, .8, 5) * speed ** 1.9
+        for _ in range(26):  # roots of the grass letting go
+            at, p, d = seconds * rng.beta(2.2, 2.0), rng.uniform(700, 3600), rng.uniform(.002, .007)
+            s = np.arange(int(d * 7 * SR)) / SR
+            put(y, at, edges(np.sin(TAU * p * s) * np.exp(-s / d), .0003, .002), .9 * min(1, rng.lognormal(-.9, .6)), False)
+        return edges(np.tanh(y / 3.2), .01, .15)
+    return make
+
+
+def roof_hum(harsh):
+    """The steel under the middle of the roof, shaken by his hooves. It hums on the home note of his music (E).
+    harsh: more than twelve people are standing on it, and the plates have started to rattle"""
+    def make():
+        n, rng = 16 * SR, np.random.default_rng(61)
+        t = np.arange(n) / SR
+        y = np.zeros(n)
+        for p, a in ((41.2, .40), (82.4, 1), (82.7, .34), (123.6, .34), (164.8, .56), (165.2, .20), (246.9, .26), (247.3, .10), (329.6, .17), (392.0, .07), (493.9, .055), (659.3, .03)):
+            p = round(p * 16) / 16  # whole turns, so the loop meets itself
+            y += a * (1 + .13 * tide(n, rng, [(1, 1), (2, .7), (3, .5)])) * np.sin(TAU * p * t + rng.uniform(0, TAU))
+        air = .05 * noise(n, rng, band(70, 420, 3))
+        if not harsh:
+            return y + air
+        knock = np.clip(y / np.abs(y).max() - .30, 0, 1) ** .6  # the plates touch at the top of every swing
+        f = np.fft.rfftfreq(n, 1 / SR)
+        plate = sum(a / (1 + ((f - m) / 60) ** 2) for m, a in ((1187, 1), (1743, .9), (2390, .8), (3310, .6), (4480, .35))) + .05 * band(900, 5200, 3)(f)
+        rattle = np.fft.irfft(np.fft.rfft(knock * (1 + .5 * noise(n, rng, band(5, 60, 2)))) * plate * band(800, 7000, 4)(f), n)
+        return .8 * y + air + 1.15 * rattle / rattle.std() * y.std() * .5
+    return make
+
+
 def gust(seed, seconds):
     """Wind through the steel at the top of the tower. It swells, holds, and then stops dead: the moment it stops is the warning."""
     def make():
@@ -489,6 +697,15 @@ SOUNDS = {  # name: (how to make it, peak in dB)
     **{f'tap-{k}-{i}': (tap(k, 50 + 10 * j + i), -4) for j, k in enumerate(['board-solid', 'board-hollow', 'turf-solid', 'turf-hollow']) for i in (1, 2, 3)},
     'tower-creak-1': (creak(20, 1.5, 24, 62), -6), 'tower-creak-2': (creak(21, .9, 40, 95), -7), 'tower-creak-3': (creak(22, 2.2, 14, 38), -6),
     'tower-steel-1': (steel_groan(23, 1.0), -4), 'tower-steel-2': (steel_groan(24, 1.32), -5),
+    'goat-bells-few': (few_bells, -8.3), 'fence-mending': (fence_mending, -8), 'shutter-1': (shutter(100), -8), 'shutter-2': (shutter(103), -8),
+    'burr-whine-1': (burr(71, [], [(.02, 820, .42, .75), (.56, 900, .66, 1)]), -8),
+    'burr-whine-2': (burr(72, [.02, .20], [(.50, 790, .30, .6), (.88, 850, .34, .8), (1.32, 930, .70, 1)]), -8),
+    'burr-whine-3': (burr(73, [], [(.02, 870, 1.05, 1)]), -8),
+    **{f'lantern-clink-{i}': (clink(74 + i), -9) for i in (1, 2, 3)}, **{f'root-beetle-{i}': (root_beetle(94 + i), -8) for i in (1, 2, 3)},
+    **{f'boss-hoof-tap-{i}': (hoof_tap(80 + i), -4) for i in (1, 2, 3)}, **{f'boss-hoof-step-{i}': (hoof_step(90 + i), -3) for i in (1, 2, 3)},
+    'boss-snort-short-1': (snort(84, .46, .012, 1.7), -5), 'boss-snort-short-2': (snort(85, .41, .014, 1.6), -5),
+    'boss-snort-long-1': (snort(86, 1.30, .13, 1.25), -5), 'boss-snort-long-2': (snort(87, 1.20, .17, 1.20), -5),
+    'boss-horn-scrape-1': (horn_scrape(88), -6), 'boss-horn-scrape-2': (horn_scrape(89), -6), 'roof-hum': (roof_hum(False), -9), 'roof-hum-harsh': (roof_hum(True), -7),
     'boss-gust-1': (gust(25, 7.0), -4), 'boss-gust-2': (gust(26, 9.0), -4), 'boss-gust-3': (gust(27, 11.0), -4), 'iron-bell-falls': (iron_bell_falls, -3),
 }
 
