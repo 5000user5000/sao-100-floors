@@ -6,7 +6,7 @@ license: "CC-BY-SA-4.0"
 ai_assisted: true
 ai_role: "AI 作曲與合成，全部由程式即時產生，層主已審閱"
 human_curator: "@dick12339-arch"
-human_reviewed: false
+human_reviewed: true
 ---
 
 # 🎵 第 29 層音樂與聲景規格

@@ -14,11 +14,11 @@ world_flags_set:
   - "flag_f029_lake_lamps_lit"
   - "flag_f029_third_lamp_at_wreck_bay"
   - "flag_f029_third_lamp_at_mooring_column"
-ai_workflow: "AI 撰寫並製作，待層主審閱"
+ai_workflow: "AI 撰寫並製作，層主已審閱"
 ai_assisted: true
-ai_role: "AI 依層主方向撰寫規格、製作遊戲，數值取自遊戲程式，待層主審閱"
+ai_role: "AI 依層主方向撰寫規格、製作遊戲，數值取自遊戲程式，層主已審閱"
 human_curator: "@dick12339-arch"
-human_reviewed: false
+human_reviewed: true
 ---
 
 # 📜 支線：三盞沒點的燈

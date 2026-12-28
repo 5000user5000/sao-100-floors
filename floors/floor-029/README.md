@@ -11,7 +11,7 @@ biome: "凍湖、針葉雪林、沉船灣、湖心升船塔迷宮"
 ai_assisted: true
 ai_role: "AI 依層主方向撰寫規格、製作遊戲，數值取自遊戲程式，層主已審閱"
 human_curator: "@dick12339-arch"
-human_reviewed: false
+human_reviewed: true
 ---
 
 # 第 29 層：薄冰湖與繫舟鎮（Floor 29）

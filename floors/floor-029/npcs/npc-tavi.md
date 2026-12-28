@@ -9,7 +9,7 @@ is_ai_npc: true
 ai_assisted: true
 human_curator: "@dick12339-arch"
 ai_role: "AI 依層主方向撰寫，層主已審閱"
-human_reviewed: false
+human_reviewed: true
 ---
 
 # 🧑‍🎨 人物檔案：塔維
