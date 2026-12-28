@@ -45,6 +45,9 @@ import * as m27a from './world/interiors.js';
 import * as m27b from './world/well.js';
 import * as m27c from './world/exploration.js';
 import * as mArt from './world/art-polish.js';
+import * as mFurniture from './systems/furniture.js';
+import * as mTelescope from './systems/telescope.js';
+import * as mLabGate from './world/labyrinth-entrance.js';
 import * as m28 from './systems/particles.js';
 import * as m29 from './systems/audio.js';
 import * as m30 from './characters/player.js';
@@ -64,6 +67,7 @@ import * as m39 from './characters/geocrawler-ai.js';
 import * as m40 from './systems/daynight.js';
 import * as mSky from './systems/sky-system.js';
 import * as mSkyBridge from './systems/sky-bridge.js';
+import * as mAtmo from './world/atmosphere.js'; /* 大氣散射殼層（?atmo=0 關） */
 import * as m41 from './systems/camera.js';
 import * as m42 from './core/quality.js';
 import * as m43 from './ui/start.js';
@@ -71,12 +75,13 @@ import * as m44 from './systems/loop.js';
 import * as m47 from './systems/boss-cinematic.js';
 import * as m45 from './characters/boss-colossus.js';
 import * as m46 from './systems/boss.js';
+import * as mSkillVfx from './systems/skill-vfx.js'; /* 技能1/2/3共用劍光/feel橋接 */
 
 import * as mSharedMenu from './ui/shared-menu.js';
 import * as mSharedHud from './ui/shared-hud.js';
 import * as mSharedModels from './world/shared-models.js';
 
-const modules = [mSharedMenu, m0, m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11, m12, m13, m14, m15, m16, m17, m18, m19, m20, m21, m22, m23, m24, m25, m26, m27, m27a0, m27a, m27b, m27c, mArt, m28, m29, m30, m31, m32, m33, m34, m35, m36, m37, m37a, m37b, m37c, m37d, m38, m39, m40, mSky, mSkyBridge, m41, m42, m43, m44, m45, m46, mSharedHud, mSharedModels];
+const modules = [mSharedMenu, m0, m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11, m12, m13, m14, m15, m16, m17, m18, m19, m20, m21, m22, m23, m24, m25, m26, m27, m27a0, m27a, m27b, m27c, mArt, mFurniture, mTelescope, mLabGate, m28, m29, m30, m31, m32, m33, m34, m35, m36, m37, m37a, m37b, m37c, m37d, m38, m39, m40, mSky, mSkyBridge, mAtmo, m41, m42, m43, mSkillVfx, m44, m45, m46, mSharedHud, mSharedModels];
 
 // 原單檔把 Three.js 與 addons 打包成全域 THREE；模組版用 importmap 載入，
 // 再組回同形狀的物件，場景程式碼一行不用改。
@@ -95,7 +100,15 @@ loadSharedModules(kernel, { floorNumber: 56, floorTitle: '帕尼村與巨樹古�
 modules.push(m47); // Boss 進場/擊殺演出（56）
 // 兩階段組裝：先註冊全部函數（等同原閉包函數提升），再依序初始化。
 for (const m of modules) m.register(kernel);
-for (const m of modules) await m.init(kernel);
+/* 載入最佳化（2026-12-27 實玩回報 NOW LOADING 太久）：共用選單/HUD/模型/天空
+   都要動態 import docs/shared 大模組，原本依序 await 會擋住場景建置、loading
+   訊息一直停在第一句。改為不阻塞：同步部分照常立即執行，遠端 import 背景
+   完成後自動接上，失敗只少該效果（各模組本身已有 fallback）。 */
+const NON_BLOCKING = new Set([mSharedMenu, mSharedHud, mSharedModels, mSkyBridge]);
+for (const m of modules) {
+  if (NON_BLOCKING.has(m)) void Promise.resolve().then(() => m.init(kernel)).catch(e => console.info('[load] 非關鍵模組略過', e));
+  else await m.init(kernel);
+}
 
 // 共用光影管線（floor-001 aincrad-lighting）在場景就緒後接入，
 // 軟體渲染或 ?lighting=legacy 時自動退回原本的渲染路徑。

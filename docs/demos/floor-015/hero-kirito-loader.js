@@ -7,6 +7,7 @@
  */
 
 import * as THREE from 'three';
+import { finish } from './surface-finish.js';
 import {
   getSmartGltfLoader,
   enhanceNativePbrMaterial
@@ -283,6 +284,7 @@ export async function loadFloor15Kirito({
           if (!m) return;
           enhanceNativePbrMaterial(m, 'player');
           if (!fine) applyWarmSkinLift(m, [1.45, 1.22, 1.20]); // reads a skin mask only the lighter model carries
+          finish(m);
         });
       }
     });
@@ -351,7 +353,9 @@ export async function loadFloor15Kirito({
     }
     const coatRestQuats = coatBackBones.map((b) => b.quaternion.clone());
 
-    const body = createHeroBody({ pivot, model, build: lady ? 1.02 : fine ? 1.25 : 1, bone: (n) => sockets.bones.byName.get(n), still: typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches });
+    const still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const motion = lady?.controls(still);
+    const body = createHeroBody({ pivot, model, build: lady ? 1.02 : fine ? 1.25 : 1, bone: (n) => sockets.bones.byName.get(n), still });
     if (sockets.rightHandSocket) { // until a page measures its own weapon, assume a blade of ordinary length in the fist
       const point = new THREE.Object3D();
       point.position.y = 1.07;
@@ -359,7 +363,7 @@ export async function loadFloor15Kirito({
       body.fitBlade(point);
       point.removeFromParent();
     }
-    const strands = lady?.strands(typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
+    const strands = lady?.strands(still);
     const twins = new Map(); // a second player per clip, so a clip can follow itself without a jump
     let playing = null; // { move, t, dur, part, action, done }
     let wasFast = 0, airTime = 0, light = false; // `light`: a settling clip that movement may cut short
@@ -428,6 +432,7 @@ export async function loadFloor15Kirito({
 
     /** Plays a move from hero-moves.js: its clips, its timing and its footwork. `duration` replaces the move's own. */
     function playMove(move, { duration = move.dur, fadeIn = 0.07, onComplete = null } = {}) {
+      light = false;
       state.activeActionClock = null;
       state.activeActionLoop = false;
       state.activeAction = move.clip || move.clips[0][1];
@@ -496,6 +501,7 @@ export async function loadFloor15Kirito({
       body.end();
 
       const effDuration = duration || (rawDuration / Math.max(0.1, timeScale));
+      light = false;
       state.activeAction = resolvedName;
       state.activeActionTime = 0;
       state.activeActionDuration = effDuration + Math.max(0, holdSeconds);
@@ -591,9 +597,11 @@ export async function loadFloor15Kirito({
       for (let i = 0; i < coatBackBones.length; i++) {
         coatBackBones[i].rotation.x += windOsc * ((i % 3) * 0.25 + 0.35);
       }
-      lady?.dress(); lady?.clench(safeDt, sockets.rightHandSocket?.children.some((c) => c.visible));
-      body.step(isFrozen ? 0 : safeDt, { grounded, target, busy: !!state.activeAction && !light });
-      strands?.step(safeDt); lady?.feel();
+      const poseDt = isFrozen ? 0 : safeDt;
+      motion?.pose(poseDt, playing, state, currentMainAction);
+      lady?.dress(); lady?.clench(poseDt, sockets.rightHandSocket?.children.some((c) => c.visible), motion);
+      body.step(poseDt, { grounded, motion, target, busy: !!state.activeAction && !light });
+      strands?.step(safeDt, { floor: grounded ? pivot.parent.matrixWorld.elements[13] : -Infinity }); lady?.feel();
 
       if (faceMesh) paintExpression(faceMesh, face.weights(state.time));
     }
@@ -620,7 +628,7 @@ export async function loadFloor15Kirito({
     fadeToClip(resolveFormIdleClip(), { fadeIn: 0.01, loop: true });
     mixer.update(0);
     const clipPose = [];
-    model.traverse((b) => { if (b.isBone) clipPose.push({ bone: b, pos: b.position.clone(), quat: b.quaternion.clone() }); });
+    model.traverse((b) => { if (b.isBone && !b.name.startsWith('YorinDrive_')) clipPose.push({ bone: b, pos: b.position.clone(), quat: b.quaternion.clone() }); });
 
     return {
       group,

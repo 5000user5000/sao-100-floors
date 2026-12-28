@@ -54,6 +54,7 @@ async function boot(hot) {
   screen.ready({ resume: save ? 'Lv ' + save.lv : null }); if (live) ui.toast(`更新到 ${VER} 了，進度還在。按 LINK START 接著玩`, 7);
   try { window.claude?.hot?.snapshot(() => G.mode === 'title' || G.mode === 'load' ? (save || {}) : { ...G.dump(), tut: G.tut, _go: 1 }); } catch { }
   document.addEventListener('visibilitychange', () => { snd.pause(document.hidden); if (document.hidden) { G.save(); I.drop(); I.clear(); I.lx = I.ly = 0; } last = 0; pace.reset(performance.now()); }); cv.addEventListener('webglcontextlost', e => { e.preventDefault(); G.save(); ui.toast('畫面中斷了，重新整理就能從存檔繼續', 8); });
+  addEventListener('pointerdown', () => { if (G.cut && G.cut.skip === false && G.cut.t > .8) G.cut.skip = true; });
   document.addEventListener('pointerlockchange', () => { if (!I.locked() && G.mode === 'play' && !ui.pan && I.cur !== 'touch' && I.wasL) ui.open('bag'); I.wasL = I.locked(); });
   let last = 0, seen = false;
   const loop = t => {

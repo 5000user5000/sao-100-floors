@@ -12,6 +12,7 @@ import { quality } from '../core/env.mjs';
 import { buildHall } from './warm-hall.mjs';
 import { raiseHouses } from './castle-houses.mjs';
 import { gearUp, span } from './castle-gear.mjs';
+import { forgeYard } from './forge-yard.mjs';
 import { plazaInlay } from './plaza-inlay.mjs';
 import { createCloudSea } from './cloud-sea.mjs';
 import {
@@ -107,7 +108,19 @@ export function buildCastle({ env, dawn = false }) {
   /* ---------- 城牆、城門、望台 ---------- */
   const k = kit(),
     W = 44,
-    ringW = (PI * 2 * CITY.r) / W + 0.6;
+    ringW = (PI * 2 * CITY.r) / W + 0.6,
+    // 城垛：先是一道連著的矮牆，牆垛立在上面，頂上一塊壓石。原本只有一塊塊方塊排在牆頂，像浮著
+    battlement = (long, x, y, z, ry, gap = 2.6, thick = 0.6) => {
+      const n = max(1, Math.floor(long / gap)),
+        step = long / n;
+      k.box(long, 0.6, thick, x, y, z, ry);
+      for (let j = 0; j < n; j++) {
+        const t = (j - (n - 1) / 2) * step,
+          [X, Z] = [x + cos(ry) * t, z - sin(ry) * t];
+        k.box(gap * 0.6, 0.72, thick, X, y + 0.6, Z, ry);
+        k.box(gap * 0.6 + 0.16, 0.13, thick + 0.18, X, y + 1.32, Z, ry);
+      }
+    };
   for (let i = 0; i < W; i++) {
     const a = ((i + 0.5) / W) * PI * 2,
       x = cos(a) * CITY.r,
@@ -120,10 +133,7 @@ export function buildCastle({ env, dawn = false }) {
     void north;
     k.box(ringW, h, 4, x, 0, z, PI / 2 - a);
     k.box(ringW, 0.7, 5, x, h, z, PI / 2 - a);
-    for (let j = 0; j < 5; j++) {
-      const t = ((j - 2) * ringW) / 5.4;
-      k.box(1.6, 1.1, 0.6, x - sin(a) * t + cos(a) * 1.9, h + 0.7, z + cos(a) * t + sin(a) * 1.9, PI / 2 - a);
-    }
+    battlement(ringW, x + cos(a) * 2.1, h + 0.7, z + sin(a) * 2.1, PI / 2 - a, quality.low ? 4.2 : 3);
     if (i % 4 === 0 && !south) {
       k.tube(4.6, 4.2, 21, x, 0, z, 8);
       k.spire(5.2, 9, x, 21, z, 8);
@@ -137,7 +147,7 @@ export function buildCastle({ env, dawn = false }) {
     for (const e of [-1, 1]) {
       k.box(22, s > 0 ? LOOK + 0.1 : 15, 4, e * 18.6, 0, z);
       k.box(22, 0.7, 5, e * 18.6, s > 0 ? LOOK + 0.1 : 15, z);
-      for (let j = 0; j < 5; j++) k.box(1.6, 1.1, 0.6, e * (11 + j * 4), (s > 0 ? LOOK : 14.9) + 0.8, z + s * 1.9);
+      battlement(18.4, e * 18.6, (s > 0 ? LOOK : 14.9) + 0.8, z + s * 1.9, 0, 3);
       k.box(4.6, 21, 7, e * 6.6, 0, z);
       k.box(5.6, 1.1, 8, e * 6.6, 20.4, z);
       k.spire(3.6, 10, e * 6.6, 21.5, z);
@@ -185,9 +195,24 @@ export function buildCastle({ env, dawn = false }) {
       });
     for (let x = 33.5; x < 64; x += 2.5) {
       k.box(0.14, 1.05, 0.14, x, LOOK, 493.7);
-      k.box(1.5, 1.15, 0.5, x + 0.5, LOOK, 511.6);
     }
+    battlement(30, 48.6, LOOK, 511.6, 0, 2.5, 0.5);
     k.box(31, 0.1, 0.14, 48.5, LOOK + 1.05, 493.7);
+    // 望遠鏡架在兩塊牆垛中間，朝著雲海
+    {
+      const [x, y, z] = [51.1, LOOK + 0.95, 511.4],
+        tube = (r0, r1, l, at0) =>
+          k.list.push({
+            g: new THREE.CylinderGeometry(r1, r0, l, 10).rotateX(PI / 2).translate(0, 0, at0),
+            m: at(x, y, z, 0.12, 0.25),
+          });
+      tube(0.055, 0.055, 0.5, -0.42);
+      tube(0.075, 0.075, 0.55, 0.06);
+      tube(0.095, 0.105, 0.5, 0.56);
+      tube(0.13, 0.13, 0.05, 0.82);
+      tube(0.075, 0.075, 0.04, -0.68);
+      k.box(0.16, 0.36, 0.16, x, LOOK + 0.6, z + 0.02);
+    }
     k.box(0.4, 1.1, 18, 64.2, LOOK, 503);
   }
   // 南門外的平台：階梯出口的亭子與外圍的護欄
@@ -345,37 +370,7 @@ export function buildCastle({ env, dawn = false }) {
       k.tube(0.5, 0.5, 6, x + 1, 0, z + e * 4.6, 8);
       k.tube(0.32, 0.32, 9, x - 1, 4, z + e * 4.6, 8);
     }
-    k.box(1, 0.42, 0.78, ANVIL.x, 0, ANVIL.z);
-    k.box(0.46, 0.2, 0.4, ANVIL.x, 0.42, ANVIL.z);
-    k.box(1.4, 0.24, 0.46, ANVIL.x, 0.62, ANVIL.z);
-    k.box(0.6, 0.16, 0.3, ANVIL.x + 0.95, 0.68, ANVIL.z);
-    {
-      const hot = put(
-        new THREE.Mesh(
-          new THREE.TorusGeometry(0.12, 0.035, 8, 16)
-            .scale(1, 1.35, 1)
-            .rotateX(PI / 2)
-            .translate(ANVIL.x, 0.9, ANVIL.z),
-          new THREE.MeshStandardMaterial({
-            color: '#3a3f48', metalness: 0.8, roughness: 0.5, envMap: env, emissive: '#ff5a1c',
-            emissiveIntensity: dawn ? 0 : 2.2,
-          }),
-        ),
-      );
-      hot.name = 'hot-link';
-    }
-    k.box(3.6, 1, 2, -126, 0, 336);
-    k.box(3.2, 0.1, 1.6, -126, 1, 336);
-    for (const e of [-1, 1]) {
-      k.box(0.5, 8, 0.5, -120 + e * 7, 0, 303.5);
-    }
-    k.box(15, 0.5, 0.5, -120, 7.6, 303.5);
-    const link = new THREE.TorusGeometry(0.17, 0.055, 5, 8),
-      L = [];
-    for (let i = 0; i < 12; i++)
-      for (let j = 0; j < 16; j++)
-        L.push(at(-126.4 + i * 1.17, 7.4 - j * 0.27 * (0.8 + 0.2 * hash(i)), 303.5, 0, ((j % 2) * PI) / 2, 0, V(0.8, 1.15, 0.8)));
-    put(instances(link, mats.std('#59636f', { metalness: 0.85, roughness: 0.45, envMap: env }), L, 'chains'));
+    forgeYard({ mats, env, dawn, low: quality.low, k, put });
   }
   gearUp(k);
   for (const [x, z, axis, y] of SPANS) span(k, x, z, axis, y);

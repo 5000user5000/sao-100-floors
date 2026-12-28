@@ -2,7 +2,7 @@
 floor: 52
 name_zh: "第 52 層：懸穀城與逆秤糧廊"
 name_en: "Floor 52: Hanging Granaries"
-status: "draft"
+status: "beta3d"
 floor_keeper: "@dick12339-arch"
 canon_anchor: false
 diameter_km: 4.9
@@ -80,7 +80,7 @@ human_reviewed: true
 ## 3. 劇本與事件
 
 - 主線：[少一袋的冬天](./quests/quest-one-sack-short.md)
-- 支線：[對不上的帳](./quests/quest-eight-ledger-pages.md)、[舊秤場的老穀象](./quests/quest-old-weevil.md)
+- 支線：[對不上的帳](./quests/quest-eight-ledger-pages.md)、[舊秤場的老穀象](./quests/quest-old-weevil.md)、[風鈴的銷子](./quests/quest-wind-bell-pins.md)
 
 ## 4. 跨層銜接
 
@@ -127,7 +127,7 @@ human_reviewed: true
 
 ## 8. 可玩版本
 
-3D 版本製作中，會另外送 PR。本頁標「遊戲」的數值取自製作中的版本。
+[3D 可玩版](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-052/)可以從頭玩到守層 Boss，兩種結局。離 `🟢 攻略級完工` 還差什麼，逐條寫在 [`gold-checklist.md`](./gold-checklist.md)。
 
 ## 9. 其他規格
 
@@ -135,4 +135,6 @@ human_reviewed: true
 - 音樂與聲景：[`audio.md`](./audio.md)
 - 劍技：[`skills/`](./skills/)
 - 機讀地圖與數值：[`design-spec.yaml`](./design-spec.yaml)
+- 怪物、素材與裝備表：[`items.yaml`](./items.yaml)
+- 完工標準對照：[`gold-checklist.md`](./gold-checklist.md)
 - 傳聞與查證：[`rumors/notes.md`](./rumors/notes.md)

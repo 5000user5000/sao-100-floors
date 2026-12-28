@@ -1,5 +1,6 @@
 // 走路地圖的 HUD：地點與路程、對手血條、玩家 HP、劍技列、訊息、傷害數字。版面用正式 Demo 的 ui/hud.css。
 import * as THREE from 'three';
+import { leadOf } from './lead.mjs';
 import { max, min, round, clamp } from '../core/math.mjs';
 const $ = s => document.querySelector(s);
 const put = (el, k, v) => {
@@ -31,6 +32,7 @@ export function createWalkHud({ t, camera, skills }) {
   const el = {
     hud: $('#hud'),
     where: $('#where'),
+    quest: $('#quest'),
     way: $('#way'),
     fill: $('#way i'),
     top: $('#top'),
@@ -53,7 +55,7 @@ export function createWalkHud({ t, camera, skills }) {
     cells = [...el.skills.children];
     el.skills.style.setProperty('--copied', `"${t('w.copied')}"`);
     el.hint.innerHTML = t('w.hint');
-    for (const k of ['where', 'foe', 'hp']) el[k]._c = {};
+    for (const k of ['where', 'quest', 'foe', 'hp']) el[k]._c = {};
   }
   return {
     paint,
@@ -62,6 +64,7 @@ export function createWalkHud({ t, camera, skills }) {
       document.body.classList.add('walk');
       $('#sw').classList.add('off');
       $('#mark').hidden = true;
+      leadOf({ t, camera }).hide();
       el.boss.classList.remove('sealed');
       el.skills.style.visibility = '';
       paint();
@@ -117,9 +120,10 @@ export function createWalkHud({ t, camera, skills }) {
         el.way.append(b);
       }
     },
-    // s：{ where, way(0–1 或 null), foe: { name, hp(0–1 或 null) } 或 null, player, skill, copied }
+    // s：{ where, quest（主線的下一步，沒有就是空字串）, way(0–1 或 null), foe: { name, hp(0–1 或 null) } 或 null, player, skill, copied }
     update(dt, s) {
       text(el.where, s.where);
+      text(el.quest, s.quest);
       if (el.way.hidden === (s.way !== null)) el.way.hidden = s.way === null;
       if (s.way !== null) {
         const w = (clamp(s.way) * 100).toFixed(1) + '%';

@@ -1,0 +1,76 @@
+# 塔前林道與塔門的感官規格
+floor: 1
+zone_id: "floor-001-w07-tower-road"
+zone_name: "塔前林道與塔門"
+human_curator: "community-starter"
+ai_assisted: true
+
+physics:
+  gravity_m_s2: 9.81
+  atmospheric_pressure_kpa: 101.2
+  air_density_kg_m3: 1.224
+
+climate:
+  base_temp_c:
+    day: 17.5
+    night: 9.0
+  humidity_percent: 68
+  wind:
+    dominant_direction: "S"
+    speed_m_s_range: [0.5, 3.5]
+    gust_character: "只在樹頂上走，底下幾乎沒有；過了塔影線就停在外面"
+  weather_cycle:
+    - state: "clear_sky"
+      probability: 0.70
+    - state: "passing_clouds"
+      probability: 0.20
+    - state: "gentle_shower"
+      probability: 0.10
+
+lighting:
+  sky_dome_ceiling_height_m: 420
+  sunlight_kelvin_noon: 5600
+  sunset_kelvin: 2700
+  night_ambient_source: "營地的一堆火、塔門口老人家舉起來的一盞燈；巡邏的帶頭那隻有一支火把"
+  steel_castle_visibility: "樹縫裡一片一片的；走到空地，塔一直接到天上，看不到頂"
+
+sensory_details:
+  olfactory_scents:
+    - source: "林道"
+      intensity: 0.5
+      note: "濕的樹皮、去年的葉子"
+    - source: "營地"
+      intensity: 0.5
+      note: "木柴煙、墨水、煮太久的湯"
+    - source: "塔門口"
+      intensity: 0.3
+      note: "冷的石頭，和很久沒有開窗的房間"
+  tactile_surfaces:
+    - material: "客人身上的麻襯衫和腰上的劍"
+      friction: 0.58
+      temperature_feel: "每位客人來的那天就穿成這樣：白麻襯衫、灰色厚布背心，腰間掛著一把簡單的劍，多半是單手直劍，也有人是細劍；玩家沒有說過自己拿什麼，就是單手直劍"
+      footstep_feedback: "走路時劍鞘輕輕碰著腿；不記得自己有劍的人，低頭就看得到"
+    - material: "客人的選單"
+      friction: 0.1
+      temperature_feel: "一片浮在手前面的光，不冷不熱，別人看不到裡面寫什麼；玩家說要打開選單，就是右手兩根手指已經劃下去了，每次都會開，不必另外寫手勢"
+      footstep_feedback: "開的時候一聲很輕的鈴；往上推一下就收起來"
+    - material: "補過的路"
+      friction: 0.74
+      temperature_feel: "涼"
+      footstep_feedback: "特別平，所以特別安靜"
+    - material: "林子裡的落葉"
+      friction: 0.52
+      temperature_feel: "軟，底下是濕的"
+      footstep_feedback: "沙沙聲，站著不動就停"
+    - material: "塔門口的石階"
+      friction: 0.7
+      temperature_feel: "冰的，太陽曬到也一樣"
+      footstep_feedback: "每一步都多響一下，像有人跟著"
+  soundscape_layers:
+    ambient_bed: "樹葉在很高的地方響；過了塔影線，只剩自己的腳步"
+    midground_events:
+      - "木片一片碰一片，一路響過來"
+      - "三個腳趾的腳步，排成一列，走過去"
+      - "樹枝斷了一聲，然後是一樣的安靜"
+      - "掃帚一下、一下"
+    spatial_acoustics: "林子裡聲音傳不遠；塔門前面，說話會被吸進去一點"

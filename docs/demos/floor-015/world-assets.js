@@ -19,7 +19,7 @@ import { loadEnvGlb } from '../floor-001/env-model-loader.js?v=2';
 import { getSharedGltfLoader } from './shared-rig-loader.js';
 import {
   gorgeProfile, deckHeightAt, noise2, gorgeWestX, gorgeEastX, causewayDistance, whiteWaterAt, openWaterAt,
-  measuredHeight, maskedSolid, CLIFF_STAIRS, stairY, cliffStairHeight, trackDistanceMap, CAUSEWAY, NICHES, NICHE_FLOOR_Y, HOLLOW, PILLARS, DECKS
+  measuredHeight, onDrawnGround, maskedSolid, CLIFF_STAIRS, stairY, cliffStairHeight, trackDistanceMap, CAUSEWAY, NICHES, NICHE_FLOOR_Y, HOLLOW, PILLARS, DECKS
 } from './world-gorge.js';
 import { getLayoutPlacements } from './world-scene.js';
 import { coreSwap, coreSwapInstances } from './disc/core-swap.js';
@@ -842,7 +842,7 @@ export function injectWorldWeathering(material, noiseField, duskUniform, waterLe
   key = 'std'
 } = {}) {
   const isPbr = !!(material.isMeshStandardMaterial || material.isMeshPhysicalMaterial);
-  material.customProgramCacheKey = () => `f015-world-weather-v4-${key}`;
+  material.customProgramCacheKey = () => `f015-world-weather-v5-${key}`;
   material.onBeforeCompile = (sh) => {
     sh.uniforms.uCoastNoise = { value: noiseField };
     sh.uniforms.uDusk = duskUniform;
@@ -894,7 +894,13 @@ export function injectWorldWeathering(material, noiseField, duskUniform, waterLe
           vec3 fleck = triN - 0.5;
           float patina = grain * ${(grainStrength * 1.05).toFixed(3)} + fleck.g * ${(grainStrength * 0.80).toFixed(3)} + fleck.r * 0.08;
           diffuseColor.rgb *= clamp(1.0 + patina, 0.72, 1.24);
-          f15MicroH = triFine.r * 0.65 + triN.g * 0.35;
+          // Soot washes down vertical faces. Retain the damp grain under the
+          // salt line even when a façade is rotated or instantiated.
+          vec2 runUV = vec2(wp.x+wp.z,wp.y*.062)*.38;
+          float trail = texture2D(uCoastNoise,runUV+vec2(grain*.013,0.)).r;
+          float stain = smoothstep(.46,.81,trail)*(1.-wn.y);
+          diffuseColor.rgb *= mix(vec3(1.),vec3(.67,.69,.71),stain);
+          f15MicroH = triFine.r * 0.65 + triN.g * 0.35 - stain*.08;
 
           // 3. Capillary tide dampness above live waterline (restrict to low tidal zone; never wet dry town masonry!)
           float tideBand = 1.0 - smoothstep(0.02, 1.55, wp.y - uWaterY);
@@ -903,8 +909,8 @@ export function injectWorldWeathering(material, noiseField, duskUniform, waterLe
 
           // 4. High-tide mineral salt frost ring around +18m canyon mark (subtle organic mineral crust + runoff streaks)
           float saltWave = (fleck.b + grain * 0.55) * 2.2;
-          float saltCore = exp(-pow((wp.y - (18.0 + saltWave * 0.55)) * 0.52, 2.0));
-          float saltDrip = exp(-pow((wp.y - (16.0 + saltWave * 0.75)) * 0.36, 2.0)) * smoothstep(0.06, 0.34, triN.r - 0.5);
+          float saltCore = exp(-pow(abs(wp.y - (18.0 + saltWave * 0.55)) * 0.52, 2.0));
+          float saltDrip = exp(-pow(abs(wp.y - (16.0 + saltWave * 0.75)) * 0.36, 2.0)) * smoothstep(0.06, 0.34, triN.r - 0.5);
           float saltLine = clamp((saltCore * 0.75 + saltDrip * 0.45) * smoothstep(-0.12, 0.28, fleck.b + grain * 0.45), 0.0, 1.0);
           float cliffGate = smoothstep(0.22, 0.68, 1.0 - abs(vF15Norm.y));
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.76, 0.75, 0.71), saltLine * (0.12 + 0.26 * cliffGate));
@@ -1216,7 +1222,8 @@ export function getFloor15Height(x, z) {
   if (step > 3) return step;
   const m = measuredHeight(x, z);
   if (step === step) return m > step ? m : step; // the lowest treads run out under the shore
-  return m === m ? m : analyticFloor15Height(x, z);
+  if (m === m) return m;
+  return onDrawnGround(analyticFloor15Height(x, z), x, z);
 }
 
 /** 船塢水灣的範圍：灣內 1、岸上 0；東側在石砌碼頭牆前收住。 */

@@ -56,4 +56,35 @@ kernel.MAT = {
   interiorDark:kernel.std(kernel.woodC,{roughness:.75,color:0x7a4e2d,bumpScale:.5}), // Gemini 室內深木 #7A4E2D
   flower: new kernel.THREE.MeshStandardMaterial({map:kernel.tex(kernel.flowerC,false),alphaTest:.28,side:kernel.THREE.DoubleSide,roughness:1}),
 };
+/* 風吹植被（2026-12-27 精緻化）：統一風場 uniform，頂點依高度權重擺動，
+   相位由 instance 世界座標決定（陣風掃過感）；非 instanced 時退回本地相位。
+   時間由 vegetation 的 InstancedMesh onBeforeRender 更新 kernel.windTime。 */
+kernel.windTime={value:0};
+kernel.windify=function(mat,amp,mode,tag){
+  if(!mat||mat.userData._wind)return mat;mat.userData._wind=true;
+  const prev=mat.onBeforeCompile;
+  mat.onBeforeCompile=sh=>{
+    if(prev)prev(sh);
+    sh.uniforms.uWindTime=kernel.windTime;
+    sh.vertexShader=("uniform float uWindTime;\n"+sh.vertexShader)
+      .replace("#include <begin_vertex>",`#include <begin_vertex>
+      {
+        float _w=${mode==="pine"?"smoothstep(2.2,9.5,position.y)":mode==="leaf"?"0.55":"clamp(position.y*1.5,0.0,1.0)"};
+        vec2 _ip=vec2(0.0);
+        #ifdef USE_INSTANCING
+          _ip=vec2(instanceMatrix[3][0],instanceMatrix[3][2]);
+        #endif
+        float _ph=uWindTime*1.7+_ip.x*0.32+_ip.y*0.41;
+        float _gust=0.65+0.35*sin(uWindTime*0.45+_ip.x*0.05+_ip.y*0.03);
+        transformed.x+=sin(_ph)*${amp.toFixed(3)}*_w*_gust;
+        transformed.z+=cos(_ph*0.83)*${(amp*0.6).toFixed(3)}*_w*_gust;
+      }`);
+  };
+  mat.customProgramCacheKey=()=>"wind56:"+(tag||mode);
+  return mat;
+};
+kernel.windify(kernel.MAT.pine,0.14,"pine");
+kernel.windify(kernel.MAT.grass,0.055,"grass");
+kernel.windify(kernel.MAT.flower,0.045,"flower");
+kernel.windify(kernel.MAT.leaf,0.05,"leaf");
 }

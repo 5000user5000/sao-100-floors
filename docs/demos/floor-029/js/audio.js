@@ -22,6 +22,8 @@ export class Sound {
       case 'snow': this.nz(t, .11, 900 + r() * 500, 380, .8, .16 * k, 'bandpass', pan); this.nz(t + .03, .07, 2600, 1500, 1.2, .05 * k, 'bandpass', pan); break;
       case 'ice': this.nz(t, .05, 3200 + r() * 900, 1800, 1.5, .13 * k, 'bandpass', pan); this.tn(t, .06, 420 + r() * 80, 200, .07 * k, 'triangle', pan); break;
       case 'stone': this.nz(t, .055, 1500 + r() * 400, 700, 1.2, .15 * k, 'bandpass', pan); this.tn(t, .05, 190, 90, .08 * k, 'sine', pan); break;
+      case 'jar': for (let i = 0; i < 7; i++) { this.nz(t + r() * .16, .05, 5200 + r() * 2600, 2600, 2.4, .22 * k); this.tn(t + r() * .14, .10, 1500 + r() * 1700, 1100, .06 * k, 'triangle', pan); } this.nz(t, .06, 1500, 500, 1, .4 * k); break;
+      case 'timber': for (let i = 0; i < 5; i++) this.nz(t + i * .022 + r() * .03, .06, 2600 - i * 300, 800, 1.8, .34 * k); this.tn(t, .20, 175, 68, .42 * k, 'triangle'); this.nz(t + .07, .26, 1100, 380, .7, .15 * k); break;
       case 'wood': this.tn(t, .09, 170 + r() * 40, 90, .2 * k, 'triangle', pan); this.nz(t, .05, 800, 400, 1, .08 * k, 'bandpass', pan); break;
       case 'iron': this.tn(t, .12, 520 + r() * 120, 380, .06 * k, 'square', pan); this.nz(t, .05, 2200, 900, 1, .08 * k, 'bandpass', pan); break;
       case 'swing': this.nz(t, .20, 700 + r() * 200, 3200, 1.4, .24 * k, 'bandpass', pan); break;
@@ -64,14 +66,18 @@ export class Sound {
   // 配樂：每拍排一次
   update(dt, mode, wind = .5) {
     if (!this.ok || this.ac.state !== 'running') return; const ac = this.ac, now = ac.currentTime; this.wg.gain.setTargetAtTime(.02 + .07 * wind, now, .8); this.wf.frequency.setTargetAtTime(300 + 380 * wind + 160 * Math.sin(now * .37), now, .6);
-    if (mode !== this.mode) { this.mode = mode; this.step = 0; this.next = Math.max(this.next, now + .35); } const M = SONG[mode]; if (!M) { this.next = now + .1; return; } const sp = 60 / M.bpm / 2; if (this.next < now - .5) this.next = now + .05; while (this.next < now + .22) { this.bar(M, this.step, this.next, sp); this.next += sp; this.step++; }
+    if (mode !== this.mode) {
+      const fight = /boss|fight/.test(mode + this.mode), out = fight ? 1.1 : 2.4, into = fight ? .7 : 2.0; this.mode = mode; for (const v of this.voices ??= []) if (!v.end) { v.end = now + out; v.bus.gain.cancelScheduledValues(now); v.bus.gain.setTargetAtTime(0, now, out / 4); }
+      if (SONG[mode]) { const bus = ac.createGain(); bus.gain.setValueAtTime(0, now); bus.gain.setTargetAtTime(1, now + .05, into / 4); bus.connect(this.mus); this.voices.push({ M: SONG[mode], step: 0, next: now + .15, bus, end: 0 }); }
+    }
+    for (const v of this.voices ??= []) { if (v.end && now > v.end) { if (now > v.end + 5) { v.bus.disconnect(); v.gone = true; } continue; } const sp = 60 / v.M.bpm / 2; if (v.next < now - .5) v.next = now + .05; this.song = v.bus; while (v.next < now + .22) { this.bar(v.M, v.step, v.next, sp); v.next += sp; v.step++; } } this.voices = this.voices.filter(v => !v.gone); this.song = null;
   }
-  pluck(t, m, g, d = 1.4) { const f = mtof(m); this.tn(t, d, f, f, g, 'triangle', (m % 5 - 2) * .12, this.mus, .004); this.tn(t, d * .45, f * 2.003, f * 2, g * .32, 'sine', (m % 5 - 2) * .12, this.mus, .002); }
-  pad(t, m, d, g, type = 'sawtooth') { const ac = this.ac, f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(320, t); f.frequency.linearRampToValueAtTime(type === 'sawtooth' ? 900 : 700, t + d * .5); f.frequency.linearRampToValueAtTime(300, t + d); const a = ac.createGain(); a.gain.setValueAtTime(0, t); a.gain.linearRampToValueAtTime(g, t + d * .35); a.gain.linearRampToValueAtTime(0, t + d * 1.08); f.connect(a).connect(this.mus); for (const x of [-.06, .05]) { const o = ac.createOscillator(); o.type = type; o.frequency.value = mtof(m + x); o.connect(f); o.start(t); o.stop(t + d * 1.1); } }
+  pluck(t, m, g, d = 1.4) { const f = mtof(m); this.tn(t, d, f, f, g, 'triangle', (m % 5 - 2) * .12, this.song, .004); this.tn(t, d * .45, f * 2.003, f * 2, g * .32, 'sine', (m % 5 - 2) * .12, this.song, .002); }
+  pad(t, m, d, g, type = 'sawtooth') { const ac = this.ac, f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.setValueAtTime(320, t); f.frequency.linearRampToValueAtTime(type === 'sawtooth' ? 900 : 700, t + d * .5); f.frequency.linearRampToValueAtTime(300, t + d); const a = ac.createGain(); a.gain.setValueAtTime(0, t); a.gain.linearRampToValueAtTime(g, t + d * .35); a.gain.linearRampToValueAtTime(0, t + d * 1.08); f.connect(a).connect(this.song); for (const x of [-.06, .05]) { const o = ac.createOscillator(); o.type = type; o.frequency.value = mtof(m + x); o.connect(f); o.start(t); o.stop(t + d * 1.1); } }
   bar(M, s, t, sp) {
     const n = M.len, i = s % (n * M.ch.length), c = M.ch[(i / n) | 0], b = i % n; if (b === 0) { c.forEach((m, q) => this.pad(t, m, sp * n, M.pg / (1 + q * .25), M.pt)); }
     const mel = M.mel[(s / n | 0) % M.mel.length][b]; if (mel != null) this.pluck(t, mel, M.mg, M.md); if (M.arp && b % M.arp === 0) this.pluck(t, c[(b / M.arp | 0) % c.length] + 12, M.mg * .4, .8);
-    if (M.drum) { const d = M.drum[b % M.drum.length]; const h = 1 + this.heat * .4; if (d & 1) { this.tn(t, .28, 118, 38, .62 * h, 'sine', 0, this.mus); this.nz(t, .05, 1800, 500, 1, .10, 'bandpass', 0, this.mus); } if (d & 2) this.nz(t, .16, 1900, 900, .8, .26 * h, 'bandpass', .1, this.mus); if (d & 4) this.nz(t, .04, 8200, 7000, 1.4, .07, 'highpass', -.2, this.mus); if (d & 8) this.tn(t, .5, 74, 50, .5 * h, 'triangle', 0, this.mus); const bs = c[0] - 12; if (b % 2 === 0) this.tn(t, sp * 1.7, mtof(bs), mtof(bs), .20, 'sawtooth', 0, this.mus, .008); }
+    if (M.drum) { const d = M.drum[b % M.drum.length]; const h = 1 + this.heat * .4; if (d & 1) { this.tn(t, .28, 118, 38, .62 * h, 'sine', 0, this.song); this.nz(t, .05, 1800, 500, 1, .10, 'bandpass', 0, this.song); } if (d & 2) this.nz(t, .16, 1900, 900, .8, .26 * h, 'bandpass', .1, this.song); if (d & 4) this.nz(t, .04, 8200, 7000, 1.4, .07, 'highpass', -.2, this.song); if (d & 8) this.tn(t, .5, 74, 50, .5 * h, 'triangle', 0, this.song); const bs = c[0] - 12; if (b % 2 === 0) this.tn(t, sp * 1.7, mtof(bs), mtof(bs), .20, 'sawtooth', 0, this.song, .008); }
   }
 }
 const _ = null;

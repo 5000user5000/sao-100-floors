@@ -17,7 +17,7 @@ const { imports } = JSON.parse(readFileSync(new URL('index.html', demo), 'utf8')
 register('data:text/javascript,' + encodeURIComponent(`const names = ${JSON.stringify(Object.entries(imports).map(([name, to]) => [name, new URL(to, demo).href]))};
 export function resolve(name, context, next) { for (const [from, to] of names) if (name === from || from.endsWith('/') && name.startsWith(from)) return { url: to + name.slice(from.length), shortCircuit: true }; return next(name, context); }`));
 globalThis.location ??= new URL('http://localhost/demos/floor-068/');
-const { able, orderOf } = await import(new URL('borrow.js', demo).href);
+const { able, orderOf } = await import(new URL('borrow.js', demo).href), { lenders } = await import(new URL('files.js', demo).href);
 const { shelf } = await import(new URL('props.js', demo).href);
 const { shelf: people } = await import(new URL('cast.js', demo).href);
 const { MeshoptDecoder } = await import(new URL('../floor-010/vendor/libs/meshopt_decoder.module.js', demo).href);
@@ -28,11 +28,18 @@ export const record = () => json(listFile);
 export const lodBook = () => json(new URL('lod/lod.json', demo));
 // Everything on loan: name → path from the root of the repository. The traveller's own files are chosen by the shared avatar and known from the cuts made of them.
 export function borrowed(book = lodBook()) {
-  const out = {}, at = href => relative(root, fileURLToPath(href));
+  const out = {}, at = href => relative(root, fileURLToPath(href)).replaceAll('\\', '/');
   for (const [name, { src }] of Object.entries(shelf)) out[name] = at(new URL('../' + src, demo));
   for (const [name, { src }] of Object.entries(people)) out[name] ??= at(new URL('../../shared/models/' + src, demo));
   const known = new Set(Object.values(out)); for (const [name, { src }] of Object.entries(book)) if (!known.has('docs/' + src)) { known.add('docs/' + src); out[name.replace(/_(far|dot)$/, '')] = 'docs/' + src; }
   return out;
+}
+
+// A file may live outside the repository (S44). Then its floor's own list says which version the game downloads.
+const onDisk = path => existsSync(join(root, path)) ? readFileSync(join(root, path)) : null;
+export function listed(path, read = onDisk) {
+  const [, floor, file] = path.match(/^docs\/demos\/(floor-\d+\/)(.+)$/) ?? [], book = lenders.includes(floor) && read(`docs/demos/${floor}asset-manifest.json`);
+  return book ? JSON.parse(book).files[file] ?? null : null;
 }
 
 // ── Reading a GLB ────────────────────────────────────────────────────────────
@@ -68,18 +75,21 @@ export function describe(data) {
 const pictures = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/ktx2']);
 // Where a file went, if somebody only moved it.
 function moved({ bytes, sha256 }) {
-  for (const f of readdirSync(join(root, 'docs'), { recursive: true })) if (f.endsWith('.glb')) { const p = join(root, 'docs', f); if (statSync(p).size === bytes && sha(readFileSync(p)) === sha256) return 'docs/' + f; }
+  for (const f of readdirSync(join(root, 'docs'), { recursive: true })) if (f.endsWith('.glb')) { const p = join(root, 'docs', f); if (statSync(p).size === bytes && sha(readFileSync(p)) === sha256) return 'docs/' + f.replaceAll('\\', '/'); }
 }
 // `read` returns the bytes at a path or null. Tests hand in their own to imitate changes on other floors.
-export function check({ read = path => existsSync(join(root, path)) ? readFileSync(join(root, path)) : null, list = record().models, book = lodBook(), wanted = borrowed(book) } = {}) {
+export function check({ read = onDisk, list = record().models, book = lodBook(), wanted = borrowed(book) } = {}) {
   const errors = [], warnings = [], cuts = {}, looked = new Set(), add = (to, name, kind, text) => to.push({ name, kind, text });
   for (const [name, { src }] of Object.entries(book)) (cuts['docs/' + src] ??= []).push(name);
   for (const name of Object.keys(list)) if (!wanted[name]) add(warnings, name, 'unused', 'listed but no longer borrowed; run --update');
   for (const [name, path] of Object.entries(wanted)) {
-    const was = list[name], data = read(path);
-    if (!data) { const to = was && moved(was); add(errors, name, 'missing', `${path} is gone${to ? `, now at ${to}` : ''}`); continue; }
+    const was = list[name], data = read(path), away = data ? null : listed(path, read);
+    if (away && was?.path === path && away.sha256 !== was.sha256) { add(errors, name, 'version', `${path} is kept outside the repository, in a version this floor has not seen; run node scripts/asset_manifest.mjs --fetch ${path.split('/').slice(0, 3).join('/')}, then check again`); continue; }
+    if (!data && !away) { const to = was && moved(was); add(errors, name, 'missing', `${path} is gone${to ? `, now at ${to}` : ''}`); continue; }
     if (!was || was.path !== path) add(errors, name, 'unlisted', `${path} is not in models.json; run --update`);
-    let now; try { now = describe(data); } catch (error) { add(errors, name, 'broken', `${path}: ${error.message}`); continue; }
+    if (away && !was) continue;
+    // Outside the repository but the very file we knew: what was written down about it still holds.
+    let now; try { now = data ? describe(data) : { ...was, meshes: was.meshes.map(m => ({ ...m, sound: true })) }; } catch (error) { add(errors, name, 'broken', `${path}: ${error.message}`); continue; }
     const strange = [...now.needs.filter(e => !able.has(e)), ...now.pictures.filter(p => !pictures.has(p))];
     if (strange.length) add(errors, name, 'format', `${path} needs ${strange.join(', ')}, which this floor cannot read`);
     now.meshes.forEach((m, i) => { if (!m.sound) add(errors, name, 'geometry', `${path} mesh ${i} is empty, not finite or points outside itself`); });
@@ -95,7 +105,7 @@ export function check({ read = path => existsSync(join(root, path)) ? readFileSy
       });
     }
     looked.add(path);
-    if (was && sha(data) !== was.sha256) {
+    if (was && data && sha(data) !== was.sha256) {
       const same = was.meshes.length === now.meshes.length && was.meshes.every((m, i) => m.order === now.meshes[i].order && m.shape === now.meshes[i].shape), fresh = now.uses.filter(e => !was.uses.includes(e));
       add(warnings, name, 'changed', `${path}: ${same ? 'pictures or materials changed, shape is the same' : 'shape changed'}${fresh.length ? `, now uses ${fresh.join(', ')}` : ''}; look at it, then run --update`);
     }
@@ -137,8 +147,9 @@ async function update(again) {
   writeFileSync(new URL('lod/lod.json', demo), JSON.stringify(book));
   for (const [name, path] of Object.entries(borrowed(book))) {
     const data = readFileSync(join(root, path)), { needs, uses, pictures, meshes } = describe(data), git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
-    if (git('status', '--porcelain', '--', path)) throw Error(path + ' has changes that are not committed');
-    models[name] = { path, floor: path.match(/floor-(\d+)/)?.[1] ?? 'shared', commit: git('log', '-1', '--format=%H', '--', path), bytes: data.length, sha256: sha(data), needs, uses, pictures, meshes: meshes.map(({ sound, ...m }) => m), lod: Object.keys(book).filter(k => 'docs/' + book[k].src === path) };
+    // A copy fetched from outside is not committed here, so it is known by where the list has it.
+    const loose = git('status', '--porcelain', '--', path) !== '', out = loose && listed(path); if (loose && out?.sha256 !== sha(data)) throw Error(path + ' has changes that are not committed');
+    models[name] = { path, floor: path.match(/floor-(\d+)/)?.[1] ?? 'shared', commit: out ? out.revision : git('log', '-1', '--format=%H', '--', path), bytes: data.length, sha256: sha(data), needs, uses, pictures, meshes: meshes.map(({ sound, ...m }) => m), lod: Object.keys(book).filter(k => 'docs/' + book[k].src === path) };
   }
   const rows = o => Object.entries(o).map(([k, v]) => `    ${JSON.stringify(k)}: ${JSON.stringify(v)}`).join(',\n');
   writeFileSync(listFile, `{\n  "about": ${JSON.stringify(before.about)},\n  "meshoptimizer": ${JSON.stringify(meshoptimizer)},\n  "settings": {\n${rows(settings)}\n  },\n  "models": {\n${rows(models)}\n  }\n}\n`);

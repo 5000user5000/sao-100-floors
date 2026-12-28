@@ -69,7 +69,7 @@ export function createWalkZone(ctx, def) {
   const S = {
     on: false, paused: false, yaw: 0, cx: 0, cz: 0, cy: 0, t: 0, dist: 0, clock: 0, sec: [], slowT: 0, freeze: 0, shake: 0,
     zoom: 0, tx: 0, mx: 0, my: 0, run: false, look: 0, cf: 0, cr: 8, fx: 0, fz: 0, face: PI, glint: '', gone: false, north: false,
-    eye: null, shot: null, dense: 0, slow: null, act: null,
+    eye: null, shot: null, dense: 0, slow: null, act: null, lens: 1,
   };
   const V = new THREE.Vector3(),
     E = { x: 0, y: 0, z: 0 },
@@ -170,8 +170,9 @@ export function createWalkZone(ctx, def) {
     const b = D.foeOf(G) || e;
     me.jolt?.(k[0], k[1], k[2] * (e.type === 'guard' || e.type === 'hit' ? sin(atan2(b.x - p.x, b.z - p.z) - p.f) : 1));
   }
-  // 一段不能操作的動作（在城門立誓）。a：{ to: { x, z, f }, walk: 走過去幾秒, dur, pose(t) → [姿勢, 速度], at: [[第幾秒, 做什麼]…], view: [鏡頭, 看向] }
+  // 一段不能操作的動作（在城門立誓）。a：{ to: { x, z, f }, walk: 走過去幾秒, dur, pose(t) → [姿勢, 速度], at: [[第幾秒, 做什麼]…], view: [鏡頭, 看向, 視角?] }
   // 可省略的：from 從哪裡走起、bare 不拔劍、skip 玩家一動就快轉、spin: [起始角度, 幾秒開始轉, 幾秒轉到背後] 鏡頭繞著他轉
+  // cut 直接換到那個鏡頭（不給就慢慢推過去）、leave 一開始就放開鏡頭，幾秒回到背後。dur 是 Infinity 時一直停在那裡，等下一段接手
   zone.perform = a => {
     if (a.from) {
       Object.assign(G.player, a.from);
@@ -317,7 +318,9 @@ export function createWalkZone(ctx, def) {
     S.zoom += ((S.slowT > 0 && !flash.calm ? 1 : 0) - S.zoom) * ease(S.slowT > 0 ? 20 : 6, real);
     if (lock) {
       const at = steady.follow(p, foe, real),
-        want = max(9.8, D.dist(p, foe) + 6.4);
+        // foe.lens：不是真的打的時候鏡頭近一點（艾芮的三劍），看得清楚花瓣的縫
+        want = foe.lens ? max(foe.lens, D.dist(p, foe) + 4.2) : max(9.8, D.dist(p, foe) + 6.4);
+      S.lens = foe.lens ? 0.76 : 1;
       S.cf = atan2(p.x - at.x, p.z - at.z);
       S.cr = S.tx < 0.15 ? want : S.cr + (want - S.cr) * ease(6, dt);
       S.fx = at.x;
@@ -337,7 +340,7 @@ export function createWalkZone(ctx, def) {
     }
     // 鏡頭在背後幾公尺（層主 2026-12-25：太靠近，視野偏小。原本走路 5.4、打鬥 8）
     E.x = mix(S.cx + sx * 6.9, S.fx + sin(S.cf) * cr, T);
-    E.y = S.cy + mix(3.3, (tall ? 5.3 : 4.35) + max(0, S.cr - 9.8) * 0.1, T);
+    E.y = S.cy + mix(3.3, (tall ? 5.3 : 4.35) * S.lens + max(0, S.cr - 9.8) * 0.1, T);
     E.z = mix(S.cz + cx * 6.9, S.fz + cos(S.cf) * cr, T);
     stage.eye(E, p, T, S.cy);
     camera.position.set(E.x + sin(S.clock * 71) * sh, E.y + sin(S.clock * 83) * sh, E.z);
@@ -345,9 +348,14 @@ export function createWalkZone(ctx, def) {
     aim.set(mix(S.cx - sx * 5, S.fx, T), S.cy + mix(1.9, 1.3, T) + (S.gaze ?? 0) * 2.6, mix(S.cz - cx * 5, S.fz, T));
     if (S.act?.view) {
       const a = S.act,
-        k = smooth(min(a.t / 0.9, (a.dur - a.t) / 0.8));
+        k = smooth(min(a.cut ? 1 : a.t / 0.9, a.leave ? 1 - a.t / a.leave : (a.dur - a.t) / 0.8));
       camera.position.lerp(V.set(...a.view[0]), k);
       aim.lerp(V.set(...a.view[1]), k);
+      // 第三個數是這個鏡頭的視角（度），拍人像時窄一點
+      if (a.view[2]) {
+        camera.fov = mix(fov, a.view[2], k);
+        camera.updateProjectionMatrix();
+      }
     }
     camera.lookAt(aim);
     const still = S.eye ?? S.shot;
@@ -409,6 +417,7 @@ export function createWalkZone(ctx, def) {
       foe: lock || foe?.free ? actors.label(foe, G) : null,
       player: p, skill: sk,
       copied: actors?.copied?.(G) ?? null,
+      quest: actors?.quest?.() ?? (ctx.story?.next && !ctx.world.cleared ? t('q.goal.' + ctx.story.next) : ''),
     });
     ctx.lap?.('hud');
     ctx.fade?.(p.state === 'down' && p.t > 1.8 ? 1 : 0, real);

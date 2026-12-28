@@ -43,18 +43,18 @@ export async function moveOldSave(save, askPlayer) {
   if (!old) return { ok: true };
 
   const move = (w) => {
+    if (w.world()?.quest_paid === true) w.claimReward('quest', () => {});
     const flags = w.get().world_flags ?? {}, now = w.world() ?? {}; // 搬之前玩家可能已經玩了一段：已經有的新值不要蓋掉
     for (const [k, v] of Object.entries(old.flags ?? {}))
       if (k.startsWith('flag_f030_') && isFlag(v) && (v === true || !(k in flags))) w.setFlag(k, v); // 只搬本層的旗標；混進一個別層的，整筆都不會寫入
     const oldPaid = int(old.questStep) >= QUEST.steps;       // 舊存檔領過任務獎勵
-    const twice = oldPaid && now.quest_paid === true;        // 新進度也領過（本層發獎時寫的）：同一份只算一次
+    const twice = oldPaid && !w.claimReward('quest', () => {}); // 舊存檔領過，記下來；回 false 表示新進度也領過，同一份只算一次
     const col = int(old.col - 5000 - (twice ? QUEST.col : 0)); // 5000 是本層試玩的起始金額，這裡只搬多賺的
     if (!w.addCol(col) || !w.addExp(int(old.exp))) throw new Error('Col or EXP limit');
     if (!w.addCrystals('healing', int(old.potions))) throw new Error('healing crystal limit');
     if (old.bossCleared) w.clearBoss();
     w.setWorld({
       ...now, quest_step: Math.max(now.quest_step ?? 0, int(old.questStep)), hp: now.hp ?? int(old.hp),
-      quest_paid: oldPaid || now.quest_paid === true,
     });
   };
   let r = await save.patch((w) => w.once('old-save', move));
@@ -86,27 +86,44 @@ export async function moveOldSave(save, askPlayer) {
   ```
 
   內容壞掉的鍵（讀得到，但解析不了）和讀不到不同：`readKey` 回 `null`，只略過那一個，其他照搬，原文留在舊鍵裡。
-- 第一次搬入共用金額前，先讓其他分頁完成存檔並關閉。第 15 層如果先讀到空白主檔或佔位角色，第一次儲存可能覆寫別頁剛搬進來的 Col 和 EXP，但「已搬過」仍會留在主檔。
-- **兩個分頁的驗收。** 甲頁先開第 15 層，先不存檔。乙頁搬舊進度，甲頁再存檔。主檔起初空白和已有佔位角色都要測。搬進來的 Col、EXP 和領獎紀錄都要保留，重試回 `'already'`。若甲頁花過錢，連續存兩次也只能扣一次。目前這兩種起始狀態無法通過。
-- **單頁 Boss 結算的驗收。** 以 `save_meta.placeholder_player === true` 判斷佔位狀態。只開一個分頁，先搬入一筆可辨認的收益，再直接進第 15 層 Boss 頁打贏。確認搬入的 Col、EXP 和領獎紀錄仍在，重試回 `'already'`。目前結算會把 Col 設成 2,800、EXP 設成 0。即使關閉其他分頁也會發生。
+- 第一次搬入共用金額前，先讓其他分頁完成存檔並關閉。第 15 層原本會用自己讀到的總額蓋掉別頁剛搬進來的 Col 和 EXP，現在已經修正；但更新前就開著的分頁還在執行舊程式，要關掉或重新整理才會換成新的。
+- 一般存檔用 addCol、addExp 寫本頁的增減，避免把舊總額寫回去。placeholder_player 表示角色仍為佔位，不能證明玩家沒拿過錢。起始金額只在角色首次初始化時處理。在同一筆寫入核對最新的起始金額紀錄、Col 和 EXP，只有符合初始化條件、尚未給過且兩者都是 0 才發，發放成功就一併記下。只重來本層也要保留這筆紀錄。玩家之後花到 0 不再補發。
+- 驗收兩個分頁時，讓甲先開第 15 層，乙搬入舊進度，甲再存兩次。起初空白和已有佔位角色都要驗，搬入的 Col、EXP 和領獎紀錄應保留，重試搬移回 'already'。有基準時本頁的花費只扣一次。若甲開啟時主檔空白、還沒建立基準，乙已先搬入收益，甲第一次存檔會保留搬入的金額，但這之前的花費及收入不計入。progress.test.mjs 的雙分頁測試有傳比較基準，無基準的情況要另外驗。
+- **單頁 Boss 結算的驗收。** 以 `save_meta.placeholder_player === true` 判斷佔位狀態。只開一個分頁，先搬入一筆可辨認的收益，再直接進第 15 層 Boss 頁打贏。確認搬入的 Col、EXP 和領獎紀錄仍在，重試回 `'already'`。第 15 層的結算現在會保留，只有 Col 和 EXP 都是 0 時才給 2,800 Col。
 - 同一次 `patch` 要搬多份資料時，把 `w.once` 依序呼叫，不要寫在另一個 `once` 的函式裡：巢狀呼叫會整筆不寫，錯誤被接住也一樣。
 - 搬完後舊鍵不要刪，也不要再寫，留著當備份。位置、設定這類要留在本地的東西，另外用一個新的鍵存。
 - `int()` 會把負數、小數和缺少的值變成 `0` 或整數。`-1` 有意義的步驟、要判斷有沒有歸零的 HP，請用原始的值。
 - 旗標用數字 `1` 表示完成的樓層，搬的時候寫成 `true`；別層是用 `getFlag(…) === true` 讀的。
-- 只重來本層時，在同一個 `patch` 裡用 `w.setWorld({ quest_paid: w.world()?.quest_paid === true })` 清掉本層狀態（只留下領獎紀錄，否則同一份獎勵能再領一次）、清掉本層的旗標，再寫 `w.enterFloor({ scene: null, safePoint: null })`；少了最後這個，下次載入會從舊的安全點開始。物品、Col、等級和通關紀錄是全站共用的，不會跟著清掉。搬過的舊進度不會再搬回來；還沒搬的（玩家選了「先不帶入」），下次載入仍會搬。
-- **玩家重新開始過，就要先問。** 玩家在任何一層用 `replace(null)` 全部重新開始後，還沒搬過的樓層會得到 `'restarted'`，不會自動把舊進度搬回來。模組分不出舊鍵裡的進度是重新開始之前還是之後玩的，所以由樓層問玩家。搬過的樓層仍是 `'already'`。
-- **玩家的回答只適用於當時那份進度。** 每次詢問都要記下當時的進度，回答時在同一筆 `patch` 內核對。同意和拒絕都要核對。該名稱已經處理過就回 `'already'`。若進度已被換掉且尚未處理，不執行回呼、不留搬移紀錄，回 `'restarted'` 重新確認。兩份從未重新開始過的備份都可能沒有 `restarted_at`，不能只比這一欄。範例只對缺少時間的重問補比對：普通寫入改變快照也可能多問；若兩份內容完全相同就無法辨認替換。套至其他樓層須一併替換 `f030` 和名稱。
-- 匯入檔案時以檔案裡的紀錄為準：匯入「搬移前」的備份會再搬一次，匯入「搬移後」的不會。
-- `once` 只給搬舊進度用。「第一次進來送禮物」這類事情請用本層旗標，否則玩家重新開始後拿不到。
-- **同一份獎勵不要給兩次。** 玩家可能選了「先不帶入」，在共用存檔重做同一個任務，下次載入才搬舊存檔。範例用 `quest_paid` 處理這件事：兩邊都領過時，扣掉重複的那一份；只有舊存檔領過時照常給。本層每一個只能領一次的獎勵（任務的 Col、EXP、物品）都要有自己的領獎紀錄，發獎時先看有沒有領過，並在同一個 `patch` 裡寫下來：
+- 只重來本層時，請在同一次寫入先補記本層所有已領的舊獎勵，再清本層狀態、旗標和續玩位置。下例只示範第 30 層的 quest。共用的物品、Col、等級、通關、領獎和搬移紀錄都會留下。曾選「先不帶入」且還沒搬的進度，下次載入仍可能搬入。
 
   ```js
   await save.patch((w) => {
-    if (w.world()?.quest_paid === true) return;              // 領過了
-    if (!w.addCol(2500)) throw new Error('Col limit');
-    w.setWorld({ ...w.world(), quest_paid: true });
+    if (w.world()?.quest_paid === true) w.claimReward('quest', () => {});
+    w.setWorld({});
+    for (const key of Object.keys(w.get().world_flags ?? {})) {
+      if (key.startsWith('flag_f030_')) w.clearFlag(key);
+    }
+    w.enterFloor({ scene: null, safePoint: null });
   });
   ```
+
+- **玩家重新開始過，就要先問。** 玩家在任何一層用 `replace(null)` 全部重新開始後，還沒搬過的樓層會得到 `'restarted'`，不會自動把舊進度搬回來。模組分不出舊鍵裡的進度是重新開始之前還是之後玩的，所以由樓層問玩家。搬過的樓層仍是 `'already'`。
+- **玩家的回答只適用於當時那份進度。** 每次詢問都要記下當時的進度，回答時在同一筆 `patch` 內核對。同意和拒絕都要核對。該名稱已經處理過就回 `'already'`。若進度已被換掉且尚未處理，不執行回呼、不留搬移紀錄，回 `'restarted'` 重新確認。兩份從未重新開始過的備份都可能沒有 `restarted_at`，不能只比這一欄。範例只對缺少時間的重問補比對：普通寫入改變快照也可能多問；若兩份內容完全相同就無法辨認替換。套至其他樓層須一併替換 `f030` 和名稱。
+- 匯入檔案時以檔案裡的紀錄為準：匯入「搬移前」的備份會再搬一次，匯入「搬移後」的不會。
+- `once` 只給搬舊進度用。「第一次進來送禮物」這類事情請用 `w.claimReward`，否則玩家重新開始後拿不到。
+- **同一份獎勵不要給兩次。** 玩家可能選了「先不帶入」，在共用存檔重做同一個任務，下次載入才搬舊存檔。範例用 `w.claimReward` 處理這件事：兩邊都領過時，扣掉重複的那一份；只有舊存檔領過時照常給。本層每一個只能領一次的獎勵（任務的 Col、EXP、物品）都用自己的名稱領，發獎和紀錄在同一次寫入，兩個分頁同時按也只發一次：
+
+  ```js
+  const r = await save.patch((w) => {
+    if (w.world()?.quest_paid === true) w.claimReward('quest', () => {});
+    return w.claimReward('quest', () => {
+      if (!w.addCol(2500)) throw new Error('Col limit');
+    });
+  });
+  // 先看 r.ok 和 r.persistent，再以 r.value 判斷這一份進度是否新領。
+  ```
+
+  舊版用自己的旗標記領獎時，載入後可先補記，例子是 `await save.patch((w) => { if (w.world()?.quest_paid === true) w.claimReward('quest', () => {}); });`。請換成本層的旗標。補記沒成功就先停下來，若只寫到記憶體，要提醒玩家。另一個分頁隨時可能匯回只含舊旗標的備份。每次搬移、發獎、只重來本層，或其他會覆蓋舊旗標的寫入，都要在同一個 patch 裡先看最新的舊旗標並補記，再做原本的事。更新前就開著的舊分頁仍要關掉或重新整理。
 
  打怪這類可以重複賺的，直接相加。
 - **二選一的結果不要合併。** 共用存檔裡已經選過的，整組保留新的，舊的那一組略過；直接照範例的旗標迴圈搬，兩個結局會同時成立。以第 27 層為例：
@@ -222,13 +239,13 @@ Boss 戰勝利目前沒有存下來，可以在勝利畫面呼叫 `clearBoss()`�
 
 第 15 層已經改用本模組，讀寫集中在 `progress.js`，其他樓層改接時可以參考：
 
-- 探索時由 `world-data.js` 的 `persistState()` 存檔。還在排隊、尚未開始寫的快照會合併，只取最新一份。角色仍為佔位或本頁沒有比較基準時，Col 和經驗值用本頁的值，其他時候按差額寫入。消耗品和材料在本層背包已同步（`bag: 1`）且有比較基準時才按差額寫入。首次同步可能覆寫其他樓層剛做的變動。旗標用 `setFlag`，本層狀態用 `setWorld`，有安全點時用 `enterFloor({ scene, safePoint })`。
-- Boss 勝利由 `boss-settlement.js` 的 `settleBossClear()` 寫入：`clearBoss()`、`addLastAttackBonus()`、`addKeyItem()` 和兩個 `flag_f015_*`。重複執行不會多給獎勵。
+- 探索由 world-data.js 的 persistState() 存檔。還沒開始寫的快照合併成最新一份。寫入前角色仍為佔位且 Col、EXP 都是 0 時，即使沒有比較基準也採用本頁數值。其他情況有基準才加減本頁差額，沒有基準就保留主檔數值。消耗品和材料在本層背包已同步（bag 為 1）且有基準時才按差額寫入。首次同步可能覆寫別層剛做的變動。旗標用 setFlag，本層狀態用 setWorld，有安全點時用 enterFloor({ scene, safePoint })。
+- Boss 勝利由 `boss-settlement.js` 的 `settleBossClear()` 寫入：`clearBoss()`、`addLastAttackBonus()`、`addKeyItem()` 和兩個 `flag_f015_*`。角色仍為佔位時會設定等級和 HP，Col 和經驗值都是 0 才給 2,800 Col。重複執行不會多給獎勵。
 - `?dev=1` 第一次開啟時，以唯讀方式讀入共用存檔的內容，之後只寫 session 裡的副本。
 
 正式主檔確認為空且舊資料可用時，模組會匯入一次，之後正常存檔可更新舊鍵。已有主檔時，不自動合併舊版第 15 層另存的進度。一般鏡像會保留未併入的舊鍵內容。玩家確認重新開始或匯入檔案時，主檔和舊鍵不同會先保全舊鍵原文。例外和分頁同時寫入的限制見 [README](README.md)。
 
-已經改用本模組的有第 3、10、15、16、27、74 層，寫入時機各層不同，例如第 16 層是打倒 Boss 時，第 74 層一進場就寫入。單純 `load()` 不會更新舊鍵；儲存裝置出問題而降級時、樓層關掉鏡像時，或瀏覽器拒絕寫入 localStorage 時也不會。第 15 層實機驗證後，是否及何時將 `LEGACY_MIRROR` 改成 `false`，由站長決定。
+已經用到本模組的有第 3、10、15、16、27、29、43、52、68、74 層。接入範圍和寫入時機各層不同，第 29、52 層用於跨層銜接，第 16 層打倒 Boss 時寫入，第 74 層進場時寫入。單純 load() 不會更新舊鍵。儲存降級、樓層關閉鏡像或瀏覽器拒絕寫入 localStorage 時也不會更新。第 15 層實機驗證後，是否及何時將 LEGACY_MIRROR 改成 false，由站長決定。
 
 ## 第 16 層
 
@@ -384,7 +401,12 @@ Boss 戰勝利目前沒有存下來，可以在勝利畫面呼叫 `clearBoss()`�
 
 | 鍵 | 內容 | 對應 |
 |---|---|---|
-| `dolvarren-068-v02` | 梯子、升降機、門栓等機關狀態、抄本、到過的地點 | 目前的鍵名是 `f068_*`（共用存檔的旗標命名是 `flag_fNNN_*`）；要讓其他樓層讀到的，可以取 `flag_f068_*` 名稱寫入 `world_flags`；`f068_pin` 是字串狀態，和其餘機關狀態放 `floor068_world`；`f068_hound_cleared` 是否算本層 Boss，由層主確認 |
+| `dolvarren-068-v06` | 這一輪的進度：機關、到過的地點、背包、鍛造、商店、目前的營火 | 機關和劇情的 `f068_*` 已經寫成 `flag_f068_*`（鍵名裡的大寫字母改成底線加小寫）；背包、鍛造、商店和營火留在本地 |
+| `dolvarren-068-prefs`、`dolvarren-068-lang` | 偏好、語言 | 留在本地 |
+
+另外透過共用任務日誌和探索紀錄使用 `aincrad-quest-log.v1`、`aincrad-exploration.v1`，留在本地。網址帶 `?dev=1` 時改用 `dolvarren-068-v06-dev`，不寫共用存檔。
+
+本層在營火休息、推進機關或劇情、打倒 Boss 時寫入共用存檔，載入時用共用旗標補回本地進度。擊破 Boss 時在同一筆寫入呼叫 clearBoss()，首次記下最後一擊獎勵時加入一枚空白銘牌。若共用存檔未成功保存，但本機存下了待補寫的通關紀錄，下次進入會重試。「從頭開始」只重設本機這一輪，共用旗標和通關紀錄仍保留，這輪不再用它們補回本地進度。
 
 ## 第 73 層
 
@@ -480,7 +502,7 @@ Boss 戰勝利目前沒有存下來，可以在勝利畫面呼叫 `clearBoss()`�
 | 16 | 有，`sao_floor016_v2` 的 `cleared`；打倒時也已呼叫 `clearBoss()` |
 | 20 | 從稱號推得出來 |
 | 24 | 戰鬥紀錄的 `bellback` 和旗標 `flag_f024_bellback_defeated`，是否算本層 Boss 由層主確認 |
-| 68 | 有對應的旗標，是否算本層 Boss 由層主確認 |
+| 68 | 有，`flag_f068_mourner_defeated`，已經呼叫 `clearBoss()` |
 | 40 | 只有最佳時間 |
 | 47、55、56 | 從紀錄的 `clears` 推得出來 |
 | 60 | 劇情階段裡有，選用 |

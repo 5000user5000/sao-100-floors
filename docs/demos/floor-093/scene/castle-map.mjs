@@ -54,13 +54,17 @@ export const GEAR = [
   ['ingots', -134.6, 327.4, -0.35],
   ['coal', -139.6, 327.6, 0.15],
   ['rack', -129.5, 330.2, 0],
-  ['coil', -123.4, 312.6, 0],
-  ['coil', -122.1, 313.5, 1],
   ['bellows', -137.6, 313.4, 0.5],
   ['barrel', -124.4, 331.4, 0],
   ['barrel', -123.5, 330.6, 1],
 ];
-const GEAR_R = { trough: 1.15, ingots: 0.9, coal: 1.3, rack: 1.2, coil: 0.6, bellows: 1.1, barrel: 0.45 };
+// 裝鎖鏈的板車、地上的兩盤鎖鏈（forge-yard.mjs）
+export const WAGON = { x: -115.6, z: 307.6, f: 0.42 };
+const COILS = [
+  [-123.4, 312.6, 0.85],
+  [-121.7, 313.9, 0.75],
+];
+const GEAR_R = { trough: 1.15, ingots: 0.9, coal: 1.3, rack: 1.2, bellows: 1.1, barrel: 0.45 };
 // 跨街的鋼桁架，暖管沿著它過街：[x, z, 沿哪一軸, 多高]。都高過鏡頭
 export const SPANS = [
   [0, 386, 'x', 7.8],
@@ -78,6 +82,8 @@ export const BLOCKS = [
   [FURNACE.x, FURNACE.z, 4.6],
   [-126, 336, 2.2],
   ...GEAR.map(([k, x, z]) => [x, z, GEAR_R[k]]),
+  ...COILS,
+  [WAGON.x, WAGON.z, 1.75],
   ...TOMBS.map(t => [t.x, t.z, 0.8]),
   ...LAMPS.map(([x, z]) => [x, z, 0.25]),
   [-17, 337, 0.7],

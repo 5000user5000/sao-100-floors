@@ -38,16 +38,22 @@ function updateNPCs(t,dt){
   }
   for(const n of kernel.npcs){
     const dp=Math.hypot(kernel.player.pos.x-n.pos.x,kernel.player.pos.z-n.pos.z);
-    // 遠距降級（2026-12-23 人口填充效能）：>48m 隱藏+跳過姿勢、30-48m 關投影
+    // 遠距降級（2026-12-23 人口填充效能；2026-12-27 合批輪收緊）：
+    // >42m 隱藏+跳過姿勢、22-42m 關投影（陰影 pass 是 draw calls 大來源）
     if(n.id!=="rei"&&!n.talking){
-      if(dp>48){
+      if(dp>42){
         if(n.ch.root.visible){n.ch.root.visible=false;
           if(n.label)n.label.style.display="none";
           if(n.bubbleEl)n.bubbleEl.style.display="none";}
         continue;
       }
       if(!n.ch.root.visible)n.ch.root.visible=true;
-      const shadow=dp<30;
+      /* 遠距 LOD（2026-12-27）：>18m 用低模代理 1 mesh，近距切回完整模型 */
+      if(n._proxy&&n._detail){
+        const far=dp>18&&!n.talking;
+        if(n._proxy.visible!==far){n._proxy.visible=far;n._detail.visible=!far;}
+      }
+      const shadow=dp<22;
       if(n._shadowOn!==shadow){n._shadowOn=shadow;
         if(!n._meshes){n._meshes=[];n.ch.root.traverse(m=>{if(m.isMesh)n._meshes.push(m)})}
         for(const m of n._meshes)m.castShadow=shadow;}
@@ -155,7 +161,7 @@ function updateNPCs(t,dt){
       for(const o of kernel.npcs){if(o===n)continue;
         const e=_othersPool[_oi]||(_othersPool[_oi]={x:0,z:0,r:.34});_oi++;
         e.x=o.pos.x;e.z=o.pos.z;e.r=.34;_others.push(e)}
-      kernel.resolveCollisions(n.pos,.34,_others,kernel.groundH(n.pos.x,n.pos.z));
+      kernel.resolveCollisions(n.pos,.34,_others,n._supY!==undefined?n._supY:kernel.groundH(n.pos.x,n.pos.z));
     }
     // 卡住偵測：想走卻沒移動就跳過路點並側移
     n.stuckT=(n.stuckT||0)+dt;
@@ -163,11 +169,15 @@ function updateNPCs(t,dt){
       if(n.lastPos&&n.speed>.55&&Math.hypot(n.pos.x-n.lastPos[0],n.pos.z-n.lastPos[1])<.22){
         n.wp++;n.pauseT=0;n.target=null;
         n.pos.x+=Math.cos(n.yaw)*1.1;n.pos.z-=Math.sin(n.yaw)*1.1;
-        kernel.resolveCollisions(n.pos,.34,null,kernel.groundH(n.pos.x,n.pos.z));
+        kernel.resolveCollisions(n.pos,.34,null,n._supY!==undefined?n._supY:kernel.groundH(n.pos.x,n.pos.z));
       }
       n.lastPos=[n.pos.x,n.pos.z];n.stuckT=0;
     }
-    const gy=kernel.groundH(n.pos.x,n.pos.z);
+    // NPC 支撐高度含戶外平台/樓板（2026-12-27）：走上轉移門階/花床階不埋腿，高度平滑貼合
+    const supY=kernel.floorSupport?kernel.floorSupport(n.pos.x,n.pos.z,
+      n._supY!==undefined?n._supY:kernel.groundH(n.pos.x,n.pos.z)):kernel.groundH(n.pos.x,n.pos.z);
+    n._supY=n._supY===undefined?supY:kernel.damp(n._supY,supY,12,dt);
+    const gy=n._supY;
     n.ch.root.position.set(n.pos.x,gy,n.pos.z);
     n.ch.root.rotation.y=n.yaw;
     kernel.poseChar(n.ch,t,dt,{speed:n.sitting?0:n.speed,action,actionT:t,lookYaw,lookPitch,

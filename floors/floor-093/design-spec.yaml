@@ -1,0 +1,212 @@
+# 第 93 層數值表 v1.0，會照試玩結果調整
+# 本檔只放數字。玩法與應對見 boss.md、monsters.md，座標見 map.yaml，旗標見 environment.yaml，主線見 quests/
+# 最後的 combat 由程式從試玩版匯出，不手抄
+floor: 93
+spec_id: "design-spec-floor-093"
+version: "1.0"
+status: "beta3d"
+ai_assisted: true
+ai_role: "招式的數字由程式從試玩版匯出；等級、獎勵、價格、掉落與席格的招式由 AI 提案，層主 2026-12-28 同意；已由層主逐字審校"
+human_curator: "@NatsusakaCalice"
+human_reviewed: true
+units: {length: "m", time: "s", angle: "deg", currency: "Col", damage: "玩家 HP 上限的百分比，沒有格擋時"}
+
+progression:
+  strata_act: 9
+  recommended_level: [115, 118]
+  raid_size: 48
+  metal_tier: "蒼穹隕鐵 / 鍛金白鋼"
+  formulas:  # 照 systems/CORE_MECHANICS_SPEC.md 第 1、2 節
+    exp_to_next: "round(120 * Lv^1.85)"
+    hp_max: "round(342 + (Lv - 1) * 128.356 + (Lv - 1)^1.52 * 5.8)"
+  level_table:
+    - {level: 115, hp_max: 22736, exp_to_next: 778883}
+    - {level: 116, hp_max: 22968, exp_to_next: 791459}
+    - {level: 117, hp_max: 23200, exp_to_next: 804128}
+    - {level: 118, hp_max: 23433, exp_to_next: 816889}
+
+# 每名玩家。在本層大約升 1.5 級，要 120 萬經驗；主線、守層戰、人偶、龍與之後的支線合計約七成，其餘靠野外
+rewards:
+  quest_main: {quest_id: "quest-f093-main-bloom-day", exp: 280000, col: 28000, when: "選好碑文"}
+  floor_boss: {exp: 300000, col: 19000, last_attack_exp_mult: 1.15}
+  bulwark: {exp: 40000, col: 0, note: "打破它或讓它讓路，一樣多"}
+  dragon: {exp: 60000, col: 0, note: "擊敗或放走，一樣多"}
+
+drops:
+  floor_boss:
+    - {name_zh: "天穹隕鐵錠", count: [5, 9], chance: 1.0}
+    - {name_zh: "星海共振晶體", count: [3, 6], chance: 0.85}
+    - {name_zh: "斷裂的黑鋼鎖環", per_raid: 12, note: "一條鎖鏈一個，全隊固定十二個"}
+  bulwark: {name_zh: "古代黑鋼片", count: 1, note: "讓路時，布蘭特給同等素材"}
+  dragon:
+    defeated: [{name_zh: "黑鋼龍鱗", count: [3, 5]}, {name_zh: "櫻嵐角片", count: 1}]
+    freed: [{name_zh: "天穹隕鐵錠", count: [6, 8], note: "布蘭特贈送的等值素材"}]
+
+monsters:  # 守層 Boss、人偶與龍的獎勵在上面；空甲與花影沒有掉落，見 monsters.md
+  - {id: "mob-f093-frost-weasel", name_zh: "霜羽鼬", level: 113, exp: 905, col: 120, drops: []}
+  - {id: "mob-f093-aurora-moth", name_zh: "極光蛾", level: 113, exp: 905, col: 120, drops: []}
+  - {id: "mob-f093-creeping-root", name_zh: "蔓根", level: 114, exp: 920, col: 0, drops: []}
+  - {id: "mob-f093-sakura-wolf", name_zh: "寄櫻狼", level: 114, exp: 1686, col: 220, drops: [{name_zh: "寄生櫻枝", count: [1, 1], chance: 0.3}]}
+  - {id: "mob-f093-slag-lizard", name_zh: "熔渣蜥", level: 115, exp: 1714, col: 220, drops: [{name_zh: "熔渣殼", count: [1, 1], chance: 0.3}]}
+  - {id: "mob-f093-steel-eater", name_zh: "噬鋼獸", level: 116, exp: 2770, col: 350, drops: [{name_zh: "黑鋼甲片", count: [1, 2], chance: 0.6}]}
+  - {id: "mob-f093-petal-shade", name_zh: "花影", level: 116, exp: 1741, col: 0, drops: []}
+  - {id: "mob-f093-empty-armour", name_zh: "空甲", level: "115–117", exp: 4749, col: 0, drops: []}
+  - {id: "mob-f093-grove-back-beast", name_zh: "櫻背巨獸", level: 117, exp: 9650, col: 1500, drops: [{name_zh: "黑鋼甲片", count: [3, 5], chance: 1}]}
+  - {id: "mob-f093-aurora-marionette", name_zh: "極光天偶", level: 117, exp: 4825, col: 0, drops: []}
+
+prices:
+  inn_night: 11500
+  meal: 1600  # 烤麥餅與鹽漬櫻葉熱湯。爐邊每戶一天一碗的湯不賣
+  full_repair: 4600  # 一個人的全套裝備
+  recovery_potion: 8000
+  recovery_crystal: 24500
+  portable_lamp: 0  # 向露米娜領，隔天要回來換
+  engraving: 0  # 史坦不收錢，玩家得先自己寫一遍
+  after_boss_cleared: {meal: 2400, note: "一夜之間多出近兩百人要吃飯"}
+
+raid_boss:  # 四十八人的守層戰，還沒有在遊戲裡打過
+  total_hp: 22500000
+  hp_per_bar: 2250000
+  main_root_hp_ratio: 0.12  # 主根的血量是那一個階段的幾成，照試玩版的比例
+
+# 席格・殘光，第 6 章的對手。hp 和空甲用同一個單位（空甲是 410–560）
+gate_trial:
+  level: 118
+  hp: 620
+  stops_at_hp_pct: 10
+  moves:
+    - {name_zh: "橫桿守門", telegraph_s: 1.2, reach_m: 3.6, arc_deg: 160, damage_pct: 16, guard_ratio: 0.3, knockback_m: 4, opening_s: 2, recover_s: 1.2}
+    - {name_zh: "三頓", telegraph_s: 1.5, reach_m: 4.4, arc_deg: 360, damage_pct: 22, guard_ratio: 0.5, knockback_m: 2, opening_s: null, recover_s: 1.6, note: "每 0.5 秒敲一下，第三下才震開石板"}
+    - {name_zh: "拖桿進步", telegraph_s: 1.1, reach_m: 7, width_m: 1.5, damage_pct: 24, guard_ratio: 0.4, knockback_m: 1.5, opening_s: 2.4, recover_s: 1.3, note: "只有這一招會離開門口"}
+    - {name_zh: "捲旗", telegraph_s: 1, reach_m: 2.6, arc_deg: 360, damage_pct: 20, guard_ratio: 0.4, knockback_m: 1, opening_s: null, recover_s: 1.4, looks_reach_m: 4.2, note: "看起來掃到 4.2 公尺，實際只碰得到 2.6 公尺內"}
+
+finale_swords:  # 花落之日的十三劍，出自誰、在哪裡先見過
+  - {order: 1, name_zh: "初雪", from: "第 1 具空甲", seen_in: "第 6 章"}
+  - {order: 2, name_zh: "回眸", from: "第 2 具空甲", seen_in: "第 6 章"}
+  - {order: 3, name_zh: "流螢", from: "第 3 具空甲", seen_in: "第 6 章"}
+  - {order: 4, name_zh: "疊雪", from: "第 4 具空甲", seen_in: "第 6 章"}
+  - {order: 5, name_zh: "曉星", from: "第 5 具空甲", seen_in: "第 6 章"}
+  - {order: 6, name_zh: "空蟬", from: "第 6 具空甲", seen_in: "第 6 章"}
+  - {order: 7, name_zh: "燈花", from: "露米娜", seen_in: "第 2 章"}
+  - {order: 8, name_zh: "剪春", from: "薇絲娜", seen_in: "第 5 章"}
+  - {order: 9, name_zh: "長念", from: "葛雷姆", seen_in: "第 4 章"}
+  - {order: 10, name_zh: "浮名", from: "史坦", seen_in: "第 4 章"}
+  - {order: 11, name_zh: "搖籃曲", from: "布蘭特", seen_in: "第 3 章"}
+  - {order: 12, name_zh: "聽風", from: "席格", seen_in: "第 6 章"}
+  - {order: 13, name_zh: "雫", from: "團長", seen_in: "守層戰"}
+
+combat:
+  player:  # 試玩版的玩家，HP 100
+    attack: {combo_damage: [10, 10, 18], combo_s: [0.36, 0.36, 0.58], reach_m: 2.7}
+    guard: {parry_window_s: 0.2}
+    dodge: {distance_m: 3.2, duration_s: 0.42, invincible_s: [0.02, 0.34]}
+    switch: {window_s: 1.4, range_m: 10, cooldown_s: 8, heal_pct: 8}
+    potion: {count: 5, heal_pct: 30, over_s: 8, use_s: 1.05}
+    crystal: {count: 1, heal_pct: 50, use_s: 0.7}
+    skills:  # 倍率以普通攻擊的平均一擊為 1
+      - {id: "slant", name_zh: "斜斬", duration_s: 0.6, hits: [[0.25, 1.6]]}
+      - {id: "sonic_leap", name_zh: "音速衝擊", duration_s: 0.65, hits: [[0.35, 1.65]]}
+      - {id: "vertical_arc", name_zh: "垂直弧形斬", duration_s: 0.93, hits: [[0.32, 1.4], [0.45, 1.9]]}
+      - {id: "horizontal_square", name_zh: "水平四方斬", duration_s: 1.6, hits: [[0.35, 1.49], [0.53, 1.49], [0.72, 1.71], [0.94, 3.31]]}
+  boss:  # 三人小隊的試玩版。四個階段依序是血條 10–8、7–5、4–2、1
+    hp_by_phase: [2000, 2800, 2800, 1100]
+    damage_mult_by_phase: [1, 1.1, 1.16, 1.15]
+    main_root: {opening_s: 12, again_s: 20, hp_by_phase: [240, 300, 360]}
+    halo_dim_s: 2.5
+    flower_sleep: {rescue_s: 20, root_hp: 50, power_pct_per_stake: 3}
+    afterimage: {delay_s: 0.52, damage_ratio: 0.26}
+    single_combat: {phases: [2, 3], at_hp_pct: 62, time_s: 20, openings: 3}
+    anti_hero: {every_s: 5, max_layers: 5, damage_pct: 4, gap_pct: 7, rate_pct: 2}
+    moves:  # hits：連斬的每一劍 [前兆, 傷害, guard_ratio]；dims：打完光環轉暗
+      - {id: "refuse", name_zh: "拒步", phases: [1, 2, 3], telegraph_s: 1.2, reach_m: 4.2, arc_deg: 200, damage_pct: 26, guard_ratio: 0.2, knockback_m: 1.4, opening_s: 1.3, recover_s: 0.75}
+      - {id: "wing", name_zh: "翼壓", phases: [1, 2, 3], telegraph_s: 1, reach_m: 7.5, width_m: 2.8, damage_pct: 20, guard_ratio: 1, knockback_m: 6, opening_s: null, recover_s: 0, dims: true}
+      - {id: "salute", name_zh: "舉劍致意", phases: [1, 2, 3], telegraph_s: 1.5, reach_m: 6, damage_pct: 48, guard_ratio: 0.5, knockback_m: 2.2, opening_s: 3.5, recover_s: 0.8}
+      - {id: "petal", name_zh: "落櫻斬", phases: [2, 3], telegraph_s: 1.1, reach_m: 5, damage_pct: 34, guard_ratio: 0.5, knockback_m: 1.6, opening_s: null, recover_s: 0.8}
+      - {id: "dash", name_zh: "掠翼突刺", phases: [2, 3], telegraph_s: 1.1, reach_m: 13, width_m: 2.2, damage_pct: 32, guard_ratio: 0.5, knockback_m: 3, opening_s: null, recover_s: 0, dims: true}
+      - {id: "roots", name_zh: "根潮", phases: [2, 3], telegraph_s: 1.3, reach_m: 10, damage_pct: 28, guard_ratio: 0.6, knockback_m: 1.5, opening_s: null, recover_s: 0.85}
+      - {id: "echo", name_zh: "花影齊斬", phases: [2, 3], telegraph_s: 1.3, reach_m: 8, damage_pct: 20, guard_ratio: 0.5, knockback_m: 2, opening_s: 2.6, recover_s: 0.9, per_clone_pct: 10}
+      - {id: "shadow", name_zh: "無光之影", phases: [3], telegraph_s: 1.7, reach_m: 7.5, damage_pct: 32, guard_ratio: 0.5, knockback_m: 2, opening_s: 2.2, recover_s: 1.1, dark_s: 1}
+      - {id: "embrace", name_zh: "花眠之擁", phases: [3], telegraph_s: 1.5, reach_m: 3.2, damage_pct: 6, guard_ratio: 1, knockback_m: 0, opening_s: null, recover_s: 1.4, rings: 3, ring_gap_s: 0.7}
+      - {id: "aurora", name_zh: "極光斷", phases: [3], telegraph_s: 1.6, reach_m: 11, arc_deg: 150, damage_pct: 52, guard_ratio: 0.35, knockback_m: 3, opening_s: null, recover_s: 0, dims: true}
+      - {id: "chop", name_zh: "直劈", phases: [4], telegraph_s: 0.9, reach_m: 4.6, width_m: 1.7, damage_pct: 25, guard_ratio: 0.4, knockback_m: 1.4, opening_s: 1.8, recover_s: 0.8}
+      - {id: "sweep", name_zh: "橫掃", phases: [4], telegraph_s: 0.9, reach_m: 4.2, arc_deg: 210, damage_pct: 22, guard_ratio: 0.35, knockback_m: 1.6, opening_s: null, recover_s: 0.7}
+      - {id: "thrust", name_zh: "直刺", phases: [4], telegraph_s: 1, reach_m: 7.5, width_m: 1.6, damage_pct: 27, guard_ratio: 0.5, knockback_m: 2, opening_s: null, recover_s: 1.5}
+      - {id: "triple", name_zh: "霜華三疊", phases: [1, 2], telegraph_s: 0.95, reach_m: 4.3, arc_deg: 160, hits: [[0.95, 15, 0.3], [0.5, 15, 0.3], [0.8, 27, 0.45]], opening_s: 2.6, recover_s: 1}
+      - {id: "spin", name_zh: "回雪", phases: [1, 2, 3], telegraph_s: 0.9, reach_m: 3.7, arc_deg: 360, damage_pct: 22, guard_ratio: 0.35, knockback_m: 2.6, opening_s: 1.5, recover_s: 0.8}
+      - {id: "rush", name_zh: "踏雪", phases: [1, 2], telegraph_s: 0.9, reach_m: 7.6, width_m: 1.7, damage_pct: 26, guard_ratio: 0.5, knockback_m: 2, opening_s: 2.2, recover_s: 0.8}
+      - {id: "stance", name_zh: "靜心", phases: [1], telegraph_s: 1.75, reach_m: 0, damage_pct: 0, guard_ratio: 1, knockback_m: 0, opening_s: null, recover_s: 1.5, riposte: [0.85, 32, 0.35], riposte_opening_s: 3}
+      - {id: "flurry", name_zh: "散華", phases: [2, 3], telegraph_s: 0.95, reach_m: 4.2, arc_deg: 140, hits: [[0.95, 11, 0.35], [0.42, 11, 0.35], [0.42, 11, 0.35], [0.36, 11, 0.35], [0.92, 32, 0.8]], opening_s: 3, recover_s: 1.3}
+      - {id: "fall", name_zh: "墜櫻", phases: [2, 3], telegraph_s: 1.5, reach_m: 3.2, arc_deg: 360, damage_pct: 34, guard_ratio: 0.5, knockback_m: 3, opening_s: 2, recover_s: 1.7}
+      - {id: "cross", name_zh: "十字霜", phases: [2, 3], telegraph_s: 1.15, reach_m: 12, width_m: 1.9, hits: [[1.15, 24, 0.5], [0.62, 24, 0.5]], opening_s: null, recover_s: 0, dims: true}
+    arts:  # 四招連擊。strings：每一串 [第一劍在第幾秒, 幾劍, 隔幾秒]；shock：震波 [傷害, 滾到幾公尺]；last：最後一擊 [傷害, guard_ratio, 距離, 角度]
+      - {id: "endgame", name_zh: "終局", phases: [3, 4], telegraph_s: 1.05, strings: [[1.05, 4, 0.15], [2.35, 1, 0]], damage_pct: 4.6, guard_ratio: 0.32, reach_m: 9, arc_deg: 190, last: [22, 0.5, 12, 140], opening_s: 2.4, recover_s: 1}
+      - {id: "reverie", name_zh: "斷想", phases: [2, 3], telegraph_s: 1.3, strings: [[1.3, 1, 0], [2.3, 1, 0], [3.65, 1, 0]], damage_pct: 14, guard_ratio: 0.45, reach_m: 14, arc_deg: 240, last: [24, 0.5, 18, 360], opening_s: 2.6, recover_s: 1.4}
+      - {id: "sakura", name_zh: "櫻滅", phases: [4], telegraph_s: 1.15, strings: [[1.15, 3, 0.19], [1.95, 4, 0.18], [4.2, 1, 0]], damage_pct: 4, guard_ratio: 0.35, reach_m: 9, arc_deg: 220, last: [34, 0.5, 12, 360], opening_s: 3, recover_s: 1.6}
+      - {id: "demise", name_zh: "終末", phases: [4], telegraph_s: 1.6, strings: [[1.6, 5, 0.17], [2.55, 5, 0.14], [3.35, 5, 0.11], [6.6, 1, 0]], damage_pct: 3.5, guard_ratio: 0.36, reach_m: 4.8, arc_deg: 180, last: [46, 0.42, 4.2, 360], opening_s: 3.6, recover_s: 2.2, shock: [16, 20]}
+    must_use:  # 血量剩幾成時一定出一次；出完以前血停在 hold
+      - {id: "reverie", phase: 2, at_hp_pct: 45, hold_hp_pct: 38}
+      - {id: "endgame", phase: 3, at_hp_pct: 45, hold_hp_pct: 38}
+      - {id: "endgame", phase: 4, at_hp_pct: 100, hold_hp_pct: 60}
+      - {id: "sakura", phase: 4, at_hp_pct: 42, hold_hp_pct: 36}
+      - {id: "demise", phase: 4, at_hp_pct: 20, hold_hp_pct: 14}
+    finale:  # 花落之日。heavy：每組的第四劍
+      damage: {damage_pct: 26, guard_ratio: 0.35, heavy: [30, 0.46]}
+      beats_s: [[1.1, 0.75, 0.6, 1.3], [0.8, 0.55, 1.15, 0.7], [0.7, 0.5, 0.5, 1.45]]
+      gaps_s: [1.3, 1.3, 2]
+      thirteenth: {raise_s: 1.5, caught_opening_s: 5}
+      crack_s: 10
+      swords: ["初雪", "回眸", "流螢", "疊雪", "曉星", "空蟬", "燈花", "剪春", "長念", "浮名", "搖籃曲", "聽風", "雫"]
+  empty_armours:
+    hp: [410, 440, 480, 430, 560, 500]
+    moves:  # hits：[出手後幾秒, 傷害]
+      - {order: 1, name_zh: "初雪", telegraph_s: 1.2, reach_m: 3.4, arc_deg: 70, hits: [[0, 16]], guard_ratio: 0.2, opening_s: 1.8, recover_s: 1}
+      - {order: 1, name_zh: "落霜劈", telegraph_s: 1.1, reach_m: 3.4, width_m: 1.4, hits: [[0, 24]], guard_ratio: 0.55, opening_s: null, recover_s: 1.3}
+      - {order: 1, name_zh: "退步返斬", telegraph_s: 1.4, reach_m: 5.6, width_m: 2, hits: [[0, 18]], guard_ratio: 0.3, opening_s: 2, recover_s: 1.2}
+      - {order: 2, name_zh: "回眸", telegraph_s: 1.1, reach_m: 3.5, arc_deg: 200, hits: [[0, 18]], guard_ratio: 0.35, opening_s: null, recover_s: 1.1}
+      - {order: 2, name_zh: "滑步側斬", telegraph_s: 1.35, reach_m: 3.5, arc_deg: 90, hits: [[0, 18]], guard_ratio: 0.3, opening_s: 1.8, recover_s: 1.1}
+      - {order: 2, name_zh: "迴風連斬", telegraph_s: 1.1, reach_m: 3.4, arc_deg: 170, hits: [[0, 12], [0.5, 14]], guard_ratio: 0.3, opening_s: null, recover_s: 1.3}
+      - {order: 3, name_zh: "流螢", telegraph_s: 1.2, reach_m: 7.5, width_m: 1.5, hits: [[0, 24]], guard_ratio: 0.4, opening_s: null, recover_s: 1.3}
+      - {order: 3, name_zh: "掃雪迴桿", telegraph_s: 1.2, reach_m: 4.7, arc_deg: 360, hits: [[0, 20]], guard_ratio: 0.4, opening_s: null, recover_s: 1.4}
+      - {order: 3, name_zh: "躍空下刺", telegraph_s: 1.5, reach_m: 1.9, arc_deg: 360, hits: [[0, 26]], guard_ratio: 0.6, opening_s: null, recover_s: 1.6}
+      - {order: 4, name_zh: "疊雪", telegraph_s: 1, reach_m: 4.2, width_m: 2.2, hits: [[0, 20]], guard_ratio: 0.5, opening_s: null, recover_s: 1.5}
+      - {order: 4, name_zh: "盾後藏鋒", telegraph_s: 1, reach_m: 3.3, arc_deg: 56, hits: [[0, 16]], guard_ratio: 0.25, opening_s: 2.4, recover_s: 0.9}
+      - {order: 4, name_zh: "砸盾震地", telegraph_s: 1.2, reach_m: 3.6, arc_deg: 360, hits: [[0, 22]], guard_ratio: 0.4, opening_s: null, recover_s: 1.6}
+      - {order: 5, name_zh: "曉星", telegraph_s: 1, reach_m: 3.7, arc_deg: 90, hits: [[0, 24]], guard_ratio: 0.45, opening_s: 2.8, recover_s: 0.8}
+      - {order: 5, name_zh: "撐竿躍背", telegraph_s: 1.5, reach_m: 3.6, arc_deg: 130, hits: [[0, 20]], guard_ratio: 0.35, opening_s: 2.2, recover_s: 1.2}
+      - {order: 5, name_zh: "三連點刺", telegraph_s: 1.1, reach_m: 4.8, width_m: 1.2, hits: [[0, 11], [0.4, 11], [0.85, 16]], guard_ratio: 0.3, opening_s: null, recover_s: 1.2}
+      - {order: 6, name_zh: "空蟬", telegraph_s: 1, reach_m: 4.6, arc_deg: 360, hits: [[0, 20]], guard_ratio: 0.5, opening_s: null, recover_s: 1.3}
+      - {order: 6, name_zh: "折步迫近", telegraph_s: 1.5, reach_m: 3.4, arc_deg: 160, hits: [[0, 18]], guard_ratio: 0.4, opening_s: 2, recover_s: 1.4}
+      - {order: 6, name_zh: "擲盾迴旋", telegraph_s: 1.2, reach_m: 9, width_m: 1.6, hits: [[0.12, 14], [0.8, 14]], guard_ratio: 0.4, opening_s: null, recover_s: 1.2}
+  petal_shades:
+    telegraph_s: {first: 1.3, copy: 1.1}
+    moves:
+      - {name_zh: "橫斬", own: false, reach_m: 3.1, arc_deg: 120, hits: [[0.1, 14]], guard_ratio: 0.3, opening_s: 1}
+      - {name_zh: "斜斬", own: false, reach_m: 3.3, arc_deg: 100, hits: [[0.09, 18]], guard_ratio: 0.3, opening_s: 1}
+      - {name_zh: "音速衝擊", own: false, reach_m: 6.6, width_m: 1.6, hits: [[0.12, 22]], guard_ratio: 0.4, opening_s: 1}
+      - {name_zh: "垂直弧形斬", own: false, reach_m: 3.4, width_m: 1.8, hits: [[0.09, 11], [0.22, 13]], guard_ratio: 0.35, opening_s: 1}
+      - {name_zh: "水平四方斬", own: false, reach_m: 3.4, arc_deg: 360, hits: [[0.09, 8], [0.27, 8], [0.46, 8], [0.68, 14]], guard_ratio: 0.35, opening_s: null}
+      - {name_zh: "聚影背刺", own: true, telegraph_s: 1.4, reach_m: 3.3, arc_deg: 90, hits: [[0.09, 16]], guard_ratio: 0.3, opening_s: 1}
+      - {name_zh: "落瓣環斬", own: true, telegraph_s: 1.2, reach_m: 3.5, arc_deg: 360, hits: [[0.1, 16]], guard_ratio: 0.35, opening_s: null}
+  beasts:
+    kinds:
+      - {id: "lizard", name_zh: "熔渣蜥", hp: 170, speed_m_s: 2.6, moves: ["bite", "tail", "burrow"]}
+      - {id: "wolf", name_zh: "寄櫻狼", hp: 95, speed_m_s: 4.6, moves: ["leap", "snap", "flank"]}
+      - {id: "eater", name_zh: "噬鋼獸", hp: 330, speed_m_s: 2, moves: ["roll", "claw", "quake"]}
+      - {id: "wolf-lead", name_zh: "帶頭的寄櫻狼", hp: 190, speed_m_s: 4.6, moves: ["leap", "flank", "howl", "snap"]}
+    moves:
+      - {id: "bite", name_zh: "熔齒撲咬", telegraph_s: 1.15, reach_m: 5.8, width_m: 1.8, hits: [[0.14, 17]], guard_ratio: 0.4, opening_s: 1.6}
+      - {id: "tail", name_zh: "燼尾橫掃", telegraph_s: 1.25, reach_m: 3.5, arc_deg: 360, hits: [[0.12, 15]], guard_ratio: 0.4, opening_s: null}
+      - {id: "burrow", name_zh: "潛渣換位", telegraph_s: 1.6, reach_m: 3.2, arc_deg: 100, hits: [[0.1, 16]], guard_ratio: 0.4, opening_s: 1.6}
+      - {id: "leap", name_zh: "飛撲", telegraph_s: 1, reach_m: 6.2, width_m: 1.6, hits: [[0.2, 14]], guard_ratio: 0.35, opening_s: 1.2}
+      - {id: "snap", name_zh: "連咬", telegraph_s: 0.95, reach_m: 2.9, arc_deg: 100, hits: [[0.1, 8], [0.4, 9]], guard_ratio: 0.35, opening_s: 1.2}
+      - {id: "flank", name_zh: "繞側撕咬", telegraph_s: 1.35, reach_m: 2.9, arc_deg: 100, hits: [[0.1, 12]], guard_ratio: 0.35, opening_s: 1.2}
+      - {id: "howl", name_zh: "花吠", telegraph_s: 1.3, reach_m: 4.6, arc_deg: 360, hits: [[0.1, 11]], guard_ratio: 0.5, opening_s: null}
+      - {id: "roll", name_zh: "縮球衝滾", telegraph_s: 1.45, reach_m: 14, width_m: 2.6, hits: [[0.22, 26]], guard_ratio: 0.6, opening_s: null}
+      - {id: "claw", name_zh: "掘礦爪", telegraph_s: 1.15, reach_m: 3.7, arc_deg: 140, hits: [[0.12, 13], [0.52, 15]], guard_ratio: 0.4, opening_s: 1.8}
+      - {id: "quake", name_zh: "甲尾震地", telegraph_s: 1.35, reach_m: 4.6, arc_deg: 360, hits: [[0.1, 19]], guard_ratio: 0.5, opening_s: null}
+  bulwark:
+    hp: 560
+    rockfall: {every_s: 10, warning_s: 2.2, damage_pct: 28, times_to_yield: 3}
+    moves:
+      - {id: "push", name_zh: "推返", telegraph_s: 1.2, reach_m: 4.6, arc_deg: 84, damage_pct: 6}
+      - {id: "hum", name_zh: "反震", telegraph_s: 1, reach_m: 0, damage_pct: 0}

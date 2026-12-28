@@ -92,7 +92,7 @@ export function createMinigames(env) {
   function startTraining() {
     if (game) return;
     game = { type: "training", left: EXP_CFG.training.sec, hits: 0, combo: 0, best: 0, lastHit: -9 };
-    kernel.xUI.showTiming("訓練挑戰 · 木樁連擊", "30 秒內用劍技打訓練假人，連段越高分越多！", () => {});
+    kernel.xUI.showTiming("訓練挑戰 · 木樁連擊", "剩餘時間 30.0 秒　命中 0　連段 0（最高 0）", () => {}, "time");
     document.querySelector("#xTiming .hint").textContent = "左鍵 / J 劍技打假人　·　Esc 放棄挑戰";
     kernel.sfx("chime");
     kernel.toast("訓練挑戰開始", "葛倫教官盯著你的腳步——30 秒！", 2.6);
@@ -116,7 +116,7 @@ export function createMinigames(env) {
     if (game) return;
     env.resetIce();
     game = { type: "ice", left: 45 };
-    kernel.xUI.showTiming("冰晶挑戰", "45 秒內滑行收集湖面 10 顆冰晶！", () => {});
+    kernel.xUI.showTiming("冰晶挑戰", "剩餘時間 45.0 秒　冰晶 0 / 10", () => {}, "time");
     document.querySelector("#xTiming .hint").textContent = "冰面低摩擦：提早轉向、善用滑行　·　Esc 放棄";
     kernel.toast("冰晶挑戰開始", "凍結之湖的冰晶在等你——滑起來！", 2.6);
     kernel.sfx("chime");
@@ -260,12 +260,12 @@ export function createMinigames(env) {
     } else if (game?.type === "training") {
       game.left -= dt;
       kernel.xUI.updateTiming(Math.max(0, game.left / EXP_CFG.training.sec),
-        `剩 ${Math.ceil(game.left)} 秒　命中 ${game.hits}　連段 ${game.combo}（最高 ${game.best}）`);
+        `剩餘時間 ${Math.max(0, game.left).toFixed(1)} 秒　命中 ${game.hits}　連段 ${game.combo}（最高 ${game.best}）`);
       if (game.left <= 0) finishTraining(false);
     } else if (game?.type === "ice") {
       game.left -= dt;
       kernel.xUI.updateTiming(Math.max(0, game.left / 45),
-        `剩 ${Math.ceil(game.left)} 秒　冰晶 ${env.iceSession().size} / 10`);
+        `剩餘時間 ${Math.max(0, game.left).toFixed(1)} 秒　冰晶 ${env.iceSession().size} / 10`);
       if (game.left <= 0) finishIce(false);
     }
   }

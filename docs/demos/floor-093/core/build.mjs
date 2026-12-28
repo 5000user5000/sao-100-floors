@@ -172,26 +172,36 @@ export { NOISE, uN2, tiled };
 
 // 擋在鏡頭和主角中間的東西用細點透掉。在視角座標裡算，實例化的樹也適用。uFocus 是主角的位置，離地 1.05 公尺。
 // 離地不到 60 公分的東西擋不到人，不透：轉移門台階上的小石齒原本會變成一塊網點
-const seeThroughAt = uFocus => m => {
-  const old = m.onBeforeCompile,
-    key = m.customProgramCacheKey?.() ?? '';
-  m.onBeforeCompile = (q, r) => {
-    old?.call(m, q, r);
-    q.uniforms.uFocus = uFocus;
-    q.vertexShader = q.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vSee;')
-      .replace('#include <project_vertex>', '#include <project_vertex>\nvSee = mvPosition.xyz;');
-    q.fragmentShader = q.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vSee; uniform vec3 uFocus;')
-      .replace(
-        '#include <clipping_planes_fragment>',
-        `#include <clipping_planes_fragment>
+// limbs：離樹根多高以上算枝條。貼近鏡頭的花會淡掉（bloomMaterial，1.6～4.6 公尺），枝條沒有跟著淡的話，像憑空伸出來的鐵條
+const seeThroughAt =
+  uFocus =>
+  (m, limbs = 0) => {
+    const old = m.onBeforeCompile,
+      key = m.customProgramCacheKey?.() ?? '';
+    m.onBeforeCompile = (q, r) => {
+      old?.call(m, q, r);
+      q.uniforms.uFocus = uFocus;
+      q.vertexShader = q.vertexShader
+        .replace('#include <common>', `#include <common>\nvarying vec3 vSee; ${limbs ? 'varying float vLimb;' : ''}`)
+        .replace(
+          '#include <project_vertex>',
+          `#include <project_vertex>\nvSee = mvPosition.xyz; ${limbs ? `vLimb = smoothstep(${limbs.toFixed(2)}, ${(limbs + 0.5).toFixed(2)}, position.y);` : ''}`,
+        );
+      q.fragmentShader = q.fragmentShader
+        .replace(
+          '#include <common>',
+          `#include <common>\nvarying vec3 vSee; uniform vec3 uFocus; ${limbs ? 'varying float vLimb;' : ''}`,
+        )
+        .replace(
+          '#include <clipping_planes_fragment>',
+          `#include <clipping_planes_fragment>
+    ${limbs ? 'if (vLimb * smoothstep(5., 2.4, length(vSee)) > fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))))) discard;' : ''}
     { vec3 f = (viewMatrix * vec4(uFocus, 1.)).xyz; float k = dot(vSee, f) / dot(f, f), d = length(vSee - f * k); if (k > 0. && k < .94 && dot(vSee - f, viewMatrix[1].xyz) > -.45 && smoothstep(1.5, .75, d / mix(.55, 1.15, k)) > fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))))) discard; }`,
-      );
+        );
+    };
+    m.customProgramCacheKey = () => key + 'see' + (limbs || '');
+    return m;
   };
-  m.customProgramCacheKey = () => key + 'see';
-  return m;
-};
 
 // 一張地圖一份：共用的時間與亮度，加上各種材質
 export function materials({ env }) {
@@ -516,15 +526,17 @@ export function treeShapes({ rnd, kinds, reach = 0, low = false }) {
           m = V(top.x + cos(a + 0.35) * len * 0.42, mix(h, y, 0.8) + 0.18, top.z + sin(a + 0.35) * len * 0.42),
           e = V(top.x + cos(a) * len, y + rr(-0.1, 0.3), top.z + sin(a) * len);
         list.push({
-          g: bough([top, V(mix(top.x, m.x, 0.5), mix(h, m.y, 0.65), mix(top.z, m.z, 0.5)), m, e], 0.2, 0.045, 9, 5, k + n),
+          g: bough([top, V(mix(top.x, m.x, 0.5), mix(h, m.y, 0.65), mix(top.z, m.z, 0.5)), m, e], 0.2, 0.012, 9, 5, k + n),
         });
         tips.push(m, e, m.clone().lerp(e, 0.5));
         for (let j = 0; j < 2; j++) {
           const b = a + (j ? 1 : -1) * rr(0.5, 1),
             l = rr(0.9, 1.7),
             f = m.clone().lerp(e, 0.35 + 0.3 * j),
-            q = V(f.x + cos(b) * l, f.y + rr(0.1, 0.45), f.z + sin(b) * l);
-          list.push({ g: bough([f, q], 0.075, 0.03, 3, 4, j) });
+            q = V(f.x + cos(b) * l, f.y + rr(0.1, 0.45), f.z + sin(b) * l),
+            // 小枝先往外、再往上翹，不是一根直棍
+            bend = V(f.x + cos(b + 0.5) * l * 0.55, f.y - 0.08, f.z + sin(b + 0.5) * l * 0.55);
+          list.push({ g: bough([f, bend, q], 0.062, 0.008, 5, 4, j) });
           tips.push(q);
         }
       }
@@ -543,7 +555,7 @@ export function bloomCard() {
 export function cherries({ mats, rnd, kinds = 3, low = false }) {
   const rr = (a, b) => a + rnd() * (b - a),
     bark = barkMap(rnd);
-  const wood = mats.seeThrough(mats.std('#a39aa6', { map: bark, emissive: '#2b2a33', emissiveIntensity: 0.5 })),
+  const wood = mats.seeThrough(mats.std('#a39aa6', { map: bark, emissive: '#2b2a33', emissiveIntensity: 0.5 }), 2.6),
     shapes = treeShapes({ rnd, kinds, low }).map(e => ({ ...e, trees: [] }));
   const bloom = mats.seeThrough(bloomMaterial(rnd));
   const card = bloomCard();
@@ -551,18 +563,17 @@ export function cherries({ mats, rnd, kinds = 3, low = false }) {
     q = V(0, 0, 0);
   let canopy = [];
   return {
-    grow(x, z, size = 1, thick = 4.5, y = 0) {
+    // keep = false：不種，但亂數照抽，其他的樹才會留在原位
+    grow(x, z, size = 1, thick = 4.5, y = 0, keep = true) {
       const s = shapes[Math.floor(rnd() * kinds)],
         m = at(x, y, z, 0, rr(0, 6.3), 0, size);
-      s.trees.push(m);
+      if (keep) s.trees.push(m);
       for (const t of s.tips)
         for (let i = 0; i < thick; i++) {
           const up = t.y + rr(-0.34, 0.5);
           q.set(t.x + rr(-1.1, 1.1), up, t.z + rr(-1.1, 1.1)).applyMatrix4(m);
-          blooms.push([
-            at(q.x, q.y, q.z, rr(-0.35, 0.35), rr(0, 3), rr(0, 6.3), rr(0.95, 1.7) * size),
-            (up - s.low) / (s.high - s.low),
-          ]);
+          const card = at(q.x, q.y, q.z, rr(-0.35, 0.35), rr(0, 3), rr(0, 6.3), rr(0.95, 1.7) * size);
+          if (keep) blooms.push([card, (up - s.low) / (s.high - s.low)]);
         }
     },
     // 遠處的山坡：只有一團花，沒有樹幹

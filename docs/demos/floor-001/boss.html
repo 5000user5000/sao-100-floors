@@ -285,7 +285,8 @@
       inset: 0;
       width: 100%;
       background: linear-gradient(90deg, rgba(243, 239, 230, 0.55), rgba(255, 250, 235, 0.92));
-      transition: width 0.62s cubic-bezier(0.22, 1, 0.36, 1);
+      transform-origin: left center;
+      transition: transform 0.62s cubic-bezier(0.22, 1, 0.36, 1);
       z-index: 1;
     }
     .hp-live {
@@ -294,7 +295,8 @@
       width: 100%;
       background: linear-gradient(180deg, #74f5c7 0%, #24c98f 48%, #159469 100%);
       box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45);
-      transition: width 0.11s ease-out, background 0.25s ease;
+      transform-origin: left center;
+      transition: transform 0.11s ease-out, background 0.25s ease;
       z-index: 2;
     }
     .hp-live.amber {
@@ -351,7 +353,8 @@
       width: 100%;
       background: linear-gradient(90deg, #38bdf8, var(--cyan));
       box-shadow: 0 0 8px rgba(125, 232, 255, 0.7);
-      transition: width 0.1s linear;
+      transform-origin: left center;
+      transition: transform 0.1s linear;
     }
     .switch-label.ready { color: var(--cyan); }
     .switch-label.cd { color: var(--muted); }
@@ -448,7 +451,8 @@
       inset: 0;
       width: 100%;
       background: linear-gradient(90deg, rgba(243, 239, 230, 0.5), rgba(255, 245, 220, 0.95));
-      transition: width 0.68s cubic-bezier(0.22, 1, 0.36, 1);
+      transform-origin: left center;
+      transition: transform 0.68s cubic-bezier(0.22, 1, 0.36, 1);
       z-index: 1;
     }
     .boss-hp-live {
@@ -457,7 +461,8 @@
       width: 100%;
       background: linear-gradient(90deg, #7f1d28 0%, #c92a42 58%, #e3a252 100%);
       box-shadow: inset 0 1px 0 rgba(255, 235, 210, 0.42);
-      transition: width 0.12s ease-out;
+      transform-origin: left center;
+      transition: transform 0.12s ease-out;
       z-index: 2;
     }
     .boss-hp-live.p2 {
@@ -1151,6 +1156,24 @@
     const calloutEl = $('callout-toast');
     const reticleEl = $('lock-reticle');
     const damageLayer = $('damage-layer');
+    const pFill = $('player-hp-fill');
+    const pGhost = $('player-hp-ghost');
+    const pText = $('player-hp-text');
+    const gems = [$('gem-0'), $('gem-1'), $('gem-2')];
+    const crystalsEl = $('hud-crystals');
+    const swLabel = $('hud-switch');
+    const swFill = $('switch-fill');
+    const hudLock = $('hud-lock');
+    const bannerTitle = $('banner-title');
+    const bannerSub = $('banner-sub');
+    const bFill = $('boss-hp-fill');
+    const bGhost = $('boss-hp-ghost');
+    const pTag = $('boss-phase-tag');
+    const bossSegs = Array.from($('boss-pips').querySelectorAll('.bar-seg'));
+    const bBarsLabel = $('boss-bars-label');
+    const bHpText = $('boss-hp-text');
+    const touchActions = document.querySelector('.touch-actions');
+    const controlsStrip = document.querySelector('.controls-strip');
 
     const touch = matchMedia('(any-pointer:coarse)').matches;   // 和觸控按鈕出現的條件相同
     let bannerTimer = null;
@@ -1159,6 +1182,10 @@
     let muted = false, helpTimer;
     let lastSecond, lastHp, lastCrystals, lastSwitch, lastBossHp, lastPhase;
     let lastBossBars = 4;
+    let lastVis, lastStag, lastX, lastY;
+    let lastPAmber, lastPRed, lastDanger;
+    let lastSwOnCd, lastSwText, lastSwScale;
+    let lastBossScale, lastBossRenderedPhase, lastBossSegBars;
 
     function fmtTime(sec) {
       const s = Math.max(0, Math.floor(sec));
@@ -1177,18 +1204,21 @@
         hudLayer.classList.add('visible');
         timerEl.hidden = false;
         document.activeElement.blur();
-        document.querySelector('.touch-actions').hidden = false;
-        document.querySelector('.controls-strip').classList.remove('faded');
+        touchActions.hidden = false;
+        controlsStrip.classList.remove('faded');
         clearTimeout(helpTimer);
-        helpTimer = setTimeout(() => document.querySelector('.controls-strip').classList.add('faded'), 8500);
+        helpTimer = setTimeout(() => controlsStrip.classList.add('faded'), 8500);
         lastSecond = lastHp = lastCrystals = lastSwitch = lastBossHp = lastPhase = undefined;
+        lastPAmber = lastPRed = lastDanger = undefined;
+        lastSwOnCd = lastSwText = lastSwScale = undefined;
+        lastBossScale = lastBossRenderedPhase = lastBossSegBars = undefined;
         lastBossBars = 4;
-        $('player-hp-ghost').style.width = '100%';
-        $('boss-hp-ghost').style.width = '100%';
+        pGhost.style.transform = 'scaleX(1)';
+        bGhost.style.transform = 'scaleX(1)';
       },
       showBanner(title, sub) {
-        $('banner-title').textContent = title;
-        $('banner-sub').textContent = sub;
+        bannerTitle.textContent = title;
+        bannerSub.textContent = sub;
         bannerEl.classList.add('show');
         clearTimeout(bannerTimer);
         bannerTimer = setTimeout(() => bannerEl.classList.remove('show'), 2200);
@@ -1201,14 +1231,28 @@
         calloutTimer = setTimeout(() => calloutEl.classList.remove('show'), 1450);
       },
       setLockOn(on) {
-        $('hud-lock').textContent = on ? 'LOCK ON' : 'LOCK OFF';
-        $('hud-lock').style.opacity = on ? '0.92' : '0.38';
+        hudLock.textContent = on ? 'LOCK ON' : 'LOCK OFF';
+        hudLock.style.opacity = on ? '0.92' : '0.38';
       },
       updateReticle(x, y, visible, stagger) {
-        reticleEl.classList.toggle('visible', !!visible);
-        reticleEl.classList.toggle('stagger', !!stagger);
-        if (visible) {
-          reticleEl.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
+        const vis = !!visible;
+        const stag = !!stagger;
+        if (vis !== lastVis) {
+          lastVis = vis;
+          reticleEl.classList.toggle('visible', vis);
+        }
+        if (stag !== lastStag) {
+          lastStag = stag;
+          reticleEl.classList.toggle('stagger', stag);
+        }
+        if (vis) {
+          const rx = Math.round(x * 2) * 0.5;
+          const ry = Math.round(y * 2) * 0.5;
+          if (rx !== lastX || ry !== lastY) {
+            lastX = rx;
+            lastY = ry;
+            reticleEl.style.transform = `translate3d(${rx}px, ${ry}px, 0)`;
+          }
         }
       },
       spawnDamage(x, y, dmg, style = 'normal') {
@@ -1231,48 +1275,54 @@
           lastHp = player.hp;
           // Player authentic 3-color SAO HP bar + delayed ghost drain
           const pPct = Math.max(0, Math.min(100, (player.hp / player.hpMax) * 100));
-          const pFill = $('player-hp-fill');
-          const pGhost = $('player-hp-ghost');
-          pFill.style.width = `${pPct.toFixed(1)}%`;
-          pGhost.style.width = `${pPct.toFixed(1)}%`;
-          pFill.classList.toggle('amber', pPct < 50 && pPct >= 20);
-          pFill.classList.toggle('red', pPct < 20);
-          dangerVig.classList.toggle('active', player.hp > 0 && pPct < 20);
-          $('player-hp-text').textContent = `${fmtNum(player.hp)} / ${fmtNum(player.hpMax)}`;
+          const pScale = `scaleX(${(pPct * 0.01).toFixed(3)})`;
+          pFill.style.transform = pScale;
+          pGhost.style.transform = pScale;
+          const amber = pPct < 50 && pPct >= 20;
+          const red = pPct < 20;
+          const danger = player.hp > 0 && pPct < 20;
+          if (amber !== lastPAmber) { lastPAmber = amber; pFill.classList.toggle('amber', amber); }
+          if (red !== lastPRed) { lastPRed = red; pFill.classList.toggle('red', red); }
+          if (danger !== lastDanger) { lastDanger = danger; dangerVig.classList.toggle('active', danger); }
+          pText.textContent = `${fmtNum(player.hp)} / ${fmtNum(player.hpMax)}`;
         }
 
         if (lastCrystals !== player.crystals) {
           lastCrystals = player.crystals;
           // 3 Faceted Crystal Diamonds
           for (let i = 0; i < 3; i++) {
-            const g = $(`gem-${i}`);
+            const g = gems[i];
             g.classList.toggle('on', i < player.crystals);
             g.classList.toggle('off', i >= player.crystals);
           }
-          $('hud-crystals').textContent = `×${player.crystals}`;
+          crystalsEl.textContent = `×${player.crystals}`;
         }
 
-        const cooldown = player.switchCooldown > 0.05 ? Math.ceil(player.switchCooldown*20) : 0;
+        const cooldown = player.switchCooldown > 0.05 ? Math.ceil(player.switchCooldown * 10) : 0;
         if (lastSwitch !== cooldown) {
           lastSwitch = cooldown;
           // Switch Readiness Bar
-          const swLabel = $('hud-switch');
-          const swFill = $('switch-fill');
-          if (player.switchCooldown > 0.05) {
-            const pct = Math.max(0, Math.min(100, (1 - player.switchCooldown / 10.0) * 100));
-            swLabel.textContent = `SWITCH ${player.switchCooldown.toFixed(1)}s`;
-            swLabel.classList.remove('ready');
-            swLabel.classList.add('cd');
-            swFill.style.width = `${pct.toFixed(1)}%`;
-          } else {
-            swLabel.textContent = 'Q SWITCH';
-            swLabel.classList.add('ready');
-            swLabel.classList.remove('cd');
-            swFill.style.width = '100%';
+          const onCd = cooldown > 0;
+          if (onCd !== lastSwOnCd) {
+            lastSwOnCd = onCd;
+            swLabel.classList.toggle('ready', !onCd);
+            swLabel.classList.toggle('cd', onCd);
+          }
+          const swText = onCd ? `SWITCH ${player.switchCooldown.toFixed(1)}s` : 'Q SWITCH';
+          if (swText !== lastSwText) {
+            lastSwText = swText;
+            swLabel.textContent = swText;
+          }
+          const swScale = onCd
+            ? `scaleX(${Math.max(0, Math.min(1, 1 - player.switchCooldown / 10.0)).toFixed(3)})`
+            : 'scaleX(1)';
+          if (swScale !== lastSwScale) {
+            lastSwScale = swScale;
+            swFill.style.transform = swScale;
           }
 
-          if (partner.disabled !== (player.switchCooldown > 0.05)) partner.disabled = player.switchCooldown > 0.05;
-          const remaining = partner.disabled ? Math.ceil(player.switchCooldown)+'s' : '換手';
+          if (partner.disabled !== onCd) partner.disabled = onCd;
+          const remaining = onCd ? Math.ceil(player.switchCooldown) + 's' : '換手';
           if (partner.textContent !== remaining) partner.textContent = remaining;
         }
 
@@ -1283,58 +1333,66 @@
         const barSize = boss.hpMax / 4;
         const barsLeft = boss.hp <= 0 ? 0 : Math.ceil(boss.hp / barSize);
         const curBarHp = boss.hp <= 0 ? 0 : ((boss.hp - 1) % barSize) + 1;
-        const barPct = boss.hp <= 0 ? 0 : (curBarHp / barSize) * 100;
+        const barFrac = boss.hp <= 0 ? 0 : (curBarHp / barSize);
 
-        const bFill = $('boss-hp-fill');
-        const bGhost = $('boss-hp-ghost');
         // Snap ghost instantly when crossing into a fresh HP bar
         if (barsLeft !== lastBossBars) {
           bGhost.style.transition = 'none';
-          bGhost.style.width = '100%';
+          bGhost.style.transform = 'scaleX(1)';
           void bGhost.offsetWidth;
           bGhost.style.transition = '';
           lastBossBars = barsLeft;
         }
-        bFill.style.width = `${barPct.toFixed(1)}%`;
-        bGhost.style.width = `${barPct.toFixed(1)}%`;
-        bFill.classList.toggle('p2', boss.phase === 2);
-
-        const pTag = $('boss-phase-tag');
-        if (boss.phase === 2) {
-          pTag.textContent = 'PHASE II · 野太刀解放';
-          pTag.classList.add('p2');
-        } else {
-          pTag.textContent = 'PHASE I · 骨斧圓盾';
-          pTag.classList.remove('p2');
+        const bScale = `scaleX(${barFrac.toFixed(3)})`;
+        if (bScale !== lastBossScale) {
+          lastBossScale = bScale;
+          bFill.style.transform = bScale;
+          bGhost.style.transform = bScale;
         }
 
-        const segs = $('boss-pips').querySelectorAll('.bar-seg');
-        segs.forEach((seg, idx) => {
-          seg.classList.toggle('lit', idx < barsLeft && boss.phase === 1);
-          seg.classList.toggle('ruby', idx < barsLeft && boss.phase === 2);
-        });
-        $('boss-bars-label').textContent = `BARS ×${barsLeft}`;
-        $('boss-hp-text').textContent = `${fmtNum(boss.hp)} / ${fmtNum(boss.hpMax)}`;
+        const phaseChanged = boss.phase !== lastBossRenderedPhase;
+        if (phaseChanged) {
+          lastBossRenderedPhase = boss.phase;
+          const isP2 = boss.phase === 2;
+          bFill.classList.toggle('p2', isP2);
+          pTag.textContent = isP2 ? 'PHASE II · 野太刀解放' : 'PHASE I · 骨斧圓盾';
+          pTag.classList.toggle('p2', isP2);
+        }
+
+        if (phaseChanged || barsLeft !== lastBossSegBars) {
+          lastBossSegBars = barsLeft;
+          for (let idx = 0; idx < bossSegs.length; idx++) {
+            const seg = bossSegs[idx];
+            seg.classList.toggle('lit', idx < barsLeft && boss.phase === 1);
+            seg.classList.toggle('ruby', idx < barsLeft && boss.phase === 2);
+          }
+          bBarsLabel.textContent = `BARS ×${barsLeft}`;
+        }
+        bHpText.textContent = `${fmtNum(boss.hp)} / ${fmtNum(boss.hpMax)}`;
       },
       onVictory({ timeSec, parries, switches, rank }) {
+        lastDanger = false;
         dangerVig.classList.remove('active');
+        lastVis = false;
         reticleEl.classList.remove('visible');
         $('vic-time').textContent = fmtTime(timeSec);
         $('vic-parries').textContent = String(parries);
         $('vic-switches').textContent = String(switches);
         $('vic-rank').textContent = rank;
-        document.querySelector('.touch-actions').hidden = true;
+        touchActions.hidden = true;
         victoryOverlay.classList.remove('hidden');
         // 野外 3D 的塔門要知道這個人打贏過。只存在這個瀏覽器
         try { localStorage.setItem('f001.boss.v1','won'); } catch {}
       },
       onDefeat(isIronman) {
+        lastDanger = false;
         dangerVig.classList.remove('active');
+        lastVis = false;
         reticleEl.classList.remove('visible');
         $('defeat-desc').textContent = isIronman
           ? '【鐵人一命模式】你的名字已在黑鐵宮生命之碑劃上橫線，角色碎裂為多邊形消散。是否開啟新輪迴再次挑戰第 1 層守層 Boss？'
           : `虛擬體已在月光石室中碎裂為多邊形。善用${touch ? '「彈反」按鈕' : '右鍵'}精準彈反（1.75x 破防硬直）與${touch ? '「換手」按鈕' : ' Q 鍵'}呼叫細劍隊友 Switch! 承接仇恨，再次挑戰伊爾方。`;
-        document.querySelector('.touch-actions').hidden = true;
+        touchActions.hidden = true;
         defeatOverlay.classList.remove('hidden');
       }
     };

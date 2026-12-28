@@ -1,0 +1,299 @@
+name: Player Card Profile Auto-PR
+
+on:
+  issues:
+    types: [opened, edited]
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+
+concurrency:
+  group: player-card-profile-${{ github.event.issue.number }}
+  cancel-in-progress: true
+
+jobs:
+  process-profile-issue:
+    if: >-
+      github.repository == 'waterdolphinkiller/sao-100-floors' &&
+      !github.event.issue.pull_request &&
+      github.event.issue.state == 'open' &&
+      (github.event.action == 'opened' || github.actor == github.event.issue.user.login) &&
+      !endsWith(github.event.issue.user.login, '[bot]') &&
+      (contains(github.event.issue.labels.*.name, 'player-card-profile') ||
+       startsWith(github.event.issue.title, '[Card Profile]'))
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main branch
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Check whether author has at least one merged PR
+        id: contributor-check
+        uses: actions/github-script@v7
+        env:
+          ISSUE_AUTHOR: ${{ github.event.issue.user.login }}
+        with:
+          script: |
+            const author = (process.env.ISSUE_AUTHOR || '').trim();
+            let hasMergedPr = false;
+            if (author && /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$/.test(author)) {
+              try {
+                const { data } = await github.rest.search.issuesAndPullRequests({
+                  q: `repo:${context.repo.owner}/${context.repo.repo} is:pr is:merged author:${author}`,
+                  per_page: 1,
+                });
+                hasMergedPr = (data.total_count || 0) > 0;
+              } catch (err) {
+                core.warning(`Merged-PR lookup failed (${err.message || err}); falling back to builders.json and floors/ check.`);
+              }
+            }
+            core.setOutput('has_merged_pr', String(hasMergedPr));
+
+      - name: Parse and validate profile request
+        id: apply
+        continue-on-error: true
+        env:
+          ISSUE_AUTHOR: ${{ github.event.issue.user.login }}
+          ISSUE_BODY: ${{ github.event.issue.body }}
+          HAS_MERGED_PR: ${{ steps.contributor-check.outputs.has_merged_pr }}
+        run: |
+          python scripts/apply_profile_issue.py --require-contributor --write --output-json "$RUNNER_TEMP/profile-result.json"
+
+      - name: Run full builder-profile and player-card verification
+        id: verify
+        if: steps.apply.outcome == 'success'
+        run: |
+          STATUS=$(python -c "import json, os; print(json.load(open(os.path.join(os.environ['RUNNER_TEMP'], 'profile-result.json'), encoding='utf-8'))['status'])")
+          echo "status=$STATUS" >> "$GITHUB_OUTPUT"
+          if [ "$STATUS" != "updated" ]; then
+            exit 0
+          fi
+          python scripts/test_sync_builders.py
+          python scripts/test_generate_player_cards.py
+          python scripts/test_apply_profile_issue.py
+          python scripts/sync_builders.py
+          python scripts/generate_player_cards.py
+          # Keep only docs/builder-profiles.json modified (discard generated smoke-test artifacts).
+          git checkout -- docs/builders.json MONUMENT_OF_BUILDERS.md
+          git checkout -- docs/cards/ 2>/dev/null || true
+          git clean -fd docs/cards/
+
+      - name: Push branch and open or update PR
+        id: pr
+        if: steps.verify.outputs.status == 'updated'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: |
+          BRANCH=$(python -c "import json, os; print(json.load(open(os.path.join(os.environ['RUNNER_TEMP'], 'profile-result.json'), encoding='utf-8'))['branch'])")
+          AUTHOR=$(python -c "import json, os; print(json.load(open(os.path.join(os.environ['RUNNER_TEMP'], 'profile-result.json'), encoding='utf-8'))['author'])")
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "$BRANCH"
+          git add docs/builder-profiles.json
+          git commit -m "chore(cards): update builder profile for @${AUTHOR} (#${ISSUE_NUMBER})"
+          git push --force origin "HEAD:refs/heads/${BRANCH}"
+
+      - name: Create or update PR and reply on Issue
+        if: "!cancelled()"
+        uses: actions/github-script@v7
+        env:
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          RESULT_PATH: ${{ runner.temp }}/profile-result.json
+          VERIFY_OUTCOME: ${{ steps.verify.outcome }}
+          PR_PUSH_OUTCOME: ${{ steps.pr.outcome }}
+        with:
+          script: |
+            const fs = require('node:fs');
+            const marker = '<!-- player-card-profile-bot -->';
+            const issueNumber = Number(process.env.ISSUE_NUMBER);
+            const resultPath = process.env.RESULT_PATH;
+
+            const safeCode = (v) => '`' + String(v ?? '').replace(/`/g, "'").replace(/\r?\n/g, ' ') + '`';
+
+            async function upsertComment(body) {
+              const fullBody = `${marker}\n${body}`;
+              const { data: comments } = await github.rest.issues.listComments({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: issueNumber,
+                per_page: 100,
+              });
+              const existing = comments.find((c) => (c.body || '').includes(marker));
+              if (existing) {
+                await github.rest.issues.updateComment({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  comment_id: existing.id,
+                  body: fullBody,
+                });
+              } else {
+                await github.rest.issues.createComment({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  issue_number: issueNumber,
+                  body: fullBody,
+                });
+              }
+            }
+
+            if (!fs.existsSync(resultPath)) {
+              await upsertComment(
+                '### ⚠️ 無法處理狀態卡自訂請求\n\n系統在解析表單時發生未預期錯誤，請稍後重試或聯絡維護者。'
+              );
+              return;
+            }
+
+            const result = JSON.parse(fs.readFileSync(resultPath, 'utf8'));
+            const author = result.author || context.payload.issue.user.login;
+
+            if (result.status === 'error') {
+              const bullets = (result.errors || ['未知驗證錯誤']).map((e) => `- ${e}`).join('\n');
+              await upsertComment([
+                `### ⚠️ @${author} 狀態卡設定尚未通過檢查`,
+                '',
+                bullets,
+                '',
+                '你可以**直接點右上角編輯此 Issue** 修正欄位，儲存後機器人會自動重新檢查！',
+              ].join('\n'));
+              return;
+            }
+
+            if (result.status === 'not_eligible') {
+              await upsertComment([
+                `### 👋 @${author} 目前尚未查到你的已合併 PR 或層主紀錄`,
+                '',
+                result.message || '為防止自動開 PR 被濫用，目前自助表單僅開放給已有合併過 PR 或已認領樓層的建造者使用。',
+                '',
+                '- 🏰 歡迎先透過任意 PR（樓層設定、翻譯、修正錯字、程式或音樂皆可）加入艾恩葛朗特共創！',
+                '- 🪪 第一支 PR 合併並領到專屬狀態卡後，直接回來編輯此 Issue（或重新提交），機器人就會自動幫你建立自訂卡面 PR。',
+              ].join('\n'));
+              return;
+            }
+
+            if (result.status === 'no_change') {
+              await upsertComment([
+                `### ℹ️ @${author} 無需變更`,
+                '',
+                result.message || '你的卡面設定已與本次提交的內容一致。',
+                '',
+                '如需修改，請直接編輯此 Issue 的欄位內容；若想恢復系統預設，請輸入 `RESET`。',
+              ].join('\n'));
+              return;
+            }
+
+            if (process.env.VERIFY_OUTCOME !== 'success' || process.env.PR_PUSH_OUTCOME !== 'success') {
+              await upsertComment([
+                `### ⚠️ @${author} 自動建置或推送 PR 失敗`,
+                '',
+                '表單內容已通過格式檢查，但在自動測試或建立 PR 階段發生錯誤，請維護者協助查看本次 Actions 日誌。',
+              ].join('\n'));
+              return;
+            }
+
+            const branch = result.branch;
+            const current = result.current || {};
+            const dnLine = current.display_name
+              ? `- **卡面暱稱（\`display_name\`）**：${safeCode(current.display_name)}（下方小字保留 \`@${author}\`）`
+              : `- **卡面暱稱（\`display_name\`）**：恢復系統預設（單行 \`@${author}\`）`;
+            const quoteLine = current.quote
+              ? `- **個人台詞（\`quote\`）**：${safeCode(current.quote)}`
+              : '- **個人台詞（\`quote\`）**：維持／恢復系統預設台詞';
+
+            const prTitle = `chore(cards): 自訂 @${author} 狀態卡呈現（#${issueNumber}）`;
+            const prBody = [
+              '## 📝 本次 PR 概要（Summary）',
+              '',
+              `- **關聯模組**：\`docs/builder-profiles.json\``,
+              `- **申請來源**：由 @${author} 本人透過 #${issueNumber} 填寫「自訂狀態卡表單」自動產生（系統已自動綁定提交者帳號並通過全套護欄與單元測試）。`,
+              '',
+              '### 變更後設定預覽',
+              dnLine,
+              quoteLine,
+              '',
+              `Closes #${issueNumber}`,
+              '',
+              '## ⚖️ 設定修改級別',
+              '',
+              '- [x] Tier 1 無痛優化（僅更新本人狀態卡外觀設定，不影響任何數值或他人資料）',
+              '',
+              '## ✅ 自動化驗證紀錄',
+              '',
+              '- [x] `scripts/test_sync_builders.py` 通過',
+              '- [x] `scripts/test_generate_player_cards.py` 通過',
+              '- [x] `scripts/test_apply_profile_issue.py` 通過',
+              '- [x] `scripts/sync_builders.py` + `scripts/generate_player_cards.py` 端對端驗證通過',
+            ].join('\n');
+
+            const { data: openPrs } = await github.rest.pulls.list({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              state: 'open',
+              head: `${context.repo.owner}:${branch}`,
+              base: 'main',
+            });
+
+            let prUrl;
+            let prNumber;
+            let actionLabel;
+            try {
+              if (openPrs.length > 0) {
+                const existingPr = openPrs[0];
+                await github.rest.pulls.update({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  pull_number: existingPr.number,
+                  title: prTitle,
+                  body: prBody,
+                });
+                prUrl = existingPr.html_url;
+                prNumber = existingPr.number;
+                actionLabel = '已更新';
+              } else {
+                const { data: created } = await github.rest.pulls.create({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  title: prTitle,
+                  head: branch,
+                  base: 'main',
+                  body: prBody,
+                });
+                prUrl = created.html_url;
+                prNumber = created.number;
+                actionLabel = '已自動建立';
+              }
+            } catch (err) {
+              const compareUrl = `https://github.com/${context.repo.owner}/${context.repo.repo}/compare/main...${encodeURIComponent(branch)}?expand=1`;
+              await upsertComment([
+                `### ⚠️ @${author} 已推送設定分支，但無法自動建立 PR`,
+                '',
+                `表單設定已通過所有檢查並推送至分支 \`${branch}\`，但 GitHub Actions 目前沒有開啟建立 PR 的權限（錯誤：${safeCode(err.message || err)}）。`,
+                '',
+                `- 你可以點此一鍵開 PR：${compareUrl}`,
+                '- 或請維護者於 **Settings → Actions → General → Workflow permissions** 勾選「Allow GitHub Actions to create and approve pull requests」。',
+              ].join('\n'));
+              throw err;
+            }
+
+            const newcomerNote = result.is_known_builder
+              ? ''
+              : '\n> 💡 提醒：目前在黑鐵宮名錄中尚未查到你的公開樓層或既有卡片紀錄；設定已預先保存，等你的第一支 PR 合併並上線後，狀態卡就會自動套用這份設定！\n';
+
+            await upsertComment([
+              `### ✅ @${author} 狀態卡自訂 PR ${actionLabel}！`,
+              '',
+              `- **自動產生的 PR**：#${prNumber}（${prUrl}）`,
+              dnLine,
+              quoteLine,
+              newcomerNote,
+              '待維護者核對並合併該 PR 後約 1 分鐘，你的狀態卡（`docs/cards/' + author + '.svg`）與官網建造者名錄就會自動更新；合併時此 Issue 也會自動關閉。若想再修改內容，直接編輯此 Issue 即可自動更新同一個 PR！',
+            ].join('\n'));

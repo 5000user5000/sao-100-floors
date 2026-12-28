@@ -1,0 +1,206 @@
+{
+  "generator": "simready-props/1",
+  "units": "m",
+  "up": "Y",
+  "assets": {
+    "dishware_glass_wine_a01": {
+      "id": "dishware_glass_wine_a01",
+      "file": "dishware_glass_wine_a01.glb",
+      "source": "https://huggingface.co/datasets/nvidia/simready-assets/tree/c87614185fef57102b9c9dc1d44b5fa7a2a5d844/dishware_glass_wine_a01",
+      "revision": "c87614185fef57102b9c9dc1d44b5fa7a2a5d844",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "author": "NVIDIA",
+      "sourceUp": "Z",
+      "metersPerUnit": 1.0,
+      "sourceBaseM": [
+        -1.862645149230957e-09,
+        0.00035790866237604365,
+        -3.725290298461914e-09
+      ],
+      "dimensions": [
+        0.08181579783558846,
+        0.2270550633838866,
+        0.08181580156087875
+      ],
+      "physics": {
+        "/RootNode/Geometry/glassWine_01_obj_00/glassWine_01_mesh_00": {
+          "physics:mass": 0.9075257182121277
+        },
+        "/RootNode/PhysicsMaterials/physics_mat_m_trans__glass__clean_a01": {
+          "physics:density": 2500.0,
+          "physics:dynamicFriction": 0.4000000059604645,
+          "physics:restitution": 0.05000000074505806,
+          "physics:staticFriction": 0.4000000059604645
+        }
+      },
+      "meshes": 1,
+      "triangles": 10368,
+      "textures": [],
+      "options": {
+        "opacity": 0.38
+      },
+      "sha256": "d1577651b286af2a10c4102fc83a01d8e8deba24bb04a319f54c76fb2ec720b0",
+      "bytes": 241604
+    },
+    "decor_vase_a01": {
+      "id": "decor_vase_a01",
+      "file": "decor_vase_a01.glb",
+      "source": "https://huggingface.co/datasets/nvidia/simready-assets/tree/c87614185fef57102b9c9dc1d44b5fa7a2a5d844/decor_vase_a01",
+      "revision": "c87614185fef57102b9c9dc1d44b5fa7a2a5d844",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "author": "NVIDIA",
+      "sourceUp": "Z",
+      "metersPerUnit": 1.0,
+      "sourceBaseM": [
+        3.725290298461914e-09,
+        1.6182661056518555e-05,
+        0.0
+      ],
+      "dimensions": [
+        0.1250000074505806,
+        0.25,
+        0.1249999925494194
+      ],
+      "physics": {
+        "/RootNode/Geometry/body_01_obj_00/body_01_mesh_00/body_01_mesh_00": {
+          "physics:mass": 4.827505111694336
+        },
+        "/RootNode/PhysicsMaterials/physics_mat_m_opaque__glass__miscVase_a01": {
+          "physics:density": 2600.0,
+          "physics:dynamicFriction": 0.30000001192092896,
+          "physics:restitution": 0.05000000074505806,
+          "physics:staticFriction": 0.3499999940395355
+        }
+      },
+      "meshes": 1,
+      "triangles": 17152,
+      "textures": [
+        {
+          "file": "t_miscVase_a01_alb.png",
+          "role": "sRGB",
+          "size": [
+            512,
+            512
+          ],
+          "bytes": 22183
+        },
+        {
+          "file": "t_miscVase_a01_nor.png",
+          "role": "normal",
+          "size": [
+            512,
+            512
+          ],
+          "bytes": 8723
+        },
+        {
+          "file": "t_miscVase_a01_orm.png",
+          "role": "ORM",
+          "size": [
+            512,
+            512
+          ],
+          "bytes": 26189
+        }
+      ],
+      "options": {
+        "textureSize": 512
+      },
+      "sha256": "04536739aa11641f5091cfd65c78e1225ac70abac63d5a28dfea266112226134",
+      "bytes": 450744
+    }
+  },
+  "supports": [
+    {
+      "id": "west",
+      "x": -2.65,
+      "z": 3.35,
+      "top": 0.94,
+      "radius": 0.82
+    },
+    {
+      "id": "east",
+      "x": 2.65,
+      "z": 3.35,
+      "top": 0.94,
+      "radius": 0.82
+    }
+  ],
+  "instances": [
+    {
+      "id": "west-bloom",
+      "asset": "decor_vase_a01",
+      "support": "west",
+      "position": [
+        -2.61,
+        0.94,
+        3.21
+      ],
+      "yaw": 0.3,
+      "radius": 0.0883883476483186
+    },
+    {
+      "id": "west-toast",
+      "asset": "dishware_glass_wine_a01",
+      "support": "west",
+      "position": [
+        -2.29,
+        0.94,
+        3.5
+      ],
+      "yaw": 0,
+      "radius": 0.05785250677482129
+    },
+    {
+      "id": "west-cup",
+      "asset": "dishware_glass_wine_a01",
+      "support": "west",
+      "position": [
+        -2.4899999999999998,
+        0.94,
+        3.6100000000000003
+      ],
+      "yaw": 0,
+      "radius": 0.05785250677482129
+    },
+    {
+      "id": "east-bloom",
+      "asset": "decor_vase_a01",
+      "support": "east",
+      "position": [
+        2.61,
+        0.94,
+        3.21
+      ],
+      "yaw": -0.8,
+      "radius": 0.0883883476483186
+    },
+    {
+      "id": "east-toast",
+      "asset": "dishware_glass_wine_a01",
+      "support": "east",
+      "position": [
+        2.29,
+        0.94,
+        3.5
+      ],
+      "yaw": 0,
+      "radius": 0.05785250677482129
+    },
+    {
+      "id": "east-cup",
+      "asset": "dishware_glass_wine_a01",
+      "support": "east",
+      "position": [
+        2.4899999999999998,
+        0.94,
+        3.6100000000000003
+      ],
+      "yaw": 0,
+      "radius": 0.05785250677482129
+    }
+  ],
+  "licenseSha256": "9ba9550ad48438d0836ddab3da480b3b69ffa0aac7b7878b5a0039e7ab429411"
+}

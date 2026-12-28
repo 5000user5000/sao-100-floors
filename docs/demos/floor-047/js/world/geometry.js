@@ -24,7 +24,11 @@ function prepGeo(geo,m,color){
 
 function put(mat,geo,m,color){
   const x=m?m.elements[12]:0,z=m?m.elements[14]:0;
-  const k=mat+"|"+Math.floor(x/55)+","+Math.floor(z/55);
+  /* 2026-12-27 合批：城鎮核心區（玩家主活動範圍）每材質只合併成 1 個 mesh，
+     區外才用 110m 象限分格保留粗裁剪。舊 55m 格每材質最多 6-9 個 mesh，
+     是靜態批次 draw calls 的最大來源之一。 */
+  const town=Math.abs(x)<58&&z>-48&&z<72;
+  const k=mat+"|"+(town?"town":Math.floor((x+55)/110)+","+Math.floor((z+55)/110));
   (batches[k]=batches[k]||[]).push(kernel.prepGeo(geo,m,color));
 }
 
@@ -34,7 +38,9 @@ function flushBatches(parent){
     const matName=k.split("|")[0];
     const mesh=new kernel.THREE.Mesh(merged,kernel.MAT[matName]);
     mesh.castShadow=true;mesh.receiveShadow=true;
-    if(matName==="cobble"||matName==="brick")mesh.castShadow=false;
+    /* 薄片/發光/透明類不投陰影：省陰影 pass 的 draw call，視覺幾乎無差 */
+    if(["cobble","brick","win","stain","lamp","cloth","carpetInn","chapelBlue","crystal"].includes(matName)
+      ||matName.startsWith("awn"))mesh.castShadow=false;
     (parent||kernel.scene).add(mesh);batches[k]=[];}
 }
 

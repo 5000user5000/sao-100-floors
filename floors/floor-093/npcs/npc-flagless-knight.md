@@ -1,6 +1,6 @@
 ---
 character_id: "char-f093-flagless-knight"
-name_zh: "席格・殘光【暫名】"
+name_zh: "席格・殘光"
 name_en: "Sieg Afterglow (working name)"
 role: "守誓騎士團無旗騎士 / 眠櫻庭的守門人"
 home_floor: 93
@@ -11,7 +11,7 @@ ai_role: "依 README 的人物定位撰寫人物卡，情節由 AI 提案；已�
 human_curator: "@NatsusakaCalice"
 ---
 
-# 🧑‍🎨 人物檔案：席格・殘光【暫名】
+# 🧑‍🎨 人物檔案：席格・殘光
 
 > 本卡的「十二年」為系統居民的設定年資，不與 [`lore/TIMELINE.md`](../../../lore/TIMELINE.md) 的玩家時間軸衝突。樓層的祕密見 [`README.md`](../README.md) 第 0 節。
 
@@ -85,7 +85,7 @@ human_curator: "@NatsusakaCalice"
 | 拖桿進步 | 桿尾拖在地上，貼地衝到面前再挑起來。只有這一招會離開門口 |
 | 捲旗 | 轉身橫掃。他出手的距離還照著有旗子的時候算，所以掃過去時，總差了一截才碰到人 |
 
-數值於 v0.3 寫入 `design-spec.yaml`。每一招的前兆都不短於 0.8 秒。
+數值見 [`design-spec.yaml`](../design-spec.yaml) 的 `gate_trial`。每一招的前兆都不短於 0.8 秒。
 
 ## 3. 人際關係網
 

@@ -746,6 +746,8 @@ export class Floor001SliceGame {
     this.shatterShards = [];
     this.shockwaves = [];
     this.thrownProps = [];
+    this._victoryTimers = [];
+    this._hitstopRendered = false;
     this._projVec = new THREE.Vector3();
 
     this._initRenderer();
@@ -767,7 +769,17 @@ export class Floor001SliceGame {
   }
 
   _initRenderer() {
-    this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, powerPreference: 'high-performance' });
+    this._contextLost = false;
+    this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: false, powerPreference: 'high-performance' });
+    this.renderer.domElement.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault();
+      this._contextLost = true;
+    }, false);
+    this.renderer.domElement.addEventListener('webglcontextrestored', () => {
+      this._contextLost = false;
+      this._hitstopRendered = false;
+      this.renderer.shadowMap.needsUpdate = true;
+    }, false);
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -804,6 +816,7 @@ export class Floor001SliceGame {
       this.camera.updateProjectionMatrix();
       this.composer.setPixelRatio(ratio);
       this.composer.setSize(w,h);
+      if (this._emberUniforms) this._emberUniforms.uScale.value = h * 0.5 * ratio;
       this._measureHud();
     });
   }
@@ -933,7 +946,13 @@ export class Floor001SliceGame {
     this.scene.add(moonShaft);
 
     // 5. 12 Fluted Gothic Columns + Pointed Arches + Vault Ribs + Sculpted Torch Braziers
-    const pillarPBR = makeGothicStonePBR(2, 5);
+    const pillarMap = wallPBR.map.clone();
+    pillarMap.repeat.set(2, 5);
+    pillarMap.needsUpdate = true;
+    const pillarNormal = wallPBR.normalMap.clone();
+    pillarNormal.repeat.set(2, 5);
+    pillarNormal.needsUpdate = true;
+    const pillarPBR = { map: pillarMap, normalMap: pillarNormal };
     const pillarMat = new THREE.MeshStandardMaterial({
       map: pillarPBR.map,
       normalMap: pillarPBR.normalMap,
@@ -1055,6 +1074,7 @@ export class Floor001SliceGame {
     this.halos = many(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({
       map: torchGlowTex, transparent: true, opacity: 0.52, depthWrite: false, blending: THREE.AdditiveBlending
     }));
+    this._torchMeshes = [...this.flames, this.halos];
 
     // 6. Glowing Gothic Lancet Windows behind North Throne Dais (Dramatic Moonlit Backlight!)
     const windowGlowMat = new THREE.MeshBasicMaterial({ color: 0x7eb0ff });
@@ -1147,7 +1167,7 @@ export class Floor001SliceGame {
     this.portalGroup.add(portalRing, portalCore, this.portalLight);
     this.scene.add(this.portalGroup);
 
-    // 10. Drifting Atmospheric Embers & Moonlight Dust Motes
+    // 10. Drifting Atmospheric Embers & Moonlight Dust Motes (GPU-animated)
     const eCount = 140;
     const ePos = new Float32Array(eCount * 3);
     for (let i = 0; i < eCount; i++) {
@@ -1157,9 +1177,37 @@ export class Floor001SliceGame {
       ePos[i * 3 + 1] = Math.random() * 14;
       ePos[i * 3 + 2] = Math.sin(a) * r;
     }
+    const initH = this.canvas.clientHeight || window.innerHeight;
+    this._emberUniforms = {
+      uTime: { value: 0 },
+      uScale: { value: initH * 0.5 * this.renderer.getPixelRatio() },
+      uMap: { value: torchGlowTex }
+    };
+    const eMat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      uniforms: this._emberUniforms,
+      vertexShader: /* glsl */ `
+        uniform float uTime;
+        uniform float uScale;
+        void main() {
+          vec3 p = position;
+          p.y = 0.2 + mod(max(0.0, p.y - 0.2) + uTime * 0.55, 13.8);
+          vec4 mv = modelViewMatrix * vec4(p, 1.0);
+          gl_PointSize = clamp(0.24 * uScale / max(-mv.z, 0.5), 1.0, 32.0);
+          gl_Position = projectionMatrix * mv;
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform sampler2D uMap;
+        void main() {
+          vec4 tex = texture2D(uMap, gl_PointCoord);
+          gl_FragColor = vec4(tex.rgb, tex.a * 0.78);
+        }
+      `
+    });
     this.arenaEmbers = new THREE.Points(
       new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(ePos, 3)),
-      new THREE.PointsMaterial({ map: torchGlowTex, size: 0.24, transparent: true, opacity: 0.78, depthWrite: false, blending: THREE.AdditiveBlending })
+      eMat
     );
     this.scene.add(this.arenaEmbers);
   }
@@ -1358,6 +1406,15 @@ export class Floor001SliceGame {
     });
     this.sparkBits = createBits(this.scene, new THREE.OctahedronGeometry(1, 0).scale(0.016, 0.016, 0.17), 320);
     this.shardBits = createBits(this.scene, new THREE.TetrahedronGeometry(0.22, 0), 380, { fade: true });
+    this._poseSpark = (pen, p) => {
+      pen.lookAt(p.x + p.vx, p.y + p.vy, p.z + p.vz);
+      const left = Math.min(1, p.life / 0.3);
+      pen.scale.set(0.4 + 0.6 * left, 0.4 + 0.6 * left, left);
+    };
+    this._poseShard = (pen, p) => {
+      pen.rotation.set(p.age * 4.5, p.age * 3.2, 0);
+      return 0.96 * Math.min(1, p.life * 0.7);
+    };
   }
 
   async _tryLoadCustomGlbs(onlySlot = null) {
@@ -1546,6 +1603,9 @@ export class Floor001SliceGame {
   }
 
   startFight() {
+    for (const tid of this._victoryTimers) clearTimeout(tid);
+    this._victoryTimers.length = 0;
+
     this.audio.init();
     this.audio.setPhase(1);
     this.audio.startBgm({ track: 'boss', fadeInMs: 1200, restart: true });
@@ -1557,13 +1617,24 @@ export class Floor001SliceGame {
     this.parryCount = 0;
     this.switchCount = 0;
     this.hitstopTimer = 0;
+    this._hitstopRendered = false;
     this.shakeAmp = 0;
     this._lastStepHalf = 0;
     this._lastBossStepHalf = 0;
     this.portalGroup.visible = false;
-    // 上一場的震波不可留到這一場，鎖定也要重新開啟
+    // 上一場的震波、拋出武器與殘留粒子不可留到這一場，鎖定也要重新開啟
     for (const sw of this.shockwaves) this._dropShockwave(sw);
     this.shockwaves.length = 0;
+    for (const tp of this.thrownProps) this.scene.remove(tp.mesh);
+    this.thrownProps.length = 0;
+    this.sparks.length = 0;
+    this.shatterShards.length = 0;
+    this.sparkBits.mesh.count = 0;
+    this.sparkBits.mesh.visible = false;
+    this.shardBits.mesh.count = 0;
+    this.shardBits.mesh.visible = false;
+    this.trail.clear();
+    this.healAura.material.opacity = 0;
     this.keys = {};
     this.lockOn = true;
     this.hud.setLockOn(true);
@@ -1809,19 +1880,19 @@ export class Floor001SliceGame {
       this._hideTelegraph();
       this.audio.stopBgm({ fadeMs: 1200 });
       this.audio.playPolygonShatter();
-      setTimeout(() => this.audio.playVictoryChord(), 380);
+      this._victoryTimers.push(setTimeout(() => this.audio.playVictoryChord(), 380));
       this._spawnPolygonShatter(this.boss.x, this.boss.z);
       this.portalGroup.visible = true;
 
       const rank = (this.elapsedFight < 75 && this.parryCount >= 2) ? 'S' : (this.elapsedFight < 120 ? 'A' : 'B');
-      setTimeout(() => {
+      this._victoryTimers.push(setTimeout(() => {
         this.hud.onVictory({
           timeSec: this.elapsedFight,
           parries: this.parryCount,
           switches: this.switchCount,
           rank
         });
-      }, 1500);
+      }, 1500));
     }
   }
 
@@ -2219,31 +2290,27 @@ export class Floor001SliceGame {
   _updateVfx(dt, t) {
     // Sculpted flickering braziers
     const pen = this._pen ??= new THREE.Object3D();
-    this.torches.forEach((torch, i) => {
+    for (let i = 0; i < this.torches.length; i++) {
+      const torch = this.torches[i];
       const f = 1.0 + Math.sin(t * 13 + torch.phase) * 0.14 + Math.cos(t * 21 + torch.phase) * 0.06;
       pen.position.copy(torch.flame);
       pen.rotation.set(0, torch.turn + t * 2.2 + torch.phase, 0);
       pen.scale.set(1.0 + (f - 1) * 0.5, f, 1.0 + (f - 1) * 0.5);
       pen.updateMatrix();
-      for (const flame of this.flames) flame.setMatrixAt(i, pen.matrix);
+      for (let j = 0; j < this.flames.length; j++) this.flames[j].setMatrixAt(i, pen.matrix);
       pen.position.copy(torch.halo);
       pen.quaternion.copy(this.camera.quaternion);
       pen.scale.set(1.55 * f, 1.85 * f, 1);
       pen.updateMatrix();
       this.halos.setMatrixAt(i, pen.matrix);
-    });
-    for (const mesh of [...this.flames, this.halos]) mesh.instanceMatrix.needsUpdate = true;
-    for (const tl of this.torchLights) {
+    }
+    for (let i = 0; i < this._torchMeshes.length; i++) this._torchMeshes[i].instanceMatrix.needsUpdate = true;
+    for (let i = 0; i < this.torchLights.length; i++) {
+      const tl = this.torchLights[i];
       tl.light.intensity = 28 + Math.sin(t * 9.5 + tl.phase) * 4.5;
     }
 
-    const ePos = this.arenaEmbers.geometry.attributes.position;
-    for (let i = 0; i < ePos.count; i++) {
-      let y = ePos.getY(i) + 0.55 * dt;
-      if (y > 14) y = 0.2;
-      ePos.setY(i, y);
-    }
-    ePos.needsUpdate = true;
+    this._emberUniforms.uTime.value = t;
 
     if (this.healAura.material.opacity > 0) {
       this.healAura.position.set(this.player.x, 0.04, this.player.z);
@@ -2251,8 +2318,11 @@ export class Floor001SliceGame {
       this.healAura.material.opacity = Math.max(0, this.healAura.material.opacity - dt * 0.78);
     }
 
-    for (const p of this.sparks) {
+    let sw = 0;
+    for (let i = 0; i < this.sparks.length; i++) {
+      const p = this.sparks[i];
       p.life -= dt;
+      if (p.life <= 0) continue;
       p.vy -= 14 * dt;
       p.x += p.vx * dt;
       p.y += p.vy * dt;
@@ -2263,14 +2333,11 @@ export class Floor001SliceGame {
         p.vx *= 0.72;
         p.vz *= 0.72;
       }
+      this.sparks[sw++] = p;
     }
-    this.sparks = this.sparks.filter(p => p.life > 0);
+    this.sparks.length = sw;
     // 細長的火星順著飛的方向，快熄滅時縮短
-    this.sparkBits.draw(this.sparks, (pen, p) => {
-      pen.lookAt(p.x + p.vx, p.y + p.vy, p.z + p.vz);
-      const left = Math.min(1, p.life / 0.3);
-      pen.scale.set(0.4 + 0.6 * left, 0.4 + 0.6 * left, left);
-    });
+    this.sparkBits.draw(this.sparks, this._poseSpark);
 
     for (let i = this.thrownProps.length - 1; i >= 0; i--) {
       const tp = this.thrownProps[i];
@@ -2288,35 +2355,36 @@ export class Floor001SliceGame {
     }
 
     for (let i = this.shockwaves.length - 1; i >= 0; i--) {
-      const sw = this.shockwaves[i];
-      sw.r += dt * 12.5;
-      sw.mesh.scale.setScalar(sw.r);
-      sw.mesh.material.opacity = Math.max(0, 1 - sw.r / sw.maxR);
-      if (!sw.hitPlayer) {
-        const pd = Math.hypot(this.player.x - sw.mesh.position.x, this.player.z - sw.mesh.position.z);
-        if (waveHits(sw.r, sw.maxR, pd)) {
-          sw.hitPlayer = true;
+      const swItem = this.shockwaves[i];
+      swItem.r += dt * 12.5;
+      swItem.mesh.scale.setScalar(swItem.r);
+      swItem.mesh.material.opacity = Math.max(0, 1 - swItem.r / swItem.maxR);
+      if (!swItem.hitPlayer) {
+        const pd = Math.hypot(this.player.x - swItem.mesh.position.x, this.player.z - swItem.mesh.position.z);
+        if (waveHits(swItem.r, swItem.maxR, pd)) {
+          swItem.hitPlayer = true;
           this._damagePlayer(150);
         }
       }
-      if (sw.r >= sw.maxR) {
-        this._dropShockwave(sw);
+      if (swItem.r >= swItem.maxR) {
+        this._dropShockwave(swItem);
         this.shockwaves.splice(i, 1);
       }
     }
 
-    for (const p of this.shatterShards) {
+    let shw = 0;
+    for (let i = 0; i < this.shatterShards.length; i++) {
+      const p = this.shatterShards[i];
       p.age += dt;
       p.life -= dt;
+      if (p.life <= 0) continue;
       p.x += p.vx * dt;
       p.y += p.vy * dt;
       p.z += p.vz * dt;
+      this.shatterShards[shw++] = p;
     }
-    this.shatterShards = this.shatterShards.filter(p => p.life > 0);
-    this.shardBits.draw(this.shatterShards, (pen, p) => {
-      pen.rotation.set(p.age * 4.5, p.age * 3.2, 0);
-      return 0.96 * Math.min(1, p.life * 0.7);
-    });
+    this.shatterShards.length = shw;
+    this.shardBits.draw(this.shatterShards, this._poseShard);
     this.trail.update(dt);
   }
 
@@ -2367,7 +2435,7 @@ export class Floor001SliceGame {
 
   _loop(now) {
     requestAnimationFrame(this._loop);
-    if (document.hidden) return;
+    if (document.hidden || this._contextLost) return;
     if (this.state === 'playing') this.budget.sample(now);
     else this.budget.reset();
     const rawDt = Math.min(this.clock.getDelta(), 0.05);
@@ -2375,9 +2443,13 @@ export class Floor001SliceGame {
 
     if (this.hitstopTimer > 0) {
       this.hitstopTimer -= rawDt;
-      this.composer.render();
+      if (!this._hitstopRendered) {
+        this._hitstopRendered = true;
+        this.composer.render();
+      }
       return;
     }
+    this._hitstopRendered = false;
 
     if (this.state === 'playing') {
       this.elapsedFight += rawDt;

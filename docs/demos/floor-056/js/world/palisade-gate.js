@@ -47,7 +47,7 @@ function buildPalisade(){
       kernel.collide(px,pz,.17,{y1:y+4.1,kind:"wallpost",los:false})}
     prev=[x,z,y]}
   // stone footing ring
-  for(let i=0;i<150;i++){const a=i/150*kernel.TAU;if(kernel.inGap(a)&&Math.abs(((a-Math.PI+Math.PI*3)%kernel.TAU)-Math.PI)<.09)continue;
+  for(let i=0;i<150;i++){const a=i/150*kernel.TAU;if(Math.abs(((a-Math.PI+Math.PI*3)%kernel.TAU)-Math.PI)<.17)continue; /* 村口淨空：門洞兩側 ±6m 無基腳巨石 */
     const x=Math.cos(a)*(kernel.WALL_R+.5),z=Math.sin(a)*(kernel.WALL_R+.5),gy=kernel.groundH(x,z);
     const g=kernel.rockGeo(i*1.7,10,.4,.3),o={sx:kernel.rr(.7,1.2),sy:kernel.rr(.4,.7),sz:kernel.rr(.6,.95),ry:kernel.rr(0,3),uv:1.4};
     kernel.put("rock",g,x,gy+.18,z,o);

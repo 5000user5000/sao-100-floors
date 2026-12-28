@@ -164,6 +164,13 @@ function animateChar(c,t,dt){
     aL=-0.72+Math.sin(mt*3.9)*0.07;zL=0.16;eL=0.85;aR=-0.35;zR=-0.55;eR=0.8;
     c.hips.rotation.y+=0.35+Math.sin(mt*1.24)*0.1;
   }
+  else if(m==="sit"){ /* 坐椅：大腿前伸水平、小腿垂下、臀部降至座面 */
+    c.hips.position.y-=0.46;c.legL.rotation.x=-1.42;c.legR.rotation.x=-1.42;
+    kL=1.42;kR=1.42;aL=-0.28;aR=-0.28;zL=0.16;zR=-0.16;eL=0.55;eR=0.55;
+    c.hips.rotation.x+=0.06;}
+  else if(m==="lie"){ /* 躺床：全身後仰（loop 另轉 group），手臂放鬆、腿伸直 */
+    c.legL.rotation.x=0.04;c.legR.rotation.x=-0.04;kL=0.05;kR=0.05;
+    aL=0.12;aR=0.12;zL=0.20;zR=-0.20;eL=0.22;eR=0.22;}
   else if(m==="read"){aL=-0.36;aR=-0.36;zL=0.30;zR=-0.30;eL=1.22;eR=1.22;c.head.rotation.x=0.34;}
   else if(m==="salute"){aR=-1.15;zR=-1.05;eR=2.35;aL=0.04;zL=0.08;eL=0.12;c.hips.rotation.x-=0.03;}
   else if(m==="point"){aR=-1.5;zR=-0.06;eR=0.06;aL=0.1;eL=0.3;c.hips.rotation.y+=0.2;}

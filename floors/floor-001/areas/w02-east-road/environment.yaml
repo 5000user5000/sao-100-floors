@@ -1,0 +1,79 @@
+# 往美黛的路的感官規格
+floor: 1
+zone_id: "floor-001-w02-east-road"
+zone_name: "往美黛的路"
+human_curator: "community-starter"
+ai_assisted: true
+
+physics:
+  gravity_m_s2: 9.81
+  atmospheric_pressure_kpa: 101.2
+  air_density_kg_m3: 1.224
+
+climate:
+  base_temp_c:
+    day: 19.5
+    night: 10.5
+  humidity_percent: 68
+  wind:
+    dominant_direction: "NE"
+    speed_m_s_range: [0.0, 5.5]
+    gust_character: "林子裡幾乎沒有，只有樹頂在響；走出林盡，整片湖上的風一次過來。窪地裡沒有風"
+  weather_cycle:
+    - state: "clear_sky"
+      probability: 0.66
+    - state: "passing_clouds"
+      probability: 0.22
+    - state: "gentle_shower"
+      probability: 0.12
+
+lighting:
+  sky_dome_ceiling_height_m: 420
+  sunlight_kelvin_noon: 5600
+  sunset_kelvin: 2700
+  night_ambient_source: "林子裡只有煙盆那一點紅。出了林子，遠遠看得到牧人的火；河上三盞橋墩的燈，美黛的窗映在水裡"
+  steel_castle_visibility: "林子裡看不到；林盡忽然整片打開，淡紫色的底、湖、塔在同一眼裡"
+
+sensory_details:
+  olfactory_scents:
+    - source: "晾架的煙"
+      intensity: 0.6
+      note: "先是甜的，像放太久的水果，後面接著很苦的一段"
+    - source: "泥炭田"
+      intensity: 0.5
+      note: "濕的、涼的，像很久沒有打開的木箱"
+    - source: "河邊"
+      intensity: 0.45
+      note: "水草和濕木頭"
+    - source: "美黛"
+      intensity: 0.65
+      note: "赤楊木的煙和魚，第一天覺得重，第二天就聞不到了"
+  tactile_surfaces:
+    - material: "客人身上的麻襯衫和腰上的劍"
+      friction: 0.58
+      temperature_feel: "每位客人來的那天就穿成這樣：白麻襯衫、灰色厚布背心，腰間掛著一把簡單的劍，多半是單手直劍，也有人是細劍；玩家沒有說過自己拿什麼，就是單手直劍"
+      footstep_feedback: "走路時劍鞘輕輕碰著腿；不記得自己有劍的人，低頭就看得到"
+    - material: "客人的選單"
+      friction: 0.1
+      temperature_feel: "一片浮在手前面的光，不冷不熱，別人看不到裡面寫什麼；玩家說要打開選單，就是右手兩根手指已經劃下去了，每次都會開，不必另外寫手勢"
+      footstep_feedback: "開的時候一聲很輕的鈴；往上推一下就收起來"
+    - material: "林子裡的路"
+      friction: 0.60
+      temperature_feel: "軟，一直是涼的"
+      footstep_feedback: "落葉下面還是落葉，聲音很悶"
+    - material: "倒木裡面"
+      friction: 0.52
+      temperature_feel: "比外面暖一點，牆是滑的"
+      footstep_feedback: "每一步都有回聲，慢半拍跟在後面"
+    - material: "渡船的木板"
+      friction: 0.48
+      temperature_feel: "濕，曬過的那一塊是溫的"
+      footstep_feedback: "踩下去會沉一點，再浮回來"
+  soundscape_layers:
+    ambient_bed: "樹頂的風；出了林子換成草，最後換成水"
+    midground_events:
+      - "有東西拖著腳走路的沙沙聲，走幾步停一下"
+      - "羊叫，和蓓莎叫羊的一聲長音"
+      - "纜繩吃力的吱呀聲"
+      - "整點時背後的霍倫卡和前面的美黛一先一後，響同一支曲子，美黛的比較高"
+    spatial_acoustics: "林子裡聽得到聲音，聽不出方向；窪地裡什麼都沒有，說話像被墊子吸走"

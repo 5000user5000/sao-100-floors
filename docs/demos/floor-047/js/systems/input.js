@@ -49,12 +49,20 @@ function doInteract(){
   if(it)it.fn();
 }
 
-function tryAttack(){
+function tryAttack(n){
   if(kernel.cineLock)return; /* Boss 演出中 */
   if((kernel.player.rooted||0)>0){if(kernel.bossSwordHit)kernel.bossSwordHit(1);return}
   if(!kernel.started||kernel.dlgState||kernel.choiceEl||kernel.loreOpen||kernel.exploreOpen||kernel.sharedMenuOpen||kernel.uiPanelOpen||kernel.player.sitting||kernel.player.guarding)return;
   kernel.Snd.init();
-  if(kernel.player.atk===0){kernel.player.atk=1;kernel.player.atkT=0;kernel.player.atkHit=false;kernel.Snd.swing(0);
+  /* 技能分流 A：1/2/3 直接放對應段（揮劍中排入下一段），第3段冷卻5秒；
+     一般攻擊（無編號）維持依序連段，下一段是第3段但冷卻中則回第1段不卡手 */
+  const sv=kernel.skillVfx;let seg;
+  if(n===1||n===2||n===3){seg=n;
+    if(sv&&!sv.gate.tryUse(seg)){kernel.toast("垂直斬冷卻中","還需 "+Math.ceil(sv.cooldownMs()/1000)+" 秒",1200);return}}
+  else{seg=kernel.player.atk?(kernel.player.atk<3?kernel.player.atk+1:1):1;
+    if(seg===3&&sv&&!sv.gate.tryUse(3))seg=1}
+  if(kernel.player.atk===0){kernel.player.atk=seg;kernel.player.atkT=0;kernel.player.atkHit=false;kernel.Snd.swing(seg-1);
+    if(sv)sv.begin(seg,kernel.weaponShop?kernel.weaponShop.trailColors()[0]:0x6fd4e8);
     // 自動面向最近怪物
     let best=null,bd=5*(kernel.weaponShop?kernel.weaponShop.mods(1).range:1);
     for(const m of kernel.monsters){if(m.dead>0)continue;
@@ -64,18 +72,18 @@ function tryAttack(){
       const bd2=Math.hypot(kernel.bossState.pos.x-kernel.player.pos.x,kernel.bossState.pos.z-kernel.player.pos.z);
       if(bd2<6.5&&bd2<bd+2.5)best={pos:kernel.bossState.pos};}
     if(best)kernel.player.yaw=Math.atan2(best.pos.x-kernel.player.pos.x,best.pos.z-kernel.player.pos.z);
-  }else kernel.player.atkQueue=1;
+  }else kernel.player.atkQueue=seg; /* 佇列存段數，段末直接放該段 */
 }
 
 function swordHit(combo){
   const wm=kernel.weaponShop?kernel.weaponShop.mods(combo):{dmg:1,range:1,arc:1.15,plantMul:1};
-  let hitAny=kernel.bossSwordHit?kernel.bossSwordHit(combo):false;
+  let hitAny=kernel.bossSwordHit?kernel.bossSwordHit(combo):false;let monsterHit=false;
   for(const m of kernel.monsters){
     if(m.dead>0)continue;
     const dx=m.pos.x-kernel.player.pos.x,dz=m.pos.z-kernel.player.pos.z,d=Math.hypot(dx,dz);
     if(d>3.4*wm.range)continue;
     if(Math.abs(kernel.angDiff(kernel.player.yaw,Math.atan2(dx,dz)))>wm.arc)continue;
-    hitAny=true;
+    hitAny=true;monsterHit=true;
     const crit=Math.random()<.2;
     const base=[260,300,430][combo-1]||300;
     const plantMul=(m.kind==="flytrap"||m.kind==="gerbera")?wm.plantMul:1; // 植物系加成只對植物怪（海葵非植物）
@@ -85,11 +93,14 @@ function swordHit(combo){
     if(m.state==="windup"&&combo===3){m.state="recover";m.timer=1.3}
     const gy=kernel.groundH(m.pos.x,m.pos.z);
     kernel.spawnDmg(m.pos.x,gy+2.4*m.scale,m.pos.z,dmg+(crit?"!":""),crit?"crit":"");
+    const segCol=kernel.skillVfx?kernel.skillVfx.segColors[combo-1]:0xa8e8c8; /* 命中粒子段數色 */
     kernel.burst(m.pos.x-Math.sin(kernel.player.yaw)*.4,gy+1.7*m.scale,m.pos.z-Math.cos(kernel.player.yaw)*.4,
-      crit?34:20,crit?0xffd23e:0xa8e8c8,4.2,.7,-5,1.5);
-    kernel.shatterAt(m.pos.x,gy+1.6*m.scale,m.pos.z,crit?14:7,[0xc4e8a8,0x9fe0ff,0xffffff],3.4);
+      crit?34:20,crit?0xffd23e:segCol,4.2,.7,-5,1.5);
+    kernel.shatterAt(m.pos.x,gy+1.6*m.scale,m.pos.z,crit?14:7,[segCol,0x9fe0ff,0xffffff],3.4);
     kernel.Snd.hit(crit);
-    kernel.cam.shake=Math.min(.45,kernel.cam.shake+(crit?.22:.11));
+    /* 共用斬痕＋feel頓幀/震屏/FOV；feel未就緒才走自製shake（不疊加） */
+    if(!(kernel.skillVfx&&kernel.skillVfx.hit(m.pos.x,gy+1.6*m.scale,m.pos.z,kernel.player.yaw,combo,{crit})))
+      kernel.cam.shake=Math.min(.45,kernel.cam.shake+(crit?.22:.11));
     m.pos.x+=Math.sin(kernel.player.yaw)*.34;m.pos.z+=Math.cos(kernel.player.yaw)*.34;
     if(m.hp<=0){
       m.dead=26;m.root.visible=false;m.label&&(m.label.style.display="none");
@@ -102,6 +113,9 @@ function swordHit(combo){
       if(Math.random()<.65)setTimeout(()=>kernel.toast("獲得素材「"+kernel.pick(["花粉水晶","捕蠅草蜜腺","海葵觸手","非洲菊花瓣","晨露精華"])+"」","ITEM GET"),700);
     }
   }
+  if(hitAny&&!monsterHit&&kernel.skillVfx) /* Boss本體命中：斬痕落在身前（Boss自有shake/hitstop不重複） */
+    kernel.skillVfx.hit(kernel.player.pos.x+Math.sin(kernel.player.yaw)*2.2,kernel.player.y+1.6,
+      kernel.player.pos.z+Math.cos(kernel.player.yaw)*2.2,kernel.player.yaw,combo,{});
   return hitAny;
 }
 

@@ -211,6 +211,7 @@ export function hillWoods(snow) {
   lump.deleteAttribute('uv'); lump.computeVertexNormals();
   const tiers = [0, 1, 2].map(k => new THREE.ConeGeometry(2.1 - .55 * k, 4.4 - .5 * k, 5, 1, true).rotateY(k).translate(0, 2.7 + 2.3 * k, 0));
   const pine = mergeGeometries(tiers); pine.deleteAttribute('uv');
+  for (const g of tiers) g.dispose();
   const group = new THREE.Group(), m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), c = new THREE.Color();
   [lump, pine].forEach((geo, kind) => {
     const mat = new THREE.MeshLambertMaterial();
@@ -285,7 +286,9 @@ export function bake(group) {
   const out = new THREE.Group();
   out.position.copy(group.position); out.quaternion.copy(group.quaternion); out.scale.copy(group.scale);
   for (const { material, castShadow, receiveShadow, parts } of batches.values()) {
-    const mesh = new THREE.Mesh(mergeGeometries(parts), material);
+    const merged = mergeGeometries(parts);
+    for (const g of parts) g.dispose();
+    const mesh = new THREE.Mesh(merged, material);
     mesh.castShadow = castShadow; mesh.receiveShadow = receiveShadow;
     out.add(mesh);
   }

@@ -12,6 +12,7 @@ import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { createFloor15PostPipeline, BLOOM_LAYER } from './world-post.js';
 import { buildFloor15Ecology } from './world-ecology.js';
 import { createTownKit, createFlames } from './world-town.js';
+import { CORE_SOLIDS } from './core-solids.js';
 import { createFlora } from './world-flora.js';
 import { installFloor15Grade, setGradeMood, updateGrade } from './world-grade.js';
 import { loadSharedGlb } from './shared-rig-loader.js';
@@ -29,6 +30,7 @@ import { devMode } from './progress.js';
 import { createFrameGovernor } from './frame-governor.js';
 import { createCombatFeel, createWarnings, createBurst } from './combat-kit.js';
 import { createFloorTravel } from './world-travel.js';
+import { footContact } from './foot-contact.js';
 import { createBrineholdCrowd } from './world-crowd.js';
 import { RIGGED_NPCS, loadRiggedNpc } from './npc-rigged.js';
 import { personaForTownCrowd } from './npc-persona.js';
@@ -49,7 +51,7 @@ import {
 import { Floor015WorldAudio } from './world-audio.js';
 import {
   WEAPONS, ITEMS, MATERIALS, LANDMARKS, TIDE_PHASES, WEATHERS,
-  MONSTER_DEFS, NPC_DEFS, loadPersistedState, persistState
+  MONSTER_DEFS, NPC_DEFS, loadPersistedState, persistState, payReward, onRewardRepeat
 } from './world-data.js';
 import {
   isEn, say, WEAPON_EN, MATERIAL_EN, WEATHER_EN, LIGHTING_EN, PHASE_EN, LANDMARK_EN, OUTER_PLACE_NAMES_EN, trFrozen, trShrineLabel
@@ -342,6 +344,8 @@ export class Floor015WorldEngine {
     if (this.state.lifeSkills) {
       try { this.lifeSkills.load(this.state.lifeSkills); } catch {}
     }
+    this.cb.onRewardRepeat ??= () => this.cb.onToast?.(say('這份獎勵已經領過了，不會重複發放。', 'This reward was already claimed, so it is not paid again.'), 'info');
+    onRewardRepeat(() => { this.cb.onRewardRepeat(); this._emitHud(); });
     const shopPersist = (s) => { persistState(s); return true; };
     this.shops = {
       ...createFloor15Shops({ state: this.state, persist: shopPersist }),
@@ -553,6 +557,7 @@ export class Floor015WorldEngine {
   /** Fixed light count, per-instance culling and visible-only matrix updates (see world-perf.js). */
   _initFrameCost() {
     updateVisibleMatrices(this.scene);
+    this.updateFootContact = footContact(this);
     this.lightSlots = createLightSlots(this.scene, 3);
     this.lightSlots.update(0, this.playerPos, true);
     this.instanceCuller = createInstanceCuller(this.scene);
@@ -1711,7 +1716,7 @@ export class Floor015WorldEngine {
     NICHES.map((n) => ({ ...n, x: n.x + n.dir * 4.4, topX: n.x })).forEach(n => {
       const baseY = getFloor15Height(n.x, n.z);
       this.interactables.push(
-        { id: `ladder_up_${n.id}`, type: 'ladder_up', niche: n, x: n.x, y: baseY, z: n.z, radius: 4.8, label: `[E] 攀爬鐵梯登上 ${n.name}`, labelEn: `[E] Climb Ladder to ${trFrozen(n.name)}` },
+        { id: `ladder_up_${n.id}`, type: 'ladder_up', niche: n, x: n.x, y: baseY, z: n.z, radius: 4.8, label: `[E] 攀爬鐵梯登上 ${n.name}` },
         { id: `ladder_dn_${n.id}`, type: 'ladder_dn', niche: n, x: n.topX, y: 20.5, z: n.z, radius: 4.5, label: `[E] 沿鐵梯下回白殼鹽灘 / 檢視石龕`, labelEn: '[E] Climb Down to White Crustflat' }
       );
     });
@@ -1754,7 +1759,7 @@ export class Floor015WorldEngine {
       engine: this,
       onAsyncUpdate: () => { this._shadowDirty = true; this.menuDirty = true; }
     });
-    this.colliders.push(...this.town.colliders);
+    this.colliders.push(...this.town.colliders, ...CORE_SOLIDS);
     this.npcCore = createCoreNpcLife(this, { registry: this.npcRegistry, loadModel: (url, options) => loadModelFromUrl(npcUrl(url), options), getWalkableHeight: getFloor15WalkableHeight });
     this.town.build();
     this.flames.build();
@@ -4090,9 +4095,11 @@ export class Floor015WorldEngine {
         const q = this.state.quests.quench_seal;
         if (q.status === 'available') q.status = 'active';
         q.sunkenIron = Math.min(3, (q.sunkenIron || 0) + 1);
+        const nextHintZh = q.sunkenIron >= 3 ? (q.rubbed ? ' — 可回報西岸鐵匠克勞斯！' : ' — 下一步：最低潮前往沉鐵淬火室拓印石碑！') : '';
+        const nextHintEn = q.sunkenIron >= 3 ? (q.rubbed ? ' — report to Klaus in Brinehold!' : ' — next: rub the stele in the Submerged Quench-Vault at lowest tide!') : '';
         this.cb.onToast?.(say(
-          `⚒️ 退潮採得「潮蝕沉鐵」×1！（沉鐵淬火進度 ${q.sunkenIron}/3${q.sunkenIron >= 3 ? ' — 可回報西岸鐵匠克勞斯！' : ''}）`,
-          `⚒️ Recovered Tide-Worn Sunken Iron ×1! (Progress ${q.sunkenIron}/3${q.sunkenIron >= 3 ? ' — report to Klaus in Brinehold!' : ''})`
+          `⚒️ 退潮採得「潮蝕沉鐵」×1！（沉鐵淬火進度 ${q.sunkenIron}/3${nextHintZh}）`,
+          `⚒️ Recovered Tide-Worn Sunken Iron ×1! (Progress ${q.sunkenIron}/3${nextHintEn})`
         ), 'good');
       } else if (nd.kind === 'iron_ore') {
         this.state.materials.weathered_steel_ore = (this.state.materials.weathered_steel_ore || 0) + 1;
@@ -4121,10 +4128,10 @@ export class Floor015WorldEngine {
         this.state.tideEvents.lowGatherCount = (this.state.tideEvents.lowGatherCount || 0) + 1;
         if (!this.state.tideEvents.lowGatherClaimed && this.state.tideEvents.lowGatherCount >= 2) {
           this.state.tideEvents.lowGatherClaimed = true;
-          this.state.col += 450;
-          this.state.exp += 120;
+          const paid = payReward(this.state, 'event.low_gather', () => { this.state.col += 450; this.state.exp += 120; });
           this.celebrate();
-          this.cb.onToast?.(say(
+          if (!paid) this.cb.onRewardRepeat();
+          else this.cb.onToast?.(say(
             '🌊【退潮搶採事件達成！】趁低潮窗口連採 2 處資源，獎勵 +450 Col / +120 EXP！',
             '🌊 [Low-Tide Harvest Sprint Complete!] Gathered 2 nodes before the surge: +450 Col / +120 EXP!'
           ), 'skill');
@@ -4143,12 +4150,15 @@ export class Floor015WorldEngine {
         return;
       }
       this.state.openedChests[ch.id] = true;
-      this.state.col += ch.col;
-      if (ch.mat) this.state.materials[ch.mat] = (this.state.materials[ch.mat] || 0) + (ch.matQty || 1);
-      if (ch.item) this.state.items[ch.item] = (this.state.items[ch.item] || 0) + (ch.itemQty || 1);
+      const paid = payReward(this.state, `chest.${ch.id}`, () => {
+        this.state.col += ch.col;
+        if (ch.mat) this.state.materials[ch.mat] = (this.state.materials[ch.mat] || 0) + (ch.matQty || 1);
+        if (ch.item) this.state.items[ch.item] = (this.state.items[ch.item] || 0) + (ch.itemQty || 1);
+      });
       this.celebrate();
       const matLabel = isEn() ? (MATERIAL_EN[ch.mat]?.name || 'Material') : (MATERIALS[ch.mat]?.name || '素材');
-      this.cb.onToast?.(say(
+      if (!paid) this.cb.onRewardRepeat();
+      else this.cb.onToast?.(say(
         `🎁 開啟「${ch.name}」！獲得 ${ch.col} Col、${MATERIALS[ch.mat]?.name || '素材'} ×${ch.matQty || 1} 與補給品！`,
         `🎁 Opened ${chName}! Gained ${ch.col} Col, ${matLabel} ×${ch.matQty || 1}, and supplies!`
       ), 'good');
@@ -4169,9 +4179,9 @@ export class Floor015WorldEngine {
       if (surgeSoon && !this.state.tideEvents?.surgeRefugeClaimed) {
         this.state.tideEvents = this.state.tideEvents || { lowGatherCount: 0, lowGatherClaimed: false, surgeRefugeClaimed: false };
         this.state.tideEvents.surgeRefugeClaimed = true;
-        this.state.col += 600;
-        this.state.exp += 180;
-        this.cb.onToast?.(say(
+        const paid = payReward(this.state, 'event.surge_refuge', () => { this.state.col += 600; this.state.exp += 180; });
+        if (!paid) this.cb.onRewardRepeat();
+        else this.cb.onToast?.(say(
           '🔔【潮鐘校準事件達成！】即時回報急漲刻度，獎勵 +600 Col / +180 EXP！',
           '🔔 [Tide-Bell Calibration Complete!] Logged the rising surge in time: +600 Col / +180 EXP!'
         ), 'skill');
@@ -4193,10 +4203,10 @@ export class Floor015WorldEngine {
       if (urgent && !this.state.tideEvents?.surgeRefugeClaimed) {
         this.state.tideEvents = this.state.tideEvents || { lowGatherCount: 0, lowGatherClaimed: false, surgeRefugeClaimed: false };
         this.state.tideEvents.surgeRefugeClaimed = true;
-        this.state.col += 600;
-        this.state.exp += 180;
+        const paid = payReward(this.state, 'event.surge_refuge', () => { this.state.col += 600; this.state.exp += 180; });
         this.celebrate();
-        this.cb.onToast?.(say(
+        if (!paid) this.cb.onRewardRepeat();
+        else this.cb.onToast?.(say(
           `⛩️【怒潮避險事件達成！】成功抵達「${it.shrineDef.label}」，獎勵 +600 Col / +180 EXP 並回復 150 HP！`,
           `⛩️ [Surge Refuge Complete!] Reached ${shLabel} safely: +600 Col, +180 EXP, and +150 HP!`
         ), 'skill');
@@ -4280,6 +4290,7 @@ export class Floor015WorldEngine {
     const q = this.state.quests[questId];
     if (!q || q.status === 'completed') return;
     q.status = 'completed';
+    let paid = true;
     if (chestId) {
       this.state.openedChests = this.state.openedChests || {};
       this.state.openedChests[chestId] = true;
@@ -4287,42 +4298,51 @@ export class Floor015WorldEngine {
     }
     if (questId === 'windmill_sync') {
       q.synced = true;
-      this.state.col += 800;
-      this.state.exp += 220;
-      this.state.items['item-f015-smoked-fjord-fillet'] = (this.state.items['item-f015-smoked-fjord-fillet'] || 0) + 3;
-      this.state.materials.weathered_steel_ore = (this.state.materials.weathered_steel_ore || 0) + 3;
-      this.cb.onToast?.(say(
+      paid = payReward(this.state, `quest.${questId}`, () => {
+        this.state.col += 800;
+        this.state.exp += 220;
+        this.state.items['item-f015-smoked-fjord-fillet'] = (this.state.items['item-f015-smoked-fjord-fillet'] || 0) + 3;
+        this.state.materials.weathered_steel_ore = (this.state.materials.weathered_steel_ore || 0) + 3;
+      });
+      if (paid) this.cb.onToast?.(say(
         '🌬️【風車鹽田轉速校準完成！】獲得 +800 Col、魚排 ×3、風蝕精鋼碎塊 ×3！',
         '🌬️ [Windmill Brine-Pump Sync Complete!] +800 Col, Smoked Fillets ×3, Weathered Steel Ore ×3!'
       ), 'skill');
     } else if (questId === 'ruin_valves') {
       q.solved = true;
-      this.state.col += 1100;
-      this.state.exp += 280;
-      this.state.materials.sluice_gear_core = (this.state.materials.sluice_gear_core || 0) + 2;
-      this.cb.onToast?.(say(
+      paid = payReward(this.state, `quest.${questId}`, () => {
+        this.state.col += 1100;
+        this.state.exp += 280;
+        this.state.materials.sluice_gear_core = (this.state.materials.sluice_gear_core || 0) + 2;
+      });
+      if (paid) this.cb.onToast?.(say(
         '⚙️【北西古閘洩壓成功！】獲得 +1,100 Col、青銅齒輪軸芯 ×2！',
         '⚙️ [NW Sluice Pressure Released!] +1,100 Col, Bronze Gear Core ×2!'
       ), 'skill');
     } else if (questId === 'smuggler_vault') {
       q.opened = true;
-      this.state.col += 950;
-      this.state.exp += 250;
-      this.state.items['item-f015-salt-bath-oil'] = (this.state.items['item-f015-salt-bath-oil'] || 0) + 2;
-      this.cb.onToast?.(say(
+      paid = payReward(this.state, `quest.${questId}`, () => {
+        this.state.col += 950;
+        this.state.exp += 250;
+        this.state.items['item-f015-salt-bath-oil'] = (this.state.items['item-f015-salt-bath-oil'] || 0) + 2;
+      });
+      if (paid) this.cb.onToast?.(say(
         '🔓【走私鹽庫已開啟！】獲得 +950 Col、鹽浴防鏽油 ×2！',
         '🔓 [Smuggler Vault Cracked!] +950 Col, Salt-Bath Anti-Rust Oil ×2!'
       ), 'skill');
     } else if (questId === 'twin_beacon') {
       q.chimed = true;
-      this.state.col += 1200;
-      this.state.exp += 320;
+      paid = payReward(this.state, `quest.${questId}`, () => {
+        this.state.col += 1200;
+        this.state.exp += 320;
+      });
       this.state.title = '雙岬聽濤者';
-      this.cb.onToast?.(say(
+      if (paid) this.cb.onToast?.(say(
         '🔔【雙岬潮鐘和聲共鳴！】獲得 +1,200 Col 並授予稱號「雙岬聽濤者」！',
         '🔔 [Twin-Beacon Harmony!] +1,200 Col and Title earned: "Twin-Cape Tide Listener"!'
       ), 'skill');
     }
+    if (!paid) this.cb.onRewardRepeat();
     this.celebrate();
     persistState(this.state);
     this._emitHud();
@@ -5327,11 +5347,16 @@ export class Floor015WorldEngine {
       const d = Math.hypot(this.playerPos.x - it.x, this.playerPos.z - it.z);
       const dy = Math.abs(this.playerPos.y - it.y);
       const prompt = isEn() ? (it.labelEn || trFrozen(it.label)) : it.label;
+      const isNamedNpc = it.type === 'npc' && !String(it.npcId || '').startsWith('crowd:');
+      const isQuestObj = it.type === 'disc' || it.type === 'pipe' || it.type === 'winch' || it.type === 'sluice_valve'
+        || it.type === 'boss_portal' || it.type === 'puzzle_device' || it.type === 'vault_decoy'
+        || it.type === 'vault_stele' || it.type === 'ladder_up' || it.type === 'ladder_dn' || it.type === 'cableway';
+      const tier = it.type === 'disc' ? 0 : ((isNamedNpc || isQuestObj) ? 4 : 8);
       return {
         id: it.id,
-        distance: d,
-        range: it.radius,
-        available: dy < 4.5 && (it.type !== 'ore' || it.cooldown <= 0),
+        distance: d + tier,
+        range: it.radius + tier,
+        available: d <= it.radius && dy < 4.5 && (it.type !== 'ore' || it.cooldown <= 0),
         prompt,
         use: () => this._executeInteractable(it),
         _raw: it
@@ -5697,6 +5722,7 @@ export class Floor015WorldEngine {
     this.gorgeScene.update(this.elapsed, this.waterY);
     this.vista?.update?.(this.elapsed, this.waterY, this.scene.fog);
     this.disc?.update();
+    this.updateFootContact();
     this.expansion?.update?.(simDt, this.elapsed, this.waterY, this.playerPos, this.camera.position);
     this.expansion?.syncChests?.(this.state.openedChests);
 
@@ -5888,6 +5914,7 @@ export class Floor015WorldEngine {
           this.gorgeScene.update(this.elapsed, this.waterY);
           this.vista?.update?.(this.elapsed, this.waterY, this.scene.fog);
           this.disc?.update();
+          this.updateFootContact();
           this.ecology?.update?.(0, this.elapsed, this.waterY, this.weather?.wind ?? 8.1, this.playerPos, 0, 0, this.camera.position.y);
         }
       }

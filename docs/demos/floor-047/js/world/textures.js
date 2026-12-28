@@ -59,8 +59,8 @@ function signCanvas(text,sub,bg,fg){return kernel.cnv(512,192,(g,w,h)=>{
   if(sub){g.font="700 21px 'Noto Sans TC',sans-serif";g.fillStyle="#d8b98a";
     g.fillText(sub.split("").join(" "),w/2,h-34)}})}
 
-function flowerSprite(petal,petal2,center,seed,kind){return kernel.cnv(256,256,(g,w,h)=>{const R=kernel.mulberry(seed);
-  g.clearRect(0,0,w,h);
+function flowerSprite(petal,petal2,center,seed,kind,size){const S=size||256;return kernel.cnv(S,S,(g)=>{const R=kernel.mulberry(seed);
+  g.clearRect(0,0,S,S);g.scale(S/256,S/256);const w=256,h=256; /* 2026-12-27 精緻化：向量形狀以目標解析度重繪（圖集 488px/格） */
   // 莖與葉
   const stems=[];
   const n=kind==="tulip"?7:9;

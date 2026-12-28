@@ -115,6 +115,14 @@ class SaveSchemaTests(unittest.TestCase):
             with self.subTest(bad=bad):
                 self.assertTrue(self.errors({**V10_SAVE, "save_meta": bad}))
 
+    def test_reward_claims(self):
+        for ok in ({}, {"f030": []}, {"f030": ["quest", "chest-1"], "f085": ["quest"]}):
+            with self.subTest(ok=ok):
+                self.assertEqual(self.errors({**V10_SAVE, "reward_claims": ok}), [])
+        for bad in ([], None, "x", {"f30": ["x"]}, {"floor030": ["x"]}, {"f030": "x"}, {"f030": [1]}, {"f030": [""]}):
+            with self.subTest(bad=bad):
+                self.assertTrue(self.errors({**V10_SAVE, "reward_claims": bad}))
+
     def test_placeholder_handle(self):
         self.assertEqual(self.errors({**V10_SAVE, "save_meta": {"rev": 1, "placeholder_handle": True}}), [])
         self.assertTrue(self.errors({**V10_SAVE, "save_meta": {"rev": 1, "placeholder_handle": "yes"}}))

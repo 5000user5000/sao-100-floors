@@ -95,7 +95,7 @@ export class Human {
     // 重心：加速往前、煞車往後、轉彎往內
     const az = this.ac.x * sy + this.ac.z * cy, ax = this.ac.x * cy - this.ac.z * sy, lk = rolling || free ? 0 : a && !a.def.up ? .25 : 1; const w = wrapA(ya - this.pa) * iv; this.pa = ya; this.lx = damp(this.lx, clamp(az * .0125, -.24, .20) * lk + this.lean, 9, dt); this.lz = damp(this.lz, clamp(-ax * .010 - clamp(w, -5, 5) * v * .0045, -.22, .22) * lk, 9, dt); euq(this.lx, 0, this.lz, y.lean); y.drop = damp(y.drop, lk * clamp(-az * .0045, 0, .10), 9, dt);
     // 腳：著地就鎖在世界座標，差太多就補一小步
-    this.plant(dt, P, bits, air || rolling, v, ya, sy, cy, mv); y.pose(P); if (!rolling && !free) { this.gw = damp(this.gw ?? .7, a ? (a.def.gz ?? .45) : .72, 8, dt); const pt = lxx + .03; y.gaze(v0.set(Math.sin(ly) * Math.cos(pt), -Math.sin(pt), Math.cos(ly) * Math.cos(pt)), this.gw); } this.hands(dt, v, mv, a); y.write(); if (y.avatar) y.avatar.update(dt);
+    this.plant(dt, P, bits, air || rolling, v, ya, sy, cy, mv); y.pose(P); if (!rolling && !free) { this.gw = damp(this.gw ?? .7, a ? (a.def.gz ?? .45) : .72, 8, dt); const pt = lxx + .03; y.gaze(v0.set(Math.sin(ly) * Math.cos(pt), -Math.sin(pt), Math.cos(ly) * Math.cos(pt)), this.gw); } this.hands(dt, v, mv, a); if (y.x) this.digits(dt, v, a); y.write(); if (y.avatar) y.avatar.update(dt);
   }
   // 上半身改用 T 的姿勢；k 2＝軀幹加雙手，1＝左手與部分軀幹
   upper(P, T, w, k) { q0.fromArray(P, 0).invert(); q1.fromArray(T, 0).premultiply(q0); const s = T0; s.set(T); q0.fromArray(T, 4).premultiply(q1).toArray(s, 4); const tr = k === 2 ? w : w * .5; for (let j = 1; j < 5; j++) mixq(P, s, tr, P, j * 4); for (let j = 5; j < 8; j++) mixq(P, s, w, P, j * 4); if (k === 2) for (let j = 8; j < 11; j++) mixq(P, s, w, P, j * 4); for (let i = 77; i < 83; i++) P[i] = lerp(P[i], s[i], i > 79 && k !== 2 ? 0 : w); }
@@ -128,6 +128,15 @@ export class Human {
     }
   }
   // 手與武器：握法、雙手持、絞盤、收劍
+  // 手指握多緊：右手握兵器全握，扛袋攤平托住，跑步握拳，揮手張開，其餘自然微彎
+  digits(dt, v, a) {
+    const D = a && a.def, n = a && a.n, run = smooth(2.2, 4.4, v), calm = .30 + .05 * Math.sin(this.t * .9), sheath = this.sw != null ? smooth(.62, .74, this.sw) : 1, G = this.y.grip;
+    const tool = this.malH?.visible || this.propH?.visible || this.wp && this.wp.parent === this.wpHolder && this.wpHolder.visible; let r = tool ? 1 : lerp(calm, .8, run), l = lerp(calm + .04 * Math.sin(this.t * .7 + 1), .8, run);
+    if (this.sw != null) r = 1 - sheath * .7; if (this.pole && (this.combat > .5 || D && !D.up)) l = 1; if (D && (D.crank || D.pull || D.stir)) l = 1; if (this.vialH?.visible) l = .62; if (D && (D.crank || D.pull)) r = 1;
+    if (this.load) { r = .22; l = D && D.sack ? .22 : l; } if (n === 'wave' || n === 'give') { if (!tool) r = .06; l = Math.min(l, .15); } if (D && D.hit || n === 'dead' || n === 'down') l = .12;
+    const k = 1 - Math.exp(-14 * dt); G.R[0] += (r - G.R[0]) * k; G.L[0] += (l - G.L[0]) * k; for (const S of ['L', 'R']) G[S][1] += ((G[S][0] > .85 ? 1 : G[S][0] * .6) - G[S][1]) * k * .8; // 拇指慢一點跟上
+  }
+  // 手與武器：握法、雙手持、絞盤、收劍
   hands(dt, v, mv, a) {
     const y = this.y, n = a && a.n, D = a && a.def; if (this.malH) { const m = D && D.prop === 'mallet'; this.malH.visible = !!m; if (this.wp && !this.pole) this.wpHolder.visible = !m; } if (this.propH) this.propH.visible = !this.tw || this.tw < .6;
     if (this.pole) { // 量冰桿：平時當杖、跑步平拿、戰鬥雙手
@@ -137,7 +146,7 @@ export class Human {
       if (D && D.thrust) { const [p, q, r, e] = D.thrust, w = smooth(p, q, a.t) * (1 - smooth(r, e, a.t)); if (w > .01) { y.shoulder('R', v0); v1.set(v0.x + .10, v0.y - .10, v0.z + .62); y.reach('R', v1, w); y.aim(v2.set(.02, .02, 1), w); } }
       if (this.sw != null) { this.sw += dt; const t = this.sw, w = smooth(0, .26, t) * (1 - smooth(.36, .66, t)); y.shoulder('R', v0); v1.set(.06, .16, -.20).applyQuaternion(y.W[2]).add(v0); v1.x += .06; y.reach('R', v1, w, v2.set(-.6, .7, .2)); if (t > .30 && this.wp.parent !== this.wpBack) this.wpBack.add(this.wp); if (t > .68) this.sw = null; }
     }
-    if (D && D.left) { if (!this.vial) { const g = this.vial = new THREE.Group(), c = new THREE.Mesh(new THREE.CylinderGeometry(.026, .032, .11, 10), new THREE.MeshStandardMaterial({ color: '#e2574a', emissive: '#7a1d18', roughness: .25 })), k = new THREE.Mesh(new THREE.CylinderGeometry(.012, .016, .04, 8), new THREE.MeshStandardMaterial({ color: '#c9b48a' })); k.position.y = .07; g.add(c, k); const H = this.vialH = new THREE.Group(); this.b.HandL.add(H); y.gripTo(H, 'L'); H.add(g); } const w = smooth(.10, .38, a.t) * (1 - smooth(.86, 1.12, a.t)); y.head(v0).add(v1.set(.07, .015, .19).applyQuaternion(y.W[4])); y.reach('L', v0, w, v2.set(.7, -.7, .15)); }
+    if (D && D.left) { if (!this.vial) { const g = this.vial = new THREE.Group(), c = new THREE.Mesh(new THREE.CylinderGeometry(.026, .032, .11, 10), new THREE.MeshStandardMaterial({ color: '#e2574a', emissive: '#7a1d18', roughness: .25 })), k = new THREE.Mesh(new THREE.CylinderGeometry(.012, .016, .04, 8), new THREE.MeshStandardMaterial({ color: '#c9b48a' })); k.position.y = .07; g.add(c, k); const H = this.vialH = new THREE.Group(); this.b.HandL.add(H); y.gripTo(H, 'L', .038); H.add(g); } const w = smooth(.10, .38, a.t) * (1 - smooth(.86, 1.12, a.t)); y.head(v0).add(v1.set(.07, .015, .19).applyQuaternion(y.W[4])); y.reach('L', v0, w, v2.set(.7, -.7, .15)); }
     if (this.vialH) this.vialH.visible = !!(D && D.left && a.t > .12 && a.t < 1.05);
     if (D && D.crank) { const w = Math.sin(a.t * .95 * TAU) * (a.cw || 1); this.kk.y += (w * .16 - this.kk.y) * .2; }
     if (D && D.strike) { const w = smooth(0, .3, a.t) * (1 - smooth(D.d - .3, D.d, a.t)), u = warp(D.m, a.t) % lib.m.c.chop.dur; y.aim(v2.set(...D.strike), w * smooth(.05, .16, u) * (1 - smooth(.30, .55, u))); }

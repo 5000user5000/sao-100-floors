@@ -38,6 +38,34 @@
 
 ![Founder Player Card](./cards/waterdolphinkiller.svg)
 
+### ✨ 自訂卡面暱稱與個人台詞（填表單免寫程式，或 3 行 PR）
+
+狀態卡預設顯示 `@你的GitHub帳號`（不自動批次抓取 GitHub Profile 名稱覆寫既有卡片）。如果你想把卡面主標題換成你的 **SAO 角色名／暱稱**，或自訂卡底的一句個人台詞，有兩種方式：
+
+#### 方式 A（推薦，免碰程式碼與 JSON）：填寫 GitHub 表單自動建 PR
+1. 點擊前往 [**🪪 自訂狀態卡暱稱與台詞表單**](https://github.com/waterdolphinkiller/sao-100-floors/issues/new?template=player-card-profile.yml)（僅限**已有合併過 PR 或已認領樓層**的建造者，防刷屏）。
+2. 填入 **新卡面暱稱**（或選填 **個人台詞**；留空不變，輸入 `RESET` 恢復預設）並送出。
+3. 系統會自動以**你登入提交的 GitHub 帳號**套用（天然防冒名），跑完驗證後自動幫你開好只修改 `docs/builder-profiles.json` 的 PR，維護者合併後約 1 分鐘上線！
+
+#### 方式 B（進階）：直接編輯 JSON 提 3 行 PR
+直接編輯 [`docs/builder-profiles.json`](./builder-profiles.json)，在 `"profiles"` 裡新增你的 GitHub 帳號區塊並提一個 **Tier 1 PR**：
+
+```json
+{
+  "schema_version": 1,
+  "profiles": {
+    "你的GitHub帳號": {
+      "display_name": "SmileBear",
+      "quote": "第 51 層鐵幕鷹架 — 共同築起鋼鐵之城。"
+    }
+  }
+}
+```
+
+- **雙行身分錨點**：設定與帳號不同的 `display_name` 時，卡面會以大字顯示暱稱，下方以小字保留 `@你的GitHub帳號`；檔名與貼卡 URL 仍維持 `cards/你的GitHub帳號.svg` 不變。
+- **只改呈現、不動數值**：此檔僅開放 `display_name`（上限 32 字元）與選填的 `quote`（上限 60 字元）；等級、稱號與五維數值仍由 `scripts/sync_builders.py` 全自動計算，CI 會自動攔截不允許的欄位。
+- **防冒名規則**：僅限修改本人帳號，不可含換行或隱藏控制字元，亦不可冒用他人 GitHub 帳號或官方／系統保留稱謂（如 `Founder`、`Admin`、`Cardinal System`）。
+
 ---
 
 ## 3. 🔥 四大社群互動回饋循環

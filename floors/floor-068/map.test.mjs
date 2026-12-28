@@ -6,7 +6,7 @@ import { city } from '../../docs/demos/floor-068/level/index.js';
 import { fires } from '../../docs/demos/floor-068/areas.js';
 import { initial } from '../../docs/demos/floor-068/progress.js';
 
-const read = name => readFileSync(new URL(name, import.meta.url), 'utf8');
+const read = name => readFileSync(new URL(name, import.meta.url), 'utf8').replaceAll('\r\n', '\n'); // Git on Windows may check files out with CRLF.
 const map = read('map.yaml'), air = read('environment.yaml');
 const flags = Object.keys(initial()).filter(k => k.startsWith('f068_')).sort();
 
