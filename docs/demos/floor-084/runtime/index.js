@@ -527,6 +527,7 @@ async function mount() {
                 skyStatus.textContent = skyText;
             hud.stats(party.hp, party.heals, progress.coins, party.combo, party.bossLive && !party.clear ? PHASES[party.phase].name : '', party.bossHp / BOSS_HP, party.stance, party.tell, party.hurt, Boolean(combat.getTarget()));
             sound.mix(onWindBridge, party.bossLive && !party.clear, party.hp < 20);
+            sound.rain(skyWeather.state.rain);
         }
         hud.smith(smithStart >= 0 && gameState.mode === 'play', smithNeedle(), hitsAtSmith);
         if (smithMiss && smithNeedle() <= .036)

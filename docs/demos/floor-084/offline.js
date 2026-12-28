@@ -1,5 +1,5 @@
 // Cache only the assets needed by the local single-player floor.
-const shellCacheName = 'floor-084-v1.4.0';
+const shellCacheName = 'floor-084-v1.4.1';
 const dependencyCacheName = 'floor-084-dependencies-v1';
 const legacyCacheName = 'floor-084-v1.0.0';
 const local = new URL('./', self.location.href);
