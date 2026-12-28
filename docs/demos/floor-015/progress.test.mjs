@@ -308,6 +308,44 @@ test('dev mode keeps its own copy in the tab', async (t) => {
   assert.equal(normal.floorQuery('en'), '?lang=en');
 });
 
+test('a page left open does not write its old progress into a save another tab started over or imported', async (t) => {
+  for (const how of ['restart', 'import']) {
+    const map = new Map([['main', JSON.stringify(veteran())]]), seen = [];
+    const { progress } = await page(t);
+    let reloads = 0;
+    await progress.openProgress({ adapter: memoryAdapter(map), channel: null, reload: () => { reloads++; }, onNotice: (n, why) => seen.push(why) });
+    assert.equal((await progress.patchProgress((w) => w.addCol(1))).ok, true);
+    const other = openSave({ floor: 24, adapter: memoryAdapter(map), legacy: null, channel: null });
+    await other.load();
+    const file = new Blob([JSON.stringify({ ...veteran(), player: { ...veteran().player, col: 42 } })]);
+    assert.equal((await (how === 'restart' ? other.replace(null, { confirmed: true }) : other.importFile(file, { confirmed: true }))).ok, true);
+    const fresh = map.get('main');
+    for (let i = 0; i < 2; i++) { // the autosave, then the one made on leaving the page
+      const r = await progress.patchProgress((w) => { w.addCol(5000); w.clearBoss(); });
+      assert.deepEqual([r.ok, r.reason], [false, 'replaced'], how);
+    }
+    assert.equal(map.get('main'), fresh, how);
+    assert.deepEqual([reloads, seen], [1, ['replaced']], how);
+  }
+});
+
+test('the tab that imports or starts over does not put its own old progress back while it reloads', async (t) => {
+  const map = new Map([['main', JSON.stringify(veteran())]]);
+  const { progress } = await page(t);
+  await progress.openProgress({ adapter: memoryAdapter(map), channel: null, reload: () => assert.fail('its own swap is not a surprise') });
+  // A file that is refused changes nothing, and saving goes on
+  assert.equal((await progress.importProgress(new Blob(['not a save']))).ok, false);
+  assert.equal((await progress.patchProgress((w) => w.addCol(1))).ok, true);
+  assert.equal(at(map).player.col, 10000);
+  const restart = progress.restartProgress(), during = progress.patchProgress((w) => w.addCol(7));
+  assert.equal((await restart).ok, true);
+  await during;
+  const fresh = map.get('main');
+  assert.equal((await progress.patchProgress((w) => w.addCol(5000))).reason, 'replaced');
+  assert.equal(map.get('main'), fresh);
+  assert.notEqual(at(map).player.level, 30);
+});
+
 test('export, import and restart return closed before openProgress finishes', async (t) => {
   const { progress } = await page(t);
   assert.deepEqual(await progress.exportProgress(), { ok: false, reason: 'closed' });
