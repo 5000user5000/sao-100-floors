@@ -119,9 +119,10 @@ await startFloor();
 |---|---|
 | `setFlag(name, v)`、`clearFlag(name)` | 只接受本層的 `flag_fNNN_*`；值只能是 boolean、string 或有限數字。每個旗標只由所屬樓層寫入，其他樓層只能讀，和 the-seed [RFC-0002](https://github.com/waterdolphinkiller/the-seed/issues/8) 的共用旗標規則相同（`fNNN` 對應那邊的 owner 區域） |
 | `world()`、`setWorld(obj)` | 本層的私有狀態 `floorNNN_world`。`world()` 回傳副本，還沒有資料時是 `undefined`。`setWorld` 是**整份替換**，只改一欄要寫 `w.setWorld({ ...w.world(), quest_step: 3 })` |
-| `addItem(id, qty, {category, name_zh, name_en, durability, indestructible, …})`、`removeItem(id, qty)`、`count(id)` | 一般物品（裝備、消耗品、素材）。`id`、`qty` 只能用參數給，`qty` 要是正整數。新建的那一筆寫入 `key_item: false`（呼叫端不能自己傳 `key_item`）。可以堆疊時併進同 ID 的一般物品並補缺的欄位，但不併進沒有 `key_item` 也沒有 `category` 的舊資料（可能是舊劇情物品），而是另開一筆；所以同一 ID 可能分成兩筆，要數量請用 `count()`。同一 ID 給了不同的 `category` 或不同的 `crafted_by`（製作者）也分成兩筆。`removeItem` 扣掉回 `true`；數量不夠時回 `false`，一個都不扣（要不要取消整筆，見下方「失敗和交易結果」）。`removeItem` 先扣一般物品，最後才扣這種舊資料；只剩它時仍然扣得掉，劇情物品要先標記才受保護。同名裝備先扣強化等級低的，等級相同就從後面扣；要指定哪一把，用 `removeItemAt`。同 ID 有受保護的劇情物品（在 `key_items[]` 裡，或標了 `key_item: true`）時，`addItem`、`removeItem` 丟例外；`indestructible: true` 只表示沒有耐久、不會毀損，照樣可以用掉、賣掉（和 `systems/stats/stats.schema.json` 的定義一致） |
+| `addItem(id, qty, {category, name_zh, name_en, durability, indestructible, …})`、`removeItem(id, qty)`、`count(id)` | 一般物品（裝備、消耗品、素材）。`id`、`qty` 只能用參數給，`qty` 要是正整數。新建的那一筆寫入 `key_item: false`（呼叫端不能自己傳 `key_item`）。可以堆疊時併進同 ID 的一般物品並補缺的欄位，但不併進沒有 `key_item` 也沒有 `category` 的舊資料（可能是舊劇情物品），而是另開一筆；所以同一 ID 可能分成兩筆，要數量請用 `count()`。同一 ID 給了不同的 `category` 或不同的 `crafted_by`（製作者）也分成兩筆；自訂欄位（例如外觀）不同時也分開，材料、消耗品則是同一個欄位的值互相矛盾，或其中一邊帶耐久、上限、強化、編號時才分開。單件裝備帶耐久、耐久上限、強化等級或自訂欄位時會自動有編號，`addItem` 回傳那個編號，其他情況回 `null`，見下方「分得出是哪一把裝備」。`removeItem` 扣掉回 `true`；數量不夠時回 `false`，一個都不扣（要不要取消整筆，見下方「失敗和交易結果」）。`removeItem` 先扣一般物品，最後才扣這種舊資料；只剩它時仍然扣得掉，劇情物品要先標記才受保護。同名裝備先扣強化等級低的，等級相同就從後面扣；要指定哪一把，用 `removeByUid` 或 `removeItemAt`。同 ID 有受保護的劇情物品（在 `key_items[]` 裡，或標了 `key_item: true`）時，`addItem`、`removeItem` 丟例外；`indestructible: true` 只表示沒有耐久、不會毀損，照樣可以用掉、賣掉（和 `systems/stats/stats.schema.json` 的定義一致） |
 | `removeItemAt(index, {item_id, qty = 1})` | 刪 `inventory.items` 指定位置的那一格（同名但耐久、強化不同的裝備要指定哪一把時用）。`index` 要在同一個 `patch` 回呼裡用 `w.get()` 取得。`index` 超過陣列長度或 `item_id` 不符回 `false`（防止拿舊畫面的索引刪錯）；`qty` 大於那一格的數量回 `false`，不跨格扣；歸 0 時刪掉那一格。`index` 是負數或非整數、其他參數型別錯時丟 `TypeError`。那一格是 `key_item: true`，或是沒標記也沒分類的舊資料而同 ID 有受保護的劇情物品時丟例外；明確是一般物品的那一格（`key_item: false`，或有分類但沒標記）照樣可以刪 |
-| `addKeyItem({item_id, name_zh, name_en, category, …})`、`hasKeyItem(id)` | 關鍵（劇情）物品，`item_id` 必填。`hasKeyItem` 認三種：`key_items[]` 裡的、`inventory.items` 標了 `key_item: true` 的、沒有 `key_item` 也沒有 `category` 的舊資料；一般物品不算。`addKeyItem` 沒給 `category`：放在最上層的 `key_items[]`，並把過渡期的舊資料（標了 `true`，或沒標記也沒分類）搬一件過來，保留原本的名稱、備註、耐久等欄位（樓層、時間和這次給的名稱用新的）；同 ID 的一般物品留在原處。有給 `category`（`equipment`／`consumable`／`material`）：放進 `inventory.items`，帶 `key_item: true`、`qty: 1`、`from_floor`、`obtained_at_iso`，不進 `key_items[]`；有沒標記也沒分類的舊資料時，取一件升級並保留原欄位，否則另外新增一筆，同 ID 的一般物品不動。`name_zh`、`name_en` 以外的擴充欄位只接受 `indestructible`、`durability`、`enhance_level`、`crafted_by`，其他（含 `qty`、`key_item`）丟錯。已經有受保護的劇情物品就回 `false` |
+| `ensureUid(index, items)`、`updateItem(uid, {durability, durability_max, enhance_level})`、`removeByUid(uid)` | 用編號處理某一把裝備，見下方「分得出是哪一把裝備」 |
+| `addKeyItem({item_id, name_zh, name_en, category, …})`、`hasKeyItem(id)` | 關鍵（劇情）物品，`item_id` 必填。`hasKeyItem` 認三種：`key_items[]` 裡的、`inventory.items` 標了 `key_item: true` 的、沒有 `key_item` 也沒有 `category` 的舊資料；一般物品不算。`addKeyItem` 沒給 `category`：放在最上層的 `key_items[]`，並把過渡期的舊資料（標了 `true`，或沒標記也沒分類）搬一件過來，保留原本的名稱、備註、耐久等欄位（樓層、時間和這次給的名稱用新的）；同 ID 的一般物品留在原處。有給 `category`（`equipment`／`consumable`／`material`）：放進 `inventory.items`，帶 `key_item: true`、`qty: 1`、`from_floor`、`obtained_at_iso`，不進 `key_items[]`；有沒標記也沒分類的舊資料時，取一件升級並保留原欄位，否則另外新增一筆（舊的編號不能用，或耐久會超過上限時也是，見「分得出是哪一把裝備」），同 ID 的一般物品不動。`name_zh`、`name_en` 以外的擴充欄位只接受 `indestructible`、`durability`、`durability_max`、`enhance_level`、`crafted_by`，其他（含 `qty`、`key_item`）丟錯。已經有受保護的劇情物品就回 `false` |
 | `removeKeyItem(id, {reason})` | 只給劇情腳本用，必須寫原因，會記在 `save_meta.key_item_log`；也會移除過渡期留在 `inventory.items` 的關鍵物品（標了 `key_item: true`，或沒有 `key_item` 也沒有 `category` 的舊資料；一般物品不算） |
 | `equip(slot, id)` | **行為改變**：以前只寫入 id、不檢查物品；現在只接受 `inventory.items` 裡存在、`category` 為 `equipment` 的物品，符合回 `true`，否則回 `false` 且不寫入（`key_items[]` 的項目、無分類或其他分類的物品都不能裝）。`id` 為 `null`／`undefined` 表示卸下，回 `true`；`slot` 是 `main_hand`、`off_hand`、`coat_armor`、`boots`、`accessory`，不合法、`id` 型別錯仍丟 `TypeError`。回 `true` 只表示背包有同 ID 的裝備，不表示拿到劇情物品 |
 | `addCrystals(kind, n)` | 結晶。`kind` 是 `healing`、`antidote`、`teleport`、`corridor`；`n` 是整數，負數是用掉。不夠扣時回 `false`、不變，否則回 `true` |
@@ -250,6 +251,59 @@ await save.patch((w) => {
 
 要連續刪好幾格時，每刪一次就用 `w.get()` 重新找一次 `index`。刪掉一格後，後面的格子會往前移；同 ID 的物品用舊的 `index` 可能刪到另一把，模組認不出來。
 
+### 分得出是哪一把裝備
+
+`inventory.items[]` 有兩個選填欄位，舊存檔沒有也照常讀寫：
+
+| 欄位 | 內容 |
+|---|---|
+| `uid` | 這一把裝備的編號，1～80 字的非空白字串，同一份存檔裡不重複。由模組隨機產生，內容沒有意義，不要拆開來讀。和 `item_id` 不同：同一款劍的 `item_id` 都一樣，每一把的 `uid` 不一樣 |
+| `durability_max` | 這一把目前的耐久上限，正整數。修理扣掉的上限也算在內。有它的時候，`durability` 不能超過它 |
+
+有編號的一定是單件裝備（`qty` 是 1、`category` 是 `equipment`）。`addItem` 加入一件裝備，並帶 `durability`、`durability_max`、`enhance_level` 或自訂欄位（例如外觀）時，會自動給編號，之後不和別件疊在一起。消耗品、材料和沒有這些資料的普通裝備照舊疊加，沒有編號。劇情裝備（`addKeyItem`）不會自動給編號，要改它的耐久時先用 `ensureUid`。沒有分類的舊物品要變成劇情裝備時，如果舊的編號不能用（格式不對、重複、有好幾件），或合起來之後耐久超過上限，舊的那一件原樣留在背包，另外放一件新的。之後用 `removeKeyItem` 收走時，一次只拿走一件。
+
+```js
+const made = await save.patch((w) => w.addItem('blade-fNNN-iron', 1, { category: 'equipment', durability: 100, durability_max: 100 }));
+const uid = made.value; // made.ok 是 true 才算成功
+
+// 之後修改這一把。用 w.get() 的最新數值計算，不要用畫面上的舊數值。只找裝備：材料可能有同名的自訂欄位
+const worn = await save.patch((w) => {
+  const it = w.get().inventory.items.find((x) => x.category === 'equipment' && x.uid === uid);
+  if (!it || !Number.isSafeInteger(it.durability)) return false; // 已經不在背包，或沒有記耐久
+  return w.updateItem(uid, { durability: Math.max(0, it.durability - 1) });
+}); // worn.ok 和 worn.value 都是 true 才算扣到
+```
+
+- **`updateItem(uid, {…})`**：只改 `durability`、`durability_max`、`enhance_level`，其他欄位（包括外觀和劇情標記）不動。
+- **`removeByUid(uid)`**：只移除那一把，回傳移除的整筆資料。劇情裝備不能這樣移除，仍要用 `removeKeyItem`。
+- **`ensureUid(index, items)`**：舊裝備沒有編號，模組讀取時不會自動補，要處理某一把時才呼叫。`items` 是玩家選取當時的整個 `inventory.items`，從 `load()` 或 `w.get()` 取得；`index` 是選的那一格在裡面的位置，畫面有分頁或排序時要換算回來。已經有編號就回原本的，但那個編號現在是別種裝備時丟錯；好幾把疊在一起時，分一把出來放在最後面。還沒有編號、背包又和選取當時不同（別的分頁移走、改過，或先補了編號）時丟錯，請重新讀取再讓玩家選。同一個 `patch` 裡要補好幾把時，第二把起改傳 `w.get().inventory.items`。沒有分類的舊資料也丟錯。
+  - 比對的是背包內容，不是動過幾次。選好之後，別的分頁拿走一把、又放回一把完全一樣的，這裡看不出來，仍會選到放回的那一把。每次還是只會動到一把，數量不會錯。
+- **編號不要換給別的裝備用。** 放回原本那一把時才帶原本的 `uid`。
+- **找不到或分不出是哪一把時丟錯，整筆不寫**，在回呼裡接住錯誤也一樣；`addItem` 加入裝備時出錯，以及在 `claimReward`、`once` 裡用 `addKeyItem` 發裝備出錯也是。否則先加的錢、領獎紀錄會留下來，裝備卻沒有動，也不能再領。不想讓整筆失敗，就先用 `w.get()` 查。材料、消耗品的參數錯誤照舊可以接住（耐久不合格除外）。
+- **還開著舊版的分頁**：舊版只看 `durability` 和 `enhance_level` 決定能不能疊。有編號或上限、卻兩個都沒有的裝備，會在匯入或下一次存檔時補上 `enhance_level: 0`，舊版就不會把別件疊上來；沒有分類、標了 `key_item: false` 的物品也一樣。只有外觀、沒有編號的舊裝備沒有這個保護，請玩家更新後重新整理舊分頁。
+- **寄放後放回背包**：保管 `removeByUid` 回傳的整筆資料，放回時帶原本的 `uid`。背包裡已經有同一個編號時丟錯。移除最後一把同名裝備時會卸下，放回後要重新裝備。
+
+  ```js
+  const { item_id, qty, key_item, ...rest } = kept; // kept 是 removeByUid 回傳的那一筆
+  w.addItem(item_id, qty, rest);
+  ```
+- **換層、匯出、匯入都不改編號。** `importFile()` 和 `replace()` 換檔前會檢查檔案裡的裝備。編號重複、一個編號有好幾件，或裝備的編號格式不對時，不匯入，主檔不變，回傳 `{ ok: false, status: 'unusable', reason: 'item-uid', items, notice }`。`items` 列出位置：`{ index, item_id, name_zh, uid, problem }`，`problem` 是 `duplicate`、`quantity` 或 `invalid`；`notice` 是 `ITEM_UID_NOTICE`，可以直接顯示。只檢查檔案本身，和現在的主檔同號不算重複。`exportFile()` 遇到這種存檔照樣下載，`restorable` 是 `false`；舊版匯出時記成能匯回的，`backupStatus()` 也會重新檢查編號。
+- **沒有分類的舊物品也會查**：同一個字串編號重複或有好幾件，一樣不匯入。寫明是材料、消耗品的不查。
+- **主檔裡原本就有這種問題時**：照常開啟、存檔、匯出，編號和數量不改。只有那幾把不能用編號操作，也不會自動換號。用 `gearIssues(doc)` 可以查出是哪幾格。
+- 裝備欄 `equipped` 目前仍只記 `item_id`，同名的兩把分不出裝的是哪一把。
+
+**接其他共用模組時**（這些模組不用改，由接的樓層轉換）：
+
+| 模組 | 對應 |
+|---|---|
+| 鍛造 `forge` | 它的 `uid`（工坊加流水號）只在那份工坊紀錄裡用。放進背包時由 `addItem` 另外給編號，樓層自己記兩個編號的對應。`base`→`item_id`、`maxDurability`→`durability_max`、`level`→`enhance_level`、`maker`→`crafted_by` |
+| 屬性 `stats` | 欄位同名，但磨損和修理會算出小數，這裡只收整數。每次都進位會讓小磨損消失，要不要另外記餘額由接的樓層決定。修理後的上限照實際結果寫回。沒有上限的裝備從物品規格取得，不要拿目前的耐久當上限 |
+| 商店 `shop`、寄售 `stall` | 查價格、庫存和能不能賣用 `item_id`；移除、放回哪一把用 `uid`，並保管整筆資料。兩個模組的保存回呼是同步的，不能直接接 `save.patch` |
+
+### 不認得的欄位
+
+外觀、客製這類模組不認得的欄位，不論放在存檔最上層、`player`、`inventory`、物品、`key_items[]` 或 `save_meta`，換層、存檔、匯出、匯入時都原樣保留。玩家全部重新開始時會建立新存檔，這些欄位不會留下，舊存檔在隔離區。
+
 ## 其他
 
 - `openSave({ floor, readOnly: true })`：給截圖、自動測試和檢查工具用，永遠不寫入。
@@ -268,8 +322,8 @@ await save.patch((w) => {
 
 - 第一次成功寫入後，模組會呼叫一次 `navigator.storage.persist()`。瀏覽器拒絕也照常遊玩，不會提示。
 - `await save.exportJSON()`：回傳同一份內容的字串，不下載；沒有存檔或讀不到時是 `null`。
-- `await save.exportFile()`：下載 `.sao.json` 備份，不會改動存檔。回傳 `{ ok, filename, bytes, restorable, reason }`，`bytes` 是實際檔案的位元組數（中文一個字 3 位元組）。**`ok` 只表示檔案下載了，能不能匯回要看 `restorable`**：讓玩家離開或關掉暫存分頁之前先檢查，是 `false` 就告訴玩家這份檔案目前匯不回來。`restorable` 表示這一版的 `importFile` 是否接受這份檔案的大小、格式和版本（不保證別的裝置有足夠空間）。不接受時照樣下載原文讓玩家救援，但 `restorable: false`，`reason` 是 `too large`（超過 5 MB）、`newer-major`（主版本較新）或 `unusable:<原因>`（壞掉、欄位不合），備份提醒也不會因此取消。正式主檔是空的、舊鍵有內容時，匯出的是舊鍵原文，結果多帶 `source: 'legacy'`；舊鍵讀不到時回 `unavailable`（`reason: 'legacy-unreadable'`）。備份提醒只針對能正常載入的進度；救援檔能否匯回看 `restorable`，壞檔或新版存檔先照 `load()` 的狀態處理。
-- `save.importFile(file, { confirmed: true })`：匯入 `.sao.json`（`<input type=file>` 選到的檔案）。必須先讓玩家確認。原本的存檔會移到隔離區（`quarantine-<時間>-<流水號>-<亂數>`，同一毫秒替換兩次也不會互相蓋掉），不會刪除。壞掉的檔案、超過 5 MB 的檔案，或主版本較新的存檔都會被拒絕，原存檔不變。
+- `await save.exportFile()`：下載 `.sao.json` 備份，不會改動存檔。回傳 `{ ok, filename, bytes, restorable, reason }`，`bytes` 是實際檔案的位元組數（中文一個字 3 位元組）。**`ok` 只表示已觸發下載，能不能匯回要看 `restorable`**：讓玩家離開或關掉暫存分頁之前先檢查，是 `false` 就告訴玩家這份檔案目前匯不回來。`restorable` 表示這一版的 `importFile` 是否接受這份檔案的大小、格式和版本（不保證別的裝置有足夠空間）。不接受時照樣下載原文讓玩家救援，但 `restorable: false`，`reason` 是 `too large`（超過 5 MB）、`newer-major`（主版本較新）或 `unusable:<原因>`（壞掉、欄位不合），備份提醒也不會因此取消。正式主檔是空的、舊鍵有內容時，匯出的是舊鍵原文，結果多帶 `source: 'legacy'`；舊鍵讀不到時回 `unavailable`（`reason: 'legacy-unreadable'`）。備份提醒只針對能正常載入的進度；救援檔能否匯回看 `restorable`，壞檔或新版存檔先照 `load()` 的狀態處理。
+- `save.importFile(file, { confirmed: true })`：匯入 `.sao.json`（`<input type=file>` 選到的檔案）。必須先讓玩家確認。原本的存檔會移到隔離區（`quarantine-<時間>-<流水號>-<亂數>`，同一毫秒替換兩次也不會互相蓋掉），不會刪除。壞掉的檔案、超過 5 MB 的檔案、主版本較新的存檔，或裝備編號分不出是哪一件的存檔（見「分得出是哪一把裝備」）都會被拒絕，原存檔不變。
 - `save.replace(null, { confirmed: true })`：玩家明確選擇「重新開始」時使用，舊內容同樣移到隔離區。**會清掉所有樓層的進度**；只重來本層請用 `setWorld`、`clearFlag`，再用 `enterFloor({ scene: null, safePoint: null })` 清掉續玩位置；一次性獎勵的領獎紀錄要留著，寫法見 [MIGRATION.md](MIGRATION.md)。重新開始會在新存檔記下 `save_meta.restarted_at`，還沒搬過舊存檔的樓層會先問玩家才搬（見 `w.once`）。匯入和重新開始都會把 `saved_at_iso` 換成現在的時間。
 - `await save.backupStatus()`：回傳 `{ rev, exported_rev, exported_at, exported_restorable, exported_reason, changed_since_export, persistent }`。`exported_restorable` 是 `true`、`false`，或 `null`（沒有匯出紀錄，或舊版紀錄沒有記錄，視為未知）。`changed_since_export` 比對的是內容本身，不只是 `rev`（匯入另一份同 `rev` 的存檔、重新開始後都會變回 `true`）；上次匯出的檔案不能匯回或未知時也算沒有備份，讓樓層在打倒 Boss、拿到關鍵物品之後決定要不要問玩家「要不要匯出一份備份？」。不要自動跳出，也不要常常問。備份提醒只針對能正常載入的進度；救援檔能否匯回看 `restorable`，壞檔或新版存檔先照 `load()` 的狀態處理。
 
@@ -284,6 +338,7 @@ python docs/shared/aincrad-save/tests/test_save_schema.py -v
 ```
 
 - `tests/save.test.mjs`：模組本身的測試（Node 18+，不需安裝套件），包括審查時提出的每個重現案例。選定的寫入樣本另以第 32 層既有的 v1.0 驗證器 `docs/demos/floor-032/save-schema.js` 複驗。
+- `tests/gear-uid.test.mjs`：裝備編號、耐久上限，以及不認得的欄位在換層、匯出、匯入時原樣保留。
 - `tests/test_save_schema.py`：用 `jsonschema`（版本鎖在 `systems/creatures/requirements.txt`）檢查 `systems/save-schema.json`。
 
 下面兩個是網頁：在 repo 根目錄執行 `python -m http.server 8000 --bind 127.0.0.1`，再開啟 `http://127.0.0.1:8000/docs/shared/aincrad-save/tests/idb-check.html` 或 `storage-states.html`。
