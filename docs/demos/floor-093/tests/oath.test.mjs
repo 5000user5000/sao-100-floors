@@ -178,7 +178,8 @@ test('不追退者：退到 5 公尺外它就停下來等，走回去才繼續',
   });
   assert.ok(has(f, 'tele'));
 });
-test('信念不可動搖：離開空甲 10 公尺就違誓，之前先提醒；倒下不算', () => {
+// 規則改了（層主 2026-12-24）：空甲不取人性命，所以原本的「倒下不算」改成「被放過不算」
+test('信念不可動搖：離開空甲 10 公尺就違誓，之前先提醒；被放過之後走開不算', () => {
   const f = face(0, 'resolve'),
     { e, p } = f;
   run(f, 0.1);
@@ -191,8 +192,11 @@ test('信念不可動搖：離開空甲 10 公尺就違誓，之前先提醒；�
   assert.equal(f.g.log.find(v => v.type === 'oathBroken').id, 'resolve');
   const h = face(0, 'resolve');
   h.p.hp = 1;
-  run(h, 12);
-  assert.ok(has(h, 'down') && has(h, 'respawn'));
+  // 剛停手的時候就走開。等它走回去、傷養好了，它會重新行禮，那之後才走就算離開戰場
+  for (let k = 0; k < 24 && !has(h, 'spare'); k++) run(h, 0.5);
+  assert.ok(has(h, 'spare') && !has(h, 'down'));
+  h.p.z = h.e.d.z + 14;
+  run(h, 1);
   assert.ok(!has(h, 'oathBroken'));
 });
 test('信念不可動搖：格擋後破綻多半秒，彈反的破綻長四分之一', () => {
@@ -513,4 +517,15 @@ test('團長・誓痕：玩家受傷多四分之一，隊友不受影響', () =>
   };
   assert.equal(hit(true, 'player'), Math.round(hit(false, 'player') * OATH.scar));
   assert.equal(hit(true, 'ally'), hit(false, 'ally'));
+});
+test('誓痕還在時被放過：傷不會自己好，它也不會趁機出手', () => {
+  const f = face(0, 'back');
+  f.g.oath.broken = true;
+  f.p.hp = 1;
+  run(f, 12);
+  assert.ok(has(f, 'spare'));
+  const n = f.g.log.filter(v => v.type === 'greet').length;
+  run(f, 15);
+  assert.ok(f.p.hp <= f.p.max * 0.2 && f.p.spared);
+  assert.equal(f.g.log.filter(v => v.type === 'greet').length, n);
 });

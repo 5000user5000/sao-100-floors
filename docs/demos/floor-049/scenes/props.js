@@ -40,8 +40,8 @@ export function propSites(T, spec){
   };
   const lamps = stones.map((s, i) => ({x: s.x, z: s.z, col: STONE_LAMP[i % STONE_LAMP.length], notches: STONE_LAMP[i % STONE_LAMP.length] < 0 ? 0 : 1 + (i % 4)}));
   const loads = [], crates = [], jars = [];
-  // three Whitelamp porters' loads at the Hollow's road end (npc-oren-carn.md: 在白燈窪村口替當日入谷的商隊分派挑夫), the rest of the loads are coloured porters' dotted along the road
-  const gx = lots.gate.x, want = [[gx - 22, 0], [gx - 10, 0], [gx + 14, 0], ...[190, 480, 800, 1010, 1700, 2230, 2790].map(x => [x, 1])];
+  // three Whitelamp porters' loads at the original caravan transfer stop (npc-oren-carn.md: 在白燈窪村口替當日入谷的商隊分派挑夫), the rest of the loads are coloured porters' dotted along the road
+  const gx = (stones[3].x+stones[4].x)/2, want = [[gx - 22, 0], [gx - 10, 0], [gx + 14, 0], ...[190, 480, 800, 1010, 1700, 2230, 2790].map(x => [x, 1])];
   for (const [x, lit] of want){
     const p = place(x, lit ? LOAD_R.lit : LOAD_R.w, LOAD_R.d, 1.3); if (!p) continue;
     taken.push(p.rect); loads.push({...p, lit, col: CARAVAN_COL[loads.length % 4], yaw: (r() - 0.5) * 0.5, seed: (r() * 1e9) | 0});

@@ -32,7 +32,7 @@ import { EMBER_LISTS, collectColliders, collectRoutes, collectWalkables, detectS
 import { albedoAudit, budget, matAudit, uploadAllTextures } from "./budget.js?v=f1a";
 import { FIELD_FALLBACK } from "./zones/fields.js?v=f1a";
 import { createQuickTwins } from "./core/quickmat.js?v=f1b";
-import { compilePrograms, createLoadScreen, loadRequiredModel, requireWorldGeometry, StartupError, withDeadline } from "./core/startup.js";
+import { compilePrograms, createLoadScreen, loadRequiredModel, requireWorldGeometry, StartupError, waitForWarmup, withDeadline } from "./core/startup.js?v=f1d";
 // lighting.js 要用、但在這裡才建立的物件，用 getter 掛到 ctx（呼叫時才讀，跟原本同一個 TDZ 行為）
 Object.defineProperties(ctx, {
   emberLists: { get: () => EMBER_LISTS },
@@ -2392,6 +2392,7 @@ const FLOOR_WAIT_MS = 4000;
 const REQUIRED_COMPILE_MS = 7500;
 const OPTIONAL_COMPILE_MS = 25000;
 const SERIAL_WAIT_MS = 25000;
+const WARMUP_STALL_MS = 60000;
 const FLOOR_MATS = [pbrMats.hullTown, pbrMats.hullSlab];
 const _progress = (text) => startup.progress(text);
 
@@ -2460,15 +2461,6 @@ async function optionalCompile(name, send) {
       console.warn("保留替代畫面或材質", error);
     }
     return false;
-  }
-}
-// 連續 2 幀 program 數沒有增加（天空 LUT、陰影深度、後製都畫過了）
-async function waitProgramsStable() {
-  for (let i = 0, same = 0, n = -1; i < 60 && same < 2; i++) {
-    await _nextFrame();
-    const m = renderer.info.programs.length;
-    same = m <= n ? same + 1 : 0;
-    n = m;
   }
 }
 window.__td.latePrograms = [];
@@ -2767,8 +2759,8 @@ async function prepareDraw(proxy) {
   }
   lastT = performance.now();
   state.worldReadyToDraw = true;
-  // 載入畫面蓋著先跑暖機幀，再檢查 program 數是否穩定。
-  await withDeadline(waitProgramsStable(), REQUIRED_COMPILE_MS, () => new StartupError("graphics", "warmup-timeout"));
+  // 載入畫面蓋著先跑暖機幀，再檢查 program 數是否穩定（天空 LUT、陰影深度、後製都畫過了）。
+  await waitForWarmup(_nextFrame, () => renderer.info.programs.length, { settleMs: REQUIRED_COMPILE_MS, stallMs: WARMUP_STALL_MS });
   // 地面先等一小段時間。只有已連結的實際地板 program 可以換回鋼板。
   if (proxy && !proxy.floorOk) {
     await withDeadline(proxy.floor, FLOOR_WAIT_MS, () => new StartupError("graphics", "floor-wait"))

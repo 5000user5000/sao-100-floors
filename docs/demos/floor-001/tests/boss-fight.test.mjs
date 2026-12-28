@@ -97,6 +97,42 @@ test('the camera does not jump when the hero runs around the boss or along the w
   }
 });
 
+// The room gives the camera its real wall, a little outside the walkable floor.
+const inPicture = (v, p, aspect) => {
+  const c = v.position, d = [v.look.x - c.x, v.look.y - c.y, v.look.z - c.z], n = Math.hypot(...d), [x, y, z] = d.map(i => i / n), h = Math.hypot(x, z);
+  const q = [p[0] - c.x, p[1] - c.y, p[2] - c.z], depth = q[0] * x + q[1] * y + q[2] * z, t = Math.tan(v.fov * Math.PI / 360) * depth;
+  return depth > 0 && Math.abs((q[2] * x - q[0] * z) / h) < t * aspect && Math.abs((q[1] - y * depth) / h) < t;
+};
+const down = v => Math.asin((v.position.y - v.look.y) / Math.hypot(v.look.x - v.position.x, v.look.y - v.position.y, v.look.z - v.position.z)) * 180 / Math.PI;
+
+test('with his back to the wall the hero and the boss stay in the picture and the camera does not look steeply down', () => {
+  for (const [name, aspect] of Object.entries(SCREENS)) for (const r of [18.9, 20.4]) for (let i = 0; i < 16; i++) for (let k = 0; k < 8; k++) for (const d of [2.4, 4, 8, 12]) {
+    const a = i * Math.PI / 8, b = k * Math.PI / 4, hero = { x: Math.sin(a) * r, z: Math.cos(a) * r }, boss = { x: hero.x + Math.sin(b) * d, z: hero.z + Math.cos(b) * d };
+    if (Math.hypot(boss.x, boss.z) > 19.45 || pillars.some(p => Math.hypot(p.x - boss.x, p.z - boss.z) < 2.4 || Math.hypot(p.x - hero.x, p.z - hero.z) < 1.6)) continue;
+    const cam = createDuelCamera({ pillars, wall: 22 });
+    let v;
+    for (let f = 0; f < 60; f++) v = cam.update(hero, boss, { fov: 46, aspect, dt: 1 / 60 });
+    const where = `${name} ${r} m, place ${i}, boss ${d} m in direction ${k}`;
+    assert.ok(inPicture(v, [hero.x, 1.75, hero.z], aspect) && inPicture(v, [hero.x, 1.1, hero.z], aspect), `hero: ${where}`);
+    assert.ok(inPicture(v, [boss.x, 2.6, boss.z], aspect), `boss: ${where}`);
+    assert.ok(down(v) < 50, `looks ${down(v).toFixed(0)} degrees down: ${where}`);
+  }
+});
+
+test('the camera does not jump on a run along the wall', () => {
+  const runs = [[20.4, () => [0, 0]], [20.4, a => [Math.sin(a - 0.2) * 19.4, Math.cos(a - 0.2) * 19.4]], [19, a => [Math.sin(a) * 14.5, Math.cos(a) * 14.5]]];
+  for (const [name, aspect] of Object.entries(SCREENS)) for (const locked of [true, false]) for (const [i, [r, at]] of runs.entries()) {
+    const cam = createDuelCamera({ pillars, wall: 22 });
+    let prev = null;
+    for (let f = 0; f < 1000; f++) {
+      const a = f / 60 * 7.4 / r, hero = { x: Math.sin(a) * r, z: Math.cos(a) * r }, [x, z] = at(a), v = cam.update(hero, { x, z }, { fov: 46, aspect, locked, dt: 1 / 60 }), p = v.position;
+      assert.ok(inPicture(v, [hero.x, 1.75, hero.z], aspect), `${name} run ${i} frame ${f}: the hero leaves the picture`);
+      if (prev) assert.ok(Math.hypot(p.x - prev.x, p.y - prev.y, p.z - prev.z) < 0.7, `${name} run ${i} frame ${f}: jump`);
+      prev = { ...p };
+    }
+  }
+});
+
 test('the two sentinels stand where they can block', () => {
   for (const m of MINIONS) assert.ok(Math.hypot(m.x, m.z) < 20);
 });

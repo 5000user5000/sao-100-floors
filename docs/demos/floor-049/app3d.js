@@ -46,7 +46,10 @@ export function createApp3D(G, THREE, deps = {}){
     skyU.bottom.value.setRGB((r + (0.62 * grey / 0.7 - r) * cool) * L.lum, (g + (0.8 * grey / 0.7 - g) * cool) * L.lum, (b + (1.0 * grey / 0.7 - b) * cool) * L.lum);
     skyU.top.value.setRGB(r * L.lum * 0.45, g * L.lum * 0.5, b * L.lum * 0.7);
     if (skyTopU) skyTopU.value.copy(skyU.top.value);
-    scene.fog.color.copy(skyU.bottom.value); scene.fog.density = L.density;
+    scene.fog.color.copy(skyU.bottom.value);
+    // The god view looks down from hundreds of metres, where this floor's fog (40 m visibility at dusk) would hide the town
+    // it exists to show. Only the overhead view thins it; at eye level the fog rule is untouched.
+    scene.fog.density = L.density * (cam.god ? 0.02 : 1);
     hemi.color.setRGB(r * 0.6 + 0.4, g * 0.6 + 0.4, b * 0.6 + 0.4).multiplyScalar(1);
     hemi.groundColor.setRGB(r * 0.25, g * 0.2, b * 0.15); hemi.intensity = L.hemi;
     const e = L.elev * Math.PI / 180, a = L.az * Math.PI / 180, c = cam.camera.position;
@@ -102,6 +105,15 @@ export function createApp3D(G, THREE, deps = {}){
     }
     return Infinity;
   };
+  // G: the god view, for looking at the town's plan from above. Not during the Boss fight, which drives the camera itself.
+  addEventListener('keydown', e => {
+    if (e.code !== 'KeyG' || e.ctrlKey || e.metaKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+    if (G.state.scene === 'boss' || cam.manual) return;
+    const on = cam.toggleGod();
+    document.body.dataset.god = on ? '1' : '';            // the HUD's own CSS clears the view while this is set
+    G.setMsg(on ? 'core.msg.godOn' : 'core.msg.godOff');
+  });
+
   const walk = deps.terrain ? createWalker(G, cam, deps.terrain) : null;
 
   let last = performance.now();
@@ -116,5 +128,9 @@ export function createApp3D(G, THREE, deps = {}){
     if (post) post.render(G.state.player.lamp, L.noon, dt); else renderer.render(scene, camera);
     requestAnimationFrame(loop);
   }
-  return {registerScene3D, setScene3D, start: () => requestAnimationFrame(loop), renderer, camera, scene, cam, avatar, phase};
+  return {registerScene3D, setScene3D, start: () => new Promise((resolve, reject) => {
+    requestAnimationFrame(now => {
+      try { loop(now); resolve(); } catch (error) { reject(error); }
+    });
+  }), renderer, camera, scene, cam, avatar, phase};
 }

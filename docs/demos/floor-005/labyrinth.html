@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>第 5 層 菌母巢道迷宮與深巢競技場｜瀏覽器漫遊原型 v0.6｜SAO 100 Floors</title>
-<meta name="description" content="SAO 100 Floors 第 5 層獨立迷宮頁：迷宮入口層回程傳送陣、7×16 孢子霧五色地標迷宮、菌膜門、菌母・米塞莉亞 Boss 房與後方龕室。">
+<title>第 5 層 菌母巢道迷宮與深巢競技場｜瀏覽器漫遊原型 v0.10｜SAO 100 Floors</title>
+<meta name="description" content="SAO 100 Floors 第 5 層獨立迷宮頁：迷宮入口層回程傳送陣、7×26 孢子霧五色地標迷宮、菌膜門、菌母・米塞莉亞 Boss 房與後方龕室。">
 <link rel="stylesheet" href="./teleport-fx.css?v=1">
 <script>
   (function () {
@@ -44,7 +44,22 @@
     display: block; touch-action: none; cursor: grab;
   }
   canvas#world:active { cursor: grabbing; }
-  .panel {
+  #center-reticle {
+    position: fixed;
+    left: 50%;
+    top: 50%;
+    width: 7px;
+    height: 7px;
+    transform: translate(-50%, -50%) rotate(45deg);
+    border: 1px solid rgba(154, 240, 232, 0.62);
+    background: rgba(92, 232, 207, 0.16);
+    box-shadow: 0 0 0 1px rgba(8, 18, 22, 0.32), 0 0 6px rgba(92, 232, 207, 0.28);
+    opacity: 0.44;
+    pointer-events: none;
+    user-select: none;
+    z-index: 6;
+  }
+  body > .panel {
     position: fixed; background: var(--panel); border: 1px solid var(--line);
     backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
     border-radius: 5px;
@@ -52,7 +67,7 @@
   #hud {
     left: max(12px, env(safe-area-inset-left));
     top: max(12px, env(safe-area-inset-top));
-    padding: 10px 14px; min-width: 228px; font-size: 13px; line-height: 1.55;
+    padding: 10px 14px; min-width: 228px; max-width: 296px; font-size: 13px; line-height: 1.55;
     pointer-events: none; z-index: 16;
   }
   #hud .hud-head {
@@ -92,19 +107,193 @@
     text-align: right; color: var(--lime); word-break: keep-all; overflow-wrap: anywhere;
   }
   #hud-inv-summary.empty { color: var(--dim); }
+  #hud .hud-summary {
+    margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--line);
+    display: flex; flex-direction: column; gap: 3px;
+  }
+  #hud .hud-summary-row { align-items: flex-start; gap: 10px; }
+  #hud .hud-ops-row { display: none; }
+  #hud-goal-summary,
+  #hud-ops-summary {
+    text-align: right; word-break: keep-all; overflow-wrap: anywhere; line-height: 1.4;
+  }
+  #hud-goal-summary { color: #9df4e8; }
+  #hud-ops-summary { color: var(--dim); }
   .lbl-short { display: none; }
+
+  /* ─── Portrait (<=680px) First-Visit Guide Card (SAO Chamfered Ice-Cyan) ─── */
+  #portrait-guide-card {
+    display: none;
+    position: fixed;
+    left: 50%;
+    top: calc(var(--safe-top) + 92px);
+    transform: translateX(-50%);
+    width: min(344px, calc(100vw - var(--safe-left) - var(--safe-right)));
+    max-height: calc(100dvh - var(--safe-top) - var(--safe-bottom) - 210px);
+    padding: 1.5px;
+    background: linear-gradient(135deg, rgba(128, 240, 232, 0.84), rgba(66, 156, 188, 0.36) 52%, rgba(128, 240, 232, 0.74));
+    clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
+    filter: drop-shadow(0 12px 26px rgba(0, 0, 0, 0.54));
+    z-index: 17;
+  }
+  #portrait-guide-card[hidden] { display: none !important; }
+  .portrait-guide-surface {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: calc(100dvh - var(--safe-top) - var(--safe-bottom) - 213px);
+    overflow-y: auto;
+    padding: 10px 12px 11px;
+    background: linear-gradient(180deg, rgba(13, 27, 37, 0.91) 0%, rgba(8, 17, 25, 0.94) 100%);
+    clip-path: polygon(13px 0, 100% 0, 100% calc(100% - 13px), calc(100% - 13px) 100%, 0 100%, 0 13px);
+  }
+  .portrait-guide-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid rgba(92, 232, 207, 0.28);
+  }
+  .portrait-guide-title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+  }
+  .portrait-guide-diamond {
+    width: 8px;
+    height: 8px;
+    flex: 0 0 auto;
+    border: 1.5px solid #6ef0df;
+    background: rgba(92, 232, 207, 0.28);
+    transform: rotate(45deg);
+    box-shadow: 0 0 8px rgba(92, 232, 207, 0.65);
+  }
+  .portrait-guide-title {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    color: #eefbf9;
+    white-space: nowrap;
+  }
+  #portrait-guide-close {
+    position: relative;
+    flex: 0 0 auto;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 1px solid rgba(118, 228, 222, 0.45);
+    background: rgba(14, 32, 44, 0.85);
+    color: rgba(220, 238, 238, 0.88);
+    font: inherit;
+    font-size: 13px;
+    line-height: 1;
+    cursor: pointer;
+    clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
+  }
+  #portrait-guide-close::after {
+    content: "";
+    position: absolute;
+    inset: -7px;
+  }
+  #portrait-guide-close:hover,
+  #portrait-guide-close:focus-visible {
+    outline: none;
+    border-color: var(--teal);
+    background: rgba(92, 232, 207, 0.18);
+    color: #ffffff;
+  }
+  .portrait-guide-ops {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px;
+  }
+  .portrait-guide-op {
+    display: flex;
+    align-items: baseline;
+    gap: 5px;
+    padding: 5px 7px;
+    background: rgba(18, 36, 48, 0.62);
+    border-left: 2px solid rgba(92, 232, 207, 0.62);
+    font-size: 11.5px;
+    line-height: 1.35;
+  }
+  .portrait-guide-op-k {
+    flex: 0 0 auto;
+    font-weight: 600;
+    color: #88f0e2;
+  }
+  .portrait-guide-op-v {
+    color: rgba(228, 240, 240, 0.90);
+    min-width: 0;
+  }
+  .portrait-guide-goal-box {
+    padding: 6px 9px;
+    border-left: 2.5px solid #5ce8cf;
+    background: linear-gradient(90deg, rgba(92, 232, 207, 0.14), rgba(18, 38, 50, 0.42));
+  }
+  .portrait-guide-goal-label {
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    color: #7ee8db;
+    margin-bottom: 2px;
+  }
+  #portrait-guide-goal {
+    font-size: 12px;
+    line-height: 1.45;
+    color: #f2fbfa;
+  }
+  .portrait-guide-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .portrait-guide-note {
+    font-size: 10.5px;
+    line-height: 1.35;
+    color: rgba(190, 218, 220, 0.78);
+  }
+  #portrait-guide-ok {
+    flex: 0 0 auto;
+    min-height: 32px;
+    padding: 5px 13px;
+    border: 1px solid rgba(92, 232, 207, 0.72);
+    background: linear-gradient(90deg, rgba(92, 232, 207, 0.22), rgba(24, 62, 74, 0.78));
+    color: #effffc;
+    font: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    cursor: pointer;
+    clip-path: polygon(7px 0, 100% 0, 100% calc(100% - 7px), calc(100% - 7px) 100%, 0 100%, 0 7px);
+  }
+  #portrait-guide-ok:hover,
+  #portrait-guide-ok:focus-visible {
+    outline: none;
+    border-color: #a6f7ea;
+    background: linear-gradient(90deg, rgba(92, 232, 207, 0.34), rgba(32, 82, 94, 0.88));
+    color: #ffffff;
+  }
 
   #boss-interact-btn,
   #teleport-interact-btn,
   #maze-interact-btn {
     left: 50%; transform: translateX(-50%);
-    bottom: max(76px, calc(env(safe-area-inset-bottom, 0px) + 76px));
+    bottom: max(98px, calc(env(safe-area-inset-bottom, 0px) + 98px));
     padding: 9px 18px; min-height: 40px;
     font: inherit; font-size: 13px; font-weight: 500; color: var(--ink);
     border-color: rgba(92, 232, 207, 0.55);
     display: inline-flex; align-items: center; gap: 8px;
     cursor: pointer; z-index: 22;
-    transition: border-color 0.2s, background 0.2s, transform 0.15s;
+    transition: border-color 0.2s, background 0.2s, transform 0.15s, bottom 0.3s ease;
+  }
+  body.audio-activated #boss-interact-btn,
+  body.audio-activated #teleport-interact-btn,
+  body.audio-activated #maze-interact-btn {
+    bottom: max(50px, calc(env(safe-area-inset-bottom, 0px) + 50px));
   }
   #boss-interact-btn[hidden],
   #teleport-interact-btn[hidden],
@@ -179,21 +368,76 @@
     font-variant-numeric: tabular-nums;
   }
   #boss-hud .boss-bar {
-    position: relative; height: 8px; border-radius: 4px; overflow: hidden;
+    position: relative; height: 15px; border-radius: 4px; overflow: hidden;
     background: rgba(210, 226, 222, 0.16);
-    border: 1px solid rgba(255, 160, 60, 0.34);
+    border: 1px solid rgba(255, 160, 60, 0.42);
+    box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.45);
   }
   #boss-hud .boss-bar i {
     display: block; height: 100%; width: 100%;
-    background: linear-gradient(90deg, #ff6a2a, #ffa03c);
+    background: linear-gradient(90deg, #ffb52e, #ffd23c);
     transition: width 0.35s ease, background 0.35s ease;
   }
   #boss-hud .boss-bar .boss-seg {
-    position: absolute; top: 0; bottom: 0; width: 1px;
-    background: rgba(12, 20, 22, 0.72); pointer-events: none;
+    position: absolute; top: 0; bottom: 0; width: 2px;
+    background: rgba(12, 20, 22, 0.78); pointer-events: none;
   }
-  #boss-hud .boss-bar .boss-seg:nth-of-type(1) { left: 33.333%; }
-  #boss-hud .boss-bar .boss-seg:nth-of-type(2) { left: 66.666%; }
+  #boss-hud .boss-bar .boss-seg:nth-of-type(1) { left: 25%; }
+  #boss-hud .boss-bar .boss-seg:nth-of-type(2) { left: 50%; }
+  #boss-hud .boss-bar .boss-seg:nth-of-type(3) { left: 75%; }
+  #boss-hud .player-hp-row {
+    display: flex; align-items: center; gap: 7px; margin-top: 7px;
+    font-size: 11px; color: #bfeee2; letter-spacing: 0.04em;
+  }
+  #boss-hud .player-hp-row .player-bar {
+    position: relative; flex: 1 1 auto; height: 8px; border-radius: 4px; overflow: hidden;
+    background: rgba(210, 226, 222, 0.16);
+    border: 1px solid rgba(94, 234, 212, 0.38);
+  }
+  #boss-hud .player-hp-row .player-bar i {
+    display: block; height: 100%; width: 100%;
+    background: linear-gradient(90deg, #1fbfa8, #5eead4);
+    transition: width 0.2s ease, background 0.2s ease;
+  }
+  #boss-hud .player-hp-row .player-bar i.low {
+    background: linear-gradient(90deg, #e04422, #ff8c38);
+  }
+  #boss-hud .player-hp-text {
+    flex: 0 0 auto; font-weight: 600; color: #5eead4; font-variant-numeric: tabular-nums;
+  }
+  #maze-hp {
+    position: fixed; left: 14px; top: 296px; z-index: 24;
+    display: flex; align-items: center; gap: 7px;
+    width: min(230px, 52vw);
+    padding: 6px 9px; border-radius: 8px;
+    background: rgba(8, 24, 26, 0.72); border: 1px solid rgba(94, 234, 212, 0.30);
+    font-size: 11px; color: #bfeee2; letter-spacing: 0.04em;
+  }
+  #maze-hp[hidden] { display: none; }
+  #maze-hp .player-bar {
+    position: relative; flex: 1 1 auto; height: 8px; border-radius: 4px; overflow: hidden;
+    background: rgba(210, 226, 222, 0.16);
+    border: 1px solid rgba(94, 234, 212, 0.38);
+  }
+  #maze-hp .player-bar i {
+    display: block; height: 100%; width: 100%;
+    background: linear-gradient(90deg, #1fbfa8, #5eead4);
+    transition: width 0.2s ease, background 0.2s ease;
+  }
+  #maze-hp .player-bar i.low { background: linear-gradient(90deg, #e04422, #ff8c38); }
+  #maze-hp .maze-hp-text { flex: 0 0 auto; font-weight: 600; color: #5eead4; font-variant-numeric: tabular-nums; }
+  #damage-flash, #spore-haze, #death-fade {
+    position: fixed; inset: 0; pointer-events: none; opacity: 0;
+  }
+  #damage-flash {
+    z-index: 30;
+    background: radial-gradient(ellipse at center, rgba(255, 40, 20, 0) 42%, rgba(255, 40, 20, 0.55) 100%);
+  }
+  #spore-haze {
+    z-index: 29;
+    background: radial-gradient(ellipse at center, rgba(120, 220, 160, 0.05) 30%, rgba(64, 160, 96, 0.42) 100%);
+  }
+  #death-fade { z-index: 40; background: #04070a; }
   #boss-hud .boss-phase {
     margin-top: 4px; font-size: 11.5px; color: var(--dim);
     display: flex; justify-content: space-between; gap: 8px;
@@ -217,9 +461,10 @@
 
   #audio-banner {
     left: 50%; transform: translateX(-50%);
-    bottom: max(18px, env(safe-area-inset-bottom));
+    bottom: max(46px, calc(env(safe-area-inset-bottom, 0px) + 46px));
     padding: 9px 16px; font-size: 13px; color: var(--ink); display: flex; align-items: center; gap: 10px;
     border-color: rgba(92, 232, 207, 0.45); cursor: pointer; z-index: 20;
+    white-space: nowrap;
     transition: opacity 0.35s, transform 0.35s;
   }
   #audio-banner:hover { border-color: var(--teal); }
@@ -242,12 +487,34 @@
   }
   #controls button:hover { background: rgba(92, 232, 207, 0.14); }
   #controls button.on { border-color: var(--teal); color: var(--teal); }
+  #plock-hint {
+    left: 50%; transform: translateX(-50%);
+    bottom: calc(var(--safe-bottom) + 96px);
+    padding: 7px 14px; font-size: 12.5px; color: var(--ink);
+    z-index: 17; pointer-events: none; white-space: nowrap;
+  }
+  #plock-hint[hidden] { display: none; }
+  #btn-jump { display: none; }
+  @media (pointer: coarse), (max-width: 680px) {
+    #btn-jump {
+      display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 0;
+      position: fixed; right: var(--safe-right); bottom: calc(var(--safe-bottom) + 84px);
+      width: 56px; height: 56px; border-radius: 50%; z-index: 18;
+      font: inherit; font-size: 11px; line-height: 1.15; color: var(--ink);
+      background: rgba(10, 18, 20, 0.72); border: 1px solid var(--line);
+      backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+      cursor: pointer; touch-action: none; -webkit-tap-highlight-color: transparent;
+    }
+    #btn-jump:active { border-color: var(--teal); color: var(--teal); }
+  }
 
+  /* 迷宮頁不顯示左下操作/路線提示框：保留迷路感，路線提示不在迷宮內給答案（層主要求）。 */
   #help {
+    display: none;
     left: max(12px, env(safe-area-inset-left));
     bottom: max(14px, env(safe-area-inset-bottom));
     padding: 8px 12px; font-size: 12px; color: var(--dim);
-    max-width: 315px; line-height: 1.5;
+    max-width: clamp(160px, calc(50vw - 175px), 315px); line-height: 1.5;
   }
   #credit {
     right: max(12px, env(safe-area-inset-right));
@@ -282,8 +549,12 @@
       line-height: 1.4;
     }
     #hud.expanded {
-      max-width: min(244px, calc(100vw - var(--safe-left) - var(--safe-right)));
+      max-width: min(260px, calc(100vw - var(--safe-left) - var(--safe-right)));
+      z-index: 24;
     }
+    #hud .hud-summary { margin-top: 4px; padding-top: 4px; }
+    #hud .hud-ops-row { display: flex; }
+    #portrait-guide-card:not([hidden]) { display: block; }
     body.boss-hud-visible #hud,
     body.boss-hud-visible #hud.expanded {
       max-width: min(198px, 50vw);
@@ -384,14 +655,558 @@
       bottom: calc(var(--safe-bottom) + 94px);
     }
   }
+
+  /* ─── SAO Main Menu Button & Chamfered Polygonal Menu ─── */
+  #sao-menu-btn {
+    position: fixed;
+    right: max(12px, env(safe-area-inset-right));
+    top: max(50px, calc(env(safe-area-inset-top, 0px) + 50px));
+    z-index: 20;
+    padding: 1.5px;
+    border: 0;
+    background: linear-gradient(135deg, rgba(128, 240, 232, 0.78), rgba(76, 178, 206, 0.36) 55%, rgba(128, 240, 232, 0.72));
+    clip-path: polygon(11px 0, 100% 0, 100% calc(100% - 11px), calc(100% - 11px) 100%, 0 100%, 0 11px);
+    cursor: pointer;
+    font: inherit;
+    color: var(--ink);
+    min-width: 102px;
+    min-height: 42px;
+    filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.42));
+    transition: transform 0.16s ease, filter 0.18s ease, background 0.18s ease;
+  }
+  #sao-menu-btn .sao-btn-inner {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 39px;
+    padding: 7px 14px;
+    background: linear-gradient(180deg, rgba(14, 28, 38, 0.88), rgba(8, 17, 25, 0.90));
+    clip-path: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+    font-size: 13.5px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    color: #eef8f7;
+    white-space: nowrap;
+  }
+  #sao-menu-btn .sao-btn-diamond {
+    width: 9px;
+    height: 9px;
+    flex: 0 0 auto;
+    border: 1.5px solid #6ef0df;
+    background: rgba(92, 232, 207, 0.28);
+    transform: rotate(45deg);
+    box-shadow: 0 0 8px rgba(92, 232, 207, 0.65);
+    transition: border-color 0.18s, background 0.18s, box-shadow 0.18s;
+  }
+  #sao-menu-btn:hover,
+  #sao-menu-btn:focus-visible {
+    outline: none;
+    background: linear-gradient(135deg, rgba(242, 198, 118, 0.92), rgba(92, 232, 207, 0.68));
+    transform: translateY(-1px);
+  }
+  #sao-menu-btn.active {
+    background: linear-gradient(135deg, rgba(244, 196, 104, 0.95), rgba(226, 168, 78, 0.62));
+  }
+  #sao-menu-btn.active .sao-btn-diamond {
+    border-color: #ffe2a4;
+    background: #f0b856;
+    box-shadow: 0 0 10px rgba(240, 184, 86, 0.85);
+  }
+
+  /* ─── Shared aincrad-ui Body Content Styles (Light Frosted Panel) ─── */
+  .ac-menu #body-panel .sao-tab-stack,
+  .ac-menu #body-panel .sao-item-list,
+  .ac-menu #body-panel .sao-quest-list,
+  .ac-menu #body-panel .sao-help-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    font-size: 13.5px;
+    line-height: 1.5;
+    color: #243346;
+  }
+  .ac-menu #body-panel .sao-stat-hero {
+    padding: 10px 12px;
+    border-left: 3px solid #e59b28;
+    background: linear-gradient(100deg, rgba(255, 229, 181, 0.45), rgba(210, 222, 231, 0.35));
+    border-top: 1px solid rgba(194, 204, 212, 0.65);
+    border-right: 1px solid rgba(194, 204, 212, 0.65);
+    border-bottom: 1px solid rgba(194, 204, 212, 0.65);
+  }
+  .ac-menu #body-panel .sao-stat-hero-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 4px;
+  }
+  .ac-menu #body-panel .sao-stat-zone {
+    font-size: 15.5px;
+    font-weight: 700;
+    color: #1c2c3d;
+    letter-spacing: 0.04em;
+  }
+  .ac-menu #body-panel .sao-clock-readout {
+    font-size: 12.5px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: #53677b;
+  }
+  .ac-menu #body-panel .sao-tag-pill {
+    display: inline-block;
+    padding: 1px 8px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #13635c;
+    border: 1px solid rgba(25, 138, 128, 0.38);
+    background: rgba(25, 138, 128, 0.10);
+    clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%);
+  }
+  .ac-menu #body-panel .sao-kv-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .ac-menu #body-panel .sao-kv-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    padding: 7px 10px;
+    background: rgba(210, 222, 231, 0.34);
+    border-bottom: 1px solid rgba(189, 201, 212, 0.52);
+  }
+  .ac-menu #body-panel .sao-kv-key {
+    color: #53677b;
+    font-size: 12.5px;
+    font-weight: 600;
+    flex: 0 0 auto;
+  }
+  .ac-menu #body-panel .sao-kv-val {
+    color: #1f3042;
+    font-size: 13.5px;
+    font-weight: 600;
+    text-align: right;
+    overflow-wrap: anywhere;
+  }
+  .ac-menu #body-panel .sao-gauge-block,
+  .ac-menu #body-panel .sao-sub-block {
+    padding: 9px 11px;
+    border: 1px solid rgba(189, 201, 212, 0.72);
+    background: rgba(255, 255, 255, 0.56);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .ac-menu #body-panel .sao-goal-block {
+    border-left: 3px solid #1d8f84;
+  }
+  .ac-menu #body-panel .sao-gauge-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .ac-menu #body-panel .sao-gauge-track {
+    height: 6px;
+    background: rgba(132, 149, 166, 0.25);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+  .ac-menu #body-panel .sao-gauge-fill {
+    display: block;
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #1d9b8e, #37b8aa);
+    transition: width 0.25s ease;
+  }
+  .ac-menu #body-panel .sao-sub-note {
+    font-size: 13px;
+    color: #2f4256;
+    line-height: 1.5;
+  }
+  .ac-menu #body-panel .sao-badge-cyan,
+  .ac-menu #body-panel .sao-badge-gold,
+  .ac-menu #body-panel .sao-badge-dim {
+    font-size: 12px;
+    font-weight: 700;
+    padding: 1px 8px;
+    white-space: nowrap;
+    clip-path: polygon(5px 0, 100% 0, calc(100% - 5px) 100%, 0 100%);
+  }
+  .ac-menu #body-panel .sao-badge-cyan {
+    color: #115f58;
+    background: rgba(29, 155, 142, 0.16);
+    border: 1px solid rgba(29, 155, 142, 0.48);
+  }
+  .ac-menu #body-panel .sao-badge-gold {
+    color: #7c4906;
+    background: rgba(245, 171, 50, 0.24);
+    border: 1px solid rgba(214, 146, 26, 0.56);
+  }
+  .ac-menu #body-panel .sao-badge-dim {
+    color: #53677b;
+    background: rgba(132, 149, 166, 0.16);
+    border: 1px solid rgba(155, 174, 186, 0.48);
+  }
+  .ac-menu #body-panel .sao-empty-box {
+    padding: 18px 14px;
+    border: 1px dashed rgba(132, 149, 166, 0.65);
+    background: rgba(255, 255, 255, 0.50);
+    text-align: center;
+  }
+  .ac-menu #body-panel .sao-empty-title {
+    font-size: 14.5px;
+    font-weight: 700;
+    color: #243346;
+    margin-bottom: 6px;
+  }
+  .ac-menu #body-panel .sao-empty-desc {
+    margin: 0;
+    font-size: 13px;
+    color: #53677b;
+    line-height: 1.55;
+  }
+  .ac-menu #body-panel .sao-item-card,
+  .ac-menu #body-panel .sao-quest-card {
+    padding: 10px 11px;
+    border-left: 3px solid #2aa093;
+    background: rgba(255, 255, 255, 0.62);
+    border-top: 1px solid rgba(189, 201, 212, 0.65);
+    border-right: 1px solid rgba(189, 201, 212, 0.65);
+    border-bottom: 1px solid rgba(189, 201, 212, 0.65);
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .ac-menu #body-panel .sao-quest-card.done {
+    border-left-color: #e59b28;
+    background: linear-gradient(100deg, rgba(255, 229, 181, 0.34), rgba(255, 255, 255, 0.64));
+  }
+  .ac-menu #body-panel .sao-item-head,
+  .ac-menu #body-panel .sao-quest-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .ac-menu #body-panel .sao-item-title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+  .ac-menu #body-panel .sao-diamond-dot {
+    width: 7px;
+    height: 7px;
+    flex: 0 0 auto;
+    background: #e59b28;
+    transform: rotate(45deg);
+  }
+  .ac-menu #body-panel .sao-item-name,
+  .ac-menu #body-panel .sao-quest-title {
+    font-size: 14px;
+    font-weight: 700;
+    color: #1c2c3d;
+  }
+  .ac-menu #body-panel .sao-item-qty {
+    font-size: 14px;
+    font-weight: 700;
+    color: #9b5d09;
+    font-variant-numeric: tabular-nums;
+    flex: 0 0 auto;
+  }
+  .ac-menu #body-panel .sao-item-desc,
+  .ac-menu #body-panel .sao-quest-desc {
+    font-size: 13px;
+    color: #3a4f64;
+    line-height: 1.5;
+  }
+  .ac-menu #body-panel .sao-quest-flags {
+    font-size: 11.5px;
+    color: #53677b;
+    line-height: 1.45;
+  }
+  .ac-menu #body-panel .sao-help-row {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px 11px;
+    background: rgba(255, 255, 255, 0.58);
+    border: 1px solid rgba(189, 201, 212, 0.62);
+    border-left: 3px solid #287da5;
+  }
+  .ac-menu #body-panel .sao-help-key {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: #1d5d7e;
+  }
+  .ac-menu #body-panel .sao-help-desc {
+    font-size: 13px;
+    color: #2f4256;
+  }
+
+  /* ─── Staged Loading Gate Overlay & Cross-Page Arrival Ribbon ─── */
+  html.sao-tp-arriving #f005-loading {
+    display: none !important;
+  }
+  body.f005-loading #sao-menu-btn,
+  body.f005-loading #portrait-guide-card {
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+  }
+  #f005-loading {
+    position: fixed;
+    inset: 0;
+    z-index: 80;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    background: radial-gradient(circle at 50% 44%, #10323c 0%, #091d26 58%, #050f15 100%);
+    opacity: 1;
+    transition: opacity 0.36s ease;
+  }
+  #f005-loading.fading {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .f005-load-card {
+    width: min(360px, calc(100vw - 40px));
+    padding: 22px 20px 20px;
+    text-align: center;
+    border-top: 1px solid rgba(118, 232, 224, 0.56);
+    border-bottom: 1px solid rgba(118, 232, 224, 0.56);
+    background: linear-gradient(180deg, rgba(12, 28, 38, 0.78), rgba(7, 17, 25, 0.88));
+    clip-path: polygon(16px 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%, 0 16px);
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45);
+  }
+  .f005-load-eyebrow {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px;
+    letter-spacing: 0.24em;
+    color: #7ee8db;
+    margin-bottom: 8px;
+  }
+  .f005-load-title {
+    font-size: 18px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    color: #eef9f8;
+    margin-bottom: 16px;
+  }
+  .f005-load-bar {
+    width: 100%;
+    height: 5px;
+    background: rgba(210, 234, 234, 0.16);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+  #f005-loading-fill {
+    height: 100%;
+    width: 20%;
+    background: linear-gradient(90deg, #5ce8cf, #e2b878);
+    transition: width 0.22s ease;
+  }
+  .f005-load-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: 10px;
+    font-size: 13px;
+    letter-spacing: 0.1em;
+    color: #b8f2ea;
+  }
+  #f005-loading-pct {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px;
+    color: #e2c992;
+  }
+
+  #sao-intro-ribbon {
+    position: fixed;
+    left: 50%;
+    top: max(18px, calc(env(safe-area-inset-top, 0px) + 14px));
+    transform: translate(-50%, -8px);
+    z-index: 35;
+    padding: 8px 18px;
+    border: 1px solid rgba(118, 232, 226, 0.52);
+    background: rgba(8, 20, 30, 0.82);
+    color: #eefbfb;
+    font-size: 13.5px;
+    font-weight: 600;
+    letter-spacing: 0.10em;
+    clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+    pointer-events: none;
+    white-space: nowrap;
+    opacity: 0;
+    transition: opacity 0.34s ease, transform 0.34s ease;
+  }
+  #sao-intro-ribbon[hidden] { display: none; }
+  #sao-intro-ribbon.on {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+
+  /* ─── SAO Zone Banner (Top-Center, Non-Blocking) ─── */
+  #f005-zone-banner {
+    position: fixed;
+    left: 50%;
+    top: max(76px, calc(env(safe-area-inset-top, 0px) + 76px));
+    transform: translate(-50%, -10px);
+    width: max-content;
+    max-width: min(440px, calc(100vw - 32px));
+    z-index: 18;
+    opacity: 0;
+    pointer-events: none;
+    user-select: none;
+    transition: opacity 0.42s ease, transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  body.boss-hud-visible #f005-zone-banner {
+    top: max(148px, calc(env(safe-area-inset-top, 0px) + 148px));
+  }
+  #f005-zone-banner.on {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+  #f005-zone-banner.leaving {
+    opacity: 0;
+    transform: translate(-50%, -6px);
+    transition: opacity 0.55s ease, transform 0.55s ease;
+  }
+  body.f005-loading #f005-zone-banner {
+    opacity: 0 !important;
+    visibility: hidden;
+  }
+  .f005-zb-frame {
+    padding: 1.5px;
+    background: linear-gradient(135deg, rgba(128, 240, 232, 0.90), rgba(66, 156, 188, 0.38) 52%, rgba(128, 240, 232, 0.82));
+    clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
+    filter: drop-shadow(0 10px 24px rgba(0, 0, 0, 0.52));
+  }
+  .f005-zb-surface {
+    padding: 10px 22px 11px;
+    text-align: center;
+    background: linear-gradient(180deg, rgba(13, 27, 37, 0.88) 0%, rgba(8, 17, 25, 0.92) 100%);
+    clip-path: polygon(13px 0, 100% 0, 100% calc(100% - 13px), calc(100% - 13px) 100%, 0 100%, 0 13px);
+  }
+  .f005-zb-head {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+  }
+  .f005-zb-rule {
+    width: 24px;
+    height: 1px;
+    flex: 0 0 auto;
+    background: linear-gradient(90deg, transparent, rgba(110, 240, 223, 0.78));
+  }
+  .f005-zb-rule:last-child {
+    background: linear-gradient(90deg, rgba(110, 240, 223, 0.78), transparent);
+  }
+  .f005-zb-diamond {
+    width: 7px;
+    height: 7px;
+    flex: 0 0 auto;
+    border: 1.5px solid #6ef0df;
+    background: rgba(92, 232, 207, 0.32);
+    transform: rotate(45deg);
+    box-shadow: 0 0 8px rgba(92, 232, 207, 0.72);
+  }
+  .f005-zb-title {
+    font-size: 18px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    color: #eefbf9;
+    text-shadow: 0 0 14px rgba(92, 232, 207, 0.38);
+    white-space: nowrap;
+  }
+  .f005-zb-sub {
+    margin-top: 5px;
+    padding-top: 5px;
+    border-top: 1px solid rgba(92, 232, 207, 0.24);
+    font-size: 12px;
+    letter-spacing: 0.06em;
+    color: rgba(206, 236, 234, 0.88);
+    line-height: 1.35;
+  }
+  #f005-zone-banner[data-tone="boss"] .f005-zb-diamond {
+    border-color: #f4c678;
+    background: rgba(240, 184, 86, 0.34);
+    box-shadow: 0 0 9px rgba(240, 184, 86, 0.78);
+  }
+  #f005-zone-banner[data-tone="boss"] .f005-zb-sub {
+    color: #f6ddb0;
+    border-top-color: rgba(240, 184, 86, 0.32);
+  }
+
+  @media (max-width: 680px) {
+    #f005-zone-banner,
+    body.boss-hud-visible #f005-zone-banner {
+      top: calc(var(--safe-top) + 118px);
+      max-width: min(336px, calc(100vw - var(--safe-left) - var(--safe-right)));
+    }
+    .f005-zb-surface {
+      padding: 8px 14px 9px;
+    }
+    .f005-zb-head {
+      gap: 7px;
+    }
+    .f005-zb-rule {
+      width: 14px;
+    }
+    .f005-zb-title {
+      font-size: 15px;
+      letter-spacing: 0.10em;
+    }
+    .f005-zb-sub {
+      margin-top: 4px;
+      padding-top: 4px;
+      font-size: 11px;
+      letter-spacing: 0.04em;
+    }
+    #sao-menu-btn {
+      right: auto;
+      top: auto;
+      left: var(--safe-left);
+      bottom: calc(var(--safe-bottom) + 38px);
+      min-width: 96px;
+      min-height: 42px;
+    }
+    #sao-menu-btn .sao-btn-inner {
+      min-height: 39px;
+      padding: 6px 12px;
+      font-size: 13.5px;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #f005-zone-banner,
+    #f005-zone-banner.on,
+    #f005-zone-banner.leaving {
+      transform: translateX(-50%);
+      transition: opacity 0.25s ease;
+    }
+  }
 </style>
+<link rel="stylesheet" href="../../shared/aincrad-ui/menu.css">
 <script type="importmap">
-{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  }
+}
 </script>
   <meta name="robots" content="noindex, follow" />
 </head>
-<body>
+<body class="f005-loading">
 <canvas id="world" aria-label="第 5 層菌母巢道迷宮與深巢競技場 3D 漫遊原型"></canvas>
+<div id="center-reticle" aria-hidden="true"></div>
 
 <div id="hud" class="panel" aria-live="polite">
   <div class="hud-head">
@@ -406,6 +1221,10 @@
     <div class="row"><span class="k">氣味氛圍</span><span id="hud-scent">濃烈孢子霧與潮濕古石寒氣</span></div>
     <div class="row"><span class="k">塔鐘（JST）</span><span id="hud-sky">--:--</span></div>
     <div class="row"><span class="k">背景音樂</span><span id="hud-bgm">待點擊啟動</span></div>
+    <div class="hud-summary">
+      <div class="row hud-summary-row"><span class="k">目前目標</span><span id="hud-goal-summary">穿過菌膜門，以培養抑制劑擊敗菌母。</span></div>
+      <div class="row hud-summary-row hud-ops-row"><span class="k">操作摘要</span><span id="hud-ops-summary">左拖移動・右拖視角・靠近互動・左下選單</span></div>
+    </div>
   </div>
   <div class="bar"><i id="hud-hum-bar"></i></div>
   <div id="hud-inv" class="hud-inv">
@@ -413,20 +1232,72 @@
   </div>
 </div>
 
+<div id="spore-haze" aria-hidden="true"></div>
+<div id="damage-flash" aria-hidden="true"></div>
+<div id="death-fade" aria-hidden="true"></div>
+
+<div id="maze-hp" hidden role="status" aria-label="玩家 HP"><span>HP</span><span class="player-bar"><i id="maze-hp-bar"></i></span><span class="maze-hp-text" id="maze-hp-text">100</span></div>
 <div id="boss-hud" class="panel" hidden role="region" aria-label="Boss 遭遇狀態" aria-live="polite">
   <div class="boss-head">
     <span class="boss-name">菌母・米塞莉亞</span>
-    <span id="boss-hp-text" class="boss-hp-text">HP 3/3</span>
+    <span id="boss-hp-text" class="boss-hp-text">HP 12,000/12,000</span>
   </div>
-  <div class="boss-bar" id="boss-hp-track" role="progressbar" aria-label="菌母・米塞莉亞 生命值" aria-valuemin="0" aria-valuemax="3" aria-valuenow="3">
+  <div class="boss-bar" id="boss-hp-track" role="progressbar" aria-label="菌母・米塞莉亞 生命值" aria-valuemin="0" aria-valuemax="12000" aria-valuenow="12000">
     <i id="boss-hp-bar"></i>
     <span class="boss-seg" aria-hidden="true"></span>
     <span class="boss-seg" aria-hidden="true"></span>
+    <span class="boss-seg" aria-hidden="true"></span>
+  </div>
+  <div class="player-hp-row" id="player-hp-row">
+    <span>玩家 HP</span>
+    <div class="player-bar" role="progressbar" aria-label="玩家生命值" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" id="player-hp-track"><i id="player-hp-bar"></i></div>
+    <span id="player-hp-text" class="player-hp-text">100</span>
   </div>
   <div id="boss-phase" class="boss-phase">呼吸週期・觀察站位</div>
 </div>
 
 <div id="hint" class="panel"></div>
+
+<div id="f005-zone-banner" aria-live="polite" aria-atomic="true" aria-hidden="true">
+  <div class="f005-zb-frame">
+    <div class="f005-zb-surface">
+      <div class="f005-zb-head">
+        <span class="f005-zb-rule" aria-hidden="true"></span>
+        <span class="f005-zb-diamond" aria-hidden="true"></span>
+        <span class="f005-zb-title" id="f005-zb-title"></span>
+        <span class="f005-zb-diamond" aria-hidden="true"></span>
+        <span class="f005-zb-rule" aria-hidden="true"></span>
+      </div>
+      <div class="f005-zb-sub" id="f005-zb-sub"></div>
+    </div>
+  </div>
+</div>
+
+<div id="portrait-guide-card" hidden role="region" aria-label="首次操作與目前目標指引">
+  <div class="portrait-guide-surface">
+    <div class="portrait-guide-head">
+      <div class="portrait-guide-title-wrap">
+        <span class="portrait-guide-diamond" aria-hidden="true"></span>
+        <span class="portrait-guide-title">首次指引・操作與目標</span>
+      </div>
+      <button type="button" id="portrait-guide-close" aria-label="關閉首次操作與目標指引">✕</button>
+    </div>
+    <div class="portrait-guide-ops">
+      <div class="portrait-guide-op"><span class="portrait-guide-op-k">移動</span><span class="portrait-guide-op-v">左半邊拖曳</span></div>
+      <div class="portrait-guide-op"><span class="portrait-guide-op-k">視角</span><span class="portrait-guide-op-v">右半邊拖曳</span></div>
+      <div class="portrait-guide-op"><span class="portrait-guide-op-k">互動</span><span class="portrait-guide-op-v">靠近點互動鈕</span></div>
+      <div class="portrait-guide-op"><span class="portrait-guide-op-k">選單</span><span class="portrait-guide-op-v">左下「選單」</span></div>
+    </div>
+    <div class="portrait-guide-goal-box">
+      <div class="portrait-guide-goal-label">目前目標</div>
+      <div id="portrait-guide-goal">穿過菌膜門，以培養抑制劑擊敗菌母。</div>
+    </div>
+    <div class="portrait-guide-foot">
+      <span class="portrait-guide-note">之後可由選單或展開左上 HUD 查看</span>
+      <button type="button" id="portrait-guide-ok">知道了</button>
+    </div>
+  </div>
+</div>
 
 <button type="button" id="boss-interact-btn" class="panel" hidden aria-label="對菌母・米塞莉亞使用培養抑制劑">
   <span class="key-cap" aria-hidden="true">E</span>
@@ -447,12 +1318,12 @@
 </button>
 
 <div id="credit" class="panel">
-  SAO 100 Floors・v0.6 迷宮區・<a href="https://github.com/waterdolphinkiller/sao-100-floors/tree/main/floors/floor-005" target="_blank" rel="noopener">第 5 層規格</a>
+  SAO 100 Floors・v0.10 迷宮區・<a href="https://github.com/waterdolphinkiller/sao-100-floors/tree/main/floors/floor-005" target="_blank" rel="noopener">第 5 層規格</a>
 </div>
 
 <button type="button" id="audio-banner" class="panel">
   <span class="dot"></span>
-  <span class="lbl-full">點擊畫面或此處啟動共用 BGM 與迷宮聲景</span>
+  <span class="lbl-full">點擊此處啟動共用 BGM 與迷宮聲景</span>
   <span class="lbl-short">點擊啟動 BGM 與聲景</span>
 </button>
 
@@ -461,20 +1332,48 @@
   <button type="button" id="btn-reset" aria-label="回到迷宮入口層"><span class="ico">↺</span><span class="lbl-full"> 回到迷宮入口層</span><span class="lbl-short"> 入口層</span></button>
 </div>
 
+<div id="plock-hint" class="panel" hidden>點擊畫面鎖定滑鼠視角・ESC 釋放游標</div>
+
+<button type="button" id="btn-jump" aria-label="跳躍">⤒<span>跳躍</span></button>
+
 <div id="help" class="panel">
-  WASD／方向鍵移動・Shift 加快・E 互動・拖曳滑鼠環顧<br>
-  手機：左半邊拖曳移動、右半邊拖曳轉視角<br>
-  循五色菌光（青→藍→紫→緋→琥珀）深入菌母之室；南側回程傳送陣可返回遺跡挖掘場。
+  WASD／方向鍵移動・Shift 加快・E 互動・Space 跳躍・點擊畫面鎖定滑鼠環顧（ESC 釋放）<br>
+  手機：左半邊拖曳移動、右半邊拖曳轉視角、右下跳躍鈕跳躍<br>
+  深入巢道前往菌母之室；南側回程傳送陣可返回遺跡挖掘場。
 </div>
 
 <div id="stick"><i></i></div>
+
+<button type="button" id="sao-menu-btn" aria-haspopup="dialog" aria-expanded="false" aria-controls="window" aria-label="開啟 SAO 系統選單">
+  <span class="sao-btn-inner">
+    <span class="sao-btn-diamond" aria-hidden="true"></span>
+    <span>選單</span>
+  </span>
+</button>
+
+<dialog id="window"></dialog>
+
+<div id="f005-loading" role="status" aria-live="polite" aria-label="載入第 5 層菌母巢道迷宮">
+  <div class="f005-load-card">
+    <div class="f005-load-eyebrow">AINCRAD // FLOOR 005 LABYRINTH</div>
+    <div class="f005-load-title">菌母巢道迷宮與深巢競技場</div>
+    <div class="f005-load-bar"><div id="f005-loading-fill"></div></div>
+    <div class="f005-load-meta">
+      <span id="f005-loading-stage">校準菌光地標</span>
+      <span id="f005-loading-pct">20%</span>
+    </div>
+  </div>
+</div>
+
+<div id="sao-intro-ribbon" hidden aria-hidden="true">◆ 第五層 菌母巢道迷宮・入口層</div>
+
 <div id="sao-tp-overlay" aria-hidden="true">
   <canvas id="sao-tp-canvas"></canvas>
   <div id="sao-tp-label"></div>
 </div>
 
 <script type="module">
-  import { startLabyrinth } from './labyrinth.js?v=1';
+  import { startLabyrinth } from './labyrinth.js?v=6';
   startLabyrinth();
 </script>
   <a id="sao-seo-backlink" href="../../" style="position:fixed;bottom:8px;left:50%;transform:translateX(-50%);z-index:25;padding:4px 12px;border-radius:999px;background:rgba(8,10,14,0.72);border:1px solid rgba(201,169,110,0.38);color:#e6ce9e;font-family:monospace;font-size:11px;letter-spacing:0.06em;text-decoration:none;opacity:0.74;backdrop-filter:blur(8px);white-space:nowrap;" title="返回 SAO 100 Floors 百層觀測塔">🏰 SAO 100 Floors 觀測塔 ↗</a>

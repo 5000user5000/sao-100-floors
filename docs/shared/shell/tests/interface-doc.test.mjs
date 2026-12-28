@@ -208,13 +208,15 @@ async function walkToDoorAndInteract(env) {
   return result;
 }
 
-async function mountExample(opts) {
+// activate：mount 回來之後是不是照主程式的做法叫一次 activate()（沒有就不叫）
+async function mountExample({ activate = true, ...opts } = {}) {
   const env = fakeServices(opts);
   const scope = createScope('test');
   const host = { clientWidth: 800, clientHeight: 600, append() {} };
   const instance = await mountMinimal(host, env.services, {
     signal: new AbortController().signal, scope, floor: 999, scene: 'hall', safePoint: 'gate', log: console,
   });
+  if (activate) instance.activate?.();
   return { ...env, instance };
 }
 
@@ -224,6 +226,16 @@ test('範例：有 save 時先寫旗標，寫入成功才換層', () => withBrow
     assert.equal(await walkToDoorAndInteract(env), 'accepted');
     assert.deepEqual(env.calls.saves, [['flag.set', { name: 'door_used', value: true }]]);
     assert.deepEqual(env.calls.travel, [[80, 'town']]);
+  } finally { await env.instance.unmount(); }
+}));
+
+test('範例：activate() 之前不開始更新，activate() 呼叫之後才訂閱 frame，只訂閱一次', () => withBrowserStubs(async () => {
+  const env = await mountExample({ withSave: false, activate: false });
+  try {
+    assert.equal(typeof env.instance.activate, 'function', '範例要示範 activate()');
+    assert.equal(env.frame.subs.length, 0, 'mount 的時候不訂閱 frame');
+    env.instance.activate();
+    assert.equal(env.frame.subs.length, 1);
   } finally { await env.instance.unmount(); }
 }));
 
@@ -247,7 +259,7 @@ test('範例：寫入失敗時不換層，顯示提示', () => withBrowserStubs(
 // ---- 對照程式：README 的表、網址參數、共用系統清單 ----
 
 const readme = read(readmePath);
-const URL_PARAMS = ['floor', 'scene', 'linkstart', 'esc', 'dev', 'touch', 'hudDebug'];
+const URL_PARAMS = ['floor', 'scene', 'linkstart', 'esc', 'dev', 'touch', 'hudDebug', 'towerTime'];
 
 // 列出目錄下所有檔案（相對路徑，用 / 分隔）
 function listFiles(dir, rel = '') {
@@ -387,6 +399,52 @@ test('實作狀態表有一列寫 ui.menuOpen、ui.onMenuChange 是草案', () =
   const table = doc.slice(doc.indexOf('## 8. 實作狀態'));
   const rows = table.split('\n').filter((line) => line.startsWith('|') && MENU_NAMES.every((n) => line.includes(n)));
   assert.equal(rows.length, 1, '狀態表沒有 ui.menuOpen、ui.onMenuChange 這一列');
+  assert.ok(rows[0].includes('草案'));
+});
+
+// ── services.almanac（曆書，草案）──
+
+const almanacSection = () => {
+  const start = doc.search(/^### 4\.7 .*almanac/m);
+  assert.ok(start >= 0, '找不到曆書服務那一節（4.7）');
+  const end = doc.indexOf('\n## ', start + 1);
+  return doc.slice(start, end < 0 ? undefined : end);
+};
+
+test('曆書服務那一節提到 services.almanac，標題帶草案，也寫了四個事件', () => {
+  const section = almanacSection();
+  assert.ok(section.includes('services.almanac'));
+  assert.match(section.split('\n')[0], /草案/);
+  for (const name of ['calendar.start', 'calendar.end', 'clock.hour', 'weather.lightning']) {
+    assert.ok(section.includes(name), `沒有提到 ${name}`);
+  }
+});
+
+test('曆書服務那一節寫清楚：塔內時間（UTC+9）、只送資料不畫、舊頁收不到、怎麼關掉', () => {
+  const section = almanacSection();
+  assert.match(section, /塔內時間（UTC\+9）/);
+  assert.match(section, /時區/);
+  assert.match(section, /不畫|不會畫/);
+  assert.match(section, /嵌入的舊頁[^\n]*(收不到|不會收到)/);
+  assert.ok(section.includes('almanac: false'));
+  assert.match(section, /shown`[^\n]*`null`/);
+  assert.ok(section.includes('coreEndMs'), '曆書那一節沒有 coreEndMs（fantasy 已拿掉）');
+});
+
+test('曆書服務那一節附 js 例子，語法正確；每個方法名都有提到', () => {
+  const section = almanacSection();
+  const blocks = fencedBlocks(section).filter((b) => b.lang === 'js');
+  assert.ok(blocks.length > 0, '沒有 js 例子');
+  assert.ok(blocks.some((b) => b.code.includes('subscribe') && b.code.includes('services.almanac')));
+  for (const name of ['enabled', 'now()', 'subscribe', 'on(', 'override', 'forecast']) {
+    assert.ok(section.includes(name), `沒有提到 ${name}`);
+  }
+});
+
+test('實作狀態表有一列寫 services.almanac 是草案', () => {
+  const table = doc.slice(doc.indexOf('## 8. 實作狀態'));
+  const rows = table.split('\n').filter((line) => line.startsWith('|') && line.includes('services.almanac'));
+  assert.equal(rows.length, 1, '狀態表沒有 services.almanac 這一列');
   assert.ok(rows[0].includes('草案'));
 });
 
@@ -768,17 +826,34 @@ test('README 系統選單那一段寫出設定頁會標出這一層沒有用到�
 
 // ---- 存檔位置、矮畫面的結果顯示 ----
 
-test('存檔的場景和安全點不再寫成 progression.scene、progression.safe_point，改寫在該層世界資料的 shell 底下，並寫明是暫時的', () => {
+test('存檔的場景和安全點不寫成 progression.scene、progression.safe_point，記在全域的 progression.resume，不再說放在世界資料底下', () => {
   assert.ok(!doc.includes('`progression.scene`'), 'INTERFACE 還寫著 progression.scene');
   assert.ok(!doc.includes('`progression.safe_point`'), 'INTERFACE 還寫著 progression.safe_point');
   const s = sec('## 5. 換層', '## 6.');
-  assert.ok(s.includes('世界資料') && s.includes('`shell`'), '§5 沒有寫場景和安全點放在該層世界資料的 shell 底下');
-  assert.ok(s.includes('暫時'), '§5 沒有寫這是暫時的位置');
+  assert.ok(s.includes('`progression.resume`'), '§5 沒有寫場景和安全點記在 progression.resume');
+  assert.ok(!s.includes('`floor080_world.shell'), '§5 還寫著第 80 層的世界資料底下有 shell');
 });
 
 test('README 寫頁尾藏起來時結果改顯示在狀態列（內容區前面），不再寫看不到結果', () => {
   assert.ok(!readme.includes('看不到結果'), 'README 還寫著看不到結果');
   assert.ok(readme.includes('狀態列'), 'README 沒有寫頁尾藏起來時結果顯示在狀態列');
+});
+
+test('README 的開發分頁那一段寫了天氣和節日那一區', () => {
+  assert.ok(readmeLine('轉移門清單').includes('天氣和節日'), 'README 開發分頁沒有寫天氣和節日');
+});
+
+test('§2 描述檔欄位表有 almanac 那一列，標草案', () => {
+  const rows = sec('## 2. 樓層描述檔', '## 3.').split('\n').filter((l) => l.startsWith('|') && l.includes('`almanac`'));
+  assert.ok(rows.length >= 1, '§2 的描述檔欄位表沒有 almanac');
+  assert.ok(rows[0].includes('草案'), 'almanac 那一列沒有草案');
+});
+
+test('§4 卸載後的表有 almanac 的 now、subscribe、override 三列，寫明卸載後的行為', () => {
+  const t = sec('## 4. 服務', '### 4.1');
+  assert.ok(t.includes('`almanac.now()`'), '§4 的表沒有 almanac.now()');
+  assert.ok(t.includes('`almanac.subscribe`'), '§4 的表沒有 almanac.subscribe');
+  assert.ok(t.includes('`almanac.override`'), '§4 的表沒有 almanac.override');
 });
 
 // ---- Esc 的情況 ----
@@ -796,12 +871,42 @@ test('Esc 那一段不再寫「畫布沒焦點時主程式直接開系統選單�
   assert.ok(!s.includes('主程式直接開系統選單。') || s.includes('焦點在場景容器外面'), 'Esc 那一段還用舊的直接開選單寫法');
 });
 
+test('曆書的 override 寫了 fadeS：0 是馬上切換，沒寫用 20 秒，壞的值當沒寫並記警告', () => {
+  const s = sec('### 4.7 `almanac`', '## 5.');
+  assert.ok(s.includes('fadeS'), '§4.7 沒有 fadeS');
+  assert.ok(s.includes('馬上切換'), '§4.7 沒有寫 0 是馬上切換');
+  assert.ok(s.includes('20 秒'), '§4.7 沒有寫預設 20 秒');
+  assert.ok(s.includes('警告'), '§4.7 沒有寫壞的值會記警告');
+});
+
+test('曆書開著時，壞的暫時天氣會被拿掉（從最後加的那一筆開始），拿掉的那幾筆解除函式沒有作用，now() 不會因此變成 null', () => {
+  const s = sec('### 4.7 `almanac`', '## 5.');
+  assert.ok(s.includes('最後加的'), '§4.7 沒有寫從最後加的那一筆開始拿掉');
+  assert.ok(s.includes('拿掉'), '§4.7 沒有寫拿掉');
+  assert.ok(s.includes('解除函式') && s.includes('沒有作用'), '§4.7 沒有寫被拿掉的那幾筆解除函式沒有作用');
+});
+
+test('§4.7 寫了 now() 什麼時候是 null（關掉時，或算不出來而且還沒有算出過快照），範例讀快照前先檢查', () => {
+  const s = sec('### 4.7 `almanac`', '## 5.');
+  assert.ok(s.includes('還沒有算出過'), '§4.7 沒有寫算不出來且還沒有快照時 now() 是 null');
+  assert.ok(s.includes('先檢查'), '§4.7 沒有寫讀 now() 的結果之前要先檢查');
+  assert.ok(s.includes('if (!snap)'), '§4.7 的範例沒有先檢查 snap 是不是 null');
+});
+
+test('§4.7 寫了 window.__shell.almanac 和開發分頁讀目前場景的那一份，看得到劇情天氣，預報不把暫時天氣算進去', () => {
+  const s = sec('### 4.7 `almanac`', '## 5.');
+  assert.ok(s.includes('window.__shell.almanac'), '§4.7 沒有提 window.__shell.almanac');
+  assert.ok(s.includes('開發分頁'), '§4.7 沒有提開發分頁');
+  assert.ok(s.includes('劇情'), '§4.7 沒有寫來源顯示「劇情」');
+  assert.ok(s.includes('不把暫時天氣'), '§4.7 沒有寫預報不把暫時天氣算進去');
+});
+
 // ---- 換層的寫入階段、存檔欄位路徑、儲存出問題、嵌入舊頁的輸入 ----
 
 test('§5 第 7 步不再寫「仍是最新的請求，才更新網址和標題」，只有交出操作和焦點才看是不是最新的', () => {
   const s = sec('## 5. 換層', '## 6.');
   assert.ok(!s.includes('而且這仍然是最新的請求，才更新目前場景、網址、標題'), '§5 還寫著網址和標題要等最新的請求才更新');
-  assert.ok(s.includes('交出操作和焦點'), '§5 沒有把交出操作和焦點單獨寫出來');
+  assert.ok(s.includes('才交出操作並嘗試聚焦'), '§5 沒有把交出操作和焦點單獨寫出來');
 });
 
 test('§5 分開寫寫入之前、寫入中（寫成功、寫失敗）的差別，被取代的那一列只限寫入之前', () => {
@@ -813,23 +918,55 @@ test('§5 分開寫寫入之前、寫入中（寫成功、寫失敗）的差別�
   assert.ok(row && row.includes('寫入之前'), '§5 的「被更新的請求取代」那一列沒有限定在寫入之前');
 });
 
-test('文件寫的存檔欄位路徑（第 80 層的例子），和換層提交實際寫進記憶體後端的一致', async () => {
+test('文件寫的續玩位置欄位和例子（第 80 層的小院），和換層提交實際寫進記憶體後端的一致', async () => {
   const { createSaveService } = await import('../services/save.js');
   const { memoryAdapter } = await import('../../aincrad-save/save.js');
   const adapter = memoryAdapter();
   const save = createSaveService({ adapter, handle: () => 'Tester', channel: null, log: { warn() {} } });
   try {
-    assert.deepEqual(await save.commitTravel(80, 'yard', 'yard-gate'), { ok: true });
+    assert.deepEqual(await save.commitTravel(80, 'yard', 'yard-gate'), { ok: true, persistent: true });
     const stored = JSON.parse(adapter.map.get('main'));
     assert.equal(stored.progression.current_floor, 80);
-    assert.equal(stored.floor080_world.shell.scene, 'yard');
-    assert.equal(stored.floor080_world.shell.safe_point, 'yard-gate');
+    assert.deepEqual(stored.progression.resume, { floor: 80, scene: 'yard', safe_point: 'yard-gate' });
+    assert.equal(stored.floor080_world, undefined);
   } finally {
     save.close?.();
   }
   const s = sec('## 5. 換層', '## 6.');
-  assert.ok(s.includes('`floor080_world.shell.scene`') && s.includes('`floor080_world.shell.safe_point`'), '§5 沒有寫第 80 層確切的欄位路徑');
-  assert.ok(s.includes('`yard`') && s.includes('`yard-gate`'), '§5 的例子沒有寫小院和它的安全點');
+  assert.ok(s.includes('`progression.resume`'), '§5 沒有寫 progression.resume');
+  assert.ok(s.includes("`{ floor: 80, scene: 'yard', safe_point: 'yard-gate' }`"), '§5 的例子沒有寫第 80 層小院的完整內容');
+});
+
+test('§5 寫明續玩位置只有一格、主程式還不會讀它、舊的 world.shell 不再更新也不讀不清', () => {
+  const s = sec('## 5. 換層', '## 6.');
+  const line = s.split('\n').find((l) => l.includes('`progression.resume`'));
+  assert.ok(line, '§5 沒有講 progression.resume 的那一條');
+  for (const word of ['只有一格', '不再寫樓層私有的', '還不會讀', '預設入口', '不再更新', '不讀', '不清']) {
+    assert.ok(line.includes(word), `§5 續玩位置那一條沒有「${word}」`);
+  }
+  assert.ok(line.includes('`floor<樓層>_world.shell`'), '§5 沒有寫舊版的欄位路徑');
+  assert.ok(!line.includes('暫時的位置'), '§5 還寫著「暫時的位置」');
+});
+
+test('INTERFACE 整份不再說場景和安全點放在世界資料的 shell 底下；實作狀態表寫 progression.resume 只寫、讀取還沒做', () => {
+  assert.ok(!/世界資料的 `shell` 底下/.test(doc), 'INTERFACE 還寫著場景和安全點放在世界資料的 shell 底下');
+  const rows = doc.split('\n').filter((l) => l.startsWith('|'));
+  const written = rows.find((l) => l.includes('`progression.resume`'));
+  assert.ok(written, '實作狀態表沒有 progression.resume 那一列');
+  assert.ok(written.includes('已實作') && written.includes('只寫'), '實作狀態表沒有寫 progression.resume 目前只寫');
+  const read = rows.find((l) => l.includes('續玩位置') && l.includes('尚未實作'));
+  assert.ok(read, '實作狀態表沒有把「開機時讀續玩位置」列成尚未實作');
+});
+
+test('README 的存檔服務那一列：續玩位置記在 progression.resume、目前只寫，兩份文件都不再說放在世界資料的 shell 底下', () => {
+  for (const [name, text] of [['INTERFACE', doc], ['README', readme]]) {
+    assert.ok(!/世界資料的 `shell` 底下/.test(text), `${name} 還寫著場景和安全點放在世界資料的 shell 底下`);
+  }
+  const row = readme.split('\n').find((l) => l.startsWith('|') && l.includes('`services/save.js`'));
+  assert.ok(row, 'README 沒有 services/save.js 那一列');
+  assert.ok(row.includes('`progression.resume`'), 'README 的 services/save.js 那一列沒有寫 progression.resume');
+  assert.ok(row.includes('還不會讀'), 'README 的 services/save.js 那一列沒有寫主程式還不會讀續玩位置');
+  assert.ok(!row.includes('暫時的做法'), 'README 的 services/save.js 那一列還寫著暫時的做法');
 });
 
 test('INTERFACE 和 README 都不再寫 progression.scene、progression.safe_point', () => {
@@ -884,6 +1021,14 @@ test('§7 有「接入條件」一節：寫主程式保證什麼、不保證什�
   assert.ok(s.includes('接入條件'), '§7 沒有接入條件一節');
   assert.ok(s.includes('主程式保證') && s.includes('主程式不保證'), '§7 沒有分開寫保證和不保證');
   assert.ok(s.includes('主程式的畫面蓋著時'), '§7 沒有寫沒接通知的舊頁仍可能收到按鍵');
+});
+
+test('§4.7 寫曆書的回呼規則：連續 10 輪的上限、同一輪的順序、哪些欄位變了會通知（含 fadeS、shown，不含 ms、untilMs）', () => {
+  const s = sec('### 4.7 `almanac`', '## 5.');
+  assert.ok(s.includes('連續 10 輪'), '§4.7 沒有寫連續 10 輪的上限');
+  assert.ok(s.includes('同一輪') && s.includes('最新'), '§4.7 沒有寫同一輪的順序和最後一份是最新的');
+  assert.ok(s.includes('`fadeS`') && s.includes('`shown`'), '§4.7 的會通知欄位沒有 fadeS 和 shown');
+  assert.ok(s.includes('`ms`') && s.includes('`untilMs`') && s.includes('不通知'), '§4.7 沒有寫 ms、untilMs 變了不通知');
 });
 
 test('§8 實作狀態表有 type input 的操作權通知那一列，標草案', () => {
@@ -969,4 +1114,437 @@ test('§4.6 的設定段只寫一次「舊頁用它自己的設定」，沒有�
   const s = sec('### 4.6', '## 5.');
   const hits = s.match(/(用它自己的設定|它用自己的設定)/g) ?? [];
   assert.equal(hits.length, 1, `§4.6 出現了 ${hits.length} 次舊頁用自己設定的句子`);
+});
+
+test('嵌入舊頁那一節有「子頁自己回報載入完成」段落：訊息的樣子、readyMessage 怎麼開、範例、標草案', () => {
+  const s = sec('## 7.', '## 8.');
+  assert.ok(s.includes('子頁自己回報載入完成'), '§7 沒有這個段落');
+  for (const word of ["'aincrad-shell-frame'", "type: 'ready'", 'readyMessage', 'readyMessage: true', 'window.parent.postMessage', "'*'", 'event.source', "'null'", '草案', 'failedWhen']) {
+    assert.ok(s.includes(word), `§7 的這個段落沒有「${word}」`);
+  }
+  assert.ok(/readyMessage[^\n]*\|/.test(s), '§7 的參數表沒有 readyMessage 這一列');
+});
+
+test('實作狀態表有一列寫子頁用 postMessage 回報載入完成，標草案', () => {
+  const row = doc.split('\n').find((l) => l.startsWith('|') && l.includes('readyMessage'));
+  assert.ok(row && row.includes('草案'), '§8 沒有 readyMessage 的草案列');
+});
+
+test('子頁回報那一段寫清楚：來源要完全相符才算就緒、null 來源只供檢視不再等、failedWhen 丟錯先不下結論、三種來源的範例', () => {
+  const s = sec('## 7.', '## 8.');
+  for (const word of ['完全等於頁框網址的來源', '不算就緒，也不再等', '只供檢視', '這一輪不下結論', '同一個來源', '不同來源', '被隔離的頁面', 'SHELL_ORIGIN', '不是子頁自己的來源']) {
+    assert.ok(s.includes(word), `§7 的子頁回報段落沒有「${word}」`);
+  }
+});
+
+test('子頁回報那一段寫清楚：回報只對送出它的那份文件有效、重新整理後作廢、隔離頁知道來源時優先指定；不再有 load 之後再送的建議和不保證的說法', () => {
+  const s = sec('## 7.', '## 8.');
+  for (const word of ['回報只對送出它的那一份文件有效', '重新整理', '作廢', '第一次 `load` 之前', '優先指定', '只有同來源', '馬上確定「只供檢視」', '不記錄進度', '主程式和子頁之間另外的確認方式', '等第一次 `load` 再判定', '若先逾時', '不是它下載的檔案', '依來源分開']) {
+    assert.ok(s.includes(word), `§7 的子頁回報段落沒有「${word}」`);
+  }
+  for (const word of ['在自己的 `load` 事件之後再送', '不保證是同一份文件', '來源變成 `null`）時，只能當成「只供檢視」']) {
+    assert.ok(!s.includes(word), `§7 的子頁回報段落不該再有「${word}」`);
+  }
+  // 三種範例各自留著呼叫的那一行
+  assert.equal((s.match(/^reportReady\(\);$/gm) ?? []).length, 3, '三個範例最後都要呼叫 reportReady()');
+});
+
+test('換層一節寫明按下「重新載入」之後這一頁的行為：不再接受換層、排隊的請求失效、寫入照常收尾但不交出操作權、有「再試一次」', () => {
+  const s = sec('## 5. 換層', '## 6.');
+  for (const phrase of ['正在重新載入', '不再接受換層', '排隊中的換層請求', '失效', '不交出操作權', '再試一次', '沒有取消']) {
+    assert.ok(s.includes(phrase), `§5 沒有寫「${phrase}」`);
+  }
+  assert.equal(s.includes('排隊中的換層請求會被丟掉'), false, '舊的說法（沒有真的做到）要改掉');
+});
+
+test('lastTravel 的狀態清單列了 leaving，並說明是按下「重新載入」之後', () => {
+  const line = doc.split('\n').find((l) => l.includes('window.__shell.lastTravel') && l.includes('status'));
+  assert.ok(line && line.includes("'leaving'"), 'lastTravel 的狀態清單沒有 leaving');
+  assert.ok(line.includes('重新載入'), '沒有說明 leaving 是按下重新載入之後');
+});
+
+test('換層一節寫明按下「重新載入」先嘗試把網址換成目的地；更新成功後瀏覽器重新整理也去目的地，更新失敗時請按「再試一次」', () => {
+  const s = sec('## 5. 換層', '## 6.');
+  for (const phrase of ['先嘗試把目前網址換成目的地', '網址更新成功後', '用瀏覽器重新整理', '若網址更新失敗', '請按畫面上的「再試一次」']) {
+    assert.ok(s.includes(phrase), `§5 沒有寫「${phrase}」`);
+  }
+});
+
+test('換層一節寫明按下「重新載入」的當下排隊的請求就失效', () => {
+  const s = sec('## 5. 換層', '## 6.');
+  for (const phrase of ['按下的當下']) {
+    assert.ok(s.includes(phrase), `§5 沒有寫「${phrase}」`);
+  }
+});
+
+test('換層一節寫明離開期間樓層呼叫 travel.request 回 false、不排計時器', () => {
+  const s = sec('## 5. 換層', '## 6.');
+  for (const phrase of ['`services.travel.request` 直接回 `false`', '不排計時器']) {
+    assert.ok(s.includes(phrase), `§5 沒有寫「${phrase}」`);
+  }
+});
+
+test('換層一節寫明已經收掉的「重新載入」按鈕不能再讓這一頁離開', () => {
+  const s = sec('## 5. 換層', '## 6.');
+  for (const phrase of ['已經收掉的「重新載入」按鈕']) {
+    assert.ok(s.includes(phrase), `§5 沒有寫「${phrase}」`);
+  }
+});
+
+// ---- legacy_skip_login：登入出錯時單層網址帶的參數 ----
+test('§2 描述檔表有 legacy_skip_login 那一列，標草案，寫明只用在登入出錯的畫面、沒宣告的樓層網址不變', () => {
+  const row = doc.split('\n').find((l) => l.startsWith('|') && l.includes('`legacy_skip_login`'));
+  assert.ok(row && row.includes('草案'), '§2 描述檔表沒有 legacy_skip_login 的草案列');
+  const s = sec('## 2. 樓層描述檔', '## 3.');
+  const at = s.indexOf('- `legacy_skip_login`');
+  assert.ok(at >= 0, '§2 沒有 legacy_skip_login 的說明段');
+  const para = s.slice(at);
+  assert.ok(para.includes('登入出錯') && para.includes('開原本的單層網址'), '§2 沒有寫只用在登入出錯的畫面');
+  assert.ok(para.includes('沒宣告') && para.includes('不變'), '§2 沒有寫沒宣告的樓層網址不變');
+  assert.ok(para.includes('非空字串') && para.includes('檢查不過'), '§2 沒有寫形狀規則');
+});
+
+test('§8 實作狀態表有 legacy_skip_login 的草案列', () => {
+  const rows = sec('## 8. 實作狀態', '@@沒有這一段@@').split('\n').filter((l) => l.startsWith('|'));
+  const row = rows.find((l) => l.includes('legacy_skip_login'));
+  assert.ok(row && row.includes('草案'), '§8 沒有 legacy_skip_login 的草案列');
+});
+
+test('README 的 boot-login.js 那一列寫出登入出錯時單層網址套用樓層宣告的參數', () => {
+  const row = readme.split('\n').find((l) => l.startsWith('|') && l.includes('`boot-login.js`'));
+  assert.ok(row && row.includes('legacy_skip_login'), 'README 沒有寫 legacy_skip_login');
+});
+
+test('frame.onFrame：dt 上限寫 0.05，不再寫 0.1；說明給的是實際經過的時間、固定步長由樓層自己做', () => {
+  const part = section('### 4.2 `frame`', '### 4.3');
+  assert.ok(part.includes('0.05'), '§4.2 沒有寫 0.05');
+  assert.ok(!part.includes('0.1'), '§4.2 還有 0.1');
+  assert.match(part, /實際經過的時間/);
+  assert.match(part, /固定步長的物理由樓層自己做/);
+});
+
+test('描述檔的 title_en：樓層和場景各有一列，寫明選填、主程式現在還沒有拿它顯示任何東西', () => {
+  const part = section('## 2. 樓層描述檔', '## 3.');
+  const floorRow = part.split('\n').find((l) => l.startsWith('| `title_en`'));
+  const sceneLine = part.split('\n').find((l) => l.trim().startsWith('- `title_en`'));
+  for (const [label, line] of [['樓層', floorRow], ['場景', sceneLine]]) {
+    assert.ok(line, `§2 沒有${label}層級的 title_en`);
+    assert.match(line, /還沒有拿它顯示任何東西/, `${label}的 title_en 沒寫還沒有用來顯示`);
+    assert.match(line, /非空字串/, `${label}的 title_en 沒寫格式`);
+  }
+  assert.match(floorRow, /\|\s*否\s*\|/, '樓層的 title_en 要標選填');
+  assert.match(sceneLine, /選用/, '場景的 title_en 要標選用');
+});
+
+test('INTERFACE 第 6 節：路石快捷傳送的清單名稱是 waystone-travel，對照表在 SHARED_DIR_NAMES，舊名字 travel 還認得並提醒', () => {
+  const section = doc.slice(doc.indexOf('## 6.'), doc.indexOf('## 7.'));
+  assert.ok(section.includes('`waystone-travel`'), '沒寫新名字');
+  assert.ok(section.includes('SHARED_DIR_NAMES'), '沒寫對照表');
+  const old = section.split('\n').find((l) => l.includes('舊名字') && l.includes('`travel`'));
+  assert.ok(old, '沒寫舊名字 travel');
+  assert.match(old, /認得/);
+  assert.match(old, /提醒/);
+});
+
+test('共用系統分三類：玩法和資料型的要樓層有放資料才接上；系統選單是固定的那幾頁，樓層的商店不佔頁籤', () => {
+  const doc = readFileSync(new URL('../INTERFACE.md', import.meta.url), 'utf8');
+  assert.ok(doc.includes('樓層有放對應的資料才接上'), '沒有寫玩法和資料型系統要樓層有放資料才接上');
+  assert.ok(!doc.includes('預設都接上') && !doc.includes('就是清單上的全部接上'), '還留著「預設都接上」的舊說法');
+  assert.ok(doc.includes('系統選單是固定的那幾頁，每一層都一樣。'), '沒有寫系統選單是固定的那幾頁');
+  assert.ok(doc.includes('不佔選單的頁籤') && doc.includes('提供玩法邏輯，不含畫面。入口和畫面由樓層自己做。'), '沒有寫樓層的商店不佔頁籤、共用模組不含畫面');
+});
+
+test('切回分頁時 dt 怎麼重新起算寫了；改名之後 context.shared 只有新名字也寫了', () => {
+  const doc = readFileSync(new URL('../INTERFACE.md', import.meta.url), 'utf8');
+  assert.ok(doc.includes('收到切回來的通知之後，第一幀的 `dt` 是 0。瀏覽器如果在通知之前就先送出幀，那些幀照常算，各不超過 0.05。'), '沒有寫通知之前先送出幀的情況');
+  assert.ok(!doc.includes('不保證把隱藏期間算進去'), '還留著舊的說法');
+  assert.ok(doc.includes('交給場景的 `context.shared` 裡只有 `waystone-travel`，沒有 `travel`'), '沒有寫 context.shared 只有新名字');
+  assert.ok(doc.includes('系統選單固定的那幾頁不看這些開關'), '沒有寫固定的選單頁不看開關');
+});
+
+test('§4.2 frame.onFrame：dt 的上下限和壞時間戳寫了；第二個參數照原樣交出', () => {
+  const part = section('### 4.2 `frame`', '### 4.3');
+  assert.match(part, /在 0 到 0\.05 之間/);
+  assert.match(part, /不會是負的/);
+  assert.match(part, /時間戳倒退或不是有限的數字時，那一幀的 `dt` 是 0/);
+  assert.match(part, /照原樣交給訂閱者/);
+});
+
+test('§8 實作狀態的表有 title_en 那一列：檢查已實作、主程式還沒有拿它顯示任何東西', () => {
+  const part = doc.slice(doc.indexOf('## 8.'));
+  const row = part.split('\n').find((l) => l.startsWith('|') && l.includes('`title_en`'));
+  assert.ok(row, '§8 的表沒有 title_en');
+  assert.match(row, /非空字串/);
+  assert.match(row, /還沒有拿它顯示任何東西/);
+});
+
+test('範例描述檔的 shared 註解寫明 waystone-travel 是鍵名、目錄是 docs/shared/travel/', () => {
+  const src = readFileSync(new URL('../examples/floor-entry.js', import.meta.url), 'utf8');
+  const line = src.split('\n').find((l) => l.includes('鍵名用共用目錄名'));
+  assert.ok(line, '範例沒有鍵名的註解');
+  assert.match(line, /鍵名是 `waystone-travel`，目錄是 `docs\/shared\/travel\/`/);
+});
+
+test('§4.7 回呼規則第一條不再說「這些動作等這一輪通知全部送完才生效」，改成改天氣排到下一輪、取消馬上生效、新訂閱當下收到快照', () => {
+  const s = sec('### 4.7 `almanac`', '## 5.');
+  assert.ok(!s.includes('這些動作等這一輪通知全部送完才生效'), '§4.7 還寫著所有動作都等這一輪送完才生效');
+  assert.ok(s.includes('等這一輪通知送完之後才算進下一輪'), '§4.7 沒有寫改天氣的效果排到下一輪');
+  assert.ok(s.includes('取消訂閱馬上生效'), '§4.7 沒有寫取消訂閱馬上生效');
+  assert.ok(s.includes('新訂閱的人當下收到一次目前的快照'), '§4.7 沒有寫新訂閱的人當下收到一次快照');
+});
+
+// ---- 介面文件跟上曆書的新規則 ----
+
+test('INTERFACE 和 README 不再寫「塔的時間」「日本時間」，改寫塔內時間（UTC+9）', () => {
+  for (const [name, text] of [['INTERFACE', doc], ['README', readme]]) {
+    assert.ok(!text.includes('塔的時間'), `${name} 還寫著塔的時間`);
+    assert.ok(!text.includes('日本時間'), `${name} 還寫著日本時間`);
+  }
+});
+
+test('INTERFACE 第一次提到時間，寫出艾恩葛朗特標準時間（Aincrad Standard Time）和塔內時間（UTC+9）', () => {
+  assert.ok(doc.includes('艾恩葛朗特標準時間（Aincrad Standard Time）'), 'INTERFACE 沒有寫正式名稱');
+  assert.ok(doc.includes('塔內時間（UTC+9）'), 'INTERFACE 沒有寫塔內時間（UTC+9）');
+});
+
+test('§4.7 快照的節日欄位照程式：有 coreEndMs，沒有 fantasy（INTERFACE 和 README 都不再提 fantasy）', () => {
+  const s = sec('### 4.7 `almanac`', '## 5.');
+  assert.ok(s.includes('coreEndMs'), '§4.7 的快照格式沒有 coreEndMs');
+  for (const [name, text] of [['INTERFACE', doc], ['README', readme]]) {
+    assert.ok(!text.includes('fantasy'), `${name} 還提到 fantasy`);
+  }
+});
+
+test('§4.7 寫節日的長度規則：從當天塔內 0 時開始，到最後一天的隔天 24 時結束，寫出理由和 UTC-12 到 UTC+14 的範圍', () => {
+  const s = sec('### 4.7 `almanac`', '## 5.');
+  for (const word of ['隔天 24 時', '塔內 0 時', 'UTC-12', 'UTC+9', 'UTC+10', 'UTC+14', '1 到 5 小時']) {
+    assert.ok(s.includes(word), `§4.7 的節日長度規則沒有「${word}」`);
+  }
+});
+
+test('§4.7 列出九個預設節日的名稱（跨年、春節、清明、愚人節、端午、七夕、中秋、萬聖節、聖誕）', () => {
+  const s = sec('### 4.7 `almanac`', '## 5.');
+  for (const name of ['跨年', '春節', '清明', '愚人節', '端午', '七夕', '中秋', '萬聖節', '聖誕']) {
+    assert.ok(s.includes(name), `§4.7 沒有列出「${name}」`);
+  }
+});
+
+test('§4.7 寫跨年煙火以塔內 1 月 1 日 0 時為準，不跟著延長', () => {
+  const s = sec('### 4.7 `almanac`', '## 5.');
+  assert.ok(s.includes('煙火') && s.includes('不跟著延長'), '§4.7 沒有寫跨年煙火不跟著延長');
+});
+
+test('§4.7 寫樓層自己加的節日不自動套延長規則，建議加 afterDays: 1', () => {
+  const s = sec('### 4.7 `almanac`', '## 5.');
+  assert.ok(s.includes('樓層自己加的節日') && s.includes('afterDays: 1'), '§4.7 沒有寫樓層自己加的節日的建議');
+});
+
+test('§4.7 寫萬聖節的月亮是暗紅色（sky.moonTint，血月），怎麼畫由天空決定', () => {
+  const s = sec('### 4.7 `almanac`', '## 5.');
+  assert.ok(s.includes('萬聖節') && s.includes('暗紅') && s.includes('moonTint'), '§4.7 沒有寫萬聖節血月');
+});
+
+test('README 的開發分頁和 INTERFACE 的 towerTime 說明，用詞跟著改成塔內時間', () => {
+  assert.ok(readmeLine('天氣和節日').includes('塔內時間'), 'README 開發分頁的天氣和節日那一句沒有塔內時間');
+  const tower = doc.split('\n').find((l) => l.startsWith('網址參數 `towerTime`'));
+  assert.ok(tower && tower.includes('塔內時間'), 'INTERFACE 的 towerTime 說明沒有塔內時間');
+});
+
+test('曆書和天氣的程式註解不再寫日本時間（只改註解，檔案內容其他部分照舊）', () => {
+  const files = [
+    join(shellDir, 'services', 'almanac.js'),
+    join(shellDir, '..', 'almanac', 'weather.js'),
+    join(shellDir, '..', 'almanac', 'calendar.js'),
+    join(shellDir, '..', 'almanac', 'compose.js'),
+    join(shellDir, '..', 'almanac', 'lunar-table.js'),
+  ];
+  for (const file of files) {
+    assert.ok(!readFileSync(file, 'utf8').includes('日本時間'), `${basename(file)} 的註解還寫著日本時間`);
+  }
+});
+
+test('§4.7 事件那一段寫了：睡眠或背景期間已經開始又結束的節日和錯過的整點不補發，醒來只通知一次最新的狀態', () => {
+  const section = almanacSection();
+  const line = section.split('\n').find((l) => l.includes('睡眠')) ?? '';
+  assert.ok(line, '4.7 要有一句講電腦睡眠或分頁在背景');
+  assert.ok(line.includes('不會補發'), line);
+  assert.ok(line.includes('節日') && line.includes('整點'), line);
+  assert.ok(line.includes('最新的狀態'), line);
+  assert.ok(line.includes('clock.hour'), '提醒不要拿 clock.hour 累計離線時數');
+  assert.ok(section.indexOf(line) > section.indexOf('事件偵測的精度'), '放在事件那一段');
+});
+
+test('§4.7 事件：只送給事情發生之前就已經在的監聽者，晚加入的人從快照讀現況；同一個函式訂閱兩次是兩次登記', () => {
+  const section = almanacSection();
+  const rule = section.split('\n').find((l) => l.includes('晚加入')) ?? '';
+  assert.ok(rule, '要有一句講晚加入的監聽者');
+  assert.ok(rule.includes('之前就已經在') && rule.includes('快照') && rule.includes('不補'), rule);
+  assert.ok(rule.includes('回呼裡'), '在回呼裡才新增的也一樣');
+  const twice = section.split('\n').find((l) => l.includes('兩次登記')) ?? '';
+  assert.ok(twice.includes('同一個函式') && twice.includes('取消'), '同一個函式訂閱兩次、取消再重訂的規則');
+});
+
+test('§4.7 節日的長度：寫了 hours 的自訂節日，coreEndMs 等於 endMs；UTC+9 以東含不是整點的時區', () => {
+  const section = almanacSection();
+  const hours = section.split('\n').find((l) => l.includes('hours') && l.includes('coreEndMs')) ?? '';
+  assert.ok(hours, '要有一句講 hours 和 coreEndMs');
+  assert.ok(/等於|就是/.test(hours) && hours.includes('endMs'), hours);
+  assert.ok(section.includes('UTC+9:30'), '提到不是整點的 UTC+9:30');
+});
+
+test('§4.7 事件偵測的精度：60 秒是正常執行時的上限；睡眠醒來只比較最近兩份狀態、跨整段不補、時鐘倒退再跨可能重發', () => {
+  const section = almanacSection();
+  const precision = section.split('\n').find((l) => l.includes('事件偵測的精度')) ?? '';
+  assert.ok(precision.includes('正常執行'), precision);
+  const sleep = section.split('\n').find((l) => l.includes('睡眠')) ?? '';
+  assert.ok(sleep.includes('最近兩份') || sleep.includes('睡前最後一份'), sleep);
+  const back = section.split('\n').find((l) => l.includes('往回撥')) ?? '';
+  assert.ok(back.includes('occurrence') && back.includes('重'), '時鐘往回撥再跨過邊界，同一個 occurrence 可能再發一次，領獎要自己記');
+});
+
+// ---- 曆書照樓層的天氣清單抽天氣 ----
+
+test('§4.7 開頭：相同的時刻、樓層、種子、清單、設定和覆寫，每台電腦算出來一樣；不同樓層的天氣不一定相同，不再寫「所有人同時看到同樣的節日和天氣」', () => {
+  const section = almanacSection();
+  assert.ok(!section.includes('所有人同時看到同樣的節日和天氣'));
+  const line = section.split('\n').find((l) => l.includes('相同的時刻')) ?? '';
+  assert.ok(line.includes('相同的時刻') && line.includes('每台電腦') && line.includes('不同樓層的天氣不一定相同'), line);
+});
+
+test('§4.7 快照：kind 可能是 null，先看 kind、是 null 就看 shown 自己決定畫面；source 多一個 cycle（樓層清單）', () => {
+  const section = almanacSection();
+  const kind = section.split('\n').find((l) => l.startsWith('- `weather.kind`')) ?? '';
+  assert.ok(kind.includes('`null`'), kind);
+  const shown = section.split('\n').find((l) => l.startsWith('- `weather.shown`')) ?? '';
+  assert.ok(shown.includes('原名') && shown.includes('`kind`') && shown.includes('`null`'), shown);
+  assert.ok(!shown.includes('一律是 `null`'), 'shown 不再一律是 null');
+  const source = section.split('\n').find((l) => l.startsWith('- `weather.source`')) ?? '';
+  assert.ok(source.includes('`cycle`') && source.includes('樓層清單') && source.includes('`schedule`'), source);
+  assert.ok(section.includes('先看 `kind`'), '寫清楚樓層該怎麼讀');
+});
+
+test('§4.7 天氣怎麼來：有清單的樓層照清單（30 分鐘一格），沒有的照季節排程，季節排程只排出晴、雨、雷雨', () => {
+  const section = almanacSection();
+  const line = section.split('\n').find((l) => l.includes('30 分鐘')) ?? '';
+  assert.ok(line.includes('清單') && line.includes('季節排程') && line.includes('晴、雨、雷雨'), line);
+  assert.ok(line.includes('雪') && line.includes('霧'), '雪和霧來自節日、樓層設定或劇情');
+});
+
+test('§4.7 設定：mode 的 tower、fixed、cycle 和預設，season 預設關；怎麼關', () => {
+  const section = almanacSection();
+  const mode = section.split('\n').find((l) => l.includes('mode') && l.includes('cycle') && l.includes('tower')) ?? '';
+  assert.ok(mode.includes('預設') && mode.includes('fixed'), mode);
+  const season = section.split('\n').find((l) => l.includes('season') && l.includes('預設')) ?? '';
+  assert.ok(season.includes('關') && season.includes('true') && season.includes('倍'), season);
+});
+
+test('§4.7 愚人節：整段 4/1 0 時到 4/2 24 時每 2 分鐘換一次；有清單的樓層在自己的清單裡等機率跳，沒有的在晴、雨、雷雨之間跳；怎麼關', () => {
+  const section = almanacSection();
+  const line = section.split('\n').find((l) => l.includes('每兩分鐘重抽')) ?? '';
+  assert.ok(line.includes('4/1') && line.includes('4/2') && line.includes('等機率') && line.includes('清單'), line);
+  assert.ok(line.includes('晴、雨、雷雨') && line.includes('關'), line);
+});
+
+test('§4.7 指到 CYCLE.md 和曆書的 README；第 80 層登錄的是嵌入的城鎮頁加兩個測試場景', () => {
+  const section = almanacSection();
+  assert.ok(section.includes('docs/shared/almanac/CYCLE.md') && section.includes('docs/shared/almanac/README.md'));
+  const line = section.split('\n').find((l) => l.includes('第 80 層')) ?? '';
+  assert.ok(line.includes('城鎮') && line.includes('嵌入') && line.includes('收不到') && line.includes('兩個測試場景'), line);
+});
+
+test('§4.7 weather: false 的說法：不是只關節日的天氣，而是這一層整個變成固定的晴（連清單也不用）；要只關節日用 holidays', () => {
+  const section = almanacSection();
+  const lines = section.split('\n').filter((l) => l.includes('`weather: false`'));
+  assert.ok(lines.length >= 1);
+  assert.ok(lines.some((l) => l.includes('固定的晴') && l.includes('清單')), lines.join('\n'));
+  // 「關掉節日」的那兩句不能再把 weather: false 當成只關節日的天氣的做法
+  const holiday = section.split('\n').find((l) => l.startsWith('- 節日在清單之上')) ?? '';
+  const fools = section.split('\n').find((l) => l.includes('每兩分鐘重抽')) ?? '';
+  for (const line of [holiday, fools]) {
+    assert.ok(line.includes('holidays'), line);
+    assert.ok(!/(或|、)\s*`weather: false`\s*(關掉節日的天氣|。)/.test(line.replace('不是只關節日', '')), line);
+  }
+  assert.ok(fools.includes('強度'), '愚人節在清單裡抽到的強度用該種類的預設');
+});
+
+test('§4.7 適用條件：同一時刻大家算出來一樣要限定條件；劇情覆寫交還後回到當時該有的天氣；預報不看劇情和事件', () => {
+  const s = sec('### 4.7 `almanac`', '## 5.');
+  assert.ok(!s.includes('同一時刻、同一層、同樣的設定，每台電腦算出來一樣'), '§4.7 還說同一時刻大家算出來一樣（沒限定條件）');
+  assert.ok(s.includes('相同的時刻、樓層、種子、清單、設定和覆寫'), '§4.7 沒有限定條件');
+  assert.ok(s.includes('解除覆寫後依當時仍生效的規則重算'), '§4.7 沒有寫解除覆寫後依當時仍生效的規則重算');
+  assert.ok(s.includes('預報不計暫時覆寫'), '§4.7 沒有寫預報不計暫時覆寫');
+});
+
+test('§4.7 快照：節日指定天氣時 kind 有值、shown 是空值；愚人節從清單抽到的 source 也是 holiday，shown 有值、kind 可能是空值', () => {
+  const s = sec('### 4.7 `almanac`', '## 5.');
+  assert.ok(s.includes('節日指定一種天氣時'), '§4.7 沒有寫節日指定天氣時的 kind 和 shown');
+  assert.ok(s.includes('愚人節從清單抽到的'), '§4.7 沒有寫愚人節從清單抽到的來源');
+  assert.ok(!s.includes('來源是節日時'), '§4.7 還有「來源是節日時」這句（說法錯）');
+});
+
+test('§4.7 怎麼關掉：weather: false 寫成不用季節排程的天氣，不再寫「不要排程」', () => {
+  const s = sec('### 4.7 `almanac`', '## 5.');
+  assert.ok(!s.includes('這一層不要排程的天氣'), '§4.7 還有「不要排程的天氣」');
+  assert.ok(s.includes('不用季節排程的天氣'), '§4.7 沒有寫 weather: false 是不用季節排程的天氣');
+});
+
+test('§4.7 說明：端午和萬聖節只調整季節排程，六個預設節日合計 16 天會指定天氣，可能給出清單外的種類', () => {
+  const s = sec('### 4.7 `almanac`', '## 5.');
+  assert.ok(s.includes('端午和萬聖節只調整季節排程，照清單抽的樓層不受影響'), '§4.7 沒有寫端午和萬聖節的範圍');
+  assert.ok(s.includes('指的是照清單抽的樓層（預設）') && s.includes("有清單但寫了 `mode: 'tower'` 的樓層，和沒有清單的樓層一樣"), '§4.7 沒有說明「有清單的樓層」指的是照清單抽的樓層');
+  assert.ok(s.includes('六個預設節日合計 16 天會指定天氣，可能給出清單外的種類'), '§4.7 沒有寫 16 天的說明');
+});
+
+test('§4.7 訂閱者最後收到的那一份不寫成一定是最新的：寫出已知的例外，並指到 now()', () => {
+  const s = sec('### 4.7 `almanac`', '## 5.');
+  assert.ok(!s.includes('最後收到的一定是最新的那一份'));
+  assert.ok(s.includes('通常最後收到的是最新的那一份') && s.includes('已知的例外') && s.includes('這時要拿最新的狀態請讀 `now()`'));
+});
+
+test('§4.7 最終快照：第 80 層的清單項目種類和強度都是空值；最終快照還要看節日、設定和覆寫；解除覆寫後重算；預報不計暫時覆寫', () => {
+  const s = sec('### 4.7 `almanac`', '## 5.');
+  assert.ok(!s.includes('它的快照 `kind` 一直是 `null`'), '§4.7 還說第 80 層的 kind 一直是 null（與實測相反）');
+  assert.ok(s.includes('第 80 層從現有清單抽到的項目，種類和強度都是空值。最終快照還要看節日、設定和覆寫。解除覆寫後依當時仍生效的規則重算。預報不計暫時覆寫。'), '§4.7 沒有寫指定的那一段');
+});
+
+test('§4.7 覆寫：解除後不回到「節日期間就是節日的天氣」，而是依當時仍生效的規則重算', () => {
+  const s = sec('### 4.7 `almanac`', '## 5.');
+  assert.ok(!s.includes('節日期間就是節日的天氣'), '§4.7 還有「節日期間就是節日的天氣」');
+  assert.ok(s.includes('解除覆寫後依當時仍生效的規則重算'), '§4.7 沒有寫解除覆寫後的規則');
+});
+
+test('§4.7 固定的晴：只在沒有更高優先的覆寫或固定天氣時成立（weather: false 的三處都限定）', () => {
+  const s = sec('### 4.7 `almanac`', '## 5.');
+  const n = s.split('沒有更高優先的覆寫或固定天氣時').length - 1;
+  assert.ok(n >= 3, `§4.7 限定條件只寫了 ${n} 次，應該在節日、愚人節、almanac 設定三處都有`);
+});
+
+test('§4.7 預報：有暫時覆寫時不和快照一致；沒有暫時覆寫時才一致', () => {
+  const s = sec('### 4.7 `almanac`', '## 5.');
+  assert.ok(!s.includes('和同一時刻的快照一致'), '§4.7 還說預報和同一時刻的快照一致（有暫時覆寫時不對，應該刪掉）');
+});
+
+test('§4.7 第三部分：每兩分鐘重抽；強度只在有 kind 時用預設；schedule 含 tower 的樓層；萬聖節不寫比例；8／100 的說法；預設表年份範圍；訂閱的重入說法', () => {
+  const s = sec('### 4.7 `almanac`', '## 5.');
+  assert.ok(s.includes('2026～2040 年預設表內，六個預設節日合計 16 天會指定天氣'), '§4.7 的 16 天沒有加年份範圍');
+  assert.ok(s.includes('層主寫 8% 就是 8%'), '§4.7 的 8% 說法要留著');
+  assert.ok(s.includes('每兩分鐘重抽，可連續相同'), '§4.7 沒有寫每兩分鐘重抽，可連續相同');
+  assert.ok(s.includes('有 `kind` 的，強度用該種類的預設（晴 0，其他 0.6）') && s.includes('沒指定 `kind` 時強度是空值'), '§4.7 強度的說法沒有限定 kind');
+  assert.ok(s.includes('或有清單但設定 `mode: \'tower\'` 的樓層'), '§4.7 的 schedule 沒有包含有清單但設定 tower 的樓層');
+  assert.ok(s.includes('照季節排程的樓層，萬聖節期間氣候偏雷雨，仍留有放晴的時段。'), '§4.7 萬聖節沒有限定照季節排程的樓層（對照清單抽的樓層不成立）');
+  assert.ok(!s.includes('至少佔四成') && !s.includes('每一年，放晴的時間'), '§4.7 還有萬聖節的比例數字');
+  assert.ok(s.includes('新訂閱的人當下收到一次目前的快照'), '§4.7 的訂閱說法應還原');
+  assert.ok(s.includes('照清單抽的整數算法') && s.includes('不保證最後一位相同'), '§4.7 的跨引擎保證沒有限定範圍');
+});
+
+test('服務說明：計時器最多約 60 秒就重算一次（shell README）', () => {
+  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8');
+  const line = readme.split('\n').find((l) => l.includes('services/almanac.js')) ?? '';
+  assert.ok(line.includes('計時器只等下一個會變的時刻'), '計時器那一句要留著');
+  assert.ok(!line.includes('最多約 60 秒'), line);
+});
+
+test('系統整合索引：有寫天氣清單的樓層預設照清單抽（systems/integration/README.md）', () => {
+  const readme = readFileSync(new URL('../../../../systems/integration/README.md', import.meta.url), 'utf8');
+  assert.ok(readme.includes('有寫天氣清單的樓層預設照清單抽'), '沒有加「預設」');
 });

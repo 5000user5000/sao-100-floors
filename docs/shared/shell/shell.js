@@ -12,10 +12,13 @@ import { createSaveService } from './services/save.js';
 import { createShellUi } from './ui.js';
 import { MENU_TO_SETTING, VOLATILE_NOTE, exportMessage, createVolatileWatch, guardedSave } from './menu.js';
 import { createSessionStore } from './services/session.js';
-import { createTravelController, createShellEntries } from './travel.js';
+import { createTravelController, createShellEntries, destinationUrl, reloadPlan } from './travel.js';
 import { checkFloorEntry } from './descriptor.js';
 import { createLoginHandoff, closeSystemMenu } from './focus-handoff.js';
-import { runLoginStep, showLoginFailure, showStartupFailure } from './boot-login.js';
+import { runLoginStep, showLoginFailure, showStartupFailure, legacyUrlSkippingLogin } from './boot-login.js';
+import { createAlmanacService, resolveTowerClock, readAlmanacNow, readAlmanacForecast } from './services/almanac.js';
+import { composeSnapshot, forecast as forecastAlmanac, checkConfig as checkAlmanacConfig } from '../almanac/compose.js';
+import { lightningBetween } from '../almanac/weather.js';
 
 const log = {
   info: (...a) => console.info(...a),
@@ -59,20 +62,28 @@ function legacyUrlFor(floor) {
 }
 
 // 主程式現在有的服務；描述檔的 required 只能要求這裡面的
-const AVAILABLE_SERVICES = ['input', 'frame', 'ui', 'save', 'settings', 'session', 'travel'];
+const AVAILABLE_SERVICES = ['input', 'frame', 'ui', 'save', 'settings', 'session', 'travel', 'almanac'];
+
+// 曆書（天氣、季節、節日）：只送資料，不畫。網址有 dev=1 和 towerTime 時，時鐘從那個時刻開始走
+const almanac = createAlmanacService({
+  compose: composeSnapshot,
+  forecast: forecastAlmanac,
+  checkConfig: checkAlmanacConfig,
+  lightning: lightningBetween,
+  clock: resolveTowerClock({ search: location.search, log }),
+  log,
+  doc: document,
+});
 
 const controller = createTravelController({
   host, ui, input, save, frame, settings, session, log,
   registry: { FLOORS, resolveDestination },
-  legacyUrlFor, createScope,
+  legacyUrlFor, createScope, almanac,
   checkFloorEntry,
   availableServices: AVAILABLE_SERVICES,
   env: {
     setUrl(floor, scene) {
-      const url = new URL(location.href);
-      url.searchParams.set('floor', floor);
-      url.searchParams.set('scene', scene);
-      history.replaceState(null, '', url);
+      history.replaceState(null, '', destinationUrl(location.href, floor, scene).href);
     },
     setTitle(text) { document.title = text; },
     createSlot() {
@@ -81,11 +92,28 @@ const controller = createTravelController({
       return slot;
     },
     openUrl(url) { location.assign(url); },
+    // 寫安全點太久時的「重新載入」：前往這次換層的目的地。按下的時候網址已經先換成目的地（setUrl），
+    // 所以通常是直接重新整理；網址還不是目的地時用取代
+    reload(target) {
+      const plan = reloadPlan(location.href, target);
+      // 用 replace：舊場景的網址不留在瀏覽紀錄裡，按「上一頁」才不會又用舊場景進場
+      if (plan.kind === 'replace') location.replace(plan.href);
+      else location.reload();
+    },
     now: () => performance.now(),
     sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+    // 頁面看不看得見：背景分頁的計時器會被放慢或凍結，樓層的收拾也一樣被凍住，這段時間不算在卸載的期限裡
+    isVisible: () => document.visibilityState !== 'hidden',
+    onVisibleChange(fn) {
+      const handler = () => fn(document.visibilityState !== 'hidden');
+      document.addEventListener('visibilitychange', handler);
+      return () => document.removeEventListener('visibilitychange', handler);
+    },
   },
 });
 const { travel } = controller;
+// 頁面關掉或離開時，換層裡還沒觸發的計時器一起清掉
+addEventListener('pagehide', (e) => { if (!e.persisted) controller.dispose(); });
 
 // 描述檔檢查整理好的「每個場景照做哪幾個設定」；查不到（沒進場、描述檔有問題）就是沒有照做
 function currentUsesSettings(current) {
@@ -118,6 +146,13 @@ function menuState() {
       escMode: input.escMode,
       escLog: input.escLog(),
       canGrant: typeof save.grantTestItems === 'function',
+      // 目前這一層的曆書快照和接下來 6 小時的預報；取資料出錯給「沒有」，選單不能壞
+      almanac: (() => {
+        try { return { snapshot: window.__shell.almanac.now(), forecast: window.__shell.almanac.forecast(6) }; } catch (err) {
+          log.warn('[shell] 讀曆書出錯', err);
+          return { snapshot: null, forecast: [] };
+        }
+      })(),
     },
   };
 }
@@ -147,6 +182,7 @@ ui.setHandlers({
   onTravel: (d) => { travel(d.floor, d.scene); }, // 選單由換層自己收，先關會多交還一次操作、多跳一句提示
   onEscMode: (id) => settings.set('escMode', id),
   onEscLogClear: () => input.clearEscLog(),
+  loadAlmanac: () => menuState().dev?.almanac ?? { snapshot: null, forecast: [] },
   // 存檔服務可能沒有背包、備份狀態、匯出和測試物品這幾個函式；沒有時，選單顯示「存檔還沒接上」
   loadInventory: () => (typeof save.inventory === 'function' && controller.current ? save.inventory(controller.current.floor) : { status: 'missing' }),
   loadBackup: () => (typeof save.backupStatus === 'function' && controller.current ? save.backupStatus(controller.current.floor) : null),
@@ -252,7 +288,7 @@ async function boot() {
       // 登入模組出錯：說明、留出口，不往下掛場景
       onFailure: (err) => showLoginFailure({
         ui, log, noteRejected: (...a) => controller.noteRejected(...a), openUrl: (url) => location.assign(url), reload: () => location.reload(),
-        where: `${want.floor}/${want.scene}`, retryUrl: location.href, legacyUrl: legacyUrlFor(want.floor), towerUrl: TOWER_URL, err,
+        where: `${want.floor}/${want.scene}`, retryUrl: location.href, legacyUrl: legacyUrlSkippingLogin(legacyUrlFor(want.floor), check.legacySkipLogin), towerUrl: TOWER_URL, err,
       }),
     });
     if (!login.ok) return;
@@ -277,6 +313,11 @@ window.__shell = {
   get escLog() { return input.escLog(); },
   clearEscLog: () => input.clearEscLog(),
   openMenu, closeMenu,
+  // 給驗證和測試用：讀目前場景自己的那一份曆書（含樓層下的暫時天氣）。沒有場景或場景關掉曆書時是 null 和空陣列
+  almanac: {
+    now: () => readAlmanacNow(controller.current, { log }),
+    forecast: (hours) => readAlmanacForecast(controller.current, hours, { log }),
+  },
 };
 
 // 任何沒被處理的啟動錯誤：說明並留出口，不能停在空白畫面

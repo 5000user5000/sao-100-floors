@@ -13,7 +13,8 @@ enhance_slots: 6
 base_price_col: 6500
 version: "V0.3.0.18"
 ai_assisted: true
-ai_role: "人類層主定垂直移動與爪痕路線；AI 協助把攀爬工具落成武器規格，經人工審校"
+human_reviewed: false
+ai_role: "人類層主定垂直移動與爪痕路線；AI 協助把攀爬工具落成武器規格；尚未經層主逐字審校"
 human_curator: "SmileBear (@billcheng749)"
 ---
 

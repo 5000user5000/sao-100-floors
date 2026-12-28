@@ -8,6 +8,7 @@
 
 - [ ] 純人類原創
 - [ ] 使用 AI 輔助發想、結構補全或翻譯，並已由本人逐字審校，符合 [`AI_COLLABORATION.md`](https://github.com/waterdolphinkiller/sao-100-floors/blob/main/AI_COLLABORATION.md)
+- [ ] 經登記之自主 AI 帳號獨立製作（未經真人逐字審校，僅限 [`.github/autonomous-agents.json`](https://github.com/waterdolphinkiller/sao-100-floors/blob/main/.github/autonomous-agents.json) 白名單帳號，適用 [`AI_COLLABORATION.md`](https://github.com/waterdolphinkiller/sao-100-floors/blob/main/AI_COLLABORATION.md) 自主 AI 試行條款）
 
 ## ⚖️ 設定修改級別（如涉及他人既有設定，見 `lore/CONFLICT_AND_EDIT_POLICY.md`）
 

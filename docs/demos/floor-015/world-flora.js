@@ -1,7 +1,9 @@
 import * as THREE from 'three';
+import { markThin } from '../../shared/camera/see-through.js';
+import { sight } from './sight.js';
 import { buildTree, loadLeaves } from './disc/flora.js';
-import { CART_TRACKS } from './world-gorge.js';
-import { getFloor15Height, getFloor15WalkableHeight } from './world-assets.js';
+import { trackDistance } from './world-gorge.js';
+import { getFloor15Height, getFloor15WalkableHeight, isOnWalkableRamp } from './world-assets.js';
 
 /**
  * Trees, heath and grass of the core disc. They use the outer disc's leaf atlas and tree builder, so the vegetation does
@@ -78,6 +80,9 @@ const SHAPES = {
   gorse: () => clumpGeometry(15, 4, 0.36, 1.5, 1.25), redheath: () => clumpGeometry(11, 4, 0.4, 1.5, 0.95), flowers: () => clumpGeometry(8, 3, 0.4, 1.2, 0.85), reed: () => clumpGeometry(3, 3, 0.3, 1.1, 1.9)
 };
 
+/** Low heather and fern stay whole: they never hide the hero, and a bald spot would follow him around. */
+const TALL = new Set(['pine_a', 'pine_b', 'pine_c', 'pine_dead', 'gorse', 'reed']);
+
 export function createFlora(scene, ground) {
   const uniforms = { uLf0: { value: blank() }, uLf1: { value: blank() }, uTime: { value: 0 }, ...ground.uniforms };
   const plants = [];
@@ -116,8 +121,8 @@ export function createFlora(scene, ground) {
   function buildPlants() {
     const geos = {}, ids = {}, col = new THREE.Color();
     let v = 0, n = 0;
-    for (const k in SHAPES) { const g = geos[k] = SHAPES[k](); v += g.attributes.position.count; n += g.index.count; }
-    batch = new THREE.BatchedMesh(plants.length, v, n, plantMaterial(false));
+    for (const k in SHAPES) { const g = geos[k] = SHAPES[k](); markThin(g, TALL.has(k), THREE.BufferAttribute); v += g.attributes.position.count; n += g.index.count; }
+    batch = new THREE.BatchedMesh(plants.length, v, n, sight.patch(plantMaterial(false), true));
     batch.name = 'f015_flora_batch';
     for (const k in geos) { ids[k] = batch.addGeometry(geos[k]); geos[k].dispose(); }
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), s = new THREE.Vector3();
@@ -161,15 +166,12 @@ export function createFlora(scene, ground) {
   /** Chance of a tuft at a place; the ground shader paints turf by the same rules. */
   function grassAt(x, z, y) {
     if (y < 13.5) return 0;
-    if (Math.hypot(x, z) > 330) return 0;
+    if (Math.hypot(x, z) > 330 || isOnWalkableRamp(x, z, 1.4)) return 0;
     if (x > -138 && x < -70 && z > -49 && z < 52) return 0;
     if (x > 66 && x < 112 && z > -36 && z < 44) return 0;
     let d = 1;
     for (const [a, b, r] of TOWNS) { const k = Math.hypot(x - a, z - b) - r; if (k < 0) return 0; if (k < 9) d = Math.min(d, k / 9); }
-    for (const [ax, az, bx, bz] of CART_TRACKS) {
-      const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
-      if (Math.hypot(x - ax - dx * t, z - az - dz * t) < 2.9) return 0;
-    }
+    if (trackDistance(x, z) < 2.9) return 0;
     return d;
   }
 

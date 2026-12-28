@@ -1,6 +1,6 @@
 import {existsSync,readFileSync,writeFileSync,appendFileSync,mkdirSync} from 'node:fs'
 import {pathToFileURL} from 'node:url'
-import {repo,seed,site,claims,reviews,published,engine,weekly,reconcile,payload,send} from './notify.mjs'
+import {repo,hfAssetsRepo,seed,site,claims,reviews,published,hfIndexAlerts,engine,weekly,reconcile,payload,send} from './notify.mjs'
 
 const channels = {
   claims:'樓層認領與組隊', review:'開發心得與 PR 審核', monument:'生命之碑動態',
@@ -12,6 +12,12 @@ async function get(url,options={}) {
   const response=await fetch(url,{...options,redirect:'error',signal:AbortSignal.timeout(30000)})
   if (!response.ok) throw Error('讀取 '+new URL(url).pathname+' 失敗 HTTP '+response.status)
   return response.json()
+}
+
+async function getText(url,options={}) {
+  const response=await fetch(url,{...options,redirect:'error',signal:AbortSignal.timeout(30000)})
+  if (!response.ok) throw Error('讀取 '+new URL(url).pathname+' 失敗 HTTP '+response.status)
+  return response.text()
 }
 
 function api(path,body) {
@@ -78,6 +84,15 @@ export function sources(now) {
         const ledger=await get(site+'/leaderboard/ledger.json')
         if (!Array.isArray(ledger.events) || !Date.parse(ledger.asOf)) throw Error('帳本格式錯誤')
         return weekly(ledger,now)
+      }
+      case 'assets': {
+        snapshot ??= online()
+        const [data, hfTree, hfReadme] = await Promise.all([
+          snapshot,
+          get(`https://huggingface.co/api/datasets/${hfAssetsRepo}/tree/main`),
+          getText(`https://huggingface.co/datasets/${hfAssetsRepo}/raw/main/README.md`),
+        ])
+        return [...data.assets, ...hfIndexAlerts(hfTree, hfReadme)]
       }
       default:
         snapshot ??= online()

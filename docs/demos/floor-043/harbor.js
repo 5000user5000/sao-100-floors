@@ -45,14 +45,14 @@ const fibre = canvas(256, (g, n) => {
     }
   }
 });
-const hemp = new T.MeshStandardMaterial({
+export const hemp = new T.MeshStandardMaterial({
   map: fibre,
   bumpMap: fibre,
   bumpScale: 0.016,
   roughness: 0.86,
 });
 // 沿繩芯的平行移動標架絞合三股麻繩。捲筒沿軸向連續排繩。
-function cable(b, points, turns, segments, r, closed = false) {
+export function cable(b, points, turns, segments, r, closed = false) {
   const center = new T.CatmullRomCurve3(
     points.map((p) => new T.Vector3(...p)),
     closed,
@@ -80,9 +80,12 @@ function cable(b, points, turns, segments, r, closed = false) {
     b.add(tube, hemp, [0xb79874, 0x927351, 0xeac590][k], 0, 0, 0, 1, 1, 1);
   }
 }
-function wetSteps() {
+export function wetSteps() {
   const stone = paint('wetsetts', 1.54, 0.48, 0.06, { depth: 0.09 });
   const setup = stone.onBeforeCompile;
+  stone.customProgramCacheKey = () => 'harbor-steps';
+  // 水痕跟著石階自身的座標走，不併入全場的池子。
+  stone.userData.local = true;
   stone.onBeforeCompile = (shader) => {
     setup(shader);
     shader.vertexShader =

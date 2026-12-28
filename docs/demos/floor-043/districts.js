@@ -6,6 +6,7 @@ import {
   cos,
   sin,
   Batch,
+  box,
   wood,
   metal,
   matte,
@@ -22,11 +23,13 @@ import {
   leaf,
 } from './kit.js';
 import { hall, lamp } from './market.js';
+import { scenery } from './cull.js';
 import { lupins } from './grove.js';
 import { brass, bronze, pavement, limestone, shade } from './artisan.js';
 import { gate, step, point } from './layout.js';
 
 import { streets, shopLots, blocked, lot } from './lots.js';
+import { board } from './plaque.js';
 export { streets, shopLots, blocked, lot };
 // 只在已選擇店面的巡街模式中追蹤鋪位，靠近街心時保留原側。
 export function closestShop(n, p) {
@@ -60,13 +63,17 @@ export function streetStone(i) {
   if (variants.has(i)) return variants.get(i);
   const mat = pavement.clone();
   mat.color.set(stoneTints[i]);
-  mat.customProgramCacheKey = () => 'avenue' + i;
+  // 五條大街只差幾個數字，以參數傳入，共用一份著色器。
+  mat.customProgramCacheKey = () => 'avenue';
   mat.onBeforeCompile = (shader) => {
     pavement.onBeforeCompile(shader);
-    shader.vertexShader = shader.vertexShader.replace(
+    shader.uniforms.avenue = {
+      value: new T.Vector4(31.711 * i, i * 14.87, 0.82 + i * 0.095, 1.18 - i * 0.071),
+    };
+    shader.vertexShader = 'uniform vec4 avenue;\n' + shader.vertexShader.replace(
       'vMapUv=vBumpMapUv=',
       `
- uvM+=vec2(0.,${(31.711 * i).toFixed(3)});
+ uvM+=vec2(0.,avenue.x);
  vMapUv=vBumpMapUv=`,
     );
     shader.fragmentShader = shader.fragmentShader
@@ -76,8 +83,8 @@ export function streetStone(i) {
  vec2 coord=vMapUv;
  float margin=abs(coord.x*7.42);
  float sector=floor(coord.y*.41);
- float h=fract(sin(sector*45.47+${(i * 14.87).toFixed(3)})*381.9);
- vec2 slab=coord*vec2(${(0.82 + i * 0.095).toFixed(2)},${(1.18 - i * 0.071).toFixed(2)});
+ float h=fract(sin(sector*45.47+avenue.y)*381.9);
+ vec2 slab=coord*avenue.zw;
  if(margin>15.45)slab=vec2(-coord.y,coord.x)*vec2(1.67,1.49);
  else if(margin<2.25)slab=mat2(.707,.707,-.707,.707)*coord*1.12;
  else if(h>.5)slab=slab.yx;
@@ -94,32 +101,18 @@ export function streetStone(i) {
       T.ShaderChunk.bumpmap_pars_fragment.replaceAll('vBumpMapUv', 'streetUV'),
     );
     shader.fragmentShader =
-      'vec2 streetUV;\n' + shader.fragmentShader.replace('vec3 dust=', 'streetUV=slab;vec3 dust=');
+      'vec2 streetUV;uniform vec4 avenue;\n' + shader.fragmentShader.replace('vec3 dust=', 'streetUV=slab;vec3 dust=');
   };
   variants.set(i, mat);
   return mat;
 }
 const boards = new Map();
-function sign(g, q) {
+function sign(g, q, dx) {
   if (!boards.has(q.kind)) {
-    const tex = canvas(512, (ctx, n) => {
-      ctx.fillStyle = '#192b2a';
-      ctx.fillRect(0, 0, n, n);
-      ctx.strokeStyle = '#d4a55d';
-      ctx.lineWidth = 6;
-      ctx.strokeRect(9, 20, 494, 472);
-      ctx.lineWidth = 2;
-      ctx.strokeRect(18, 30, 476, 452);
-      ctx.fillStyle = '#ffdf9a';
-      ctx.textAlign = 'center';
-      ctx.font = 'bold 142px serif';
-      ctx.fillText(q.title[0], 256, 261);
-      ctx.font = 'bold 51px Georgia';
-      ctx.fillText(q.title[1].toUpperCase(), 256, 405, 438);
-    });
+    const tex = board({ kind: 'shop', text: [...q.title] });
     boards.set(q.kind, new T.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: 0x594c36 }));
   }
-  const m = mesh(g, new T.PlaneGeometry(4.45, 1.41), boards.get(q.kind), 0, 5.42, 2.02);
+  const m = mesh(g, new T.PlaneGeometry(4.45, 1.41), boards.get(q.kind), dx, 5.42, 2.02);
   m.userData.privateGeo = true;
 }
 function banner(b, q) {
@@ -459,12 +452,23 @@ function display(b, q) {
     }
   }
 }
+// 整排店面寫進同一批，只差沿街的位移。逐戶送出時，繪製次數會多出好幾倍。
+function shift(b, dx) {
+  const add = (geo, mat, color, x, ...rest) => b.add(geo, mat, color, x + dx, ...rest);
+  return {
+    add,
+    b: (...args) => add(box, ...args),
+    beam: (mat, color, [x, y, z], [u, v, w], ...rest) => b.beam(mat, color, [x + dx, y, z], [u + dx, v, w], ...rest),
+  };
+}
 export function retail(scene) {
   const axis = group(scene);
-  let active = -1;
-  return (n) => {
-    if (active === n) return;
-    active = n;
+  let active = '';
+  // both 為真時兩側都換成近景店面，供沿街漫步使用。
+  return (n, both = false) => {
+    const key = n + (both ? '*' : '');
+    if (active === key) return;
+    active = key;
     axis.visible = n >= 0;
     axis.traverse((o) => {
       if (o.isInstancedMesh) o.dispose();
@@ -476,36 +480,43 @@ export function retail(scene) {
       }
     });
     axis.clear();
+    scenery.revision++;
+    scenery.veil = null;
     if (n < 0) return;
     const q = shopLots[n],
       { i, s, r } = q;
     axis.rotation.y = -i * step;
-    const b = new Batch();
-    for (const lot of shopLots) {
-      if (lot.i !== i || Math.abs(lot.r - r) > 50 || lot.s !== s) continue;
-      const g = group(axis, (-s * pi) / 2, s * 24, 0, -lot.r);
-      const house = parcels.find((v) => v.i === i && v.j === lot.j && v.side === s),
-        code = house.seed % 379;
-      hall(b, 0, 0, house.width, house.h, code, lot === q, {
-        color: lot.color,
-        roof: house.roof,
-        plaster: house.wall,
-        building: house,
-      });
-      banner(b, lot);
-      if (lot === q || Math.abs(lot.r - r) < 26) {
-        sign(g, lot);
-        repairs(b, lot);
-        guild(b, lot);
-        display(b, lot);
-        lamp(b, -9.64, 0, 3.94, 0.96);
-        for (let k of [-1, 1]) {
-          b.b(wood, 0x513223, k * 2.1, 5.5, 1.04, 0.19, 0.18, 2.15);
-          b.b(bronze, gold, 0, 5.42 + k * 0.75, 1.96, 4.7, 0.121, 0.14);
-          shade(g, k * 5.33, 0.061, 3.31, 4, 2.1);
+    scenery.veil = { a: i * step, side: both ? 0 : s, r };
+    for (const side of both ? [s, -s] : [s]) {
+      const g = group(axis, (-side * pi) / 2, side * 24, 0, -r),
+        row = new Batch();
+      for (const lot of shopLots) {
+        if (lot.i !== i || Math.abs(lot.r - r) > 50 || lot.s !== side) continue;
+        const dx = side * (r - lot.r),
+          b = shift(row, dx);
+        const house = parcels.find((v) => v.i === i && v.j === lot.j && v.side === side),
+          code = house.seed % 379;
+        hall(b, 0, 0, house.width, house.h, code, lot === q, {
+          color: lot.color,
+          roof: house.roof,
+          plaster: house.wall,
+          building: house,
+        });
+        banner(b, lot);
+        if (lot === q || Math.abs(lot.r - r) < 26) {
+          sign(g, lot, dx);
+          repairs(b, lot);
+          guild(b, lot);
+          display(b, lot);
+          lamp(b, -9.64, 0, 3.94, 0.96);
+          for (let k of [-1, 1]) {
+            b.b(wood, 0x513223, k * 2.1, 5.5, 1.04, 0.19, 0.18, 2.15);
+            b.b(bronze, gold, 0, 5.42 + k * 0.75, 1.96, 4.7, 0.121, 0.14);
+            shade(g, dx + k * 5.33, 0.061, 3.31, 4, 2.1);
+          }
         }
       }
-      b.finish(g);
+      row.finish(g);
     }
   };
 }

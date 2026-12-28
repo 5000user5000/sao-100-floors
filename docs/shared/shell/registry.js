@@ -1,7 +1,7 @@
 // 已登錄的樓層與場景。網址只接受這裡登錄過的識別碼（RFC-0011 §2.4）。
 // 欄位沿用 RFC-0011 §2.3 的描述檔草案；zone_id 先留空，對應世界包區域 id 時再補。
 //
-// 試驗範圍只放提案人自己的樓層。其他樓層照舊從原本的單層網址開啟。
+// 試驗範圍暫僅掛載第 80 層（原由提案人 @jeffery0103 維護，現已開放認領共創）。其他樓層照舊從原本的單層網址開啟。
 
 export const FLOORS = {
   80: {
@@ -48,6 +48,8 @@ export const FLOORS = {
         load: () => import('../../demos/floor-080/shell/yard.js'),
       },
     },
+    // 這一層原本的單層頁帶這些參數就不跑登入；登入出錯時「開原本的單層網址」用它，才不會又卡在同一個登入
+    legacy_skip_login: { linkstart: '0' },
     required: ['input', 'ui', 'frame', 'travel'],
     optional: ['save', 'settings'],
     actions: ['move.forward', 'move.back', 'move.left', 'move.right', 'move.jump', 'combat.attack', 'combat.skill', 'combat.dodge', 'world.interact'],

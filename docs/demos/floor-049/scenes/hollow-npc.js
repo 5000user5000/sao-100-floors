@@ -1,5 +1,7 @@
 // Owner: hollow builder. The four NPCs as procedural rigs (basic solids in a Group, no model files) plus the name plates.
 // Each rig faces local +z; yaw = atan2(dx, dz). Appearance follows floors/floor-049/npcs/*.md section 1.
+// Each update() also takes the station the routine (scenes/hollow-routine.js) puts them at: {pose, walking}. The pose is
+// the thing floors/floor-049/npcs/*.md daily_routine says they are doing in this phase; nothing here decides where they stand.
 
 const COLOUR = {vela: '#d9d2c0', oren: '#c9d4de', marrie: '#9fd4e6', penny: '#e6c78f'};   // as features/dialogue.js
 
@@ -52,21 +54,35 @@ export function makeNpcs(T, {G, mat, fogMats, refresh}){
     part(pole, 'cyl', '#6a5238', 0, 0, 0, 0.03, 1.9, 0.03).rotation.z = Math.PI / 2;
     for (const s of [-1, 1]){ part(pole, 'box', '#7a6648', s * 0.85, -0.55, 0, 0.42, 0.34, 0.42); part(pole, 'cyl', '#5a4a38', s * 0.85, -0.25, 0, 0.015, 0.5, 0.015); }
     lamp(b.g, -0.27, 0.95, 0.12);
-    R.oren = {...b, pole, update(rig, t, near, dt){ rig.pole.position.y += ((near ? 0.62 : 1.5) - rig.pole.position.y) * Math.min(1, dt * 3); }};
+    // npc-oren-carn.md §1: 「習慣在說話前先把擔子放下，放穩了才開口」. Otherwise the load is down in the phases his hands are
+    // free (分派挑夫 / 領清燈油) and on the shoulder in the ones he is carrying (要去交貨 / 回程挑貨).
+    R.oren = {...b, pole, update(rig, t, near, dt, talk, st){
+      const down = (near || (st && st.pose === 'ready')) && !(st && st.walking);
+      rig.pole.position.y += ((down ? 0.62 : 1.5) - rig.pole.position.y) * Math.min(1, dt * 3);
+    }};
   }
   // Marrie: 61, short and stocky, forearms uneven, apron dusted with crystal powder, grinding a crystal on the wheel; watches your mouth.
   {
     const b = body({trouser: '#4a4743', coat: '#6c5f52', skin: '#c8a283', hair: '#aeb0b2', tall: 0.9, wide: 1.25});
     part(b.g, 'box', '#c8dbe8', 0, 0.98, 0.2, 0.34, 0.62, 0.03, new T.MeshLambertMaterial({color: '#c8dbe8', emissive: '#4a6a7a'}));   // the apron, dust glittering
     b.armL.scale.set(1.25, 1, 1.25);
-    const wheel = new T.Group(); wheel.position.set(0.35, 0.95, 0.5); b.g.add(wheel);
+    // the wheel and its stand stay at the shop: she walks to the dome at noon, the bench does not (the scene places `bench`)
+    const bench = new T.Group(), wheel = new T.Group();
+    wheel.position.set(0, 0.95, 0); bench.add(wheel);
     part(wheel, 'cyl', '#6a737c', 0, 0, 0, 0.3, 0.07, 0.3).rotation.x = Math.PI / 2;
     part(wheel, 'cyl', '#9fb5c4', 0, 0.02, 0.05, 0.1, 0.1, 0.1).rotation.x = Math.PI / 2;
-    part(b.g, 'box', '#554a3e', 0.35, 0.45, 0.5, 0.5, 0.9, 0.4);
-    R.marrie = {...b, wheel, spin: 5, update(rig, t, near, dt, talk){
-      const stop = talk === 'verified'; rig.spin += ((stop ? 0 : 5) - rig.spin) * Math.min(1, dt * 4);
-      rig.wheel.rotation.z += rig.spin * dt; rig.armR.rotation.x = -0.9 + Math.sin(t * 5) * 0.08; rig.armL.rotation.x = -0.8;
-      rig.torso.rotation.x = near ? 0.18 : 0.04;                          // leans in to read the mouth
+    part(bench, 'box', '#554a3e', 0, 0.45, 0, 0.5, 0.9, 0.4);
+    // npc-marrie-hone.md: 「把當日磨好的鏡片拿到穹頂下驗色」— the pane she holds up, in hand only while she is checking it
+    const pane = part(b.armR, 'box', '#c8dbe8', 0, -0.72, 0.02, 0.17, 0.22, 0.02, new T.MeshLambertMaterial({color: '#c8dbe8', emissive: '#4a6a7a'}));
+    pane.visible = false;
+    R.marrie = {...b, bench, wheel, pane, spin: 5, update(rig, t, near, dt, talk, st){
+      const check = st && st.pose === 'checking';                         // 「開秤鐘一響先停磨」: the wheel stops at direct noon
+      const stop = check || talk === 'verified';
+      rig.spin += ((stop ? 0 : 5) - rig.spin) * Math.min(1, dt * 4);
+      rig.wheel.rotation.z += rig.spin * dt;
+      rig.pane.visible = !!check;
+      if (check){ rig.armR.rotation.x = -2.25 + Math.sin(t * 1.6) * 0.07; rig.armL.rotation.x = -0.25; rig.torso.rotation.x = -0.12; }
+      else { rig.armR.rotation.x = -0.9 + Math.sin(t * 5) * 0.08; rig.armL.rotation.x = -0.8; rig.torso.rotation.x = near ? 0.18 : 0.04; }   // leans in to read the mouth
     }};
   }
   // Penny: 47, slight, hair in a bun with a wooden pin, sleeves rolled, always has a cloth in hand.
@@ -75,7 +91,15 @@ export function makeNpcs(T, {G, mat, fogMats, refresh}){
     part(b.g, 'ball', '#3a2f2a', 0, 1.9, -0.03, 0.07);
     part(b.g, 'cyl', '#b58a5a', 0.02, 1.9, -0.03, 0.012, 0.22, 0.012).rotation.z = 1.2;
     const rag = part(b.armR, 'box', '#d8d0c0', 0, -0.66, 0.02, 0.14, 0.02, 0.12);
-    R.penny = {...b, rag, update(rig, t, near, dt){ rig.armR.rotation.x = near ? -0.2 : -0.9 + Math.sin(t * 3) * 0.12; rig.armR.rotation.z = Math.sin(t * 3) * 0.1; }};
+    // npc-penny.md: 「收秤風灌下來時她會走到窗邊，把那排燈一盞一盞扶正」— at the hooks she reaches up and steadies one
+    R.penny = {...b, rag, update(rig, t, near, dt, talk, st){
+      if (st && st.pose === 'lamps' && !st.walking){
+        rig.armR.rotation.x = -1.95 + Math.sin(t * 2.2) * 0.12; rig.armR.rotation.z = -0.1; rig.armL.rotation.x = -0.2;
+        return;
+      }
+      rig.armL.rotation.x = 0;
+      rig.armR.rotation.x = near ? -0.2 : -0.9 + Math.sin(t * 3) * 0.12; rig.armR.rotation.z = Math.sin(t * 3) * 0.1;
+    }};
   }
   // Vela: 54, grey hair in a plain knot, long robe, a blank filter pinned on the left lapel for twenty years, hands flat and still.
   {
@@ -83,7 +107,15 @@ export function makeNpcs(T, {G, mat, fogMats, refresh}){
     part(b.g, 'ball', '#a9a8a6', 0, 1.78, -0.15, 0.07);
     part(b.g, 'box', '#e8ecf2', 0.13, 1.28, 0.2, 0.06, 0.08, 0.012, new T.MeshBasicMaterial({color: '#e8ecf2'}));
     b.armL.rotation.x = -0.5; b.armR.rotation.x = -0.5;
-    R.vela = {...b, update(){ }};
+    // npc-vela-gorn.md §1: 「聽別人陳情時會把雙手平放在桌面上不動」. Off the table her hands come down; at the board she just looks at it.
+    const ARMS = {table: -0.62, ledger: -0.78, market: -0.08, board: -0.06};
+    R.vela = {...b, update(rig, t, near, dt, talk, st){
+      const want = ARMS[(st && st.pose) || 'table'] ?? -0.5, k = Math.min(1, dt * 3);
+      rig.armL.rotation.x += (want - rig.armL.rotation.x) * k;
+      rig.armR.rotation.x += (want - rig.armR.rotation.x) * k;
+      const lean = st && st.pose === 'board' ? -0.08 : 0;                 // 「寫完會站在板前看一會兒」: head up at the board
+      rig.torso.rotation.x += (lean - rig.torso.rotation.x) * k;
+    }};
   }
 
   // name plates: one sprite per NPC, redrawn on language change

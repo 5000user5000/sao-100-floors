@@ -4,13 +4,20 @@
 
 export const SUPPORTED_MODULE_API = [1];
 
-// 可以由樓層開關的共用系統；名稱就是 docs/shared/ 底下的目錄名。
+// 可以由樓層開關的共用系統；名稱就是 docs/shared/ 底下的目錄名，只有 SHARED_DIR_NAMES 列的例外。
 // 列入的原則：主程式可以代替樓層掛載，而且不需要碰樓層的鏡頭和繪圖。
 // docs/shared/ 的每個目錄最好都分到這份清單或下面的不列名單。
 // 還沒分類的新目錄，主程式不會掛載它（只有這份清單裡的名稱才會被掛載，效果等同列進不列名單），
 // 直到有人把它分類；測試遇到沒分類的目錄預設只提醒，設環境變數 SHELL_STRICT_SHARED_DIRS=1 才會失敗。
 export const SHARED_SYSTEMS = ['quest-log', 'exploration', 'interact', 'stats', 'status', 'shop',
-  'forge', 'stall', 'life-skills', 'puzzles', 'minigames', 'audio', 'travel', 'burst'];
+  'forge', 'stall', 'life-skills', 'puzzles', 'minigames', 'audio', 'waystone-travel', 'burst'];
+
+// 清單名稱和目錄名不同的例外：清單名稱 → docs/shared/ 底下的目錄名。沒列在這裡的名稱，目錄名就是名稱本身。
+// waystone-travel 是路石快捷傳送（docs/shared/travel/）；改名是為了不和主程式自己的換層服務 travel 同名。
+export const SHARED_DIR_NAMES = { 'waystone-travel': 'travel' };
+
+// 描述檔還寫舊名字時，當成寫了新名字：舊名字 → 新名字
+const RENAMED_SHARED = { travel: 'waystone-travel' };
 
 // 明確不列的目錄和原因
 export const NOT_MOUNTED = {
@@ -30,10 +37,13 @@ export const NOT_MOUNTED = {
   feel: '只算鏡頭偏移量，由樓層套用到自己的鏡頭',
   camera: '鏡頭碰撞，由樓層套用到自己的鏡頭',
   dynres: '動態解析度，由樓層套用到自己的繪圖',
+  'seed-port': '樓層的單層頁要放進 The Seed 的網站時才用，由樓層在自己的頁面載入',
   phone: '手機轉向、連點放大和聲音的處理；這一版主程式沒有代掛，由樓層自己決定要不要載入',
   shell: '主程式本身',
   'aincrad-ui': '主程式直接使用（系統選單的外框和設定頁）；選單不算在開關裡',
   'aincrad-hud': '主程式直接使用',
+  almanac: '天氣排程和節日日曆的純函式；由主程式的服務使用，不由這份開關清單控制',
+  assets: '外置資產的載入器，由樓層在自己的程式裡載入；這一版主程式沒有代掛',
   'aincrad-save': '主程式直接使用（共用存檔）；由 save 服務提供給樓層，不由開關控制',
   'desktop-input': '主程式直接使用',
   acceptance: '不是執行時模組',
@@ -75,10 +85,25 @@ export function resolveShared(shared) {
   if (!isObject(shared)) return { ok: false, detail: `shared 要是物件或 false，收到 ${show(shared)}` };
 
   const out = fill(true);
+  const oldNames = [];
+  const written = new Set(); // 這一輪列舉到、認得的名稱；改名的判斷只看這裡，不回頭再讀一次
   for (const [name, value] of Object.entries(shared)) {
     if (typeof value !== 'boolean') return { ok: false, detail: `shared.${name} 要是布林，收到 ${show(value)}` };
-    if (Object.hasOwn(out, name)) out[name] = value;
+    if (Object.hasOwn(RENAMED_SHARED, name)) oldNames.push([name, value]);
+    else if (Object.hasOwn(out, name)) { out[name] = value; written.add(name); }
     else warnings.push(`不認得的共用系統「${name}」，已忽略。`);
+  }
+  // 舊名字：照舊的意思生效，並提醒已經改名。新舊都寫了就以新名字為準（和寫的先後無關）
+  for (const [name, value] of oldNames) {
+    const next = RENAMED_SHARED[name];
+    if (written.has(next)) {
+      warnings.push(out[next] === value
+        ? `共用系統「${name}」已經改名為「${next}」，請改寫新名字。`
+        : `共用系統「${name}」已經改名為「${next}」，新舊名字都寫了而且值不同，以「${next}」為準，「${name}」的值已忽略；請拿掉舊名字。`);
+    } else {
+      out[next] = value;
+      warnings.push(`共用系統「${name}」已經改名為「${next}」，已當成寫了「${next}」；請改寫新名字。`);
+    }
   }
   return { ok: true, shared: out, warnings };
 }
@@ -109,6 +134,12 @@ function checkZones(zones) {
   return null;
 }
 
+// 曆書服務的開關和設定：沒寫、布林或物件。只查外形；物件裡哪些欄位合法由曆書的設定檢查決定
+function checkAlmanac(value) {
+  if (value === undefined || typeof value === 'boolean' || isObject(value)) return null;
+  return `almanac 要是布林或物件，收到 ${show(value)}`;
+}
+
 // 每個場景照做的設定：場景自己有寫就用場景的，沒寫才用樓層的，兩邊都沒寫是空陣列。
 // 只留認得的鍵、去掉重複（順序照第一次出現）；不認得的鍵不擋，記進提醒。
 // 欄位的外形要先檢查過。結果是新的陣列，不和描述檔共用
@@ -136,6 +167,18 @@ function resolveUsesSettings(entry) {
   return { usesSettings, warnings };
 }
 
+// legacy_skip_login：這一層原本的單層頁帶哪些網址參數就不跑登入。選填，樓層層級。
+// 要是物件，鍵和值都是非空字串（空物件等於沒有）
+function checkLegacySkipLogin(value) {
+  if (value === undefined) return null;
+  if (!isObject(value)) return `legacy_skip_login 要是物件，收到 ${show(value)}`;
+  for (const key of Object.keys(value)) {
+    if (!key) return `legacy_skip_login 的鍵要是非空字串，收到 ${show(key)}`;
+    if (!isText(value[key])) return `legacy_skip_login.${key} 要是非空字串，收到 ${show(value[key])}`;
+  }
+  return null;
+}
+
 // 回傳第一個欄位問題的說明；沒有問題回傳 null
 function findFieldProblem(entry) {
   if (!isObject(entry)) return `描述檔要是物件，收到 ${show(entry)}`;
@@ -145,6 +188,7 @@ function findFieldProblem(entry) {
   const basic = need(Number.isInteger(floor) && floor >= 1 && floor <= 100, 'floor', '要是 1–100 的整數', floor)
     ?? need(Number.isInteger(api), 'module_api', '要是整數', api)
     ?? need(isText(title), 'title', '要是非空字串', title)
+    ?? need(entry.title_en === undefined || isText(entry.title_en), 'title_en', '要是非空字串', entry.title_en)
     ?? need(isText(renderer), 'renderer', '要是非空字串', renderer)
     ?? need(zone === null || typeof zone === 'string', 'zone_id', '要是字串或 null', zone)
     ?? need(isText(start), 'entry', '要是非空字串', start)
@@ -157,6 +201,7 @@ function findFieldProblem(entry) {
       ?? need(isObject(scene), at, '要是物件', scene)
       ?? need(isId(scene.safe_point), `${at}.safe_point`, '要是 1–32 字的小寫英數和連字號', scene.safe_point)
       ?? need(isText(scene.title), `${at}.title`, '要是非空字串', scene.title)
+      ?? need(scene.title_en === undefined || isText(scene.title_en), `${at}.title_en`, '要是非空字串', scene.title_en)
       ?? need(typeof scene.load === 'function', `${at}.load`, '要是函式', scene.load)
       ?? need(scene.renderer === undefined || isText(scene.renderer), `${at}.renderer`, '要是非空字串', scene.renderer)
       ?? need(scene.uses_settings === undefined || isTextList(scene.uses_settings), `${at}.uses_settings`, '要是字串陣列', scene.uses_settings);
@@ -177,11 +222,13 @@ function findFieldProblem(entry) {
   if (questProblem) return questProblem;
   const zoneProblem = checkZones(entry.zones);
   if (zoneProblem) return zoneProblem;
+  const almanacProblem = checkAlmanac(entry.almanac);
+  if (almanacProblem) return almanacProblem;
   const usesProblem = need(entry.uses_settings === undefined || isTextList(entry.uses_settings), 'uses_settings', '要是字串陣列', entry.uses_settings);
   if (usesProblem) return usesProblem;
-
-  const shared = resolveShared(entry.shared);
-  return shared.ok ? null : shared.detail;
+  const skipProblem = checkLegacySkipLogin(entry.legacy_skip_login);
+  if (skipProblem) return skipProblem;
+  return null; // shared 由 checkFloorEntry 接著查：只解讀一次，同一份結果往下用
 }
 
 // available：主程式現在有的服務名稱。任何輸入都回傳結果，不丟例外，也不改動 entry。
@@ -189,6 +236,8 @@ export function checkFloorEntry(entry, options) {
   try {
     const problem = findFieldProblem(entry);
     if (problem) return fail('bad-entry', problem);
+    const sharedResult = resolveShared(entry.shared);
+    if (!sharedResult.ok) return fail('bad-entry', sharedResult.detail);
 
     if (!SUPPORTED_MODULE_API.includes(entry.module_api)) {
       return fail('api-unsupported', `module_api 是 ${entry.module_api}，支援的是 ${SUPPORTED_MODULE_API.join('、')}`);
@@ -199,9 +248,11 @@ export function checkFloorEntry(entry, options) {
     const missing = lacking(entry.required);
     if (missing.length) return fail('missing-service', `required 缺少服務：${missing.join('、')}`);
 
-    const { shared, warnings } = resolveShared(entry.shared);
+    const { shared, warnings } = sharedResult;
     const uses = resolveUsesSettings(entry);
-    return { ok: true, missingOptional: lacking(entry.optional ?? []), shared, warnings: [...warnings, ...uses.warnings], usesSettings: uses.usesSettings };
+    return { ok: true, missingOptional: lacking(entry.optional ?? []), shared, warnings: [...warnings, ...uses.warnings], usesSettings: uses.usesSettings,
+      // 單層頁略過登入的參數（新的物件）。沒宣告是 null
+      legacySkipLogin: entry.legacy_skip_login === undefined ? null : { ...entry.legacy_skip_login } };
   } catch (err) {
     // 讀欄位時出錯（例如 getter 丟例外）也當成描述檔有問題
     return fail('bad-entry', `讀取描述檔時出錯：${err?.message ?? '原因不明'}`);

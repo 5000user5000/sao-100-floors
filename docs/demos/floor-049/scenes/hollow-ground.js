@@ -168,9 +168,12 @@ const FRAG = `
         hCol *= 1.0 - 0.26 * uHgWet * (1.0 - graze * 0.4);
         // the path: packed earth, harder and lighter than the scree, worn brightest down its middle, drains fast
         vec3 pCol = vec3(0.31, 0.275, 0.235) * (0.93 + 0.14 * nM) * (1.0 + 0.3 * smoothstep(0.5, 0.95, hm.r)) * (1.0 - 0.1 * uHgWet);
+        float sod = smoothstep(.23,.65,hgN(hp*.035)+.18*nL);
+        vec3 meadow = mix(vec3(.114,.144,.063),vec3(.254,.289,.093),nL);
+        hCol = mix(hCol,meadow,sod*(1.-hm.g)*.86);
         vec3 hOut = mix(hCol, pCol, hPath);
         diffuseColor.rgb = hOut * vec3(0.86, 0.93, 1.05) * (0.9 + 0.1 * uNoon);
-        diffuseColor.a = smoothstep(0.0, 12.0, hEdge);
+        diffuseColor.a = smoothstep(0., 24., hEdge-9.*hgN(hp*.063));
         float hRing = smoothstep(0.215, 0.245, hm.g) * (0.7 + 0.3 * smoothstep(0.25, 0.85, hm.g)) * uHgGlow;
 `;
 

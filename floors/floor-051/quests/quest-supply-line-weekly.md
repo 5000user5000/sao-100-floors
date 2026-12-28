@@ -14,7 +14,8 @@ world_flags_set:
   - "flag_f051_supply_duty_week"
 version: "V0.3.0.23"
 ai_assisted: true
-ai_workflow: "人類層主定玩家自治樞紐、託管攤位與補給線；AI 協助落成每週任務目標、產出上限與防農場規則，經人工審校"
+human_reviewed: false
+ai_workflow: "人類層主定玩家自治樞紐、託管攤位與補給線；AI 協助落成每週任務目標、產出上限與防農場規則；尚未經層主逐字審校"
 human_curator: "SmileBear (@billcheng749)"
 ---
 

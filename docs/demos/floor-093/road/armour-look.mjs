@@ -1,12 +1,12 @@
 // 空甲的造型（第一版，AI 暫訂）。第二版在 world/models/knights.mjs。工具在 world/models/armour-kit.mjs。
 import * as THREE from 'three';
 import {
-  C, VOID, METAL, SOFT, SIDES, orient, grid, tube, plate, sheen, prim, T, RX, RY, RZ, SC, put, rivet, petal, root, bundle, flower,
-  twig, shell, Soup, bend, trunkW, neckW, skirtW, tassetW, limbs, waist, cloth, hang, blade, lathe, material, V, clamp, mix,
-  smooth, step, lin, blend, dim, rnd, rr, TONE, reseed,
+  C, VOID, METAL, SOFT, SIDES, orient, grid, tube, plate, sheen, prim, T, RX, RY, RZ, SC, put, rivet, petal, root, bundle, twig,
+  shell, Soup, neckW, tassetW, limbs, waist, cloth, hang, blade, lathe, material, V, clamp, mix, smooth, step, lin, blend, dim,
+  rr, TONE, reseed,
 } from '../models/armour-kit.mjs';
 export { TONE };
-const { sin, cos, PI, min, max, abs, pow, exp, sqrt, floor, hypot } = Math;
+const { sin, cos, PI, min, max, abs, pow, exp, hypot } = Math;
 
 /* ---------- 頭盔 ---------- */
 // 頭盔不坐在脖子上：抬高一點，底下露出根

@@ -77,7 +77,14 @@ function render() {
 }
 function toggleExplore(force) {
   const open = force !== undefined ? force : !kernel.exploreOpen;
+  if (open) { /* 單一選單狀態：開手冊先關共用選單/考據，不堆疊；對話中不開 */
+    if (kernel.dlgState || kernel.choiceEl) return;
+    if (kernel.sharedMenuOpen && kernel.closeSharedMenu) kernel.closeSharedMenu();
+    if (kernel.loreOpen && kernel.toggleLore) kernel.toggleLore(false);
+  }
   kernel.exploreOpen = open;
+  kernel.uiPanelOpen = open || !!kernel.sharedMenuOpen;
+  if (!open && panel && panel.contains(document.activeElement)) document.activeElement.blur();
   if (panel) panel.style.display = open ? 'block' : 'none';
   if (kernel.syncAudioPanel) kernel.syncAudioPanel(); // 手冊開啟時隱藏 BGM/語音列
   if (open) {
@@ -107,7 +114,9 @@ export async function init(context) {
     'clip-path:polygon(0 0,calc(100% - 20px) 0,100% 20px,100% 100%,0 100%)';
   document.body.appendChild(panel);
   addEventListener('keydown', e => {
-    if (e.code === 'KeyM' && kernel.started) toggleExplore();
+    const t = e.target;
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+    if (e.code === 'KeyM' && kernel.started && !e.repeat) toggleExplore();
     else if ((e.code === 'Escape' || e.key === 'Escape') && kernel.exploreOpen) toggleExplore(false);
   });
   const btn = kernel.$('btnExplore');

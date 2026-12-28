@@ -1,7 +1,7 @@
 // 把 place.json（聚落、道路、峽谷壁、野外小景）與四個主場景展開成批次繪製清單，並把碰撞與平台交給 field。
 // ai_assisted: true
 import * as THREE from 'three';
-import { loadPack } from './pack.js';
+import { loadPacks } from './pack.js';
 import { KitLibrary, KitBatch } from './kit-batch.js';
 import { createPoolMaterial, createFallMaterial } from './fluids.js';
 import { addWalkTriangle, addCollider, fieldHeight } from './field.js';
@@ -20,11 +20,12 @@ const autoSolid = (n, lib) => {
 /** [x, z, 半徑, 低, 高] 或 [x1, z1, x2, z2, 半徑, 低, 高] */
 const thin = (e) => (e.length === 5 ? { k: 'cyl', c: [e[0], e[1]], r: e[2], y: [e[3], e[4]] } : { k: 'seg', a: [e[0], e[1]], b: [e[2], e[3]], t: e[4], y: [e[5], e[6]] });
 export class DiscPlacer {
-  constructor({ data, models, kitU, material }) { this.data = data; this.models = models; this.kitU = kitU; this.material = material; this.group = new THREE.Group(); this.group.name = 'disc-placed'; this.batches = []; this.lights = []; this.npcs = []; this.boats = []; this.spots = []; this.scenes = {}; this.mats = { pool: createPoolMaterial(kitU), clear: createPoolMaterial(kitU, { salt: 0 }), fall: createFallMaterial(kitU) }; }
+  /** thin：零件庫用的材質，細物件會讓出視線。會挖洞的材質讓顯示卡少做遮擋剔除，所以主場景的建築與會動的物件用一般的 material。 */
+  constructor({ data, models, kitU, material, thin = material }) { this.thin = thin; this.data = data; this.models = models; this.kitU = kitU; this.material = material; this.group = new THREE.Group(); this.group.name = 'disc-placed'; this.batches = []; this.lights = []; this.npcs = []; this.boats = []; this.spots = []; this.scenes = {}; this.mats = { pool: createPoolMaterial(kitU), clear: createPoolMaterial(kitU, { salt: 0 }), fall: createFallMaterial(kitU) }; }
   _fluid(cls, prop) { return /fall/.test(cls) ? 'fall' : /water/.test(cls) ? (prop ? 'clear' : 'pool') : 'kit'; }
   async load() {
     const [index, props, place, solid] = await Promise.all([json(new URL('packs.json', this.models)), json(new URL('props.json', this.data)), json(new URL('place.json', this.data)), json(new URL('solid.json', this.data))]); this.index = index; this.props = props; this.place = place;
-    this.lib = new KitLibrary(await Promise.all(index.props.map((f) => loadPack(new URL(f, this.models).href)))); const out = [], N = place.names; for (const n in props) if (!props[n].c) { const c = autoSolid(n, this.lib); if (c) props[n].c = c; }
+    this.lib = new KitLibrary(await loadPacks(index.props.map((f) => new URL(f, this.models).href))); const out = [], N = place.names; for (const n in props) if (!props[n].c) { const c = autoSolid(n, this.lib); if (c) props[n].c = c; }
     // solid.json：貼著實際模型補上的障礙（props 為道具局部座標，at 為世界座標）
     for (const n in solid.props) if (props[n]) props[n].c = [...(props[n].c || []), ...solid.props[n].map(thin)]; this._solid({ c: solid.at.map(thin) }, IDENT);
     for (const [k, x, y, z, ry, s] of place.inst) { matOf(x, y, z, ry, s, M); this._expand(N[k], M, 1, 0, out); this._solid(props[N[k]], M); }
@@ -46,11 +47,11 @@ export class DiscPlacer {
   }
   _batch(lib, items, prop, name, opt = {}) {
     const by = { kit: [], pool: [], clear: [], fall: [] }; for (const i of items) by[this._fluid(i.cls, prop)].push(i); const made = [];
-    for (const k in by) if (by[k].length) { const b = new KitBatch(lib, k === 'kit' ? this.material : this.mats[k], by[k], { cast: k === 'kit', name: `${name}-${k}`, ...opt }); if (k !== 'kit') b.renderOrder = 3; this.batches.push(b); this.group.add(b); made.push(b); } return made;
+    for (const k in by) if (by[k].length) { const b = new KitBatch(lib, k === 'kit' ? (prop ? this.thin : this.material) : this.mats[k], by[k], { cast: k === 'kit', name: `${name}-${k}`, ...opt }); if (k !== 'kit') b.renderOrder = 3; this.batches.push(b); this.group.add(b); made.push(b); } return made;
   }
   async loadScene(key) {
     if (this.scenes[key]) return this.scenes[key].ready; const S = this.scenes[key] = { key }; S.ready = (async () => {
-      const o = this.index.scenes[key], d = await json(new URL(`scene_${key}.json`, this.data)), lib = S.lib = new KitLibrary(await Promise.all(o.files.map((f) => loadPack(new URL(f, this.models).href)))); const [x, , z, ry] = o.at; matOf(x, 0, z, ry, 1, M); const base = M.clone(), items = [], far = [], props = [];
+      const o = this.index.scenes[key], d = await json(new URL(`scene_${key}.json`, this.data)), lib = S.lib = new KitLibrary(await loadPacks(o.files.map((f) => new URL(f, this.models).href))); const [x, , z, ry] = o.at; matOf(x, 0, z, ry, 1, M); const base = M.clone(), items = [], far = [], props = [];
       for (const [label, G] of lib.models) for (const cls in G) (cls.startsWith('far-') ? far : items).push({ n: label, cls, m: base.toArray(), ao: 1, lamp: 0 });
       for (const [n, a, ao, lp] of d.i) { T.fromArray(a); const w = new THREE.Matrix4().multiplyMatrices(base, T), G = this.lib.models.get(n); if (G) for (const cls in G) props.push({ n, cls, m: w.toArray(), ao: ao / 255, lamp: lp / 255 }); for (const e of this.props[n]?.e || []) this.lights.push([...v.set(e[0], e[1], e[2]).applyMatrix4(w).toArray(), e[3]]); }
       S.at = [x, z]; S.far = this._batch(lib, far, false, `disc-${key}-far`, { cast: false }); S.near = this._batch(lib, items, false, `disc-${key}`); S.batches = [...S.far, ...S.near, ...this._batch(this.lib, props, true, `disc-${key}-props`)]; return S;

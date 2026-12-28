@@ -17,7 +17,7 @@ import {
   matte,
   group,
 } from './kit.js';
-import { noise, time } from './sky.js';
+import { noise, time, underMoon } from './sky.js';
 import { bronze, brass, paint } from './artisan.js';
 
 // 鑄板浮雕、拉絲與磨亮的斜切邊。
@@ -141,7 +141,7 @@ export function breaker(root) {
   const ribbons = new T.Group();
   root.add(ribbons);
   stairRunoff(ribbons);
-  const wash = new T.ShaderMaterial({
+  const wash = underMoon({
     side: T.DoubleSide,
     transparent: true,
     depthWrite: false,
@@ -218,7 +218,7 @@ export function breaker(root) {
   const spray = new T.BufferGeometry();
   spray.setAttribute('position', new T.Float32BufferAttribute(coords, 3));
   spray.setAttribute('jet', new T.Float32BufferAttribute(attributes, 4));
-  const drops = new T.ShaderMaterial({
+  const drops = underMoon({
     depthWrite: false,
     transparent: true,
     uniforms: waveUniforms,

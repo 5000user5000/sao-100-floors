@@ -329,7 +329,7 @@ test('十三劍：擋下的每一劍都停住、彈回來，再順勢接下一�
       for (let t = 0.17; t < dur - 0.12 - DT; t += DT) most = max(most, between(at(n, t, met, dur), at(n, t + DT, met, dur)));
       return most;
     };
-    for (const dur of [FINALE.least, 1.3])
+    for (const dur of [FINALE.least, 0.55, 0.6, 0.7, 0.8, 1.3])
       assert.ok(rush(true, dur) < rush(false, dur) + 0.12, `第 ${n} 劍之後：接下一劍時跳了一下`);
   }
 });

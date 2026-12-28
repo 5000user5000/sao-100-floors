@@ -11,8 +11,12 @@ import * as THREE from 'three';
 import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
 import { getFloor15ModelLoader, BLOOM_LAYER, makeFloatingLabel, extractFloor15InstancedModel } from './world-assets.js';
 import { loadModelFromUrl } from '../../shared/models/rig-loader.js';
-import { NICHES, DECKS, CAUSEWAY, CART_TRACKS, SALT_PILLARS } from './world-gorge.js';
+import { npcUrl } from './phone-lite.js';
+import { NICHES, DECKS, CAUSEWAY, CART_TRACKS, TOWN_ROADS, SALT_PILLARS } from './world-gorge.js';
 import { dressAsGorgeRock } from './world-scene.js';
+import { coreSwap, coreSwapInstances } from './disc/core-swap.js';
+import { buildRoute, createWalkerState, stepWalker, gaitFor, PRIO } from './npc-walk.js';
+import { findStandingSpotNear, findLocalPath } from './npc-routes.js';
 
 const PROPS_BASE = './models/props/';
 const _propCache = new Map();
@@ -307,6 +311,7 @@ export const MAP_ROADS = [
   { kind: 'street', pts: [[76, 2], [72, -16], [60, -34]] },
   // Loess cart tracks on the cliff tops
   ...CART_TRACKS.map(([ax, az, bx, bz]) => ({ kind: 'track', pts: [[ax, az], [bx, bz]] })),
+  ...TOWN_ROADS.map((pts) => ({ kind: 'track', pts })),
   // Stone stairs
   { kind: 'stairs', pts: [[-66, -34], [-32, -24]] },
   { kind: 'stairs', pts: [[58, 32], [32, 42]] },
@@ -378,6 +383,7 @@ export function buildFloor15MapFill(scene, mats, {
   getFloor15WalkableHeight,
   addCircleCollider,
   town,
+  engine,
   onAsyncUpdate
 }) {
   const fillRoot = new THREE.Group();
@@ -393,6 +399,7 @@ export function buildFloor15MapFill(scene, mats, {
   const patrols = [];
   const yOf = (x, z) => getFloor15WalkableHeight(x, z);
   const fillBakedParts = [];
+  const fillItems = []; // what the parts library puts in place of the baked blocks
   const bakeFillPart = (baseGeo, mat4, colorHex, disposeBase = true) => {
     const g = baseGeo.index ? baseGeo.toNonIndexed() : baseGeo.clone();
     g.applyMatrix4(mat4);
@@ -512,6 +519,7 @@ export function buildFloor15MapFill(scene, mats, {
   ];
   routeMarkers.forEach(([x, z]) => {
     const gy = yOf(x, z);
+    fillItems.push({ n: 'route_flag', x, y: gy, z, ry: 0.25 });
     flagPoleItems.push({ x, y: gy + 1.8, z });
     flagClothItems.push({ x: x + 0.42, y: gy + 3.05, z, ry: 0.25 });
   });
@@ -524,6 +532,7 @@ export function buildFloor15MapFill(scene, mats, {
     const im = makeInst(asset.geometry, asset.material, clusterTransforms, false, true);
     if (im) {
       fillRoot.add(im);
+      coreSwapInstances(im, (i, s) => ({ n: 'cargo_cart', s: 0.86 * s }));
       procClusterGroup.visible = false;
       onAsyncUpdate?.();
     }
@@ -533,11 +542,6 @@ export function buildFloor15MapFill(scene, mats, {
   // 2. ROAD VISUALIZATION (Curb Edgings, Milestones, Signposts, Tidal Gauge Pillars)
   // ============================================================================
   const curbItems = [];
-  for (let z = -34; z >= -46; z -= 4) {
-    const gy = getFloor15Height(72, z) + 0.36;
-    curbItems.push({ x: 69.7, y: gy, z, sx: 0.22, sy: 0.24, sz: 3.6 });
-    curbItems.push({ x: 74.3, y: gy, z, sx: 0.22, sy: 0.24, sz: 3.6 });
-  }
   // West/East town stone edging
   for (let x = 58; x <= 84; x += 5) {
     curbItems.push({ x, y: yOf(x, 2) + 0.08, z: 4.5, sx: 3.2, sy: 0.16, sz: 0.28 });
@@ -556,6 +560,15 @@ export function buildFloor15MapFill(scene, mats, {
   for (let k = 0; k < 11; k++) {
     const t = (k + 0.5) / 11, bx = -84 - t * 14, bz = 82 + t * 30;
     for (const side of [-0.85, 0.85]) fenBearers.push({ x: bx + Math.cos(fenYaw) * side, y: yOf(bx, bz) + 0.02, z: bz - Math.sin(fenYaw) * side, ry: fenYaw, sx: 0.2, sy: 0.2, sz: fenRun / 11 + 0.1 });
+  }
+  for (const c of curbItems) {
+    const along = c.sz > c.sx; // the kerb part is 3.2 m long, laid along x
+    fillItems.push({ n: 'kerb', x: c.x, y: c.y - 0.06, z: c.z, ry: along ? Math.PI / 2 : 0, s: [Math.max(c.sx, c.sz) / 3.2, 1, 0.85] });
+  }
+  for (let k = 0; k < 17; k++) {
+    const p = (t) => { const x = -84 - t * 14, z = 82 + t * 30; return [x, yOf(x, z) + 0.17, z]; };
+    const a = p(k / 17), b = p((k + 1) / 17), run = Math.hypot(b[0] - a[0], b[2] - a[2]);
+    for (let i = 0; i < 2; i++) fillItems.push({ n: 'plank_ramp', x: a[0] + (b[0] - a[0]) * i / 2, y: a[1] + (b[1] - a[1]) * i / 2, z: a[2] + (b[2] - a[2]) * i / 2, ry: fenYaw + Math.sin(k * 5 + i) * 0.03, rx: -Math.atan2(b[1] - a[1], run), s: [1.2 + 0.08 * Math.sin(k * 3 + i * 2), 1, run / 2] });
   }
   bakeFillItems(new THREE.BoxGeometry(1, 1, 1), curbItems, 0x3b424d);
   bakeFillItems(new THREE.BoxGeometry(1, 1, 1), fenBridgeItems, 0x5f4a35);
@@ -577,6 +590,7 @@ export function buildFloor15MapFill(scene, mats, {
   bakeFillItems(new THREE.BoxGeometry(1.4, 0.48, 0.16), msBoardItems, 0x6f5138);
   milestoneSpecs.forEach((s, i) => {
     const gy = yOf(s.x, s.z);
+    fillItems.push({ n: 'signpost', x: s.x, y: gy, z: s.z, ry: 0.35 + i }, { n: 'rocks_small', x: s.x, y: gy - 0.05, z: s.z, ry: i, s: 0.7 });
     addCircleCollider(s.x, s.z, 0.48, gy - 1, gy + 3.0);
     extraInteractables.push({
       id: `sign_${i}`, type: 'story', x: s.x, y: gy, z: s.z, radius: 3.4,
@@ -608,6 +622,7 @@ export function buildFloor15MapFill(scene, mats, {
     const im = makeInst(asset.geometry, asset.material, gaugeCoords, false, true);
     if (im) {
       fillRoot.add(im);
+      coreSwapInstances(im, () => ({ n: 'tide_post' }));
       procGaugeGroup.visible = false;
       onAsyncUpdate?.();
     }
@@ -636,7 +651,7 @@ export function buildFloor15MapFill(scene, mats, {
     haloIm.instanceMatrix.needsUpdate = true;
   };
   const _nodeDummy = new THREE.Object3D();
-  let ironNodeIm = null;
+  let ironNodeIm = null, nodesReplaced = false;
   const ironNodeCoords = [];
   MAP_POIS.nodes.forEach((nd) => {
     const gy = yOf(nd.x, nd.z);
@@ -674,7 +689,7 @@ export function buildFloor15MapFill(scene, mats, {
   });
 
   extractPropInstanced('salt_iron_node.glb', { targetMaxHoriz: 1.8, sinkY: 0.02, roughnessMin: 0.45 }).then((asset) => {
-    if (!asset || !ironNodeCoords.length) return;
+    if (!asset || !ironNodeCoords.length || nodesReplaced) return;
     ironNodeIm = new THREE.InstancedMesh(asset.geometry, asset.material, ironNodeCoords.length);
     ironNodeIm.castShadow = false;
     ironNodeIm.receiveShadow = true;
@@ -690,6 +705,25 @@ export function buildFloor15MapFill(scene, mats, {
     fillRoot.add(ironNodeIm);
     onAsyncUpdate?.();
   }).catch(() => {});
+
+  // The ore and herb of the parts library; hidden while the tide covers a node.
+  const NODE_KIT = { salt: 'ore_salt', shell: 'ore_shell', herb: 'herb_node' };
+  coreSwap({
+    items: [...nodeVisuals.values()].map((v, i) => ({
+      n: NODE_KIT[v.nd.kind] ?? 'ore_iron',
+      live: (out) => {
+        if (!v.haloOn) return false;
+        const s = v.holder.scale.x;
+        out.makeRotationY(i * 0.9).scale(_haloObj.scale.set(s, s, s)).setPosition(v.x, v.y, v.z);
+        return true;
+      }
+    })),
+    done: () => {
+      nodeVisuals.forEach((v) => { v.procNode.visible = false; });
+      if (ironNodeIm) { ironNodeIm.removeFromParent(); ironNodeIm.geometry.dispose(); ironNodeIm = null; }
+      nodesReplaced = true;
+    }
+  });
 
   // 6 Loot Chests (batched 1-DC InstancedMesh salt_loot_chest.glb, width 1.05m)
   const chestHolders = [];
@@ -725,6 +759,7 @@ export function buildFloor15MapFill(scene, mats, {
     if (im) {
       fillRoot.add(im);
       chestHolders.forEach((it) => { it.procChest.visible = false; });
+      coreSwapInstances(im, () => ({ n: 'chest_shut' }));
       onAsyncUpdate?.();
     }
   }).catch(() => {});
@@ -776,6 +811,7 @@ export function buildFloor15MapFill(scene, mats, {
     if (im) {
       fillRoot.add(im);
       shrineTargets.forEach((sh) => { sh.proc.visible = false; });
+      coreSwap({ items: shrineTargets.map((sh) => ({ n: 'shrine', x: sh.px, y: sh.py, z: sh.pz, ry: sh.ry, s: 1.35 })), old: [im, shrineWickIm].filter(Boolean) });
       onAsyncUpdate?.();
     }
   }).catch(() => {});
@@ -808,7 +844,8 @@ export function buildFloor15MapFill(scene, mats, {
       p.position.y = 2.6;
       holder.add(p);
       oldSluiceHolders.push({ holder, proc: p, x: st.x, y: gy, z: st.z, ry: 0 });
-      addCircleCollider(st.x, st.z, 2.2, gy - 1, gy + 6.5);
+      for (const dx of [-2.2, 0, 2.2]) addCircleCollider(st.x + dx, st.z, 1.35, gy - 1, gy + 6.5);
+      for (const [dx, dz, r] of [[-5.0, 0.3, 2.2], [5.1, -0.3, 2.4], [-7.8, -1.6, 1.8], [7.9, 1.2, 1.7], [-5.4, 3.2, 1.2]]) addCircleCollider(st.x + dx, st.z + dz, r, gy - 2, gy + 3.2);
     } else if (st.kind === 'cable_cage_old') {
       const p = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.8, 2.2), ironMat);
       p.position.y = 1.3;
@@ -821,6 +858,7 @@ export function buildFloor15MapFill(scene, mats, {
     } else if (st.kind === 'salt_miner_shelter') {
       town.place('shelter', { x: st.x, y: gy, z: st.z, s: 0.9 });
     } else if (st.kind === 'salt_cart') {
+      fillItems.push({ n: 'cart_empty', x: st.x, y: gy + 0.10, z: st.z, ry: 0.4, rz: 0.34 }, { n: 'salt_pile_small', x: st.x - 1.2, y: gy, z: st.z + 0.4 }, { n: 'sack_salt', x: st.x + 0.4, y: gy, z: st.z + 1.6 });
       const worldOff = new THREE.Matrix4().makeTranslation(st.x, gy, st.z);
       bakeFillPart(
         new THREE.BoxGeometry(2.4, 0.4, 1.4),
@@ -840,6 +878,7 @@ export function buildFloor15MapFill(scene, mats, {
       qaRoots.push(holder);
       addCircleCollider(st.x, st.z, 1.3, gy - 1, gy + 2.5);
     } else if (st.kind === 'shipwreck') {
+      fillItems.push({ n: 'wreck', x: st.x, y: gy - 0.2, z: st.z, ry: 1.2, s: 0.52 });
       const worldOff = new THREE.Matrix4().makeTranslation(st.x, gy, st.z);
       for (let i = 0; i < 6; i++) {
         bakeFillPart(
@@ -869,6 +908,12 @@ export function buildFloor15MapFill(scene, mats, {
     const im = makeInst(asset.geometry, asset.material, oldSluiceHolders.map((it) => ({ x: it.x, y: it.y, z: it.z, ry: it.ry })), false, true);
     if (im) {
       oldSluiceIm = im;
+      coreSwap({ items: oldSluiceHolders.flatMap((it, k) => [
+          { n: 's_sluicegate', x: it.x, y: it.y - 0.1, z: it.z, s: 0.46 },
+          // The gate is wedged in a cleft: rock rises on both sides of the piers.
+          ...[[-5.0, 0.3, 2.9, 'boulder_dark'], [5.1, -0.3, 3.2, 'boulder_dark'], [-7.8, -1.6, 0.95, 'basalt_a'], [7.9, 1.2, 0.9, 'basalt_b'], [-5.4, 3.2, 1.6, 'boulder_dark'], [4.2, 3.2, 1.6, 'rocks_small']]
+            .map(([dx, dz, s, n], i) => ({ n, x: it.x + dx, y: yOf(it.x + dx, it.z + dz) - 0.15, z: it.z + dz, ry: i * 1.7 + k, s }))
+        ]), old: [im], done: () => { oldSluiceIm = null; } });
       fillRoot.add(im);
       oldSluiceHolders.forEach((it) => { it.proc.visible = false; });
       onAsyncUpdate?.();
@@ -883,6 +928,7 @@ export function buildFloor15MapFill(scene, mats, {
       it.holder.add(m);
       it.holder.remove(it.proc);
       if (idx === 0) oldCageRef = it.holder;
+      coreSwap({ items: [{ n: 'gondola', x: it.holder.position.x, y: it.holder.position.y + 3.55, z: it.holder.position.z, ry: 0.5, rx: 0.16, rz: 0.24, s: 1.05 }], old: [it.holder], done: () => { oldCageRef = null; } });
     });
     onAsyncUpdate?.();
   }).catch(() => {});
@@ -936,20 +982,21 @@ export function buildFloor15MapFill(scene, mats, {
     nameplate.position.set(0, 2.15, 0);
     holder.add(nameplate);
     fillRoot.add(holder);
-    addCircleCollider(v.x, v.z, 0.75, gy - 1, gy + 3);
-    const entry = { def: { id: v.id, name: v.name, x: v.x, z: v.z }, mesh: holder, nameplate, y: gy, rig: null };
-    extraNpcs.push(entry);
-    extraInteractables.push({
+    const inter = {
       id: `npc_extra_${v.id}`, type: 'villager_talk', name: v.name, text: v.line,
       x: v.x, y: gy, z: v.z, radius: 4.0,
       label: `[E] 與「${v.name}」交談`
-    });
-    loadModelFromUrl(`${SHARED_NPC_BASE}${v.glb}`, {
+    };
+    const entry = { def: { id: v.id, name: v.name, x: v.x, z: v.z }, homeX: v.x, homeZ: v.z, rotY: v.rotY, mesh: holder, nameplate, y: gy, rig: null, interactable: inter, _radius: 0.35 };
+    extraNpcs.push(entry);
+    extraInteractables.push(inter);
+    loadModelFromUrl(npcUrl(`${SHARED_NPC_BASE}${v.glb}`), {
       targetHeight: v.height,
       role: v.role,
       enableAutoRig: true
     }).then((rig) => {
       if (!rig?.group) return;
+      rig.group.traverse?.((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; } });
       procBody.visible = false;
       holder.add(rig.group);
       entry.rig = rig;
@@ -969,12 +1016,13 @@ export function buildFloor15MapFill(scene, mats, {
     const entry = { mesh: holder, procBody, rig: null, pts, curIdx: 0, speed, walkPhase: 0, pos: new THREE.Vector3(pts[0][0], gy, pts[0][1]) };
     patrols.push(entry);
     if (glb) {
-      loadModelFromUrl(`${SHARED_NPC_BASE}${glb}`, {
+      loadModelFromUrl(npcUrl(`${SHARED_NPC_BASE}${glb}`), {
         targetHeight: height,
         role,
         enableAutoRig: true
       }).then((rig) => {
         if (!rig?.group) return;
+        rig.group.traverse?.((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; } });
         procBody.visible = false;
         holder.add(rig.group);
         entry.rig = rig;
@@ -983,8 +1031,8 @@ export function buildFloor15MapFill(scene, mats, {
       }).catch(() => {});
     }
   };
-  addPatrol([[64, 10], [80, 10], [80, -8], [64, -8]], 0x6c6852, 0xe8e0cc, 0x3b2f24, 2.2, 'npc_intel_ranger.glb', 1.70, 'npc_male');
-  addPatrol([[-98, 12], [-72, 12], [-72, -16], [-98, -16]], 0x263849, 0xd4a359, 0x2b2b2e, 2.5, 'npc_town_gate_guard.glb', 1.80, 'npc_male');
+  addPatrol([[70.5, 9.5], [78.5, 8.5], [78.5, -5.5], [72.5, -7.2], [69.5, 1.5]], 0x6c6852, 0xe8e0cc, 0x3b2f24, 1.05, 'npc_intel_ranger.glb', 1.70, 'npc_male');
+  addPatrol([[-91.5, 8.0], [-76.0, 8.0], [-76.0, -13.2], [-91.5, -13.2]], 0x263849, 0xd4a359, 0x2b2b2e, 1.12, 'npc_town_gate_guard.glb', 1.80, 'npc_male');
 
   // ============================================================================
   // 7. LANDSCAPE LAYERS (Salt-Pan Grid, Specular Puddles, Sea-Stacks, Boss Claw Marks & Salt Pillars, Horizon Silhouettes)
@@ -1020,6 +1068,7 @@ export function buildFloor15MapFill(scene, mats, {
     const outcropIm = makeInst(asset.geometry, asset.material, outcropSpecs, false, true);
     if (outcropIm) {
       fillRoot.add(outcropIm);
+      coreSwapInstances(outcropIm, (i, s) => ({ n: i % 2 ? 'basalt_b' : 'basalt_a', s: s * 0.72, dy: 0.1 }));
       onAsyncUpdate?.();
     }
   }).catch(() => {});
@@ -1048,6 +1097,7 @@ export function buildFloor15MapFill(scene, mats, {
     fillStaticMesh.castShadow = false;
     fillStaticMesh.receiveShadow = true;
     fillRoot.add(fillStaticMesh);
+    coreSwap({ items: fillItems, old: [fillStaticMesh] });
   }
 
   // (Removed obsolete pre-expansion untextured placeholder silhouette towers at ±160m; real outer districts & lighthouses now occupy R=140..320m!)
@@ -1100,9 +1150,124 @@ export function buildFloor15MapFill(scene, mats, {
     if (clawIm) clawIm.visible = nearCam(0, -148);
     if (oldSluiceIm) oldSluiceIm.visible = nearCam(0, 0);
     if (oldCageRef) oldCageRef.visible = nearCam(-64, -96);
-    // Gentle idle breathing for East Saltledge shared-GLB villagers (distance-culled >85m!)
+    // Lazy-init unified npc-walk.js routes for East villagers (Marin, Torren) & 2 patrols once all colliders exist
+    const isFillWalkable = (x, y, z, r = 0.35) => {
+      const h = yOf(x, z);
+      if (!Number.isFinite(h) || Math.abs(h - y) > 0.65 || h < (engine?.waterY ?? 0.2) + 0.25) return null;
+      if (engine?._resolveHorizontalColliders) {
+        const res = engine._resolveHorizontalColliders(x, z, h, Math.max(0.32, r), false);
+        if (Math.hypot(res.x - x, res.z - z) > 0.08) return null;
+      }
+      return h;
+    };
+    const buildValidatedLoop = (id, rawPts, homeX, homeY, homeZ, speed, maxDist = 28) => {
+      const snapped = [];
+      for (let i = 0; i < rawPts.length; i++) {
+        const wp = rawPts[i];
+        const wx = Array.isArray(wp) ? wp[0] : wp.x;
+        const wz = Array.isArray(wp) ? wp[1] : wp.z;
+        const h = isFillWalkable(wx, homeY, wz, 0.35);
+        const spot = (h !== null && Math.abs(h - homeY) < 1.8)
+          ? { x: wx, y: h, z: wz }
+          : findStandingSpotNear(wx, wz, homeX, homeY, homeZ, 0.85, maxDist, 0.35, isFillWalkable);
+        if (spot) {
+          snapped.push({
+            x: spot.x, y: spot.y, z: spot.z,
+            dwell: Array.isArray(wp) ? 2.5 : (wp.dwell ?? 8),
+            dwellMax: Array.isArray(wp) ? 5.0 : ((wp.dwell ?? 8) + 4),
+            lookAt: Array.isArray(wp) ? null : (wp.lookAt || null),
+            clip: 'Idle'
+          });
+        }
+      }
+      if (snapped.length < 2) return null;
+      const verified = [snapped[0]];
+      for (let i = 1; i < snapped.length; i++) {
+        const prev = verified[verified.length - 1], cur = snapped[i];
+        const leg = findLocalPath(prev.x, prev.y, prev.z, cur.x, cur.z, homeX, prev.y, homeZ, maxDist, 0.35, isFillWalkable);
+        if (!leg || !leg.length) continue;
+        for (let k = 0; k < leg.length - 1; k++) verified.push({ x: leg[k].x, y: leg[k].y, z: leg[k].z, dwell: 0, dwellMax: 0, clip: 'Walk' });
+        const lp = leg[leg.length - 1];
+        verified.push({ ...cur, x: lp.x, y: lp.y, z: lp.z });
+      }
+      let canLoop = verified.length >= 3;
+      if (canLoop) {
+        const last = verified[verified.length - 1], first = verified[0];
+        const close = findLocalPath(last.x, last.y, last.z, first.x, first.z, homeX, last.y, homeZ, maxDist, 0.35, isFillWalkable);
+        if (close && close.length > 0) {
+          for (let k = 0; k < close.length - 1; k++) verified.push({ x: close[k].x, y: close[k].y, z: close[k].z, dwell: 0, dwellMax: 0, clip: 'Walk' });
+        } else canLoop = false;
+      }
+      return buildRoute({ id, waypoints: verified, loop: canLoop, speed, cornerRadius: 1.1 });
+    };
+    if (!fillRoot.userData._walkersInit) {
+      fillRoot.userData._walkersInit = true;
+      const villagerRoutes = {
+        marin: [
+          { x: 67.5, z: -0.6, lookAt: [66, -3.5], dwell: 9 },
+          { x: 65.2, z: 2.2, lookAt: [64, 6.5], dwell: 8 },
+          { x: 63.4, z: -0.6, lookAt: [66, -3.5], dwell: 9 },
+          { x: 67.6, z: -2.2, lookAt: [66, -3.5], dwell: 8 }
+        ],
+        torren: [
+          { x: 60.5, z: -5.2, lookAt: [48.5, 0], dwell: 9 },
+          { x: 62.6, z: -8.8, lookAt: [62.5, -9.5], dwell: 9 },
+          { x: 61.5, z: -1.8, lookAt: [66, -3.5], dwell: 8 },
+          { x: 58.6, z: -3.2, lookAt: [48.5, 0], dwell: 8 }
+        ]
+      };
+      for (let i = 0; i < extraNpcs.length; i++) {
+        const n = extraNpcs[i];
+        const raw = villagerRoutes[n.def.id];
+        const route = raw ? buildValidatedLoop(`fill:${n.def.id}`, raw, n.homeX, n.y, n.homeZ, 0.86, 16) : null;
+        const ws = createWalkerState({
+          id: `fill:${n.def.id}`, group: 'fill',
+          x: n.def.x, y: n.y, z: n.def.z, yaw: n.rotY || 0,
+          r: 0.35, priority: route ? PRIO.WALKER : PRIO.STATIONARY,
+          route, stationary: !route, startPhase: 0
+        });
+        ws.dwell = i * 1.5;
+        ws.lastStopIdx = 0;
+        ws._host = n;
+        ws._isNamed = true;
+        n._walkState = ws;
+        n._walkRouted = Boolean(route);
+        if (route) {
+          n.def.x = ws.x; n.def.z = ws.z; n.y = ws.y;
+          n.mesh.position.set(ws.x, ws.y, ws.z);
+        }
+      }
+      for (let i = 0; i < patrols.length; i++) {
+        const p = patrols[i];
+        const cx = p.pts.reduce((s, q) => s + q[0], 0) / p.pts.length;
+        const cz = p.pts.reduce((s, q) => s + q[1], 0) / p.pts.length;
+        const route = buildValidatedLoop(`fill:patrol_${i}`, p.pts, cx, p.pos.y, cz, p.speed, 32);
+        const ws = createWalkerState({
+          id: `fill:patrol_${i}`, group: 'fill',
+          x: p.pos.x, y: p.pos.y, z: p.pos.z, yaw: 0,
+          r: 0.35, priority: PRIO.WALKER,
+          route, stationary: !route, startPhase: 0
+        });
+        ws.lastStopIdx = 0;
+        ws._host = p;
+        p._walkState = ws;
+        p._walkRouted = Boolean(route);
+        p._radius = 0.35;
+        if (route) {
+          p.pos.set(ws.x, ws.y, ws.z);
+          p.mesh.position.copy(p.pos);
+        }
+      }
+    }
+
+    const reg = engine?.npcRegistry || null;
+    const isFast = engine?.qualityMode === 'fast';
+    const talkingId = engine?.talkingNpcId || null;
+
+    // Update East Saltledge shared-GLB villagers (Marin & Torren) with npc-walk.js + avoidance
     for (let i = 0; i < extraNpcs.length; i++) {
       const n = extraNpcs[i];
+      const ws = n._walkState;
       let vis = true;
       let dSq = 0;
       if (playerPos && !isHighOrbit) {
@@ -1111,42 +1276,83 @@ export function buildFloor15MapFill(scene, mats, {
         dSq = dx * dx + dz * dz;
         vis = dSq <= cullSq;
       }
+      if (ws) {
+        if (isFast && playerPos && dSq > 75 * 75) {
+          if (ws.actor) ws.actor.active = false;
+        } else {
+          const isTalking = talkingId === `villager:${n.def.id}` || talkingId === n.def.id;
+          stepWalker(ws, dt, {
+            registry: reg,
+            isWalkable: isFillWalkable,
+            playerPos,
+            talkingToPlayer: isTalking,
+            stopNearPlayerDist: 0,
+            coarse: !vis
+          });
+          n.def.x = ws.x; n.def.z = ws.z; n.y = ws.y;
+          n.mesh.position.set(ws.x, ws.y, ws.z);
+          n.mesh.rotation.y = ws.yaw;
+          if (n.interactable) { n.interactable.x = ws.x; n.interactable.y = ws.y; n.interactable.z = ws.z; }
+          n._walkMoving = ws.wantMove && ws.speed > 0.08;
+          n._walkWaiting = ws.dwell > 0 || ws.interacting || isTalking;
+          n._clip = ws.clip;
+          n._interactId = ws.actor?.interactId || null;
+        }
+      }
       n.mesh.visible = vis;
       if (n.nameplate) n.nameplate.visible = vis && !isHighOrbit && dSq <= 36 * 36;
       if (vis && n.rig?.updatePose) {
-        n.rig.updatePose({ speed: 0, walkPhase: 0, time: elapsed + i * 1.3, combatReady: false });
+        const moving = Boolean(n._walkMoving);
+        const g = gaitFor(moving ? ws.speed : 0, 1.67);
+        n._walkPhase = (n._walkPhase || 0) + dt * g.rate;
+        n._stride = (n._stride || 0) + (g.blend - (n._stride || 0)) * Math.min(1, dt * 9);
+        n.rig.updatePose({ speed: n._stride, walkPhase: n._walkPhase || 0, time: elapsed + i * 1.3, combatReady: false });
       }
     }
-    // Animate patrolling salt worker & harbor guard (distance-culled >85m!)
+    // Update patrolling salt worker & harbor guard with npc-walk.js + avoidance (0 collider hits, 0 overlaps!)
     for (let i = 0; i < patrols.length; i++) {
       const p = patrols[i];
-      const target = p.pts[p.curIdx];
-      const dx = target[0] - p.pos.x;
-      const dz = target[1] - p.pos.z;
-      const d = Math.hypot(dx, dz);
-      if (d < 0.6) {
-        p.curIdx = (p.curIdx + 1) % p.pts.length;
-      } else {
-        p.pos.x += (dx / d) * p.speed * dt;
-        p.pos.z += (dz / d) * p.speed * dt;
-        p.pos.y = yOf(p.pos.x, p.pos.z);
-        p.mesh.position.copy(p.pos);
-        p.mesh.rotation.y = Math.atan2(dx, dz);
-      }
+      const ws = p._walkState;
       let vis = true;
+      let dSq = 0;
       if (playerPos && !isHighOrbit) {
         const px = playerPos.x - p.pos.x;
         const pz = playerPos.z - p.pos.z;
-        vis = (px * px + pz * pz) <= cullSq;
+        dSq = px * px + pz * pz;
+        vis = dSq <= cullSq;
+      }
+      if (ws) {
+        if (isFast && playerPos && dSq > 75 * 75) {
+          if (ws.actor) ws.actor.active = false;
+        } else {
+          stepWalker(ws, dt, {
+            registry: reg,
+            isWalkable: isFillWalkable,
+            playerPos,
+            talkingToPlayer: false,
+            stopNearPlayerDist: 0,
+            coarse: !vis
+          });
+          p.pos.set(ws.x, ws.y, ws.z);
+          p.mesh.position.copy(p.pos);
+          p.mesh.rotation.y = ws.yaw;
+          p._walkMoving = ws.wantMove && ws.speed > 0.08;
+          p._walkWaiting = ws.dwell > 0 || ws.interacting;
+          p._clip = ws.clip;
+          p._interactId = ws.actor?.interactId || null;
+        }
       }
       p.mesh.visible = vis;
-      if (vis && d >= 0.6) {
+      if (vis) {
+        const moving = Boolean(p._walkMoving);
         if (p.rig?.updatePose) {
-          p.walkPhase = (p.walkPhase || 0) + dt * p.speed * 1.6;
-          p.rig.updatePose({ speed: 0.48, walkPhase: p.walkPhase, time: elapsed + i * 2.1, combatReady: false });
+          const g = gaitFor(moving ? ws.speed : 0, 1.75);
+          p.walkPhase = (p.walkPhase || 0) + dt * g.rate;
+          p._stride = (p._stride || 0) + (g.blend - (p._stride || 0)) * Math.min(1, dt * 9);
+          p.rig.updatePose({ speed: p._stride, walkPhase: p.walkPhase || 0, time: elapsed + i * 2.1, combatReady: false });
         } else if (p.procBody?.userData?.legs) {
           const legs = p.procBody.userData.legs;
-          const swing = Math.sin(elapsed * 7.2 + i) * 0.35;
+          const swing = moving ? Math.sin(elapsed * 7.2 + i) * 0.35 : 0;
           legs[0].rotation.x = swing;
           legs[1].rotation.x = -swing;
         }
@@ -1158,6 +1364,13 @@ export function buildFloor15MapFill(scene, mats, {
     root: fillRoot,
     extraInteractables,
     extraNpcs,
+    patrols,
+    getWalkers() {
+      const out = [];
+      for (let i = 0; i < extraNpcs.length; i++) if (extraNpcs[i]._walkState) out.push(extraNpcs[i]._walkState);
+      for (let i = 0; i < patrols.length; i++) if (patrols[i]._walkState) out.push(patrols[i]._walkState);
+      return out;
+    },
     qaRoots,
     nodeVisuals,
     chestVisuals,

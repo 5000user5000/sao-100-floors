@@ -7,6 +7,36 @@ export const SKY_CEIL_M = 840;   // environment.yaml line 58 (lighting.sky_dome_
 const PANELS = 24, ROW_H = 42, PANEL_T = 1.2;   // pillar skin: 24 plates per ring, a ring every 42 m
 const C = {steel: 0x38424e, steel2: 0x2f3844, rib: 0x2a333e, core: 0x07090c, rivet: 0xaec3da, silk: 0x9aa0a8, wood: 0x4a3b2a, cut: 0xd9dde2};
 
+// Eight truss faces sit outside the round shaft. The diagonal alternates at
+// each splice so the load path is legible even when the rivets disappear in fog.
+function braceShaft(B, p, bottom, top){
+  const half = 3 * Math.PI / PANELS, inset = p.radius + 0.85;
+  const span = 2 * inset * Math.tan(half), corner = inset / Math.cos(half);
+  const height = top - bottom - 0.8; // half the diagonal's projected flange above the last joint
+  if (height < ROW_H / 2) return;
+  const bays = Math.round(height / (ROW_H * 0.55)), rise = height / bays;
+  const diag = Math.hypot(span, rise), slope = Math.atan2(rise, span);
+  for (let i = 0; i < PANELS / 3; i++){
+    const th = i * 2 * half, mid = th + half;
+    const post = (color, radius, y, w, h, d) =>
+      B.box(color, p.x + radius * Math.cos(th), y, p.z + radius * Math.sin(th), w, h, d, 0, Math.PI / 2 - th, 0);
+    const face = (color, radius, y, w, h, d, angle) =>
+      B.box(color, p.x + radius * Math.cos(mid), y, p.z + radius * Math.sin(mid), w, h, d, 0, Math.PI / 2 - mid, angle);
+    post(C.rib, corner - 1, bottom + height / 2, 1.5, height, 3.5);
+    post(0x635851, corner + 0.8, bottom + height / 2, 0.5, height, 0.14);
+    for (let j = 0; j < bays; j++){
+      const y = bottom + rise * (j + 0.5), a = (j + i) % 2 ? slope : -slope;
+      face(0x1c2736, inset, y, diag, 2.1, 1.2, a);
+      face(0x6d6661, inset + 0.66, y, diag - 1.1, 1.1, 0.22, a);
+    }
+    for (let j = 0; j <= bays; j++){
+      const y = bottom + j * rise - (j === bays ? 1.35 : 0);
+      post(0x594638, corner + 0.62, y, 2.8, 2.7, 0.76);
+      post(0xa38b70, corner + 1.1, y, 1.1, 1.1, 0.48);
+    }
+  }
+}
+
 export function rng(seed){ let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
 /** A clone of the valley material whose fog thins with height (pillar and beam steel must stay visible above the 40 m dusk fog). Keeps the clone's `fog` switch usable. */
@@ -44,6 +74,7 @@ export function buildPillars(B, T, spec, opts = {}){
       const r = p.radius, apo = apoOf(r), chord = 2 * r * Math.sin(Math.PI / PANELS) * 1.03, y0 = p.footY - 3;
       const rows = Math.ceil((top - y0) / ROW_H), tall = top - y0, rivet = (th, y, rr = apo + 0.2) => { const [x, z] = polar(p, th, rr); B.ball(C.rivet, x, y, z, rd); };
       B.cyl(p.x, y0 + tall / 2, p.z, r - 1.4, tall, C.core);
+      braceShaft(B, p, p.footY + ST.lowBraceY + 4, Math.min(top, ST.nightBeamY));
       for (let j = 0; j < rows; j++) for (let i = 0; i < PANELS; i++){
         const th = (i + 0.5) * 2 * Math.PI / PANELS, [x, z] = polar(p, th, apo - PANEL_T / 2 + (j % 2) * 0.12);
         const rowH = Math.min(ROW_H, top - y0 - j * ROW_H);   // the last ring stops at `top`, it does not overshoot
@@ -66,7 +97,9 @@ export function buildPillars(B, T, spec, opts = {}){
         const th = i * 2 * Math.PI / PANELS;
         for (let y = p.footY + 5; y < p.footY + 110; y += 4.2) rivet(th, y);
       }
-      for (let j = 1; y0 + j * ROW_H < ST.nightBeamY + 60; j++) for (let i = 0; i < PANELS; i++){
+      // Short shafts in the Hollow have no plates above top to carry these rivets.
+      const lastSeam = Math.min(top - rd, ST.nightBeamY + 60);
+      for (let j = 1; y0 + j * ROW_H < lastSeam; j++) for (let i = 0; i < PANELS; i++){
         const y = y0 + j * ROW_H, low = y < p.footY + 130;
         rivet((i + 0.25) * 2 * Math.PI / PANELS, y); if (low) rivet((i + 0.75) * 2 * Math.PI / PANELS, y);
       }

@@ -1,4 +1,7 @@
 import * as THREE from 'three';
+import { coreSwap } from './disc/core-swap.js';
+import { markThin } from '../../shared/camera/see-through.js';
+import { sight, THIN_TOWN } from './sight.js';
 import { injectWorldWeathering, getFloor15ModelLoader, getFloor15WalkableHeight } from './world-assets.js';
 
 /**
@@ -28,6 +31,7 @@ export const TOWN_KIT = {
   workbench: { h: 1.26, far: 110, top: 1.3, solids: [[0, 0, 1.24, 0.58]] }
 };
 
+const STALLS = ['stall_salt', 'stall_fish', 'stall_cloth', 'stall_bread', 'stall_gear', 'stall_produce', 'stall_pots', 'stall_cloth_sand', 'stall_fish_red', 'stall_produce_b'];
 const TINTS = [0xffffff, 0xeeeae2, 0xe2e5e6, 0xf4ebdc, 0xdcdad4];
 
 function bake(mesh) {
@@ -85,7 +89,7 @@ export function createTownKit(scene, mats, { prepare = null, onUpdate = null } =
     const def = TOWN_KIT[kind];
     const scale = h ? h / def.h : s;
     const item = {
-      kind, x, y, z, scale, id: -1, shown: true, far2: def.far * def.far,
+      kind, x, y, z, ry, scale, id: -1, shown: true, far2: def.far * def.far,
       tint: tint || (def.top > 4 ? TINTS[items.length % TINTS.length] : 0xffffff),
       matrix: new THREE.Matrix4().makeRotationY(ry).scale(new THREE.Vector3(scale, scale, scale)).setPosition(x, y, z)
     };
@@ -125,7 +129,8 @@ export function createTownKit(scene, mats, { prepare = null, onUpdate = null } =
       material ??= o.material;
       geometries.set(o.name.replace(/^town_/, ''), bake(o));
     });
-    dressMaterial(material, mats);
+    sight.patch(dressMaterial(material, mats), true);
+    for (const [name, g] of geometries) markThin(g, THIN_TOWN.has(name), THREE.BufferAttribute);
     let verts = 0, idx = 0;
     for (const g of geometries.values()) { verts += g.attributes.position.count; idx += g.index.count; }
     const b = new THREE.BatchedMesh(items.length, verts, idx, material);
@@ -146,6 +151,12 @@ export function createTownKit(scene, mats, { prepare = null, onUpdate = null } =
     try { await prepare?.(b); } catch { /* shown anyway */ }
     scene.add(b);
     batch = b;
+    // Market stalls come from the parts library, each with its own wares.
+    const stalls = items.filter((it) => it.kind === 'stall' && it.id >= 0);
+    coreSwap({
+      items: stalls.map((it, i) => ({ n: STALLS[(i * 5) % STALLS.length], x: it.x, y: it.y, z: it.z, ry: it.ry, s: 1.32 * it.scale })),
+      done: () => stalls.forEach((it) => { b.setVisibleAt(it.id, false); it.id = -1; })
+    });
     for (const cb of readyCallbacks) cb();
     readyCallbacks.length = 0;
     onUpdate?.();

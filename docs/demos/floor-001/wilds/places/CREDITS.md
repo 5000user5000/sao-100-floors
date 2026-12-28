@@ -1,0 +1,27 @@
+# 野外地景與器物的出處
+
+- **石、橡木、屋瓦的貼圖**（`surfaces/`，和主城的 `../../textures/pbr/`）：Poly Haven，CC0。<https://polyhaven.com/> 主城那幾張沒有改動；`surfaces/` 的三張縮成 512 見方，給手機用。每一張的原名見 `../../textures/pbr/CREDITS_CC0.json`。
+- **遠處的塔身、拱窗**（`tower.js`、`horizon.js`）：本層以程式自製；底座沿用既有 Poly Haven CC0 石材，窗列與水漬由畫布即時繪製。砌石、簷口及雙聯窗透光片也是自製。
+- **稻草人、草堆、蘆葦束、倒扣小船**（`roadside.js`）：本層程式自製，沿用原有器物草圖與材質。
+- **炭窯**（`../legs/meadow/roadside.js`）：本層程式自製，土與石沿用原材質。
+- **斷軸推車、蜂箱與石階矮牆**（`roadside.js`）：本層程式自製，沿用原場景石、木、草編材質。
+- 同材質併網：places/inlay.js（本層程式自製，沿用本層既有材質）。
+- 三座路石的石帽與基座、矮牌外框：places/waystones.js（本層程式自製，沿用本層既有材質）。
+- 獨木橋與菜田籬柱：places/joinery.js（本層程式自製，沿用本層既有材質）。
+- 谷道與草原，雙層峰稜、鞍部與支稜：places/escarpments.js（本層程式自製）。
+- 遠塔：places/tower.js 的退臺、翼塔、承盤、窗片（本層程式自製）。
+- 近路樹幹、板根與樹皮畫布：view/fluted-bark.js；冷杉下垂枝：view/tree-models.js（本層程式自製）。
+- 三處道路轉折的樹位：terrain/planting.js、三段 map.js；只配置既有原生橡樹的位置、尺寸與轉向，使用原樹系統（本層程式自製）。
+- 斷續岩床材質：view/ground.js（本層程式自製）。
+- 巡街可見側牆、背牆、窗框和掛架：places/inhabited.js，本層程式自製；沿用原屋型、既有素材和亮窗批次。
+- 石腳、排水槽、堆柴束樁與盆栽：places/inhabited.js（本層程式自製）。
+- 斧、藥草束、劍鞘、麵包鏟、蹄鐵、麥束、布料、皮扣、備輪、紙卷、繩盤與吊帶：places/inhabited.js（本層程式自製）。
+- 依原牆石色切成錯落的磨邊轉角石：places/inhabited.js（本層程式自製）。
+- 霍倫卡晾藥草的莖、穗和束繩：places/inhabited.js（本層程式自製）。
+- 門前踩徑、枝線合流與地表磨耗遮罩：view/approaches.js 等；使用原地表、碎石與壓草程式（本層程式自製）。
+- 六處側院的小菜架、柴堆、曬衣架與布夾：places/side-yards.js（本層程式自製）。
+- 河槽內的三艘繫泊船、斜帆索具、曬網與起重木臂：places/moorings.js（本層程式自製）。
+- 托爾巴納噴水池的弧砌、壓邊石、磨亮的走道：view/square.js（本層程式自製）。
+- 斜掛的半成衣、皮坯、束扣與廊沿染痕：places/working-eaves.js、view/dye.js（本層程式自製）。
+- 四聚落隨風的叉尾旗、垂幅、布樣、皮帶與六葉風輪：places/windwork.js（本層程式自製）。
+- 本頁新增內容採 CC BY-SA 4.0，程式採 MIT。除上面寫明的貼圖外，沒有用外部模型或圖片，也沒有遊戲拆包。

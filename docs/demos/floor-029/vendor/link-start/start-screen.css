@@ -1,0 +1,68 @@
+/* 樓層起始畫面。版型與配色改自計畫第 1 層 interface.css（MIT，SAO 100 Floors Contributors）。
+   換一層只要改 --ss-* 顏色，層名長短會自動縮放。 */
+.ss{--ss-gold:#ffda98;--ss-seal:#956322;--ss-hover:#ffd083;--ss-ink:#192d41;--ss-shade:9,20,36;--ss-serif:'Noto Serif TC','Songti TC','PMingLiU',Georgia,serif;--ss-ui:'Barlow Condensed','Noto Sans TC','PingFang TC','Microsoft JhengHei',system-ui,sans-serif;
+  position:fixed;inset:0;z-index:10;text-align:center;font-family:var(--ss-ui);color:#fff;transition:background-color .9s;
+  background:linear-gradient(180deg,rgba(var(--ss-shade),.22),transparent 24%,rgba(var(--ss-shade),.06) 44%,rgba(var(--ss-shade),.56) 74%,rgba(var(--ss-shade),.88))}
+.ss[hidden],.ss [hidden]{display:none}
+.ss[data-state=load]{background-color:rgb(var(--ss-shade))}
+.ss button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.ss button:disabled{cursor:default}
+.ss svg{width:21px;height:21px;flex:none;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+.ss-mid{position:absolute;left:0;right:0;bottom:clamp(58px,9vh,130px);padding:0 max(16px,env(safe-area-inset-left));text-shadow:0 2px 20px rgb(var(--ss-shade)),0 2px 6px rgba(var(--ss-shade),.7)}
+.ss-over,.ss-go,.ss-cor,.ss-cor>div,.ss-cor button,.ss-save{display:flex;align-items:center;justify-content:center}
+.ss-over{gap:17px;color:var(--ss-gold);font-size:13px;font-weight:600;letter-spacing:.32em}
+.ss-over::before,.ss-over::after{content:"";width:68px;height:1px;background:linear-gradient(90deg,transparent,var(--ss-gold))}
+.ss-over::after{transform:rotate(180deg)}
+.ss-over i{width:6px;height:6px;transform:rotate(45deg);border:1px solid}
+.ss h1{margin:6px 0 0;padding-left:.18em;font:600 clamp(26px,min(5.3vw + 14px,86vw / (var(--n,4) * 1.22)),84px)/1.42 var(--ss-serif);letter-spacing:.18em;white-space:nowrap}
+.ss-sub{font-size:12px;font-weight:600;letter-spacing:.38em;padding-left:.38em}
+.ss-go{position:relative;overflow:hidden;gap:15px;width:264px;min-height:56px;margin:clamp(16px,3.4vh,40px) auto 0}
+.ss button.ss-go{color:var(--ss-ink);background:#f4f8fa;border-block:2px solid #fff;font-size:18px;font-weight:700;letter-spacing:.22em;text-shadow:none;clip-path:polygon(14px 0,100% 0,100% calc(100% - 14px),calc(100% - 14px) 100%,0 100%,0 14px);transition:background-color .2s,scale .2s,opacity .3s}
+.ss-go svg{width:26px;height:26px;color:var(--ss-seal)}
+.ss-go::before{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 32%,#ffffffae,transparent 65%);transform:translateX(-100%);transition:transform .5s}
+.ss button.ss-go:not(:disabled):is(:hover,:focus-visible){background-color:var(--ss-hover);scale:1.035;outline:0}
+.ss-go:not(:disabled):hover::before{transform:translateX(100%)}
+.ss button.ss-go:disabled{opacity:.62}
+.ss-row{display:grid;min-height:48px;margin-top:10px;align-items:center;justify-items:center}
+.ss-load{font-size:15px;letter-spacing:.06em}
+.ss-load b{display:block;width:264px;height:2px;margin-top:7px;background:#ffffff38}
+.ss-load b i{display:block;height:100%;background:var(--ss-gold);transform-origin:0 50%;transform:scaleX(0);transition:transform .25s}
+.ss-save{gap:6px}
+.ss-save button{min-height:44px;padding:0 16px;font-size:15px;letter-spacing:.06em;opacity:.78;border-bottom:1px solid transparent;text-shadow:inherit}
+.ss-save button[aria-pressed=true]{opacity:1;color:var(--ss-gold);border-bottom-color:var(--ss-gold)}
+.ss-warn{position:absolute;left:0;right:0;top:100%;margin:0;font-size:14px;line-height:20px;color:var(--ss-gold)}
+.ss-cor{position:absolute;left:0;right:0;bottom:max(14px,env(safe-area-inset-bottom));justify-content:space-between;padding:0 max(3vw,env(safe-area-inset-right)) 0 max(3vw,env(safe-area-inset-left))}
+.ss-cor button{gap:9px;min-height:44px;padding:0 12px;font-size:15px;letter-spacing:.08em;text-shadow:0 2px 4px rgb(var(--ss-shade))}
+.ss-cor button:disabled{opacity:.5}
+.ss :is(.ss-cor,.ss-save) button:not(:disabled):hover{background:#ffffff22}
+.ss :is(.ss-cor,.ss-save) button:focus-visible{outline:2px solid var(--ss-gold);outline-offset:-2px}
+.ss-note{position:absolute;left:24%;right:24%;bottom:max(24px,env(safe-area-inset-bottom));margin:0;font-size:12.5px;line-height:1.5;opacity:.74;text-wrap:balance}
+.ss-err{max-width:620px;margin:12vh auto 0;padding:0 20px;text-align:left;font-size:16px;line-height:1.7}
+.ss-err h2{font:700 27px/1.4 var(--ss-serif);margin:0 0 12px}.ss-err ol{padding-left:1.3em;margin:0}.ss-err li{margin:8px 0}
+@media (max-aspect-ratio:1/1){
+  .ss-mid{bottom:calc(max(14px,env(safe-area-inset-bottom)) + 104px)}
+  .ss-warn{position:static;min-height:20px}
+  .ss-over{gap:11px;font-size:12px}.ss-over::before,.ss-over::after{width:34px}.ss-sub{font-size:11px}
+  .ss h1{font-size:clamp(26px,min(11.5vw,86vw / (var(--n,4) * 1.22)),64px)}
+  .ss-note{left:20px;right:20px;bottom:calc(max(14px,env(safe-area-inset-bottom)) + 48px)}
+  .ss-cor{padding-inline:6px}.ss-cor button{padding:0 10px;gap:7px;font-size:14px}
+}
+@media (max-height:460px) and (min-aspect-ratio:1/1){
+  .ss-mid{bottom:46px}.ss h1{font-size:clamp(26px,min(9.5vh,86vw / (var(--n,4) * 1.22)),44px);margin-top:0}
+  .ss-go{min-height:46px;width:226px;margin-top:10px}.ss-row{min-height:44px;margin-top:4px}.ss-warn{top:auto;bottom:100%}
+  .ss-note{bottom:max(8px,env(safe-area-inset-bottom));font-size:11.5px}.ss-cor{bottom:max(2px,env(safe-area-inset-bottom))}
+}
+/* 進場時畫面由亮回正常，不用模糊濾鏡，省顯示卡 */
+.ss-reveal{animation:ss-reveal 1.1s cubic-bezier(.16,1,.3,1)}
+@keyframes ss-reveal{0%{filter:brightness(1.9) saturate(.6)}100%{filter:none}}
+/* 共用登入模組的外觀補充（模組原檔不改） */
+.sao-ls-overlay.ss-login .sao-ls-login{top:var(--vy,50%)}
+.sao-ls-overlay.ss-login .sao-ls-login.show{transform:translate(-50%,-50%) scale(var(--vs,1))}
+.sao-ls-overlay.ss-login :is(.sao-ls-banner,.sao-ls-welcome){width:100%}/* 直式不要折成兩行 */
+.sao-ls-overlay.ss-login .sao-ls-welcome-title{font-family:'Cormorant Garamond','Noto Serif TC','Songti TC','PMingLiU',Georgia,serif}
+.sao-ls-overlay.ss-login .sao-ls-skip{min-height:44px;bottom:max(20px,env(safe-area-inset-bottom));right:max(20px,env(safe-area-inset-right))}
+.sao-ls-overlay.ss-login :is(.sao-ls-skip,.sao-ls-login-btn):focus-visible{outline:2px solid #0f172a;outline-offset:2px}
+@media (pointer:coarse){.sao-ls-overlay.ss-login .sao-ls-login-input{font-size:16px}.sao-ls-overlay.ss-login .sao-ls-login-btn{min-height:44px}}
+.sao-ls-overlay.calm .sao-ls-canvas{display:none}
+.sao-ls-overlay.calm *{transition:none!important}
+@media (prefers-reduced-motion:reduce){.ss,.ss *{transition:none!important}}

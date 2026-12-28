@@ -73,7 +73,9 @@ export function createFolk(scene, world, mobile, fine) {
   async function load() {
     const gl = getSmartGltfLoader();
     for (const f of mobile ? FOLK.filter((x) => x.text) : FOLK) {
-      const hero = fine && f.fine, g = await gl.loadAsync(hero ? f.fine.url : `../floor-024/${f.file}.glb`);
+      const hero = fine && f.fine;
+      let g;
+      try { g = await gl.loadAsync(hero ? f.fine.url : `../floor-024/${f.file}.glb`); } catch (e) { console.warn('townsfolk', f.file, e); continue; }      // 少一個人，其他人照常出現
       if (stopped) return;
       if (hero) breathe(g.scene, clock);
       const o = hero ? new THREE.Group().add(g.scene) : g.scene, mixer = new THREE.AnimationMixer(o), clip = (n) => g.animations.find((c) => c.name === n);

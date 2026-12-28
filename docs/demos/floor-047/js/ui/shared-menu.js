@@ -7,7 +7,7 @@
  * 二段跳/空中衝刺不改（本模組不攔 Space/Shift）。
  */
 let kernel;
-const CFG={"name": "弗洛莉亞", "title": "繁花之城", "lv": "47", "weapon": "繁花女王之冠", "quest": "回憶之丘與靈魂之花", "attack": "tryAttack", "exploreTotal": 17};
+const CFG={"name": "弗洛莉亞", "title": "繁花之城", "lv": "47", "weapon": "晨露直劍", "quest": "回憶之丘與靈魂之花", "attack": "tryAttack", "exploreTotal": 17};
 const TABS={profile:['角色','STATUS'],storage:['裝備','EQUIPMENT'],skills:['技能','SKILLS'],journal:['日誌','JOURNAL'],map:['地圖','MAP'],settings:['設定','SETTINGS']};
 const esc=s=>String(s??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;');
 const txt=id=>document.getElementById(id)?.textContent?.trim()||'';
@@ -16,6 +16,7 @@ const PATHS={next:'m9 5 7 7-7 7',check:'M4 12l5 5L20 6',skills:'M14 2 4 14h7l-1 
  journal:'M5 3h14v18H5zM9 3v18M12 8h4m-4 4h4',seal:'M12 1 20 12 12 23 4 12Z M12 7 15 12 12 17 9 12Z M1 12h5m12 0h5'};
 const icon=k=>`<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${PATHS[k]||PATHS.next}"/></svg>`;
 function hp(){const p=kernel.player||kernel.P||{};const max=p.maxhp||p.maxHp||1000;return [Math.max(0,Math.round(p.hp??max)),max];}
+const weaponName=()=>kernel.weaponShop?kernel.weaponShop.current().name:CFG.weapon;
 function questText(){
  return txt('questt')+(txt('questd')?' — '+txt('questd'):'')||txt('objText')||document.querySelector('#expQuest')?.textContent?.trim()||CFG.quest;
 }
@@ -64,14 +65,14 @@ function pages(id){
     <div class="meter xp"><b style="width:${xpct}%"></b></div>探索　${got} / ${total}
     <p>圈內　·　${CFG.name}</p>
     </div></div>`
-   +row('storage',esc(CFG.weapon),'目前裝備')
+   +row('storage',esc(weaponName()),'目前裝備・點擊切換武器')
    +row('skills','技能快捷欄','1 水平斬　2 斜斬　3 垂直斬','skills')
    +row('journal','探索記錄',got>=total?'全區已發現':CFG.title+'　·　每發現一處收集提升進度');
- if(id==='storage')return caption('隨身物品')
-   +row('storage',esc(CFG.weapon),'已裝備','check',true)
+ if(id==='storage')return caption('隨身物品・武器（點擊切換，Boss 戰中鎖定）')
+   +(kernel.weaponShop?kernel.weaponShop.menuRows(esc,row):row('storage',esc(CFG.weapon),'已裝備','check',true))
    +row('skills','回復結晶','快捷鍵依本層既有設定')
    +row('journal','柯爾',txt('colnum')||txt('invCol')||'—')
-   +'<p>裝備與數值沿用本層既有系統，共用介面只負責呈現。</p>';
+   +'<p>武器於花冠工坊櫃台購買；耐久只顯示不損壞，強化待共用規則。</p>';
  if(id==='skills')return caption('技能快捷欄　/　1 · 2 · 3')
    +SKILLS.map(([n,l,k,c])=>`<button type="button" class="row" data-action="skill-${n}"><span class="skill-name">${slash(k,c)}${n}　${l}</span><small>三段劍技第${'一二三'[n-1]}段</small></button>`).join('')
    +row('profile','二段跳＋空中衝刺','保留 Jimmy 既有操作，不受共用介面影響','seal');
@@ -107,19 +108,27 @@ export async function init(context){
    const mod=await import('../../../../shared/aincrad-ui/menu.js');
    const sheet=document.getElementById('ac-sheet'); if(!sheet)return;
    menu=mod.createMenu(sheet,TABS,'047');
-   const open=(id='profile')=>{menu.render({id,info:'探索模式',html:pages(id)});if(!sheet.open)sheet.showModal();kernel.sharedMenuOpen=true;kernel.uiPanelOpen=true;};
-   const close=()=>{if(sheet.open)sheet.close();kernel.sharedMenuOpen=false;if(!document.querySelector('#expPanel')||document.querySelector('#expPanel').style.display!=='block')kernel.uiPanelOpen=false;};
+   const open=(id='profile')=>{if(kernel.dlgState||kernel.choiceEl)return; /* 對話中不疊選單 */
+     if(kernel.exploreOpen&&kernel.toggleExplore)kernel.toggleExplore(false); /* 單一選單狀態，不堆疊 */
+     if(kernel.loreOpen&&kernel.toggleLore)kernel.toggleLore(false);
+     menu.render({id,info:'探索模式',html:pages(id)});if(!sheet.open)sheet.showModal();kernel.sharedMenuOpen=true;kernel.uiPanelOpen=true;};
+   const close=()=>{if(sheet.open)sheet.close();kernel.sharedMenuOpen=false;kernel.uiPanelOpen=!!kernel.exploreOpen;
+     if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();};
    kernel.openSharedMenu=open;kernel.closeSharedMenu=close;
    sheet.addEventListener('click',e=>{const a=e.target.closest('[data-action]')?.dataset.action;if(!a)return;
-     if(a==='close'||a==='back')close();else if(TABS[a])open(a);
+     if(a==='close'||a==='back')close();
+     else if(a.startsWith('weapon-')){if(kernel.weaponShop?.equip(a.slice(7)))open('storage');}
+     else if(TABS[a])open(a);
      else if(a.startsWith('skill-')){close();attack();}});
-   sheet.addEventListener('close',()=>{kernel.sharedMenuOpen=false;kernel.uiPanelOpen=false;});
+   sheet.addEventListener('close',()=>{kernel.sharedMenuOpen=false;kernel.uiPanelOpen=!!kernel.exploreOpen;
+     if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();});
    const btn=document.createElement('button');btn.id='ac-menu-btn';btn.type='button';
    btn.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span>選單</span>';
    btn.setAttribute('aria-label','開啟角色選單');
    btn.addEventListener('click',()=>{open('profile');btn.blur();});document.body.appendChild(btn);
    addEventListener('keydown',e=>{
      const t=e.target; if(t&&(t.isContentEditable||t.closest?.('input,textarea,select')))return;
+     if(!kernel.started)return; /* 開始前不開選單 */
      if(e.code==='KeyI'){e.preventDefault();sheet.open?close():open('profile');}
      if(e.code==='KeyJ'&&e.shiftKey){e.preventDefault();sheet.open?close():open('journal');}
    });

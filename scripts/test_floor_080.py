@@ -688,7 +688,7 @@ import { join } from "node:path";
 
 const base = process.argv[2];
 const fromSource = (source) => import("data:text/javascript;base64," + Buffer.from(source).toString("base64"));
-const { compilePrograms, createLoadScreen, loadRequiredModel, StartupError } =
+const { compilePrograms, createLoadScreen, loadRequiredModel, StartupError, waitForWarmup } =
   await fromSource(await readFile(join(base, "core/startup.js"), "utf8"));
 
 // 一般讀取、HTTP 錯誤、解碼錯誤和無回應。逾時會中止下載；過時回應不會再走到成功回呼。
@@ -730,6 +730,7 @@ assert.equal(screen.fail(new StartupError("model", "timeout")), true);
 assert.equal(screen.fail(new StartupError("graphics", "link-failed")), false);
 screen.progress("過時進度");
 assert.match(text.textContent, /地形模型/u);
+assert.match(text.textContent, /錯誤代碼：model\/timeout/u);
 assert.equal(overlay.inert, true);
 assert.equal(retry.hidden, false);
 assert.equal(focus, 1);
@@ -737,6 +738,84 @@ assert.equal(screen.reveal(), false);
 onclick(); onclick();
 assert.equal(reloads, 1);
 assert.deepEqual([...classes], ["failed"]);
+
+// 沒有分類的例外也要有代碼，且不會把例外內容放上畫面。
+const plain = {};
+createLoadScreen({ getElementById: (id) => ({ ...nodes, f80LoadingText: plain })[id], querySelectorAll: () => [] }, () => {})
+  .fail(new Error("internal detail"));
+assert.match(plain.textContent, /遊戲畫面.*錯誤代碼：graphics\/exception/u);
+assert.doesNotMatch(plain.textContent, /internal/u);
+createLoadScreen({ getElementById: (id) => ({ ...nodes, f80LoadingText: plain })[id], querySelectorAll: () => [] }, () => {})
+  .fail({ stage: "model", status: "https://example.test/private" });
+assert.match(plain.textContent, /錯誤代碼：model\/exception/u);
+
+// 暖機：慢但還收得到動畫回呼就進場，完全沒有下一次才失敗，兩種計時都只算分頁可見的時間。
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const page = (hidden = false) => {
+  const listeners = new Set();
+  return {
+    hidden, listeners,
+    addEventListener(type, fn) { assert.equal(type, "visibilitychange"); listeners.add(fn); },
+    removeEventListener(type, fn) { assert.equal(type, "visibilitychange"); listeners.delete(fn); },
+    set(value) { this.hidden = value; for (const fn of [...listeners]) fn(); },
+  };
+};
+let clock = 0, frames = 0, tab = page();
+const slowFrame = (ms) => async () => { frames++; clock += ms; };
+const warm = (nextFrame, count, options) =>
+  waitForWarmup(nextFrame, count, { settleMs: 7500, stallMs: 60, tickMs: 5, doc: tab, now: () => clock, ...options });
+assert.equal(await warm(slowFrame(16), () => 5), true);
+assert.equal(frames, 3);
+assert.equal(tab.listeners.size, 0);
+frames = clock = 0;
+assert.equal(await warm(slowFrame(4000), () => frames), false);
+assert.equal(frames, 2);
+assert.equal(tab.listeners.size, 0);
+frames = clock = 0;
+assert.equal(await warm(slowFrame(16), () => frames), false);
+assert.equal(frames, 60);
+assert.equal(tab.listeners.size, 0);
+await assert.rejects(warm(() => new Promise(() => {}), () => 1), { stage: "graphics", status: "warmup-timeout" });
+assert.equal(tab.listeners.size, 0);
+await assert.rejects(warm(slowFrame(16), () => { throw new Error("count"); }), /count/u);
+assert.equal(tab.listeners.size, 0);
+
+// 前景 → 背景超過 7.5 秒 → 前景：背景時間不算，仍要三次前景回呼才算穩定。
+frames = clock = 0;
+assert.equal(await warm(async () => {
+  frames++; clock += 16;
+  if (frames === 1) { tab.set(true); clock += 60000; tab.set(false); }
+}, () => 5), true);
+assert.equal(frames, 3);
+// 可見時間會跨過背景累加：4 秒 + 背景 60 秒 + 4 秒，第二次回呼才超過 7.5 秒。
+frames = clock = 0;
+assert.equal(await warm(async () => {
+  frames++; clock += 4000;
+  if (frames === 1) { tab.set(true); clock += 60000; tab.set(false); }
+}, () => frames), false);
+assert.equal(frames, 2);
+// 背景收到的回呼不當成樣本，也不耗用次數。
+tab = page(true); frames = clock = 0;
+assert.equal(await warm(async () => {
+  frames++; clock += 16;
+  if (frames === 100) { await sleep(0); tab.set(false); }
+}, () => 5), true);
+assert.equal(frames, 102);
+// 背景期間定時器一次都沒跑：同步切走再切回，回來後重新起算，稍慢的下一幀仍能進場。
+tab = page(); frames = clock = 0;
+assert.equal(await warm(async () => {
+  if (++frames > 1) return;
+  await sleep(150); tab.set(true); tab.set(false); await sleep(150);
+}, () => 5, { stallMs: 250 }), true);
+// 背景待再久也不算失敗；回到前景後仍一直等不到才失敗。
+tab = page(true);
+let settled = false;
+const back = warm(() => new Promise(() => {}), () => 1);
+back.catch(() => { settled = true; });
+await sleep(150);
+assert.equal(settled, false);
+tab.set(false);
+await assert.rejects(back, { stage: "graphics", status: "warmup-timeout" });
 
 // 已完成不代表有效連結。快取命中的 program 也要查，等候 KHR 時不能讀 LINK_STATUS。
 const mat = {}, program = { id: 1, usedTimes: 1, program: {} };

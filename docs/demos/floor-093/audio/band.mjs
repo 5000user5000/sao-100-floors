@@ -4,7 +4,7 @@
 import { notesIn, loops, lengthOf } from '../../../shared/audio/synth/score-player.mjs';
 
 const AHEAD = 0.6, // 提前排程幾秒
-  { exp, max, min, PI, random, round, sin } = Math;
+  { exp, max, min, random, round, sin } = Math;
 
 // 樂譜裡的樂器名 → 怎麼演奏。use：用哪幾段錄音 [名稱, 音量, 走音幾音分]；a、r：起音與收尾秒數；wet：送進殘響多少；
 // pan：左右位置；soft：最弱時把高音壓到幾 Hz；swell：長音中途漸強多少；slur：連奏時接得多近（秒）；at：沒有音高的樂器固定彈第幾段

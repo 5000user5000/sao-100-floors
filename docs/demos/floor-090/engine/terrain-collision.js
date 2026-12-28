@@ -20,16 +20,16 @@ import {
   HERO_LANDMARK_SLOTS
 } from '../config/world-data.js';
 import { injectClayShader } from './asset-slots.js';
+import { loadTexture } from './files.js';
 
 const F090_TEX_BASE = new URL('../textures/', import.meta.url);
-const _f090TexLoader = new THREE.TextureLoader();
 const _f090TexCache = new Map();
 
 function loadF090Tex2k(filename, { isColor = false } = {}) {
   const key = `${filename}::${isColor ? 'srgb' : 'lin'}`;
   if (_f090TexCache.has(key)) return _f090TexCache.get(key);
   const url = new URL(filename, F090_TEX_BASE).href;
-  const tex = _f090TexLoader.load(url);
+  const tex = loadTexture(url);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   tex.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;

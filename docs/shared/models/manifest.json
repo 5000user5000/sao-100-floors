@@ -82,7 +82,7 @@
         "#C68B76"
       ],
       "floors_usable": [
-        "001-075"
+        "001-100"
       ],
       "license": "CC BY-SA 4.0"
     },
@@ -114,8 +114,7 @@
         "#BBAA94"
       ],
       "floors_usable": [
-        "001-075",
-        "048"
+        "001-100"
       ],
       "license": "CC BY-SA 4.0"
     },
@@ -235,7 +234,7 @@
       ],
       "texture_format": "1024px WebP",
       "compression": "EXT_meshopt_compression",
-      "colors_description": "銀灰鍛鐵頭盔與胸甲、深藍／深紅城邦罩衣、黑褐皮革長靴與長戟配件",
+      "colors_description": "酒紅貝雷帽（飾羽毛）、紅背心與豎琴胸針、黑褐皮革長靴",
       "dominant_palette_hex": [
         "#470A18",
         "#583628",
@@ -243,7 +242,7 @@
         "#795746"
       ],
       "floors_usable": [
-        "001-075"
+        "001-100"
       ],
       "license": "CC BY-SA 4.0"
     },

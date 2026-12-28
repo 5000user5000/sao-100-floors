@@ -21,6 +21,41 @@ export function errorText(err) {
   }
 }
 
+// ── 寫存檔失敗時給玩家看的原因 ──
+// 共用存檔的失敗結果是英文的狀態和原因代碼；玩家看到的 reason 換成中文，原本的代碼留在 detail。
+// 不認得的情況寫成「進度沒有存成（代碼）」。主程式自己檢查出來的錯本來就是中文，原樣使用
+const hasChinese = (text) => /[\u4e00-\u9fff]/.test(text);
+const notSaved = (code) => `進度沒有存成（${code}）`;
+function playerReason(status, reason, detail) {
+  const text = typeof reason === 'string' ? reason : '';
+  switch (status) {
+    case 'readonly':
+      if (text === 'newer-major') return '存檔是比較新的版本，這個版本只能讀、不能寫，進度沒有存成。請重新整理頁面，取得新的版本。';
+      if (text === 'session') return '這次是唯讀的，進度不會存。';
+      if (text === 'storage') return '瀏覽器的儲存空間現在不能寫入，進度沒有存成。';
+      break;
+    case 'unusable':
+      if (text === 'json') return '存檔的資料損壞，讀不出來，進度沒有存成。';
+      if (text === 'schema_version') return '存檔的版本標記看不懂，進度沒有存成。';
+      if (text === 'invalid') return '存檔的內容不符合格式，進度沒有存成。';
+      break;
+    case 'unavailable':
+      if (text === 'legacy-unreadable') return '舊版存檔讀不出來，進度沒有存成。';
+      if (/quota/i.test(text)) return '儲存空間不夠，進度沒有存成。清出一些空間後再試。';
+      return '儲存空間現在無法使用，進度沒有存成。';
+    case 'rejected':
+      if (text.startsWith('save guard:')) return '這次要存的內容動到了不屬於這一層的資料，已經擋下，進度沒有存成。';
+      if (text.startsWith('save invalid:')) return '這次要存的內容不符合存檔格式，已經擋下，進度沒有存成。';
+      if (hasChinese(text)) return text; // 請求的檢查（旗標名稱、值）在寫入的回呼裡丟的錯，本來就是中文
+      break;
+    default:
+  }
+  return notSaved(detail);
+}
+
+// 場景還沒正式進場時，存檔請求給玩家看的原因
+const NOT_COMMITTED_TEXT = '這個場景還沒正式進場，進度沒有存成。';
+
 const clone = (v) => (v === undefined ? v : JSON.parse(JSON.stringify(v)));
 
 // 一般物件：原型是 null，或原型本身沒有原型（任何一個環境的 Object.prototype 都算）。
@@ -92,10 +127,12 @@ const HANDLERS = {
   },
 };
 
-// 共用存檔沒有場景和安全點的欄位，放在這一層自己的世界資料裡
+// 成功提交換層進度時：目前樓層和續玩位置（樓層、場景、安全點）記在共用存檔的全域欄位 progression.resume。
+// 那個欄位只有一格，只記最後換進去的那一層。不寫樓層私有的 floorNNN_world：那是各層自己的，
+// 樓層整包覆寫自己的資料時，主程式放在裡面的東西會被洗掉。
+// 以前版本寫在 floorNNN_world.shell 的值不再更新，也不讀、不清。主程式目前只寫這個欄位，還不會讀它來決定進哪個場景
 const commitTravel = (w, { scene, safePoint }) => {
-  w.enterFloor();
-  w.setWorld({ ...w.world(), shell: { scene, safe_point: safePoint } });
+  w.enterFloor({ scene, safePoint });
 };
 
 // 給真人驗收物品頁用的測試物品
@@ -199,13 +236,40 @@ export function createSaveService({ log, adapter, handle, open = openSave, index
   let ownChannel = null; // 自己開的頻道，關服務時才要關
   let channelOpened = channel !== undefined;
   let theChannel = channel ?? null;
+  let gatedChannel; // 包過一層的頻道，整個服務共用一個；undefined 是還沒包
+  // 往外送的訊息只有「有保存」時才真的送：改存記憶體之後，這個分頁的寫入別的分頁讀不到，通知了只會讓它們白讀。
+  // 收訊息、取消訂閱、關閉和其他屬性都轉給真正的頻道：讀、寫（onmessage 這類）都以真正的頻道為 this，共用存檔分不出差別。
+  // postMessage 只有這一個出口：外面指定 postMessage 不會生效，也不丟錯
+  const gate = (raw) => {
+    if (raw == null) return null;
+    const send = (...args) => (persistent() ? raw.postMessage(...args) : undefined);
+    const bound = new Map(); // 方法綁好之後留著，同一個方法讀兩次拿到同一個函式
+    return new Proxy(raw, {
+      get(target, key) {
+        if (key === 'postMessage') return send;
+        const value = Reflect.get(target, key, target);
+        // 處理函式（onmessage 這類）原樣給：讀回來要是當初指定的那一個
+        if (typeof value !== 'function' || (typeof key === 'string' && key.startsWith('on'))) return value;
+        const cached = bound.get(key);
+        if (cached?.from === value) return cached.fn;
+        const fn = value.bind(target);
+        bound.set(key, { from: value, fn });
+        return fn;
+      },
+      set(target, key, value) {
+        if (key === 'postMessage') return true;
+        return Reflect.set(target, key, value, target);
+      },
+    });
+  };
   // 每一層的 openSave 都傳同一個頻道；一定要傳這個鍵，漏掉的話共用存檔會自己開名叫 aincrad-save 的頻道
   const channelFor = () => {
     if (!channelOpened) {
       channelOpened = true;
       try { theChannel = ownChannel = typeof globalThis.BroadcastChannel === 'function' ? new globalThis.BroadcastChannel(TRIAL_CHANNEL_NAME) : null; } catch { theChannel = ownChannel = null; }
     }
-    return theChannel;
+    if (gatedChannel === undefined) gatedChannel = gate(theChannel);
+    return gatedChannel;
   };
 
   const persistent = () => !volatile && !issue;
@@ -241,11 +305,15 @@ export function createSaveService({ log, adapter, handle, open = openSave, index
     return save;
   };
 
-  // 共用存檔的 patch 沒寫成：狀態和原因都帶上
-  const refused = (r) => ({ ok: false, status: 'rejected', reason: r.reason ? `${r.status}: ${r.reason}` : String(r.status) });
+  // 共用存檔的 patch 沒寫成：reason 是玩家看得懂的中文，原本的狀態和原因代碼放在 detail（給記錄和除錯用）
+  const refused = (r) => {
+    const detail = r.reason ? `${r.status}: ${r.reason}` : String(r.status);
+    return { ok: false, status: 'rejected', reason: playerReason(r.status, r.reason, detail), detail };
+  };
   const rejected = (name, err) => {
     warn(`[shell] 存檔請求 ${name} 被拒`, err);
-    return { ok: false, status: 'rejected', reason: errorText(err) };
+    const detail = errorText(err);
+    return { ok: false, status: 'rejected', reason: hasChinese(detail) ? detail : notSaved(detail), detail };
   };
 
   // 排進佇列、執行 patch。失敗用結果物件告訴呼叫端，佇列本身不帶錯誤往下傳
@@ -265,8 +333,10 @@ export function createSaveService({ log, adapter, handle, open = openSave, index
     // 儲存出問題的原因（文字）；沒出問題是 null。給選單提示「沒有存檔」用，出問題的那一刻也會通知訂閱者 { name: 'storage', floor: null, persistent: false }
     get storageIssue() { return issueReason; },
     // 每次掛載拿到一份限域的介面；離場後 revoke，晚到的請求改不到資料
-    forMount({ floor, scene }) {
+    // closed：場景正式進場之前先不開放寫入，進場時由主程式呼叫 open()；請求在那之前一律不寫入
+    forMount({ floor, scene }, { closed = false } = {}) {
       let live = true;
+      let writable = !closed;
       const api = {
         // 排在已經送出的請求後面，才讀得到剛寫的
         snapshot() {
@@ -283,6 +353,7 @@ export function createSaveService({ log, adapter, handle, open = openSave, index
         },
         request(name, payload = {}) {
           if (!live) return Promise.resolve({ ok: false, status: 'revoked' });
+          if (!writable) return Promise.resolve({ ok: false, status: 'rejected', reason: NOT_COMMITTED_TEXT, detail: 'not-committed' });
           if (typeof name !== 'string' || !Object.hasOwn(HANDLERS, name)) return Promise.resolve({ ok: false, status: 'unsupported' });
           let data;
           try { data = copyPayload(payload); } catch (err) { return Promise.resolve(rejected(name, err)); }
@@ -301,19 +372,21 @@ export function createSaveService({ log, adapter, handle, open = openSave, index
           return result;
         },
       };
-      return { api, revoke: () => { live = false; } };
+      return { api, open: () => { writable = true; }, revoke: () => { live = false; } };
     },
     // 只有主程式本身會呼叫（換層提交）。失敗用回傳值告訴呼叫端
     commitTravel(floor, scene, safePoint) {
       return enqueue(async () => {
         try {
           const r = await patchOn(floor, (w) => commitTravel(w, { scene, safePoint }));
-          if (r.ok) return { ok: true };
-          warn('[shell] 安全點保存失敗', r.reason);
-          return { ok: false, reason: r.reason };
+          // persistent：和存檔請求成功時一樣，底層已經回報 false 就是 false，否則以服務目前的狀態為準
+          if (r.ok) return { ok: true, persistent: r.persistent };
+          warn('[shell] 安全點保存失敗', r.detail);
+          return { ok: false, reason: r.reason, detail: r.detail };
         } catch (err) {
           warn('[shell] 安全點保存失敗', err);
-          return { ok: false, reason: errorText(err) };
+          const detail = errorText(err);
+          return { ok: false, reason: hasChinese(detail) ? detail : notSaved(detail), detail };
         }
       });
     },
@@ -339,9 +412,18 @@ export function createSaveService({ log, adapter, handle, open = openSave, index
         }
       });
     },
-    // persistent 以服務的為準：各層的實例不知道整個分頁已經改用記憶體
-    backupStatus(floor) { return enqueue(async () => ({ ...(await saveFor(floor).backupStatus()), persistent: persistent(), trial: true })); },
-    exportBackup(floor) { return enqueue(() => saveFor(floor).exportFile()); },
+    // persistent：底層已經回報 false 就維持 false，否則以服務的為準（各層的實例不知道整個分頁已經改用記憶體）
+    backupStatus(floor) { return enqueue(async () => {
+      const r = await saveFor(floor).backupStatus();
+      return { ...r, persistent: r?.persistent !== false && persistent(), trial: true };
+    }); },
+    // 匯出成功的結果同樣處理；失敗的結果原樣回傳，不加欄位
+    exportBackup(floor) {
+      return enqueue(async () => {
+        const r = await saveFor(floor).exportFile();
+        return r?.ok === true ? { ...r, persistent: r.persistent !== false && persistent() } : r;
+      });
+    },
     // 加一批測試用的物品，給真人驗收看物品頁；回傳和 request 一樣的結果形狀
     grantTestItems(floor) {
       return enqueue(async () => {
@@ -358,6 +440,7 @@ export function createSaveService({ log, adapter, handle, open = openSave, index
         ownChannel = null;
         theChannel = null;
         channelOpened = false; // 關掉之後如果還有人用，下次再開一個新的
+        gatedChannel = undefined;
       }
     },
   };

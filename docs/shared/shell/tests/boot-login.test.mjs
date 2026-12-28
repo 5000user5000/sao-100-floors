@@ -206,3 +206,88 @@ test('錯誤值轉不成文字時，記錄裡寫一句固定的說明；轉得�
   showLoginFailure({ ...env(text), err: '一段文字' });
   assert.ok(text.log.errorsLogged[0].includes('一段文字'));
 });
+
+// ---- 登入出錯畫面的「開原本的單層網址」：樓層宣告了略過登入的參數才加 ----
+import * as bootLogin from '../boot-login.js';
+
+const legacyUrlSkippingLogin = (...a) => bootLogin.legacyUrlSkippingLogin(...a);
+
+const LEGACY = 'https://example.test/docs/demos/floor-080/index.html';
+
+test('單層網址加略過登入的參數：沒有宣告（undefined、null、空物件）時網址逐字元不變', OPTS, () => {
+  for (const url of [LEGACY, `${LEGACY}?a=1#frag`, `${LEGACY}?a=%20b`, 'not a url', '']) {
+    for (const params of [undefined, null, {}]) {
+      assert.equal(legacyUrlSkippingLogin(url, params), url, `${url} / ${JSON.stringify(params)}`);
+    }
+  }
+});
+
+test('單層網址加略過登入的參數：一般情況', OPTS, () => {
+  assert.equal(legacyUrlSkippingLogin(LEGACY, { linkstart: '0' }), `${LEGACY}?linkstart=0`);
+  assert.equal(legacyUrlSkippingLogin(LEGACY, { nolinkstart: '1', x: 'y' }), `${LEGACY}?nolinkstart=1&x=y`);
+});
+
+test('單層網址加略過登入的參數：原網址已經有別的參數，保留、新的接在後面', OPTS, () => {
+  assert.equal(legacyUrlSkippingLogin(`${LEGACY}?floor=80&dev=1`, { linkstart: '0' }), `${LEGACY}?floor=80&dev=1&linkstart=0`);
+});
+
+test('單層網址加略過登入的參數：原網址已經有同名參數，換成宣告的值，不會變成兩個', OPTS, () => {
+  const out = new URL(legacyUrlSkippingLogin(`${LEGACY}?linkstart=1&a=2&linkstart=3`, { linkstart: '0' }));
+  assert.deepEqual(out.searchParams.getAll('linkstart'), ['0']);
+  assert.equal(out.searchParams.get('a'), '2');
+});
+
+test('單層網址加略過登入的參數：# 後面的部分保留', OPTS, () => {
+  assert.equal(legacyUrlSkippingLogin(`${LEGACY}#review-fragment`, { linkstart: '0' }), `${LEGACY}?linkstart=0#review-fragment`);
+  assert.equal(legacyUrlSkippingLogin(`${LEGACY}?a=1#x=y`, { linkstart: '0' }), `${LEGACY}?a=1&linkstart=0#x=y`);
+});
+
+test('單層網址加略過登入的參數：鍵和值裡需要編碼的字元交給 URL 處理', OPTS, () => {
+  const out = new URL(legacyUrlSkippingLogin(LEGACY, { 'a b': 'c&d=e#f', '中文': '值' }));
+  assert.equal(out.searchParams.get('a b'), 'c&d=e#f');
+  assert.equal(out.searchParams.get('中文'), '值');
+  assert.equal(out.hash, '', '值裡的 # 不能變成片段');
+});
+
+test('單層網址加略過登入的參數：網址不是完整網址、或參數的形狀怪，不丟錯、網址不變', OPTS, () => {
+  assert.equal(legacyUrlSkippingLogin('../demos/floor-080/index.html', { linkstart: '0' }), '../demos/floor-080/index.html');
+  for (const params of ['linkstart=0', 5, true, ['linkstart', '0']]) {
+    assert.doesNotThrow(() => legacyUrlSkippingLogin(LEGACY, params));
+  }
+});
+
+// 參數物件自己讀不出來（會丟錯的 getter、代理）：這支函式不往外丟，原樣回傳網址
+const HOSTILE_PARAMS = {
+  '值是會丟錯的 getter': () => ({ get linkstart() { throw new Error('讀不得'); } }),
+  '另一個鍵的值會丟錯，前面的鍵是好的': () => ({ ok: '1', get boom() { throw new Error('讀不得'); } }),
+  'ownKeys 會丟錯的代理': () => new Proxy({}, { ownKeys() { throw new Error('列不得'); } }),
+  'get 會丟錯的代理': () => new Proxy({ linkstart: '0' }, { get() { throw new Error('讀不得'); } }),
+  'getOwnPropertyDescriptor 會丟錯的代理': () => new Proxy({ linkstart: '0' }, { getOwnPropertyDescriptor() { throw new Error('讀不得'); } }),
+  '已經撤銷的代理': () => { const r = Proxy.revocable({}, {}); r.revoke(); return r.proxy; },
+};
+
+for (const [label, make] of Object.entries(HOSTILE_PARAMS)) {
+  test(`單層網址加略過登入的參數：參數物件讀不出來（${label}）：不丟錯，原樣回傳網址`, OPTS, () => {
+    let out;
+    assert.doesNotThrow(() => { out = legacyUrlSkippingLogin(LEGACY, make()); });
+    assert.equal(out, LEGACY);
+    assert.equal(legacyUrlSkippingLogin(`${LEGACY}?a=1#frag`, make()), `${LEGACY}?a=1#frag`);
+  });
+}
+
+test('單層網址加略過登入的參數：值是 getter 但讀得出來：照常加上', OPTS, () => {
+  assert.equal(legacyUrlSkippingLogin(LEGACY, { get linkstart() { return '0'; } }), `${LEGACY}?linkstart=0`);
+});
+
+test('單層網址加略過登入的參數：參數的形狀怪（字串、數字、布林、陣列）：網址逐字元不變，不會把字串的字元當成參數', OPTS, () => {
+  for (const params of ['linkstart=0', 5, true, ['linkstart', '0'], () => ({ linkstart: '0' })]) {
+    assert.equal(legacyUrlSkippingLogin(LEGACY, params), LEGACY, String(params));
+  }
+});
+
+test('單層網址加略過登入的參數：沒有可加的參數時，連會被 URL 正規化改掉的網址也逐字元不變', OPTS, () => {
+  const odd = 'HTTPS://Example.test:443/docs/a/../floor-080/index.html?x=%7e';
+  for (const params of [{}, { a: '' }, { '': 'v' }, { a: 5 }, { a: null }]) {
+    assert.equal(legacyUrlSkippingLogin(odd, params), odd, JSON.stringify(params));
+  }
+});

@@ -146,7 +146,7 @@ export function defaultSave() {
     wishes: 0, bouquetBest: 0, greenhouseBlooms: 0, rareFlowers: 0,
     milestones: [], petalTrail: false, flowerCrown: false, lampOn: true,
     windmillOn: true, waterwheelOn: true, campfireLit: false,
-    innSave: null };
+    innSave: null, col: null }; // col: 柯爾持久化（null=未存，用起始值）
 }
 export function mergeSave(raw) {
   const base = defaultSave();
@@ -157,9 +157,15 @@ export function mergeSave(raw) {
     if (Number.isFinite(raw[k])) base[k] = Math.max(0, Math.floor(raw[k]));
   for (const k of ['lampOn', 'windmillOn', 'waterwheelOn', 'campfireLit', 'petalTrail', 'flowerCrown'])
     if (typeof raw[k] === 'boolean') base[k] = raw[k];
+  if (Number.isFinite(raw.col)) base.col = Math.max(0, Math.floor(raw.col));
   if (raw.innSave && Number.isFinite(raw.innSave.x) && Number.isFinite(raw.innSave.z))
     base.innSave = { x: raw.innSave.x, z: raw.innSave.z, yaw: raw.innSave.yaw || 0,
       hp: raw.innSave.hp || 0, col: raw.innSave.col || 0, stage: raw.innSave.stage | 0,
+      weapons: (raw.innSave.weapons && Array.isArray(raw.innSave.weapons.owned))
+        ? { owned: raw.innSave.weapons.owned.filter(v => typeof v === 'string'),
+            equipped: typeof raw.innSave.weapons.equipped === 'string'
+              ? raw.innSave.weapons.equipped : '' }
+        : null,
       at: raw.innSave.at || '' };
   return base;
 }

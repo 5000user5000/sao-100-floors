@@ -35,3 +35,4 @@ human_curator: "@BearTechnician"
 
 - ⭐ 完成精靈戰爭戰役第 2 章後獲得。
 - 對應任務規格見 [`quests/quest-jade-key-two-knights.md`](../quests/quest-jade-key-two-knights.md)。
+- **3D Demo 的作法**：擊敗女王蜘蛛後，把毒牙交給同行的精靈騎士就能換到。Demo 沒有背包格數，所以效果改為回復結晶與解毒結晶的攜帶上限由 3 顆提高到 5 顆。

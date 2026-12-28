@@ -116,7 +116,8 @@ t('存檔壞掉不能寫：回 rejected，帶上共用存檔給的狀態和原�
   const r = await set('seen', true);
   assert.equal(r.ok, false);
   assert.equal(r.status, 'rejected');
-  assert.match(r.reason, /^unusable/);
+  assert.match(r.detail, /^unusable/);
+  assert.match(r.reason, /損壞/);
   assert.equal(calls, 0);
   assert.equal(adapter.map.get('main'), '{壞掉的存檔');
   assert.equal(adapter.written.length, 0);
@@ -457,22 +458,24 @@ for (const [label, make] of weirdValues) {
 
 // ── 後端換成共用存檔 ──
 
-t('換層提交：current_floor、場景和安全點都寫進去，原本的樓層資料還在', async () => {
+t('換層提交：current_floor 和全域的續玩位置都寫進去，樓層自己的世界資料原樣不動', async () => {
   const { save, adapter } = setup();
   // 先用共用存檔自己在 floor080_world 放一份資料
   const other = openSave({ floor: 80, adapter, legacy: null, mirror: false, dev: false });
   assert.equal((await other.patch((w) => w.setWorld({ quest: { step: 2 } }))).ok, true);
   other.close();
-  assert.deepEqual(await save.commitTravel(80, 'town', 'gate'), { ok: true });
+  assert.deepEqual(await save.commitTravel(80, 'town', 'gate'), { ok: true, persistent: true });
   const doc = stored(adapter);
   assert.equal(doc.progression.current_floor, 80);
-  assert.deepEqual(doc.floor080_world, { quest: { step: 2 }, shell: { scene: 'town', safe_point: 'gate' } });
-  // 換到另一層：那一層有自己的世界資料，這一層的不動
-  assert.deepEqual(await save.commitTravel(81, 'plaza', 'well'), { ok: true });
+  assert.deepEqual(doc.progression.resume, { floor: 80, scene: 'town', safe_point: 'gate' });
+  assert.deepEqual(doc.floor080_world, { quest: { step: 2 } }, '主程式沒有寫樓層的世界資料');
+  // 換到另一層：續玩位置只有一格，換成那一層的；兩層的世界資料都不是主程式寫的
+  assert.deepEqual(await save.commitTravel(81, 'plaza', 'well'), { ok: true, persistent: true });
   const next = stored(adapter);
   assert.equal(next.progression.current_floor, 81);
-  assert.deepEqual(next.floor081_world, { shell: { scene: 'plaza', safe_point: 'well' } });
-  assert.deepEqual(next.floor080_world.shell, { scene: 'town', safe_point: 'gate' });
+  assert.deepEqual(next.progression.resume, { floor: 81, scene: 'plaza', safe_point: 'well' });
+  assert.equal(next.floor081_world, undefined);
+  assert.deepEqual(next.floor080_world, { quest: { step: 2 } });
 });
 
 t('換層提交失敗：回 ok:false 帶原因，後面排隊的請求照常跑', async () => {
@@ -568,6 +571,14 @@ t('沒有 indexedDB：改用記憶體，照樣能讀寫，persistent 是 false',
   assert.deepEqual((await grant.api.snapshot()).flags, { seen: true });
 });
 
+t('換層提交成功時帶 persistent：正常是 true；改用記憶體之後是 false', async () => {
+  const { save } = setup();
+  assert.deepEqual(await save.commitTravel(80, 'town', 'gate'), { ok: true, persistent: true });
+  const volatileSave = createSaveService({ log: { warn() {} }, indexedDB: null, channel: null, handle: () => 'Tester' });
+  opened.push(volatileSave);
+  assert.deepEqual(await volatileSave.commitTravel(80, 'town', 'gate'), { ok: true, persistent: false });
+});
+
 t('別的分頁寫入（兩個服務接在同一個頻道上）：通知訂閱者 { name: external, floor: null }', async () => {
   const adapter = hookedAdapter();
   const bus = fakeBus();
@@ -605,13 +616,20 @@ t('每一次 openSave 收到的選項都有 channel 這個鍵，傳 null 就是 
   }
 });
 
-t('傳進來的頻道：每一層都收到同一個物件，服務不會替它關', async () => {
+t('傳進來的頻道：每一層都收到同一個（包過一層的）物件，它的收和關閉轉給傳進來的那一個，服務不會替它關', async () => {
   const bus = fakeBus();
   const mine = bus.make();
   const { save, calls, grant } = setup({ channel: mine });
   await grant.api.snapshot();
   await save.commitTravel(81, 'plaza', 'well');
-  assert.deepEqual(calls.map((o) => o.channel), [mine, mine]);
+  assert.equal(calls.length, 2);
+  assert.ok(calls[0].channel);
+  assert.equal(calls[0].channel, calls[1].channel);
+  const handler = () => {};
+  calls[0].channel.addEventListener('message', handler);
+  assert.equal(mine.handlers.has(handler), true, '訂閱要掛在傳進來的頻道上');
+  calls[0].channel.removeEventListener('message', handler);
+  assert.equal(mine.handlers.has(handler), false);
   save.close();
   assert.equal(mine.closed, false);
   assert.equal(mine.handlers.size, 0, '訂閱要取消');
@@ -626,7 +644,7 @@ t('沒傳 channel、環境有 BroadcastChannel：只建立一次，名稱是 ain
     assert.equal(instances.length, 1);
     assert.equal(instances[0].name, 'aincrad-shell-trial');
     assert.equal(calls.length, 2);
-    for (const o of calls) { assert.equal('channel' in o, true); assert.equal(o.channel, instances[0]); }
+    for (const o of calls) { assert.equal('channel' in o, true); assert.equal(o.channel, calls[0].channel); assert.equal(o.channel.name, 'aincrad-shell-trial'); }
   });
 });
 
@@ -673,7 +691,8 @@ t('存檔是唯讀（版本太新）：request 回 rejected，snapshot 照回但
   adapter.map.set('main', JSON.stringify(doc));
   const r = await set('x', 1);
   assert.equal(r.status, 'rejected');
-  assert.match(r.reason, /^readonly/);
+  assert.match(r.detail, /^readonly/);
+  assert.match(r.reason, /比較新的版本/);
   const snap = await grant.api.snapshot();
   assert.equal(snap.status, 'readonly');
   assert.deepEqual(snap.flags, {});
@@ -702,7 +721,7 @@ t('儲存裝置讀寫都出錯：snapshot 帶 status unavailable，persistent �
 t('儲存裝置寫不進去：共用存檔改存在記憶體繼續，換層提交和請求照樣成功，persistent 變 false', async () => {
   const broken = { async read() { throw new Error('讀不到'); }, async update() { throw new Error('寫不進'); } };
   const { save, grant, warns } = setup({ adapter: broken });
-  assert.deepEqual(await save.commitTravel(80, 'town', 'gate'), { ok: true });
+  assert.deepEqual(await save.commitTravel(80, 'town', 'gate'), { ok: true, persistent: false });
   assert.equal(save.persistent, false);
   assert.ok(warns.length >= 1);
   assert.deepEqual(await grant.api.request('flag.set', { name: 'seen', value: true }), { ok: true, status: 'ok', persistent: false });
@@ -750,7 +769,8 @@ t('grantTestItems：存檔不能寫時回 rejected', async () => {
   const r = await save.grantTestItems(80);
   assert.equal(r.ok, false);
   assert.equal(r.status, 'rejected');
-  assert.match(r.reason, /^unusable/);
+  assert.match(r.detail, /^unusable/);
+  assert.match(r.reason, /損壞/);
 });
 
 t('inventory 回傳的是副本：改它不影響存檔', async () => {
@@ -795,6 +815,48 @@ t('backupStatus：轉呼叫共用存檔，多帶 trial: true；exportBackup 下�
   const afterExport = await save.backupStatus(80);
   assert.equal(afterExport.trial, true);
   assert.equal(afterExport.changed_since_export, false);
+});
+
+// 底層那一份已經回報 persistent: false、服務還沒降級：結果不能被蓋回 true
+function setupUnderlyingVolatile(patch) {
+  const warns = [];
+  const open = (o) => { const real = openSave(o); return new Proxy(real, { get: (target, key) => (key in patch ? patch[key](target) : target[key]) }); };
+  const save = createSaveService({ adapter: hookedAdapter(), handle: () => 'Tester', open, channel: null, log: { warn: (...a) => warns.push(a) } });
+  opened.push(save);
+  return save;
+}
+
+t('backupStatus：底層回報 persistent: false 時，服務還沒降級也不蓋回 true', async () => {
+  const save = setupUnderlyingVolatile({ backupStatus: (real) => async () => ({ ...(await real.backupStatus()), persistent: false }) });
+  assert.equal(save.persistent, true, '服務自己還沒降級');
+  const r = await save.backupStatus(80);
+  assert.equal(r.persistent, false);
+  assert.equal(r.trial, true);
+});
+
+t('backupStatus：底層沒有給 persistent 欄位時，照服務的', async () => {
+  const save = setupUnderlyingVolatile({ backupStatus: () => async () => ({ rev: 1, changed_since_export: true }) });
+  const r = await save.backupStatus(80);
+  assert.equal(r.persistent, true);
+  assert.equal(r.trial, true);
+  assert.equal(r.rev, 1);
+});
+
+t('exportBackup：底層回報 persistent: false 時，成功的結果不蓋回 true', async () => {
+  const save = setupUnderlyingVolatile({ exportFile: () => async () => ({ ok: true, filename: 'x.sao.json', bytes: 1, restorable: true, persistent: false }) });
+  const r = await save.exportBackup(80);
+  assert.equal(r.ok, true);
+  assert.equal(r.persistent, false);
+});
+
+t('exportBackup：底層沒有給 persistent 欄位時照服務的；失敗的結果原樣回傳、不加欄位', async () => {
+  const ok = setupUnderlyingVolatile({ exportFile: () => async () => ({ ok: true, filename: 'x.sao.json', bytes: 1, restorable: true }) });
+  assert.equal((await ok.exportBackup(80)).persistent, true);
+  const failed = { ok: false, status: 'unavailable' };
+  const bad = setupUnderlyingVolatile({ exportFile: () => async () => failed });
+  const r = await bad.exportBackup(80);
+  assert.deepEqual(r, { ok: false, status: 'unavailable' });
+  assert.equal('persistent' in r, false);
 });
 
 // ── 角色頁用的讀取：只給主程式用 ──
@@ -886,7 +948,7 @@ t('換層提交前後背包完全一樣，物品上不認得的欄位和最上�
   const save = createSaveService({ adapter, channel: null, indexedDB: null });
   opened.push(save);
   const before = JSON.parse(adapter.map.get('main'));
-  assert.deepEqual(await save.commitTravel(80, 'arena', 'entrance'), { ok: true });
+  assert.deepEqual(await save.commitTravel(80, 'arena', 'entrance'), { ok: true, persistent: true });
   const after = JSON.parse(adapter.map.get('main'));
   assert.deepEqual(after.inventory, before.inventory, '換層不該改到背包');
   assert.deepEqual(after.inventory.items[0].appearance, { skin: 'test-skin', tint: '#abcdef' });

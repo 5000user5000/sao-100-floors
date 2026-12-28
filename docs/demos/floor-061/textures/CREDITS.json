@@ -1,0 +1,25 @@
+{
+  "说明": "第 61 层 3D 页面用到的外部素材、自己算出来的档案，各从哪里来。程式注释里提到的 _local/… 是层主本机的制作脚本，没有放进仓库。",
+  "CC0（不需要署名，照样写出来处）": [
+    {"档案": ["stone_diff.webp", "stone_nr.webp"], "名称": "Sandstone Blocks 05", "来源": "https://polyhaven.com/a/sandstone_blocks_05", "授权": "CC0 1.0", "用在": "城墙、塔楼、城堡、水门、广场拱廊、码头；ui_wall.webp、ui_wall_dark.webp（界面的石墙）是拿这张先打好光"},
+    {"档案": ["face_diff.webp", "face_nr.webp"], "名称": "Sandstone Cracks", "来源": "https://polyhaven.com/a/sandstone_cracks", "授权": "CC0 1.0", "用在": "石柱、压顶石、迷宫塔柱、岩拱、房子白墙的颗粒、沙滩、花箱石瓮"},
+    {"档案": ["../../floor-001/textures/pbr/castle_stone_*.webp", "cobble_*.webp", "plaster_nor.webp", "oak_wood_*.webp"], "名称": "项目共用的 PBR 贴图（Poly Haven）", "授权": "CC0 1.0", "用在": "石墙、路面、灰泥、木头；只用相对路径引用，不复制"}
+  ],
+  "CC BY-SA 4.0": [
+    {"档案": ["../../../shared/winter-christmas-pack/props/*.glb"], "作者": "Km（第 90 层层主）", "来源": "docs/shared/winter-christmas-pack/README.md", "用在": "冬日市集的雪松、木摊、雪人、雪橇、灯柱、拱门、火盆、花箱；只用相对路径引用，不复制"},
+    {"档案": ["xpack_lod.bin"], "作者": "改作自上面那一包（Km）", "改了什么": "算出远看用的省面版，每个点带一个颜色；网页载入时另外把贴图并成两张、调了颜色、近看的雪松加了针叶。同样用 CC BY-SA 4.0 分享"},
+    {"档案": ["../../../shared/models/players/hero_*.glb", "../../../shared/models/weapons/"], "作者": "SAO 100 Floors 共用素材", "来源": "docs/shared/models/README.md", "用在": "步行时的角色；只用相对路径引用，不复制。ui_face_*.webp（换人按钮的头像）是拿这些模型拍的"}
+  ],
+  "公有领域": [
+    {"档案": ["../../../shared/sky/data/bsc5.bin"], "名称": "Yale Bright Star Catalogue 第 5 版", "来源": "docs/shared/sky/CREDITS.md", "用在": "夜空的星星"},
+    {"名称": "圣米歇尔山修道院的平面图、立面图、剖面图", "来源": "Édouard Corroyer，1874～1877 年", "用在": "城堡的尺寸照这些图量，形状自己用程式搭"}
+  ],
+  "自己算出来的（没有用外部素材）": [
+    {"档案": ["mt2_n.jpg", "mt2_s.jpg", "mt2_m.jpg", "crag_a.jpg", "crag_n.jpg", "arch.bin"], "内容": "大山和岩石的形状、影子、裂缝；沙滩的岩拱"},
+    {"档案": ["ground_a.bin", "ground_b.bin"], "内容": "主岛的路面、挡土墙、地面网格先算好存起来（开网页快很多）；跟程式对不上时网页会自己现场算"},
+    {"档案": ["gi_a.webp", "gi_b.webp", "gi_c.webp", "gi_h.webp"], "内容": "主岛每个地方看得到多少天空、反弹多少光（离线追踪光线算的）"},
+    {"档案": ["ppl_geo.bin", "ppl_c.webp", "ppl_cn.webp", "ppl_fn.webp"], "内容": "街上的行人（衣服、脸、头发都是程式雕的）"},
+    {"档案": ["santa.bin", "xmas.bin", "xmas_c.webp", "xmas_n.webp"], "内容": "圣诞老人和驯鹿、圣诞树"},
+    {"档案": ["boot_*.webp", "ui_views_*.webp", "ui_thumbs.webp"], "内容": "这一层自己的画面拍下来的图（开场、选单、图鉴）"}
+  ]
+}

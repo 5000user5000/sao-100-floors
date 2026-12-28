@@ -206,7 +206,7 @@
       "file": "js/ui/hud.js",
       "title": "HUD 與對話介面",
       "desc": "名牌、泡泡、傷害數字、對話",
-      "lines": 122,
+      "lines": 181,
       "from": 4303,
       "to": 4369
     },
@@ -230,7 +230,7 @@
       "file": "js/systems/interaction.js",
       "title": "互動系統",
       "desc": "互動點、護送任務、靈魂之花事件",
-      "lines": 173,
+      "lines": 187,
       "from": 4514,
       "to": 4643
     },
@@ -254,7 +254,7 @@
       "file": "js/systems/input.js",
       "title": "輸入與相機",
       "desc": "鍵盤、滑鼠、手機搖桿（修復版）與相機",
-      "lines": 261,
+      "lines": 293,
       "from": 4970,
       "to": 5148
     },
@@ -270,7 +270,7 @@
       "file": "js/systems/movement.js",
       "title": "玩家更新",
       "desc": "移動、跳躍、空中衝刺、戰鬥",
-      "lines": 168,
+      "lines": 179,
       "from": 5231,
       "to": 5232
     },
@@ -294,7 +294,7 @@
       "file": "js/systems/loop.js",
       "title": "主迴圈",
       "desc": "每幀更新與驗收掛鉤 window.__state 等",
-      "lines": 167,
+      "lines": 196,
       "from": 5645,
       "to": 5752
     },
@@ -305,6 +305,12 @@
       "lines": 46,
       "from": 5755,
       "to": 5756
+    },
+    {
+      "file": "js/systems/weapon-shop.js",
+      "title": "花冠工坊武器櫃",
+      "desc": "本層武器目錄/購買/裝備切換/程序化外觀/戰鬥倍率",
+      "lines": 429
     }
   ],
   "css": [
@@ -316,7 +322,7 @@
     {
       "file": "css/hud.css",
       "desc": "SAO 風 HUD",
-      "lines": 31
+      "lines": 52
     },
     {
       "file": "css/dialogue.css",

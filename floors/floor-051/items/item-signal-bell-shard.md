@@ -17,7 +17,8 @@ investigate_search_sec: 20
 decoy_limit: "同一編制 10 分鐘內第二次查證時間減半、第三次增援計時直接啟動（environment.yaml hearing_model.decoy_limit）"
 version: "V0.3.0.21"
 ai_assisted: true
-ai_role: "人類層主定聲音管理與誘導甩開巡邏；AI 協助落成投擲道具規格與濫用邊界，經人工審校"
+human_reviewed: false
+ai_role: "人類層主定聲音管理與誘導甩開巡邏；AI 協助落成投擲道具規格與濫用邊界；尚未經層主逐字審校"
 human_curator: "SmileBear (@billcheng749)"
 ---
 

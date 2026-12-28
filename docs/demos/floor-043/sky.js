@@ -1,3 +1,5 @@
+import { heaven } from './heaven.js';
+import { LAYER } from './critters.js';
 import { tideMesh, swell, impact } from './surf.js';
 import { T, pi, tau, sin, cos, canvas, random, mesh, group } from './kit.js';
 import { apron, tideDrop, step, gate, span, tower, H, R } from './layout.js';
@@ -12,122 +14,59 @@ float noise(vec2 p){
 }
 float fbm(vec2 v){
  float f=0.,w=.5;
- for(int i=0;i<5;i++){f+=w*noise(v);v=mat2(1.68,1.24,-1.24,1.68)*v;w*=.5;}
+ // 次數不寫成常數，編譯器就不會把迴圈逐層展開。結果相同，編譯快兩到五倍。
+ int octaves=v.x>-1.e9?5:0;
+ for(int i=0;i<octaves;i++){f+=w*noise(v);v=mat2(1.68,1.24,-1.24,1.68)*v;w*=.5;}
  return f;
 }
 `;
+// 展開版。編譯慢，但每個像素少算幾步，只給佔滿畫面的地面和海面使用。
+export const swiftNoise = noise.replace('i<octaves', 'i<5');
 export const dusk = { value: 0 },
-  time = { value: 0 };
+  moonlit = { value: 0 },
+  time = { value: 0 },
+  // 天上太陽的方向，海面的反光要對準它。
+  sunAt = { value: new T.Vector3(0, 1, 0) };
+// 水面、花瓣這類自己上色的材質不受燈光影響，入夜時在最後統一壓暗、轉冷。
+export function underMoon(options) {
+  const m = new T.ShaderMaterial(options),
+    end = m.fragmentShader.lastIndexOf('}');
+  m.uniforms.moonlit = moonlit;
+  m.fragmentShader =
+    'uniform float moonlit;\n' + m.fragmentShader.slice(0, end) + ' gl_FragColor.rgb=mix(gl_FragColor.rgb,mix(gl_FragColor.rgb,vec3(dot(gl_FragColor.rgb,vec3(.25,.6,.15))),.7)*vec3(.15,.21,.36),moonlit);\n}';
+  return m;
+}
+// 塔內的窗格畫的是窗外天光，入夜後只剩一層月色。
+export function moonPane(m) {
+  m.onBeforeCompile = (s) => {
+    s.uniforms.moonlit = moonlit;
+    s.fragmentShader =
+      'uniform float moonlit;\n' +
+      s.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        '#include <opaque_fragment>\n gl_FragColor.rgb=mix(gl_FragColor.rgb,dot(gl_FragColor.rgb,vec3(.333))*vec3(.07,.11,.21),moonlit);',
+      );
+  };
+  return m;
+}
 export const vertexShader = `varying vec3 world;
 void main(){world=(modelMatrix*vec4(position,1.)).xyz;
 gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
 }`;
-export function climate(scene, renderer) {
-  const sky = new T.ShaderMaterial({
-    side: T.BackSide,
-    depthWrite: false,
-    uniforms: { time, weather: { value: 0 }, dusk, detailSky: { value: 0 }, horizon: { value: 0 } },
-    vertexShader,
-    fragmentShader: `varying vec3 world;uniform float time,dusk,detailSky,horizon,weather;
-  ${noise}
-  void main(){
-    vec3 v=normalize(world-cameraPosition);
-    vec3 hor=mix(vec3(.82,.91,.96),vec3(1.,.62,.37),dusk);
-    vec3 zen=mix(vec3(.10,.40,.76),vec3(.13,.13,.33),dusk);
-    vec3 col=mix(hor,zen,pow(clamp(v.y,0.,1.),.48));
-    col=mix(col,mix(vec3(.23,.47,.82),vec3(.024,.2,.58),smoothstep(.00,.4,max(v.y,0.))),detailSky*(1.-dusk));
-    float a=fbm(v.xz*2./(.09+abs(v.y)));
-    float c=smoothstep(.44,.69,a);
-    float wisp=fbm(v.xz*9.7/(.13+abs(v.y))+a*1.34);
-    float cumulus=smoothstep(.38,.69,a*.78+wisp*.24);
-    vec3 clouds=mix(vec3(.63,.725,.813),vec3(1.2,1.15,1.),smoothstep(.32,.66,wisp*.68+a*.32));
-    col=mix(col,mix(mix(vec3(.99,.99,1.),clouds,detailSky),vec3(1.,.73,.54),dusk),mix(c*.85,cumulus*.9,detailSky));
-    if(v.y<0.) col=mix(hor,vec3(1.,.98,.95),smoothstep(.27,.68,a));
-    col=mix(col,hor,(1.-smoothstep(.0,.09,abs(v.y)))*detailSky);
-    if(horizon>.5){
-      vec3 ray=vec3(.309017*v.x+.951057*v.z,v.y,.951057*v.x-.309017*v.z);
-      vec3 sun=normalize(vec3(-.582,.091,1.));
-      float m=length(ray-sun);
-      float level=clamp(ray.y,0.,1.);
-      vec3 gradient=mix(vec3(.84,.384,.193),vec3(.069,.105,.219),smoothstep(-.036,.57,level));
-      float f=fbm(vec2(ray.x,level*1.32)*7.5/(.68+ray.z*.42));
-      float threads=fbm(vec2(ray.x,level*1.34)*35.+f*2.35);
-      float puff=smoothstep(.44,.628,.67*f+.33*threads);
-      vec3 summer=mix(vec3(.34,.598,.94),vec3(.017,.152,.51),smoothstep(.0,.381,level));
-      col=mix(summer,mix(vec3(.52,.62,.74),vec3(1.14),smoothstep(.40,.73,threads*.63+level*.42+.23)),puff*.78);
-      vec3 vapor=mix(vec3(.25,.19,.267),vec3(1.32,.52,.22),exp(-m*2.72)*1.06+threads*.14);
-      gradient=mix(gradient,vapor,puff*.84);
-      float glow=smoothstep(.4,.56,f*.59+threads*.41)*(1.-smoothstep(.56,.64,f*.59+threads*.41));
-      gradient+=glow*vec3(.49,.184,.05)*exp(-1.38*m);
-      gradient+=vec3(1.,.362,.095)*(.048/(m+.07)+.37*exp(-m*10.));
-      gradient+=vec3(3.8,3.66,2.6)*(1.-smoothstep(.009,.014,m));
-      gradient=mix(gradient,vec3(.52,.303,.286),1.-smoothstep(-.011,.066,ray.y));
-      col=mix(col,gradient,dusk);
-    }
-    if(weather>0.){
-    vec2 q=v.xz/(.15+abs(v.y));float n=fbm(q*1.34);
-    float wisps=fbm(q*4.33+2.4*n);
-    float mass=pow(.42*n+.58*wisps,.83);
-    vec3 sun=normalize(vec3(-.32,.34,-.91));
-    float halo=max(0.,dot(sun,v));
-    col=mix(col,vec3(.53,.708,.88),.32)+.21*pow(halo,24.);
-    if(weather==1.||weather==6.)col=mix(col,vec3(.052,.221,.469),smoothstep(.13,.58,v.y)*.37);if(weather==4.)col=mix(vec3(.057,.036,.041),vec3(.39,.116,.059),mass*(1.-smoothstep(-.21,.51,v.y)))+.11*wisps;
-    if(weather==5.){
-      float wall=smoothstep(.33,.51,mass-.19-1.09*v.y-.36*v.z);
-      col=mix(col,vec3(.162,.042,.013)+mass*vec3(.68,.31,.106),wall);
-    }
-    if(weather==10.){
-      vec3 lit=mix(vec3(.27,.32,.45),vec3(1.,.897,.751),smoothstep(.294,.78,mass));
-      col=mix(col,lit+pow(wisps,3.)*.49,1.-smoothstep(-.21,.04,v.y));
-    }
-    }
-    if(weather>0.&&weather!=4.&&weather!=10.&&v.y>0.){
-      vec2 uv=v.xz/(.16+v.y)*1.69+vec2(time*.004,0.);
-      float base=fbm(uv);
-      float edge=fbm(uv*3.14+base*2.13);
-      float density=.64*base+.36*edge;
-      float lightSide=fbm(uv+vec2(.065,.092));
-      float silver=smoothstep(.429,.52,density)*(1.-smoothstep(.52,.63,density));
-      float sunlight=clamp(.67+3.7*(base-lightSide)+.37*(edge-.57),0.,1.);
-      vec3 cloud=mix(vec3(.209,.299,.414),vec3(1.18,1.14,1.08),sunlight)+.21*silver;
-      vec3 air=mix(vec3(.405,.613,.856),vec3(.029,.153,.445),smoothstep(.015,.51,v.y));
-      float field=weather==1.||weather>=6.?1.:0.;
- float cloudMask=smoothstep(.433,.57,density-.071*field);
-      vec3 skyLit=mix(air,cloud,cloudMask);
-      skyLit+=vec3(1.,.89,.6)*pow(max(0.,dot(v,normalize(vec3(-.65,.53,-.59)))),53.)*.52;
-      if(weather==5.)skyLit=mix(skyLit,vec3(.545,.264,.132),.65);
-      if(field>.5){
- float angle=1.256637*(weather==1.?.5:weather-4.5);
- vec3 local=vec3(v.x*cos(angle)+v.z*sin(angle),v.y,-v.z*cos(angle)+v.x*sin(angle));
- vec3 direction=normalize(vec3(weather==1.?.97:weather==9.?-1.1:-.47,.56,1.));
- float ds=length(direction-local);
- skyLit+=vec3(1.,.86,.69)*(.051/(ds+.043)+2.1*exp(-63.*ds)+2.8*(1.-smoothstep(.008,.015,ds)));
- }
- col=mix(col,skyLit,(.83+.13*field)*smoothstep(0.,.085,v.y));
-    }
-    gl_FragColor=vec4(col,1.);
-  }`,
-  });
-  const dome = mesh(scene, new T.SphereGeometry(12000, 48, 32), sky);
-  dome.renderOrder = -1;
+export function climate(scene, renderer, camera) {
   const light = new T.DirectionalLight(),
     hemi = new T.HemisphereLight();
   scene.add(light, light.target, hemi);
   light.layers.enable(2);
   hemi.layers.enable(2);
-  dome.layers.enable(2);
+  // 鏡頭不動時單獨重畫小動物，仍要照到同樣的光。
+  light.layers.enable(LAYER);
+  hemi.layers.enable(LAYER);
   light.castShadow = true;
-  light.shadow.mapSize.set(2048, 2048);
-  Object.assign(light.shadow.camera, {
-    left: -72,
-    right: 72,
-    bottom: -72,
-    top: 72,
-    near: 0.5,
-    far: 450,
-  });
-  light.shadow.normalBias = 0.025;
-  light.shadow.bias = -0.000065;
+  // 陰影的範圍和更新都由 umbra.js 管理，這裡只決定太陽的方向與顏色。
+  // 有沒有霧會換一套著色器。先放上霧再建天空，免得最大的幾份編了兩遍。
+  if (!/^#M/.test(location.hash)) scene.fog = new T.FogExp2(0xffffff, 0.00039);
+  const sky = heaven(renderer, scene, camera);
   const tex = canvas(256, (c, n) => {
     const g = c.createLinearGradient(0, 0, 0, n);
     for (const [t, k] of [
@@ -182,7 +121,7 @@ export function climate(scene, renderer) {
   const sea = mesh(
     water,
     geo,
-    new T.ShaderMaterial({
+    underMoon({
       side: T.DoubleSide,
       uniforms: { time, dusk, closeSea },
       vertexShader: swell,
@@ -225,6 +164,7 @@ export function climate(scene, renderer) {
       col=mix(col,vec3(.32,.49,.66),smoothstep(230.,1280.,d)*.49);
     }
     if(tower<176.){
+      vec3 open=col;
       float apron=length(vec2(q.x/${(apron.radius + 0.43).toFixed(2)},(q.y-1504.1)/22.65));
       float surf=min(tower,(apron-1.)*21.);
       surf=min(surf,max(abs(q.x)-${apron.stair},1473.35-q.y));
@@ -236,6 +176,12 @@ export function climate(scene, renderer) {
       tide=tide*(.69+.71*ripple.y)+shine*vec3(.18,.27,.34);
       col=mix(tide,col,smoothstep(40.,176.,tower));
       col+=vec3(1.,.78,.45)*smoothstep(.65,.83,b)*smoothstep(4.,24.,-q.x)*(1.-smoothstep(45.,124.,tower));
+      // 俯瞰時改畫塔腳的淺灘和一圈白浪，不用近景的深色倒影。
+      if(cameraPosition.y>430.){
+        vec3 shoal=mix(open,vec3(.13,.55,.60),.62*exp(-max(tower,0.)*.021));
+        shoal=mix(shoal,vec3(.86,.96,1.),.8*(1.-smoothstep(1.5,9.,abs(tower-5.-9.*(field-.4)))));
+        col=mix(col,shoal,smoothstep(430.,560.,cameraPosition.y));
+      }
     }
     if(closeSea>.5){
      vec2 loc=vec2(q.x,${tower.toFixed(3)}-q.y);
@@ -256,15 +202,18 @@ export function climate(scene, renderer) {
      vec3 refl=reflect(-v,normal);
      float reflectedSky=smoothstep(-.08,.68,refl.y);
      vec3 skyColor=mix(vec3(.23,.35,.43),vec3(.095,.259,.505),reflectedSky);
+     // 日暮的海面映出晚霞，不再維持白天的藍。
+     skyColor=mix(skyColor,mix(vec3(.60,.29,.23),vec3(.105,.125,.27),smoothstep(-.2,.5,refl.y)),dusk);
      skyColor=mix(skyColor,vec3(.165,.087,.042),occlusion*smoothstep(.25,.67,b)*.72);
      vec3 deep=mix(vec3(.005,.029,.064),vec3(.013,.118,.156),smoothstep(.15,.82,wave+ridge*.32));
+     deep=mix(deep,vec3(.012,.034,.082)+vec3(.03,.045,.07)*wave,dusk*.86);
      col=mix(deep,skyColor*(.5+.42*wave),.15+.85*fresnel);
      col*=.94-.36*occlusion;
      vec3 sun=normalize(vec3(.52,.29,-.82));
      vec3 halfDir=normalize(sun+v);
      float lobe=clamp(dot(halfDir,normal),0.,1.);
      float sparkle=pow(lobe,258.)*1.32+pow(lobe,39.)*.15;
-     col+=sparkle*vec3(1.27,.71,.32)*(.07+.93*smoothstep(4.,47.,-loc.x));
+     col+=sparkle*mix(vec3(1.27,.71,.32),vec3(1.62,.64,.27),dusk)*(.07+.93*smoothstep(4.,47.,-loc.x));
      float falloff=exp(-abs(quayD+.9*(a-.46))*.69);
      float bubbles=noise(drift*17.+micro*.31);
      float ribbons=abs(b-.46)*5.+.21*(bubbles-.5);
@@ -274,46 +223,154 @@ export function climate(scene, renderer) {
      float foam=clamp(curl*(.54+.39*pulse)+lace*.27+smoothstep(.47,1.06,ridge)*.68+
                   ringWave*(.28+.74*laceEdge)*smoothstep(.08,.68,bubbles+.16),0.,1.);
      vec3 foamColor=mix(vec3(.39,.54,.63),vec3(.98,.99,1.),bubbles*.72+.19);
+     foamColor*=mix(vec3(1.),vec3(1.1,.85,.76),dusk);
      float wake=exp(-abs(quayD-1.2-age*2.08)*.94)*exp(-age*.83);
      vec2 backwash=drift*vec2(2.43,1.8)+vec2(.67*a,age*3.);
      float filament=1.-smoothstep(.007,.106,abs(fbm(backwash+micro*.16)-.53));
      foam=clamp(foam*(.79+.26*bubbles)+wake*(.33+.66*filament)+.24*filament*exp(-abs(quayD)*.39),0.,1.);
      col=mix(col,foamColor,foam);
-     col=mix(col,vec3(.061,.166,.263)+vec3(.11,.13,.17)*wave,farSea);
+     // 遠處的海面隨視角映天，接近海平線時漸漸融進霧色。
+     float graze=pow(1.-clamp(v.y,0.,1.),7.);
+     float chop=smoothstep(.36,.72,wave)*(1.-smoothstep(260.,900.,d)*.7);
+     vec3 offing=mix(vec3(.028,.118,.207),vec3(.32,.5,.66),graze*.62)+vec3(.07,.1,.13)*chop;
+     vec3 ember=mix(vec3(.034,.048,.098),vec3(.56,.29,.23),graze*(.16+.6*smoothstep(240.,1500.,d)));
+     ember+=vec3(.36,.14,.07)*chop*chop*(.3+.7*smoothstep(.45,.75,b));
+     col=mix(col,mix(offing,ember,dusk),farSea);
     }
-    col*=mix(vec3(1.),vec3(1.15,.68,.60),dusk);
+    col*=mix(vec3(1.),vec3(1.15,.68,.60),dusk*(1.-.8*closeSea));
     gl_FragColor=vec4(col,1.);
   }`,
     }),
   );
-  function set(evening, atlas) {
-    dusk.value = +evening;
+  // 花海和五境的日照隨方位轉動。偏過兩度多才轉一次，其間影子可以一直沿用。
+  let heading = null;
+  function bearing(p) {
+    const at = Math.atan2(p.x, -p.z);
+    if (heading === null || Math.abs(Math.atan2(sin(at - heading), cos(at - heading))) > 0.04) heading = at;
+    return heading;
+  }
+  // 走到另一區時，光、天色和霧從原來的樣子漸漸換過去，不在分界上跳一下。
+  let worn = '',
+    eased = 1,
+    started = 0;
+  const look = () => ({ color: new T.Color(), sky: new T.Color(), soil: new T.Color(), mist: new T.Color(), way: new T.Vector3(0, 1, 0), power: 1, fill: 1, env: 1, density: 0, fog: false });
+  const from = look(),
+    last = look(),
+    toward = new T.Vector3();
+  function remember() {
+    last.color.copy(light.color);
+    last.sky.copy(hemi.color);
+    last.soil.copy(hemi.groundColor);
+    last.way.copy(light.position).sub(light.target.position).normalize();
+    Object.assign(last, { power: light.intensity, fill: hemi.intensity, env: scene.environmentIntensity, fog: !!scene.fog });
+    if (scene.fog) {
+      last.mist.copy(scene.fog.color);
+      last.density = scene.fog.density;
+    }
+  }
+  function blend(t) {
+    eased = t;
+    const k = t * t * (3 - 2 * t),
+      mix = T.MathUtils.lerp;
+    light.color.lerpColors(from.color, light.color, k);
+    hemi.color.lerpColors(from.sky, hemi.color, k);
+    hemi.groundColor.lerpColors(from.soil, hemi.groundColor, k);
+    light.intensity = mix(from.power, light.intensity, k);
+    hemi.intensity = mix(from.fill, hemi.intensity, k);
+    scene.environmentIntensity = mix(from.env, scene.environmentIntensity, k);
+    if (scene.fog) {
+      scene.fog.color.lerpColors(from.mist, scene.fog.color, k);
+      scene.fog.density = mix(from.density, scene.fog.density, k);
+    }
+    // 太陽方向分八步轉過去，每一步重畫一次陰影。
+    toward.copy(light.position).sub(light.target.position).normalize();
+    toward.lerpVectors(from.way, toward, Math.round(k * 8) / 8).normalize();
+    light.position.copy(light.target.position).addScaledVector(toward, 200);
+  }
+  // 每個地方先回到這套底色，再各自調整。hour：0 白天，1 日暮，2 夜晚。
+  let hour = 0;
+  const mist = new T.Color();
+  function base() {
+    const evening = hour > 0;
     light.color.set(evening ? 0xffae68 : 0xffedd4);
     light.intensity = evening ? 2.6 : 2.35;
     hemi.color.set(evening ? 0xb0b8ea : 0xe5f3ff);
     hemi.groundColor.set(evening ? 0x845d69 : 0xc9a47d);
     hemi.intensity = evening ? 0.82 : 1.12;
-    scene.fog = atlas ? null : new T.FogExp2(evening ? 0xda957a : 0xcde0ed, 0.00039);
     scene.environmentIntensity = evening ? 0.38 : 0.77;
+    if (scene.fog) {
+      scene.fog.color.copy(mist);
+      scene.fog.density = 0.00039;
+    }
   }
-  return {
-    dome,
-    set,
-    focus(p, id) {
+  function set(next, atlas) {
+    hour = Number(next);
+    dusk.value = +(hour > 0);
+    moonlit.value = +(hour === 2);
+    mist.set(hour ? 0xda957a : 0xcde0ed);
+    scene.fog = atlas ? null : new T.FogExp2(mist, 0.00039);
+    base();
+  }
+  const ray = new T.Vector3(),
+    aimed = new T.Vector3(0, 1, 0);
+  // 共用天空更新後，讓地面的光和霧跟上。
+  const brim = mesh(
+    scene,
+    new T.RingGeometry(R - 60, 600000, 80).rotateX(-pi / 2),
+    new T.MeshBasicMaterial({ fog: false }),
+    0,
+    -34,
+  );
+  // 外沿抬高約 0.1 度，蓋住天幕底緣和海平線之間的細縫。
+  const edge = brim.geometry.attributes.position;
+  for (let i = 0; i < edge.count; i++) if (Math.hypot(edge.getX(i), edge.getZ(i)) > R) edge.setY(i, 1000);
+  brim.geometry.computeBoundingSphere();
+  // 固定在最遠的深度，否則會被鏡頭的遠裁面切斷，在天邊留下一道黑帶。
+  brim.material.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader.replace(
+      '#include <project_vertex>',
+      '#include <project_vertex>\n gl_Position.z=gl_Position.w*.99999;',
+    );
+  };
+  function follow(id, moving, eye) {
+    const L = sky.advance(id, hour, moving);
+    // 遠景要化進天邊。森林、火境和土境的霧是當地的，只略微偏向天色。
+    if (scene.fog) scene.fog.color.lerp(L.fogColor, hour === 2 ? 0.92 : /^[FW]0[345]$|^T/.test(id) ? 0.2 : 0.7);
+    sunAt.value.copy(L.sunDir);
+    // 地形盡頭以下原本會露出塔外的天。人在內側時補一圈霧色的地，走近外緣就收起。
+    brim.visible = id[0] !== 'M' && id !== 'E01' && Math.hypot(eye.x, eye.z) < R - 260;
+    brim.material.color.copy(L.fogColor);
+    if (scene.fog) brim.material.color.lerp(scene.fog.color, 0.6);
+    const night = hour === 2;
+    if (sky.live || night) {
+      // 太陽緩緩移動。偏了四分之一度才更新，其間沿用同一張陰影圖。
+      ray.copy(L.keyDir);
+      if (night && !(L.isMoon && ray.y > 0.12)) ray.set(-0.5, 0.75, 0.4);
+      ray.y = Math.max(ray.y, 0.15);
+      ray.normalize();
+      if (aimed.dot(ray) < 0.99999) aimed.copy(ray);
+      const reach = light.position.distanceTo(light.target.position);
+      light.position.copy(light.target.position).addScaledVector(aimed, reach);
+    }
+    if (!night) return;
+    light.color.set(0x9fbaff);
+    light.intensity *= 0.24 + 0.9 * (L.isMoon ? L.keyIntensity : 0);
+    hemi.color.set(0x5d7cc4);
+    hemi.groundColor.set(0x3a3f5c);
+    hemi.intensity *= 0.62;
+    scene.environmentIntensity *= 0.55;
+  }
+  function aim(p, id) {
       const habitat = id.startsWith('W');
       if (habitat) id = ['F02', 'F01', 'F03', 'F04', 'F05'][Number(id[2]) - 1];
-      dome.position.copy(p);
-      sky.uniforms.weather.value = id === 'E01' ? 10 : id.startsWith('F') ? Number(id.slice(1)) : 0;
       const dock = id === 'S03' || id === 'S05';
       closeSea.value = +dock;
       sea.visible = id !== 'S02' && id !== 'S04';
-      sky.uniforms.horizon.value = +!sea.visible;
       sea.geometry = dock ? swellGrid : geo;
       skirt.visible = dock;
       const detail = ['C01', 'S01', 'S03', 'S05'].includes(id);
-      sky.uniforms.detailSky.value = +(/^[FE]/.test(id) || detail || ['C02', 'S02', 'S04'].includes(id));
       if (/^[FE]/.test(id)) {
-        const at = Math.atan2(p.x, -p.z),
+        const at = bearing(p),
           dir = new T.Vector3(-120, 84, -69).applyAxisAngle(new T.Vector3(0, 1, 0), -at);
         if (!habitat && ['F01', 'F06', 'F07', 'F08', 'F09'].includes(id))
           dir
@@ -336,15 +393,6 @@ export function climate(scene, renderer) {
             .applyAxisAngle(new T.Vector3(0, 1, 0), -at);
         light.target.position.copy(p);
         light.position.copy(p).add(dir);
-        const reach = habitat ? 29 : id === 'F03' ? 35 : id === 'F02' || id === 'F05' ? 90 : 16;
-        Object.assign(light.shadow.camera, {
-          left: -reach,
-          right: reach,
-          top: reach,
-          bottom: -reach,
-          far: 450,
-        });
-        light.shadow.camera.updateProjectionMatrix();
         light.intensity = dusk.value ? 2.81 : id === 'F03' ? 4.12 : 3.35;
         hemi.intensity = id === 'F03' ? 0.93 : 0.94;
         scene.environmentIntensity = id === 'F03' ? 0.53 : 0.58;
@@ -372,13 +420,11 @@ export function climate(scene, renderer) {
         }
         return;
       }
-      if (id === 'shop') {
+      if (id === 'shop' || id === 'avenue') {
         // 整座城共享日照方向，過街或反看後門時光源保持連續。
         const v = dusk.value ? new T.Vector3(-176, 56, 80) : new T.Vector3(-120, 165, 86);
         light.target.position.copy(p);
         light.position.copy(p).add(v);
-        Object.assign(light.shadow.camera, { left: -31, right: 31, top: 31, bottom: -31, far: 450 });
-        light.shadow.camera.updateProjectionMatrix();
         light.intensity = dusk.value ? 1.97 : 3.84;
         hemi.intensity = dusk.value ? 0.89 : 1.24;
         scene.environmentIntensity = dusk.value ? 0.44 : 0.71;
@@ -390,8 +436,6 @@ export function climate(scene, renderer) {
         light.position
           .copy(light.target.position)
           .add(new T.Vector3(-153, 105, -39).applyAxisAngle(up, -step));
-        Object.assign(light.shadow.camera, { left: -32, right: 32, top: 32, bottom: -32, far: 520 });
-        light.shadow.camera.updateProjectionMatrix();
         light.intensity = dusk.value ? 1.83 : 2.74;
         light.color.set(dusk.value ? 0xffa454 : 0xffdfab);
         hemi.intensity = 0.84;
@@ -399,18 +443,27 @@ export function climate(scene, renderer) {
         if (scene.fog) scene.fog.density = 0.002;
         return;
       }
+      if (id === 'T04') {
+        // 塔裡：高窗斜照下來的光，越往上越亮，底下靠壁燈。
+        const high = Math.min(1, Math.max(0, p.y / 330)),
+          low = dusk.value;
+        light.target.position.copy(p);
+        light.position.copy(p).add(new T.Vector3(-88, 170, 96).applyAxisAngle(new T.Vector3(0, 1, 0), -step));
+        light.color.set(low ? 0xffa763 : 0xffd9a4);
+        light.intensity = (low ? 1.7 : 2.5) + 0.7 * high;
+        hemi.color.set(0x9fb2dd);
+        hemi.groundColor.set(0x8a6748);
+        hemi.intensity = 0.6 + 0.25 * high;
+        scene.environmentIntensity = 0.34 + 0.14 * high;
+        if (scene.fog) {
+          scene.fog.color.set(0x4a3f3d).lerp(new T.Color(0x8d8078), high);
+          scene.fog.density = 0.0052;
+        }
+        return;
+      }
       if (id === 'T01' || id === 'S06') {
         const inner = id === 'T01',
           warm = !!dusk.value;
-        const limit = inner ? 71 : 134;
-        Object.assign(light.shadow.camera, {
-          left: -limit,
-          right: limit,
-          top: limit,
-          bottom: -limit,
-          far: 520,
-        });
-        light.shadow.camera.updateProjectionMatrix();
         const up = new T.Vector3(0, 1, 0);
         light.target.position
           .set(0, inner ? 45 : 4, inner ? -tower : -gate + 66)
@@ -434,10 +487,6 @@ export function climate(scene, renderer) {
           far = id === 'S04',
           twilight = dusk.value > 0;
         const offset = timber ? step * 2 : step;
-        const ext = timber ? 33 : far ? 295 : 26;
-        const camera = light.shadow.camera;
-        Object.assign(camera, { left: -ext, right: ext, top: ext, bottom: -ext, far: far ? 1650 : 450 });
-        camera.updateProjectionMatrix();
         if (scene.fog) scene.fog.density = timber ? 0.0043 : far ? 0.00095 : 0.00067;
         light.color.set(twilight ? 0xffb561 : 0xffe7c4);
         light.intensity = twilight ? 4.26 : timber ? 3.91 : 4.15;
@@ -460,11 +509,6 @@ export function climate(scene, renderer) {
         );
         return;
       }
-      light.shadow.camera.far = 450;
-      const extent = id === 'C01' ? 31 : id === 'S01' ? 54 : 72;
-      const cam = light.shadow.camera;
-      Object.assign(cam, { left: -extent, right: extent, top: extent, bottom: -extent });
-      cam.updateProjectionMatrix();
       if (scene.fog)
         scene.fog.density = /^F/.test(id)
           ? 0.0016
@@ -499,6 +543,31 @@ export function climate(scene, renderer) {
       light.position
         .copy(p)
         .add(dusk.value ? new T.Vector3(-176, 56, 80) : new T.Vector3(-120, 165, 86));
+  }
+  return {
+    dome: sky.sky.group,
+    sky,
+    sea,
+    set,
+    // place 是鏡頭所在的地方。逛店和漫步時 id 只說明取景方式。
+    // roamed 表示這個地方是自己走過來的，光和霧在途中漸漸換過去。還在換時回傳 true。
+    focus(p, id, place = id, moving = false, roamed = false) {
+      if (place !== worn) {
+        eased = roamed && worn && last.fog === !!scene.fog ? 0 : 1;
+        if (!roamed) heading = null;
+        started = performance.now();
+        Object.assign(from, last, { color: last.color.clone(), sky: last.sky.clone(), soil: last.soil.clone(), mist: last.mist.clone(), way: last.way.clone() });
+        worn = place;
+      }
+      base();
+      aim(p, id);
+      follow(place, moving, p);
+      // 木境的濃霧是為林間入口調的。自己走過去時多半從林外看，照用會吞掉整片樹林。
+      if (roamed && scene.fog) scene.fog.density = Math.min(scene.fog.density, 0.0105);
+      if (eased < 1) blend(Math.min(1, (performance.now() - started) / 1800));
+      remember();
+      return eased < 1;
     },
+    sun: light,
   };
 }
