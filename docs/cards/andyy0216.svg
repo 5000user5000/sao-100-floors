@@ -34,11 +34,11 @@
   <text x="56" y="97" text-anchor="middle" fill="#93C5FD" font-family="Consolas, monospace" font-size="11" font-weight="700">Lv. 11</text>
 
   <rect x="96" y="83" width="136" height="20" rx="4" fill="#0F2942" stroke="#38BDF8" stroke-width="0.9"/>
-  <text x="164" y="96.5" text-anchor="middle" fill="#BAE6FD" font-family="Segoe UI, Arial, sans-serif" font-size="9.6" font-weight="700" letter-spacing="0.6">F059 KEEPER</text>
+  <text x="164" y="96.5" text-anchor="middle" fill="#BAE6FD" font-family="Segoe UI, Arial, sans-serif" font-size="9.6" font-weight="700" letter-spacing="0.5">F059 KEEPER</text>
 
-  <text x="24" y="123" fill="#9FD8F0" font-family="Segoe UI, Arial, sans-serif" font-size="10.2" font-weight="600">Beater  ·  Floor 059 Keeper  ·  Bard of Aincrad  ·  3D Forge Crafter</text>
+  <text x="24" y="118" fill="#9FD8F0" font-family="Segoe UI, Arial, sans-serif" font-size="10.2" font-weight="600">Beater  ·  Bard of Aincrad</text><text x="24" y="131" fill="#9FD8F0" font-family="Segoe UI, Arial, sans-serif" font-size="10.2" font-weight="600">3D Forge Crafter  ·  Floor 059 Keeper</text>
 
-  <text x="24" y="145" fill="#8E939E" font-family="Segoe UI, Arial, sans-serif" font-size="10">FLOORS: <tspan fill="#F3EFE6" font-weight="600">F059</tspan></text>
+  <text x="24" y="153" fill="#8E939E" font-family="Segoe UI, Arial, sans-serif" font-size="10">FLOORS: <tspan fill="#F3EFE6" font-weight="600">F059</tspan></text>
 
   <!-- EXP Bar -->
   <text x="24" y="166" fill="#7DD3FC" font-family="Consolas, monospace" font-size="9.2" letter-spacing="0.8">NEXT LV EXP</text>
@@ -46,7 +46,7 @@
   <rect x="24" y="172" width="131" height="6" rx="3" fill="url(#expGrad)"/>
 
   <!-- Quote -->
-  <text x="24" y="200" fill="#A6A096" font-family="Microsoft JhengHei UI, Segoe UI, sans-serif" font-size="10.2">“第 59 層開拓層主 — 共同築起鋼鐵之城。”</text>
+  <text x="24" y="200" fill="#A6A096" font-family="'Noto Sans TC','PingFang TC','Microsoft JhengHei UI','Microsoft JhengHei','Heiti TC','Noto Sans CJK TC',sans-serif" font-size="10.2">“第 59 層開拓層主 — 共同築起鋼鐵之城。”</text>
 
   <!-- Divider -->
   <line x1="256" y1="56" x2="256" y2="196" stroke="#60A5FA" stroke-opacity="0.22" stroke-width="1"/>
