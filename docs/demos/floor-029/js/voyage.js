@@ -21,6 +21,7 @@ export class Voyage {
     this.relay = count(v.relay,2);
     this.sounded = !!v.sounded;
     this.valve = count(v.valve,2);
+    this.route();
     if (this.sounded) G.W.ice.thicken(36,-24,17,.92);
     if (this.done('song')) G.W.ice.thicken(-63,31,23,.94);
   }
@@ -39,6 +40,33 @@ export class Voyage {
     if(i===8 && !this.valve) return [null,'在中央操縱桿分配剩餘蒸汽'];
     return [null,QUEST[i].t];
   }
+  // 只在選配方、領取材料與讀檔時重算，移動時不會在兩個點之間跳針。
+  plan(item) {
+    const P=this.g.p, r=item.recipes[P[item.key]];
+    if(!r) return null;
+    let closest=null, distance=Infinity, missing=false;
+    for(const s of seams) {
+      if(!(P.mat[s.mat]<r.need[s.mat])) continue;
+      missing=true;
+      if(!this.available(s)) continue;
+      const dist=Math.hypot(s.x-P.p.x,s.z-P.p.z);
+      if(dist<distance){closest=s;distance=dist;}
+    }
+    return {closest,missing};
+  }
+  route() {
+    if(!this.track.startsWith('need-')) return;
+    const item=gear.find(it=>'need-'+it.key===this.track);
+    const plan=item&&this.plan(item);
+    this.destination=plan?.closest;
+    if(this.destination) return;
+    if(plan?.missing) {
+      this.track='';
+      this.g.ui.toast('附近的材料都已採完，稍後可再從強化頁追蹤');
+      return;
+    }
+    this.track=plan?'forge':'';
+  }
   focus() {
     const G = this.g, id = this.track;
     if(G.place!=='field'||!id) return null;
@@ -47,6 +75,8 @@ export class Voyage {
       const [s,t] = l.steps[this.step[id]];
       return [sites[s],t];
     }
+    if(id.startsWith('need-') && this.destination)
+      return [this.destination,'鍛造備料・'+this.destination.name_zh];
     if(id==='forge') {
       const [x,z] = G.W.npcSpots.hedda;
       return [{x,z},'找荷妲鍛造裝備'];
@@ -57,12 +87,13 @@ export class Voyage {
   }
   guide() { return this.focus() || this.main(); }
   follow(id) {
-    this.track = id;
+    this.track = id; this.route();
     this.g.ui.close(); this.g.ui.quest(this.g);
     if (id && this.g.place!=='field') this.g.ui.toast('離塔後會繼續指路');
   }
   update() {
-    if(!this.focus() && this.g.place==='field') this.track='';
+    this.route();
+    if(!this.track.startsWith('need-') && !this.focus() && this.g.place==='field') this.track='';
     this.g.ui.quest(this.g); this.g.save();
   }
   give(o) {
@@ -204,7 +235,8 @@ export class Voyage {
     P.col-=r.col;
     for(const [k,n] of Object.entries(r.need)) P.mat[k]-=n;
     P[item.key]++;
-    G.snd.play('hammer'); G.save();
+    if(this.track==='forge'||this.track==='need-'+item.key) this.track='';
+    G.snd.play('hammer'); this.update();
     G.ui.toast(item.name_zh+' +'+P[item.key]+'　已裝備');
     return true;
   }

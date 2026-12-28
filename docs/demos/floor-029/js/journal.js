@@ -71,6 +71,8 @@ export function pages(ui,h) {
     return [mast('wlv','荷妲　／　'+P.col.toLocaleString()+' 珂爾',atForge?'鍛造與縫製':'強化配方',atForge?'強化後立即穿戴，自動存檔。':btn('帶我去鍛造爐',()=>V.follow('forge'))),inv(),
       node('cards',gear.map(item=>{
         const lv=P[item.key],r=item.recipes[lv], lock=V.blocked(item);
+        const next=V.plan(item)?.closest;
+        const gather=next?btn('追蹤缺料 · '+next.name_zh,()=>V.follow('need-'+item.key)):null;
         const action=r&&atForge?btn('強化至 +'+(lv+1),()=>{
           const panel=document.getElementById('panel'),y=panel.scrollTop;
           if(V.upgrade(item,lv)) { ui.forge(G); panel.scrollTop=y; }
@@ -80,7 +82,7 @@ export function pages(ui,h) {
           r?node('costs',...Object.entries({...r.need,col:r.col}).map(([k,n])=>{
             const have=k==='col'?P.col:P.mat[k];
             return h('span',{cls:have>=n?'ok':'lack'},(MAT[k]||'珂爾')+' '+have+' / '+n);
-          })):h('small',{},'已達最高強化'),lock?text(lock):null,action);
+          })):h('small',{},'已達最高強化'),lock?text(lock):null,action,gather);
       })),
       h('h3',{},'採集路線'),text('每處採集 2 份，遊戲內 90 秒後可再取。狼牙來自霜針林，冰鉗尖來自湖面，黑岩鐵來自門衛。'),
       node('harvest',['resin','wire','salt'].map(k=>{
