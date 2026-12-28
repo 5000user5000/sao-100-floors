@@ -11,7 +11,7 @@ biome: "高空冷風、石拱糧城、麥田、峽谷斷橋、司秤塔迷宮"
 ai_assisted: true
 ai_role: "AI 依層主方向撰寫規格、製作遊戲，數值取自遊戲程式，層主已審閱"
 human_curator: "@dick12339-arch"
-human_reviewed: true
+human_reviewed: false
 ---
 
 # 第 52 層：懸穀城與逆秤糧廊（Floor 52）
@@ -80,7 +80,7 @@ human_reviewed: true
 ## 3. 劇本與事件
 
 - 主線：[少一袋的冬天](./quests/quest-one-sack-short.md)
-- 支線：[對不上的帳](./quests/quest-eight-ledger-pages.md)、[舊秤場的老穀象](./quests/quest-old-weevil.md)
+- 支線：[對不上的帳](./quests/quest-eight-ledger-pages.md)、[舊秤場的老穀象](./quests/quest-old-weevil.md)、[風鈴的銷子](./quests/quest-wind-bell-pins.md)
 
 ## 4. 跨層銜接
 
@@ -135,5 +135,6 @@ human_reviewed: true
 - 音樂與聲景：[`audio.md`](./audio.md)
 - 劍技：[`skills/`](./skills/)
 - 機讀地圖與數值：[`design-spec.yaml`](./design-spec.yaml)
+- 怪物、素材與裝備表：[`items.yaml`](./items.yaml)
 - 完工標準對照：[`gold-checklist.md`](./gold-checklist.md)
 - 傳聞與查證：[`rumors/notes.md`](./rumors/notes.md)

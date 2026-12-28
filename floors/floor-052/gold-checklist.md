@@ -5,12 +5,12 @@ version: "1.0"
 ai_assisted: true
 ai_role: "AI 對照程式與測試結果整理，層主已審閱"
 human_curator: "@dick12339-arch"
-human_reviewed: true
+human_reviewed: false
 ---
 
 # 第 52 層完工標準對照（Aincrad Gold Standard v1.0）
 
-對照 [`AINCRAD_GOLD_STANDARD.md`](../../AINCRAD_GOLD_STANDARD.md)，版本 v0.13.0。目前段位是 `🟣 3D 實機演進中`，**還不能申請 `🟢 攻略級完工`**。
+對照 [`AINCRAD_GOLD_STANDARD.md`](../../AINCRAD_GOLD_STANDARD.md)，版本 v0.14.0。目前段位是 `🟣 3D 實機演進中`，**還不能申請 `🟢 攻略級完工`**。
 
 - **有**：程式裡做了，也在桌面 Chromium 用自動測試或截圖看過。
 - **部分**：做了一部分，或只有間接證據。
@@ -56,6 +56,19 @@ human_reviewed: true
 ## 索道
 
 車廂是以滑輪為支點的單擺，受主索加速度和陣風推動，主索會被車重壓彎。來回各量一趟：`tools/verify_ropeway.py`。
+
+## 顯示卡時間
+
+開發者電腦（AMD Radeon 780M 內顯、1920×1080、一般畫質），用瀏覽器的顯示卡計時器量每一格，單位毫秒。這是參考，不能代替下表的真人幀率測試。
+
+| 位置 | 沒有先畫深度 | 先畫深度（v0.14.0） |
+| :--- | ---: | ---: |
+| 轉移門往城裡看 | 14.9 | 10.7 |
+| 斷橋往東看 | 15.2 | 14.2 |
+| 城裡街口 | 14.6 | 10.6 |
+| 麥田往東看 | 12.6 | 11.5 |
+
+先畫一層深度，被擋住的像素不再上色。七個場景逐像素比對，畫面沒有差別（`tools/verify_side.py`）。
 
 ## 要真人做的
 

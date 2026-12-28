@@ -1,11 +1,11 @@
-# 第 52 層機讀規格。數值取自製作中的 3D 版本 v0.10.0，會另外送 PR
+# 第 52 層機讀規格。數值取自 docs/demos/floor-052 的 3D 版 v0.14.0
 floor: 52
 spec_id: "design-spec-floor-052"
 version: "1.0"
 ai_assisted: true
 ai_role: "AI 依層主方向撰寫規格、製作遊戲，數值取自遊戲程式，層主已審閱"
 human_curator: "@dick12339-arch"
-human_reviewed: true
+human_reviewed: false
 units: {length: "m", time: "s", currency: "Col"}
 coordinate_system: {order: ["east", "north"], origin: "樓層中心", game_mapping: "east = x - 800, north = -906 - z"}
 
@@ -66,6 +66,9 @@ world_flags:
   - "flag_f052_boss_defeated"
   - "flag_f052_ledger_returned"
   - "flag_f052_old_weevil_defeated"
+  - "flag_f052_wind_bells_mended"
+  - "flag_f052_wind_bells_ring_at_night"
+  - "flag_f052_wind_bells_tied_at_night"
 
 shared_assets:
   hero: "docs/shared/models/players/hero_kirito.glb"

@@ -1,11 +1,11 @@
-# 第 52 層全感官環境規格。全部為本計畫原創。標「遊戲」的數值取自製作中的 3D 版本，會另外送 PR
+# 第 52 層全感官環境規格。全部為本計畫原創。標「遊戲」的數值取自 docs/demos/floor-052 的 3D 版
 floor: 52
 zone_id: "floor-052-hanging-granaries"
 zone_name: "懸穀城與逆秤糧廊"
 ai_assisted: true
 ai_role: "AI 依層主方向撰寫規格、製作遊戲，數值取自遊戲程式，層主已審閱"
 human_curator: "@dick12339-arch"
-human_reviewed: true
+human_reviewed: false
 
 physics:
   gravity_m_s2: 9.81
@@ -98,6 +98,8 @@ gameplay_modifiers:
     source: "遊戲"
     cycle_s: 13
     warning_from_s: 8.2
+    warning_from_s_with_wind_bells: 6.4
+    night_notice_range_mult_with_bells_ringing: 1.25
     full_from_s: 10
     fades_from_s: 12.2
     counterplay: "躲到風屏後面、舉盾、扛著糧袋，或穿防風斗篷"
