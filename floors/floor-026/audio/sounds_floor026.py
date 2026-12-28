@@ -55,6 +55,8 @@ def put(y, at, sound, gain=1.0, loop=True):
     if loop:
         np.add.at(y, (np.arange(len(sound)) + i) % len(y), gain * sound)
     elif i < len(y):
+        if i < 0:
+            sound, i = sound[-i:], 0
         s = sound[:len(y) - i]
         y[i:i + len(s)] += gain * s
 
