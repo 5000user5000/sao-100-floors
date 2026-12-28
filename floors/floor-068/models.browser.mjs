@@ -127,6 +127,18 @@ const faults = {
     const before = b.asked.length; await b.page.evaluate(async () => (await import('./files.js')).closeLoans()); assert.equal(await b.page.evaluate(() => end), 'left');
     await b.page.waitForTimeout(2000); assert.deepEqual(b.asked.slice(before), []); return b;
   },
+  // The floor itself, left while it is still loading. A page that is only set aside has to go on.
+  async 'leaving while the floor loads'() {
+    for (const persisted of [false, true]) {
+      const page = await browser.newPage(), asked = [], said = []; page.on('request', r => { if (r.url().startsWith(there) || r.url().startsWith('https://huggingface.co')) asked.push(r.url()); }); page.on('pageerror', e => said.push(e.message));
+      await remove(page); await page.route(store, r => r.fulfill({ status: 503, headers: { 'access-control-allow-origin': '*' } }));
+      const refused = page.waitForResponse(r => r.url().startsWith('https://huggingface.co')); await page.goto(base + '?dev=1&cut=1&calm=1', { waitUntil: 'commit' }); await refused;
+      assert.ok(await page.evaluate(() => !globalThis.__f068), 'still loading');
+      await page.evaluate(persisted => { dispatchEvent(new PageTransitionEvent('pagehide', { persisted })); }, persisted); await page.waitForTimeout(100); const before = asked.length;
+      await page.waitForTimeout(2500); if (persisted) assert.ok(asked.length > before, 'set aside, so it goes on'); else assert.deepEqual(asked.slice(before), [], 'left, so nothing more');
+      if (persisted) assert.deepEqual(said, []); await page.close();
+    }
+  },
   async 'the store sends something else'() {
     let n = 0; const b = await bench({ before: async p => { await remove(p); await p.route(store, async r => { n++; await r.fulfill({ headers: { 'access-control-allow-origin': '*' }, body: await original('models/props/f090_crate_open.glb') }); }); } }), [a] = await put(b.page, ['barrel']);
     assert.ok(a.standIn); assert.equal(n, 3); assert.deepEqual((await b.troubles()).map(t => t.kind), ['network']); return b;
@@ -181,7 +193,7 @@ async function floor() {
   console.log('floor', r); assert.deepEqual(r.standIns, ['fountain']); assert.ok(r.told && r.saved && r.drawn > 1e5 && r.crowds && r.people); assert.ok(r.troubles.includes('fountain missing') && r.troubles.includes('pictures picture')); assert.deepEqual(said, []); await page.close();
 }
 
-const all = { shelf: () => shelf(), 'shelf from the store': () => shelf(undefined, true), astc: () => shelf(['astc']), bc: () => shelf(['s3tc', 'bptc']), etc: () => shelf(['texture_etc']), none: () => shelf([]), floor, ...Object.fromEntries(Object.entries(faults).map(([name, run]) => [name, async () => { const b = await run(); assert.ok(!b.said.some(s => s.startsWith('pageerror')), b.said.join('\n')); await b.page.close(); }])) };
+const all = { shelf: () => shelf(), 'shelf from the store': () => shelf(undefined, true), astc: () => shelf(['astc']), bc: () => shelf(['s3tc', 'bptc']), etc: () => shelf(['texture_etc']), none: () => shelf([]), floor, ...Object.fromEntries(Object.entries(faults).map(([name, run]) => [name, async () => { const b = await run(); if (!b) return; assert.ok(!b.said.some(s => s.startsWith('pageerror')), b.said.join('\n')); await b.page.close(); }])) };
 try {
   const queue = Object.entries(all).filter(([name]) => !only.length || only.some(o => name.includes(o))); let failed = 0;
   // A few at a time: software rendering uses every core it is given.
