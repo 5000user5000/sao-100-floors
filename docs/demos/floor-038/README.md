@@ -2,12 +2,10 @@
 
 > AI-assisted（Claude Code），由層主 @hozircon 規劃並審看畫面。`human_reviewed: false`。
 
-本目錄有兩個入口：
-
 | 入口 | 內容 |
 | :--- | :--- |
-| `play.html` | **科里基昂主城試走版**：下山道、城外農牧區、平原城區與洞內七層，可在同一個世界內步行。轉址到 `m3.html` 並帶上試走參數。 |
-| `index.html` | **全層白盒原型**（舊版 v0.4 地形）：看整層比例、巨橋與神殿的視線，頁內有連到試走版的連結。 |
+| `index.html`、`play.html` | **科里基昂主城試走版**：石門、下山道、城外農牧區、平原城區與洞內，可在同一個世界內步行。`index.html` 轉到 `play.html`，再轉到 `m3.html` 並帶上試走參數。 |
+| `m3.html`（不帶參數） | **全層立體地形圖**（A2 配置的白盒）：看整層的山勢、河道、巨橋與各地標位置。 |
 
 ## 執行
 
@@ -17,7 +15,7 @@
 python -m http.server 8038 --bind 127.0.0.1 --directory docs
 ```
 
-開啟 <http://127.0.0.1:8038/demos/floor-038/play.html>（試走版）或 <http://127.0.0.1:8038/demos/floor-038/>（全層白盒）。
+開啟 <http://127.0.0.1:8038/demos/floor-038/>（試走版）或 <http://127.0.0.1:8038/demos/floor-038/m3.html>（全層立體地形圖）。
 
 ## 試走版
 
@@ -31,18 +29,6 @@ python -m http.server 8038 --bind 127.0.0.1 --directory docs
 - 沒有戰鬥、NPC 與任務；建築不能進入；15 號特殊建物仍是佔位。
 - 面板保留開發用的切換項（美術版本、規模等）。
 - 尚未接入共用登入／HUD 等跨層系統。
-
-## 全層白盒
-
-網址參數：`?vp=2`（直接到第 2 個英雄視點）、`?labels=0`（隱藏地名）、`?sun=12`（太陽高度，度）。
-
-| 檔案 | 內容 |
-| :--- | :--- |
-| `map.yaml`、`heightmap.png`、`preview-map.webp` | 由 `scripts/generate_floor_038_heightmap.py` 自 `floors/floor-038/map.yaml` 產生；修改地圖請改來源檔後重跑腳本 |
-| `png16.js` | 零依賴 16-bit PNG 解碼 |
-| `terrain.js`、`props.js`、`wanderer.js`、`controls.js`、`main.js` | 高度場與地形、地標白模、占位角色、操作、場景組裝 |
-
-白盒只有地形碰撞，未接共用光影模組與正式素材。
 
 ## 測試
 
