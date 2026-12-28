@@ -570,6 +570,7 @@ function bossApplyHit(orig) {
       hurtBoss(base * kernel.rr(0.88, 1.14) * (crit ? 1.65 : 1) * (ws.bonus?.lord || 1), crit,
         p.pos.x + Math.sin(p.yaw) * 2.6, p.pos.z + Math.cos(p.yaw) * 2.6,
         { stagger: p.combo === 2 && B.state === "windup" && Math.random() < 0.4 ? 0.8 : 0 });
+      if (kernel.skillVfx) kernel.skillVfx.hit(p.pos.x + Math.sin(p.yaw) * 2.6, 2.2, p.pos.z + Math.cos(p.yaw) * 2.6, p.yaw, p.combo + 1, { crit });
       return true;
     }
     for (const m of minions) {

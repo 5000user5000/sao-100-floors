@@ -39,17 +39,28 @@ function furnBox(b, lx, lz, hx, hz, y1, kind){
   return kernel.collideBox(p.x, p.z, hx, hz, b.ry,
     {y0: b.floorY-.2, y1: b.floorY+y1, kind: kind||"furniture", los:false});
 }
+/* 家具互動登記（systems/furniture.js）：local 座標+朝向向量轉世界 */
+function regFurn(b, kind, lx, lz, dirx, dirz, name, opts){
+  if(!kernel.addFurniture) return;
+  const p = localToWorld(b, lx, lz);
+  const c = Math.cos(b.ry), s = Math.sin(b.ry);
+  const wx = dirx*c + dirz*s, wz = -dirx*s + dirz*c;
+  kernel.addFurniture(kind, p.x, b.floorY, p.z, Math.atan2(wx, wz),
+    name, opts||{});
+}
 
 /* ── 家具零件（local 座標，呼叫前已 push 建築變換）── */
-function bed(lx, lz, ry, blanket){
+function bed(lx, lz, ry, blanket, b){
   kernel.push(lx, 0, lz, {ry: ry||0});
   kernel.put("log", kernel.RB(1.15,.32,2.3,.04), 0,.28,0,{uv:1.1});
   kernel.put("fabric", kernel.RB(1.02,.16,2.1,.05), 0,.5,.02,{col:blanket||0x7a4a3a});
   kernel.put("fabric", kernel.RB(.72,.14,.5,.05), 0,.56,-.78,{col:0xe8dcc2});
   kernel.put("log", kernel.RB(1.15,.95,.1,.03), 0,.62,-1.16,{uv:1.1});
   kernel.pop();
+  if(b) regFurn(b, "bed", lx, lz, Math.sin(ry||0), Math.cos(ry||0),
+    b.name+"的床", {topY:b.floorY+.58});
 }
-function tableSet(lx, lz, ry, w){
+function tableSet(lx, lz, ry, w, b){
   w = w||1.9;
   kernel.push(lx, 0, lz, {ry: ry||0});
   for(let i=0;i<4;i++) kernel.put("interiorWood", kernel.RB(w,.09,.34,.015), 0,.78,-.52+i*.35,{uv:1.2});
@@ -62,8 +73,11 @@ function tableSet(lx, lz, ry, w){
       kernel.put("log", kernel.CYL(.03,.035,.47,7), s*(w/2+.42)+o[0],.23,o[1]));
   });
   kernel.pop();
+  if(b) [-1,1].forEach(s=>regFurn(b, "chair",
+    lx + s*(w/2+.42)*Math.cos(ry||0), lz - s*(w/2+.42)*Math.sin(ry||0),
+    -s*Math.cos(ry||0), s*Math.sin(ry||0), b.name+"的椅子", {seatY:.52}));
 }
-function shelf(lx, lz, ry, seed){
+function shelf(lx, lz, ry, seed, b){
   kernel.push(lx, 0, lz, {ry: ry||0});
   [-.72,.72].forEach(px=>kernel.put("log", kernel.RB(.09,2.05,.34,.02), px,1.02,0));
   const cols=[0xb8543f,0x2e4a52,0xc8a468,0x354f36,0x6d3f46,0xd8c9a4,0x24466b];
@@ -78,6 +92,9 @@ function shelf(lx, lz, ry, seed){
     }
   }
   kernel.pop();
+  if(b) regFurn(b, "cabinet", lx + Math.sin(ry||0)*.45,
+    lz + Math.cos(ry||0)*.45, Math.sin(ry||0), Math.cos(ry||0),
+    b.name+"的書櫃", {desc:"書脊與瓶罐排得整齊，夾著幾張手寫的備忘紙條。"});
 }
 function fireplace(b, lx, lz, ry){
   kernel.push(lx, 0, lz, {ry: ry||0});
@@ -263,11 +280,12 @@ function furnish(b, idx){
     for(let i=0;i<4;i++){ sackLocal(b, -2.55, -1.1-i*.92, 1.12); sackLocal(b, -.55, -1.5-i*.92, .95); }
     crateLocal(b, hw-2.35,-1.2,1.05,.2); crateLocal(b, hw-2.3,-1.25,.85,.7,.8);
     crateLocal(b, hw-2.4,-2.5,1,-.15); barrelLocal(b, hw-1.1,-3.7,1); barrelLocal(b, hw-2,-3.9,.9);
-    tableSet(.4,-hd+.95,0,1.7); furnBox(b,.4,-hd+.95,.95,.62,.85);
+    tableSet(.4,-hd+.95,0,1.7,b); furnBox(b,.4,-hd+.95,.95,.62,.85);
     kernel.put("brass", kernel.CYL(.04,.05,1.5,8), -1.7,.75,-hd+1.1);
     kernel.put("brass", kernel.CYL(.55,.4,.1,14), -1.7,1.52,-hd+1.1);
     kernel.put("iron", kernel.RB(1.15,.05,.05,.01), -1.7,1.78,-hd+1.1);
-    shelf(hw-1.0,-hd+.42,0,idx*3+1); furnBox(b,hw-1.0,-hd+.42,.82,.26,2.1);
+    shelf(hw-1.0,-hd+.42,0,idx*3+1,b); furnBox(b,hw-1.0,-hd+.42,.82,.26,2.1);
+    regFurn(b,"item",-1.7,-hd+1.1,0,1,"糧倉秤",{desc:"秤盤還沾著穀粉，帳本上的數字工整得像刻的。"});
   }else if(b.kind==="mason"){
     // 石像坯（動態三階段，minigames 驅動）+ 工作台 + 石料 + 工具架
     const statue = new kernel.THREE.Group();
@@ -295,11 +313,11 @@ function furnish(b, idx){
     kernel.scene.add(statue);
     kernel.masonStatue = {group:statue, stages:stages, stage:0, x:sp.x, z:sp.z, y:b.floorY};
     furnBox(b,-1.55,-hd+1.55,.68,.62,2.3,"statue");
-    tableSet(1.35,-hd+1.05,0,2.1); furnBox(b,1.35,-hd+1.05,1.12,.62,.85);
+    tableSet(1.35,-hd+1.05,0,2.1,b); furnBox(b,1.35,-hd+1.05,1.12,.62,.85);
     for(let i=0;i<4;i++)
       kernel.put("stone", kernel.RB(.72,.5,.55,.06), hw-2.25,.25+i*.02,-1.1-i*.78,{ry:i*.24,uv:1.4});
     furnBox(b,hw-2.25,-2.3,.5,1.75,.6,"stoneblock");
-    shelf(-hw+1.0,-hd+.42,0,idx*5+2); furnBox(b,-hw+1.0,-hd+.42,.82,.26,2.1);
+    shelf(-hw+1.0,-hd+.42,0,idx*5+2,b); furnBox(b,-hw+1.0,-hd+.42,.82,.26,2.1);
     barrelLocal(b, hw-.95,-1.0,.92);
     /* Gemini 二包夜間差異：石匠爐——白天餘燼亮、夜間熄爐（灰蓋+微光，updateInteriors 切換） */
     {const fp = localToWorld(b, hw-1.15, -hd+.85);
@@ -329,24 +347,26 @@ function furnish(b, idx){
     kernel.pop();
   }else if(b.kind==="gatekeeper"){
     fireplace(b, -hw+1.15, -hd+.55, 0);
-    bed(hw-1.05, -hd+1.45, 0, 0x3d4a42); furnBox(b,hw-1.05,-hd+1.45,.62,1.2,.72,"bed");
-    tableSet(.2,-2.3,0,1.8); furnBox(b,.2,-2.3,.98,.62,.85);
-    shelf(hw-1.0,-1.15,Math.PI/2,idx*7+3); furnBox(b,hw-.55,-1.15,.3,.82,2.1);
+    bed(hw-1.05, -hd+1.45, 0, 0x3d4a42, b); furnBox(b,hw-1.05,-hd+1.45,.62,1.2,.72,"bed");
+    tableSet(.2,-2.3,0,1.8,b); furnBox(b,.2,-2.3,.98,.62,.85);
+    shelf(hw-1.0,-1.15,Math.PI/2,idx*7+3,b); furnBox(b,hw-.55,-1.15,.3,.82,2.1);
     // 搖椅 + 狗窩 + 故事地毯邊的木凳
     kernel.push(-1.15,0,-2.5,{ry:.6});
     kernel.put("wood", kernel.RB(.62,.07,.58,.02), 0,.46,0);
     kernel.put("wood", kernel.RB(.62,.85,.07,.02), 0,.95,-.3,{rx:-.16});
     [-.26,.26].forEach(px=>kernel.put("log", kernel.tube([[px,.06,-.5],[px,0,0],[px,.06,.5]],.035,10,6),0,0,0));
     kernel.pop(); furnBox(b,-1.15,-2.5,.42,.42,.9,"chair");
+    regFurn(b,"chair",-1.15,-2.5,Math.sin(.6),Math.cos(.6),"守門人的搖椅",{seatY:.52});
     kernel.put("fabric", kernel.CYL(.52,.58,.2,14), 1.5,.16,-1.35,{col:0x6d4a2c});
     kernel.put("fabric", kernel.CYL(.4,.44,.14,14), 1.5,.3,-1.35,{col:0xd8c9a4});
     barrelLocal(b,-.9,-3.8,.9);
+    regFurn(b,"item",1.5,-1.35,0,1,"狗窩旁的舊鈴鐺",{desc:"鈴鐺擦得很亮，守門人每天都會摸一摸。"});
   }else if(b.kind==="lodge"){
-    bed(-hw+1.05,-hd+1.45,0,0x354a52); furnBox(b,-hw+1.05,-hd+1.45,.62,1.2,.72,"bed");
-    bed(hw-1.05,-hd+1.45,0,0xb8543f); furnBox(b,hw-1.05,-hd+1.45,.62,1.2,.72,"bed");
-    tableSet(.55,-2.82,0,2.4); furnBox(b,.55,-2.82,1.28,.62,.85);
+    bed(-hw+1.05,-hd+1.45,0,0x354a52,b); furnBox(b,-hw+1.05,-hd+1.45,.62,1.2,.72,"bed");
+    bed(hw-1.05,-hd+1.45,0,0xb8543f,b); furnBox(b,hw-1.05,-hd+1.45,.62,1.2,.72,"bed");
+    tableSet(.55,-2.82,0,2.4,b); furnBox(b,.55,-2.82,1.28,.62,.85);
     kernel.put("fabric", kernel.PLANE(1.7,1.0), .55,.84,-2.82,{rx:-Math.PI/2,col:0xd8c9a4});
-    shelf(0,-hd+.42,0,idx*3+4); furnBox(b,0,-hd+.42,.82,.26,2.1);
+    shelf(0,-hd+.42,0,idx*3+4,b); furnBox(b,0,-hd+.42,.82,.26,2.1);
     barrelLocal(b,hw-1.0,-2.6,.95); crateLocal(b,hw-1.05,-1.15,.95,.3);
   }else if(b.kind==="station"){
     // 櫃台、委託板、貨架、床位、壁爐、地圖桌
@@ -361,11 +381,11 @@ function furnish(b, idx){
     kernel.put("wood", kernel.RB(2.9,1.65,.1,.025), -2.6,1.95,-hd+.3,{uv:1.3});
     for(let i=0;i<8;i++)
       kernel.put("rope", kernel.PLANE(.42,.56), -3.75+(i%4)*.76,2.28-Math.floor(i/4)*.72,-hd+.38,{rz:(i%3-1)*.09});
-    shelf(2.9,-hd+.42,0,9); furnBox(b,2.9,-hd+.42,.82,.26,2.1);
+    shelf(2.9,-hd+.42,0,9,b); furnBox(b,2.9,-hd+.42,.82,.26,2.1);
     // 左側讓給閣樓樓梯，床位移到閣樓床卷
-    bed(hw-1.05,-1.7,-Math.PI/2,0xc8a468); furnBox(b,hw-1.25,-1.7,1.2,.62,.72,"bed");
+    bed(hw-1.05,-1.7,-Math.PI/2,0xc8a468,b); furnBox(b,hw-1.25,-1.7,1.2,.62,.72,"bed");
     fireplace(b, hw-1.15, -hd+.55, 0);
-    tableSet(0,-2.9,0,2.0); furnBox(b,0,-2.9,1.08,.62,.85);
+    tableSet(0,-2.9,0,2.0,b); furnBox(b,0,-2.9,1.08,.62,.85);
     /* Gemini 二包夜間差異：驛站旅人圍茶——茶壺/茶杯常設，蒸氣夜間才顯（updateInteriors） */
     {const tp = localToWorld(b, 0, -2.9);
      const tea = new kernel.THREE.Group();
@@ -389,14 +409,15 @@ function furnish(b, idx){
      }
      tea.visible = false; kernel.scene.add(tea);
      kernel.stationTea = tea;}
+    regFurn(b,"item",0,-2.9,0,1,"驛站茶桌",{desc:"茶壺還溫著，杯緣留著商隊的路線記號。"});
     crateLocal(b,-hw+1.0,-hd+.85,1,.2); crateLocal(b,-hw+1.05,-hd+.8,.8,.8,.78);
     barrelLocal(b,hw-1.0,-3.4,.95);
   }else{ // home variants
     const flip = idx%2 ? 1 : -1;
     fireplace(b, flip*(hw-1.15), -hd+.55, 0);
-    bed(-flip*(hw-1.05), -hd+1.45, 0, [0x7a4a3a,0x6d3f46,0x40584a,0x354f36][idx%4]);
+    bed(-flip*(hw-1.05), -hd+1.45, 0, [0x7a4a3a,0x6d3f46,0x40584a,0x354f36][idx%4], b);
     furnBox(b,-flip*(hw-1.05),-hd+1.45,.62,1.2,.72,"bed");
-    tableSet(flip*.5,-2.35,0,1.8); furnBox(b,flip*.5,-2.35,.98,.62,.85);
+    tableSet(flip*.5,-2.35,0,1.8,b); furnBox(b,flip*.5,-2.35,.98,.62,.85);
     shelf(-flip*(hw-1.0),-1.2,Math.PI/2,idx*11+1); furnBox(b,-flip*(hw-.55),-1.2,.3,.82,2.1);
     barrelLocal(b, flip*(hw-1.0), -3.85, .9);
     if(idx%3===0) crateLocal(b, -flip*(hw-1.05), -3.1, .92, .35);
@@ -404,6 +425,7 @@ function furnish(b, idx){
     // 牆上掛毯 + 花瓶
     kernel.put("fabric", kernel.PLANE(1.25,1.7), -flip*1.6,1.95,-hd+.16,{ry:0,col:ROLE_TINT.home});
     kernel.put("brass", kernel.lathe([[.02,0],[.13,.03],[.16,.2],[.08,.34]],11), flip*.5,.83,-2.35);
+    regFurn(b,"item",flip*.5,-2.35,0,1,b.name+"的桌上花瓶",{desc:"插著山坡上的野花，水換得很勤。"});
   }
   kernel.pop();
 }
@@ -455,7 +477,7 @@ function updateDoor(b, dt){
   if((prev<.12 && d.open>=.12) || (prev>.88 && d.open<=.88)){
     if(kernel.P && Math.hypot(kernel.P.pos.x-d.cx, kernel.P.pos.z-d.cz)<13 && kernel.SFX) kernel.SFX.creak();
   }
-  const a = b.ry - d.open*1.92;   // 外開門：不擋室內樓梯與家具動線
+  const a = b.ry - d.open*2.75;   // 外開門：不擋室內樓梯與家具動線
   d.group.rotation.y = a;
   d.collider.x1 = d.hinge.x; d.collider.z1 = d.hinge.z;
   d.collider.x2 = d.hinge.x + Math.cos(a)*1.44;
@@ -564,6 +586,11 @@ function tentInteriors(){
     kernel.put("wood", kernel.RB(.62,.5,.62,.02), .75,.25,-.75,{uv:1});
     kernel.lanternHead(.2,1.55,.9,.8);
     kernel.pop();
+    if(kernel.addFurniture){
+      const c=Math.cos(t[2]),sn=Math.sin(t[2]);
+      kernel.addFurniture("bed", t[0]+(-.55)*c+.45*sn, y, t[1]-(-.55)*sn+.45*c,
+        Math.atan2(sn,c), "帳篷床卷", {topY:y+.3});
+    }
   });
 }
 
@@ -573,7 +600,7 @@ function buildInteriors(){
     const [x,z,ry,w,h] = hs;
     const role = kernel.EXP56.houseRoles[idx];
     const b = {id:role.id, name:role.name, kind:role.kind, idx:idx,
-      x:x, z:z, ry:ry, w:w-.4, d:4.9, h:h, floorY:0, doorLx:(idx%3-1)*1.5};
+      x:x, z:z, ry:ry, w:w-.15, d:6.4, h:h, floorY:0, /* 2026-12-27 室內擴大：深 4.9→6.4m（岩體同步後移，見 village.js） */ doorLx:(idx%3-1)*1.5};
     b.local = (lx,lz)=>localToWorld(b,lx,lz);
     b.toLocal = (wx,wz)=>worldToLocal(b,wx,wz);
     b.stairSide = role.kind==="granary"||role.kind==="mason" ? 1
@@ -617,8 +644,8 @@ function buildInteriors(){
   b.stairSide = -1;
   b.spots = {
     main: localToWorld(b, 0, -1.6),
-    work: localToWorld(b, 0, -3.98),          // 櫃台後（地圖桌與櫃台之間）
-    viaWork: [localToWorld(b,1.55,-1.85), localToWorld(b,1.9,-3.98)],
+    work: localToWorld(b, 0, -b.d+2.0),      // 櫃台後（依擴大後深度）
+    viaWork: [localToWorld(b,1.55,-1.85), localToWorld(b,1.9,-b.d+2.0)],
     sleep: localToWorld(b, 1.9, -1.7),
     doorIn: localToWorld(b, 0, -1.8),
     doorOut: localToWorld(b, 0, 2.9),

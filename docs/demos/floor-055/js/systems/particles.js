@@ -7,7 +7,7 @@
  */
 
 let kernel;
-let spriteTex, shardPool, shardIdx;
+let spriteTex, shardPool, shardIdx, shardMesh, _shM, _shQ, _shE, _shS, _shC;
 
 
 
@@ -29,28 +29,39 @@ function makePoints(n,color,size,opacity){
 }
 
 function burst(x,y,z,n,color,speed,up){
+  /* 碎片池上限220、環狀覆寫最舊；InstancedMesh單一draw call（原220個別Mesh尖峰已消除） */
+  if(!_shC)_shC=new kernel.THREE.Color();
   for(var i=0;i<n;i++){
-    var s=shardPool[shardIdx++%shardPool.length];
-    s.m.visible=true;s.m.position.set(x+kernel.rr(-.3,.3),y+kernel.rr(-.6,.8),z+kernel.rr(-.3,.3));
-    var a=kernel.rnd()*6.283,e=kernel.rr(-0.4,1.0),sp=(speed||4.5)*kernel.rr(0.4,1.25);
+    var idx=shardIdx++%shardPool.length,s=shardPool[idx];
+    s.pos.set(x+kernel.rr(-.3,.3),y+kernel.rr(-.6,.8),z+kernel.rr(-.3,.3));
+    var a=kernel.rnd()*6.283,sp=(speed||4.5)*kernel.rr(0.4,1.25);
     s.v.set(Math.cos(a)*sp,kernel.rr(1,4.5)+(up||0),Math.sin(a)*sp);
     s.life=kernel.rr(0.7,1.5);s.max=s.life;
     s.spin.set(kernel.rr(-9,9),kernel.rr(-9,9),kernel.rr(-9,9));
-    s.m.material.color.set(color||0xbfe4f6);
-    s.m.scale.setScalar(kernel.rr(0.6,1.9));
+    s.rot.set(0,0,0);s.scale=kernel.rr(0.6,1.9);
+    if(shardMesh){shardMesh.setColorAt(idx,_shC.set(color||0xbfe4f6));
+      if(shardMesh.instanceColor)shardMesh.instanceColor.needsUpdate=true;}
   }
 }
 
 function updateShards(dt){
-  shardPool.forEach(function(s){
-    if(s.life<=0)return;
-    s.life-=dt;
-    if(s.life<=0){s.m.visible=false;return}
+  if(!shardMesh)return;
+  if(!_shM){_shM=new kernel.THREE.Matrix4();_shQ=new kernel.THREE.Quaternion();
+    _shE=new kernel.THREE.Euler();_shS=new kernel.V3();}
+  var dirty=false;
+  for(var i=0;i<shardPool.length;i++){
+    var s=shardPool[i];
+    if(s.life<=0)continue;
+    dirty=true;s.life-=dt;
+    if(s.life<=0){shardMesh.setMatrixAt(i,_shM.compose(s.pos,_shQ.identity(),_shS.set(0,0,0)));continue}
     s.v.y-=6.5*dt;s.v.multiplyScalar(1-0.9*dt);
-    s.m.position.addScaledVector(s.v,dt);
-    s.m.rotation.x+=s.spin.x*dt;s.m.rotation.y+=s.spin.y*dt;
-    s.m.material.opacity=kernel.clamp(s.life/s.max*1.6,0,1);
-  });
+    s.pos.addScaledVector(s.v,dt);
+    s.rot.x+=s.spin.x*dt;s.rot.y+=s.spin.y*dt;
+    var sc=s.scale*kernel.clamp(s.life/s.max*1.6,0,1); /* 縮小代淡出（instance無個別opacity） */
+    _shQ.setFromEuler(_shE.set(s.rot.x,s.rot.y,s.rot.z));
+    shardMesh.setMatrixAt(i,_shM.compose(s.pos,_shQ,_shS.set(sc,sc,sc)));
+  }
+  if(dirty)shardMesh.instanceMatrix.needsUpdate=true;
 }
 
 /** 先註冊函數（等同原單檔閉包的函數提升），main 組裝時最先呼叫。 */
@@ -87,12 +98,17 @@ shardPool = [];
 
 (function(){
   var geo=new kernel.THREE.TetrahedronGeometry(0.13);
+  shardMesh=new kernel.THREE.InstancedMesh(geo,kernel.std({color:0xffffff,emissive:0x3a7ca8,emissiveIntensity:0.55,
+    roughness:.15,transparent:true,opacity:0.95}),220);
+  shardMesh.instanceMatrix.setUsage(kernel.THREE.DynamicDrawUsage);
+  shardMesh.frustumCulled=false;shardMesh.castShadow=false;
+  var _m=new kernel.THREE.Matrix4(),_c=new kernel.THREE.Color(0xbfe4f6);
   for(var i=0;i<220;i++){
-    var m=new kernel.THREE.Mesh(geo,kernel.std({color:0xbfe4f6,emissive:0x3a7ca8,emissiveIntensity:1.2,
-      roughness:.15,transparent:true}));
-    m.visible=false;kernel.scene.add(m);
-    shardPool.push({m:m,v:new kernel.V3(),life:0,spin:new kernel.V3()});
+    shardMesh.setMatrixAt(i,_m.makeScale(0,0,0));shardMesh.setColorAt(i,_c);
+    shardPool.push({pos:new kernel.V3(0,-99,0),v:new kernel.V3(),life:0,max:1,scale:1,
+      rot:new kernel.V3(),spin:new kernel.V3()});
   }
+  kernel.scene.add(shardMesh);
 })();
 
 shardIdx = 0;

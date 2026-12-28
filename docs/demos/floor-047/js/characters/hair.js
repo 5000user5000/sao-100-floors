@@ -146,7 +146,9 @@ function buildHair(o,C,R,head){
   /* 鬢角側髮（框住臉） */
   if(F)for(const s of [-1,1]){
     const long=o.style==="long"||o.style==="twin";
-    [[1.02,long?-.30:-.24,.028],[1.30,long?-.38:-.30,.032]].forEach(([aa,tip,w],k)=>{ // 鬢角各 2、寬≈0.024–0.032、至下巴下
+    // faceClear（Boss）：側髮角度外移 .24 rad，前束不遮臉（2026-12-27 修復 7）
+    const fc=o.faceClear?.24:0;
+    [[1.02+fc,long?-.30:-.24,.028],[1.30+fc,long?-.38:-.30,.032]].forEach(([aa,tip,w],k)=>{ // 鬢角各 2、寬≈0.024–0.032、至下巴下
       const a=s*aa;
       const pts=[kernel.onHead(a*.82,.72,o,.02,C),kernel.onHead(a,.34,o,.028,C),kernel.onHead(a,-.05,o,.030,C)];
       if(tip<-.4){pts.push(new kernel.V3(s*(.102+k*.012),C.y-.17,.050-k*.03));

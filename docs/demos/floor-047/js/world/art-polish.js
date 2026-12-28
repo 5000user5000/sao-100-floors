@@ -189,7 +189,9 @@ function updateArtPolish(t, dt) {
   for (let i = 0; i < petalDat.length; i++) {
     const s = petalDat[i];
     s.y -= s.sp * dt;
-    s.x += (Math.sin(t * 1.25 + s.ph) * s.sw + 1.05) * dt; // 風向 +X
+    /* 陣風同步花海風浪：波前掃過時飄瓣加速（池化重生不變） */
+    const gust = 0.65 + 0.9 * Math.pow(Math.sin(t * 0.85 - (s.x * 0.85 + s.z * 0.52) * 0.085) * 0.5 + 0.5, 2.2);
+    s.x += (Math.sin(t * 1.25 + s.ph) * s.sw + 1.05 * gust) * dt; // 風向 +X
     s.z += Math.cos(t * 1.02 + s.ph * 1.7) * s.sw * .75 * dt;
     const gy = kernel.groundH(s.x, s.z);
     if (s.y < gy + .07 || Math.hypot(s.x - px, s.z - pz) > 46) {

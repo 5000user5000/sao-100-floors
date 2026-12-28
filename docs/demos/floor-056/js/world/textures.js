@@ -295,13 +295,25 @@ kernel.pineC = kernel.cnv(256,256,(g,w,h)=>{const R=kernel.mulberry(103);
   g.globalAlpha=1;g.fillStyle="#3a2a18";g.fillRect(w/2-3,h*.72,6,h*.28);});
 
 
-kernel.grassC = kernel.cnv(128,128,(g,w,h)=>{const R=kernel.mulberry(107);
+kernel.grassC = kernel.cnv(256,256,(g,w,h)=>{const R=kernel.mulberry(107);
   g.clearRect(0,0,w,h);
-  for(let i=0;i<90;i++){const x=8+R()*(w-16),hh=34+R()*86,lean=(R()-.5)*36;
-    g.strokeStyle=["#4a5a38","#5c6c42","#3c4c30","#6d7a4c","#7d8455"][(R()*5)|0];
-    g.lineWidth=1.6+R()*1.6;g.beginPath();g.moveTo(x,h);
-    g.quadraticCurveTo(x+lean*.3,h-hh*.6,x+lean,h-hh);g.stroke();
-    if(R()>.86){g.fillStyle=R()>.5?"#d8c9e0":"#e8d9a0";g.beginPath();g.arc(x+lean,h-hh,2.6,0,7);g.fill()}}});
+  /* 2026-12-27 草皮美化：256px、260 葉片、根部深色漸層銜接地面、
+     葉尖亮綠+少量枯黃穗，避免十字草片的塑膠感 */
+  for(let i=0;i<260;i++){const x=6+R()*(w-12),hh=70+R()*175,lean=(R()-.5)*64;
+    const tone=R();
+    const base=tone>.88?"#7d8455":tone>.6?"#54683e":tone>.3?"#435636":"#36482c";
+    const tip=tone>.88?"#c9bd8a":tone>.6?"#8aa468":"#6d8a52";
+    const gr=g.createLinearGradient(0,h,0,h-hh);
+    gr.addColorStop(0,"#2c3c24");gr.addColorStop(.45,base);gr.addColorStop(1,tip);
+    g.strokeStyle=gr;g.lineWidth=2.2+R()*2.6;g.lineCap="round";
+    g.beginPath();g.moveTo(x,h);
+    g.quadraticCurveTo(x+lean*.25,h-hh*.62,x+lean,h-hh);g.stroke();
+    if(R()>.9){g.fillStyle=R()>.5?"#e8d9a0":"#d8c9e0";
+      g.beginPath();g.ellipse(x+lean,h-hh,3.4,5.2,lean*.02,0,7);g.fill()}}
+  /* 根部暗影帶：與地面銜接不浮空 */
+  const sh=g.createLinearGradient(0,h-42,0,h);
+  sh.addColorStop(0,"rgba(24,34,18,0)");sh.addColorStop(1,"rgba(24,34,18,.55)");
+  g.fillStyle=sh;g.fillRect(0,h-42,w,42);});
 
 
 kernel.flowerC = kernel.cnv(128,128,(g,w,h)=>{const R=kernel.mulberry(113);

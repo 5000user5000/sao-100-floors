@@ -21,6 +21,7 @@ let now, LULLABY;
    未載入或載入失敗時 play() 回 false，各方法照原程序化合成 fallback。 */
 const SHARED_SFX_MAP_056 = {
   swoosh: "combat-slash-steel.ogg", swooshHeavy: "combat-skill-charge.ogg",
+  swoosh1: "../skill_slash_1.ogg", swoosh2: "../skill_slash_2.ogg", swoosh3: "../skill_slash_3.ogg", /* 三段揮劍音 */
   clang: "combat-parry-clang.ogg",
   stepStone: ["footstep-stone-01.ogg","footstep-stone-02.ogg","footstep-stone-03.ogg"],
   stepWood: ["footstep-wood-01.ogg","footstep-wood-02.ogg","footstep-wood-03.ogg"],
@@ -173,7 +174,14 @@ kernel.AU = {ctx:null,on:true,windGain:null,windFilter:null,nextChirp:0,nextBird
 now = ()=>kernel.AU.ctx?kernel.AU.ctx.currentTime:0;
 
 kernel.SFX = {
-  swoosh(heavy){if(kernel.AudioSys)kernel.AudioSys.grunt("attack");if(playShared56(heavy?"swooshHeavy":"swoosh"))return;noiseHit(now(),heavy?.34:.24,heavy?.5:.34,"bandpass",heavy?900:1500,heavy?240:420,1.6);
+  swoosh(arg){if(kernel.AudioSys)kernel.AudioSys.grunt("attack");
+    if(typeof arg==="number"){ /* 段數0/1/2三種揮劍音；bool為Boss舊呼叫 */
+      if(playShared56("swoosh"+(arg+1)))return;
+      const f=[1700,1300,900][arg]||1500;
+      noiseHit(now(),.22+arg*.05,.34+arg*.07,"bandpass",f,300,1.6);
+      tone(280-arg*45,now(),.22,.05,"triangle",true,180-arg*25);return}
+    const heavy=!!arg;
+    if(playShared56(heavy?"swooshHeavy":"swoosh"))return;noiseHit(now(),heavy?.34:.24,heavy?.5:.34,"bandpass",heavy?900:1500,heavy?240:420,1.6);
     tone(heavy?196:262,now(),.22,.05,"triangle",true,heavy?130:175)},
   clang(big){if(playShared56("clang",{pitch:big?.8:1}))return;const t=now();[big?392:587,big?587:880,big?987:1318,1568,2093].forEach((f,i)=>
       tone(f*kernel.rr(.995,1.005),t,1.1-i*.16,(big?.22:.15)/(i+1),"triangle"));

@@ -32,10 +32,15 @@ function solid(x,z,w,d,y0,y1,ry){
 
 function deck(x,z,w,d,h){kernel.surfaces.push({x1:x-w/2,z1:z-d/2,x2:x+w/2,z2:z+d/2,h:h})}
 
+/* 圓形平台支撐（轉移門圓台等）：各階頂高納入地面計算，站上不埋腿 */
+function discDeck(x,z,r,h){kernel.surfaces.push({cx:x,cz:z,r:r,h:h,
+  x1:x-r,z1:z-r,x2:x+r,z2:z+r})}
+
 function groundAt(x,z,y){
   var best=0;
   for(var i=0;i<kernel.surfaces.length;i++){var s=kernel.surfaces[i];
     if(x<s.x1||x>s.x2||z<s.z1||z>s.z2)continue;
+    if(s.r!==undefined&&Math.hypot(x-s.cx,z-s.cz)>s.r)continue;
     var h=s.h;
     if(s.axis==="z")h=kernel.lerp(s.h0,s.h1,kernel.clamp((z-s.z1)/(s.z2-s.z1),0,1));
     if(s.axis==="x")h=kernel.lerp(s.h0,s.h1,kernel.clamp((x-s.x1)/(s.x2-s.x1),0,1));
@@ -76,6 +81,7 @@ export function register(context) {
   kernel = context;
   kernel.solid = solid;
   kernel.deck = deck;
+  kernel.discDeck = discDeck;
   kernel.groundAt = groundAt;
   kernel.collide = collide;
 }

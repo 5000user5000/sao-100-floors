@@ -26,6 +26,26 @@ function CCol(){this.list=[]}
 
 function cseg(build){const c=new kernel.CCol();build(c);return c.mesh()}
 
+/* anime-pilot 方法移植（2026-12-27 精緻化）：toon 兩階著色＋有色陰影。
+   不複製參考圖造型，只用「兩階光＋冷色陰影」方法：outgoingLight 依亮度
+   分兩階，暗部乘冷藍紫、亮部微暖，取代平滑 PBR 漸層的塑膠感。
+   鏈接既有 onBeforeCompile（charMat 圖集粗糙度分流不可丟）。 */
+function toonify(mat,tag){
+  if(!mat||mat.userData._toon)return mat;
+  mat.userData._toon=true;
+  const prev=mat.onBeforeCompile;
+  mat.onBeforeCompile=sh=>{
+    if(prev)prev(sh);
+    sh.fragmentShader=sh.fragmentShader.replace("#include <opaque_fragment>",
+      "{ float _lum=dot(outgoingLight,vec3(0.299,0.587,0.114));"+
+      " float _band=smoothstep(0.14,0.30,_lum)*0.55+smoothstep(0.44,0.66,_lum)*0.45;"+
+      " vec3 _tint=mix(vec3(0.80,0.87,1.12),vec3(1.05,1.00,0.94),_band);"+
+      " outgoingLight*=_tint*mix(0.90,1.05,_band); }\n#include <opaque_fragment>");
+  };
+  mat.customProgramCacheKey=()=>"toon56:"+(tag||"x");
+  return mat;
+}
+
 
 /* ring loft: torsos, limbs, hair locks, skirts, boots. Rings run top to
    bottom; u .5 faces +z so painted fronts land where you expect. */
@@ -89,6 +109,8 @@ export function register(context) {
   kernel.ringsGeo = ringsGeo;
   kernel.lockGeo = lockGeo;
   kernel.softBlob = softBlob;
+  kernel.toonify = toonify;
+  kernel.animeTime = { value: 0 };
 }
 
 /** 依原單檔順序執行本模組的頂層敘述。 */
@@ -244,6 +266,8 @@ charMat.onBeforeCompile=sh=>{
       "#include <metalnessmap_fragment>\n"+
       "metalnessFactor = (ck>1.5&&ck<2.5)?0.86 : (ck>4.5&&ck<5.5)?0.85 : (ck>0.5&&ck<1.5)?0.06 : (ck>2.5&&ck<3.5)?0.08 : 0.0;\n"); // 鋼.86 皮革.06 髮.08
 };
+
+kernel.toonify(charMat,"char");
 
 kernel.CCol.prototype.put=function(geo,col,x,y,z,o){
   o=Object.assign({},o||{});const k=o.k==null?0:o.k,s=o.uvs||1,sy=o.uvy||s;

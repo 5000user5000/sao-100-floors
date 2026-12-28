@@ -15,7 +15,7 @@ let AC;
    戰鬥/UI/腳步/鍛造換共用包；roar/howl/dragon/breath/風聲環境特色與 TTS 保留自製。
    未載入或載入失敗時 play() 回 false，照原程序化合成 fallback。 */
 const SHARED_SFX_MAP_055 = {
-  swing: "combat-slash-steel.ogg", swing2: "combat-thrust-rapier.ogg",
+  swing: "../skill_slash_1.ogg", swingMid: "../skill_slash_2.ogg", swing3: "../skill_slash_3.ogg", swing2: "combat-thrust-rapier.ogg", /* 三段揮劍音齊（比照47） */
   swingE: "combat-attack-tell.ogg", hit: "combat-hit.ogg", crit: "combat-guard-break.ogg",
   shatter: "sys-polygon-shatter.ogg", hurt: "combat-impact-blunt.ogg",
   alert: "ui-action-denied.ogg", slam: "../boss_slam.ogg", sting: "combat-attack-tell.ogg",
@@ -80,12 +80,14 @@ function noiseHit(dur,freq,vol,type,delay){
 
 function sfx(name,opt){ /* opt.pitch：打鐵連擊音高倍率 */
   if(!AC||!kernel.soundOn)return;
-  if(name==="swing"&&kernel.AudioSys)kernel.AudioSys.grunt("attack");
+  if((name==="swing"||name==="swingMid"||name==="swing3")&&kernel.AudioSys)kernel.AudioSys.grunt("attack");
   if(name==="hurt"&&kernel.AudioSys)kernel.AudioSys.grunt("hurt");
   if(name==="chime"&&kernel.AudioSys)kernel.AudioSys.jingle();
   if(name==="jump"&&kernel.AudioSys)kernel.AudioSys.grunt("jump");
   if(sharedSfx55&&sharedSfx55.play(name,{pitch:(opt&&opt.pitch)||1}))return;
   if(name==="swing"){noiseHit(0.16,2600,0.16,"bandpass");tone(1400,0.14,"sine",0.045,420);}
+  else if(name==="swingMid"){noiseHit(0.17,2100,0.17,"bandpass");tone(1100,0.15,"sine",0.05,360);}
+  else if(name==="swing3"){noiseHit(0.22,1500,0.2,"bandpass");tone(760,0.2,"sine",0.06,240);}
   else if(name==="swing2"){noiseHit(0.18,1900,0.18,"bandpass");tone(900,0.16,"sine",0.05,300);}
   else if(name==="hit"){noiseHit(0.12,3400,0.24,"highpass");tone(2100,0.3,"triangle",0.1,1500);tone(3150,0.22,"sine",0.06,2400);}
   else if(name==="crit"){kernel.sfx("hit");tone(4200,0.5,"sine",0.1,3200);tone(5600,0.4,"sine",0.06,4400,0.03);}
@@ -460,8 +462,8 @@ function setVoiceOn(on){ voiceOn=!!on; if(!voiceOn)stopVoice(); save(); updateSt
 let panel=null,statusEl=null;
 function buildPanel(){
 if(panel||typeof document==="undefined")return;
-panel=document.createElement("div");
-panel.style.cssText="position:fixed;right:10px;bottom:10px;z-index:60;display:flex;gap:8px;align-items:center;background:rgba(10,16,28,.72);color:#e8f2ff;padding:6px 10px;border-radius:10px;font:12px system-ui;backdrop-filter:blur(4px)";
+panel=document.createElement("div");panel.id="saoAudPanel";
+panel.style.cssText="position:fixed;right:16px;bottom:calc(14px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));z-index:29;display:flex;gap:8px;align-items:center;background:rgba(10,16,28,.72);color:#e8f2ff;padding:6px 10px;border-radius:10px;font:12px system-ui;backdrop-filter:blur(4px)";
 panel.innerHTML='<span id="saoAudStatus">🔊</span>'+
 '<label>音量 <input id="saoAudVol" type="range" min="0" max="100" value="'+Math.round(volume*100)+'" style="width:70px;vertical-align:middle"></label>'+
 '<button id="saoAudVoice" style="background:none;border:1px solid #5b7aa6;color:#e8f2ff;border-radius:6px;padding:2px 8px;cursor:pointer"></button>';

@@ -46,7 +46,9 @@ function buildCanyon(){
       {sx:kernel.rr(2.6,3.6),sy:kernel.rr(1.7,2.5),sz:kernel.rr(2.4,3.2),ry:kernel.rr(0,3),uv:2})}
   // fallen slabs, scree, dead pines, an old ribcage
   for(let i=0;i<34;i++){const x=kernel.rr(-125,-38),zc=4+7*Math.sin((x+40)*.018);
-    const z=zc+(kernel.rng()>.5?1:-1)*kernel.rr(5.5,12),gy=kernel.groundH(x,z);
+    /* 2026-12-27 修復第 4 項：村口通道淨空——西門外 x>-56 段落石
+       推到距路心 10.5m 外，入口留清楚通道（原 5.5m 巨石擋門） */
+    const z=zc+(kernel.rng()>.5?1:-1)*(x>-56?kernel.rr(10.5,14):kernel.rr(5.5,12)),gy=kernel.groundH(x,z);
     const sx=kernel.rr(.7,2.4),sy=kernel.rr(.5,1.6),sz=kernel.rr(.7,2),ry=kernel.rr(0,3),cy=gy+kernel.rr(.2,.8);
     const g=kernel.rockGeo(i*4.1,12,.48,.3),o={sx:sx,sy:sy,sz:sz,ry:ry,rz:(kernel.rng()-.5)*.4,uv:1.8};
     kernel.put("rock",g,x,cy,z,o);
