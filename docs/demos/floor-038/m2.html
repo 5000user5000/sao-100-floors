@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>第 38 層 M2｜科里基昂初見（下山路與洞城白盒）</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./m1.css">
+  <!-- AI-assisted（Claude Code）。M2 第一段空間白盒：與 M1 同一個 three r187 世界、天空、地形與白橋，經 EXT 擴充點延伸，非正式美術。 -->
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <canvas id="view" aria-label="第一人稱白盒場景，拖曳轉頭、WASD 行走"></canvas>
+  <div id="loading" role="status"><span id="loading-text">載入模組…</span></div>
+  <div id="errors" role="alert" hidden></div>
+
+  <aside id="panel" aria-label="M2 導覽">
+    <header>
+      <div>
+        <h1>第 38 層・M2 科里基昂初見</h1>
+        <p class="tags"><span class="tag warn">白盒・非正式美術</span><span class="tag">M1 世界延伸</span></p>
+      </div>
+      <button id="collapse" type="button" aria-expanded="true" aria-controls="panel-body" title="收合／展開（H）">收合</button>
+    </header>
+    <div id="panel-body">
+      <section>
+        <h2>視點 <small>眼高 1.62 m・垂直 60°</small></h2>
+        <div class="seg two" id="vp-group" role="radiogroup" aria-label="視點"></div>
+      </section>
+      <section>
+        <h2>日照 <small>日本時間正午・凍結</small></h2>
+        <div class="seg" id="date-group" role="radiogroup" aria-label="日照"></div>
+      </section>
+      <section>
+        <h2>畫面</h2>
+        <div class="seg" id="post-group" role="radiogroup" aria-label="畫面輸出"></div>
+      </section>
+      <section>
+        <div class="row">
+          <button id="auto" type="button" class="primary" title="T">林口自走</button>
+          <button id="to-gate" type="button" title="G">回到林口</button>
+          <button id="map-btn" type="button" title="M">俯視圖</button>
+          <button id="copy-url" type="button">複製網址</button>
+        </div>
+        <p id="auto-state" class="note" hidden></p>
+        <p class="note">可走範圍：石門林徑—林口平台—下山路—山嘴初見—外城城門—水池前小廣場，一路連續、可雙向（城內其餘街巷與洞內本段只看不走）。自走由林口出發，在初見停 6 秒。</p>
+        <p class="note">WASD 行走（Shift 快走）・拖曳或方向鍵轉頭・1–5 視點・T 自走・M 俯視圖・P 共用光影・H 收合。網址 ?vp=mouth｜bend｜city｜wall｜pool、&amp;auto=1、?qa=1。</p>
+      </section>
+    </div>
+  </aside>
+
+  <div id="hud" aria-live="off"></div>
+  <figure id="map" hidden>
+    <canvas id="map-canvas" width="440" height="440" aria-label="俯視圖：白線為巨橋與外城城牆，橘線為可走路面，黃點為視點，紅色箭頭為相機"></canvas>
+    <figcaption>俯視圖・北朝上｜白＝巨橋／城牆　橘＝可走路面　紅＝相機</figcaption>
+  </figure>
+  <div id="stick" hidden aria-hidden="true"><i></i></div>
+  <section id="qa" hidden aria-label="QA 實測表"></section>
+
+  <script>
+    window.__m1Error = function (title, detail) {
+      var box = document.getElementById('errors'), row = document.createElement('div'), b = document.createElement('b');
+      b.textContent = title + '：';
+      row.append(b, ' ' + (detail && detail.stack ? detail.stack : String(detail)));
+      box.append(row); box.hidden = false;
+      console.error('[M2] ' + title, detail);
+    };
+    addEventListener('error', function (e) {
+      if (e.target && e.target !== window && e.target.src) window.__m1Error('資源載入失敗', e.target.src);
+      else window.__m1Error('執行錯誤', e.error || e.message);
+    }, true);
+    addEventListener('unhandledrejection', function (e) { window.__m1Error('未處理的 Promise 錯誤', e.reason); });
+  </script>
+  <script type="module" src="./m2.js"
+    onerror="window.__m1Error('模組圖載入失敗', 'm2.js 或其依賴（m1.js、three r187、共用天空、共用光影）無法取得；請檢查網路與 Console／Network 404'); document.getElementById('loading-text').textContent = '模組載入失敗'"></script>
+</body>
+</html>
