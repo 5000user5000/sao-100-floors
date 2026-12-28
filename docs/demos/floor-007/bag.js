@@ -22,7 +22,7 @@ export function migrateBagData(raw) {
   return out;
 }
 
-export function createPlayerBag({ storage, itemNames = {}, onStatus = () => {} } = {}) {
+export function createPlayerBag({ storage, itemNames = {}, onStatus = () => {}, onGrant = null } = {}) {
   const store = storage ?? (() => { try { return localStorage; } catch { return null; } })();
   let initial = {};
   try { initial = migrateBagData(store?.getItem(BAG_KEY)); } catch { initial = {}; }
@@ -40,7 +40,7 @@ export function createPlayerBag({ storage, itemNames = {}, onStatus = () => {} }
       if (!itemNames[id] || !inventory.add(id, n)) return 0;
       save();
       const total = inventory.count(id);
-      onStatus(`🎒 獲得道具：${itemNames[id]} ×${total}`);
+      if (onGrant) onGrant(itemNames[id], total); else onStatus(`🎒 獲得道具：${itemNames[id]} ×${total}`);
       return total;
     },
     /** 扣減（鍛造扣材料用）；不足整筆拒絕。 */
