@@ -9,7 +9,8 @@ quest_type: "支線任務"
 estimated_duration_min: 12
 cross_floor_thread: ""
 prerequisites: []
-world_flags_set: []
+world_flags_set:
+  - "flag_f029_two_shores_done"
 ai_assisted: true
 ai_workflow: "AI 依層主需求補寫並實作，已由層主逐字審閱"
 human_curator: "@dick12339-arch"
