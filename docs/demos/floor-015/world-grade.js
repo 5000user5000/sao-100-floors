@@ -24,7 +24,7 @@ const LOOK = /* glsl */ `
 	// contrast around mid grey
 	color = clamp( color, 0.0, 1.0 );
 	color = mix(
-		0.42 * pow( color / 0.42, vec3( 1.04 ) ),
+		0.42 * pow( color / 0.42, vec3( 1.075 ) ),
 		1.0 - 0.58 * pow( ( 1.0 - color ) / 0.58, vec3( 1.26 ) ),
 		step( 0.42, color )
 	);
@@ -32,10 +32,10 @@ const LOOK = /* glsl */ `
 	float gradeL = dot( color, vec3( 0.2126, 0.7152, 0.0722 ) );
 	float gradeS = max( color.r, max( color.g, color.b ) ) - min( color.r, min( color.g, color.b ) );
 	float gradeGreen = clamp( ( color.g - max( color.r, color.b ) ) * 6.0, 0.0, 1.0 );
-	color = mix( vec3( gradeL ), color, mix( 0.90, 0.70, smoothstep( 0.10, 0.50, gradeS ) ) );
-	color = mix( color, gradeL * vec3( 1.04, 1.02, 0.80 ), gradeGreen * 0.62 );
+	color = mix( vec3( gradeL ), color, mix( 1.04, 0.86, smoothstep( 0.10, 0.50, gradeS ) ) );
+	color = mix( color, gradeL * vec3( 1.04, 1.02, 0.80 ), gradeGreen * 0.44 );
 	// cold shade, warm light
-	color *= mix( vec3( 0.95, 0.995, 1.045 ), vec3( 1.02, 1.0, 0.965 ), smoothstep( 0.16, 0.66, gradeL ) );
+	color *= mix( vec3( 0.89, 0.995, 1.13 ), vec3( 1.06, 1.014, 0.943 ), smoothstep( 0.25, 0.68, gradeL ) );
 	${LOOK_HOOK}`;
 
 let installed = false;
@@ -52,7 +52,10 @@ export function installFloor15Grade() {
   vec3 fjordNormal = geometryNormal * mat3(viewMatrix);
   float skyShare = 0.5 + 0.5 * fjordNormal.y;
   vec3 bounce = mix(vec3(0.29, 0.258, 0.23), vec3(0.55, 0.69, 0.87), skyShare);
+  // The key stays warm. Let scattered skylight reach up-facing stone
+  // and carry a weaker warm bounce into the undersides of the eaves.
   irradiance = max(irradiance, bounce);
+  irradiance *= mix(vec3(1.06,1.01,.98),vec3(.87,.98,1.14),skyShare);
 #endif
 `;
   if (chunk.tonemapping_pars_fragment.includes(LOOK_HOOK)) {

@@ -22,7 +22,7 @@ export function arcade(scene, wall, iron, bronze) {
   const stone = wall.clone();
   stone.side = THREE.FrontSide;
   stone.color.setHex(0x96968e);
-  const blocks = [], bands = [], beams = [], banners = [];
+  const blocks = [], bands = [], beams = [], banners = [], windows = [];
   const radius = HALL.radius - 1.35;
   for (let i = 0; i < 12; i++) {
     const a = i * tau / 12;
@@ -53,6 +53,22 @@ export function arcade(scene, wall, iron, bronze) {
       blocks.push(arch(7.78, j === 11 ? 1.98 : 1.34,1.02,1.85));
       bands.push(arch(7.03,0.14,0.96,1.68));
     }
+    // Two recessed lancets flank each standard. Keep the sills clear of
+    // the upper walk and keep the gate bays dark for the warning lamps.
+    for (const side of [-1,1]) {
+      const ray = new THREE.Matrix4().makeRotationY(a + Math.PI/12 + side*.119);
+      const fit = (...args) => at(...args).premultiply(ray);
+      windows.push(fit(0,12.25,31.80,2.20,8.4,1));
+      blocks.push(fit(0,7.92,31.67,2.82,.32,.79));
+      bands.push(fit(0,8.08,31.64,2.5,.12,.61));
+      for (const x of [-1.11,1.11]) {
+        beams.push(fit(x,11.38,31.80,.16,6.5,.5));
+        for (const y of [8.48,14.44]) bands.push(fit(x,y,31.72,.33,.21,.51));
+      }
+      // Raked stone eyebrows above the crown.
+      blocks.push(fit(.58,15.59,31.75,2.33,.24,.61,-1.02));
+      blocks.push(fit(-.58,15.59,31.75,2.33,.24,.61,1.02));
+    }
     if (i !== 0 && i !== 11) {
       // A full width tie and hangers carry the standard from the arch.
       beams.push(inset(0,17.65,radius,4.7,0.15,0.25));
@@ -60,34 +76,117 @@ export function arcade(scene, wall, iron, bronze) {
       banners.push(inset(0,17.61,radius-0.08,1,1,1));
     }
   }
-  stamp(scene,box(),stone,blocks);
+  stamp(scene,ashlar(),stone,blocks);
   stamp(scene,box(),iron,beams);
   stamp(scene,box(),bronze,bands);
-  stamp(scene,standard(),new THREE.MeshStandardMaterial({
-    vertexColors:true,side:THREE.DoubleSide,roughness:0.82
-  }),banners);
+  stamp(scene,standard(),damask(),banners);
+  stamp(scene,new THREE.PlaneGeometry(),leadedGlass(),windows);
+
 }
 
-// A folded, tapering field with a double border and a brass compass rose.
-function standard() {
-  const g = new THREE.PlaneGeometry(3.7,8.9,48,48);
-  const p = g.attributes.position, uv = g.attributes.uv, shades = [];
-  const red = new THREE.Color(0x59141a), gold = new THREE.Color(0xebba68);
-  for (let i=0;i<p.count;i++) {
-    const x = p.getX(i), u = uv.getX(i), t = 1-uv.getY(i);
-    const y = -t*8.9 + Math.abs(x)*0.76*t**3;
-    const wave = Math.sin(x*7+0.6*t)+Math.sin(14*x+t)*0.32;
-    p.setXYZ(i,x,y,wave*0.13-0.21*t*t);
-    const b = Math.min(u,1-u), v = y+3.55;
-    const r = Math.hypot(x,v), angle = Math.atan2(x,v);
-    const star = r < 0.28+0.71*Math.pow(Math.cos(angle*4),8);
-    const stitch = b<0.025 || Math.abs(b-.068)<.011 || (t>.94 && t<.99) ||
-      Math.abs(r-1.11)<.082 || (star && r>.15);
-    shades.push(...(stitch?gold:red).clone().multiplyScalar(0.72+0.17*wave).toArray());
+// Cut the tops of the panes to the pitch of the stone. Pale glass
+// catches the skylight in the upper facets, fading to smoke at the sill.
+function leadedGlass() {
+  const m = new THREE.MeshBasicMaterial({ side:THREE.DoubleSide });
+  m.onBeforeCompile = (s) => {
+    s.vertexShader = 'varying vec2 pane;\n'+s.vertexShader.replace(
+      '#include <begin_vertex>', '#include <begin_vertex>\npane=uv;');
+    s.fragmentShader = 'varying vec2 pane;\n'+s.fragmentShader.replace(
+      '#include <color_fragment>', /* glsl */ `
+      vec2 p = (pane-vec2(.5,0.))*vec2(2.2,8.4);
+      float x = abs(p.x);
+      float border = min(min(p.y,1.1-x), (8.4-p.y-1.64*x)*.52);
+      float aa = clamp(.6*length(fwidth(p)),.005,.12);
+      if (border < 0.) discard;
+      vec2 lattice = vec2(p.x*2.15+p.y*1.45,p.x*2.15-p.y*1.45);
+      vec2 cell = abs(fract(lattice)-.5);
+      float facet = fract(dot(floor(lattice),vec2(.4142,.732)));
+      float solder = min(.4*(.5-max(cell.x,cell.y)),abs(x-.52)-.026);
+      solder = min(solder,abs(mod(p.y+.05,2.07)-1.035)-.032);
+      float crown = length(p-vec2(0.,6.23));
+      float rim = min(abs(border-.14),abs(crown-.68));
+      float amber = 1.-smoothstep(.044-aa,.044+aa,rim);
+      vec3 glass = mix(vec3(.058,.13,.18),vec3(.55,.9,1.12),pane.y*pane.y);
+      glass *= .5+.55*facet;
+      glass = mix(glass,vec3(1.4,.71,.23),amber);
+      float frame = smoothstep(.018-aa,.018+aa,min(border-.042,solder));
+      diffuseColor.rgb = mix(vec3(.014,.022,.031),glass,frame);
+      `);
+  };
+  return m;
+}
+
+// Subdivide only the small bevels. Shared block geometry keeps the arch
+// instanced, with a thin lip of light between adjoining voussoirs.
+function ashlar() {
+  const g = new THREE.BoxGeometry(1,1,1,3,3,3);
+  const p = g.attributes.position, n = g.attributes.normal;
+  const core = new THREE.Vector3(), edge = new THREE.Vector3();
+  for (let i=0; i<p.count; i++) {
+    core.fromBufferAttribute(p,i).multiplyScalar(3).clampScalar(-.46,.46);
+    edge.fromBufferAttribute(p,i);
+    for (const axis of ['x','y','z']) {
+      if (Math.abs(edge[axis]) < .4) edge[axis] = core[axis];
+    }
+    edge.sub(core).normalize();
+    core.addScaledVector(edge,.04);
+    p.setXYZ(i,core.x,core.y,core.z);
+    n.setXYZ(i,edge.x,edge.y,edge.z);
   }
-  g.setAttribute('color',new THREE.Float32BufferAttribute(shades,3));
+  // Reproject the original face UVs so the middle is not stretched.
+  const uv = g.attributes.uv, stops = [0,.04,.96,1];
+  for (let i=0; i<uv.count; i++) {
+    uv.setXY(i, stops[Math.round(3*uv.getX(i))],
+      stops[Math.round(3*uv.getY(i))]);
+  }
+  return g;
+}
+
+function standard() {
+  const g = new THREE.PlaneGeometry(3.7,8.9,48,32);
+  const p = g.attributes.position, uv = g.attributes.uv;
+  for (let i=0;i<p.count;i++) {
+    const x = p.getX(i), t = 1-uv.getY(i);
+    const y = -t*8.9 + Math.abs(x)*.76*t**3;
+    const wave = Math.sin(x*7+.6*t)+Math.sin(14*x+t)*.32;
+    p.setXYZ(i,x,y,wave*.13-.21*t*t);
+  }
   g.computeVertexNormals();
   return g;
+}
+
+// Gold thread is evaluated on the folded surface. Filter the small ticks
+// and nested rose at pixel scale, including at grazing camera angles.
+function damask() {
+  const m = new THREE.MeshStandardMaterial({side:THREE.DoubleSide,roughness:.82});
+  m.onBeforeCompile = (shader) => {
+    shader.vertexShader = 'varying vec2 loom;\n' + shader.vertexShader.replace(
+      '#include <begin_vertex>', '#include <begin_vertex>\nloom=uv;');
+    shader.fragmentShader = 'varying vec2 loom;\n' + shader.fragmentShader.replace(
+      '#include <color_fragment>', /* glsl */ `
+      vec2 p = (loom-vec2(.5,.60))*vec2(3.7,8.9);
+      float aa = max(.001, .6*length(fwidth(p)));
+      float r = length(p), a = atan(p.y,p.x+.00001);
+      vec2 d = abs(p);
+      float lace = min(1.85-d.x, 8.9*min(loom.y,1.-loom.y));
+      float sd = min(abs(lace-.085)-.042,abs(lace-.20)-.014);
+      sd = min(sd,abs(r-1.23)-.028);
+      sd = min(sd,abs(r-.96)-.014);
+      sd = min(sd,max(abs(r-1.095)-.065,r*abs(sin(24.*a))*.042-.013));
+      float rose = max(d.x,d.y)*.235+min(d.x,d.y);
+      float petals = max(abs(d.x-d.y)*.7+.19*r-.154, .26-r);
+      sd = min(sd,min(abs(rose-.345)-.035,petals));
+      sd = min(sd,abs(r-.235)-.045);
+      float tail = abs(d.x+.30*abs(p.y+2.48)-.24)-.035;
+      sd = min(sd,min(tail,max(d.x-.022,abs(p.y+3.26)-1.53)));
+      float silk = 1.-smoothstep(-aa,aa,sd);
+      float weave = sin(438.*p.y)*sin(376.*p.x)*(1.-smoothstep(.002,.012,aa));
+      diffuseColor.rgb = mix(vec3(.105,.005,.014),vec3(.88,.55,.21),silk)
+        * (.84+.12*sin(p.x*7.+loom.y)+.07*weave);
+      `).replace('#include <metalnessmap_fragment>', 'float metalnessFactor = .49*silk;')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = .84-.46*silk;');
+  };
+  return m;
 }
 
 export function fitGate(game, iron, bronze) {

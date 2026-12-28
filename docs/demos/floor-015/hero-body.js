@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: true
+// ai_assisted: true · human_reviewed: false
 // Footwork and weight on top of the shared clips: hips that drop, feet that step into a blow and stay on the ground,
 // a chest that winds up and follows through, eyes on the target, and a coat that lags behind the body.
 // Runs after the mixer each frame and only turns bones, so it works on any clip.
@@ -175,16 +175,19 @@ export function createHeroBody({ pivot, model, bone, build = 1, still = false })
     });
   }
 
+  const hipFrame = new THREE.Quaternion();
   /** Lifts the coat off the legs: every joint of every strand is moved out past the leg that would come through it.
    *  With `fit` it only notes how closely this coat hangs when the hero stands still, which is never too close. */
   function drape(fit = false) {
-    pelvis.getWorldQuaternion(q);
+    // turnWorld reuses q for each joint. All six panels need the same
+    // pelvis frame, even after the first panel has hit a leg.
+    pelvis.getWorldQuaternion(hipFrame);
     pelvis.getWorldPosition(H);
-    side.set(1, 0, 0).applyQuaternion(q).setY(0).normalize();
+    side.set(1, 0, 0).applyQuaternion(hipFrame).setY(0).normalize();
     reach.fill(-9);
     strands.forEach((st, n) => {
       const row = st.side > 0 ? 0 : 3;
-      const o = st.dir.copy(st.out).applyQuaternion(q);
+      const o = st.dir.copy(st.out).applyQuaternion(hipFrame);
       o.y = 0; o.normalize();
       for (let i = 0; i < 3; i++) {
         const node = st.links[i];

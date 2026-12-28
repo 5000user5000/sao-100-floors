@@ -19,13 +19,15 @@ vec3 cloudShade(vec3 c, vec3 wp) {
 vec3 discAir(vec3 c, vec3 wp, vec3 fogC) {
   vec3 v = wp - cameraPosition; float d = length(v); vec3 r = v / max(d, 1e-3); float low = exp(-max(0.0, wp.y - 18.0) * 0.0035); float f = 1.0 - exp(-pow(d * uAir * mix(0.50, 1.20, low), 1.12));
   // 峽谷的鹽霧把背景和中景分開，近處留清楚的輪廓。
-  float haze = smoothstep(24.0, 260.0, d) * low * 0.20;
+  float haze = smoothstep(19.0, 205.0, d) * low * 0.32;
   f += (1.0 - f) * haze;
   #ifdef FOG_EXP2
   float lk = max(0.0, fogDensity - 0.0016) * d; f = 1.0 - (1.0 - f) * exp(-lk * lk); // 鹽沼濃霧：核心區加濃時外圈一起淹沒
   #endif
   ${graded ? `if (fogMist.x > 0.0) { float k = v.y / (fogMist.z * 1.6), run = abs(k) > 0.001 ? (1.0 - exp(-k)) / k : 1.0; float a = fogMist.x * uAirMist * min(d, 1400.0) * exp(-max(cameraPosition.y - fogMist.y, 0.0) / (fogMist.z * 1.6)) * run; f = 1.0 - (1.0 - f) * exp(-min(a, 1.35)); }
-  float s = max(dot(r, fogSunDir), 0.0); return mix(c, fogC + fogSunCol * s * s * s, clamp(f, 0.0, 0.97)); }` : `float s = pow(max(dot(r, uAirSun), 0.0), 6.0) * uAirGlowK; return mix(c, mix(fogC, uAirGlow, s), clamp(f, 0.0, 0.96)); }`}
+  float s = max(dot(r, fogSunDir), 0.0);
+  vec3 daylight = fogC * mix(vec3(.78,.92,1.07),vec3(1.),s*s);
+  return mix(c, daylight + fogSunCol * s * s * s, clamp(f, 0.0, 0.97)); }` : `float s = pow(max(dot(r, uAirSun), 0.0), 6.0) * uAirGlowK; return mix(c, mix(fogC, uAirGlow, s), clamp(f, 0.0, 0.96)); }`}
 `;
 /** 把 three 的霧換成空氣透視；wp 為世界座標變數名稱 */
 export function applyAir(shader, wp) {

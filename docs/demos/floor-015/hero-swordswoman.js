@@ -3,6 +3,7 @@
 // She stands on the same bone names and rest pose as the first hero, so the shared clip library drives her as it is.
 // Colour, roughness, metal and occlusion are kept per vertex; one image carries the face and the woven patterns.
 import * as THREE from 'three';
+import { tailor, fastenCape } from './yorin-cut.js';
 import { finish } from './surface-finish.js';
 import { getSmartGltfLoader } from '../../shared/models/rig-loader.js';
 import { withFileUrl } from './disc/files.js';
@@ -19,11 +20,31 @@ const SOLIDS = [
 ];
 
 // Strands thinner than a pixel would only flicker, so with distance they melt into one tone
-const FAR = 'vec3 stepX = dFdx(vViewPosition), stepY = dFdy(vViewPosition); float far = smoothstep(.0012, .0042, min(length(stepX), length(stepY))); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.016, .016, .0185) + .34 * diffuseColor.rgb, far);';
+const FAR = /* glsl */ `
+  float far = smoothstep(.0012, .0042, min(length(dFdx(vViewPosition)), length(dFdy(vViewPosition))));
+  float pin = smoothstep(.18,.38,vMatter.y);
+  vec3 strand = diffuseColor.rgb;
+  strand *= .71 + .29*(1. - smoothstep(.02,.18,strand.r));
+  strand = mix(strand, vec3(.010,.011,.014) + .36*strand, far);
+  diffuseColor.rgb = mix(strand, diffuseColor.rgb, pin);
+`;
+
+const PAINT = /* glsl */ `
+  float painted = 0.;
+  if (vInk.x > 0.) {
+    vec4 ink = texture2D(uSkin, vInk);
+    diffuseColor.rgb = mix(diffuseColor.rgb, ink.rgb, ink.a);
+    painted = ink.a;
+  }
+  // Warm the lower face, keep a soft wedge of shadow under the fringe.
+  float brow = smoothstep(1.509,1.555,vBindHeight) * vMatter.z;
+  diffuseColor.rgb *= mix(vec3(1.),vec3(.99,.90,.84),vMatter.z * (1.-painted));
+  diffuseColor.rgb *= mix(vec3(1.),vec3(.63,.47,.44),brow);
+`;
 
 // How freely each loose thing may swing; by chain name without its number or side
 const LOOSE = {
-  Fall: { drag: 1.5, carry: 0.84, swing: [0.75, 0.42, 0.4, 0.4, 0.4] }, Front: { carry: 0.86, swing: [0.45, 0.35, 0.35] }, Lock: { carry: 0.9, swing: [0.3, 0.3] }, Bang: { carry: 0.95, swing: [0.2] },
+  Fall: { drag: 1.8, rest: .55, stiff: .076, carry: .87, swing: [.46, .34, .36, .38, .4] }, Front: { carry: 0.86, swing: [0.45, 0.35, 0.35] }, Lock: { carry: 0.9, swing: [0.3, 0.3] }, Bang: { carry: 0.95, swing: [0.2] },
   Cape: { drag: 2, carry: 0.86, swing: [0.6, 0.45] }, Tail: { drag: 1.6, carry: 0.82, swing: [0.9, 0.55, 0.5] }
 };
 
@@ -41,14 +62,14 @@ function material(kind, skin, limbs) {
   const own = { uSkin: { value: skin }, uLimbA: { value: limbs.a }, uLimbB: { value: limbs.b } };
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, own);
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 _matter;\nvarying vec4 vMatter;\nvarying vec2 vInk;\nvarying vec3 vFall;\nattribute vec2 ink;' + (kind === 'body' ? OUTSIDE : ''))
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 _matter;\nvarying vec4 vMatter;\nvarying float vBindHeight;\nvarying vec2 vInk;\nvarying vec3 vFall;\nattribute vec2 ink;' + (kind === 'body' ? OUTSIDE : ''))
       .replace('#include <skinning_vertex>', '#include <skinning_vertex>' + (kind === 'body' ? `\nfloat cloth = color.a; if (cloth > .05) { bool coat = cloth > .5; float share = smoothstep(.1, .5, coat ? (cloth - .5) * 2. : cloth * 2.); for (int i = coat ? 2 : 0; i < (coat ? 6 : 2); i++) transformed = clearOf(transformed, uLimbA[i].xyz, uLimbB[i].xyz, uLimbA[i].w, share); }` : ''))
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMatter = _matter; vInk = ink;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMatter = _matter; vInk = ink;\nvBindHeight = 0.;\n#ifdef USE_SKINNING\nvBindHeight = (bindMatrix * vec4(position,1.)).y;\n#endif')
       // hair runs downwards: gravity laid onto the surface, turned with the bones
       .replace('#include <defaultnormal_vertex>', '#include <defaultnormal_vertex>\nvec3 fall = vec3(0., -1., 0.);\n#ifdef USE_SKINNING\nfall = (skinMatrix * vec4(fall, 0.)).xyz;\n#endif\nvFall = normalMatrix * fall;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vMatter;\nvarying vec2 vInk;\nvarying vec3 vFall;\nuniform sampler2D uSkin;')
-      .replace('#include <color_fragment>', `diffuseColor.rgb = vColor.rgb;\n${kind === 'hair' ? FAR : 'float painted = 0.; if (vInk.x > 0.) { vec4 ink = texture2D(uSkin, vInk); diffuseColor.rgb = mix(diffuseColor.rgb, ink.rgb, ink.a); painted = ink.a; }'}`)
-      .replace('#include <roughnessmap_fragment>', kind === 'hair' ? 'float roughnessFactor = mix(roughness * vMatter.x, 1., far);' : 'float roughnessFactor = roughness * vMatter.x;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = metalness * vMatter.y;')
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vMatter;\nvarying float vBindHeight;\nvarying vec2 vInk;\nvarying vec3 vFall;\nuniform sampler2D uSkin;')
+      .replace('#include <color_fragment>', `diffuseColor.rgb = vColor.rgb;\n${kind === 'hair' ? FAR : PAINT}`)
+      .replace('#include <roughnessmap_fragment>', kind === 'hair' ? 'float roughnessFactor = mix(max(.48,vMatter.x), .94, far) * (1.-pin) + pin*.295;' : 'float roughnessFactor = roughness * vMatter.x;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = metalness * vMatter.y;')
       .replace('#include <aomap_fragment>', 'float shut = mix(.35, 1., vMatter.w); reflectedLight.indirectDiffuse *= shut; reflectedLight.indirectSpecular *= shut * shut;' + (kind === 'hair' ? `
 { // two bands across the strands (Kajiya-Kay): a clean one and a softer, tinted one further down
   vec3 N = normal, T = normalize(vFall - N * dot(N, vFall) + vec3(1e-5)), E = normalize(vViewPosition);
@@ -61,9 +82,11 @@ function material(kind, skin, limbs) {
   #endif
   vec3 S = normalize(vec3(.0, .82, .25) + E); float c = dot(normalize(T + N * (.02 + grain * .26)), S); // the sky, always a little above the eye
   sum += reflectedLight.indirectDiffuse * PI / max(diffuseColor.rgb, vec3(.004)) * pow(max(0., 1. - c * c), 46.) * .005;
-  reflectedLight.directSpecular = reflectedLight.directSpecular * .12 * (1. - far) + sum * vMatter.w * (1. - .75 * far); reflectedLight.indirectSpecular *= .35 * (1. - .6 * far);
+  vec3 sheen = reflectedLight.directSpecular * .07 * (1. - far) + sum * vMatter.w * (.46 - .34 * far);
+  reflectedLight.directSpecular = mix(sheen,reflectedLight.directSpecular,pin);
+  reflectedLight.indirectSpecular *= mix(.24 * (1. - .6 * far),1.,pin);
 }` : ` // skin lets some light through: warmer in the shade, never grey
-float flesh = vMatter.z * (1. - .85 * painted); reflectedLight.indirectDiffuse *= mix(vec3(1.), vec3(1.34, 1.13, 1.02), flesh); reflectedLight.directDiffuse *= mix(vec3(1.), vec3(1.10, 1.02, .96), flesh); reflectedLight.indirectSpecular *= mix(.5, 1., vMatter.y) * (1. - .7 * flesh); reflectedLight.directSpecular *= 1. - .6 * flesh;`));
+float flesh = vMatter.z * (1. - .85 * painted); reflectedLight.indirectDiffuse *= mix(vec3(1.), vec3(1.14, 1.02, .98), flesh); reflectedLight.directDiffuse *= mix(vec3(1.), vec3(1.10, 1.02, .96), flesh); reflectedLight.indirectSpecular *= mix(.5, 1., vMatter.y) * (1. - .7 * flesh); reflectedLight.directSpecular *= 1. - .6 * flesh;`));
   };
   m.customProgramCacheKey = () => `f015-swordswoman-${kind}`;
   finish(m, kind);
@@ -115,11 +138,10 @@ export async function loadSwordswoman(clips) {
   for (const f of files) f.scene.traverse((n) => { if (!n.isMesh) return; n.updateWorldMatrix(true, false); frame.copy(n.matrixWorld); pieces[/hair/.test(n.name) ? 'hair' : 'body'].push(n.geometry); n.material.dispose(); });
   const meshes = Object.entries(pieces).filter(([, l]) => l.length).map(([kind, list]) => {
     const mesh = new THREE.SkinnedMesh(join(list, kind), material(kind, skin, limbs)); mesh.name = kind; mesh.frustumCulled = false; mesh.castShadow = mesh.receiveShadow = true;
+    tailor(mesh.geometry, frame, kind === 'hair');
+    if (kind === 'body') fastenCape(mesh.geometry,frame,nodes);
     mesh.bind(skeleton, frame); model.add(mesh); return mesh; // the bind matrix also undoes the 16-bit packing
   });
-  const clasp = makeClasp();
-  clasp.applyMatrix4(inverse[nodes.indexOf(byName.get('Chest'))]);
-  byName.get('Chest').add(clasp);
   const weapon = new THREE.Group(); weapon.name = 'swordswoman_sword';
   sword.scene.updateMatrixWorld(true); sword.scene.traverse((n) => { if (n.isMesh) { const g = join([n.geometry], 'sword'), m = new THREE.Mesh(g, material('steel', skin, limbs)); m.applyMatrix4(n.matrixWorld); m.castShadow = m.receiveShadow = true; weapon.add(m); } });
   const arm = byName.get('ArmL'), cape = byName.get('CapeRoot'), armRest = arm.quaternion.clone().invert(), capeRest = cape.quaternion.clone(), turn = new THREE.Quaternion(), none = new THREE.Quaternion();
@@ -128,6 +150,24 @@ export async function loadSwordswoman(clips) {
   const fists = ['L', 'R'].map((side) => ({ hand: bone('Hand' + side), all: bone('Fingers' + side), full: side === 'R', now: 0,
     joints: Object.entries(rig.closed).filter(([n]) => n.endsWith('.' + side)).map(([n, q]) => { const b = bone(n.replace('.', '')); return { b, open: b.quaternion.clone(), shut: new THREE.Quaternion().fromArray(q) }; }) }));
   const y = new THREE.Vector3(), toModel = new THREE.Matrix4();
+  const scabbard = bone('Scab1'), seam = [bone('Side2L'),bone('Side3L')];
+  const axis = new THREE.Vector3(), outward = new THREE.Vector3(), lift = new THREE.Quaternion();
+  // Capsule collisions can choose the inner side of the cloth on a long
+  // stride. Keep the rigid sheath outside the left seam in pelvis space.
+  function clearSeam() {
+    const hip = scabbard.parent;
+    axis.set(0,1,0).applyQuaternion(scabbard.quaternion);
+    if (axis.y >= 0) return;
+    let slope = axis.x / -axis.y;
+    for (const joint of seam) {
+      hip.worldToLocal(joint.getWorldPosition(y)).sub(scabbard.position);
+      if (y.y < -.075) slope = Math.max(slope, (y.x+.021) / -y.y);
+    }
+    outward.copy(axis);
+    outward.x = Math.max(axis.x,Math.min(1.04,slope)*-axis.y);
+    scabbard.quaternion.premultiply(lift.setFromUnitVectors(axis,outward.normalize()));
+    scabbard.updateWorldMatrix(false,true);
+  }
   return {
     model, meshes, weapon, grip: rig.grip, length: rig.length, height: rig.height, bone, triangles: rig.triangles,
     animations: fitClips(clips, rig.legs),
@@ -136,6 +176,7 @@ export async function loadSwordswoman(clips) {
     dress() { turn.copy(arm.quaternion).multiply(armRest); const a = 2 * Math.acos(Math.min(1, Math.abs(turn.w))); cape.quaternion.copy(none).slerp(turn, a > 0 ? Math.min(0.8, 1.2 / a) : 0).multiply(capeRest); }, // an arm held overhead slips out from under it
     /** Tells the cloth where arms and legs are; last, when every bone is in place. */
     feel() {
+      clearSeam();
       model.updateWorldMatrix(true, false); toModel.copy(model.matrixWorld).invert();
       LIMBS.forEach(([a, b], i) => { for (const [n, v] of [[a, limbs.a[i]], [b, limbs.b[i]]]) { y.setFromMatrixPosition(bone(n).matrixWorld).applyMatrix4(toModel); v.x = y.x; v.y = y.y; v.z = y.z; } });
     },
@@ -149,42 +190,8 @@ export async function loadSwordswoman(clips) {
     },
     /** Puts her longsword back into its scabbard, for when she carries something else. */
     sheathe() { weapon.position.fromArray(rig.sheath.at); weapon.quaternion.fromArray(rig.sheath.turn); bone('Scab1').add(weapon); },
-    dispose() { clasp.geometry.dispose(); clasp.material.dispose(); skin.dispose(); weapon.traverse((n) => { n.geometry?.dispose(); n.material?.dispose(); }); },
+    dispose() { skin.dispose(); weapon.traverse((n) => { n.geometry?.dispose(); n.material?.dispose(); }); },
     /** Seats the palm socket where her own fist closes. */
     seat(socket) { socket.position.fromArray(rig.palm.at); socket.quaternion.fromArray(rig.palm.turn); }
   };
-}
-
-// Chased brass tide dial. One coloured mesh on the harness, in bind metres.
-// The outer cage cups the existing garnet on the crossing of the cape strap.
-function makeClasp() {
-  const xyz = [], colors = [];
-  function set(geo, shade, x,y,z, angle=0) {
-    const g = geo.index ? geo.toNonIndexed() : geo;
-    const c = new THREE.Color(shade);
-    g.rotateZ(angle).translate(x,y,z);
-    for (let i=0;i<g.attributes.position.count;i++) {
-      const p = g.attributes.position;
-      xyz.push(p.getX(i),p.getY(i),p.getZ(i));
-      colors.push(c.r,c.g,c.b);
-    }
-  }
-  const brass = 0xe2af61;
-  set(new THREE.TorusGeometry(.034,.0034,6,24),brass,0,0,0);
-  set(new THREE.TorusGeometry(.025,.002,6,16),0x764627,0,0,.002);
-  for (let i=0;i<8;i++) {
-    const a = i*Math.PI/4;
-    const fin = new THREE.OctahedronGeometry(1).scale(.006,i%2 ? .014 : .021,.004);
-    set(fin,brass,-.026*Math.sin(a),.026*Math.cos(a),.005,a);
-  }
-  set(new THREE.IcosahedronGeometry(.018,1).scale(.85,1,.65),0xb4222b,0,0,.007);
-  set(new THREE.OctahedronGeometry(.009).scale(.7,1.6,.6),brass,0,-.052,.004);
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position',new THREE.Float32BufferAttribute(xyz,3));
-  geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
-  geo.rotateY(.32).translate(.104,1.293,.133);
-  geo.computeVertexNormals();
-  const pin = new THREE.Mesh(geo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.31,metalness:.68}));
-  pin.name = 'tide-dial';
-  return pin;
 }
