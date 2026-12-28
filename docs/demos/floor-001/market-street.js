@@ -199,8 +199,9 @@ function buildHouse(m, plot, glass) {
   }
   for(let i=-5;i<=5;i++) box(wood,i*w/10,3.45,4.26,.17,.29,.78);
   const sx = door*bay;
+  const sign = shopName(plot.name,plot.trim);
   box(wood,sx,3.17,4.55,2.57,.57,.11);
-  add(shopName(plot.name,plot.trim),new THREE.PlaneGeometry(2.48,.51),sx,3.17,4.61);
+  add(sign,new THREE.PlaneGeometry(2.48,.51),sx,3.17,4.61);
   for(const dx of [-1.02,1.02]) box(iron,sx+dx,3.51,4.54,.045,.22,.06);
 
   if (balcony) {
@@ -296,7 +297,13 @@ function buildHouse(m, plot, glass) {
   box(stone,cx,top+3,-1.76,.9,6.2,.96);
   for(const y of [5.7,6.1]) box(stone,cx,top+y,-1.76,1.16,.2,1.2);
   for(const s of [-1,1]) add(tile,new THREE.CylinderGeometry(.14,.17,.48,10),cx+s*.2,top+6.4,-1.76);
-  return finish(plot.name);
+  const house = finish(plot.name);
+  house.userData.disposePrivate = () => {
+    house.traverse(o => { if (o.isMesh) o.geometry?.dispose(); });
+    sign.map?.dispose();
+    for (const mat of [stone, surround, plaster, wood, shutter, tile, leaves, flowers, sign]) mat.dispose();
+  };
+  return house;
 }
 
 export function buildMarketStreet(m,scene,colliders,loadModel) {
@@ -322,6 +329,7 @@ export function buildMarketStreet(m,scene,colliders,loadModel) {
         if(material?.color && !done.has(material)) { done.add(material); material.color.multiply(new THREE.Color(1.5,1.34,1.1)); }
       });
       scene.remove(house);
+      house.userData.disposePrivate?.();
       scene.add(res.group);
     });
   }

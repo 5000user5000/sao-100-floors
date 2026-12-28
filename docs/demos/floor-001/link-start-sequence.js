@@ -301,12 +301,20 @@ export function runCanonLinkStart({ overlayEl, canvasEl, audioEngine, onComplete
 
     overlayEl.classList.remove('active');
     try {
+      if (barInst) barInst.dispose();
       if (barGeo) barGeo.dispose();
       if (barMat) barMat.dispose();
+      if (ringInst) ringInst.dispose();
       if (ringGeo) ringGeo.dispose();
       if (ringMat) ringMat.dispose();
       sensePillars.forEach(p => { p.geometry.dispose(); p.material.dispose(); });
-      if (composer) composer.dispose();
+      if (composer) {
+        for (const p of composer.passes) {
+          p.materialHighPassFilter?.dispose?.();
+          p.dispose?.();
+        }
+        composer.dispose();
+      }
       if (renderer) {
         renderer.dispose();
         renderer.forceContextLoss?.();
@@ -425,6 +433,11 @@ export function runCanonLinkStart({ overlayEl, canvasEl, audioEngine, onComplete
           try {
             composer.render();
           } catch {
+            for (const p of composer.passes) {
+              p.materialHighPassFilter?.dispose?.();
+              p.dispose?.();
+            }
+            composer.dispose();
             composer = null;
             renderer.render(scene, camera);
           }

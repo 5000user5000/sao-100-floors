@@ -826,6 +826,10 @@ function loop(now) {
     return;
   }
   requestAnimationFrame(loop);
+  if (document.hidden) {
+    previous = now;
+    return;
+  }
   if (!isDue(now)) return;
   const elapsed = now - previous;
   previous = now;
@@ -855,9 +859,12 @@ function savePlace() {
 }
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
+    controls.letGo();
     sound.pause();
     savePlace();
   } else {
+    stage.budget.rest();
+    previous = performance.now();
     sound.wake();
     learned.refresh(); // 另一個分頁剛學會的
   }
