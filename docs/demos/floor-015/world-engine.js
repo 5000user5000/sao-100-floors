@@ -12,6 +12,7 @@ import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { createFloor15PostPipeline, BLOOM_LAYER } from './world-post.js';
 import { buildFloor15Ecology } from './world-ecology.js';
 import { createTownKit, createFlames } from './world-town.js';
+import { CORE_SOLIDS } from './core-solids.js';
 import { createFlora } from './world-flora.js';
 import { installFloor15Grade, setGradeMood, updateGrade } from './world-grade.js';
 import { loadSharedGlb } from './shared-rig-loader.js';
@@ -1711,7 +1712,7 @@ export class Floor015WorldEngine {
     NICHES.map((n) => ({ ...n, x: n.x + n.dir * 4.4, topX: n.x })).forEach(n => {
       const baseY = getFloor15Height(n.x, n.z);
       this.interactables.push(
-        { id: `ladder_up_${n.id}`, type: 'ladder_up', niche: n, x: n.x, y: baseY, z: n.z, radius: 4.8, label: `[E] 攀爬鐵梯登上 ${n.name}`, labelEn: `[E] Climb Ladder to ${trFrozen(n.name)}` },
+        { id: `ladder_up_${n.id}`, type: 'ladder_up', niche: n, x: n.x, y: baseY, z: n.z, radius: 4.8, label: `[E] 攀爬鐵梯登上 ${n.name}` },
         { id: `ladder_dn_${n.id}`, type: 'ladder_dn', niche: n, x: n.topX, y: 20.5, z: n.z, radius: 4.5, label: `[E] 沿鐵梯下回白殼鹽灘 / 檢視石龕`, labelEn: '[E] Climb Down to White Crustflat' }
       );
     });
@@ -1754,7 +1755,7 @@ export class Floor015WorldEngine {
       engine: this,
       onAsyncUpdate: () => { this._shadowDirty = true; this.menuDirty = true; }
     });
-    this.colliders.push(...this.town.colliders);
+    this.colliders.push(...this.town.colliders, ...CORE_SOLIDS);
     this.npcCore = createCoreNpcLife(this, { registry: this.npcRegistry, loadModel: (url, options) => loadModelFromUrl(npcUrl(url), options), getWalkableHeight: getFloor15WalkableHeight });
     this.town.build();
     this.flames.build();
@@ -4090,9 +4091,11 @@ export class Floor015WorldEngine {
         const q = this.state.quests.quench_seal;
         if (q.status === 'available') q.status = 'active';
         q.sunkenIron = Math.min(3, (q.sunkenIron || 0) + 1);
+        const nextHintZh = q.sunkenIron >= 3 ? (q.rubbed ? ' — 可回報西岸鐵匠克勞斯！' : ' — 下一步：最低潮前往沉鐵淬火室拓印石碑！') : '';
+        const nextHintEn = q.sunkenIron >= 3 ? (q.rubbed ? ' — report to Klaus in Brinehold!' : ' — next: rub the stele in the Submerged Quench-Vault at lowest tide!') : '';
         this.cb.onToast?.(say(
-          `⚒️ 退潮採得「潮蝕沉鐵」×1！（沉鐵淬火進度 ${q.sunkenIron}/3${q.sunkenIron >= 3 ? ' — 可回報西岸鐵匠克勞斯！' : ''}）`,
-          `⚒️ Recovered Tide-Worn Sunken Iron ×1! (Progress ${q.sunkenIron}/3${q.sunkenIron >= 3 ? ' — report to Klaus in Brinehold!' : ''})`
+          `⚒️ 退潮採得「潮蝕沉鐵」×1！（沉鐵淬火進度 ${q.sunkenIron}/3${nextHintZh}）`,
+          `⚒️ Recovered Tide-Worn Sunken Iron ×1! (Progress ${q.sunkenIron}/3${nextHintEn})`
         ), 'good');
       } else if (nd.kind === 'iron_ore') {
         this.state.materials.weathered_steel_ore = (this.state.materials.weathered_steel_ore || 0) + 1;
@@ -5327,11 +5330,16 @@ export class Floor015WorldEngine {
       const d = Math.hypot(this.playerPos.x - it.x, this.playerPos.z - it.z);
       const dy = Math.abs(this.playerPos.y - it.y);
       const prompt = isEn() ? (it.labelEn || trFrozen(it.label)) : it.label;
+      const isNamedNpc = it.type === 'npc' && !String(it.npcId || '').startsWith('crowd:');
+      const isQuestObj = it.type === 'disc' || it.type === 'pipe' || it.type === 'winch' || it.type === 'sluice_valve'
+        || it.type === 'boss_portal' || it.type === 'puzzle_device' || it.type === 'vault_decoy'
+        || it.type === 'vault_stele' || it.type === 'ladder_up' || it.type === 'ladder_dn' || it.type === 'cableway';
+      const tier = it.type === 'disc' ? 0 : ((isNamedNpc || isQuestObj) ? 4 : 8);
       return {
         id: it.id,
-        distance: d,
-        range: it.radius,
-        available: dy < 4.5 && (it.type !== 'ore' || it.cooldown <= 0),
+        distance: d + tier,
+        range: it.radius + tier,
+        available: d <= it.radius && dy < 4.5 && (it.type !== 'ore' || it.cooldown <= 0),
         prompt,
         use: () => this._executeInteractable(it),
         _raw: it

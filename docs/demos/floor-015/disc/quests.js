@@ -60,7 +60,8 @@ export class DiscStory {
       const d = currentStep(st, q); if (!d) continue; if (d.k === 'talk' || d.k === 'choice') { const p = this._person(d.at); if (p) T.push({ ...p, id: `${q.id}:t${s.step}`, kind: 'turn', q, d }); } else { const p = this._spot(d, s.got || 0); T.push({ ...p, id: `${q.id}:${s.step}.${s.got || 0}`, kind: 'goal', q, d }); }
     }
   }
-  marks() { if (this.dirty) this._rebuild(); return this.targets.filter((t) => t.kind !== 'new' || Math.hypot(t.x - this.engine.playerPos.x, t.z - this.engine.playerPos.z) < 520); }
+  _follow() { for (const t of this.targets) if (t.npc) { t.x = t.npc.wx ?? t.npc.x; t.y = t.npc.wy ?? t.npc.y0 ?? t.npc.y; t.z = t.npc.wz ?? t.npc.z; } }
+  marks() { if (this.dirty) this._rebuild(); this._follow(); return this.targets.filter((t) => t.kind !== 'new' || Math.hypot(t.x - this.engine.playerPos.x, t.z - this.engine.playerPos.z) < 520); }
 
   _icon(kind) { const k = `i:${kind}`; if (this.tex.has(k)) return this.tex.get(k); const [t, c] = ICON[kind], v = document.createElement('canvas'); v.width = v.height = 96; const g = v.getContext('2d'); g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = kind === 'goal' ? '700 64px sans-serif' : '900 84px Georgia, serif'; g.lineJoin = 'round'; g.lineWidth = 12; g.strokeStyle = 'rgba(18,14,8,.82)'; g.strokeText(t, 48, 52); g.fillStyle = c; g.fillText(t, 48, 52); const x = new THREE.CanvasTexture(v); x.colorSpace = THREE.SRGBColorSpace; this.tex.set(k, x); return x; }
   _name(id) { const en = isEn(), k = `n:${en ? 'en' : 'zh'}:${id}`; if (this.tex.has(k)) return this.tex.get(k); const [n, r] = (en && FOLK_EN[id]) ? FOLK_EN[id] : FOLK[id], v = document.createElement('canvas'); v.width = 384; v.height = 96; const g = v.getContext('2d'); g.textAlign = 'center'; g.lineJoin = 'round'; g.strokeStyle = 'rgba(10,14,20,.86)'; g.lineWidth = 7; g.font = '700 38px "Noto Sans TC", sans-serif'; g.strokeText(n, 192, 40, 368); g.fillStyle = '#f7efdc'; g.fillText(n, 192, 40, 368); g.font = '500 25px "Noto Sans TC", sans-serif'; g.lineWidth = 5; g.strokeText(r, 192, 78, 368); g.fillStyle = '#d6bd86'; g.fillText(r, 192, 78, 368); const x = new THREE.CanvasTexture(v); x.colorSpace = THREE.SRGBColorSpace; this.tex.set(k, x); return x; }
@@ -78,6 +79,7 @@ export class DiscStory {
 
   /** 每 0.25 秒整理附近的標記與互動點 */
   _sync(p) {
+    this._follow();
     const e = this.engine, C = this.disc.crowd, near = []; for (const t of this.targets) { const d = Math.hypot(t.x - p.x, t.z - p.z); if (d < 150 && Math.abs(t.y - p.y) < 60) near.push([d, t]); } near.sort((a, b) => a[0] - b[0]); this._near = near.slice(0, 5).map((x) => x[1]);
     this._folk = []; const want = new Map(); if (C?.ready) {
       const R = []; for (const q of C.active) { const d = Math.hypot((q.wx ?? q.x) - p.x, (q.wz ?? q.z) - p.z); if (q.named && d < 26 && this._folk.length < 3) this._folk.push(q); if (d < REACH) R.push([d - (q.named ? 9 : 0), q]); }
@@ -177,9 +179,13 @@ export class DiscStory {
     });
     return en ? (s.startsWith('“') ? s : `“${s}”`) : (s.startsWith('「') ? s : `「${s}」`);
   }
+  _timerSec(s) {
+    if (!s?.t0) return -1;
+    return s.t0 > 1e9 ? (Date.now() / 1000 - s.t0) : (this.engine.elapsed - s.t0);
+  }
   _timed(x, c, sayTxt) {
     if (!c.timed) return sayTxt;
-    const s = this.engine.elapsed - (this.state[x.id].t0 || -1e9);
+    const s = this._timerSec(this.state[x.id]);
     if (isEn()) {
       return s > 0 && s <= c.timed
         ? `${sayTxt}\n\n“${Math.round(s)} seconds! Faster than the manual.” Sophie presses the hourglass into your hand.`
@@ -242,7 +248,7 @@ export class DiscStory {
       e.cb.onOpenPuzzle?.({ questId: t.q.id, kind: t.d.kind, title: isEn() && se?.title ? se.title : t.d.title, onSolved: () => { if (currentStep(this.state, t.q) === t.d) this._step(t.q); } });
       return;
     }
-    if (t.d.timer) s.t0 = e.elapsed;
+    if (t.d.timer) s.t0 = Date.now() / 1000;
     const gotIdx = s.got || 0;
     const line = (isEn() && Array.isArray(se?.say) && se.say[gotIdx]) ? se.say[gotIdx] : t.d.say?.[gotIdx];
     e.audio.playUiPing?.(720); this._step(t.q, null, line);
@@ -261,7 +267,7 @@ export class DiscStory {
   async _finish(x, opt, c, stepIdx = -1, optIdx = -1) {
     const e = this.engine, S = e.state, s = S.quests[x.id], L = e.questLog, add = (o, k) => { for (const i in k || {}) o[i] = (o[i] || 0) + k[i]; }; if (s.status === 'completed') return; s.status = 'completed'; s.choice = opt?.flag || null; this.dirty = true;
     try { await L?.accept?.(15, x.id); for (const k of ['accept', 'work', 'report']) await L?.advance?.(15, x.id, k); await L?.claim?.(15, x.id); } catch (err) { console.warn('[Floor015] quest log unavailable:', err); }
-    let col = x.reward.col, title = x.reward.title; if (c.timed) { const t = e.elapsed - (s.t0 || -1e9); if (t > 0 && t <= c.timed) { col += 400; title = '三分鐘的火'; } }
+    let col = x.reward.col, title = x.reward.title; if (c.timed) { const t = this._timerSec(s); if (t > 0 && t <= c.timed) { col += 400; title = '三分鐘的火'; } }
     S.col += col; e.gainExp(x.reward.exp || 0); add(S.items, x.reward.items); add(S.materials, x.reward.mats); add(S.items, opt?.items); add(S.materials, opt?.mats); if (title) S.title = title; if (x.flag) S.world_flags[x.flag] = true; if (opt?.flag) S.world_flags[opt.flag] = true;
     e.audio.playQuestComplete?.();
     const qe = qEn(x), oe = optIdx >= 0 ? stepEn(x, stepIdx)?.opts?.[optIdx] : null;
@@ -277,7 +283,7 @@ export class DiscStory {
 
   /** 左上角的任務追蹤：離玩家最近的進行中目標 */
   tracked() {
-    if (this.dirty) this._rebuild(); const p = this.engine.playerPos; let best = null, bd = 1e9, n = 0; for (const t of this.targets) if (t.kind !== 'new') { n++; const d = Math.hypot(t.x - p.x, t.z - p.z); if (d < bd) { bd = d; best = t; } } if (!best) return null;
+    if (this.dirty) this._rebuild(); this._follow(); const p = this.engine.playerPos; let best = null, bd = 1e9, n = 0; for (const t of this.targets) if (t.kind !== 'new') { n++; const d = Math.hypot(t.x - p.x, t.z - p.z); if (d < bd) { bd = d; best = t; } } if (!best) return null;
     const en = isEn(), a = Math.atan2(best.x - p.x, -(best.z - p.z));
     const dir = (en ? ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'] : ['北', '東北', '東', '東南', '南', '西南', '西', '西北'])[(Math.round(a / (Math.PI / 4)) + 8) % 8];
     const s = this.state[best.q.id], qe = qEn(best.q), se = stepEn(best.q, s.step);
