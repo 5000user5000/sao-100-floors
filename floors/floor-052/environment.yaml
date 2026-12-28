@@ -5,7 +5,7 @@ zone_name: "懸穀城與逆秤糧廊"
 ai_assisted: true
 ai_role: "AI 依層主方向撰寫規格、製作遊戲，數值取自遊戲程式，層主已審閱"
 human_curator: "@dick12339-arch"
-human_reviewed: false
+human_reviewed: true
 
 physics:
   gravity_m_s2: 9.81
