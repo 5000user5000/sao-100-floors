@@ -2,7 +2,7 @@
 floor: 29
 name_zh: "第 29 層：薄冰湖與繫舟鎮"
 name_en: "Floor 29: Thin Ice Lake and Moorwick"
-status: "draft"
+status: "beta3d"
 floor_keeper: "@dick12339-arch"
 canon_anchor: false
 diameter_km: 7.2
@@ -125,7 +125,7 @@ human_reviewed: true
 
 ## 7. 可玩版本
 
-3D 版本製作中，會另外送 PR。本頁標「遊戲」的數值取自製作中的版本。
+3D 版本在 `docs/demos/floor-029/`。本頁標「遊戲」的數值以那裡的程式為準。完工標準的對照在 [`gold-checklist.md`](./gold-checklist.md)。
 
 ## 8. 其他規格
 

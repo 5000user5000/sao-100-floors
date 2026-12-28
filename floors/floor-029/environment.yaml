@@ -1,4 +1,4 @@
-# 第 29 層全感官環境規格。全部為本計畫原創。標「遊戲」的數值取自製作中的 3D 版本，會另外送 PR
+# 第 29 層全感官環境規格。全部為本計畫原創。標「遊戲」的數值取自 docs/demos/floor-029 的程式
 floor: 29
 zone_id: "floor-029-moorwick"
 zone_name: "繫舟鎮與薄冰湖"
@@ -35,7 +35,7 @@ climate:
     - state: "sudden_blizzard"
       probability: 0.08
       kind: "snow"
-  weather_note: "遊戲目前只有小雪，晴、霧、暴風雪還沒做"
+  weather_note: "遊戲照這個比例輪流，一段 210 秒，前 20 秒慢慢換。湖霧時狼的察覺距離少 5 公尺"
 
 lighting:
   sky_dome_ceiling_height_m: 380
@@ -123,3 +123,4 @@ gameplay_modifiers:
   grip:
     source: "遊戲"
     turn_response: {ground: 13, ice: 5.2, ice_with_spikes: 9}
+    ground_note: "地面再乘上 (摩擦 ÷ 0.62) 的 1.4 次方。全速放開方向後的滑行距離：石板 0.5 公尺、雪地 1.1 公尺、冰面 1.4 公尺"
