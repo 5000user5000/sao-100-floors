@@ -73,7 +73,7 @@ PORT=8068 node floors/floor-068/session.browser.mjs --sparse --retry
 node floors/floor-068/models.mjs
 ```
 
-- **錯誤**表示本層會壞，例如檔案不見、改名、用了讀不懂的格式，或減面索引已不相符。訊息會寫出模型與原因。
+- **錯誤**表示本層會壞，例如檔案不見、改名、用了讀不懂的格式、減面索引已不相符，或主倉外的檔案換了版本。訊息會寫出模型與原因。
 - **提醒**表示檔案變了但仍可使用，請看過畫面再更新清單。加上 `--strict` 會把提醒也當成失敗。
 
 確認新模型可用後，更新清單並重算不相符的索引。重算需要 `meshoptimizer` 1.3.0，可放在執行目錄或 `NODE_PATH` 找得到的地方：
@@ -85,11 +85,28 @@ node floors/floor-068/models.mjs --update --cut gear,barrel
 
 第二行指定重算哪些索引。面數上限與誤差記在 `models.json` 的 `settings`，請勿為了通過檢查而放寬。`traveler` 與 `traveler_far` 找不到當初的設定，主角模型若更新，需要重新決定。
 
+### 放在主倉外的素材
+
+第 90 層的素材已移到資產倉（[#684](https://github.com/waterdolphinkiller/sao-100-floors/issues/684)）。本層借用第 15、90 層的模型與貼圖時，由 [files.js](../../docs/demos/floor-068/files.js) 透過[共用資產載入器](../../docs/shared/assets/README.md)（S44）讀取：
+
+- 路徑不變。檔案列在該層的 `asset-manifest.json` 時，由載入器下載、核對並快取。沒有列出的照舊讀該層資料夾，日後登記時本層不必再改。
+- 本機預覽時，磁碟上的檔案優先。
+- 其他樓層開始外置時，把資料夾加進 `files.js` 的 `lenders`。
+- `models.mjs` 會核對磁碟上沒有的檔案，清單上的版本是否與 `models.json` 相同。版本不同時，依訊息先抓回檔案，再檢查並更新。
+
+離線試玩前，先在倉庫根目錄抓回檔案。抓回的檔案請不要提交：
+
+```sh
+node scripts/asset_manifest.mjs --fetch docs/demos/floor-090
+```
+
 ### 載入失敗時
 
 | 情況 | 畫面與處理 |
 |---|---|
-| 網路中斷或伺服器暫時出錯 | 最多試三次，仍失敗則顯示替身 |
+| 網路中斷或伺服器暫時出錯 | 最多試三次，仍失敗則顯示替身。外置的檔案每次都會試資產倉與原本的位置 |
+| 資產倉限制下載次數 | 改讀原本的位置。原檔已移除時，要等 60 秒以內就等候並在載入畫面顯示秒數，更久則直接顯示替身 |
+| 讀不到或讀不懂 `asset-manifest.json` | 改讀原本的位置，主控台留下警告。原檔已移除時顯示替身 |
 | 檔案不存在、格式讀不懂 | 不重試，直接顯示替身 |
 | KTX2 解碼器載不到 | 保留模型形狀，改用素色 |
 | 減面索引遺失或不相符 | 使用完整模型，面數會增加，但外形正確 |
@@ -98,14 +115,14 @@ node floors/floor-068/models.mjs --update --cut gear,barrel
 
 ### 測試
 
-本層 Node 測試的指令不變，已包含 `models.test.mjs`。瀏覽器測試會載入全部擺設，並模擬不同顯示卡格式與 11 種故障：
+本層 Node 測試的指令不變，已包含 `models.test.mjs`。瀏覽器測試會載入全部擺設，並模擬不同顯示卡格式、各種故障，以及第 90 層移除原檔後的下載、快取、限流與離場。其中三項會連到資產倉，需要網路：
 
 ```sh
 PORT=8068 node floors/floor-068/models.browser.mjs
 PORT=8068 ENGINE=webkit node floors/floor-068/models.browser.mjs
 ```
 
-故障由攔截網路請求產生，不會更動任何樓層的檔案。
+故障由攔截網路請求產生，不會更動任何樓層的檔案。第 90 層移除原檔後，`models.test.mjs` 也會從資產倉下載兩個模型來測，離線時請先用上面的 `--fetch` 抓回檔案。
 
 ### 修復前後
 

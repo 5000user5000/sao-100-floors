@@ -4,12 +4,21 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { borrowed, check, record } from './models.mjs';
+import { borrowed, check, listed, record } from './models.mjs';
+import { createAssets, manifestProblems } from '../../docs/shared/assets/assets.js';
 // After models.mjs, which teaches Node the page's import map.
 const { plain } = await import('../../docs/demos/floor-068/standin.js'), { shelf } = await import('../../docs/demos/floor-068/props.js');
 
-const root = fileURLToPath(new URL('../../', import.meta.url)), real = path => existsSync(root + path) ? readFileSync(root + path) : null;
-const barrel = borrowed().barrel, also = borrowed().crate_open, told = list => list.map(x => `${x.name} ${x.kind}`);
+const { lenders } = await import('../../docs/demos/floor-068/files.js'), { stuff } = await import('../../docs/demos/floor-068/level/stuff.js');
+
+const root = fileURLToPath(new URL('../../', import.meta.url)), barrel = borrowed().barrel, also = borrowed().crate_open, fetched = new Map();
+const real = path => fetched.get(path) ?? (existsSync(root + path) ? readFileSync(root + path) : null);
+// Some tests take these two apart. If their floor has moved them out of the repository, download them as the game would.
+for (const path of [barrel, also]) if (!real(path)) {
+  const floor = path.split('/').slice(0, 3).join('/') + '/', store = createAssets({ base: 'http://localhost/', manifest: JSON.parse(real(floor + 'asset-manifest.json')), localFirst: false });
+  fetched.set(path, Buffer.from(await store.bytes(path.slice(floor.length))));
+}
+const told = list => list.map(x => `${x.name} ${x.kind}`);
 // Look at the barrel alone, with one file changed on the way.
 const alone = (path, change) => { const { models } = record(); return check({ read: p => p === path ? change(real(p)) : real(p), wanted: { barrel }, list: { barrel: models.barrel } }); };
 const rewrite = (data, change) => { const long = data.readUInt32LE(12), text = change(data.subarray(20, 20 + long).toString()); assert.equal(Buffer.byteLength(text), long); return Buffer.concat([data.subarray(0, 20), Buffer.from(text), data.subarray(20 + long)]); };
@@ -24,7 +33,20 @@ test('a new coat of paint is reported and breaks nothing', () => {
   });
   assert.deepEqual(errors, []); assert.deepEqual(told(warnings), ['barrel changed']); assert.match(warnings[0].text, /shape is the same/);
 });
-test('a model that is gone is named', () => { const { errors } = alone(barrel, () => null); assert.deepEqual(told(errors), ['barrel missing']); assert.match(errors[0].text, /f090_barrel_single\.glb is gone/); });
+// The barrel is not on disk. `change` edits what its floor's list says about it.
+const outside = change => {
+  const file = 'models/props/f090_barrel_single.glb', book = 'docs/demos/floor-090/asset-manifest.json', { models } = record();
+  return check({ read: p => { if (p === barrel) return null; if (p !== book) return real(p); const list = JSON.parse(real(p)); change(list.files, file); return Buffer.from(JSON.stringify(list)); }, wanted: { barrel }, list: { barrel: models.barrel } });
+};
+test('a model kept outside the repository is known by its floor’s list', () => {
+  const { errors, warnings } = outside(() => {}); assert.deepEqual([...errors, ...warnings], []);
+  const newer = outside((files, file) => { files[file].sha256 = '0'.repeat(64); }); assert.deepEqual(told(newer.errors), ['barrel version']); assert.match(newer.errors[0].text, /--fetch docs\/demos\/floor-090,/);
+});
+test('the lists of the floors that lend to us can be read, and every picture on our walls is there or listed', () => {
+  for (const floor of lenders) assert.deepEqual(manifestProblems(JSON.parse(real(`docs/demos/${floor}asset-manifest.json`))), [], floor);
+  for (const [name, { from = {} }] of Object.entries(stuff)) for (const url of Object.values(from)) { const path = url.replace('../', 'docs/demos/'); assert.ok(existsSync(root + path) || listed(path), `${name}: ${path}`); }
+});
+test('a model that is gone is named', () => { const { errors } = outside((files, file) => { delete files[file]; }); assert.deepEqual(told(errors), ['barrel missing']); assert.match(errors[0].text, /f090_barrel_single\.glb is gone/); });
 test('a model that only moved is found again', () => {
   const { models } = record(), { errors } = check({ read: p => p === 'docs/old/barrel.glb' ? null : real(p), wanted: { barrel: 'docs/old/barrel.glb' }, list: { barrel: models.barrel }, book: {} });
   assert.match(errors[0].text, /now at docs\/demos\/floor-090\/models\/props\/f090_barrel_single\.glb/);

@@ -15,6 +15,7 @@ import { createStage } from './stage.js';
 import { raiseCity, views } from './quarry.js';
 import { openPictures, closePictures } from './pictures.js';
 import { degraded } from './borrow.js';
+import { whenQueued, closeLoans } from './files.js';
 import { createWalk } from './walk.js';
 import { createMechanisms } from './mechanisms.js';
 import { traveler } from './traveler.js';
@@ -89,6 +90,7 @@ async function openShared() {
 }
 const scene = new T.Scene(), camera = new T.PerspectiveCamera(FOV, innerWidth / innerHeight, 0.1, 1200); camera.userData.eye = true; scene.add(camera);
 const stage = createStage({ canvas, scene, camera, touch, still: prefs.quiet }), { renderer } = stage;
+whenQueued(seconds => hud.loading(t(`下載人數較多，約 ${seconds} 秒後繼續`, `Many visitors. Continuing in about ${seconds} s`)));
 openPictures(renderer); // Before anything is borrowed: some floors pack their pictures for the graphics card.
 const [built, hero, rules, shared] = await Promise.all([
   raiseCity(scene, { size: touch ? 512 : 1024, report: loading }),
@@ -402,7 +404,7 @@ export function dispose() {
       for (const u of Object.values(m.uniforms ?? {})) if (u.value?.isTexture && !u.value.isRenderTargetTexture) all.add(u.value);
     }
   });
-  fx.dispose(); hero.dispose(); closePictures();
+  fx.dispose(); hero.dispose(); closePictures(); closeLoans();
   for (const x of all) x.dispose();
   stage.dispose();
 }
