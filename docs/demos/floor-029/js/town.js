@@ -1,3 +1,4 @@
+import { buildRelay } from './relay.js';
 // 繫舟鎮：木屋、碼頭、鍛冶棚、轉移門；霜針林營地；沉舟灣；繫船柱
 import * as THREE from 'three';
 import { Kit, mat4, snowSlab, hullGeo, icicles, snowCapGeo } from './build.js';
@@ -100,7 +101,7 @@ export function buildTown(W) {
   const flags=[];
   // 旗串
   for (const [a, b] of [[[-11.5, 6.6, 113.4], [11.6, 6.6, 113.2]], [[-14, 6.2, 172], [14, 6.2, 172]], [[-32, 7, 132.8], [-32, 7, 150]], [[33, 7, 131.8], [33, 7, 150]], [[-28.5, 6.4, 151], [-14, 6.2, 172]], [[28.5, 6.4, 151], [14, 6.2, 172]]]) for (let i = 0; i < 22; i++) { const t = i / 22, x = lerp(a[0], b[0], t), z = lerp(a[2], b[2], t), y = gy(x, z) + a[1] - Math.sin(t * Math.PI) * 1.3; { const u = (i + 1) / 22, X = lerp(a[0], b[0], u), Z = lerp(a[2], b[2], u); k.beam('cloth', [x, y, z], [X, gy(X, Z) + a[1] - Math.sin(u * Math.PI) * 1.3, Z], .012, .012, '#d8cfba', 4); } if (!i) continue; flags.push({x,y,z,yaw:Math.atan2(a[2]-b[2], b[0]-a[0]),color:['#a3262a','#e0d8c4','#2f6d77','#d0a04a'][i%4]}); }
-  pennants(W,flags);
+  W.relayScene = buildRelay(W,k,flags); flush(); pennants(W,flags);
   flush(); camp(k, W); flush(); bay(k, W); flush(); column(k, W);
   flush(); W.smokeAt = k.smoke; PR.solids(W.col, W.clear = clearOf(W)); PR.build(W.g, { cell: W.q.low ? 64 : 40 }); buildWild(W, lamp); W.g.add(flames(W.fires, W.noise, W.su.uT));
   // 轉移門水膜

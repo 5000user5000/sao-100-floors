@@ -3,14 +3,14 @@ floor: 29
 doc: "gold-checklist"
 version: "1.0"
 ai_assisted: true
-ai_role: "AI 對照程式與測試結果整理，層主已審閱"
+ai_role: "AI 對照程式與測試結果整理，本次變動待層主審閱"
 human_curator: "@dick12339-arch"
-human_reviewed: true
+human_reviewed: false
 ---
 
 # 第 29 層完工標準對照（Aincrad Gold Standard v1.0）
 
-對照 [`AINCRAD_GOLD_STANDARD.md`](../../AINCRAD_GOLD_STANDARD.md)，版本 v0.18.0。目前段位是 `🟣 3D 實機演進中`，**還不能申請 `🟢 攻略級完工`**。
+對照 [`AINCRAD_GOLD_STANDARD.md`](../../AINCRAD_GOLD_STANDARD.md)，版本 v0.19.0。目前段位是 `🟣 3D 實機演進中`，**還不能申請 `🟢 攻略級完工`**。
 
 - **有**：程式裡做了，也在桌面 Chromium 用自動測試或截圖看過。
 - **部分**：做了一部分，或只有間接證據。
@@ -24,8 +24,8 @@ human_reviewed: true
 | 4 聲音與配樂 | 部分 | 聲音分左右和遠近、依地面換腳步聲、大廳殘響、即時合成配樂，Boss 換階段換曲，換曲時交叉淡化 | 真的喇叭和耳機沒有聽過 |
 | 5 動畫與介面 | 部分 | 主角 46 根骨：17 根動作捕捉、18 根衣襬物理，鎖骨、手指、拇指、腳趾依動作驅動；步頻跟著位移、斜切血條、小地圖、LINK START（`tools/verify_rig.py`） | 劇情居民仍是 17 根動作骨，手指不會動 |
 | 6 戰鬥與 Boss | 部分 | 6 條血、三階段、彈反、翻滾無敵、換手、頓幀、碎片消散、結算與 Last Attack 展示。玩家的劍沿劍刃軌跡判定，橫角掃沿犄角軌跡判定。量到的前搖都在 0.65 秒以上 | 怪物的攻擊和 Boss 其他招式用距離與角度判定 |
-| 7 城鎮與主線 | 有 | 4 名人物、完整主線、旗子兩種去處。結果寫進共用存檔，接到第 30 層 | — |
-| 8 效能與簽核 | PENDING | `validate_demos.py` 通過，三組亂數的自動試玩都到結局，沒有 Console 錯誤和缺檔 | 見下表 |
+| 7 城鎮與主線 | 有 | 新增 3 段主線、4 條渡誌委託、12 枚郵戳、4 件裝備強化。保留 4 名人物、完整主線、旗子兩種去處。結果寫進共用存檔，接到第 30 層 | — |
+| 8 效能與簽核 | PENDING | `validate_demos.py` 通過，本版兩組亂數的自動試玩都到結局，沒有 Console 錯誤和缺檔 | 見下表 |
 
 ## 量到的前搖
 

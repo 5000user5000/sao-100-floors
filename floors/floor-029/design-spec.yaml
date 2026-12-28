@@ -1,11 +1,11 @@
-# 第 29 層機讀規格。數值取自 docs/demos/floor-029 的 3D 版 v0.18.0
+# 第 29 層機讀規格。數值取自 docs/demos/floor-029 的 3D 版 v0.19.0
 floor: 29
 spec_id: "design-spec-floor-029"
-version: "1.0"
+version: "1.1"
 human_curator: "@dick12339-arch"
 ai_assisted: true
-ai_role: "AI 依層主方向整理，層主已審閱"
-human_reviewed: true
+ai_role: "AI 依層主方向整理，本次新增內容待層主審閱"
+human_reviewed: false
 units: {length: "m", time: "s", currency: "Col"}
 coordinate_system: {order: ["east", "north"], origin: "樓層中心", game_mapping: "east = x, north = -z"}
 
@@ -27,6 +27,25 @@ map:
   camp: [-262, 40]
   wreck_bay: [205, 30]
   mooring_column: [70, 372]
+  ferry_stops:
+    post: [-7, -145]
+    west: [-119, -126]
+    bell: [43, 21]
+    pier: [-6, -99]
+    east: [127, -112]
+    bay: [213, -27]
+    camp: [-254, 28]
+    pine: [-197, -69]
+    weigh: [10, -124]
+    cargo: [53, -138]
+    north: [49, 349]
+    south: [32, 183]
+    crib: [-43, -146]
+  postal_marks: [[8, -150], [-35, -138], [9, -91], [-144, -110], [-269, 29], [-102, -22], [64, -102], [177, -74], [233, 6], [66, 106], [-35, 205], [80, 352]]
+  harvest_nodes:
+    resin: [[-13, -139], [-82, -136], [-217, -48], [-272, 49]]
+    wire: [[31, -143], [118, -108], [223, -16], [-13, 109]]
+    salt: [[12, -66], [-48, -48], [91, -21], [205, -38]]
   stakes: [[16, -40], [46, -4], [16, 34], [-24, 64], [-6, 98]]
   lake_lamps: {east_shoal: [70, -20], west_shoal: [-50, -38], wreck_bay: [120, 10], mooring_column: [30, 250]}
   lake_lamp_ice_radius: 26
@@ -51,7 +70,10 @@ economy:
   inn_night_col: 480
   potion_col: 300
   spiked_boots_col: 900
-  sword_upgrade_col: [600, 1100, 1800]
+  sword_upgrade_col: [600, 1100, 1800, 2100, 2600]
+  coat_upgrade_col: [350, 650, 1200]
+  cuff_upgrade_col: [300, 600, 1050]
+  sole_upgrade_col: [300, 550, 1100]
 
 world_flags:
   - "flag_f029_log_found"
