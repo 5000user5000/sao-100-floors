@@ -90,7 +90,7 @@ zones:
     landmarks:
       - { id: "eastfallow-west-gate", name_zh: "村子西口", pos: { x: 1712.0, y: -482.0 }, note: "日落時艾妲站在這裡" }
       - { id: "edda-house", name_zh: "艾妲家", pos: { x: 1770.0, y: -530.0 } }
-      - { id: "barn", name_zh: "穀倉", pos: { x: 1690.0, y: -545.0 }, note: "樹下會議前的夜裡沉了一半" }
+      - { id: "barn", name_zh: "穀倉", pos: { x: 1690.0, y: -545.0 }, note: "樹下會議前，有天夜裡沉了一半" }
 
   - id: "f026-beamwright"
     name_zh: "梁木村"
@@ -129,7 +129,7 @@ zones:
 
 fields:                                 # 東麥村外的田；都在空洞帶內
   - { id: "field-grandparents", name_zh: "艾妲祖父母開的田", center: { x: 1560.0, y: -470.0 }, size_m: { x: 110.0, y: 80.0 }, note: "支線《會下沉的田》；中央有石屋與種子櫃" }
-  - { id: "field-patch-1", name_zh: "圓形暗影一", center: { x: 1480.0, y: -560.0 }, radius_m: 12.0, note: "從山頂看像池塘；填過又沉下去的坑" }
+  - { id: "field-patch-1", name_zh: "圓形暗影一", center: { x: 1480.0, y: -560.0 }, radius_m: 12.0, note: "從山頂看活像池塘，是填平了又沉下去的坑" }
   - { id: "field-patch-2", name_zh: "圓形暗影二", center: { x: 1600.0, y: -390.0 }, radius_m: 9.0 }
   - { id: "field-patch-3", name_zh: "圓形暗影三", center: { x: 1430.0, y: -430.0 }, radius_m: 14.0 }
 
@@ -141,8 +141,8 @@ hollow_zones:                           # 草皮底下可能是空的範圍；�
 
 hollow_changes:                         # 樹下會議以後，空洞帶怎麼變；細節見 README.md 第 3 節
   flag_f026_goats_moved: "塌陷一天比一天少，每一片空洞帶都慢慢縮小"
-  flag_f026_goats_kept: "東麥村的空洞帶往東擴大；另外在鎮的東北側長出一片新的"
-  flag_f026_hill_shared: "東坡維持最危險，很久以後才慢慢減少；山羊示警的範圍只剩一半"
+  flag_f026_goats_kept: "東麥村的空洞帶往東擴大，鎮的東北側也多出一片新的"
+  flag_f026_hill_shared: "東坡還是最危險，塌陷要過很久才慢慢減少。山羊示警的範圍只剩一半"
 
 fence:                                  # 各讓一步時才出現
   requires_flag: "flag_f026_hill_shared"
@@ -150,7 +150,7 @@ fence:                                  # 各讓一步時才出現
   center: { x: 0.0, y: 0.0 }
   radius_m: 140.0
   bearing_deg: [30.0, 150.0]            # 從正北順時針量，圍住東側的露根
-  note: "會館的木料做的；玩家每天要去修"
+  note: "用會館的木料做的，玩家每天都得去修"
 
 flock_trail:                            # 羊走的路：永遠是實地，不會塌
   safe_half_width_m: 3.0
@@ -181,7 +181,7 @@ roads:
     to: "f026-great-tree"
     walk_min: 18
     waypoints: [{ x: 0.0, y: 2200.0 }, { x: 30.0, y: 1600.0 }, { x: -20.0, y: 1000.0 }, { x: 0.0, y: 420.0 }, { x: 0.0, y: 60.0 }]
-    note: "一路看得見大樹，看不見樹後面有什麼"
+    note: "一路看得見大樹，卻看不到樹後面有什麼"
   - id: "trail-south-slope"
     name_zh: "南坡步道"
     from: "f026-bellwether"
