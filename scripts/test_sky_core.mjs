@@ -999,28 +999,236 @@ describe('seasonal extras in the renderer', () => {
   const renderer = (async () => {
     const three = 'data:text/javascript,export class Vector2 {} export class Color {}';
     const src = fs.readFileSync(path.join(SKY, 'sky-render.js'), 'utf8').replace("from 'three'", `from '${three}'`)
-      .replace(/import\('\.\/(sky-fireworks[^']*)'\)/g, "globalThis.__loadExtra('$1')").replace(/(from|import\() ?'\.\//g, `$1 '${pathToFileURL(SKY).href}/`);
-    assert.ok(src.includes("__loadExtra('sky-fireworks.js')"));
+      .replace(/\bimport(?=\s*\([^)]*sky-fireworks)/g, 'globalThis.__loadExtra')
+      .replace(/(from|import\() ?'\.\//g, `$1 '${pathToFileURL(SKY).href}/`);
+    assert.ok(src.includes('globalThis.__loadExtra(') && src.includes('sky-fireworks-words.js'));
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sky-test-')), file = path.join(dir, 'sky-render.mjs');
     try { fs.writeFileSync(file, src); return await import(pathToFileURL(file).href); } finally { fs.rmSync(dir, { recursive: true, force: true }); }
   })();
   /** A page: a sky with nothing in it but the extra; { set(ms) frame at that time, calm, seen: what was asked for, made, drawn, dropped }. */
   async function page(now) {
-    const { AincradSky } = await renderer, seen = { asked: 0, made: 0, drawn: 0, dropped: 0 }, files = [], sky = Object.create(AincradSky.prototype), scene = new Set();
+    const { AincradSky } = await renderer, seen = { asked: 0, made: 0, drawn: 0, dropped: 0 }, files = [], urls = [], sky = Object.create(AincradSky.prototype), scene = new Set();
     const p = {
-      sky, seen, files, now, calm: false, wait: null, settle: () => new Promise((r) => setTimeout(r, 0)),
+      sky, seen, files, urls, now, calm: false, wait: null, fail: null, settle: () => new Promise((r) => setTimeout(r, 0)),
       async set(ms) { p.now = ms; p.frame(); await p.settle(); },
       frame() { sky._comfort.reduceFlicker = p.calm; globalThis.__loadExtra = load; if (sky._seasonal.fireworks.on) sky._updateSeasonal('fireworks'); seen.drawn += [...scene].filter((m) => m.visible).length; }
     };
-    const load = async (file) => {
-      files.push(file); if (file !== 'sky-fireworks.js') return {};
-      seen.asked++; await p.wait;
-      return { createFireworks: () => { seen.made++; const mesh = { visible: false }; return { mesh, update() { if (p.broken) throw new Error('broken'); mesh.visible = true; }, hide() { mesh.visible = false; }, dispose() { seen.dropped++; scene.delete(mesh); } }; } };
+    const failedUrls = new Set(), dotsOf = () => 'fixture dots';
+    const load = async (url) => {
+      url = url.replace(/^\.\//, '');
+      const file = url.split(/[?#]/)[0];
+      files.push(file); urls.push(url);
+      if (file === 'sky-fireworks.js') { seen.asked++; await p.wait; }
+      if (p.fail?.(file) || failedUrls.has(url)) {
+        failedUrls.add(url); throw new TypeError('offline: ' + file);
+      }
+      if (file !== 'sky-fireworks.js') return { dotsOf };
+      return { createFireworks: (_three, _sky, options) => {
+        p.dotsPassed = options?.dotsOf === dotsOf;
+        seen.made++; const mesh = { visible: false };
+        return { mesh, update() { if (p.broken) throw new Error('broken'); mesh.visible = true; }, hide() { mesh.visible = false; }, dispose() { seen.dropped++; scene.delete(mesh); } };
+      } };
     };
     Object.assign(sky, { _seasonal: { fireworks: {} }, _comfort: {}, _frozenElapsed: null, lateGroup: { add: (m) => scene.add(m) }, renderer: {} });
     sky.setFireworks(true, () => p.now);
     return p;
   }
+
+  test('paired fireworks load without words; ordinary imports load default words', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sky-words-test-'));
+    try {
+      const coreUrl = pathToFileURL(path.join(SKY, 'sky-core.js')).href;
+      const src = fs.readFileSync(path.join(SKY, 'sky-fireworks.js'), 'utf8').replace(/from\s+['"]\.\/sky-core\.js['"]/, "from '" + coreUrl + "'");
+      fs.writeFileSync(path.join(dir, 'package.json'), '{"type":"module"}');
+      fs.writeFileSync(path.join(dir, 'sky-fireworks.js'), src);
+      const show = pathToFileURL(path.join(dir, 'sky-fireworks.js')).href;
+      for (const suffix of ['#paired', '?retry=123#paired']) {
+        assert.equal(typeof (await import(show + suffix)).createFireworks, 'function');
+        assert.equal(globalThis.__skyWordsUrl, undefined);
+      }
+      fs.writeFileSync(path.join(dir, 'sky-fireworks-words.js'), 'globalThis.__skyWordsUrl = import.meta.url; export function dotsOf() {}');
+      await import(show);
+      assert.equal(globalThis.__skyWordsUrl, pathToFileURL(path.join(dir, 'sky-fireworks-words.js')).href);
+    } finally { delete globalThis.__skyWordsUrl; fs.rmSync(dir, { recursive: true, force: true }); }
+  });
+
+  test('a failed file recovers on the same floor with only its URL changed', async () => {
+    const warn = console.warn; console.warn = () => {};
+    try {
+      for (const file of ['sky-fireworks.js', 'sky-fireworks-words.js']) {
+        const p = await page(START); p.fail = (f) => f === file;
+        await p.set(START); assert.equal(p.seen.made, 0);
+        p.fail = null; await p.set(START + 1999); assert.equal(p.seen.asked, 1);
+        await p.set(START + 2000);
+        assert.equal(p.seen.asked, 2, 'a failed download is retried');
+        assert.equal(p.seen.made, 1);
+        assert.equal(p.dotsPassed, true);
+        const first = p.urls.slice(0, 2), retry = p.urls.slice(2);
+        const name = (u) => u.split(/[?#]/)[0];
+        assert.deepEqual(first.map(name).sort(), ['sky-fireworks.js', 'sky-fireworks-words.js'].sort());
+        assert.equal(retry.length, 2);
+        for (const url of retry) {
+          const original = first.find((u) => name(u) === name(url));
+          if (name(url) === file) {
+            assert.notEqual(url, original);
+            assert.match(url, /\?retry=\d+(#paired)?$/);
+          } else assert.equal(url, original, 'successful URL stays unchanged');
+        }
+        assert.ok(retry.find((u) => name(u) === 'sky-fireworks.js').endsWith('#paired'));
+      }
+    } finally { console.warn = warn; delete globalThis.__loadExtra; }
+  });
+
+  test('retries are paced and wait for both downloads to settle', async () => {
+    const warn = console.warn; console.warn = () => {};
+    try {
+      const p = await page(START); let release;
+      p.wait = new Promise((r) => { release = r; });
+      p.fail = (f) => f === 'sky-fireworks-words.js';
+      await p.set(START); await p.set(START + 5000);
+      assert.equal(p.seen.asked, 1, 'no overlap while the other file is pending');
+      release(); await p.settle(); p.wait = null;
+      const times = [7000, 17000, 47000, 107000, 167000];
+      for (const [i, t] of times.entries()) {
+        await p.set(START + t - 1); assert.equal(p.seen.asked, i + 1);
+        await p.set(START + t); p.frame(); assert.equal(p.seen.asked, i + 2);
+        await p.settle();
+      }
+      assert.equal(p.urls.length, 12, 'one pair per attempt');
+      const ids = p.urls.filter((u) => u.startsWith('sky-fireworks-words.js'));
+      assert.equal(new Set(ids).size, 6, 'each retry has a fresh URL');
+    } finally { console.warn = warn; delete globalThis.__loadExtra; }
+  });
+
+  async function step(p, now) {
+    p.now = now; p.frame(); await p.sky._seasonal.fireworks.loading;
+  }
+
+  test('clock boundaries and repeated switches do not multiply failed downloads', async () => {
+    const warn = console.warn; console.warn = () => {};
+    try {
+      const midnight = at(0, 0);
+      for (const mode of ['midnight', 'end', 'switch']) {
+        const t = mode === 'midnight' ? midnight - 2 : mode === 'end' ? END - 1 : START + 1000;
+        const p = await page(t); p.fail = (f) => f === 'sky-fireworks.js';
+        await step(p, t);
+        for (let i = 0; i < (mode === 'switch' ? 24 : 32); i++) {
+          if (mode === 'switch') {
+            p.sky.setFireworks(false); p.sky.setFireworks(true, () => p.now);
+          }
+          await step(p, mode === 'midnight' ? midnight - (i % 2) :
+            mode === 'end' ? END + (i % 2 ? -1 : 1) : t + i + 1);
+        }
+        assert.equal(p.seen.asked, mode === 'midnight' ? 2 : 1, mode);
+      }
+    } finally { console.warn = warn; delete globalThis.__loadExtra; }
+  });
+
+  test('a failed show stays bounded for the whole window and recovers next year', async () => {
+    const warn = console.warn; console.warn = () => {};
+    try {
+      const p = await page(START); p.fail = (f) => f === 'sky-fireworks.js';
+      for (let t = START; t <= END; t += 1000) await step(p, t);
+      assert.equal(p.seen.asked, 19);
+      for (let i = 0; i < 32; i++) await step(p, at(0, 0) + (i % 2 ? 60000 : 0));
+      assert.equal(p.seen.asked, 19, 'clock changes cannot restart the same show');
+      p.fail = null; await step(p, core.jstToMs(2028, 1, 1));
+      assert.equal(p.seen.made, 1, 'the next year can load');
+    } finally { console.warn = warn; delete globalThis.__loadExtra; }
+  });
+
+  test('repeated clock setters and backward time keep retries paced', async () => {
+    const warn = console.warn; console.warn = () => {};
+    try {
+      for (const mode of ['setter', 'backward']) {
+        const t = START + 10000, p = await page(t);
+        p.fail = (f) => f === 'sky-fireworks.js'; await p.set(t);
+        for (let i = 1; i <= 24; i++) {
+          if (mode === 'setter') p.sky.setFireworks(true, () => p.now);
+          await p.set(mode === 'backward' ? t - i : t + i);
+        }
+        assert.equal(p.seen.asked, 1, mode);
+        p.fail = null; await p.set(t + 2000);
+        assert.equal(p.seen.asked, 2, mode); assert.equal(p.seen.made, 1, mode);
+      }
+    } finally { console.warn = warn; delete globalThis.__loadExtra; }
+  });
+
+  test('a retry before midnight resumes at midnight on the shared clock', async () => {
+    const warn = console.warn; console.warn = () => {};
+    try {
+      const midnight = at(0, 0), p = await page(midnight - 150);
+      p.fail = (f) => f === 'sky-fireworks.js'; await p.set(midnight - 150);
+      p.fail = null; await p.set(midnight); await p.set(midnight);
+      assert.equal(p.seen.asked, 2); assert.equal(p.seen.made, 1); assert.equal(p.seen.drawn, 1);
+    } finally { console.warn = warn; delete globalThis.__loadExtra; }
+  });
+
+  test('pending loads cannot mount after cancellation, reduced flicker, expiry or disposal', async () => {
+    try {
+      for (const stop of ['off', 'calm', 'end', 'dispose']) {
+        const p = await page(START); let release;
+        p.wait = new Promise((r) => { release = r; }); await p.set(START);
+        if (stop === 'off') p.sky.setFireworks(false);
+        if (stop === 'calm') p.calm = true, p.frame();
+        if (stop === 'end') p.now = END;
+        if (stop === 'dispose') p.sky._disposed = true;
+        release(); await p.settle();
+        assert.equal(p.seen.drawn, 0, stop);
+        assert.equal(p.sky._seasonal.fireworks.shown == null, true, stop);
+      }
+    } finally { delete globalThis.__loadExtra; }
+  });
+
+  test('a fast words failure cannot start another request after stopping a slow show', async () => {
+    const warn = console.warn; console.warn = () => {};
+    try {
+      const p = await page(START); let release;
+      p.wait = new Promise((r) => { release = r; });
+      p.fail = (f) => f === 'sky-fireworks-words.js';
+      await p.set(START); p.sky.setFireworks(false);
+      release(); await p.settle(); await p.set(START + 2000);
+      assert.equal(p.urls.length, 2, 'no request after stopping');
+      p.fail = null; p.wait = null; p.sky.setFireworks(true, () => p.now);
+      await p.set(START + 2000);
+      assert.equal(p.seen.made, 1);
+      assert.equal(p.dotsPassed, true);
+      const words = p.urls.filter((u) => u.startsWith('sky-fireworks-words.js'));
+      assert.equal(words.length, 2); assert.notEqual(words[0], words[1]);
+    } finally { console.warn = warn; delete globalThis.__loadExtra; }
+  });
+
+  test('failed retries stop while off, calm, expired or disposed', async () => {
+    const warn = console.warn; console.warn = () => {};
+    try {
+      for (const stop of ['off', 'calm', 'end', 'dispose']) {
+        const p = await page(START); p.fail = (f) => f === 'sky-fireworks.js';
+        await p.set(START);
+        if (stop === 'off') p.sky.setFireworks(false);
+        if (stop === 'calm') p.calm = true;
+        if (stop === 'dispose') p.sky._disposed = true;
+        await p.set(stop === 'end' ? END : START + 2000);
+        assert.equal(p.seen.asked, 1, stop);
+      }
+    } finally { console.warn = warn; delete globalThis.__loadExtra; }
+  });
+
+  test('a new clock keeps a valid load but cannot revive an invalid one', async () => {
+    try {
+      for (const change of ['same window', 'outside', 'switch']) {
+        const p = await page(START); let release;
+        p.wait = new Promise((r) => { release = r; }); await p.set(START);
+        if (change === 'switch') p.sky.setFireworks(false);
+        p.sky.setFireworks(true, () => change === 'outside' ? END : p.now + 1000);
+        release(); await p.settle();
+        assert.equal(p.seen.made, change === 'same window' ? 1 : 0, change);
+        if (change === 'outside') p.sky.setFireworks(true, () => p.now);
+        p.wait = null; await p.set(START); await p.set(START);
+        assert.equal(p.seen.made, 1, change);
+        assert.equal(p.seen.asked, change === 'same window' ? 1 : 2, change);
+      }
+    } finally { delete globalThis.__loadExtra; }
+  });
 
   test('are asked for, made and drawn only inside their window, to the second', async () => {
     let p = await page(START - 1000);
@@ -1043,12 +1251,13 @@ describe('seasonal extras in the renderer', () => {
   });
 
   test('ask for all their files at one moment, so none is asked for after the end because another came late', async () => {
-    const p = await page(END - 200), used = [...fs.readFileSync(path.join(SKY, 'sky-fireworks.js'), 'utf8').matchAll(/^import .* from '\.\/([^']+)'/gm)].map((m) => m[1]).filter((f) => f !== 'sky-core.js');
+    const p = await page(END - 200), source = fs.readFileSync(path.join(SKY, 'sky-fireworks.js'), 'utf8');
+    const used = new Set(['sky-fireworks-words.js', ...[...source.matchAll(/^import .* from '\.\/([^']+)'/gm)].map((m) => m[1]).filter((f) => f !== 'sky-core.js')]);
     let go; p.wait = new Promise((r) => { go = r; });
     p.now = END - 200; p.frame();
     assert.deepEqual([...p.files].sort(), ['sky-fireworks.js', ...used].sort(), 'before the first one has come');
     p.now = END + 200; go(); await p.settle(); p.frame();
-    assert.equal(p.files.length, used.length + 1); assert.equal(p.seen.made, 0);
+    assert.equal(p.files.length, used.size + 1); assert.equal(p.seen.made, 0);
     delete globalThis.__loadExtra;
   });
 
