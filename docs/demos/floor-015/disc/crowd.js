@@ -205,6 +205,20 @@ export class DiscCrowd {
     if (pushOut(x, z, h, Math.max(0.32, rad), _p) || treeBlocks(x, z, 0.45)) return null;
     return h;
   }
+  /** 站著不動的人若卡在物件裡，挪到最近的空位（最多 1.5 公尺，免得離開自己的攤位） */
+  _nudgeFree(x, y, z, rad, site) {
+    const h0 = this._free(x, y, z, rad, site);
+    if (h0 !== null) return { x, y: h0, z };
+    for (const dist of [0.2, 0.4, 0.6, 0.8, 1, 1.25, 1.5]) {
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * T2;
+        const nx = x + Math.cos(a) * dist, nz = z + Math.sin(a) * dist;
+        const nh = this._free(nx, y, nz, rad, site);
+        if (nh !== null) return { x: nx, y: nh, z: nz };
+      }
+    }
+    return null;
+  }
   _isUnrigged(q) {
     const T = this.types[q.type];
     return UNRIGGED_LOOKS.has(q.type) || !T || !T.h.joints || !T.h.clips.Walk;
@@ -240,13 +254,18 @@ export class DiscCrowd {
     const clips = T?.h?.clips || null;
     const unrigged = this._isUnrigged(q);
     const isStat = Boolean(stationary || unrigged || !route || route.length < 0.25);
-    const startY = (!isStat && Number.isFinite(route?.pts?.[0]?.y)) ? route.pts[0].y : q.y0;
+    let sx = q.x, sz = q.z;
+    let startY = (!isStat && Number.isFinite(route?.pts?.[0]?.y)) ? route.pts[0].y : q.y0;
+    if (isStat) {
+      const clear = this._nudgeFree(sx, startY, sz, 0.34, q.site);
+      if (clear) { sx = clear.x; startY = clear.y; sz = clear.z; }
+    }
     const ws = createWalkerState({
       id: `disc:${q.idx}`,
       group: 'disc',
-      x: q.x,
+      x: sx,
       y: startY,
-      z: q.z,
+      z: sz,
       yaw: q.ry || 0,
       look: q.type,
       role: q.role,

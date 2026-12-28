@@ -7,7 +7,7 @@
  */
 
 let kernel;
-let last, firstFrame, frameNo, _eb;
+let last, firstFrame, frameNo, _eb;let _swordBase,_swordTip;
 
 
 function loop(){
@@ -44,10 +44,13 @@ function loop(){
       }
       if(dSnake>70)kernel.silenceShown=false;
     }
+    if(kernel.updateFurniture)kernel.updateFurniture(dt);
     kernel.animatePlayer(dt,time,lookTarget);
+    if(kernel.applyFurniturePose)kernel.applyFurniturePose();
     kernel.animateNPCs(dt,time);
     if(typeof kernel.updateExpansion==="function")kernel.updateExpansion(dt,time);
     if(typeof kernel.updateArtPolish==="function")kernel.updateArtPolish(dt,time);
+    if(kernel.updateLabyrinthGate)kernel.updateLabyrinthGate(dt,time);
     kernel.updateCreatures(dt,time);
     if(kernel.updateBoss)kernel.updateBoss(dt,time);
     /* serpent state */
@@ -63,8 +66,13 @@ function loop(){
       kernel.snakeJaw.visible=detail;kernel.snakeWeak.visible=detail;
       kernel.snakeEyes.forEach(e=>e.visible=detail);}
     kernel.updateSnakeAI(dt,time);
-    kernel.updateSnake(time,dt);
-    kernel.updateSnakeColliders(time);
+    /* 效能：玩家遠離峽谷（>150m）時蛇身矩陣每 20 幀更新一次，
+       近距離/交戰全速；碰撞體同步降頻（遠距不影響玩法） */
+    {const sd=kernel.P.pos.distanceTo(kernel.snake.headPos);
+     if(sd<150||kernel.snake.alert>0||frameNo%20===0){
+       kernel.updateSnake(time,dt);
+       kernel.updateSnakeColliders(time);
+     }}
     if(kernel.snake.sleepT>.6&&kernel.rng()<dt*1.4)
       kernel.spawnNote(kernel.snake.headPos.clone().add(new kernel.V3(kernel.rr(-1.5,1.5),2,kernel.rr(-1.5,1.5))));
     /* door, dummy, flags */
@@ -93,6 +101,16 @@ function loop(){
       d.s.material.opacity=kernel.clamp(d.life/.4,0,1);
       if(d.life<=0)d.s.visible=false}});
     kernel.updateTrail(rawDt);kernel.updateDashGhosts(rawDt);
+    if(kernel.skillVfx){
+      if(kernel.skillVfx.ready&&kernel.P.atk>=0){ /* animatePlayer後沿劍身取樣 */
+        if(!_swordBase){_swordBase=new kernel.V3();_swordTip=new kernel.V3();}
+        kernel.rig.root.updateMatrixWorld(true);
+        kernel.rig.sword.localToWorld(_swordBase.set(0,.12,0));
+        kernel.rig.sword.localToWorld(_swordTip.set(0,kernel.weaponTipY||1.14,0));
+        kernel.skillVfx.sample(_swordBase,_swordTip);
+      }
+      kernel.skillVfx.update(rawDt);
+    }
     kernel.FLY.p.visible=kernel.night>.03;
     kernel.NOTES.p.visible=kernel.noteData.some(d=>d.life>0);
     kernel.updateImp(dt);kernel.updateFire(time,dt);kernel.updateSmoke(time,dt,kernel.night);

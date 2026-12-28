@@ -167,6 +167,17 @@ function buildWatchtower(P) {
   kernel.box("wood", cx + 0.4, 11.05, cz + 0.6, 2.2, 0.12, 1.15);
   kernel.box("cream", cx + 0.4, 11.15, cz + 0.6, 1.85, 0.04, 0.9, { nouv: 1 });
   kernel.solid(cx + 0.4, cz + 0.6, 2.3, 1.25, 10.3, 11.2);
+  if (kernel.addFurniture) {
+    kernel.addFurniture("item", cx + 0.4, 10.34, cz + 0.6, 0, "瞭望塔地圖桌物品",
+      { desc: "地圖上標著雪原、峽谷與巡邏路線，墨跡未乾。" });
+    kernel.addFurniture("item", cx - 1.7, 10.34, cz - 1.9, 0, "望遠鏡",
+      { desc: "從望遠鏡看出去，西山水晶柱在冷光裡發亮。" });
+    kernel.addFurniture("chair", cx + 1.6, 10.34, cz + 1.8, Math.PI, "瞭望塔椅子", { seatY: 0.5 });
+    kernel.addFurniture("cabinet", cx - 2.3, 0, cz - 2.2, 0, "塔底儲藏箱",
+      { desc: "箱裡是備用油燈、繩索與乾糧。" });
+  }
+  kernel.box("wood", cx + 1.6, 10.8, cz + 1.8, 0.52, 0.09, 0.52);
+  kernel.box("darkWood", cx + 1.6, 10.56, cz + 1.8, 0.12, 0.44, 0.12);
   // ground floor storage + door
   kernel.crate(cx + 2.2, cz - 2.1, 0.95, 0.2); kernel.barrel(cx - 2.3, cz - 2.2);
   const hinge = new kernel.THREE.Group(); hinge.position.set(cx - 0.78, 0, fz); kernel.scene.add(hinge);
@@ -174,7 +185,7 @@ function buildWatchtower(P) {
     kernel.std({ map: kernel.texDoor, roughness: .65, metalness: .25 }));
   leaf.position.set(0.78, 1.55, 0); leaf.castShadow = true; hinge.add(leaf);
   const dcol = kernel.solid(cx, fz, 1.66, 0.5, 0, 3.0);
-  kernel.xDoors.push({ kind: "swing", pivot: hinge, baseRy: 0, x: cx, z: fz, y: 0, open: 0, target: 0, col: dcol, name: "瞭望塔", swing: -1.8 });
+  kernel.xDoors.push({ kind: "swing", pivot: hinge, baseRy: 0, x: cx, z: fz, y: 0, open: 0, target: 0, col: dcol, name: "瞭望塔", swing: -2.75 });
   kernel.xInteriors.push({ name: "瞭望塔", x: cx, z: cz, w: W - 0.6, d: W - 0.6, h: H, doorX: cx, doorZ: fz, floors: 4, loftY: 10.34 });
   sign(cx + 2.6, 3.9, fz - 0.42, Math.PI, "瞭望塔", "登高望遠 · 標記探索點", 3.4);
   P.tower = { x: cx, z: cz, topY: 10.34, vista: { x: cx - 0.6, y: 10.34, z: cz - 1.4 } };
@@ -390,7 +401,19 @@ function buildControllables(P) {
   kernel.surfaces.push(liftDeck);
   sign(lx - 1.9, 2.5, lz + 2.2, -Math.PI / 2 + 0.4, "東牆升降台", "上城牆巡邏道", 3.2);
   kernel.cyl("darkWood", lx - 1.9, 1.1, lz + 2.2, 0.07, 0.09, 2.2, 8);
-  P.lift = { x: lx, z: lz, plat, deck: liftDeck, y: 0.12, targetY: 0.12, topY: 6.72, moving: false };
+  /* 頂站落台：升降台原在城門缺口段，頂端無處可去；補 L 形落台接東牆巡邏道，
+     台面與牆道同高 6.6（topY 6.36 + deck 0.24）。 */
+  kernel.box("stone", 45.2, 6.42, -5.1, 2.6, 0.36, 4.6);
+  kernel.deck(45.2, -5.1, 2.6, 4.6, 6.6);
+  kernel.box("stone", 46.1, 6.42, -7.2, 4.4, 0.36, 2.4);
+  kernel.deck(46.1, -7.2, 4.4, 2.4, 6.6);
+  [[44.1,-6.9],[44.1,-3.4],[47.9,-8.0]].forEach(p => {
+    kernel.box("stone", p[0], 2.9, p[1], 0.85, 5.8, 0.85);
+    kernel.solid(p[0], p[1], 0.95, 0.95, 0, 5.8);});
+  kernel.box("darkSteel", 44.05, 7.1, -5.1, 0.12, 0.1, 4.4); /* 落台西緣欄杆 */
+  kernel.solid(44.05, -5.1, 0.3, 4.4, 6.6, 7.55);
+  sign(lx - 1.9, 8.3, lz - 4.6, -Math.PI / 2 + 0.4, "東牆升降台", "頂站 · 城牆巡邏道", 3.2);
+  P.lift = { x: lx, z: lz, plat, deck: liftDeck, y: 0.12, targetY: 0.12, topY: 6.36, moving: false };
 
   // barracks secret vault annex：兵營北牆與城牆內面（z=-34.4）之間只有 1.6m，
   // 原 2.9m 深密室大半埋進城牆碰撞體、寶箱拿不到；改寬 4.6m × 深 1.4m 的牆內密櫃。

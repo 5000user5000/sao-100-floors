@@ -21,6 +21,10 @@ function nearestInteract(){
     if(d<=r&&(!best||d<best.d))best={d,label,fn};
   }
   if(kernel.player.sitting)return {d:0,label:"站起來",fn:()=>{kernel.player.sitting=null;kernel.Snd.ui()}};
+  if(kernel.player.lying)return {d:0,label:"起身",fn:()=>{const L=kernel.player.lying;
+    kernel.player.lying=null; // 移到床邊站起，避免卡在床體碰撞內
+    kernel.player.pos.set(L.x+Math.cos(L.ry)*1.05,0,L.z-Math.sin(L.ry)*1.05);
+    kernel.player.y=L.y;kernel.Snd.ui()}};
   for(const n of kernel.npcs){
     if(n.id==="rei"&&kernel.quest.stage===1&&Math.hypot(p.x-kernel.SHRINE.x,p.z-kernel.SHRINE.z)<9)continue;
     cand(n.pos.x,n.pos.z,2.7,"與 "+n.name+" 交談",()=>talkTo(n));

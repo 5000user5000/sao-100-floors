@@ -45,7 +45,7 @@ export async function init(context) {
   const search = typeof location !== "undefined" ? location.search : "";
   if (/[?&]sky=local\b/.test(search)) return; // 強制本地版對照
   try {
-    const timeout = new Promise((_, rej) => setTimeout(() => rej(new Error("shared sky timeout")), 5000));
+    const timeout = new Promise((_, rej) => setTimeout(() => rej(new Error("shared sky timeout")), 3000));
     const [render, core, preset] = await Promise.race([
       Promise.all([
         import(SHARED_SKY_PATHS.render),
@@ -59,7 +59,8 @@ export async function init(context) {
     ]);
     const errs = core.validatePreset ? core.validatePreset(preset) : [];
     if (errs.length) console.warn("[sky-bridge] preset", errs.join("; "));
-    await render.loadStarData();
+    /* 星表載入加逾時：原本無上限，慢主機時整層 init 卡在這裡（loading 不動） */
+    await Promise.race([render.loadStarData(), new Promise((_, rej) => setTimeout(() => rej(new Error("star data timeout")), 3000))]);
     const low = kernel.SOFTWARE || kernel.LOWPOWER ||
       (typeof navigator !== "undefined" && /Android|iPhone|iPad/i.test(navigator.userAgent || ""));
     const sky = new render.AincradSky({

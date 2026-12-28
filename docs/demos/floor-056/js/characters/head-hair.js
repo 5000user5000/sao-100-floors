@@ -354,6 +354,7 @@ function headBuild(o){
   const g=new kernel.THREE.Group();
   const face=new kernel.THREE.Mesh(headGeo(o),kernel.faceMat(o));
   face.castShadow=true;face.receiveShadow=true;g.add(face);
+  face.onBeforeRender=()=>{if(kernel.animeTime)kernel.animeTime.value=performance.now()/1000};
   const hb=o.helmet?helmetBuild(o):hairBuild(o);
   g.add(hb.hair);
   g.userData.hair=hb.hair;g.userData.flow=hb.flow;

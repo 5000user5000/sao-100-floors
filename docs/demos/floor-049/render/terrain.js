@@ -1,3 +1,4 @@
+import {cliffStone} from './cliff-stone.js'
 // Floor 049 terrain. The height functions are pure (no THREE) so selftest can run them headless.
 //
 // Coordinates, one unit = one metre:
@@ -19,13 +20,13 @@
 // y1 makes a ramp along x), blockers [{x0,x1,z0,z1}], pillars [{x,z,radius?}].
 
 import {trailMap} from "./wilds.js"
-import {lowlandHeight,deepWater,crossingHeight} from './lowlands.js'
+import {lowlandHeight,deepWater,crossingHeight,grotto,grottoPath,grottoFloor} from './lowlands.js'
 import {court} from './north.js'
 import {lake,basinHeight,onJetty,basinBlock} from './basin.js'
 import {training, LAYOUT, ridgeZ, crossing} from '../scenes/hollow-layout.js'
 const DEPTH_M = 480 // environment.yaml vertical_bands: ridge_crest elevation_m_above_valley
 const MID_SLOPE_M = 190 // vertical_bands: mid_slope (north-side shelf, lamp-register station)
-import {bed,channel,fade,hitsGrove,stepHeight,canopyShade,bankOffset} from './ravine.js'
+import {bed,channel,fade,hitsGrove,stepHeight,canopyShade,bankOffset,roadBends,roadBend} from './ravine.js'
 const FLOOR_N = 42 // z of the north wall foot is -FLOOR_N
 const FLOOR_S = 290 // z of the south wall foot (open scree floor between)
 const ROAD_W = 11 // README: road is 11 m wide
@@ -109,10 +110,18 @@ export const walkEnd = (spec) => towerSite(spec).face - TOWER_STOP
  *  Myujen's transfer gate stands here, at the east end of the ridge street (scenes/hollow-layout.js ridgeLots). */
 export const rampHeadX = () => -RAMP_LEN
 
-/** Road centre line z: hugs the north wall foot with a slight wobble. */
+/** Road centre line shared by the caravans, signs and painted wheel tracks. */
+// Smooth bends of the freight approach. Keep the flume, span and
+// first stone fixed. Generate the wheel marks from the same control points.
+const turns=[[-555,95,31],[-432,72,19],[-356,86,42],[-153,74,33],[-84,57,13]]
+const baseRoadZ=x=>-(FLOOR_N-ROAD_GAP-ROAD_W/2)+1.4*Math.sin(x/90)
 export function roadZ(x) {
-  return -(FLOOR_N - ROAD_GAP - ROAD_W / 2) + 1.4 * Math.sin(x / 90)
+  let z=baseRoadZ(x)
+  if(x<0)for(const [cx,w,h] of turns)z-=h*(1-smoothstep(0,w,Math.abs(x-cx)))
+  return z-roadBend(x)
 }
+const roadGLSL=roadZ(0).toFixed(3)+' + 1.4*sin(vWorld.x/90.)'+[...turns,...roadBends].map(([cx,w,h])=>
+  ' - ('+h+'.)*(1.-smoothstep(0.,'+w+'.,abs(vWorld.x-('+cx+'.))))').join('')
 
 /** Three passing bays (避讓台): road widened on its south side. Positions are mine, README only says "three". */
 export function laybySites(spec) {
@@ -138,18 +147,37 @@ export function terrainBounds(spec) {
 
 // Wall height as a fraction of depth. North has a shelf at the mid-slope band; south is one steep face
 // (the west-cliff scree slope, friction 0.34, is on this side).
-function wallProfile(x,z) {
-  if (z >= -FLOOR_N && z <= FLOOR_S) return 0
+// Stagger the two skylines. A wide basin opens beyond the bridge, then
+// alternating buttresses lead into the narrow approach to the tower.
+function wallProfile(x,z,length) {
+  if (z >= -FLOOR_N && z <= 126) return 0
+  const lobe=(centre,radius)=>1-smoothstep(0,radius,Math.abs(x-centre))
+  const neck=Number.isFinite(length)?smoothstep(length-970,length+45,x):0
   if (z < 0) {
+    // Carry the north slope back with the road, tapering into the crest.
+    z+=Math.max(0,roadBend(x))*(1-smoothstep(94,264,-z))
+    if(z>=-FLOOR_N)return 0
     // The foot and the spring stay put. Beyond them, shorten and lengthen
     // the upper climb to make headlands with deep saddles in between.
     const bend = 64*Math.sin(x/235)+39*Math.sin(x/103+.6)+18*Math.cos(x/48)
-    const u = (-z - FLOOR_N + 94*Math.tanh(bend/85)*smoothstep(137,420,-z)) / NORTH_RUN
+    const spur=94*lobe(485,205)-104*lobe(920,318)+71*lobe(1380,160)
+      -68*lobe(1750,230)+113*lobe(2140,225)+74*neck
+    const run=Math.max(172,NORTH_RUN-1.36*spur-72*Math.tanh(bend/85)
+      +35*Math.sin(x/53)+18*Math.cos(x/23))
+    const u=(-z-FLOOR_N)/NORTH_RUN*(1+(NORTH_RUN/run-1)*smoothstep(42,196,-z))
     return smoothstep(0, 0.4, u) * (MID_SLOPE_M / DEPTH_M) + smoothstep(0.55, 1, u) * (1 - MID_SLOPE_M / DEPTH_M)
   }
   const bend=51*Math.cos(x/166)+31*Math.sin(x/84)+14*Math.cos(x/38)
-  const foot=smoothstep(341,553,z)
-  return Math.pow(smoothstep(0, 1, (z - FLOOR_S + bend*foot) / SOUTH_RUN), 0.85)
+  const bay=62*lobe(340,280)-76*lobe(735,185)+106*lobe(1240,365)
+    -88*lobe(1670,240)+39*lobe(2000,170)-55*lobe(2410,175)
+  // The buttress beyond the settlement must clear the southern steel footing.
+  const foot=Math.max(126+154*lobe(1550,118),FLOOR_S+1.4*bay-154*neck)
+  if(z<=foot)return 0
+  const fold=29*Math.sin(x/47)+16*Math.cos(x/22)+9*Math.sin(x/12)
+  const run=Math.max(148,SOUTH_RUN-132*neck-105*lobe(735,190)-84*lobe(1670,210)
+    -bend*.8+fold-.35*Math.max(0,bay))
+  const u=(z-foot)/run
+  return Math.pow(smoothstep(0,1,u),.85)
 }
 
 // Pillar centres: x at 1/8 inside stones 4 and 5, z from just off the road side to near the south wall foot.
@@ -224,7 +252,7 @@ export function terraceInset(x) {
 export function valleyHeight(x, z, spec, detail = true) {
   const seed = seedOf(spec)
   const depth = depthOf(spec)
-  const prof = wallProfile(x,z)
+  const prof = wallProfile(x,z,valleyLength(spec))
   const road = roadMask(x, z, spec, 6)
   const flat = Math.max(road, settlementMask(x, z, spec))
 
@@ -250,16 +278,28 @@ export function valleyHeight(x, z, spec, detail = true) {
   if (detail) h += crest * (4 * (step + smoothstep(0.7, 1, t - step)) - 10)
 
   // East end: cargo ramp climbs to the ridge. West end: the valley narrows to the 140 m gate, then closes.
-  const side=Math.abs(z-roadZ(x))
+  const side=Math.abs(z-baseRoadZ(x))
   const spur=smoothstep(45,365,side)*(98*Math.sin(z/95)+58*Math.cos(x/106+z/71))
   h = Math.max(h, depth * smoothstep(0, RAMP_LEN, -x+spur))
+  if(x< -25 && x> -660){
+    const verge=Math.abs(z-roadZ(x))
+    const grade=depth*smoothstep(0,RAMP_LEN,-x)
+    h+=(grade-h)*(1-smoothstep(10,32,verge))
+  }
   const L = valleyLength(spec)
-  const pass=Math.abs(z-GATE_C)
-  const closed = smoothstep(L+90-smoothstep(70,300,pass)*(130+104*Math.sin(z/83)), towerSite(spec).face, x) * smoothstep(GATE_W / 2, GATE_W / 2 + 60, pass)
-  h=Math.max(h,depth*closed)
-  // Fold the valley shut behind the tower, leaving the pass itself at 140 m.
-  const back=smoothstep(L+310,L+432,x)
-  h=Math.max(h,depth*back)
+  // Round the rear wall around the tower while keeping its 140 m opening.
+  if(x>L-580){
+    const face=towerSite(spec).face
+    const sweep=smoothstep(0,660,face-x)
+    const axis=GATE_C+sweep*(31*Math.sin(x/88)+14*Math.sin(x/37))
+    const side=z-axis
+    // Allow for the sloping toe at the 10 m pass contour.
+    const radius=GATE_W/2-6+sweep*(side>0?119:66)
+    const distance=Math.hypot(side,Math.max(0,x-face-24)*1.65)
+    const fold=21*Math.sin(x/41+z/53)+12*Math.cos(z/26-x/32)+6*Math.sin(z/14)
+    const closure=smoothstep(radius,radius+92+fold+95*sweep,distance)*smoothstep(L-580,L-72,x)
+    h=Math.max(h,depth*closure+closure*(1-closure)*fold*3)
+  }
   if(z>50 && z<290 && x>0 && x<L){
     const bank=smoothstep(50,170,z)*(1-smoothstep(198,290,z))
     const glade=(1-flat)*smoothstep(0,180,x)*(1-smoothstep(L-275,L,x))
@@ -273,7 +313,9 @@ export function valleyHeight(x, z, spec, detail = true) {
   if(town){
     // Keep the cargo climb, then cut a consistent face for the nineteen benches.
     const inset=terraceInset(x)*(1-smoothstep(574,ridgeZ.edge-8,z))
-    const shoulder=depth*smoothstep(308,ridgeZ.edge-8,z-inset)
+    const cove=72*Math.sin(x/103)+32*Math.sin(x/46)+16*Math.cos(x/19)
+    const shoulder=depth*smoothstep(308,ridgeZ.edge-8,z-inset
+      +cove*smoothstep(317,408,z)*(1-smoothstep(408,486,z)))
     const ramp=depth*smoothstep(0,RAMP_LEN,-x)
     h+=(Math.max(shoulder,ramp)-h)*town
   }
@@ -296,9 +338,13 @@ export function valleyHeight(x, z, spec, detail = true) {
     h+=rim*(mass*204+peak*peak*167-156)
   }
   // The north road runs along the shoulder from the station to Mirror Pine Lake.
-  if(z< -320 && x<335){
+  if(z< -155 && x<335){
+    const point=(cx,w)=>1-smoothstep(0,w,Math.abs(x-cx))
+    const projection=(117*point(-557,119)+64*point(-373,84)+108*point(-92,139)
+      +39*point(174,90)+14*(1+Math.sin(x/24)))*(1-point(-680,75))
+    const lip=-320+projection
     const plateau=smoothstep(-820,-720,x)*(1-smoothstep(240,335,x))
-      *smoothstep(-720,-642,z)*(1-smoothstep(-369,-320,z))
+      *smoothstep(-720,-642,z)*(1-smoothstep(-369+projection*.68,lip,z))
     const upland=smoothstep(-175,120,x)*(11+8*Math.sin(x/55+z/32)+4*Math.cos(z/23))
     const ground=lake.base+5+2.1*Math.sin(x/42)*Math.sin(z/37)+upland
     const outsideStation=smoothstep(24,64,Math.hypot(dx,z-crossing.z+26))
@@ -328,6 +374,7 @@ const lowlandGrid = new WeakMap()
 
 /** Height a player stands at: terrain, or a platform from spec.platforms when (x, z) is on one. */
 export function surfaceY(x, z, spec) {
+  if(grottoPath(x,z))return grottoFloor(z)
   if(onJetty(x,z))return lake.base+6
   const radius=Math.hypot(x-court.x,z-court.z)
   if(radius<=32)return court.y+(radius<8?.22:radius<18?.16:radius<25?.1:0)
@@ -337,7 +384,7 @@ export function surfaceY(x, z, spec) {
     y+=mix*(meadowHeight(x,z,spec)-y)
   }
   const grid=lowlandGrid.get(spec)
-  if(grid && x>=-650 && x<=20 && z>=-40 && z<=320)
+  if(grid && ((x>=-650 && x<=20 && z>=-40 && z<=320) || (x>=1024 && z>=-10 && z<=115)))
     y=stepHeight(x,z,grid(x,z))
   if(x<0)y=Math.max(y,crossingHeight(x,z))
   for (const p of spec.platforms ?? []) {
@@ -367,6 +414,8 @@ export function blocked(x, z, spec) {
   for (const s of stoneSites(spec)) if (Math.abs(x - s.x) < 0.7 && Math.abs(z - s.z) < 0.7) return true
   for (const p of pillarSites(spec)) if (Math.hypot(x - p.x, z - p.z) < p.radius) return true
   for (const r of spec.blockers ?? []) if (!r.disabled && x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1) return true
+  if(grottoPath(x,z))return false
+  if(Math.abs(x-grotto.x)<15 && z>83 && z<=grotto.mouth+3)return true
   const e = 2
   const gx = (valleyHeight(x + e, z, spec, false) - valleyHeight(x - e, z, spec, false)) / (2 * e)
   const gz = (valleyHeight(x, z + e, spec, false) - valleyHeight(x, z - e, spec, false)) / (2 * e)
@@ -440,7 +489,12 @@ export function buildTerrain(THREE, spec, material, opts = {}) {
     for (let i = 0; i < nx; i++) {
       const x = xs[i]
       const offset=banks[j-first]
-      const z=offset===undefined?zs[j]:zs[j]+fade(x)*(channel(x)+bankOffset(x,offset)-zs[j])
+      // The river swings past the pillars. Move the adjoining meadow rows
+      // too, so the last bank row never folds back over the terrain.
+      const center=channel(x)
+      const push=Math.max(0,center-31)*fade(x)
+      const z=offset===undefined?zs[j]+(zs[j]>54?push*Math.max(0,(115-zs[j])/61):0)
+        :zs[j]+fade(x)*(center+bankOffset(x,offset)-zs[j])
       const y = valleyHeight(x, z, spec)
       const k = (j * nx + i) * 3
       pos[k] = x
@@ -459,7 +513,7 @@ export function buildTerrain(THREE, spec, material, opts = {}) {
       cover(x,z,y)
       const slope=Math.abs(valleyHeight(x,z+4,spec,false)-valleyHeight(x,z-4,spec,false))/8
       const cliff=smoothstep(.3,1.45,slope+.72*(fbm(x/74,z/64,seed+382)-.5))
-      const shoulder=smoothstep(8,46,Math.abs(z-roadZ(x)))
+      const shoulder=smoothstep(6,15+31*smoothstep(230,415,x),Math.abs(z-roadZ(x)))
       c.lerp(layer,Math.max(cliff*.78,1-shoulder,road))
       const wet=fade(x)*(1-smoothstep(4,18,Math.abs(z-channel(x))))
       if(wet) c.lerp(grass,.42*wet).lerp(gravel,wet*(1-smoothstep(3,5,Math.abs(z-channel(x)))))
@@ -502,19 +556,8 @@ export function buildTerrain(THREE, spec, material, opts = {}) {
       shader.fragmentShader = shader.fragmentShader.replace(
         'diffuseColor.rgb *= vec3(0.86, 0.93, 1.05) * (0.9 + 0.1 * uNoon);',
         `diffuseColor.rgb *= vec3(0.86, 0.93, 1.05) * (0.9 + 0.1 * uNoon);
-        if(vWorld.z< -42. && vWorld.z> -190.){
-          vec2 faceUV=vec2(vWorld.x*.023,(vWorld.y-vWorld.z)*.033);
-          vec3 strata=texture2D(uNoise,faceUV).rgb;
-          float slope=smoothstep(42.,52.,-vWorld.z)*(1.-smoothstep(134.,190.,-vWorld.z));
-          float wash=exp(-abs(vWorld.x-400.)*.075);
-          float moss=smoothstep(.44,.63,strata.g+.46*mid.r+.31*grain+.15*wash);
-          float layer=fract((vWorld.y-vWorld.z*.37)*.38+.07*vWorld.x+strata.r*1.8+grain*.25);
-          vec3 rock=diffuseColor.rgb*(.59+strata.b*.85)*(.72+.28*smoothstep(.02,.16,layer));
-          vec3 turf=vec3(.118,.184,.049)*(.69+1.7*grain+.83*strata.r);
-          diffuseColor.rgb=mix(diffuseColor.rgb,mix(rock,turf,moss*.89),slope);
-        }
         if (abs(vWorld.y) < 3.0) {
-          float rd = vWorld.z - (${roadZ(0).toFixed(3)} + 1.4 * sin(vWorld.x / 90.0));
+          float rd = vWorld.z - (${roadGLSL});
           float lx[3] = float[3](${lx});
           float ex = 0.0;
           for (int i = 0; i < 3; i++) ex = max(ex, ${lay[0].extra.toFixed(1)} * (1.0 - smoothstep(${(lay[0].length / 2 - 6).toFixed(1)}, ${(lay[0].length / 2 + 6).toFixed(1)}, abs(vWorld.x - lx[i]))));
@@ -588,22 +631,15 @@ export function buildTerrain(THREE, spec, material, opts = {}) {
       }
         float occlusion = texture2D(uCanopyShade,vec2(vWorld.x/3000.,(vWorld.z+32.)/320.)).r;
         diffuseColor.rgb *= mix(vec3(.88,.99,.82),vec3(1.),occlusion)*(.18+.82*occlusion);
-      // Broken slate and scree in the upper gorge, visible from the ridge.
-      float upper=smoothstep(45.,146.,vWorld.y);
-      if(upper>0.){
-        vec3 slopeN=normalize(cross(dFdx(vWorld),dFdy(vWorld)));
-        float slopeRock=1.-smoothstep(.38,.86,abs(slopeN.y));
-        vec2 contour=vec2(vWorld.x+.26*vWorld.z,vWorld.y+.21*vWorld.z);
-        vec3 fractures=texture2D(uNoise,contour*.014).rgb-.5;
-        float rift=fract(vWorld.y*.083+.016*vWorld.x+.64*fractures.r+.18*mid.g);
-        float gravel=smoothstep(.025,.14,rift);
-        float ledge=smoothstep(.42,.59,fractures.g+.34*fractures.r+.39);
-        vec3 rock=mix(vec3(.094,.106,.142),vec3(.37,.36,.39),ledge);
-        rock*=.64+.38*gravel+.38*fractures.b+.28*mid.g;
-        diffuseColor.rgb=mix(diffuseColor.rgb,rock,upper*slopeRock*.79);
-        diffuseColor.rgb*=1.+upper*(.64*fractures.g+.57*fractures.b);
+      if(vWorld.x<385. && vWorld.z<0.){
+        float distanceToRamp=abs(vWorld.z-(${roadGLSL}));
+        float verge=texture2D(uNoise,vWorld.xz*.092).r-.5;
+        float lane=(1.-smoothstep(4.1,7.3,distanceToRamp+verge*2.6))
+          *(1.-smoothstep(90.,385.,vWorld.x))*(1.-smoothstep(-12.,0.,vWorld.z));
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.31,.223,.134)*(.88+verge*.55),lane*.89);
       }
     `)
+    cliffStone(shader,'smoothstep(2.,11.,cliffPos.y)*(1.-smoothstep(.42,.84,abs(faceN.y)))',shader.uniforms.uNoise?.value)
   }
   mat.vertexColors = true
   const mesh = new THREE.Mesh(geo, mat)

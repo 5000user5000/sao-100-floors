@@ -1,4 +1,5 @@
 // Only seen from the ridge. The valley scene owns the detailed close trees.
+import {cliffStone,slateMask} from '../render/cliff-stone.js';
 import {groves,bluffs,randomStream,start,end,channel,bankOffset} from '../render/ravine.js';
 import {buildCrags} from './ravine-crags.js';
 import {feederX} from '../render/lowlands.js';
@@ -6,7 +7,7 @@ import {nearTrail,court,ropeway} from '../render/north.js';
 import {lakeRadius,lake,cave} from '../render/basin.js';
 import {nearSpan,freightLine,crossing} from './hollow-layout.js';
 
-export function ridgeWoods(T,terrain,tr,spec,town,hollow,fields){
+export function ridgeWoods(T,terrain,tr,spec,town,hollow,fields,noiseTex){
   const {X0,X1,Z}=town, {hx0,hx1,hz0,hz1}=hollow;
   const clearings=[
     [crossing.west-55,crossing.west+58,crossing.z-70,crossing.z+14],
@@ -151,6 +152,8 @@ export function ridgeWoods(T,terrain,tr,spec,town,hollow,fields){
   geo.setAttribute('color',new T.Float32BufferAttribute(c,3));
   geo.setIndex(ids);geo.computeVertexNormals();
   const woods=new T.Mesh(geo,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}));
+  woods.material.onBeforeCompile=shader=>cliffStone(shader,slateMask,noiseTex);
+  woods.material.customProgramCacheKey=()=> '049-ridge-stone';
   terrain.add(woods);
   return woods;
 }

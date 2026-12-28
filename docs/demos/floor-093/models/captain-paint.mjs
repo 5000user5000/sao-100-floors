@@ -9,6 +9,24 @@ export const PAINT = {
   cloth: new URL('../textures/captain/cloth.webp', import.meta.url).href,
   ornament: new URL('../textures/captain/ornament.webp', import.meta.url).href, // 紋飾：離線條多遠（tools/captain-tex/ornament.py）
 };
+// 進庭院之前先等她的圖載好，不然網路慢的時候，她會有好幾秒沒有五官。最久等 most 毫秒；抓不到照樣進去，用純色頂著
+const got = new Map();
+export const painted = (most = 8000) =>
+  Promise.race([
+    Promise.all(
+      Object.values(PAINT).map(
+        url =>
+          new Promise(done => {
+            if (got.has(url)) return done();
+            const im = new Image();
+            im.onload = () => done(got.set(url, im));
+            im.onerror = done;
+            im.src = url;
+          }),
+      ),
+    ),
+    new Promise(done => setTimeout(done, most)),
+  ]);
 // data：存的是數字不是顏色，不要做顏色換算
 export function picture(url, { half = false, fill = '#767676', repeat = false, data = false } = {}) {
   const c = document.createElement('canvas');
@@ -20,8 +38,7 @@ export function picture(url, { half = false, fill = '#767676', repeat = false, d
   t.colorSpace = data ? THREE.NoColorSpace : THREE.SRGBColorSpace;
   t.anisotropy = half ? 4 : 8;
   if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  const im = new Image();
-  im.onload = () => {
+  const show = im => {
     if (t.userData.gone) return;
     const k = half ? 0.5 : 1,
       d = document.createElement('canvas');
@@ -33,7 +50,12 @@ export function picture(url, { half = false, fill = '#767676', repeat = false, d
     t.image = d;
     t.needsUpdate = true;
   };
-  im.src = url;
+  if (got.has(url)) show(got.get(url));
+  else {
+    const im = new Image();
+    im.onload = () => show(im);
+    im.src = url;
+  }
   return t;
 }
 export const drop = t => {

@@ -85,7 +85,7 @@ human_curator: "@NatsusakaCalice"
 | 拖桿進步 | 桿尾拖在地上，貼地衝到面前再挑起來。只有這一招會離開門口 |
 | 捲旗 | 轉身橫掃。他出手的距離還照著有旗子的時候算，所以掃過去時，總差了一截才碰到人 |
 
-數值於 v0.3 寫入 `design-spec.yaml`。每一招的前兆都不短於 0.8 秒。
+數值見 [`design-spec.yaml`](../design-spec.yaml) 的 `gate_trial`。每一招的前兆都不短於 0.8 秒。
 
 ## 3. 人際關係網
 

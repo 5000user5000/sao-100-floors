@@ -21,7 +21,7 @@ function buildDOM() {
   els.buffs = el(`<div id="xBuffs"></div>`);
   els.progress = el(`<div id="xProgress"></div>`);
   els.timing = el(`<div id="xTiming"><div class="t"></div><div class="sub"></div>
-    <div id="xTrack"><div id="xMarker"></div></div>
+    <div id="xTrack"><div id="xTimeFill"></div><div id="xMarker"></div></div>
     <div id="xMeter"><div id="xMeterFill"></div></div>
     <div class="pips"></div><div class="hint">E / 空白鍵 / 點擊　—　指針到中央綠區時敲下（Esc 取消）</div></div>`);
   els.timing.addEventListener("pointerdown", e => { e.preventDefault(); if (timingCb) timingCb(); });
@@ -90,7 +90,14 @@ function setMeter(frac, danger) {
   fill.id = "xMeterFill";
 }
 function updateTiming(pos, sub, pips) {
-  els.timing.querySelector("#xMarker").style.left = (pos * 100).toFixed(1) + "%";
+  const frac = Math.min(1, Math.max(0, pos));
+  if (els.timing.dataset.theme === "time") {
+    /* 剩餘時間條：單一漸變填充由滿到空（pos=剩餘比例），不用時機判定綠區 */
+    els.timing.querySelector("#xTimeFill").style.width = (frac * 100).toFixed(1) + "%";
+    els.timing.querySelector("#xTimeFill").classList.toggle("low", frac < 0.25);
+  } else {
+    els.timing.querySelector("#xMarker").style.left = (frac * 100).toFixed(1) + "%";
+  }
   if (sub !== undefined) els.timing.querySelector(".sub").textContent = sub;
   if (pips !== undefined) els.timing.querySelector(".pips").textContent = pips;
 }

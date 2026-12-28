@@ -105,6 +105,12 @@ function movePlayerPhysics(dt){
 }
 
 function updatePlayer(dt,time){
+  if(kernel.furniturePose||kernel.telescopeActive){ /* 躺/坐/望遠鏡：鎖移動，姿勢由 furniture/telescope 管 */
+    kernel.P.vel.x*=Math.exp(-10*dt);kernel.P.vel.z*=Math.exp(-10*dt);
+    kernel.P.atk=-1;kernel.P.jumpPrep=0;kernel.P.dashT=0;kernel.P.speed=0;
+    updatePlayerHealth(dt);kernel.updateStamina(dt);
+    return;
+  }
   if(kernel.bossCinematicActive){ /* Boss 演出中鎖操作（相機由演出接管） */
     kernel.P.vel.x*=Math.exp(-8*dt);kernel.P.vel.z*=Math.exp(-8*dt);
     kernel.P.atk=-1;kernel.P.jumpPrep=0;kernel.P.dashT=0;
@@ -174,18 +180,29 @@ function updatePlayer(dt,time){
       kernel.P.vel.addScaledVector(f,dt*(sw.heavy?17:12));
     }
     if(!kernel.P.atkHit&&t>=.48){kernel.P.atkHit=true;kernel.applyHit()}
-    if(t>.16&&t<.82){
+    if(t>.16&&t<.82&&!(kernel.skillVfx&&kernel.skillVfx.ready)){
+      /* 降級自製劍光：環狀池重用物件/V3，不再每幀 unshift+new（共用劍光就緒時在loop取樣） */
       kernel.rig.root.updateMatrixWorld(true);
-      kernel.trailPts.unshift({age:0,
-        base:kernel.rig.sword.localToWorld(new kernel.V3(0,.12,0)),
-        tip:kernel.rig.sword.localToWorld(new kernel.V3(0,kernel.weaponTipY||1.14,0))});
-      if(kernel.trailPts.length>kernel.TRAIL_N)kernel.trailPts.pop();
+      if(!kernel._trailRing)kernel._trailRing=Array.from({length:kernel.TRAIL_N},
+        ()=>({age:9,base:new kernel.V3(),tip:new kernel.V3()}));
+      kernel._trailHead=((kernel._trailHead||0)+1)%kernel.TRAIL_N;
+      const _slot=kernel._trailRing[kernel._trailHead];
+      _slot.age=0;
+      kernel.rig.sword.localToWorld(_slot.base.set(0,.12,0));
+      kernel.rig.sword.localToWorld(_slot.tip.set(0,kernel.weaponTipY||1.14,0));
+      kernel.trailPts.length=0;
+      for(let i=0;i<kernel.TRAIL_N;i++){
+        const e=kernel._trailRing[(kernel._trailHead-i+kernel.TRAIL_N*2)%kernel.TRAIL_N];
+        if(e.age<=.17)kernel.trailPts.push(e);
+      }
     }
     if(t>=1){
       const next=(kernel.P.atkIdx+1)%3;
-      if(kernel.P.atkBuffered)kernel.startSwing(next);
+      if(kernel.P.atkBuffered)kernel.startSwing((kernel.P.atkQueueSeg||next+1)-1);
       else{kernel.P.atk=-1;kernel.P.atkIdx=next;kernel.P.atkIdle=0;
+        if(kernel.skillVfx)kernel.skillVfx.end();
         kernel.rig.sword.userData.blade.material.emissiveIntensity=.25}
+      kernel.P.atkQueueSeg=0;
     }
   }else{
     kernel.P.atkIdle=(kernel.P.atkIdle||0)+dt;

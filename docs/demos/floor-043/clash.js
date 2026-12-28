@@ -1114,6 +1114,8 @@ export function createClash({ scene, camera, sun, trek, admit, rules, gauge, hos
       if (guarded && !duel.hero.guard && !duel.hero.act) avatar.setForm('combat', { animate: false });
       for (const e of wish.events) {
         if (!crownCues.take(e)) show[e.type]?.(e);
+        foes.strike(e, foe(e.id ?? e.trap?.from));
+        if (e.type === 'called' && e.stag) foes.strike({ type: 'heard', id: e.stag }, foe(e.stag));
         gauge.on(e);
       }
       // 停格時人也不動。

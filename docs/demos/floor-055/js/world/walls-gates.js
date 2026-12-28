@@ -10,7 +10,9 @@ let kernel;
 let WALL_H, GATE_Z, GATE_W;
 
 
-function wallRun(x1,z1,x2,z2){
+function wallRun(x1,z1,x2,z2,gaps){ /* gaps: 女牆開口座標（外側巡邏橋接口，2026-12-27） */
+  gaps=gaps||[];
+  var inGap=function(v){return gaps.some(function(g){return Math.abs(v-g)<1.35;});};
   var len=Math.hypot(x2-x1,z2-z1),cx=(x1+x2)/2,cz=(z1+z2)/2;
   var ry=Math.atan2(x2-x1,z2-z1)+Math.PI/2;
   var horiz=Math.abs(x2-x1)>Math.abs(z2-z1);
@@ -21,7 +23,8 @@ function wallRun(x1,z1,x2,z2){
   var n=Math.floor(len/2.2);
   for(var i=0;i<=n;i++){var t=n?i/n:0.5,x=kernel.lerp(x1,x2,t),z=kernel.lerp(z1,z2,t);
     var ox=horiz?0:(cx<0?-1.62:1.62),oz=horiz?(cz<0?-1.62:1.62):0;
-    kernel.box("stone",x+ox,WALL_H+0.55,z+oz,horiz?1.25:0.42,1.1,horiz?0.42:1.25);   /* merlons */
+    if(!inGap(horiz?x:z))
+      kernel.box("stone",x+ox,WALL_H+0.55,z+oz,horiz?1.25:0.42,1.1,horiz?0.42:1.25);   /* merlons（接口處留缺口） */
     if(i%3===0){ /* buttress ribs */
       var bx=horiz?x:cx+(cx<0?-1.95:1.95),bz=horiz?cz+(cz<0?-1.95:1.95):z;
       kernel.box("stone",bx,2.4,bz,horiz?0.9:0.8,4.8,horiz?0.8:0.9);
@@ -31,10 +34,19 @@ function wallRun(x1,z1,x2,z2){
       kernel.box("lampGlow",lx,4.5,lz,0.3,0.44,0.3,{nouv:1});
       kernel.cone("darkSteel",lx,4.9,lz,0.34,0.34,4,{ry:Math.PI/4});}
   }
+  /* 女牆碰撞分段，接口缺口不擋（巡邏橋由此接出） */
+  var parapetSegs=function(a0,a1){
+    var cuts=[a0];gaps.slice().sort(function(p,q){return p-q;}).forEach(function(g){
+      cuts.push(g-1.35,g+1.35);});cuts.push(a1);var out=[];
+    for(var ci=0;ci<cuts.length;ci+=2){
+      var s0=Math.max(a0,cuts[ci]),s1=Math.min(a1,cuts[ci+1]);
+      if(s1-s0>0.2)out.push([(s0+s1)/2,s1-s0]);}return out;};
   if(horiz){kernel.solid(cx,cz,len,3.4,0,WALL_H);kernel.deck(cx,cz,len,3.5,WALL_H);
-    kernel.solid(cx,cz+(cz<0?-1.62:1.62),len,0.5,WALL_H,WALL_H+1.15);}   /* merlon parapet */
+    parapetSegs(Math.min(x1,x2),Math.max(x1,x2)).forEach(function(sg){
+      kernel.solid(sg[0],cz+(cz<0?-1.62:1.62),sg[1],0.5,WALL_H,WALL_H+1.15);});}
   else{kernel.solid(cx,cz,3.4,len,0,WALL_H);kernel.deck(cx,cz,3.5,len,WALL_H);
-    kernel.solid(cx+(cx<0?-1.62:1.62),cz,0.5,len,WALL_H,WALL_H+1.15);}
+    parapetSegs(Math.min(z1,z2),Math.max(z1,z2)).forEach(function(sg){
+      kernel.solid(cx+(cx<0?-1.62:1.62),sg[0],0.5,sg[1],WALL_H,WALL_H+1.15);});}
 }
 
 /* 城牆塔樓：空心可進入（Jimmy 2026-12-15 逐棟可探索）
@@ -84,6 +96,14 @@ function wallTower(x,z,r,h,spire,name,doorAng){
   kernel.solid(x,z,0.45,0.45,0,PY);
   kernel.box("wood",x-dx*0.75,0.78,z-dz*0.75,1.3,0.12,0.9,{ry:-doorAng});   /* 桌在塔後，不擋門→樓梯動線 */
   kernel.solid(x-dx*0.75,z-dz*0.75,0.8,0.8,0,0.95);
+  /* 塔內行軍床＋家具互動（桌/床） */
+  kernel.box("darkWood",x+tx*(r-1.15),0.32,z+tz*(r-1.15),0.95,0.5,2.1,{ry:-doorAng});
+  kernel.box("canvas",x+tx*(r-1.15),0.62,z+tz*(r-1.15),0.85,0.16,1.95,{ry:-doorAng});
+  kernel.solid(x+tx*(r-1.15),z+tz*(r-1.15),1.0,2.1,0,0.8,-doorAng);
+  if(kernel.addFurniture){
+    kernel.addFurniture("item",x-dx*0.75,0,z-dz*0.75,doorAng,name+"桌上物品",
+      {desc:"桌上是巡邏日誌與一盞油燈，字跡工整。"});
+    kernel.addFurniture("bed",x+tx*(r-1.15),0,z+tz*(r-1.15),doorAng,name+"行軍床",{topY:0.72});}
   kernel.sph("lampGlow",x,2.75,z,0.2,{sy:1.25});
   /* 螺旋樓梯（實體踏階 + 每階 deck + 內側欄杆柱） */
   var steps=Math.ceil((PY-0.14)/0.34),startAng=doorAng+1.6,   /* 梯底避開門扇內開掃掠範圍 */arrAng=startAng+(steps-1)*0.30;
@@ -124,7 +144,7 @@ function wallTower(x,z,r,h,spire,name,doorAng){
   var doorCx=x+dx*(r-0.05),doorCz=z+dz*(r-0.05);
   var dcol=kernel.solid(doorCx,doorCz,1.85,0.5,0,3.05,-doorAng-Math.PI/2);
   kernel.xDoors.push({kind:"swing",pivot:pivot,baseRy:Math.PI/2-doorAng,x:doorCx,z:doorCz,y:0,
-    open:0,target:0,col:dcol,name:name+"門",swing:1.85});
+    open:0,target:0,col:dcol,name:name+"門",swing:2.75});
   kernel.xInteriors.push({name:name,x:x,z:z,w:r*1.8,d:r*1.8,h:h,
     doorX:doorCx,doorZ:doorCz,floors:2,loftY:PY,r:r,doorAng:doorAng});
 }
@@ -229,15 +249,56 @@ GATE_W = 9;
 
 /* perimeter with west + east gates（牆段在塔樓處斷開，塔身補滿外觀、
    碰撞不堵塔門與塔內） */
-wallRun(-44.5,-36,-3.2,-36);
-wallRun(3.2,-36,44.5,-36);
-wallRun(-44.5,36,-27.2,36);
-wallRun(-20.8,36,20.7,36);
-wallRun(27.3,36,44.5,36);
-wallRun(-48,-32.5,-48,-6.6);
-wallRun(-48,14.6,-48,32.5);
-wallRun(48,-32.5,48,-6.6);
-wallRun(48,14.6,48,32.5);
+wallRun(-44.5,-36,-3.2,-36,[-43.9,-4.6]);
+wallRun(3.2,-36,44.5,-36,[4.6,43.9]);
+wallRun(-44.5,36,-27.2,36,[-43.9,-28.6]);
+wallRun(-20.8,36,20.7,36,[-19.4,19.4]);
+wallRun(27.3,36,44.5,36,[28.6,43.9]);
+wallRun(-48,-32.5,-48,-6.6,[-30.6,-8.2]);
+wallRun(-48,14.6,-48,32.5,[16.2,30.6]);
+wallRun(48,-32.5,48,-6.6,[-30.6,-8.2]);
+wallRun(48,14.6,48,32.5,[16.2,30.6]);
+
+/* ===== 外側巡邏橋：繞塔樓/城門連通整圈城牆走道（2026-12-27）=====
+   塔內環廊與牆道高度不一、內側繞行會撞總部/南街民房，故走外側：
+   橋面與牆道同高 6.6，女牆接口留缺口（wallRun gaps），外緣女牆防跌，
+   石柱落地支撐。幾何走 merged buckets，不增加 draw calls。 */
+(function(){
+  function bridge(cx,cz,w,d,parapet){ /* parapet: 'N'|'S'|'E'|'W'|null 外緣女牆側 */
+    kernel.box("stone",cx,WALL_H-0.18,cz,w,0.36,d);
+    kernel.box("steel",cx,WALL_H-0.62,cz,w===2.4?2.0:w,0.55,d===2.4?2.0:d);
+    kernel.deck(cx,cz,w,d,WALL_H);
+    [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(function(c){
+      var px=cx+c[0]*(w/2-0.55),pz=cz+c[1]*(d/2-0.55);
+      if(Math.abs(px)>50&&Math.abs(pz-4)<3)return; /* 城門外大道不落柱擋路 */
+      kernel.box("stone",px,(WALL_H-0.8)/2,pz,0.85,WALL_H-0.8,0.85);
+      kernel.solid(px,pz,0.95,0.95,0,WALL_H-0.8);});
+    if(!parapet)return;
+    var horiz=(parapet==="N"||parapet==="S");
+    var ex=horiz?cx:cx+(parapet==="E"?w/2-0.25:-w/2+0.25);
+    var ez=horiz?cz+(parapet==="S"?d/2-0.25:-d/2+0.25):cz;
+    var len=horiz?w:d,n=Math.floor(len/2.2);
+    for(var i=0;i<=n;i++){var t=n?i/n:0.5,off=(t-0.5)*(len-1.2);
+      kernel.box("stone",horiz?ex+off:ex,WALL_H+0.55,horiz?ez:ez+off,
+        horiz?1.25:0.42,1.1,horiz?0.42:1.25);}
+    kernel.solid(ex,ez,horiz?len:0.5,horiz?0.5:len,WALL_H,WALL_H+1.15);
+  }
+  [-1,1].forEach(function(sx){[-1,1].forEach(function(sz){ /* 四角塔繞行 */
+    bridge(43.9*sx,38.3*sz,2.4,6.8,null);
+    bridge(48.15*sx,40.4*sz,10.9,2.4,sz>0?"S":"N");
+    bridge(52.4*sx,35.5*sz,2.4,12.2,sx>0?"E":"W");
+    bridge(49.9*sx,30.6*sz,7.4,2.4,null);
+  });});
+  [-4.6,4.6].forEach(function(x){bridge(x,-38.3,2.4,6.8,null);}); /* 北牆塔 */
+  bridge(0,-40.4,11.6,2.4,"N");
+  [-24,24].forEach(function(tx){ /* 南牆雙塔 */
+    bridge(tx-4.6,38.3,2.4,6.8,null);bridge(tx+4.6,38.3,2.4,6.8,null);
+    bridge(tx,40.4,11.6,2.4,"S");});
+  [-1,1].forEach(function(sx){ /* 東西城門外橋（跨門洞大道上方） */
+    bridge(52.4*sx,4,2.4,23.6,sx>0?"E":"W");
+    bridge(49.9*sx,-8.2,7.4,2.4,null);
+    bridge(49.9*sx,16.2,7.4,2.4,null);});
+})();
 
 wallTower(-48,-36,3.6,10.5,true,"西北角塔",Math.atan2(36,48));
 wallTower(48,-36,3.6,10.5,true,"東北角塔",Math.atan2(36,-48));

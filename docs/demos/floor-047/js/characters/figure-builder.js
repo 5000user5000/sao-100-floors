@@ -305,7 +305,8 @@ function makeChar(o){
     faceOpen=kernel.tex(kernel.faceCanvas(o,false),false);faceClosed=kernel.tex(kernel.faceCanvas(o,true),false);
     faceOpen.anisotropy=8;faceClosed.anisotropy=8;
     faceMesh=new kernel.THREE.Mesh(kernel.facePatchGeo(o,C),new kernel.THREE.MeshStandardMaterial({
-      map:faceOpen,transparent:true,roughness:.72,metalness:0,depthWrite:false,envMapIntensity:.45, // 皮膚 0.72/0
+      map:faceOpen,transparent:true,roughness:o.hero?.52:.72,metalness:0,depthWrite:false,envMapIntensity:.45, // 皮膚 0.72/0
+      emissive:0xffffff,emissiveMap:o.hero?faceOpen:null,emissiveIntensity:o.hero?.20:0, // hero 臉遠距可讀（toon 試點）
       polygonOffset:true,polygonOffsetFactor:-2}));
     faceMesh.renderOrder=2;head.add(faceMesh);
     dyn.push(...kernel.buildHair(o,C,R,head));
@@ -531,8 +532,8 @@ function poseChar(ch,t,dt,p){
     ch.blinkT-=dt;
     if(ch.blinkT<=0){ch.blink=.13;ch.blinkT=2+Math.random()*4}
     if(ch.blink>0){ch.blink-=dt;
-      if(ch.faceMesh.material.map!==ch.faceClosed){ch.faceMesh.material.map=ch.faceClosed;ch.faceMesh.material.needsUpdate=true}}
-    else if(ch.faceMesh.material.map!==ch.faceOpen){ch.faceMesh.material.map=ch.faceOpen;ch.faceMesh.material.needsUpdate=true}
+      if(ch.faceMesh.material.map!==ch.faceClosed){ch.faceMesh.material.map=ch.faceClosed;if(ch.faceMesh.material.emissiveMap)ch.faceMesh.material.emissiveMap=ch.faceClosed;ch.faceMesh.material.needsUpdate=true}}
+    else if(ch.faceMesh.material.map!==ch.faceOpen){ch.faceMesh.material.map=ch.faceOpen;if(ch.faceMesh.material.emissiveMap)ch.faceMesh.material.emissiveMap=ch.faceOpen;ch.faceMesh.material.needsUpdate=true}
   }
   if(ch.skirt){
     ch.skirt.rotation.x=p.sit?-.94:run*.15+Math.abs(c)*.05*walk+Math.sin(t*2.3+ch.breath)*.02;
@@ -611,6 +612,13 @@ function poseChar(ch,t,dt,p){
     ch.armR.sh.rotation.set(-.42,0,.2);ch.armR.el.rotation.x=-.55;
     ch.armL.sh.rotation.set(-.42,0,-.2);ch.armL.el.rotation.x=-.55;
     ch.torso.rotation.x=-.05;
+  }
+  if(p.lie){ // 躺臥（2026-12-27 家具互動）：雙臂放身側、腿伸直、呼吸放慢
+    ch.armR.sh.rotation.set(.06+br*.02,0,.16);ch.armR.el.rotation.x=-.18;
+    ch.armL.sh.rotation.set(.06-br*.02,0,-.16);ch.armL.el.rotation.x=-.18;
+    ch.legL.hp.rotation.x=-.03;ch.legR.hp.rotation.x=.03;
+    ch.legL.kn.rotation.x=.06;ch.legR.kn.rotation.x=.08;
+    ch.torso.rotation.x=br*.015;ch.head.rotation.x=.1;
   }
 }
 

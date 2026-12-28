@@ -22,6 +22,8 @@ function updateCamera(dt,time){
   }
   /* Boss 演出接管相機（進場運鏡/擊殺慢動作，見 boss-cinematic.js） */
   if(kernel.bossCineUpdate&&kernel.bossCineUpdate(dt,time))return;
+  /* 望遠鏡接管（systems/telescope.js）：目鏡眼位+FOV 拉近環視 */
+  if(kernel.telescopeCamera&&kernel.telescopeCamera(dt,time))return;
   kernel.P.camDist=kernel.damp(kernel.P.camDist,kernel.P.camDistT,6,dt);
   /* Gemini：對話雙人三分鏡——鏡頭移到 NPC→玩家軸線側前方 35°，
      同框兩人（注視點偏向 NPC）；對話結束自動回到跟隨鏡頭，不改移動/朝向狀態 */
@@ -78,15 +80,19 @@ function updateCamera(dt,time){
     kernel.camera.position.z=kernel.damp(kernel.camera.position.z,want.z,14,dt);
     kernel.camLook.copy(target);
   }
-  if(kernel.P.shake>.003&&!kernel.reduced){
+  if(kernel.P.shake>.003&&!kernel.reduced){ /* Boss/受擊自製shake保留，命中shake由feel接手 */
     kernel.camLook.x+=kernel.rr(-1,1)*kernel.P.shake*.22;kernel.camLook.y+=kernel.rr(-1,1)*kernel.P.shake*.18;
     kernel.camera.position.y+=kernel.rr(-1,1)*kernel.P.shake*.1;
   }
   kernel.P.shake*=Math.exp(-7*dt);
+  if(kernel.skillVfx){const v=kernel.skillVfx.view;
+    kernel.camera.position.x+=v.x;kernel.camera.position.y+=v.y;kernel.camera.position.z+=v.z;}
   kernel.camera.lookAt(kernel.camLook);
+  if(kernel.skillVfx&&kernel.skillVfx.view.roll)kernel.camera.rotateZ(kernel.skillVfx.view.roll);
   const inNow=typeof kernel.buildingAt==="function"&&kernel.buildingAt(kernel.P.pos.x,kernel.P.pos.z);
-  const wantFov=inNow?kernel.INDOOR_CAM.fov
-    :(kernel.P.fov||54)+kernel.P.sprintW*10+kernel.P.atkW*2.5+(kernel.reduced?0:kernel.P.dashW*6.5);
+  const wantFov=(inNow?kernel.INDOOR_CAM.fov
+    :(kernel.P.fov||54)+kernel.P.sprintW*10+kernel.P.atkW*2.5+(kernel.reduced?0:kernel.P.dashW*6.5))
+    -(kernel.skillVfx?kernel.skillVfx.view.fov:0); /* feel FOV收縮 */
   if(Math.abs(kernel.camera.fov-wantFov)>.05){
     kernel.camera.fov=kernel.damp(kernel.camera.fov,wantFov,5,dt);kernel.camera.updateProjectionMatrix();
   }

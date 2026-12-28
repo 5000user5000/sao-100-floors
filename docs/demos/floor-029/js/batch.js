@@ -1,0 +1,19 @@
+// 合批：照計畫優化指南三之 4、技術手冊 §2.4 模板四，用 THREE.BatchedMesh 把地形塊、同款道具各併成一次多段繪製（從版本二搬來；固定建築由 vendor/smooth/still.js 合併）
+// 每一段還是各自判斷在不在鏡頭裡；range.js 照舊對原本的物件開關 visible、換遠景幾何，這裡把它轉給批次
+import * as THREE from 'three';
+const I4 = new THREE.Matrix4();
+function compact(g) { // 地形塊共用一份大頂點表：抽出這一塊用到的，重新編號
+  const ix = g.index.array, map = new Map(), out = new Uint32Array(ix.length); let n = 0; for (let i = 0; i < ix.length; i++) { let k = map.get(ix[i]); if (k === undefined) map.set(ix[i], k = n++); out[i] = k; } const r = new THREE.BufferGeometry(); for (const a in g.attributes) { const A = g.attributes[a], s = A.itemSize, v = new Float32Array(n * s); for (const [o, k] of map) for (let c = 0; c < s; c++) v[k * s + c] = A.array[o * s + c]; r.setAttribute(a, new THREE.BufferAttribute(v, s)); } r.setIndex(new THREE.BufferAttribute(out, 1)); r.computeBoundingSphere(); r.computeBoundingBox(); return r; }
+function make(items, material, name, cast, receive) { // items：[{ geos:[幾何...], mats:[矩陣...], bind(batch, ids) }]
+  let v = 0, x = 0, c = 0; for (const it of items) { for (const g of it.geos) { v += g.attributes.position.count; x += g.index ? g.index.count : 0; } c += it.mats.length; } const b = new THREE.BatchedMesh(c, v, x, material); b.name = name; b.castShadow = cast; b.receiveShadow = receive; b.sortObjects = false; b.frustumCulled = false;
+  for (const it of items) { const G = it.geos.map(g => b.addGeometry(g)), ids = it.mats.map(m => { const i = b.addInstance(G[0]); b.setMatrixAt(i, m); return i; }); it.bind(b, G, ids); } return b; }
+const link = (o, b, G, ids, geos) => { let on = o.visible; Object.defineProperty(o, 'visible', { configurable: true, get: () => on, set: v => { if (v === on) return; on = v; for (const i of ids) b.setVisibleAt(i, v); } }); if (geos) { let cur = geos[0]; Object.defineProperty(o, 'geometry', { configurable: true, get: () => cur, set: g => { cur = g; const k = Math.max(0, geos.indexOf(g)); for (const i of ids) b.setGeometryIdAt(i, G[k]); } }); } };
+export function batchProps(W) {
+  const root = new THREE.Group(); root.name = 'batches'; const out = { from: 0, to: 0 };
+  // 一、地形塊：遠近兩種幾何都放進去，換的時候只換編號
+  { const T = W.terrainMesh.children.filter(o => o.userData.far); const b = make(T.map(o => { const near = o.geometry, far = o.userData.far; return { geos: [compact(near), compact(far)], mats: [I4], bind: (b, G, ids) => link(o, b, G, ids, [near, far]) }; }), T[0].material, 'terrain', false, true); W.g.remove(W.terrainMesh); W.terrainBatch = b; root.add(b); out.from += T.length; out.to++; }
+  // 二、冬季道具：每件各自判斷在不在鏡頭裡，同一張貼圖的併成一批
+  const P = {}; for (const o of [...W.g.children]) if (o.isInstancedMesh && /^(bank_|bush|planter|holly|bench|sled|crates|bollard|lamp|brazier|stall_|sign|shelter|barrel|well)/.test(o.name) && !o.instanceColor) (P[o.material.uuid + o.castShadow + !!o.geometry.index + Object.keys(o.geometry.attributes).sort()] ||= []).push(o);
+  for (const L of Object.values(P)) { const by = new Map(); for (const o of L) { const mats = Array.from({ length: o.count }, (_, i) => { const m = new THREE.Matrix4(); o.getMatrixAt(i, m); return m; }); by.set(o, mats); } const seen = new Map(), v = [...new Set(L.map(o => o.geometry))]; let n = 0, vc = 0, xc = 0; for (const m of by.values()) n += m.length; for (const g of v) { vc += g.attributes.position.count; xc += g.index ? g.index.count : 0; } const b = new THREE.BatchedMesh(n, vc, xc, L[0].material); b.name = L[0].name; b.castShadow = L[0].castShadow; b.receiveShadow = true; b.sortObjects = false; b.frustumCulled = false; for (const g of v) seen.set(g, b.addGeometry(g)); for (const [o, ms] of by) { const ids = ms.map(m => { const i = b.addInstance(seen.get(o.geometry)); b.setMatrixAt(i, m); return i; }); W.g.remove(o); link(o, b, null, ids); } root.add(b); out.from += L.length; out.to++; }
+  W.g.add(root); return out;
+}

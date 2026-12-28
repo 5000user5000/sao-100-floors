@@ -17,33 +17,47 @@ export function buildCrags({select,mass,tri,pine,height,rand,length,bluffs}){
     const skew=(rand()-.5)*half*.72, dip=(rand()-.5)*.85;
     const outline=[[-1,-.74],[-.94,.29+rand()*.32],[-.59,.72+rand()*.21],[rand()*.48-.26,1],
       [.68,.67+rand()*.24],[.97,.24+rand()*.31],[.88,-.81]];
-    // The slope directly under the exposed toe can be 30 m lower than
-    // at the centre of the rock. Sink the entire skirt below the toe.
-    let base=height(x,z);
-    for(const [u,f] of outline) base=Math.min(base,height(x+half*u,z+front*f*depth));
-    base-=near?9:18;
+    // Follow the slope under each corner. Bury the skirt, but keep the
+    // visible face squat even where the ground falls away very rapidly.
+    // Root each facet on rising terrain, even across a recessed gully.
+    const flare=1.06+.19*Math.sin(x*.31)**2;
+    const roots=outline.map(([u,f])=>{
+      const px=x+half*u*flare;
+      let pz=z+front*f*depth*flare;
+      let y=height(px,pz);
+      for(let k=0;k<18 && y<19;k++){
+        pz-=front*6;
+        y=height(px,pz);
+      }
+      return [pz,y];
+    });
+    const base=Math.max(Math.min(...roots.map(r=>r[1])),top-half*1.85);
     const crown=[], split=.29+rand()*.27, rake=(rand()-.5)*.32;
-    const shelf=.72+.18*rand();
+    const shelf=.73+.24*rand(), overhang=.88+rand()*.29;
+    const apron=.66+.19*rand();
     let prev,ledge;
     const courses=near
-      ? [[0,1,.65],[split,.96,.94],[split+.025,shelf,.91],[.78,.79,1.04],[.92,.76,1.13],[1,.59,1.22]]
-      : [[0,1,.72],[.69,.85,.91],[.94,.9,1.03],[1,.71,1.17]];
+      ? [[0,flare,.65],[split,1.04,.94],[split+.038,shelf,.91],[.81,overhang,1.04],[1,.81,1.13]]
+      : [[0,flare,.72],[split,1.09,.85],[split+.04,shelf,.72],[apron,overhang,.96],[.92,overhang*.98,1.03],[1,.69,1.17]];
     for(const [index,[v,w,tone]] of courses.entries()){
-      const seam=near && (index===1 || index===2);
+      const seam=index===1 || index===2;
       const row=outline.map(([u,f],j)=>{
-        const t=seam?Math.min(.735,v+u*rake+.036*Math.sin(j+x)):v;
-        const fracture=seam?.13*Math.sin(j*2+x):.06*Math.sin(v*7+j+x);
+        const t=seam?Math.min(apron-.04,v+u*rake+.036*Math.sin(j+x)):v;
+        const fracture=index===0?0:seam?.13*Math.sin(j*2+x):.06*Math.sin(v*7+j+x);
+        const py=index===0?Math.min(base,roots[j][1])-12:base+(top-base)*t+t*(u*half*dip+f*.51);
+        const pz=z+front*depth*(f*w-t*.05+fracture*.52);
+        const exposed=Math.max(0,Math.min(1,(py-17)/32));
         return [
           x+u*half*w+t*skew+fracture*half,
-          base+(top-base)*t+t*(u*half*dip+f*.51),
-          z+front*depth*(f*w-t*.05+fracture*.52)
+          py,
+          roots[j][0]+(pz-roots[j][0])*exposed
         ];
       });
       if(index===1) ledge=row;
       if(prev) for(let j=0;j<row.length-1;j++){
         const k=(j===0 || j===5) ? .64 : 1;
-        const lip=near && index===2 && j>=1 && j<=4;
-        face(prev[j],prev[j+1],row[j+1],row[j],lip&&rand()<.6?green:tint,tone*k*(.8+.36*rand()));
+        const lip=index===2 && j>=1 && j<=4;
+        face(prev[j],prev[j+1],row[j+1],row[j],lip&&Math.sin(x+j*1.7)>.61?green:tint,tone*k*(.8+.36*rand()));
         // Narrow tapering seams cross the broad, exposed facets at an angle.
         if(near && index===3 && (j===2 || j===3)){
           const a=prev[j],b=row[j+1],c=row[j],f=front*.07;
@@ -53,13 +67,22 @@ export function buildCrags({select,mass,tri,pine,height,rand,length,bluffs}){
       }
       prev=row;
     }
-    const peak=[x+skew,top+.92,z];
+    const broken=front>0 && x<320 && !near;
+    const peak=[x+skew,top+(broken?half*.44:.92),z];
     for(let j=0;j<prev.length;j++){
       const a=prev[j],b=prev[(j+1)%prev.length];
-      tri(a,b,peak,green,.91+rand()*.23);
+      tri(a,b,peak,Math.sin(x*.12+j*.49)>.68 && dip<.08?green:tint,.91+rand()*.23);
       if(j===1 || j===3) crown.push(a);
     }
-    if(!near) return peak;
+    if(!near){
+      // Sparse shrubs rooted in the exposed bench between two rock courses.
+      if(Math.sin(x*1.31+z)>.34){
+        const [u,y,f]=ledge[3];
+        mass(u,y-.58,f-front*1.55,2.8,2.6,1.92,moss,0x384f24,0x718239,6);
+        mass(u+1.94,y-.44,f-front*1.85,1.64,1.73,1.23,moss,0x54622c,0x899444,5);
+      }
+      return peak;
+    }
     const [lx,ly,lz]=ledge[3];
     if(rand()<.74){
       // Shrubs grow across the ledge with a darker understorey.
@@ -94,41 +117,51 @@ export function buildCrags({select,mass,tri,pine,height,rand,length,bluffs}){
     return peak;
   }
 
-  function ridge(x,z,front,w,h,near){
-    // Includes the canopy at a branch tip and the lateral shear of the rock.
-    if(front>0 && x+w*1.65>=355 && x-w*1.65<=445) return;
-    select(x,z);
-    const depth=near?11:19;
-    const top=height(x,z)+h;
-    const count=near?3:2, peaks=[];
-    for(let j=0;j<count;j++){
-      const t=count===2?j-.5:j-1;
-      const u=x+w*t*.7, f=z+front*(rand()-.5)*depth*.27;
-      const y=top-h*(Math.abs(t)*.4+.35*rand());
-      peaks.push(slab(u,f,front,w*(.45+rand()*.19),depth,y,near));
-    }
-    if(rand()<.78){
-      for(const [u,y,f] of peaks){
-        if(rand()<.28) continue;
-        pine(u,Math.max(height(u,f),y)-.6,f,9+rand()*10,.34);
-      }
+  // Project a staggered group of blocks from a common shelf. A broad,
+  // pitched shoulder carries shorter fragments above and below its lip.
+  function shelfGroup(x,z,front,span,reach,rise,near){
+    const rake=(rand()-.5)*.56;
+    const n=near?2:3+Math.floor(rand()*3);
+    const anchor=height(x,z);
+    const direction=rand()<.5?-1:1;
+    for(let i=0;i<n;i++){
+      const offset=i===0?0:direction*(i%2?1:-1)*(.38+rand()*.7);
+      const u=x+offset*span;
+      const half=span*(i===0?1:.31+rand()*.46);
+      const depth=reach*(i===0?1:.46+rand()*.61);
+      const f=z+front*(i===0?0:reach*(rand()*1.35-.54));
+      if(front>0 && u+half*1.6>351 && u-half*1.6<449)continue;
+      const ground=height(u,f);
+      const crown=anchor+rise*(i===0?1:rand()*1.42-.37)+offset*span*rake;
+      const top=Math.min(ground+half*1.36,Math.max(ground+half*.14,crown));
+      select(u,f);
+      const [px,py,pz]=slab(u,f,front,half,depth,top,near);
+      if(i!==0 && rand()<.16 && py>height(px,pz))
+        pine(px,py-.8,pz,6+rand()*9,.34);
     }
   }
-  for(const {x,z,radius,h} of bluffs){
-    ridge(x,z,1,radius,14+h*.85,true);
+
+  // Local bluffs become overlapping aprons instead of a post at every
+  // sample. Retain their original clearance from the north road.
+  for(let i=0;i<bluffs.length;i+=2+Math.floor(rand()*3)){
+    const {x,z,radius}=bluffs[i];
+    shelfGroup(x,z,1,radius*(1.65+rand()),9+rand()*5,7+rand()*13,true);
   }
   for(const front of [-1,1]){
-    for(let x=0;x<length+55;x+=25+rand()*30){
-      const w=18+rand()*17,h=36+rand()*53;
-      const z=front>0?-125-rand()*28:365+rand()*29;
-      ridge(x,z,front,w,h,false);
-      if(front<0 && rand()<.75) ridge(x+11,337+rand()*8,front,14+rand()*7,h*.47,true);
+    for(let x=front>0?45:-348;x<length+35;){
+      const span=32+rand()*47;
+      // Pick a height on the actual hillside, leaving stretches of bare
+      // wall between the low headlands and high, recessed shelves.
+      const level=58+rand()*172;
+      let z=front>0?-94:162;
+      while(Math.abs(z)<510 && height(x,z)<level)z-=front*8;
+      const depth=Math.min(22+rand()*29,front>0?(-z-78)*.53:(z-122)*.53);
+      shelfGroup(x,z,front,span,depth,span*(.29+rand()*.57),false);
+      if(rand()<.76){
+        const dz=front*(depth*.9+rand()*19);
+        shelfGroup(x+(rand()-.5)*span,z+dz,front,span*.81,depth*.68,span*.44,false);
+      }
+      x+=span*(1.09+rand()*1.34);
     }
-  }
-  // The slope continues below the town, east of stone one. Stop where
-  // the freight incline rises above the foot of the escarpment.
-  for(let x=-385;x<0;x+=25+rand()*28){
-    const z=367+rand()*35;
-    ridge(x,z,-1,20+rand()*22,39+rand()*41,false);
   }
 }

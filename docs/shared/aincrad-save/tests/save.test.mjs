@@ -2774,6 +2774,33 @@ test('removeItem 先扣一般物品，最後才扣沒標記也沒分類的舊物
   assert.deepEqual(await left([gear, { ...gear, durability: 5 }], 1), [gear], '同是一般物品時照舊從後面扣');
 });
 
+test('addItem 製作者不同就分開放，署名不會弄丟；同一個人做的照樣疊', async () => {
+  const { adapter, s } = seeded();
+  await okPatch(s, (w) => {
+    for (const crafted_by of ['A', 'B', 'A', null, undefined]) w.addItem('x', 1, { category: 'equipment', ...(crafted_by === undefined ? {} : { crafted_by }) });
+  });
+  const items = (await reopen(s, adapter)).inventory.items.filter((it) => it.item_id === 'x');
+  assert.deepEqual(items.map((it) => [it.crafted_by, it.qty]), [['A', 2], ['B', 1], [null, 2]]);
+});
+
+test('removeItem 同名裝備先扣強化等級低的，和排列順序無關；要扣到夠為止', async () => {
+  const gear = (level, durability = 100) => ({ item_id: 'x', qty: 1, category: 'equipment', durability, key_item: false, ...(level == null ? {} : { enhance_level: level }) });
+  const left = async (items, qty = 1) => {
+    const { adapter, s } = seeded(structuredClone(items), { main_hand: 'x' });
+    await okPatch(s, (w) => { assert.equal(w.removeItem('x', qty), true); });
+    const { inventory } = await reopen(s, adapter);
+    return [inventory.items.filter((it) => it.item_id === 'x'), inventory.equipped.main_hand];
+  };
+  const plain = gear(), plus3 = gear(3), plus10 = gear(10, 5);
+  for (const items of [[plain, plus10], [plus10, plain]]) assert.deepEqual(await left(items), [[plus10], 'x']);
+  for (const items of [[plus3, plain, plus10], [plus10, plus3, plain], [plain, plus10, plus3]]) assert.deepEqual(await left(items, 2), [[plus10], 'x']);
+  assert.deepEqual(await left([plus10, plain], 2), [[], null], '全部要扣時照樣扣完');
+  assert.deepEqual(await left([gear(0, 1), gear(null, 2)]), [[gear(0, 1)], 'x'], '沒寫等級和 0 一樣，從後面扣');
+  assert.deepEqual(await left([{ ...plain, qty: 3 }, plus10], 2), [[plain, plus10], 'x'], '疊在一起的只扣數量');
+  const old = { item_id: 'x', qty: 1 };
+  assert.deepEqual(await left([old, plus10]), [[old], 'x'], '沒標記也沒分類的舊物品仍然最後扣');
+});
+
 test('裝著沒標記也沒分類的舊物品：移除後只剩同 ID 素材就卸下，還有舊物品、劇情物品或裝備時不卸下', async () => {
   const old = { item_id: 'x', qty: 1 };
   const mat = { item_id: 'x', qty: 1, category: 'material', key_item: false };

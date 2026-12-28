@@ -103,11 +103,16 @@ export async function init(context){
  const bar=document.createElement('div');bar.id='ac-skills';bar.setAttribute('aria-label','技能快捷欄');
  bar.innerHTML=SKILLS.map(([n,l,k,c])=>`<button type="button" class="sk" data-skill="${n}" aria-label="${l}"><span class="ic"><span class="n">${n}</span>${slash(k,c)}</span><label>${l}</label></button>`).join('');
  document.body.appendChild(bar);
- const attack=()=>{const fn=kernel[CFG.attack];if(typeof fn==='function')fn();};
- bar.addEventListener('click',e=>{if(e.target.closest('[data-skill]')){attack();e.target.closest('button')?.blur();}});
+ /* 第3段冷卻顯示：200ms 輪詢、只在秒數變化時改 DOM（不每幀配置） */
+ const _sk3=bar.querySelector('[data-skill="3"]'),_sk3Label=_sk3?.querySelector('label');let _cdShown=-1;
+ if(_sk3&&_sk3Label)setInterval(()=>{const ms=kernel.skillVfx?kernel.skillVfx.cooldownMs():0,sec=Math.ceil(ms/1000);
+   if(sec===_cdShown)return;_cdShown=sec;
+   _sk3.style.opacity=sec>0?'.45':'';_sk3Label.textContent=sec>0?('垂直斬 '+sec+'s'):'垂直斬';},200);
+ const attack=n=>{const fn=kernel[CFG.attack];if(typeof fn==='function')fn(n);}; /* 技能分流：1/2/3 直接放對應段（第3段冷卻在各層 gate） */
+ bar.addEventListener('click',e=>{const b=e.target.closest('[data-skill]');if(b){attack(Number(b.dataset.skill));b.blur();}});
  addEventListener('keydown',e=>{
    const t=e.target; if(t&&(t.isContentEditable||t.closest?.('input,textarea,select')))return;
-   if(!e.repeat&&['Digit1','Digit2','Digit3'].includes(e.code)&&!document.getElementById('ac-sheet')?.open)attack(); // 三顆技能目前皆呼叫同一 attack，待各層技能分流後再拆
+   if(!e.repeat&&['Digit1','Digit2','Digit3'].includes(e.code)&&!document.getElementById('ac-sheet')?.open)attack(Number(e.code.slice(-1)));
  });
  let menu;
  try{
@@ -120,7 +125,7 @@ export async function init(context){
    sheet.addEventListener('click',e=>{const a=e.target.closest('[data-action]')?.dataset.action;if(!a)return;
      if(a==='close'||a==='back')close();else if(TABS[a])open(a);
      else if(a.startsWith('weapon-')){if(kernel.equipWeapon&&kernel.equipWeapon(a.slice(7)))open('storage');}
-     else if(a.startsWith('skill-')){close();attack();}});
+     else if(a.startsWith('skill-')){close();attack(Number(a.slice(6)));}});
    sheet.addEventListener('close',()=>{kernel.sharedMenuOpen=false;kernel.uiPanelOpen=false;});
    const btn=document.createElement('button');btn.id='ac-menu-btn';btn.type='button';
    btn.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span>選單</span>';

@@ -77,7 +77,7 @@ export default {
     'core.src.loading': '載入中…',
     'core.src.live': 'environment.yaml（即時載入倉庫原檔）',
     'core.src.fallback': '內建快照（讀取原檔失敗：{err}）',
-    'core.canvas.shadow': '林蔭：眩光退散中',
+    'core.canvas.shadow': '眩光恢復區',
     'core.canvas.underBeam': '夜梁下：全層最黑的一段',
     'core.msg.spider': '桁架蛛循著腳步聲找到了貨——貨被拖上夜梁。退回第 {stone} 根石柱。（熄燈時靜止不動才安全）',
     'core.msg.spiderSlain': '砍倒一隻桁架蛛（累計 {n}）。它不會再拖你了。',
@@ -89,7 +89,7 @@ export default {
     'core.hint.hollow': '這一段有白燈窪：停下來按 E 進去，裡面沒有蛛。',
     'core.hint.end': '第 8 根石柱：里程到此為止，路還往西通到關隘塔。',
     'core.hint.tower': '走到塔門前，就會開打曦喚者。',
-    'core.msg.glare': '眩光 {max} 層：完全無法辨色與讀前搖。退進林蔭（石柱 4 至 5 之間）才退得掉。',
+    'core.msg.glare': '眩光 {max} 層：完全無法辨色與讀前搖。回到第 4 至 5 塊里程石之間即可消退。',
     'core.msg.arriveColouredClean': '抵達第 8 根石柱，關隘塔就在前面。濾片是琥珀、刻緣認得出擔保人，守關的看一眼就會放行。（全程未丟貨）',
     'core.msg.arriveColouredLost': '抵達第 8 根石柱，關隘塔就在前面。濾片是琥珀、刻緣認得出擔保人，守關的看一眼就會放行。（途中丟貨 {n} 次）',
     'core.msg.arriveWhite': '抵達第 8 根石柱，關隘塔就在前面，但你提的是白燈。守關的不會收你的貨——不是歧視，是供貨給一盞無擔保的燈會記在他自己的刻緣上。',
@@ -97,8 +97,8 @@ export default {
     'core.info.more': '設定與數字出處',
     'core.info.numbers': '<b>照表數字</b>（以下由 <code>floors/floor-049/environment.yaml</code> 原始檔載入；Boss 戰的招式前搖與落點、血量段、切換窗口、光暗週期、場地尺寸另由 <code>boss.md</code> 載入，載入失敗時用內建快照）：180 分鐘光照循環＝長昏（前）55／正照 35／長昏（後）55／全夜 35 分；谷底氣溫與能見度照各時段表；眩光上限 4 層，在直射光下每 6 秒 +1，退入林蔭每 4 秒 −1；全夜熄燈時你的搜索範圍 8 m（範圍外看不見蛛眼與蛛絲反光）；一步 0.73 m，計程石柱每 400 m 一根，自東端向西編號 1 至 8。',
     'core.info.lamps': '<b>提燈三態照表</b>：<span class="lamp-amber">彩燈</span>＝可按脊價收貨、招燈蛾，桁架蛛在等蛾故不主動攻擊；<span class="lamp-white">白燈</span>＝仍可照明通行，但脊上店家一律不供貨、收貨價僅三成；<span class="lamp-dark">熄燈</span>＝不招蛾、吹燈鼬失去目標，但桁架蛛改以震動判位——<b>靜止不會被攻擊，移動中會</b>，且移動速度下降。',
-    'core.info.demo': '<b>Demo 詮釋</b>（設定未定值，僅供試玩手感）：步行速度 彩燈／白燈 1.4 m/s、熄燈 0.9 m/s；桁架蛛每 4 秒判定一次，僅在全夜、位於石柱 4～5 的林蔭路段（石柱 4 至 5 之間）且熄燈移動時成立；被拖走視為丟貨，退回上一根石柱重來。眩光在正照時段只有離開林蔭才累積。',
-    'core.info.pillars': '<b>溪谷林蔭</b>：第四和第五根里程碑之間的林蔭能消退正午眩光。入夜後，記得點燈再通過。'
+    'core.info.demo': '<b>Demo 詮釋</b>（設定未定值，僅供試玩手感）：步行速度 彩燈／白燈 1.4 m/s、熄燈 0.9 m/s；桁架蛛每 4 秒判定一次，僅在全夜、位於第 4 至 5 塊里程石之間且熄燈移動時成立；被拖走視為丟貨，退回上一根石柱重來。眩光在正照時段只有離開恢復區才累積。',
+    'core.info.pillars': '<b>眩光恢復區</b>：第四和第五根里程碑之間的路段能消退正午眩光。入夜後，記得點燈再通過。'
   },
   en: {
     'core.title': 'Floor 49: Myujen, the Hills and the Duskway — Three-State Lantern and 180-Minute Light Cycle Demo',
@@ -177,7 +177,7 @@ export default {
     'core.src.loading': 'loading…',
     'core.src.live': 'environment.yaml (loaded live from the repo file)',
     'core.src.fallback': 'built-in snapshot (could not read the repo file: {err})',
-    'core.canvas.shadow': 'Valley shade: glare fading',
+    'core.canvas.shadow': 'Glare recovery zone',
     'core.canvas.underBeam': 'Under the night beam: the darkest stretch',
     'core.msg.spider': 'A truss spider tracked your footsteps to the cargo and hauled it up onto the night beam. Back to stone {stone}. (In the dark, only standing still is safe.)',
     'core.msg.spiderSlain': 'Truss spider cut down ({n} so far). It will not haul you off now.',
@@ -189,7 +189,7 @@ export default {
     'core.hint.hollow': 'The white-lamp hollow is on this stretch: stop and press E to go in. No spiders there.',
     'core.hint.end': 'Stone 8: the counted road ends here, but it runs on west to the pass tower.',
     'core.hint.tower': 'Walk up to the tower gate and the Dawncaller fight begins.',
-    'core.msg.glare': 'Glare at {max} stacks: you cannot tell colours or read wind-ups at all. Only the shaded road (between stones 4 and 5) will clear it.',
+    'core.msg.glare': 'Glare at {max} stacks: you cannot tell colours or read wind-ups at all. Recover between stones 4 and 5.',
     'core.msg.arriveColouredClean': 'You reach stone 8, with the pass tower just ahead. The filter is amber and the notched rim names your guarantor, so the gatekeeper will wave you through at a glance. (No cargo lost on the way.)',
     'core.msg.arriveColouredLost': 'You reach stone 8, with the pass tower just ahead. The filter is amber and the notched rim names your guarantor, so the gatekeeper will wave you through at a glance. (Cargo lost {n} time(s) on the way.)',
     'core.msg.arriveWhite': 'You reach stone 8, with the pass tower just ahead, but you carry a white light. The gatekeeper will refuse your cargo. It is not prejudice: supplying an unguaranteed lamp would be written against his own notched rim.',
@@ -197,7 +197,7 @@ export default {
     'core.info.more': 'Setting and where the numbers come from',
     'core.info.numbers': '<b>Table numbers</b> (loaded from the raw <code>floors/floor-049/environment.yaml</code>, and the boss-fight move telegraphs and impact sizes, HP phases, switch windows, light cycle and arena size from <code>boss.md</code>; a built-in snapshot is used if loading fails): 180-minute light cycle = long dusk (early) 55 / high noon 35 / long dusk (late) 55 / full night 35 min; valley temperature and visibility follow each phase\'s table; glare is capped at 4 stacks, +1 every 6 s in direct light, −1 every 4 s in the shade between stones 4 and 5; at full night with the lantern out your own search range is 8 m (spider eyes and web glints beyond it stay hidden); one step is 0.73 m, a milestone stone every 400 m, numbered 1 to 8 from the east end westward.',
     'core.info.lamps': '<b>Three lantern states</b>: <span class="lamp-amber">coloured</span> = you can trade at ridge prices and draw lamp moths, and truss spiders are waiting for the moths so they do not attack; <span class="lamp-white">white</span> = still lights your way, but every ridge shop refuses to supply you and buys goods at only 30%; <span class="lamp-dark">dark</span> = no moths drawn and lamp-snuffing weasels lose their target, but truss spiders switch to locating you by vibration: <b>standing still is safe, moving is not</b>, and you walk slower.',
-    'core.info.demo': '<b>Demo interpretation</b> (values the setting leaves open, for game feel only): walking speed 1.4 m/s with coloured or white light, 0.9 m/s in the dark; truss spiders roll once every 4 s, only at full night, on the shaded road between stones 4 and 5, and only while you move in the dark; being dragged off counts as losing the cargo and sends you back to the previous stone. At noon, glare builds only when you are outside the shaded road.',
-    'core.info.pillars': '<b>Valley shade</b>: the shaded road between stones 4 and 5 clears glare at noon. Keep your lamp lit here at night.'
+    'core.info.demo': '<b>Demo interpretation</b> (values the setting leaves open, for game feel only): walking speed 1.4 m/s with coloured or white light, 0.9 m/s in the dark; truss spiders roll once every 4 s, only at full night, on the road between stones 4 and 5, and only while you move in the dark; being dragged off counts as losing the cargo and sends you back to the previous stone. At noon, glare builds only when you are outside the recovery zone.',
+    'core.info.pillars': '<b>Glare recovery</b>: the road between stones 4 and 5 clears glare at noon. Keep your lamp lit here at night.'
   }
 };

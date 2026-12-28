@@ -119,6 +119,52 @@ dialog.ac-menu {
     grid-template-columns: 1fr;
   }
 }
+/* 招式頁。 */
+.f43-arts video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #0b1016;
+}
+.f43-arts p {
+  margin: 10px 4px;
+  color: #53677b;
+  font-size: 13px;
+}
+.f43-arts p:empty {
+  margin: 4px;
+}
+.f43-arts select {
+  width: 100%;
+  height: 44px;
+  padding: 0 8px;
+  background: #fff9;
+  border: 1px solid #c2ccd4;
+  color: inherit;
+  font: inherit;
+}
+.f43-moves {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px 10px;
+  margin-top: 6px;
+}
+.ac-menu .f43-moves button {
+  display: block;
+  min-height: 44px;
+  height: auto;
+  padding: 6px 8px;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid #c2ccd4;
+  border-radius: 0;
+  color: inherit;
+  font-size: 14px;
+  text-align: left;
+}
+.ac-menu .f43-moves button:is(:hover, [aria-pressed='true']) {
+  background: #f5ab3233;
+}
 /* 步行。觸控按鍵鋪滿畫面，本層的按鈕要留在上面。 */
 body.afoot :is(nav, aside, footer, #modes, #notice) {
   z-index: 41;

@@ -126,6 +126,9 @@ B.combo[1] = 0.5;
 B.combo[2] = 0.55;
 B.pace = 1.9; // pace：等下一招時繞著目標橫移的速度
 for (const [k, v] of Object.entries({ refuse: 0.75, salute: 0.8, petal: 0.8, roots: 0.85, echo: 0.9 })) M[k].recover = v;
+// 落櫻斬的前兆 0.9 → 1.1 秒（層主 2026-12-27）。它要先看方向、又不能彈反，前兆卻和最短的那幾招一樣：看到（約 0.65 秒）之後只剩 0.25 秒，
+// 這時手上剛好放了一招就一定來不及。同類的掠翼突刺也是 1.1
+Object.assign(M.petal, { tele: 1.1, lock: 1.1 });
 Object.assign(B.pick[0], { refuse: 2.4, wing: 1.8, salute: 2.4, triple: 3, spin: 0.8, rush: 2, stance: 2.4 });
 Object.assign(B.pick[1], {
   refuse: 1.2, wing: 1.2, salute: 1.4, petal: 4, dash: 2.4, roots: 2.4, echo: 2.8, flurry: 3.2, fall: 2.6, cross: 2.6, spin: 0.5,

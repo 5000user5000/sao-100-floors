@@ -216,20 +216,21 @@ function applyWorldLang(l) {
   document.documentElement.lang = lang === 'en' ? 'en' : 'zh-Hant';
   const C = UI_COPY[lang];
   document.title = C.docTitle;
-  const ht = titleOverlay.querySelector('.hero-title');
-  const hd = titleOverlay.querySelector('.hero-desc');
-  const htag = titleOverlay.querySelector('.hero-tag');
+  const ht = titleOverlay?.querySelector?.('.hero-title');
+  const hd = titleOverlay?.querySelector?.('.hero-desc');
+  const htag = titleOverlay?.querySelector?.('.hero-tag');
   if (ht) ht.textContent = C.heroTitle;
   if (hd) hd.innerHTML = C.heroDesc;
   if (htag) htag.textContent = lang === 'en' ? 'AINCRAD ACT II · FLOOR 15 · 8.6 KM WALKABLE DISC' : 'AINCRAD ACT II · FLOOR 15 · 直徑 8.6 公里全域可走';
-  $('enter-world-label').textContent = C.enterWorld;
-  $('enter-orbit-label').textContent = C.enterOrbit;
-  $('hero-boss-label').textContent = C.enterBoss;
-  $('hero-settings-label').textContent = C.heroSettings;
-  $('hero-home-label').textContent = C.heroHome;
-  $('btn-lang-top').textContent = C.langPill;
-  $('btn-hero-lang').textContent = C.langPill;
-  $('controls-hint').innerHTML = C.controlsHtml;
+  const setText = (id, v) => { const el = $(id); if (el) el.textContent = v; };
+  setText('enter-world-label', C.enterWorld);
+  setText('enter-orbit-label', C.enterOrbit);
+  setText('hero-boss-label', C.enterBoss);
+  setText('hero-settings-label', C.heroSettings);
+  setText('hero-home-label', C.heroHome);
+  setText('btn-lang-top', C.langPill);
+  setText('btn-hero-lang', C.langPill);
+  if ($('controls-hint')) $('controls-hint').innerHTML = C.controlsHtml;
   const tideMetrics = document.querySelectorAll('.tide-bar .tide-metric');
   const tidePrefixes = lang === 'en' ? ['Tide ', 'Pillar ', 'Surge ', 'Sluice '] : ['水位 ', '鋼柱共鳴 ', '距急漲 ', '海閘提前 '];
   tideMetrics.forEach((m, i) => { if (m.firstChild?.nodeType === 3 && tidePrefixes[i]) m.firstChild.nodeValue = tidePrefixes[i]; });
@@ -259,8 +260,8 @@ function applyWorldLang(l) {
   if ($('t-skill')) $('t-skill').textContent = C.touch.skill;
   if ($('t-atk')) $('t-atk').textContent = C.touch.atk;
   const suffix = floorQuery(lang);
-  $('link-hero-boss').href = `./boss.html${suffix}`;
-  $('link-hero-home').href = lang === 'en' ? '../../en/' : '../../';
+  if ($('link-hero-boss')) $('link-hero-boss').href = `./boss.html${suffix}`;
+  if ($('link-hero-home')) $('link-hero-home').href = lang === 'en' ? '../../en/' : '../../';
   syncRadarMode?.();
   if (engine) {
     engine.cb.onCameraMode?.(engine.camMode);
@@ -1561,6 +1562,8 @@ function openPuzzleModal({ kind, title, onSolved } = {}) {
         setTimeout(() => { if (d.open) d.close(); }, res.status === 'solved' ? 520 : 120);
       } else if (res?.status === 'failed') {
         addToast(say('⚠ 機關校準失敗，再試一次吧！', '⚠ Calibration failed—give it another try!'), 'warn');
+        // 燈陣用完步數後留在原盤面重試；換新局會讓失敗次數歸零，提示與略過永遠不出現。
+        if (game.retry?.().ok) { activePuzzlePanel?.refresh?.(); return; }
         setTimeout(() => { if (d.open) d.close(); }, 650);
       }
     }

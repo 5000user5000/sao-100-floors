@@ -209,6 +209,49 @@ python systems/cardinal/convert_floors.py --only floor-0XX --out /tmp/seed-0XX -
 | 旗標的成立條件與互斥 | `flag_rules`：`requires_flags`、`excludes_flags`、`phases`、`npc_present`、`trigger`；子欄位只能位於 `flag_rules.<旗標>.<欄位>` | 同上；其他位置（含正文遞迴 mapping／sequence）出現規則子欄位或 `flag_rules`／`world_flags_set` 即依行號拒收；一般任務欄位只在正文頂層拒收 |
 | 自己的時段 | `cycles`（目前轉換器輸出 Seed 預設四時段；自訂時段要在 `environment.yaml` 先支援） | `environment.yaml` |
 
+### 任務旗標與狀態機常見的四種拒收
+
+**1. 同一個旗標寫在兩個任務裡**
+
+```text
+flag_rules.flag_x: defined in both quest-a.md and quest-b.md
+```
+
+一個旗標只能由一個任務宣告。留在其中一個檔的 `world_flags_set`（或 `flag_rules`），從另一個檔的檔頭刪掉；正文敘述可以照舊提到它。
+
+**2. 用了別層（或別區）的旗標**
+
+```text
+flag_rules.flag_f026_x.requires_flags: 'flag_f025_y' is not declared in this zone
+```
+
+`requires_flags`、`excludes_flags` 和 `appears_when` 只能用本區任務宣告過的旗標，還不能讀別層的；用 `areas/` 分區時，同一層的別區也一樣。
+
+- 先把條件寫進 `trigger`，例如「已經在第 25 層查到報告被改過的玩家」。它是給敘事者的說明，引擎不會強制。
+- 不要為了通過檢查，在本層重新宣告別層的旗標：稽核會過，但玩家在本層就能拿到它。
+
+**3. 正文狀態機的 `on` 沒有加引號**
+
+```text
+unquoted scalar 'on' would be parsed as tag:yaml.org,2002:bool by YAML 1.1
+```
+
+YAML 1.1 會把 `on`、`off`、`yes`、`no` 讀成布林值。當鍵或文字用時要加引號：
+
+```yaml
+transitions:
+  - {from: available, to: active, "on": accept}
+```
+
+**4. 正文區塊用了保留的欄位名**
+
+```text
+quest body YAML block defines quest field 'trigger'; move it under flag_rules.<flag-name>.trigger in frontmatter
+quest body YAML block defines quest field 'flag_rules'; move it to frontmatter
+```
+
+`flag_rules` 和它的子欄位只能寫在檔頭。正文的狀態機若只是給人看的設計說明，換一個名字就好，例如 `flag_rules` 改成 `state_machine`、`trigger` 改成 `enter_when`。若要引擎真的照著判斷，就搬進檔頭的 `flag_rules.<旗標>`。
+
 ## 5. 信任邊界與限制
 
 - **同 UID 並行寫入者在威脅模型之外**：轉換器假設執行期間沒有其他程序（尤其是同一 UID 的程序）改寫 `--out`、其父目錄或私有交易目錄。同 UID 的並行寫入者本來就能直接刪除或改寫檔案，無法用一般檔案 API 防住；本轉換器不為此增加競態防護。
@@ -223,7 +266,6 @@ python systems/cardinal/convert_floors.py --only floor-0XX --out /tmp/seed-0XX -
 - **任務分支互斥**：例如 floor-003《翡翠秘鑰》文字寫「選邊後不可更換」，來源 `world_flags_set` 同時宣告兩個陣營旗標，但沒有結構化 `flag_rules.excludes_flags`。轉出的 Seed 區域兩旗標都可被設定；strict 不會阻止——只有作者明確提供 `flag_rules.*.excludes_flags`（轉換器會原樣輸出）時引擎才會強制互斥。
 - **NPC 對話與交易限制**：`boundaries` 裡的「不賒帳」「任務完成後才打折」「只在某旗標後給情報」等文字保留在邊界與 extras；只有結構化 `appears_when` 會變成引擎登場門檻。若需要商品條件，應在未來支援的結構化欄位補寫，轉換器不會從文字推論。
 - **未機讀的任務狀態機、旗標 `trigger` 條件**：來源沒有提供結構化 `flag_rules` 時，旗標仍被宣告，但何時可成立由 Seed 規劃者依角色內容判斷，不由轉換器代寫條件。
-- **floor-003 的現況**：依 B1 規則，NPC 卡沒有結構化 `knowledge_scope.does_not_know`（`npcs/npc-kizmel.md` 等皆缺），因此整層目前**被拒收**（缺知識盲區，待層主補新格式欄位）；不是繞過或代寫。這正是語意缺口要由來源層主補內容的例子。
 
 ## 7. floor-001 目前的樣子
 

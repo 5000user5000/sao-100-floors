@@ -534,6 +534,7 @@ function bossTryPlayerHit(heavy) {
   const hitP = weak ? B.coreG.getWorldPosition(new kernel.V3())
                     : S.pos.clone().add(new kernel.V3(-fwd.x * 1.4, 2.6 + kernel.rr(0, 1.6), -fwd.z * 1.4));
   damageBoss(dmg, hitP, { weak, counter });
+  if (kernel.skillVfx) kernel.skillVfx.hit(hitP.x, hitP.y, hitP.z, P.yaw, (P.atkIdx || 0) + 1, { heavy, crit: weak });
   return true;
 }
 function killMinion(mn, silent) {

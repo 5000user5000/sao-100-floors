@@ -4,23 +4,27 @@ audio_pack_id: "audio-floor-026"
 composer_or_curator: "@justatipfromthedeadsequoiatree"
 license: "CC-BY-SA-4.0"
 ai_assisted: true
-ai_role: "層主定下山頂的風聲、鳥叫、羊叫與時間變慢的感覺；配樂規格由 AI 提案；層主已讀完全部內容的英文版，中文稿待雙語核對"
+ai_role: "層主定下山頂的風聲、鳥叫、羊叫與時間變慢的感覺，從三段試聽稿選出主旋律，並聽過七首配樂與全部環境音效後認可；規格、作曲、音效與製作程式由 AI 完成；層主已讀完全部內容的英文版，中文稿待雙語核對"
 human_curator: "@justatipfromthedeadsequoiatree"
 human_reviewed: false
 ---
 
 # 🎵 第 26 層音樂與聲景規格（Audio & Music Spec）
 
-> 現況：v0.1 規格，沒有任何音檔。以下的速度、調性與編制都是 [暫定]。只使用原創或 CC0 音源，不使用官方原聲帶。
+> 現況：七首原創配樂見第 5 節，37 個環境音效見第 6 節，還缺的聲音列在第 8 節。只使用原創或 CC0 音源，不使用官方原聲帶。
 
 **原則**：這一層最好聽的東西是環境聲，音樂要讓路。聲音停下來，多半代表有事要發生。例外有三個：隼飛過時鳥會噤聲；夜裡羊和鳥都睡了；空響塔的靜層本來就沒有風。
 
-## 1. 主城主題曲（Town Theme）：領頭羊鎮
+**主旋律**：除了沒有旋律的夜晚，全層的音樂都從同一段旋律變化而來，叫〈從山頂望出去〉（The View）。開頭從音階的第 2 個音跳到第 6 個音，對應第 26 層：先往上跳一個開闊的五度，再慢慢落下來，像坐在山頂望出去，視線一路落回谷底。
+
+## 1. 主城主題曲（Town Theme）：領頭羊鎮〈從山頂望出去〉
 
 - **情緒**：木屋、熱麵包、不趕時間
-- **BPM／拍號／調性**：84 BPM · 6/8 · G 大調
-- **主奏**：尼龍弦吉他、低音哨笛；柔和的手風琴與框鼓墊底
-- **循環**：1 分 40 秒，無縫循環
+- **BPM／拍號／調性**：84 BPM（一拍是附點四分音符）· 6/8 · G 大調
+- **主奏**：低音哨笛、尼龍弦吉他；柔和的手風琴與框鼓墊底
+- **段落**：哨笛先吹主旋律。中段換成吉他，把同一段旋律上下顛倒，像從樹根往上看，再交還給哨笛。接著哨笛和吉他隔著山丘一問一答，最後兩支哨笛合奏
+- **鼓**：輕輕兩下，再重重一下，是山羊先試地面、才踩實的步子
+- **循環**：1 分 43 秒，無縫循環
 - **編曲參考 Prompt**：`Warm village theme, nylon guitar and low whistle, soft accordion, light frame drum, unhurried, cool sunny air, loopable, 84 BPM, 6/8, G major`
 
 ## 2. 野外與迷宮氛圍（Field & Labyrinth）
@@ -33,12 +37,12 @@ human_reviewed: false
 
 ### 草丘
 
-| 時段 | 音樂 |
-|:---|:---|
-| 清晨 | 稀疏的豎琴泛音，像霧還沒散 |
-| 午後 | 主城主題的吉他聲部，音符減半 |
-| 日落 | 低音哨笛獨奏主城主題，速度放慢一半（42 BPM） |
-| 夜晚 | 沒有旋律，只有低音弦樂的長音和草浪聲 |
+| 時段 | 曲名 | 音樂 |
+|:---|:---|:---|
+| 清晨 | 〈霧還沒散〉 | 稀疏的豎琴泛音。主旋律拆成零散的幾個音，像霧裡的輪廓 |
+| 午後 | 〈長長的午後〉 | 主城主題的吉他聲部，音符減半，偶爾輕輕帶到主旋律 |
+| 日落 | 〈回村的路〉 | 低音哨笛獨奏主旋律，速度放慢一半（42 BPM） |
+| 夜晚 | 〈一盞燈〉 | 沒有旋律，只有低音弦樂的長音和草浪聲 |
 
 ### 塌陷示警
 
@@ -46,10 +50,11 @@ human_reviewed: false
 
 | 步驟 | 塌陷前 | 音樂 | 環境聲 |
 |:---:|---:|:---|:---|
-| 1 | 20 秒 | 旋律淡出 | 鳥聲停 |
-| 2 | 12 秒 | 伴奏淡出 | 羊鈴停，只剩風 |
+| 1 | 20 秒 | 旋律淡出 | 小鳥飛起，鳥聲停 |
+| 2 | 12 秒 | 伴奏淡出 | 羊鈴和羊叫一起停，只剩風 |
 | 3 | 6 秒 | 無 | 蹄聲 |
 | 4 | 3 秒 | 無 | 草根斷裂聲 |
+| 塌陷 | 0 秒 | 無 | 草皮塌落，大約 1 秒後，土石落在底下的鋼板上 |
 
 每一步都有對應的畫面，見 [`README.md`](./README.md) 第 2 節。關掉聲音也能玩。
 
@@ -63,16 +68,17 @@ human_reviewed: false
 
 | 階段 | 速度與調性 | 編制與作用 |
 |:---|:---|:---|
-| Phase 1 看牠的腳 | 108 BPM · E 小調 | 框鼓和大提琴。中間留出空拍，讓點地的三聲聽得見 |
-| Phase 2 跟著牠跑 | 120 BPM · E 小調 | 加入低音鼓。繞場時每一拍就是蒼角的一步（步幅 2.25 m，合 4.5 m/s），跟著拍子跑就不會落後 |
+| Phase 1 看牠的腳 | 108 BPM · E 小調 | 框鼓和大提琴。每四小節的最後一小節，第一拍之後全部安靜，讓點地的三聲聽得見 |
+| Phase 2 跟著牠跑 | 120 BPM · E 小調 | 加入低音鼓，每拍敲一下。繞場時每一拍就是蒼角的一步（步幅 2.25 m，合 4.5 m/s），跟著拍子跑就不會落後 |
 | Phase 3 風停的時候 | 無固定速度 | 樂器全部退場，只剩一陣一陣的風。風聲停下，就是前搖 |
 | 結局 | — | 鐵鈴落地，一聲悶響；接著是塔外的聲音：`flag_f026_goats_kept` 是一整片鈴聲，`flag_f026_hill_shared` 是幾聲，`flag_f026_goats_moved` 只有風 |
 
+- **主旋律的變化**：鎮上的曲子和蒼角的曲子是同一段旋律。換成 E 小調以後，開頭那個開闊的五度變成了不安的減五度。
 - **編曲參考 Prompt（Phase 1–2）**：`Tense pastoral boss battle, frame drum and cello, low taiko joining later, steady hoofbeat pulse, space between hits, no choir, 108 to 120 BPM, E minor`
 
 ## 4. 尾聲：日落時的樹下
 
-低音哨笛再吹一次慢速的主城主題，依分支改變環境聲：
+低音哨笛再吹一次慢速的主旋律，用的是〈回村的路〉，只播一次，不循環。環境聲依分支改變：
 
 | 分支 | 聽見什麼 |
 |:---|:---|
@@ -80,7 +86,51 @@ human_reviewed: false
 | `flag_f026_goats_kept` | 鈴聲照舊，東邊少了一座村的聲音 |
 | `flag_f026_hill_shared` | 幾聲很稀的鈴，還有人在修圍欄 |
 
-## 5. 待補
+## 5. 音檔
 
-- 各段音檔（OGG）、實際循環點與響度。
-- 接上全塔共用的 `BgmCrossfader`（`docs/shared/audio/`）時的曲目對照。
+每首都有 OGG 音檔和 MIDI 樂譜，放在 [`audio/`](./audio/)。
+
+| 曲名 | 用在哪裡 | 長度 | 響度 | 檔案 |
+|:---|:---|---:|---:|:---|
+| 〈從山頂望出去〉（The View） | 領頭羊鎮 | 1:43 | −18 LUFS | [OGG](./audio/01-the-view-town.ogg)・[MIDI](./audio/01-the-view-town.mid) |
+| 〈霧還沒散〉（Before the Mist Lifts） | 草丘，清晨 | 1:05 | −20 LUFS | [OGG](./audio/02-before-the-mist-lifts-morning.ogg)・[MIDI](./audio/02-before-the-mist-lifts-morning.mid) |
+| 〈長長的午後〉（Long Afternoon） | 草丘，午後 | 1:09 | −20 LUFS | [OGG](./audio/03-long-afternoon.ogg)・[MIDI](./audio/03-long-afternoon.mid) |
+| 〈回村的路〉（The Way Home） | 草丘，日落；尾聲 | 0:51 | −19 LUFS | [OGG](./audio/04-the-way-home-sunset.ogg)・[MIDI](./audio/04-the-way-home-sunset.mid) |
+| 〈一盞燈〉（One Lantern） | 草丘，夜晚 | 1:04 | −21 LUFS | [OGG](./audio/05-one-lantern-night.ogg)・[MIDI](./audio/05-one-lantern-night.mid) |
+| 〈看牠的腳〉（Watch His Feet） | 蒼角 Phase 1 | 0:53 | −17 LUFS | [OGG](./audio/06-watch-his-feet-boss-1.ogg)・[MIDI](./audio/06-watch-his-feet-boss-1.mid) |
+| 〈跟著牠跑〉（Run With Him） | 蒼角 Phase 2 | 1:04 | −16 LUFS | [OGG](./audio/07-run-with-him-boss-2.ogg)・[MIDI](./audio/07-run-with-him-boss-2.mid) |
+
+## 6. 環境音效
+
+全部放在 [`audio/sounds/`](./audio/sounds/)，副檔名都是 `.ogg`。
+
+| 聲音 | 檔名 | 說明 |
+|:---|:---|:---|
+| 風 | `hill-wind` | 循環 64 秒，立體聲。戶外都用，夜裡只剩它 |
+| 葉聲 | `tree-leaves` | 循環 64 秒，立體聲。只在樹冠底下；整棵樹的葉子一起動，再一起靜下來 |
+| 鳥 | `birds` | 循環 64 秒。羊群旁邊的小鳥、樹上的鳥，還有高處的一隻雲雀 |
+| 羊 | `sheep` | 循環 64 秒。坡下的羊互相應和 |
+| 羊鈴 | `goat-bells-grazing`、`goat-bells-walking` | 循環 64 秒與 32 秒。前者是吃草，後者是清晨出門與日落回村 |
+| 劈柴 | `wood-chopping` | 循環 48 秒。從 1 公里外的鎮上傳來 |
+| 吉他單音 | `guitar-note-1` 到 `guitar-note-5` | 立體聲。坐滿 45 秒後，每隔 40–60 秒放一個 |
+| 塌陷 | `birds-fly-up`、`flock-running`、`roots-tearing`、`ground-falls` | 依序是示警的第 1、3、4 步，以及塌落 |
+| 敲地 | `tap-board-solid`、`tap-board-hollow`、`tap-turf-solid`、`tap-turf-hollow` | 每種各有 `-1` 到 `-3`。前兩種是塔裡的樓板，後兩種是丘陵的草皮。實的短而悶，空的會響 |
+| 空響塔 | `tower-creak-1` 到 `tower-creak-3`、`tower-steel-1`、`tower-steel-2` | 木頭的吱嘎聲，和鋼樑的悶響 |
+| 蒼角 | `boss-gust-1` 到 `boss-gust-3`、`iron-bell-falls` | 三陣風各長 7、9、11 秒，停得很乾脆，風停就是前搖。最後一個是鐵鈴落地 |
+
+- **分開放**：每種聲音各自一個檔案，才能一樣一樣停掉。示警第 1 步停 `birds`；第 2 步把 `goat-bells-grazing` 和 `sheep` 一起停掉。
+- **放在場景裡**：風、葉聲和吉他單音是立體聲，其他都是單聲道，可以用 `PannerNode` 定位。
+- **和配樂的關係**：羊鈴的音高取自 G 大調，和配樂合得起來。
+- **樹下的音量**：試聽時用的是風 −7 dB、葉聲 −1 dB、鳥 −11 dB、羊 −9 dB、羊鈴 −10 dB、劈柴 0 dB，可以從這裡開始調。
+
+## 7. 製作方式與接入
+
+- **製作**：配樂由 [`audio/compose_floor026.py`](./audio/compose_floor026.py)、音效由 [`audio/sounds_floor026.py`](./audio/sounds_floor026.py) 計算出來，沒有取樣，也沒有現成素材。執行這兩支程式可以重做全部 MIDI 與 WAV（需要 numpy）。音樂與音效採 CC BY-SA 4.0，程式採 MIT。
+- **格式**：Ogg Opus，48 kHz。七首配樂共 4.4 MB，37 個音效共 3.6 MB。
+- **循環**：整個檔案就是一圈，從頭播到尾再接回開頭。尾音已經折回開頭，接點是連續的。
+- **接上共用播放器**：七個檔案都能在 Chromium 裡由共用的 [`BgmCrossfader`](../../docs/shared/audio/README.md) 載入。實測 `<audio>` 每次循環會停大約 0.04 秒，如果 Boss 的拍子不能斷，改用 `AudioBufferSourceNode`，把 `loop` 設成 `true`。
+
+## 8. 待補
+
+- **角色與 Boss 的聲音**：刺果發現空洞時的嗚嗚聲、芮恩燈籠把手的碰撞聲、蒼角點地的三聲與鼻息。
+- **切換**：3D 場景完成後，依時段與 Boss 階段切換曲目，並照第 2 節的步驟，讓環境聲一樣一樣停掉。

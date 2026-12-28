@@ -16,7 +16,7 @@ import * as THREE from 'three';
 import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
 import {
   NICHES, NICHE_FLOOR_Y,
-  gorgeWestX, gorgeEastX, westUpperZ, eastUpperZ, noise2, ANCHOR, DECKS, GORGE_MESH_Z, SALT_PILLARS, stairY, filledShore
+  gorgeWestX, gorgeEastX, westUpperZ, eastUpperZ, noise2, ANCHOR, DECKS, GORGE_MESH_Z, SALT_PILLARS, stairY, filledShore, setDrawnGround
 } from './world-gorge.js';
 import { coreSwap } from './disc/core-swap.js';
 import { withFileUrl } from './disc/files.js';
@@ -315,6 +315,7 @@ function sinkTerrainUnderGorge(terrain, ramps) {
     }
   }
   attr.needsUpdate = true;
+  setDrawnGround(a);
 }
 
 /* ----------------------------------------------------------------------------

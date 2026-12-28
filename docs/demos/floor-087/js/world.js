@@ -2,8 +2,9 @@
 // MIT. ai_assisted: true, human_reviewed: false
 import * as THREE from 'three';
 import { getSmartGltfLoader } from '../../../shared/models/rig-loader.js';
-import { buildArrays, loadTexture } from './textures.js';
-import { createWorldMaterial, SUN_COLOR, SUN_POWER, SKY_LIFT } from './material.js';
+import { buildArrays, loadStacked, loadTexture } from './textures.js';
+import { createCells } from './cells.js';
+import { createWorldMaterial, EXTRA, SUN_COLOR, SUN_POWER, SKY_LIFT } from './material.js';
 
 const SUN_AZ = -11.5 * Math.PI / 180 + 112 * Math.PI / 180, SUN_EL = 36 * Math.PI / 180;
 export const SUN_DIR = new THREE.Vector3(Math.sin(SUN_AZ) * Math.cos(SUN_EL), Math.sin(SUN_EL), -Math.cos(SUN_AZ) * Math.cos(SUN_EL)).normalize();
@@ -82,61 +83,50 @@ export function shadowOnly(im) {
   return im;
 }
 
-/** 太陽不動，背光面在陰影圖裡必定被剔除：排到索引後段，畫陰影時不送出。畫面不變，約省 45%。 */
-function sunFirst(o) {
-  const g = o.geometry, I = g.index, p = g.attributes.position, n = new THREE.Matrix3().getNormalMatrix(o.matrixWorld);
-  const s = SUN_DIR.clone().applyMatrix3(n.clone().transpose()), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), lit = [], dark = [];
-  for (let i = 0; i < I.count; i += 3) {
-    const t = [I.getX(i), I.getX(i + 1), I.getX(i + 2)];
-    a.fromBufferAttribute(p, t[0]); b.fromBufferAttribute(p, t[1]).sub(a); c.fromBufferAttribute(p, t[2]).sub(a);
-    (b.cross(c).dot(s) > 0 ? lit : dark).push(...t);
-  }
-  g.setIndex(new THREE.BufferAttribute(new I.array.constructor([...lit, ...dark]), 1));
-  o.onBeforeShadow = () => g.setDrawRange(0, lit.length);
-  o.onAfterShadow = () => g.setDrawRange(0, Infinity);
-}
-
-export async function createWorld({ renderer, scene, camera, tier, mobile, onProgress = () => {} }) {
+export async function createWorld({ renderer, scene, camera, tier, soft = false, mobile, onProgress = () => {} }) {
   const cfg = TIERS[tier];
   const gltf = getSmartGltfLoader(), tl = new THREE.TextureLoader();
   let done = 0;
-  const total = 7 + 23 + 5;
+  const total = 7 + 23 + 6;
   const tick = (x) => { onProgress(Math.min(1, ++done / total)); return x; };
   const glb = (n) => gltf.loadAsync(`./assets/${n}.glb`).then(tick);
   const [info, sky, floorMap, townMap, arrays, kit, water, collider, ...parts] = await Promise.all([
     fetch('./assets/world.json').then((r) => { if (!r.ok) throw new Error(`world.json ${r.status}`); return r.json(); }).then(tick),
     loadTexture(tl, mobile ? './tex/sky-m.webp' : './tex/sky.webp').then(tick),
-    loadTexture(tl, './tex/light-floor.webp').then(tick),
-    loadTexture(tl, './tex/light-town.webp').then(tick),
+    loadStacked(renderer, tl, './tex/light-floor.webp').then(tick),
+    loadStacked(renderer, tl, './tex/light-town.webp').then(tick),
     buildArrays(renderer, tl, cfg.tex, tick),
     glb('kit'), glb('water'), glb('collider'),
-    glb('town'), glb('sanctum'), glb('plain_w'), glb('plain_e'), glb('anchor')
+    glb('town'), glb('sanctum'), glb('plain_w'), glb('plain_e'), glb('seal'), glb('anchor')
   ]);
   sky.wrapS = THREE.RepeatWrapping;
   sky.needsUpdate = true;
-  const { material, uniforms } = createWorldMaterial(info.mats, { arrays, floor: floorMap, town: townMap, sky, lite: tier === 'low' });
+  const { material, uniforms, boned, pre } = createWorldMaterial([...info.mats, ...EXTRA], { arrays, floor: floorMap, town: townMap, sky, lite: tier === 'low', soft });
   uniforms.uSunDir.value.copy(SUN_DIR);
+  const cells = createCells(renderer, mobile ? null : pre);
 
   const root = new THREE.Group();
   root.name = 'floor-087';
   scene.add(root);
   const freeze = (o) => { o.updateMatrixWorld(true); o.matrixAutoUpdate = false; o.matrixWorldAutoUpdate = false; };
+  const walls = [];                                                // 折鋼柵與北折門的碰撞牆
   for (const p of parts) {
     for (const o of [...p.scene.children]) {
       if (!o.isMesh) continue;
+      if (o.name === 'collider') { walls.push(o.geometry); continue; }
       o.material.dispose();
       o.material = material;
       o.receiveShadow = true;
       o.castShadow = !o.name.startsWith('anchor');                 // 上層底面鋼骨稀疏，不投影
       root.add(o);
       freeze(o);
-      if (o.castShadow) sunFirst(o);
+      cells.add(o);
     }
   }
 
   // ---- 看得見的深色底面：外環石板底下（斜看石縫時不會看穿到天空），以及可以走過去的寬縫
   {
-    const { r, n, on, slots } = info.under, v = [], LOW = -11, TOP = .3;
+    const { r, n, on } = info.under, v = [], LOW = -11, TOP = .3;
     const at = (R, k, y) => { const a = k / n * Math.PI * 2; return [Math.cos(a) * R, y, -Math.sin(a) * R]; };
     for (let i = 0; i + 1 < r.length; i++) for (let k = 0; k < n; k++) {
       if (on[i * n + k] !== '1') continue;
@@ -144,16 +134,14 @@ export async function createWorld({ renderer, scene, camera, tier, mobile, onPro
       v.push(...a, ...b, ...c, ...a, ...c, ...d);
       if (i + 2 === r.length) { const e = at(r[i + 1], k, TOP), f = at(r[i + 1], k + 1, TOP); v.push(...b, ...f, ...c, ...b, ...e, ...f); }
     }
-    for (const s of slots) {                                       // 東、北（公分）四角與高度；略低於碰撞面，免得和石板同高
-      const q = [0, 2, 4, 6].map((k) => [s[k] / 100, s[8] / 100 - .02, -s[k + 1] / 100]);
-      v.push(...q[0], ...q[1], ...q[2], ...q[0], ...q[2], ...q[3]);
-    }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
-    const o = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0x05070b }));
+    const o = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0x05070b })), gaps = water.scene.getObjectByName('under');      // gaps：石縫底面，由 pack.mjs 從 world.json 移進 water.glb
+    gaps.material = o.material;
     o.name = 'under';
-    root.add(o);
+    root.add(o, gaps);
     freeze(o);
+    freeze(gaps);
   }
 
   // ---- 實例：房屋（近景、遠景兩級）與街道小物。每幀只送出鏡頭看得見的；投影子的另成一組，只收陰影範圍內的
@@ -240,6 +228,8 @@ export async function createWorld({ renderer, scene, camera, tier, mobile, onPro
   sun.shadow.radius = 1.6;
   scene.add(sun, sun.target);
   const lx = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), SUN_DIR).normalize(), ly = new THREE.Vector3().crossVectors(SUN_DIR, lx);
+  cells.sun.x.copy(lx);
+  cells.sun.y.copy(ly);
   const shadowAt = new THREE.Vector3(1e9, 0, 0), snapped = new THREE.Vector3();
   renderer.shadowMap.autoUpdate = false;
   function updateShadow(p, fwd, force) {
@@ -252,6 +242,7 @@ export async function createWorld({ renderer, scene, camera, tier, mobile, onPro
     sun.position.copy(snapped).addScaledVector(SUN_DIR, 320);
     sun.target.updateMatrixWorld();
     sun.updateMatrixWorld();
+    Object.assign(cells.sun, { a, b: bb, r: R });
     for (const s of sets) {
       if (!s.cast) continue;
       let n = 0;
@@ -311,7 +302,7 @@ export async function createWorld({ renderer, scene, camera, tier, mobile, onPro
 
   let frame = 0;
   return {
-    root, material, uniforms, sun, colliderGeometry, info, cfg,
+    root, material, uniforms, boned, cells, sun, colliderGeometry, walls, info, cfg, env: scene.environment,
     /** live：畫面上有會動的投影者（第三人稱角色），陰影每幀重畫 */
     update(dt, p, fwd, wind, live) {
       uniforms.uTime.value += dt;
@@ -328,9 +319,9 @@ export async function createWorld({ renderer, scene, camera, tier, mobile, onPro
       root.traverse((o) => { o.geometry?.dispose(); });
       arrays.dispose();
       [sky, floorMap, townMap, uniforms.tMat.value].forEach((t) => t.dispose());
-      [material, wm.fall, wm.stream, dome.material].forEach((x) => x.dispose());
+      [material, pre, wm.fall, wm.stream, dome.material].forEach((x) => x.dispose());
       farTarget?.dispose();
-      scene.environment?.dispose();
+      this.env.dispose();
       sun.dispose();
       colliderGeometry?.dispose();
     }

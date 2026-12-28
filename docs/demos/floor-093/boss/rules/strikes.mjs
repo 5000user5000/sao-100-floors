@@ -131,7 +131,14 @@ export function strike(g) {
       read(g, r, k);
       if (k === 'petal') {
         const d = a.dodge && a.dodge.at >= b.teleAt ? a.dodge : null;
-        g.stats.petals.push({ k: b.petal.k, dir: d?.dir || null, rt: d ? d.at - b.teleAt : null, r });
+        // was、at：這時在做什麼、從她起手後第幾秒開始做的（負數是起手之前），用來分辨是來不及還是沒看到
+        g.stats.petals.push({
+          k: b.petal.k,
+          dir: d?.dir || null,
+          rt: d ? d.at - b.teleAt : null,
+          r,
+          was: a.state, at: g.time - a.t - b.teleAt,
+        });
       }
     }
     if (r === 'avoid' || r === 'dodge') {

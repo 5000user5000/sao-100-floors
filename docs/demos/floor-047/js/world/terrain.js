@@ -14,13 +14,16 @@ function flatDisc(x,z,r,mat,uvs,y){
   const g=new kernel.THREE.CircleGeometry(r,48);g.rotateX(-Math.PI/2);
   const p=g.attributes.position,u=g.attributes.uv;
   for(let i=0;i<p.count;i++)u.setXY(i,(p.getX(i)+x)*uvs,(p.getZ(i)+z)*uvs);
-  kernel.put(mat,g,kernel.M(x,y===undefined?.05:y,z),0xffffff);
+  kernel.put(mat,g,kernel.M(x,y===undefined?.03:y,z),0xffffff);
 }
 
 function flatRect(x,z,w,d,ry,mat,uvs,y){
   const g=new kernel.THREE.PlaneGeometry(w,d,Math.max(1,w/4|0),Math.max(1,d/4|0));g.rotateX(-Math.PI/2);
-  kernel.scaleUV(g,w*uvs,d*uvs);
-  kernel.put(mat,g,kernel.M(x,y===undefined?.05:y,z,ry||0),0xffffff);
+  // 世界座標 UV（與 flatDisc 同尺度，交界紋理不跳變；2026-12-27 修復 5）
+  const p=g.attributes.position,u=g.attributes.uv,cs=Math.cos(ry||0),sn=Math.sin(ry||0);
+  for(let i=0;i<p.count;i++){const lx=p.getX(i),lz=p.getZ(i);
+    u.setXY(i,(x+lx*cs+lz*sn)*uvs,(z-lx*sn+lz*cs)*uvs)}
+  kernel.put(mat,g,kernel.M(x,y===undefined?.08:y,z,ry||0),0xffffff);
 }
 
 /** 先註冊函數（等同原單檔閉包的函數提升），main 組裝時最先呼叫。 */
@@ -78,18 +81,20 @@ export async function init(context) {
 kernel._mark("terrain");
 
 {
-  kernel.flatDisc(0,20,15.5,"cobble",.5);                       // 轉移門廣場
-  kernel.flatDisc(0,20,6.4,"brick",.55,.075);                     // 噴泉紅磚環
-  flatRect(0,-2,10.5,44,0,"cobble",.5);                  // 花街主道
-  flatRect(0,38,10.5,12,0,"cobble",.5);
-  flatRect(-17,-4,26,6.5,0,"cobble",.5,.045);            // 教堂道
-  flatRect(17,-2,26,6.5,0,"cobble",.5,.045);             // 旅館道
-  kernel.flatDisc(kernel.CHAPEL.x+9,kernel.CHAPEL.z,7,"cobble",.5,.06);
-  kernel.flatDisc(kernel.INN.x-8,kernel.INN.z,7.5,"cobble",.5,.06);
+  // 道路高度階梯（2026-12-27 修復 5）：每層至少差 0.03m，杜絕共面 z-fighting
+  // 廣場 .03 < 支道 .05 < 主道 .08 < 教堂/旅館前庭 .11 < 花壇磚邊 .12 < 轉移門盤 .14 < 噴泉環 .16
+  kernel.flatDisc(0,20,15.5,"cobble",.5,.03);              // 廣場
+  kernel.flatDisc(0,20,6.4,"brick",.55,.16);               // 噴泉紅磚環
+  flatRect(0,-2,10.5,44,0,"cobble",.5,.08);                // 花街主道
+  flatRect(0,38,10.5,12,0,"cobble",.5,.08);
+  flatRect(-17,-4,26,6.5,0,"cobble",.5,.05);               // 教堂道
+  flatRect(17,-2,26,6.5,0,"cobble",.5,.05);                // 旅館道
+  kernel.flatDisc(kernel.CHAPEL.x+9,kernel.CHAPEL.z,7,"cobble",.5,.11);
+  kernel.flatDisc(kernel.INN.x-8,kernel.INN.z,7.5,"cobble",.5,.11);
   // 廣場放射花壇磚邊
   for(let i=0;i<8;i++){const a=i/8*kernel.TAU+.39;
     if(Math.abs(Math.sin(a))>.92)continue;
-    flatRect(Math.cos(a)*11.6,20+Math.sin(a)*11.6,4.6,2.2,-a,"brick",.55,.07)}
+    flatRect(Math.cos(a)*11.6,20+Math.sin(a)*11.6,4.6,2.2,-a,"brick",.55,.12)}
   // 回憶之丘紅磚花道
   const pts=[];
   for(let z=-20;z>=-84;z-=2)pts.push([kernel.pathX(z),z]);

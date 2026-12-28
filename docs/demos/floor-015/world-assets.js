@@ -19,7 +19,7 @@ import { loadEnvGlb } from '../floor-001/env-model-loader.js?v=2';
 import { getSharedGltfLoader } from './shared-rig-loader.js';
 import {
   gorgeProfile, deckHeightAt, noise2, gorgeWestX, gorgeEastX, causewayDistance, whiteWaterAt, openWaterAt,
-  measuredHeight, maskedSolid, CLIFF_STAIRS, stairY, cliffStairHeight, trackDistanceMap, CAUSEWAY, NICHES, NICHE_FLOOR_Y, HOLLOW, PILLARS, DECKS
+  measuredHeight, onDrawnGround, maskedSolid, CLIFF_STAIRS, stairY, cliffStairHeight, trackDistanceMap, CAUSEWAY, NICHES, NICHE_FLOOR_Y, HOLLOW, PILLARS, DECKS
 } from './world-gorge.js';
 import { getLayoutPlacements } from './world-scene.js';
 import { coreSwap, coreSwapInstances } from './disc/core-swap.js';
@@ -1222,7 +1222,8 @@ export function getFloor15Height(x, z) {
   if (step > 3) return step;
   const m = measuredHeight(x, z);
   if (step === step) return m > step ? m : step; // the lowest treads run out under the shore
-  return m === m ? m : analyticFloor15Height(x, z);
+  if (m === m) return m;
+  return onDrawnGround(analyticFloor15Height(x, z), x, z);
 }
 
 /** 船塢水灣的範圍：灣內 1、岸上 0；東側在石砌碼頭牆前收住。 */

@@ -1,4 +1,4 @@
-// 掉格的原因（core/why.mjs）：三種情況分得出來，畫完的時間量得準
+// 掉格的原因（core/why.mjs）：四種情況分得出來，畫完的時間量得準，晚半拍和真的掉一格分開數
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createWhy } from '../core/why.mjs';
@@ -41,7 +41,7 @@ function rig() {
   };
 }
 
-test('顯示卡來不及、瀏覽器在忙、都不是，三種分得出來', () => {
+test('顯示卡來不及、瀏覽器在忙、加起來太久、都不是，四種分得出來', () => {
   const r = rig();
   // 一格畫了 22 毫秒
   r.gl.draw = 22;
@@ -79,9 +79,17 @@ test('顯示卡來不及、瀏覽器在忙、都不是，三種分得出來', ()
     r.why.sent('甲');
   }
   r.go(r.t + 33);
+  assert.equal(r.why.slow(12), 3);
+  // 程式 9 毫秒、顯示卡 9 毫秒，各自都來得及，接起來就超過一格
+  r.go(r.t + 60);
+  r.gl.draw = 9;
+  for (let i = 0; i < 3; i++) {
+    r.why.sent('甲', 0, 9);
+    r.go(r.t + 17);
+  }
   assert.equal(r.why.slow(12), 2);
-  assert.match(r.why.text(), /顯示卡來不及 1、瀏覽器在忙 4、都不是 1/);
-  assert.match(r.why.text(), /每 5 秒掉幾格：5 0 1/);
+  assert.match(r.why.text(), /顯示卡來不及 1、瀏覽器在忙 4、加起來太久 1、都不是 1、沒有在問 0/);
+  assert.match(r.why.text(), /每 5 秒掉幾格：5 0 2/);
 });
 test('一格多久畫完：每一段分開算，誤差兩毫秒以內；記號用完就還', () => {
   const r = rig();
@@ -100,5 +108,31 @@ test('一格多久畫完：每一段分開算，誤差兩毫秒以內；記號�
   assert.ok(Math.abs(light - 7) <= 2 && Math.abs(heavy - 15) <= 2, `${light} ${heavy}`);
   assert.equal(r.gl.open, 0);
   r.why.reset();
-  assert.match(r.why.text(), /顯示卡來不及 0、瀏覽器在忙 0、都不是 0/);
+  assert.match(r.why.text(), /顯示卡來不及 0、瀏覽器在忙 0、加起來太久 0、都不是 0/);
+});
+test('晚半拍、早半拍、真的掉一格分開數；碰了幾下，剛碰到和其他時候各晚幾格', () => {
+  const on = {},
+    why = createWhy(rig().gl, { page: { addEventListener: (k, f) => (on[k] = f) } }),
+    run = (...ms) => ms.forEach(why.frame),
+    calm = n => run(...new Array(n).fill(16.7)),
+    touch = (pointerType = 'touch') => on.pointerdown({ pointerType });
+  calm(10);
+  assert.doesNotMatch(why.text(), /手指碰了/);
+  // 碰兩下，每下晚半拍，第二次補回來；滑鼠不算
+  touch();
+  run(25, 16.7);
+  calm(20);
+  touch();
+  run(25, 8.3);
+  calm(20);
+  touch('mouse');
+  // 沒碰的時候：一格晚半拍、一格剛好在界線兩邊、一格真的掉、一格更久
+  run(24.9, 20.4, 29.1, 50);
+  assert.match(why.text(), /每格的節奏：共 58 格，晚半拍 3、早半拍補回來 1；真的掉一格 1、更久 1\n/);
+  assert.match(why.text(), /手指碰了 2 下：剛碰到時晚半拍 2 格、其他時候 1 格/);
+  // 重打一場要歸零
+  why.reset();
+  calm(3);
+  assert.match(why.text(), /共 3 格，晚半拍 0、早半拍補回來 0；真的掉一格 0、更久 0\n/);
+  assert.doesNotMatch(why.text(), /手指碰了/);
 });
