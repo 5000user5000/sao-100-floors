@@ -33,6 +33,7 @@ import { loadFloor15Kirito } from './hero-kirito-loader.js';
 import { createFollowCamera } from '../../shared/camera/follow-camera.js';
 import { createBossCameraState } from './boss-camera.js';
 import { createBossAttackFx } from './attack-fx.js';
+import { createBossWaves } from './boss-wave.js';
 import { sight } from './sight.js';
 import { createFloor15Stats } from './floor-systems.js';
 import { loadFloor15Model, getFloor15ModelLoader } from './world-assets.js';
@@ -904,7 +905,6 @@ export class Floor015BossGame {
     this._sparkGeo = new THREE.OctahedronGeometry(0.085, 0);
     this._sparkMats = new Map();
     this._shockGeo = new THREE.RingGeometry(0.6, 1.25, 36);
-    this._waveGeo = new THREE.BoxGeometry(6.8, 2.3, 1.35);
     this._mudGeo = new THREE.CircleGeometry(3.4, 24);
     this._mudMat = new THREE.MeshStandardMaterial({ color: 0x131920, roughness: 0.22, metalness: 0.3, transparent: true, opacity: 0.86 });
     this._shardGeo = new THREE.TetrahedronGeometry(0.24, 0);
@@ -1923,6 +1923,8 @@ export class Floor015BossGame {
       quality: this.qualityMode
     });
     this.attackFx.warmup(this.renderer, this.camera);
+    this.bossWaves = createBossWaves(THREE, this.scene, { quality: this.qualityMode });
+    this.bossWaves.warmup(this.renderer, this.camera);
 
     // Drifting coastal sea-mist & salt-spray motes
     const mistCount = 480;
@@ -2114,7 +2116,7 @@ export class Floor015BossGame {
     }
     for (const mp of this.mudPatches) this.scene.remove(mp.mesh);
     this.mudPatches = [];
-    for (const ww of this.waveWalls) this.scene.remove(ww.mesh);
+    for (const ww of this.waveWalls) ww.look.release();
     this.waveWalls = [];
 
     for (const sp of this.bossRig.saltPlates) sp.visible = true;
@@ -2354,22 +2356,8 @@ export class Floor015BossGame {
 
   _spawnWaveWall(x, z, yaw) {
     // High-pressure physical ocean wave wall (Phase 2 Double-Claw Wave Wall)
-    const mesh = new THREE.Mesh(
-      this._waveGeo,
-      new THREE.MeshStandardMaterial({
-        color: 0x3ba8d8,
-        emissive: 0x165278,
-        emissiveIntensity: 0.55,
-        roughness: 0.18,
-        transparent: true,
-        opacity: 0.82
-      })
-    );
-    mesh.position.set(x, this.waterLevel + 1.0, z);
-    mesh.rotation.y = yaw;
-    this.scene.add(mesh);
     this.waveWalls.push({
-      mesh,
+      look: this.bossWaves.spawn(x, this.waterLevel, z, yaw, 2.3),
       x,
       z,
       vx: Math.sin(yaw) * 16.5,
@@ -3561,15 +3549,13 @@ export class Floor015BossGame {
       ww.life -= dt;
       ww.x += ww.vx * dt;
       ww.z += ww.vz * dt;
-      ww.mesh.position.set(ww.x, this.waterLevel + 1.0, ww.z);
-      ww.mesh.material.opacity = Math.min(0.84, ww.life * 0.9);
+      ww.look.set(ww.x, this.waterLevel, ww.z, 2.3 - ww.life, ww.life);
       if (!ww.hitPlayer && Math.hypot(this.player.x - ww.x, this.player.z - ww.z) < 3.4 && this.player.y < 2.2) {
         ww.hitPlayer = true;
         this._damagePlayer(195, false);
       }
       if (ww.life <= 0) {
-        this.scene.remove(ww.mesh);
-        ww.mesh.material?.dispose();
+        ww.look.release();
         this.waveWalls.splice(i, 1);
       }
     }
@@ -3817,6 +3803,7 @@ export class Floor015BossGame {
     closeFiles();
     this.warnings?.dispose();
     this.attackFx?.dispose();
+    this.bossWaves?.dispose();
     this.bossMotion?.dispose();
     for (const g of this._heroGhost || []) g.removeFromParent();
     this._heroGhost = null;
