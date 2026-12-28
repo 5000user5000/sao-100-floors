@@ -9,6 +9,7 @@ const BOSS_DEFEATED_FLAG = 'flag_f010_boss_ichimonji_defeated';
 export async function createFloorSave({ onNotice } = {}) {
   const store = openSave({
     floor: 10,
+    onReplaced: () => location.reload(),
     onStorageIssue: ({ notice }) => { if (notice && onNotice) onNotice(notice); },
   });
   const first = await store.load();
