@@ -82,6 +82,9 @@ Every zone, trade route, and raid tactic on Floor 15 revolves around a strict **
 - **East Cliffline Walk (`+25 m`, 3.1 km East)**: High-tide bypass of pine-tar catwalks and four narrow swaying suspension bridges where crosswinds hinder heavy armor and two-handed greatswords.
 - **Brine-Mist Fen (`+4 m`, 2.3 km Southwest)**: Perpetual salty white mist (`18–30 m` visibility) yielding *Fen Leather* and *High-Altitude Crystal Sand*.
 - **Labyrinth — Sunken Sluice Labyrinth (3.4 km North)**: Basalt-and-steel dam tower whose lower gate opens only during low tide (and floods **9 min 15 s earlier** than town charts due to Venturi canyon funneling!). Corridors (`4.0–5.5 m` wide) accommodate multi-squad `Switch` rotations; squads must balance three mid-level bronze counterweight winches to hydraulically lift the upper Boss chamber gate.
+- **Cross-floor alignment** (per [#475](https://github.com/waterdolphinkiller/sao-100-floors/issues/475); `(east, north)` in km from the floor centre, the mid-fjord point of the main cableway):
+  - **Labyrinth tower**: `(0, 3.4)`, tower radius `0.36 km`. Leads up to Floor 16, whose stair exit should land inside it.
+  - **Stair exit** (arriving from Floor 14): `(0.33, -1.08)`, at the Rivet Post on the east bank (`+79 m`, above high tide), where the stairs follow the steel columns of Rivet-Pillar Hollow up from Floor 14. Floor 14's labyrinth tower should cover this point.
 - **Hidden Zone — Submerged Quench-Vault**: Underwater fissure on the west wall of Rivet-Pillar Hollow exposed for only **40 minutes** around lowest tide (`< 1.2 m`). Houses an unrusted salt-bath forge relic and a half-cracked inscription stele connecting to Floor 14's *Unnamed Forgemaster* thread and pointing forward to Floor 33.
 
 ### Shops, Services & Act II Economy Table (Project Original)
