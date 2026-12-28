@@ -69,6 +69,7 @@ js/ 下共 61 個 JS 檔，main.js 依序初始化 57 個模組。每個模組�
 | `textures.js` | 程序化紋理：Canvas 繪製的 PBR 紋理（石、木、草、皮革…） | 314 |
 | `ground-paint.js` | 地面彩繪：一張 2048 俯視圖畫完整層地面（含烘焙 AO） | 92 |
 | `sky.js` | 天空：鉛灰雲層天穹、太陽、月亮與星星 | 90 |
+| `atmosphere.js` | 大氣散射：Rayleigh/Mie 殼層、地平線霧融合、fbm 體積感雲（?atmo=0 關） | 194 |
 | `materials.js` | 材質庫：全場共用材質定義 | 58 |
 | `geometry.js` | 幾何收集器：倒角盒、岩石等幾何工具與依材質合併（壓 Draw Calls） | 136 |
 | `terrain-mesh.js` | 地形網格與天穹：地面網格、上層鋼鐵底盤與支柱 | 81 |
@@ -215,6 +216,13 @@ js/ 下共 61 個 JS 檔，main.js 依序初始化 57 個模組。每個模組�
 測試參數：`?time=18.5` 起始時刻、`?lockTime=midnight`、`?timescale=240` 調速、
 `?sky=aurora,bloodMoon,fog` 強制天象。晝夜切換（N 鍵/按鈕）為世界時鐘快轉，
 BGM 與 NPC 作息跟著同一時鐘走；跨層導航時刻由 sessionStorage 同步。
+
+大氣散射（2026-12-28）：`js/world/atmosphere.js` 在共用天空之上疊一層
+Rayleigh/Mie 散射殼（太陽方向/霧色/夜晚程度全讀既有系統，單一來源），
+含地平線霧色融合與 fbm 雙層視差雲（自陰影+銀邊），只加 1 draw call。
+參數在 `sky-preset.js` 的 `atmosphere`；`?atmo=0` 完全回舊天空，
+行動裝置/SOFTWARE 自動降級（3 octaves、關遠雲層），`?atmo=low|high` 可強制。
+未直接引 Three Geospatial（Beta + 後製鏈深度整合成本），以方法精華自寫實作。
 
 ## Gemini 第二包審查修正（2026-12-16，本機未推 GitHub）
 村口/峽谷拱門柱腳對齊 groundH-0.5；室內過肩鏡頭（offsetX+0.42m/dist1.9m/fov62°，牆面/門框/立面淡出）；
