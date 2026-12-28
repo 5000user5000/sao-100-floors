@@ -38,3 +38,12 @@ test('consume 扣減、不足拒絕、未知道具拒絕、壞資料不丟例外
   assert.equal(bag.has('iron'), false);
   assert.deepEqual(migrateBagData('{"iron":-1,"pass":1.5}'), {});
 });
+
+test('唯一道具重複 grant 唔疊加，素材照疊', () => {
+  const bag = createPlayerBag({ storage: mem(), itemNames: NAMES, uniqueIds: ['pass'] });
+  assert.equal(bag.grant('pass'), 1);
+  assert.equal(bag.grant('pass'), 1);
+  assert.equal(bag.count('pass'), 1);
+  bag.grant('iron'); bag.grant('iron');
+  assert.equal(bag.count('iron'), 2);
+});

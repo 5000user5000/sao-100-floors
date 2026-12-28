@@ -1822,7 +1822,7 @@ window.__F007_BAG_TOAST_HOLD__ = () => {
   }
 };
 window.__F007_BAG_TOAST_FLUSH__ = () => { if (pendingBagToast) { const p = pendingBagToast; pendingBagToast = null; showBagToast(p.name, p.total); } };
-const playerBag = createPlayerBag({ itemNames: ITEM_NAMES, onStatus: setStatus, onGrant: showBagToast });
+const playerBag = createPlayerBag({ itemNames: ITEM_NAMES, uniqueIds: ['pass_vip_beach', 'quest_sealed_ledger'], onStatus: setStatus, onGrant: showBagToast });
 window.__F007_BAG__ = playerBag; // 背包數量（鍛造前置）；舊 f007_bag_v1 陣列自動遷移
 function grantItem(id) { return playerBag.grant(id) > 0; }
 let rescuePending = false;

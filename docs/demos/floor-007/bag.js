@@ -22,7 +22,7 @@ export function migrateBagData(raw) {
   return out;
 }
 
-export function createPlayerBag({ storage, itemNames = {}, onStatus = () => {}, onGrant = null } = {}) {
+export function createPlayerBag({ storage, itemNames = {}, uniqueIds = [], onStatus = () => {}, onGrant = null } = {}) {
   const store = storage ?? (() => { try { return localStorage; } catch { return null; } })();
   let initial = {};
   try { initial = migrateBagData(store?.getItem(BAG_KEY)); } catch { initial = {}; }
@@ -37,7 +37,10 @@ export function createPlayerBag({ storage, itemNames = {}, onStatus = () => {}, 
     entries: () => Object.entries(inventory.toJSON()),
     /** 同物第二次取得 count+1；未知道具拒絕。回傳新數量，失敗回 0。 */
     grant(id, n = 1) {
-      if (!itemNames[id] || !inventory.add(id, n)) return 0;
+      if (!itemNames[id]) return 0;
+      // 唯一道具（通行證／任務帳本）已有就唔疊加，避免重複觸發變 ×2。
+      if (uniqueIds.includes(id) && inventory.count(id) > 0) return inventory.count(id);
+      if (!inventory.add(id, n)) return 0;
       save();
       const total = inventory.count(id);
       if (onGrant) onGrant(itemNames[id], total); else onStatus(`🎒 獲得道具：${itemNames[id]} ×${total}`);
