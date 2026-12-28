@@ -271,7 +271,8 @@ function makeWriter(doc, me, floor, log, fail) {
       // 不併進沒標記也沒分類的舊資料：那可能是劇情物品，不能替它補分類或混進數量
       const stack = !unique && doc.inventory.items.find((it) =>
         it.item_id === item_id && !isUntagged(it) && !('durability' in it) && !('enhance_level' in it)
-        && (!extra.category || !it.category || it.category === extra.category)); // 分類不同就分成兩筆
+        && (!extra.category || !it.category || it.category === extra.category) // 分類不同就分成兩筆
+        && (it.crafted_by ?? null) === (extra.crafted_by ?? null)); // 製作者不同也分開，免得弄丟署名
       if (stack) {
         stack.qty += qty;
         for (const [k, v] of Object.entries({ ...extra, key_item: false })) if (!(k in stack)) stack[k] = v; // 只補缺的欄位
@@ -287,12 +288,15 @@ function makeWriter(doc, me, floor, log, fail) {
       const was = wearable(item_id);
       let left = qty;
       const items = doc.inventory.items;
-      // 先扣一般物品；沒標記也沒分類的舊資料可能是劇情物品，最後才扣
-      for (const legacy of [false, true]) for (let i = items.length - 1; i >= 0 && left > 0; i--) {
-        if (items[i].item_id !== item_id || isUntagged(items[i]) !== legacy) continue;
-        const take = Math.min(left, items[i].qty);
-        items[i].qty -= take; left -= take;
-        if (items[i].qty === 0) items.splice(i, 1);
+      // 先扣一般物品；沒標記也沒分類的舊資料可能是劇情物品，最後才扣。
+      // 同名裝備先扣強化等級低的，免得扣掉強化過的那把；等級相同就從後面扣
+      const order = items.map((it, i) => ({ it, i })).filter(({ it }) => it.item_id === item_id)
+        .sort((a, b) => isUntagged(a.it) - isUntagged(b.it) || (a.it.enhance_level ?? 0) - (b.it.enhance_level ?? 0) || b.i - a.i);
+      for (const { it } of order) {
+        const take = Math.min(left, it.qty);
+        it.qty -= take; left -= take;
+        if (it.qty === 0) items.splice(items.indexOf(it), 1);
+        if (left === 0) break;
       }
       unequipGone(item_id, was);
       return true;
