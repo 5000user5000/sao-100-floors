@@ -1,6 +1,6 @@
 ---
 character_id: "char-f093-stone-carver"
-name_zh: "史坦・墨鋼【暫名】"
+name_zh: "史坦・墨鋼"
 name_en: "Stein Inksteel (working name)"
 role: "守誓騎士團刻碑騎士 / 墓園誓詞的刻字人"
 home_floor: 93
@@ -11,7 +11,7 @@ ai_role: "依 README 的人物定位撰寫人物卡，情節由 AI 提案；已�
 human_curator: "@NatsusakaCalice"
 ---
 
-# 🧑‍🎨 人物檔案：史坦・墨鋼【暫名】
+# 🧑‍🎨 人物檔案：史坦・墨鋼
 
 > 本卡的「十二年」為系統居民的設定年資，不與 [`lore/TIMELINE.md`](../../../lore/TIMELINE.md) 的玩家時間軸衝突。樓層的祕密見 [`README.md`](../README.md) 第 0 節。
 >

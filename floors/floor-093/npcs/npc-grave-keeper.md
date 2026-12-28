@@ -1,6 +1,6 @@
 ---
 character_id: "char-f093-grave-keeper"
-name_zh: "葛雷姆・落櫻【暫名】"
+name_zh: "葛雷姆・落櫻"
 name_en: "Graham Fallbloom (working name)"
 role: "守誓騎士團守墓人 / 拒絕花眠的老騎士"
 home_floor: 93
@@ -11,7 +11,7 @@ ai_role: "依層主確認的方向撰寫人物卡；已由層主逐字審校"
 human_curator: "@NatsusakaCalice"
 ---
 
-# 🧑‍🎨 人物檔案：葛雷姆・落櫻【暫名】
+# 🧑‍🎨 人物檔案：葛雷姆・落櫻
 
 > 本卡的「十二年」為系統居民的設定年資，不與 [`lore/TIMELINE.md`](../../../lore/TIMELINE.md) 的玩家時間軸衝突。樓層的祕密見 [`README.md`](../README.md) 第 0 節。
 
