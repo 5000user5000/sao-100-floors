@@ -33,12 +33,12 @@ const shade = g => {
 // 按鍵上的字。鍵名是按鍵代碼或類別，其餘是手勢的提示
 const WORDS = {
   'zh-Hant': {
-    KeyJ: '攻擊', Digit1: '斜斬', Digit2: '音速', Digit3: '垂直', Digit4: '四方', north: '朝北', swear: '立誓',
+    KeyJ: '攻擊', Digit1: '斜斬', Digit2: '音速', Digit3: '垂直', Digit4: '四方', north: '朝北', swear: '立誓', talk: '交談',
     hold: '按住格擋\n滑動閃避', dodge: '滑動閃避', early: '太早', late: '慢了', potion: '藥水', crystal: '結晶', busy: '收招中',
     tip: '點：攻擊　滑一下放開：閃避　按住拖：移動<br>停住不動：格擋　圈縮到底往上滑：彈反',
   },
   en: {
-    KeyJ: 'Attack', Digit1: 'Slant', Digit2: 'Leap', Digit3: 'Arc', Digit4: 'Square', north: 'North', swear: 'Vow',
+    KeyJ: 'Attack', Digit1: 'Slant', Digit2: 'Leap', Digit3: 'Arc', Digit4: 'Square', north: 'North', swear: 'Vow', talk: 'Talk',
     hold: 'Hold: guard\nFlick: dodge', dodge: 'Flick: dodge', early: 'Early', late: 'Late', potion: 'Potion', crystal: 'Crystal',
     busy: 'Recovering', tip: 'Tap: attack　Flick: dodge　Drag: move<br>Hold still: guard　Ring closed, swipe up: parry',
   },
@@ -54,7 +54,7 @@ export async function mountPhone() {
       'how.salute': '亮圈縮到光環上、第三聲響起時，往上滑', 'num.guardEarly': '格擋・往上滑才是彈反',
       'help.attackKeys': '直式點一下畫面，橫式按「攻擊」。搆不到時會自己跑過去',
       'help.otherKeys':
-        '有人花眠時按「救人」；「藥水」在血很少時會換成回復結晶；北城門旁按「立誓」；點小地圖打開地圖、轉移；「朝北」把鏡頭轉回前進方向；☰ 選單（暫停、靜音、重新開始）；直式按 ⇄ 換左右手',
+        '有人花眠時按「救人」；「藥水」在血很少時會換成回復結晶；走到人旁邊按「交談」，北城門旁按「立誓」；點小地圖打開地圖、主線與轉移；「朝北」把鏡頭轉回前進方向；☰ 選單（暫停、靜音、重新開始）；直式按 ⇄ 換左右手',
     },
     {
       'help.guardKeys': 'Keep a finger still (right half in landscape). Swipe up as the gold ring closes to parry',
@@ -62,7 +62,7 @@ export async function mountPhone() {
       'result.again': 'Fight again',
       'help.attackKeys': 'Tap the screen in portrait, Attack button in landscape. Out of reach, you run up first',
       'help.otherKeys':
-        'Free button when an ally sleeps; the potion button turns into a healing crystal when you are nearly down; swear an oath beside the north gate; tap the small map to open the map and travel; North turns the camera back to the way ahead; ☰ menu (pause, mute, restart); ⇄ swaps hands in portrait',
+        'Free button when an ally sleeps; the potion button turns into a healing crystal when you are nearly down; Talk when you stand by someone, swear an oath beside the north gate; tap the small map for the map, the main quest and travel; North turns the camera back to the way ahead; ☰ menu (pause, mute, restart); ⇄ swaps hands in portrait',
     },
   );
   const { CFG } = await import('../boss/rules/config.mjs');
@@ -79,6 +79,7 @@ export async function mountPhone() {
         press: () => api.zone.input.north?.(),
       },
       { cls: 'swear', text: '立誓', wide: [330, 58, 66], tall: [48, 288, 66], show: () => !!api?.atVow, press: () => api.vow() },
+      { cls: 'talk', text: '交談', wide: [330, 58, 66], tall: [48, 288, 66], show: () => !!api?.atFolk, press: () => api.talk() },
       // 聖誕點燈：走到廣場的樹旁邊才出現（season/xmas.mjs）
       { cls: 'fete', text: '煙火', wide: [330, 58, 66], tall: [48, 288, 66], show: () => !!api?.atTree, press: () => api.fete() },
       // 有人花眠或被纏住、樹根斬得斷時才出現：按一下就自己跑過去砍到他醒（層主 2026-12-24）

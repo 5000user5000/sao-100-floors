@@ -596,6 +596,7 @@ const onVisor = (A, at) =>
   );
 
 /* ---------- 頭髮 ---------- */
+// L.hair 可以是這裡的名稱，也可以直接給一個 (H, K) 的函式
 const HAIR = {
   // 往後梳、紮成一束的長髮
   tail(H, K) {
@@ -930,7 +931,7 @@ export function newHead(f, env, L, { low = false, eyes = [0.5], seed = 5, wide =
     withDetail(low ? 0.62 : 1, () =>
       toned(STEEL, () => {
         neck(H, { skin: L.face.skin, wide });
-        HAIR[L.hair]?.(
+        (typeof L.hair === 'function' ? L.hair : HAIR[L.hair])?.(
           H,
           strands({
             hair: L.tones[0], shade: L.tones[1],
@@ -1024,3 +1025,4 @@ export function buildFolk({ env, kind = 'guard', which = 0, low = false, share =
   f.parts = { ...f.parts, body, top };
   return f;
 }
+export { CHEST, STEEL, trousers, boots, hemW, frontHem };
