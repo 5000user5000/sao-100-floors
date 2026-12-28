@@ -159,6 +159,7 @@
   #bagToast .bag-count{margin-left:auto;flex:0 0 auto;font-size:15px;font-weight:700;font-variant-numeric:tabular-nums;background:#e8a33d;color:#231603;border-radius:999px;padding:4px 10px}
   body.clean #bagToast{display:none!important}
   @media(max-width:640px){#bagToast{bottom:calc(168px + env(safe-area-inset-bottom));width:calc(100vw - 24px)}}
+  @media (prefers-reduced-motion:reduce){#bagToast{transition:none;transform:translate(-50%,0)}}
 
   #intelPanel p{margin:0 0 10px}
   #intelPanel button{font:inherit;font-size:13px;padding:6px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.4);background:rgba(255,255,255,.12);color:#fff8e6;cursor:pointer}
@@ -658,8 +659,9 @@ const intelPanelEl = document.querySelector('#intelPanel');
 const showIntelPanel = (text) => {
   document.querySelector('#intelPanelText').textContent = text;
   intelPanelEl.hidden = false;
+  window.__F007_BAG_TOAST_HOLD__?.(); // 情報面板開緊唔遮內容：toast 收起排隊
 };
-document.querySelector('#intelPanelClose').addEventListener('click', () => { intelPanelEl.hidden = true; });
+document.querySelector('#intelPanelClose').addEventListener('click', () => { intelPanelEl.hidden = true; window.__F007_BAG_TOAST_FLUSH__?.(); });
 
 // 效能分級：手機／觸控預設 mobile tier（降像素比、陰影、後處理成本，保留天空與 PBR），
 // 低階裝置沿用 eco，桌機維持現行畫質；?eco=1／?eco=0 明示覆寫。門檻 provisional，待實機 p95 校準。
@@ -1804,14 +1806,22 @@ window.__F007_SKY_TIME__ = applySkyTime;
 const ITEM_NAMES = { pass_vip_beach: '🎟️ VIP 海灘通行證', spice_heat_resistant: '🌶️ 耐熱料理香料', quest_sealed_ledger: '📜 封蠟帳本（未拆封）', la_wyrm_reverse_scale: '🔥 火龍的逆鱗（LA）' };
 
 const bagToastEl = document.querySelector('#bagToast');
-let bagToastTimer = 0;
+let bagToastTimer = 0, pendingBagToast = null;
 const showBagToast = (name, total) => {
+  if (!intelPanelEl.hidden) { pendingBagToast = { name, total }; return; } // 排隊，面板關閉先出，唔遮情報
   bagToastEl.querySelector('.bag-name').textContent = name;
   bagToastEl.querySelector('.bag-count').textContent = '×' + total;
   bagToastEl.classList.add('show');
   clearTimeout(bagToastTimer);
   bagToastTimer = setTimeout(() => bagToastEl.classList.remove('show'), 3000);
 };
+window.__F007_BAG_TOAST_HOLD__ = () => {
+  if (bagToastEl.classList.contains('show')) {
+    pendingBagToast = { name: bagToastEl.querySelector('.bag-name').textContent, total: bagToastEl.querySelector('.bag-count').textContent.replace('×', '') };
+    bagToastEl.classList.remove('show'); clearTimeout(bagToastTimer);
+  }
+};
+window.__F007_BAG_TOAST_FLUSH__ = () => { if (pendingBagToast) { const p = pendingBagToast; pendingBagToast = null; showBagToast(p.name, p.total); } };
 const playerBag = createPlayerBag({ itemNames: ITEM_NAMES, onStatus: setStatus, onGrant: showBagToast });
 window.__F007_BAG__ = playerBag; // 背包數量（鍛造前置）；舊 f007_bag_v1 陣列自動遷移
 function grantItem(id) { return playerBag.grant(id) > 0; }
