@@ -15,6 +15,7 @@ export const STORE = 'saves';
 export const SLOT = 'main';
 export const LEGACY_KEY = 'sao_save_state';
 export const EXPORT_KEY = 'last-export';
+export const SWAP_KEY = 'main-swap'; // 換檔序號，說明見 swapNo
 export const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
 const REVOKE_DELAY_MS = 60000; // 下載網址延後撤銷，大檔下載才讀得完
 export const CATEGORIES = ['equipment', 'consumable', 'material'];
@@ -37,6 +38,10 @@ export const LEGACY_NOTICE = {
 export const TEMP_NOTICE = {
   zh: '目前是暫存進度：舊存檔暫時讀不到，所以這份進度不會保存，關閉或重新整理分頁後就會消失，也沒有動到舊存檔。請用匯出備份保存進度。',
   en: 'This is temporary progress: your older save cannot be read right now, so this progress is not saved and is lost when the tab is closed or reloaded. Your older save was not touched. Export a backup to keep it.',
+};
+export const REPLACED_NOTICE = {
+  zh: '存檔已在另一個分頁重新開始或匯入。這個分頁的舊進度不會再寫入，請重新整理。',
+  en: 'The save was restarted or imported in another tab. This tab\'s older progress will not be saved. Please reload.',
 };
 export const EQUIP_SLOTS = ['main_hand', 'off_hand', 'coat_armor', 'boots', 'accessory'];
 export const CRYSTALS = ['healing', 'antidote', 'teleport', 'corridor'];
@@ -487,13 +492,15 @@ export function checkInvariants(before, after, me, removedKeys = []) {
 
 // ---------- 儲存後端 ----------
 // 介面：read(key) → 字串或 null；update(fn, key) → fn(目前字串) 回傳 {puts:[[key, 字串]], result}，原子執行
+// 選用：多給一個鍵 also 時，read 回傳 [字串, also 的內容]，update 用 fn(字串, also 的內容)，都在同一筆交易裡讀。
+// 換檔序號（SWAP_KEY）靠它；不支援的後端照舊，只比對 restarted_at
 // durable：確定關掉分頁後內容還在。沒有標 true 的，隔離副本不一定留得住，所以不會換掉舊鍵裡別的進度（見 mirrorOut）
 export function memoryAdapter(map = new Map()) {
   return {
     map,
-    async read(key = SLOT) { return map.get(key) ?? null; },
-    async update(fn, key = SLOT) {
-      const out = fn(map.get(key) ?? null);
+    async read(key = SLOT, also) { return also ? [map.get(key) ?? null, map.get(also) ?? null] : map.get(key) ?? null; },
+    async update(fn, key = SLOT, also) {
+      const out = fn(map.get(key) ?? null, also && (map.get(also) ?? null));
       for (const [k, v] of out?.puts || []) map.set(k, v);
       return out?.result;
     },
@@ -517,23 +524,26 @@ export function idbAdapter({ indexedDB = globalThis.indexedDB, name = DB_NAME } 
   return {
     durable: true,
     open: db,
-    async read(key = SLOT) {
+    async read(key = SLOT, also) {
       const d = await db();
       return new Promise((res, rej) => {
-        const q = d.transaction(STORE).objectStore(STORE).get(key);
-        q.onsuccess = () => res(q.result ?? null);
+        const st = d.transaction(STORE).objectStore(STORE);
+        const x = also && st.get(also); // 先排的先完成：主檔讀到時，這個也讀到了
+        const q = st.get(key);
+        q.onsuccess = () => res(x ? [q.result ?? null, x.result ?? null] : q.result ?? null);
         q.onerror = () => rej(q.error);
       });
     },
-    async update(fn, key = SLOT) {
+    async update(fn, key = SLOT, also) {
       const d = await db();
       return new Promise((res, rej) => {
         const tx = d.transaction(STORE, 'readwrite');
         const st = tx.objectStore(STORE);
         let out, err;
+        const x = also && st.get(also);
         const q = st.get(key);
         q.onsuccess = () => {
-          try { out = fn(q.result ?? null); } catch (e) { err = e; tx.abort(); return; }
+          try { out = fn(q.result ?? null, x && (x.result ?? null)); } catch (e) { err = e; tx.abort(); return; }
           for (const [k, v] of out?.puts || []) st.put(v, k);
         };
         tx.oncomplete = () => res(out?.result);
@@ -629,8 +639,18 @@ const ownMirror = (raw, meta) => isStr(meta?.save_id) && sealed(raw) && JSON.par
 // 這兩個記號會跟著匯出檔和舊鍵的複本走，不能證明本機有那份內容，所以真正換掉之前仍要先保全（見 mirrorOut）
 const replaceable = (raw, meta) => raw == null || ownMirror(raw, meta) || checksum(raw) === meta?.legacy_digest;
 
+// 換檔序號：主檔每次整份換掉（重新開始、匯入）就在同一筆交易裡變大。只留在本機，不進存檔和匯出檔。
+// 取當時的時間當下限，降低清庫或序號損壞後重用舊號碼的機會。時間相同仍可能重號。
+const swapNo = (v) => {
+  if (typeof v !== 'string' && typeof v !== 'number') return 0;
+  const n = Number(v);
+  return Number.isSafeInteger(n) && n > 0 ? n : 0;
+};
+
+const PEEK = Symbol('peek'); // isUnlocked 用的 load：不算樓層重新讀過進度
+
 export function openSave(options = {}) {
-  const { floor, adapter, handle, channel, mirror = LEGACY_MIRROR, fallback = 'memory', onStorageIssue } = options;
+  const { floor, adapter, handle, channel, mirror = LEGACY_MIRROR, fallback = 'memory', onStorageIssue, onReplaced } = options;
   // 讀全域物件可能丟例外（例如沒有同源權限的頁面）：用 safeGet 包起來；明確傳 null 表示不用
   // 舊鍵來源：明確傳入的物件在這裡固定下來（null = 不用舊鍵），之後改 options 也不影響這個 session；
   // 沒傳時每次重新取 globalThis.localStorage，取值丟例外就是「讀取例外」
@@ -693,15 +713,19 @@ export function openSave(options = {}) {
     return store;
   };
   // 讀主檔；儲存出錯就降級，改讀記憶體
-  const readMain = async (key = SLOT) => {
+  const readMain = async (key = SLOT) => (await readWith(key))[0];
+  // 回傳 [內容, also 的內容]；後端不支援或已經降級時，第二個是 undefined
+  const readWith = async (key, also) => {
     const st = await S();
     try {
-      const raw = await st.read(key);
-      if (key === SLOT) note(raw);
-      return raw;
+      const paired = Boolean(also && !degraded);
+      const got = paired ? await st.read(key, also) : await st.read(key);
+      const pair = paired && Array.isArray(got) ? got : [got];
+      if (key === SLOT) note(pair[0]);
+      return pair;
     } catch (e) {
       degrade(e);
-      return store.read(key);
+      return [await store.read(key)];
     }
   };
   let bc = null, ownChannel = false;
@@ -709,6 +733,36 @@ export function openSave(options = {}) {
   else if (typeof BroadcastChannel === 'function') {
     try { bc = new BroadcastChannel('aincrad-save'); ownChannel = true; } catch { bc = null; }
   }
+  // 有給 onReplaced 才檢查：畫面上的進度讀進來之後，主檔被別的分頁整份換掉（重新開始、匯入），就不再寫入，直到重新 load()。
+  // 在交易裡比對換檔序號；不記序號的舊版模組換的，靠 restarted_at 和分頁通知
+  const guard = typeof onReplaced === 'function';
+  let seen = null; // { at, no }：讀進來那份主檔的 restarted_at 和換檔序號；null = 還沒讀過，不檢查
+  let stale = false, told = false;
+  let newest = 0; // 這次讀寫開始之後，通知裡最新的換檔序號（舊版模組的通知沒有序號，算無限大）
+  let turns = 0; // 換過的進度讀進來幾次：在那之前排進來的寫入，內容還是舊的
+  const replaced = (doc, no) => guard && seen !== null && (stale || doc.save_meta?.restarted_at !== seen.at || (no !== undefined && seen.no !== undefined && no !== seen.no));
+  const REPLACED = () => ({ ok: false, status: 'rejected', reason: 'replaced', notice: REPLACED_NOTICE });
+  const tellReplaced = () => {
+    stale = true; // 重新讀到之前都不寫，即使存檔又換成時間相同的另一份
+    if (told) return;
+    told = true;
+    try { Promise.resolve(onReplaced({ notice: REPLACED_NOTICE })).catch(() => {}); } catch { /* 樓層的提示出錯不擋遊戲 */ }
+  };
+  // 讀寫途中收到更新的換檔通知，讀到的就已經是舊的
+  const rebase = (doc, no) => {
+    if (!guard) return;
+    if (stale) turns++;
+    seen = { at: doc?.save_meta?.restarted_at, no };
+    if (newest > (no ?? 0)) tellReplaced();
+    else stale = told = false;
+  };
+  const heard = (e) => {
+    if (!e.data?.replaced || degraded) return;
+    const no = swapNo(e.data.swap) || Infinity;
+    newest = Math.max(newest, no);
+    if (seen && no > (seen.no ?? 0)) tellReplaced(); // 已經讀進來的那一次，通知晚到也不算
+  };
+  if (guard) bc?.addEventListener('message', heard);
   const announce = (msg) => { if (!degraded) try { bc?.postMessage(msg); } catch { /* 頻道關了就算了 */ } };
   // 舊鍵三種情況：disabled（沒有給 legacy）、missing（沒有這個鍵）、error（讀取時丟例外）
   // 只有寫正式後端時才會呼叫（由呼叫端用 formal 把關）
@@ -780,12 +834,13 @@ export function openSave(options = {}) {
   const view = (r, t = target()) => ({ status: r.status, reason: r.reason, source: r.source, doc: r.doc == null ? null : clone(r.doc), ...modeOf(t), ...(r.notice ? { notice: r.notice } : {}) });
 
   // patch 回呼：不丟例外，所有資料問題都變成結果物件；store.update 丟出來的一定是儲存問題
-  const writeBody = (fn, formal) => (raw) => {
+  const writeBody = (fn, formal) => (raw, no) => {
     note(raw);
     try {
       const base = pick(raw, formal);
       if (base.status === 'unusable' || base.status === 'readonly' || base.status === 'unavailable')
         return { result: { ok: false, status: base.status, reason: base.reason, source: base.source, ...(base.notice ? { notice: base.notice } : {}) } };
+      if (stale || (base.doc && replaced(base.doc, no))) return { result: REPLACED() };
       // 新存檔要填名字；上次讀不到名字的存檔，這次讀得到就補上
       const name = !base.doc || base.doc.save_meta?.placeholder_handle ? playerId(formal) : null;
       const before = base.doc || createDefault(floor);
@@ -829,7 +884,7 @@ export function openSave(options = {}) {
     // 要不要擋玩家進入，由各層自己決定；dev 模式一律回 true
     async isUnlocked(n = floor) {
       if (dev) return true;
-      const { doc } = await api.load();
+      const { doc } = await api.load(PEEK); // 只是查一下，樓層畫面沒有跟著更新
       return isUnlocked(doc, n);
     },
     // 儲存狀態：backend 是 'indexeddb'、'custom'、'memory'（不會保存）或 'readonly'；persistent 為 false 時要提示玩家
@@ -839,8 +894,17 @@ export function openSave(options = {}) {
     },
     // status：ok / empty / readonly（版本太新）/ unusable（壞掉）/ unavailable（儲存裝置出問題，又沒有可信的存檔內容）。
     // source: 'legacy' 表示內容或問題來自舊鍵。
-    load: moded(async () => {
-      const raw = await readMain();
+    load: moded(async (how) => {
+      newest = 0;
+      const [raw, x] = await readWith(SLOT, guard && SWAP_KEY);
+      const no = x === undefined ? x : swapNo(x);
+      const read = (r, t) => {
+        if (how !== PEEK && (r.status === 'ok' || r.status === 'empty')) {
+          if (r.doc && replaced(r.doc, no)) tellReplaced(); // 讀到的已經是換過的進度：之後可以寫，但樓層要知道
+          rebase(r.doc, no);
+        }
+        return view(r, t);
+      };
       if (degraded && !tempMode && raw == null) return { ...view({ status: 'unavailable', reason: 'storage' }), notice: STORAGE_NOTICE };
       const r = pick(raw);
       // 確認主檔是空的、舊鍵可以匯入：這次就寫成主檔（同一個交易裡再確認一次主檔還是空的）。dev／唯讀不寫
@@ -852,34 +916,36 @@ export function openSave(options = {}) {
             note(cur);
             return cur == null ? { puts: [[SLOT, text]], result: true } : { result: false };
           });
-          if (done) { note(text); return view(r, t); }
-          return loadNow(); // 別的分頁剛好先寫了：重讀（已經輪到自己，不再排隊）
+          if (done) { note(text); return read(r, t); }
+          return loadNow(how); // 別的分頁剛好先寫了：重讀（已經輪到自己，不再排隊）
         } catch (e) {
           degrade(e);
           return { ...view({ status: 'unavailable', reason: 'storage' }), notice: STORAGE_NOTICE };
         }
       }
-      return view(r);
+      return read(r);
     }),
     // 結果一律是物件，不丟例外：成功 { ok: true, status: 'ok', value, doc, persistent }；
     // 不寫入時 { ok: false, status, reason }，status 是 'readonly'、'unusable'、'rejected'（寫了不該寫的、驗證不過）或 'unavailable'。
     // 被拒絕的寫入一個位元組都不寫。回呼在一次 patch 裡最多執行一次：
     // 交易沒有成功提交時，降級並把同一份結果放進記憶體，不會再跑一次回呼。
-    patch: moded(async (fn) => {
+    patch: moded(async (fn, turn) => {
       if (readOnly) return { ok: false, status: 'readonly', reason: 'session' };
       if (typeof fn !== 'function') return { ok: false, status: 'rejected', reason: 'patch needs a function' };
       await S();
       if (backend === 'readonly') return RO();
+      if (turn !== turns) return REPLACED();
+      newest = 0;
       let ran = null;
       const runner = (formal) => {
         const body = writeBody(fn, formal);
-        return (raw) => { const out = body(raw); ran = { raw, result: out.result }; return out; };
+        return (raw, x) => { const no = x === undefined ? x : swapNo(x), out = body(raw, no); ran = { raw, no, result: out.result }; return out; };
       };
       let wrote = target();
       const run = runner(wrote.formal);
       let result;
       try {
-        result = await store.update(run);
+        result = guard && wrote.formal ? await store.update(run, SLOT, SWAP_KEY) : await store.update(run);
       } catch (e) {
         if (degraded) return UNAVAILABLE(errText(e)); // 記憶體後端不會出錯；真的出錯也不丟例外
         if (ran) note(ran.raw); // 回呼讀到的是正式主檔的內容，可以當基準
@@ -893,8 +959,10 @@ export function openSave(options = {}) {
           result = await store.update(runner(false)); // 回呼還沒跑過
         }
       }
+      if (result.reason === 'replaced' && result.notice === REPLACED_NOTICE) tellReplaced();
       if (result.ok) {
         note(result.text);
+        if (seen === null || result.created) rebase(result.doc, ran.no);
         Object.assign(result, modeOf(wrote));
         await mirrorOut(result.text, result.doc.save_meta, [ran.raw]);
         announce({ rev: result.doc.save_meta.rev, by: me });
@@ -915,6 +983,7 @@ export function openSave(options = {}) {
       if (confirmed !== true) return { ok: false, status: 'rejected', reason: 'needs player confirmation' };
       await S();
       if (backend === 'readonly') return RO();
+      newest = 0;
       let doc, name;
       if (rawOrNull == null) { name = playerId(); doc = createDefault(floor, name || undefined); }
       else {
@@ -932,9 +1001,9 @@ export function openSave(options = {}) {
       delete doc.save_meta.legacy_digest;
       let text = seal(doc);
       const wrote = target();
-      let r, safe = [];
+      let r, no, safe = [];
       try {
-        r = await store.update((raw) => {
+        r = await store.update((raw, x) => {
           note(raw);
           // 隔離副本放在主檔前面（localStorage 後端依這個順序寫，旁鍵失敗時主檔不變）
           const puts = [];
@@ -978,18 +1047,25 @@ export function openSave(options = {}) {
             if (!kept || was.save_meta?.placeholder_handle) doc.save_meta.placeholder_handle = true;
           }
           text = seal(doc); // 摘要要最後算
+          const quarantined = puts.length > 0;
+          if (wrote.formal && x !== undefined) {
+            const prev = swapNo(x);
+            no = Math.max(prev === Number.MAX_SAFE_INTEGER ? 1 : prev + 1, Date.now());
+            puts.push([SWAP_KEY, String(no)]);
+          }
           puts.push([SLOT, text]);
-          return { puts, result: { ok: true, status: 'ok', quarantined: puts.length > 1 } };
-        });
+          return { puts, result: { ok: true, status: 'ok', quarantined } };
+        }, SLOT, SWAP_KEY);
       } catch (e) {
         if (wrote.formal) degrade(e);
         return { ...UNAVAILABLE(), backend };
       }
       if (!r.ok) return r;
       note(text);
+      rebase(doc, no);
       Object.assign(r, modeOf(wrote));
       await mirrorOut(text, doc.save_meta, safe); // 降級、暫存模式時不會鏡像
-      announce({ rev: doc.save_meta?.rev ?? 0, by: me, replaced: true });
+      announce({ rev: doc.save_meta?.rev ?? 0, by: me, replaced: true, ...(no ? { swap: no } : {}) });
       return r;
     }),
     // 暫存模式：舊鍵讀不到時，玩家明確同意後，改用記憶體裡的暫存存檔繼續玩。
@@ -1008,6 +1084,7 @@ export function openSave(options = {}) {
         if (raw != null) return no('main-exists');
         tempMode = true; degraded = true; issue = 'legacy-unreadable';
         store = memoryAdapter(); backend = 'temp';
+        seen = null; stale = told = false; // 暫存進度和正式主檔無關
       }
       const cur = await store.read(SLOT);
       return { ok: true, status: cur == null ? 'empty' : 'ok', temp: true, backend, persistent: false, notice: TEMP_NOTICE };
@@ -1070,12 +1147,17 @@ export function openSave(options = {}) {
     // 自己傳 channel 進來時，卸載前請先呼叫這裡回傳的取消函式
     onChange(cb) {
       if (!bc) return () => {};
-      const c = bc; const h = (e) => { if (!tempMode) cb(e.data); }; // 暫存分頁不收正式分頁的通知
+      const c = bc; const h = (e) => {
+        if (tempMode) return; // 暫存分頁不收正式分頁的通知
+        if (!e.data?.swap) { cb(e.data); return; }
+        const { swap: _, ...data } = e.data; // 換檔序號只給模組自己用
+        cb(data);
+      };
       c.addEventListener('message', h);
       return () => c.removeEventListener('message', h);
     },
     // 樓層卸載時呼叫：關掉本模組自己開的 BroadcastChannel（樓層自己傳進來的 channel 不動）
-    close() { if (ownChannel) try { bc?.close(); } catch { /* 已關閉 */ } bc = null; },
+    close() { if (guard) try { bc?.removeEventListener('message', heard); } catch { /* 頻道已關 */ } if (ownChannel) try { bc?.close(); } catch { /* 已關閉 */ } bc = null; },
   };
   // 同一個 session 的讀寫排隊，前一件真正結束才做下一件。否則後一件先出錯而降級時，
   // 前一件可能還在正式交易裡：它的結果進不了降級後的內容，也會跳過舊鍵的檢查。
@@ -1084,7 +1166,10 @@ export function openSave(options = {}) {
   let tail = Promise.resolve();
   for (const k of ['load', 'patch', 'replace', 'exportJSON', 'backupStatus', 'exportFile', 'importFile', 'startTemp']) {
     const run = api[k];
-    api[k] = (...args) => { const p = tail.then(() => run(...args)); tail = p.catch(() => {}); return p; };
+    api[k] = (...args) => {
+      if (k === 'patch') args = [args[0], turns]; // 記下排進來的當下讀到的是哪一份
+      const p = tail.then(() => run(...args)); tail = p.catch(() => {}); return p;
+    };
   }
   return api;
 }
