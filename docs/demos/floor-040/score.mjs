@@ -1,3 +1,4 @@
+// F040 co-creation | AI assisted
 // Original F040 score. An event is [MIDI pitch, gain, duration (s), voice].
 const harmonies=[
   [50,57,62,66],[45,52,61,64],[47,54,59,62],[43,50,59,62],
@@ -29,13 +30,13 @@ export function notesAt(zone,index,phase=1,rest=false){
     if(phase===3&&i%2)play(root+24,.032,.18);
   }else if(zone==='cleared'){
     if(bar===0&&i<5)play([62,66,69,74,81][i],.083,1.9,'bell');
-  }else if(['town','bridge','creek'].includes(zone)){
+  }else if(['plaza','wasteland','ruins','tower'].includes(zone)){
     const chord=harmonies[bar%8];
-    if(i===0)play(chord[0]-12,zone==='creek'?.11:.074,2.15,'bow');
-    if(i%2===0||zone!=='bridge')play(chord[pulse[i]]+(zone==='creek'?0:12),.044,.73);
+    if(i===0)play(chord[0]-(zone==='tower'?19:12),['ruins','tower'].includes(zone)?.11:.074,2.15,'bow');
+    if(i%2===0||zone!=='wasteland')play(chord[pulse[i]]+(['ruins','tower'].includes(zone)?0:12),.044,.73);
     const tune=phrases[bar%8][i];
     if(tune&&bar>=8&&bar<24)
-      play(tune+(zone==='creek'?-12:0),.043,phrases[bar%8][i+1]?.30:.59,'reed');
+      play(tune+(['ruins','tower'].includes(zone)?-12:0),.043,phrases[bar%8][i+1]?.30:.59,'reed');
     if(bar>=16&&i===4)play(chord[3]+12,.022,1.2,'bell');
   }
   return notes;
@@ -50,7 +51,7 @@ export function proceduralAudio(engine){
 }
 export class Score{
   constructor(){
-    this.zone='town';this.phase=1;this.rest=false;this.lastStep=0;
+    this.zone='plaza';this.phase=1;this.rest=false;this.lastStep=0;
     this.timer=null;this.index=0;this.next=0;this.volume=.64;
   }
   start(ctx){
@@ -58,7 +59,21 @@ export class Score{
     this.ctx=ctx;
     this.bus=ctx.createGain();this.bus.gain.value=0;
     this.bus.connect(ctx.destination);
-    this.rain=ctx.createGain();this.rain.gain.value=0;this.rain.connect(this.bus);
+    this.emitters={};
+    for(const id of ['rain','torch','chain','animal']){
+      const node=ctx.createPanner();node.panningModel='HRTF';node.distanceModel='inverse';
+      node.refDistance=2;node.rolloffFactor=1.25;node.maxDistance=48;
+      node.connect(this.bus);this.emitters[id]=node;
+    }
+    const tail=ctx.createBuffer(2,Math.round(ctx.sampleRate*1.35),ctx.sampleRate);
+    for(let ch=0;ch<2;ch++){
+      const data=tail.getChannelData(ch);
+      for(let i=0;i<data.length;i++)data[i]=(Math.random()*2-1)*(1-i/data.length)**3;
+    }
+    const reverb=ctx.createConvolver();reverb.buffer=tail;
+    this.send=ctx.createGain();this.send.gain.value=0;
+    this.bus.connect(this.send).connect(reverb).connect(ctx.destination);
+    this.rain=ctx.createGain();this.rain.gain.value=0;this.rain.connect(this.emitters.rain);
     const buf=ctx.createBuffer(1,ctx.sampleRate*3,ctx.sampleRate);
     const data=buf.getChannelData(0);
     for(let i=0;i<data.length;i++)data[i]=2*Math.random()-1;
@@ -70,7 +85,7 @@ export class Score{
     this.timer=setInterval(()=>this.pump(),45);
   }
   set(zone,phase=1,rest=false){
-    const outdoors=s=>['town','bridge','creek'].includes(s);
+    const outdoors=s=>['plaza','wasteland','ruins','tower'].includes(s);
     if(zone!==this.zone){
       if(!(outdoors(zone)&&outdoors(this.zone))){
         this.index=0;this.next=(this.ctx?.currentTime||0)+.04;
@@ -84,44 +99,60 @@ export class Score{
     this.on=on;
     if(this.bus)this.bus.gain.setTargetAtTime(on?this.volume:0,this.ctx.currentTime,.035);
   }
+  listen(camera,inside=false,animal){
+    if(!this.on||!this.ctx)return;
+    const {x,y,z}=camera.position,front=camera.getWorldDirection(camera.position.clone());
+    const listener=this.ctx.listener,t=this.ctx.currentTime;
+    listener.setPosition(x,y,z);listener.setOrientation(front.x,front.y,front.z,0,1,0);
+    this.send.gain.setTargetAtTime(inside?.23:0,t,.1);
+    const {rain,torch,chain,animal:mob}=this.emitters;
+    rain.setPosition(x+1,y+2,z-1);
+    if(animal)mob.setPosition(animal.x,animal.y,animal.z);
+    const nearest=points=>points.reduce((best,p)=>camera.position.distanceToSquared(p)<camera.position.distanceToSquared(best)?p:best);
+    const fire=nearest(inside?[{x:-5,y:3,z:0},{x:5,y:3,z:-10}]:[{x:0,y:4,z:-20},{x:-62,y:4,z:-214},{x:-10,y:4,z:-51}]);
+    torch.setPosition(fire.x,fire.y,fire.z);
+    chain.setPosition(inside?-4:3,4,inside?-6:z< -300?-505:-20);
+    if(t>=(this.crackle||0)){
+      this.rumble(2300,.068,.18,torch);this.crackle=t+.19+Math.random()*.37;
+      if(inside&&Math.random()<.11)this.rumble(4100,.09,.24,chain);
+    }
+  }
   weather(w){
     if(!this.on||!this.ctx)return;
     const t=this.ctx.currentTime;
+    if(this.zone==='plaza'&&w.wind>2&&t>=(this.clasp||0)){
+      this.rumble(3400,.085,.063,this.emitters.chain);this.tone(t+.055,89,.012,.25,'bell');this.clasp=t+10/w.wind;
+    }
     this.rain.gain.setTargetAtTime(w.rain*.074,t,.25);
-    if(w.rain>.78&&t>=(this.thunder||0)){
+    if(w.thunder){
       this.rumble(122,.56,2.4);
-      this.thunder=t+11+Math.random()*6;
+
     }
   }
-  rumble(hz,gain,duration){
+  rumble(hz,gain,duration,output=this.bus){
     const ctx=this.ctx,t=ctx.currentTime,src=ctx.createBufferSource(),filter=ctx.createBiquadFilter();
     src.buffer=this.noise;filter.frequency.value=hz;
     const g=ctx.createGain();g.gain.value=.0001;
     g.gain.linearRampToValueAtTime(gain,t+duration*.09);
     g.gain.exponentialRampToValueAtTime(.0001,t+duration);
-    src.connect(filter).connect(g).connect(this.bus);src.start(t);src.stop(t+duration);
-  }
-  rivets(lane){
-    if(!this.on||!this.ctx)return;
-    [74,81,78,76,74].forEach((note,i)=>{
-      this.tone(this.ctx.currentTime+.15*i,note-(lane==='creek'?12:0),.071,.52,'bell');
-    });
+    src.connect(filter).connect(g).connect(output);src.start(t);src.stop(t+duration);
   }
   wildlife(kind,distance){
-    if(!this.on||!this.ctx||distance>=10)return;
+    if(!this.on||!this.ctx||distance>=28)return;
     const now=this.ctx.currentTime;
     if(now<(this.nextCall||0))return;
     const kobold=kind===2;
-    const gain=(1-distance/10)*.18;
-    this.rumble(kobold?390:244,gain,kobold?.58:.31);
-    if(!kobold)this.rumble(135,gain*.62,.42);
+    const gain=(1-distance/28)*.18;
+    this.rumble(kobold?390:244,gain,kobold?.58:.31,this.emitters.animal);
+    if(!kobold)this.rumble(135,gain*.62,.42,this.emitters.animal);
     this.nextCall=now+(kobold?7:5);
   }
-  footstep(walking){
+  footstep(walking,kind='slab'){
     if(!walking||!this.on||!this.ctx||this.ctx.currentTime<this.lastStep+.31)return;
     this.lastStep=this.ctx.currentTime;
-    const wet=this.zone==='creek';
-    this.rumble(wet?2200:790,wet?.14:.23,.135);
+    const [hz,gain,d]=({water:[2600,.16,.24],gravel:[1650,.18,.18],dust:[510,.14,.21],iron:[1230,.23,.08],slab:[790,.23,.135]})[kind];
+    this.rumble(hz,gain,d);
+    if(kind==='iron')this.tone(this.lastStep,65,.035,.26,'bell');
     if(this.zone==='stairs')this.tone(this.lastStep+.095,55,.029,.29,'bell');
   }
   tone(t,n,v,d,voice){

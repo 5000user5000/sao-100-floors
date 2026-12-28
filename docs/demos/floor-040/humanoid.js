@@ -213,6 +213,9 @@ export function actor(index=0){
   }
   const shade=shape(root,new T.CircleGeometry(.299,28),new T.MeshBasicMaterial({color:0x0e1629,transparent:true,opacity:.29,depthWrite:false}),0,.024,0);
   shade.rotation.x=-Math.PI/2;shade.castShadow=false;
+  // Let the skinned silhouette cast shadows, not every buckle and seam.
+  const trimShadow=o=>{if(o.isMesh&&!o.isSkinnedMesh)o.castShadow=false};
+  root.traverse(trimShadow);sword.traverse(trimShadow);
   return {root,sockets,pose(t,stride,walk,combat=null,wind=0,greeting=0){
     const h=combat,active=!!h,breathe=Math.sin(t*2.2+index)*.009;
     const gait=Math.sin(stride)*walk;

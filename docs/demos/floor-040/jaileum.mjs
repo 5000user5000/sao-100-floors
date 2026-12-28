@@ -1,3 +1,4 @@
+// F040 co-creation | AI assisted
 // Looking towards the west gate: +s points west and +x north.
 // Walls, terrain, collision, the radar and the paper map use the same survey.
 export const gate=64,join=478,door=505;
@@ -48,6 +49,21 @@ export function walkable(x,s,r=.44,locked=false){
   if(locked&&Math.abs(x-ruinsX)<4+r&&Math.abs(s-222)<.2+r)return false;
   return !walls.some(([a,b,c,d])=>x>a-r&&x<b+r&&s>c-r&&s<d+r);
 }
+// Tile indices address a shared, rotated PlaneGeometry. Its rows run toward
+// increasing world Z, while the map uses s = -Z. Both LODs use these bounds.
+export function terrainBounds(position,stride,col,row,cols,rows){
+  const start=col+row*stride,end=start+cols+rows*stride;
+  const x0=position.getX(start),x1=position.getX(end);
+  const z0=position.getZ(start),z1=position.getZ(end);
+  let low=Infinity,high=-Infinity;
+  for(let j=0;j<=rows;j++)for(let i=0;i<=cols;i++){
+    const y=position.getY(start+j*stride+i);
+    low=Math.min(low,y);high=Math.max(high,y);
+  }
+  return {cx:(x0+x1)/2,cy:(low+high)/2,cs:-(z0+z1)/2,
+    radius:Math.hypot(x1-x0,high-low,z1-z0)/2+1e-5};
+}
+
 export function fieldY(x,s){
   const f=clamp((s-67)/25,0,1)*clamp((477-s)/32,0,1);
   const flat=clamp(Math.max(Math.abs(x+62)-13,Math.abs(s-225)-32)/12,0,1);
@@ -87,3 +103,15 @@ export const places=[
  ['北側裂谷',213,81,0,-.06],['迷宮塔前',479,0,0,-.26],
  ['塔內 23F 火炬廊','stairs'],['獄吏長關口','guard'],['典獄長王房','boss']
 ];
+
+export function lensBlocked(x,s,y){
+  return Math.abs(x)<5.05&&y>=5.79&&y<=8.3&&[20.8,40.7].some(center=>Math.abs(center-s)<1.36);
+}
+
+export function surface({x,s},rain=0){
+  const slab=s<=66||(Math.abs(x+62)<12&&s>=196&&s<=252);
+  const wet=rain>.25&&[[2,12],[-2,32],[0,50],[-62,233],[0,71]].some(([u,v])=>((x-u)/1.45)**2+((s-v)/.82)**2<1);
+  const kind=wet?'water':s>60&&s<66?'iron':slab?'slab':s<125?'dust':'gravel';
+  const friction=({water:.38,iron:.65,slab:.72,dust:.56,gravel:.61})[kind]*(1-.23*rain);
+  return {kind,friction,speed:1+(friction-.72)*.28};
+}

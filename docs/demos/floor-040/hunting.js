@@ -1,5 +1,7 @@
+// F040 co-creation | AI assisted
 import * as T from 'three';
 import {showHealth} from './hud.js';
+import {mountShop} from './shop-ui.js';
 import {allocate,closest,createHunt,distance,playerStats,points,request,required,saveKey,tickHunt} from './hunt.mjs';
 import {fieldY,gate} from './jaileum.mjs';
 import {beast} from './figures.js';
@@ -15,8 +17,8 @@ export function hunting(scene,cursor,score){
   const h=createHunt(playerStats(raw)),st=h.stats;
   const moods=['增加野外傷害','提升野外跑速與攻擊速度'];
   function store(){
-    try{localStorage.setItem(saveKey,JSON.stringify(st))}
-    catch{$('saveWarning').hidden=false}
+    try{localStorage.setItem(saveKey,JSON.stringify(st));$('saveWarning').hidden=true;return true}
+    catch{$('saveWarning').hidden=false;return false}
   }
   function stats(){
     label('lv','LV. '+st.level);label('charLv','LV. '+st.level);
@@ -24,6 +26,8 @@ export function hunting(scene,cursor,score){
     label('xpText',(100*ratio).toFixed(1)+'%');
     $('xpBar').style.width=(100*ratio)+'%';
     label('cash',fmt(st.col)+' Col');
+    $('quickHeal').hidden=!st.bag.potion;
+    label('doseCount','×'+st.bag.potion);
     label('xpDetail',fmt(st.xp)+' / '+fmt(required(st.level)));
     label('balance',fmt(st.col)+' Col');label('kills',fmt(st.kills)+' 隻');
     label('points','可用點數 '+points(st));
@@ -34,7 +38,17 @@ export function hunting(scene,cursor,score){
   }
   for(const key of ['str','agi'])$(key).onclick=()=>{if(allocate(st,key)){store();stats()}};
   stats();
+  const shop=mountShop(h,()=>{
+    stats();showHealth(h);
+    if(score.ctx&&score.on){
+      score.tone(score.ctx.currentTime,74,.045,.13,'bell');
+      score.tone(score.ctx.currentTime+.08,81,.04,.19,'bell');
+    }
+    return store();
+  });
   for(const m of h.mobs){
+    m.coin=new T.Mesh(new T.CylinderGeometry(.16,.16,.042,12),new T.MeshStandardMaterial({color:0xffc53d,emissive:0xb66c12,metalness:.6}));
+    scene.add(m.coin);m.coin.visible=false;
     m.r=beast(m.index===2?'kobold':'slime');scene.add(m.r.root);
     m.tip=cursor(m.r.root,0xff603e,1.91);
   }
@@ -102,7 +116,16 @@ export function hunting(scene,cursor,score){
     const selected=h.target||closest(h,p,locked);
     for(const b of h.mobs){
       const root=b.r.root;
-      root.visible=!b.wait;
+      b.coin.visible=b.drop>0;
+      if(b.coin.visible){
+        const q=Math.max(0,1-b.drop*1.65);
+        b.coin.position.set(b.x+(p.x-b.x)*q,fieldY(b.x,b.s)+.75+Math.sin(b.drop*2.9),-b.s+(b.s-p.s)*q);
+        b.coin.rotation.set(1.2,h.clock*6,0);
+      }
+      root.visible=(!b.wait||b.drop>.65)&&distance(flight||p,b)<23;
+      if(!root.visible)continue;
+      root.scale.setScalar(b.wait?(b.drop-.65)/.45:1);
+      root.rotation.z=b.wait?(1.1-b.drop)*3:b.flash*.61;
       if(b.wait)continue;
       const y=fieldY(b.x,b.s);
       root.position.set(b.x,y,-b.s);
@@ -111,7 +134,7 @@ export function hunting(scene,cursor,score){
       root.rotation.x=b.flash*1.2-(b.charge?.26*Math.sin(Math.PI*b.charge/.65):0);
       b.r.pose(h.clock+b.phase,h.clock*6+b.phase,b.pace);
       // Lean and lunge visually. Only the simulation can change hit distance.
-      if(b.aggro&&b.cool>1.14){
+      if(b.aggro&&b.cool>1.14&&b.cool<=1.45){
         const t=Math.sin(Math.PI*(1.45-b.cool)/.31);
         root.translateZ(.62*t);root.position.y+=.16*t;
       }
@@ -147,12 +170,12 @@ export function hunting(scene,cursor,score){
     if(selected){
       const m=selected;
       ring.position.set(m.x,fieldY(m.x,m.s)+.075,-m.s);
-      ring.material.color.setHex(m.charge?0xff4127:0xffbb46);
+      ring.material.color.setHex(m.charge?(document.body.classList.contains('highContrast')?0x85ffff:0xff4127):0xffbb46);
       label('mobName','Lv. '+m.level+'　'+m.name);
       label('mobHP',Math.ceil(m.hp)+' / '+m.max);
       $('mobFill').style.width=m.hp/m.max*100+'%';
       label('mobRange',distance(m,p).toFixed(1)+' m');
-      label('mobState',m.charge?'即將反擊　移動閃避':h.move?(h.move==='combo'?'三連擊':'短擊'):h.target?'接近中':'J 短擊　／　點怪連打');
+      label('mobState',m.dash?'⚠ 衝撞　側移避開':m.charge?'⚠ 即將反擊　移動閃避':h.move?(h.move==='combo'?'三連擊':'短擊'):h.target?'接近中':'J 短擊　／　點怪連打');
       $('mobState').classList.toggle('warn',!!m.charge);
     }
     return selected;
@@ -169,5 +192,5 @@ export function hunting(scene,cursor,score){
     }
     return request(h,p,locked,'slash',!!best,best);
   }
-  return {h,render,combat,updateLabels,clear,pick};
+  return {h,render,combat,updateLabels,clear,pick,shop};
 }

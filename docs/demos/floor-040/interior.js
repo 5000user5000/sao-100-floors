@@ -1,22 +1,25 @@
+// F040 co-creation | AI assisted
 import {proceduralAudio} from './score.mjs';
 import {showHealth} from './hud.js';
 import {partyNames} from './plaza.mjs';
 import * as T from 'three';
 import {SaoAudioEngine} from '../floor-001/audio-engine.js';
 import {clamp} from './jaileum.mjs';
+import {swayInstances} from './world.js';
 import {actor} from './humanoid.js';
-import {arts,swordPhase,encounter,step,input,threatened,gap,heading,wrap,landings,stairMove,stairTarget,stairsHeight,rivets,pillars} from './encounter.mjs';
+import {warned,attacks,limit,costs,arts,swordPhase,encounter,step,input,threatened,gap,heading,wrap,landings,stairMove,stairTarget,stairsHeight,pillars} from './encounter.mjs';
 import {stairwell,chamber,guardian,effects} from './vault.js';
 
 
 const $=id=>document.getElementById(id);
 const bindings={KeyJ:'slash',KeyE:'combo',Space:'roll',KeyQ:'swap',KeyF:'heal',KeyR:'parry'};
 const zones={stairs:'塔內 23F · 火炬廊',guard:'獄吏長關口',hall:'整備廳',boss:'典獄長王房',cleared:'上層通道'};
-const hint='J 或左鍵短擊，E 三連擊。\n看到紅色扇形時，按 R 彈反、空白鍵翻滾，或按 Q 請 '+partyNames.ally+' 接手。連擊硬直時仍可切換。\nF 使用回復結晶。';
+const hint='J 或左鍵短擊，E 三連擊。\n看到紅色扇形時，按 R 彈反、空白鍵翻滾，或按 Q 請 '+partyNames.ally+' 接手。連擊硬直時仍可切換。\n站定可回耐，失衡時用 J 處決，隊友倒地時靠近按 Q 救援。F 使用回復結晶。';
 const approach=(a,b,d)=>a+Math.sign(b-a)*Math.min(Math.abs(b-a),d);
 const format=n=>Math.max(0,n).toFixed(1)+'s';
 
-export function interior({health,renderer,camera,mats,keys,menu,exit,town,score,book}){
+export function interior({quest,renderScene,environment,health,renderer,camera,mats,keys,menu,exit,town,score,book}){
+  const heldSkills=new Set();
   const rooms={},audio=proceduralAudio(new SaoAudioEngine()),panel=$('panel');
   let zone='',room,f,clock=0,auto=false,hold=false,ending=0;
   let pathIndex=1,visited=new Set(),position,other,walk=0;
@@ -32,7 +35,7 @@ export function interior({health,renderer,camera,mats,keys,menu,exit,town,score,
   function syncAudio(enabled){
     sounding=enabled;
     score.enable(enabled&&!(zone&&panel.open));
-    if(!zone){score.set('town');audio.setMuted(true);town.setMuted(!enabled);return}
+    if(!zone){score.set('plaza');audio.setMuted(true);town.setMuted(!enabled);return}
     town.setMuted(true);
     // Let the battle engine initialize its own effects bus along with its context.
     if(enabled)audio.init();
@@ -43,9 +46,11 @@ export function interior({health,renderer,camera,mats,keys,menu,exit,town,score,
     clearTimeout(flash);$('notice').textContent=s;
     flash=setTimeout(()=>$('notice').textContent='',1450);
   }
-  function enter(next){
-    keys.clear();hold=false;auto=false;ending=0;dragged=false;
-    zone=next;yaw=0;tilt=next==='stairs'?.23:.48;radius=6.1;
+  let mission=false;
+  function enter(next,main=mission){
+    mission=!!next&&main;
+    keys.clear();heldSkills.clear();hold=false;auto=false;ending=0;dragged=false;
+    $('victory').hidden=true;zone=next;yaw=0;tilt=next==='stairs'?.23:.48;radius=6.1;
     clearTimeout(flash);$('notice').textContent='';
     document.body.classList.toggle('inside',!!zone);
     $('places').disabled=!!zone;
@@ -57,7 +62,7 @@ export function interior({health,renderer,camera,mats,keys,menu,exit,town,score,
     document.querySelector('header small').textContent=zone?'AINCRAD　 /　迷宮攻略':'AINCRAD　 /　第 40 層';
     legend.textContent=zone?'W A S D　移動　　E　互動／導引　　拖曳　轉向　　Q　重設鏡頭':regular;
     if(!zone){syncAudio(sounding);exit();return}
-    $('zone').textContent=zones[zone];
+    $('zone').textContent=(mission?'主線 · ':'練習 · ')+zones[zone];
     $('mark').hidden=true;
     $('impact').style.opacity='0';
     const id=zone==='stairs'?'stairs':zone==='guard'||zone==='hall'?'small':'large';
@@ -67,9 +72,10 @@ export function interior({health,renderer,camera,mats,keys,menu,exit,town,score,
         space.foe=guardian(space.scene,id==='small');
         space.fx=effects(space.scene);
       }
+      space.scene.environment=environment;space.scene.environmentIntensity=.28;
       rooms[id]=space;
     }
-    room=rooms[id];room.scene.add(player.root,ally.root);
+    room=rooms[id];room.scene.add(player.root,ally.root);ally.root.rotation.z=0;
     if(zone==='stairs'){
       visited=new Set();pathIndex=1;
       position={x:-12,y:0,z:12,yaw:Math.PI};
@@ -78,7 +84,8 @@ export function interior({health,renderer,camera,mats,keys,menu,exit,town,score,
     }else{
       room.foe.root.visible=fighting();room.gate.visible=zone!=='cleared';room.portal.visible=zone==='cleared';
       if(fighting()){
-        f=encounter(zone==='guard','',proficiency,health);
+        room.foe.fracture(0);f=encounter(zone==='guard','',proficiency,health);
+        f.hero.aimAssist=$('assistAim').checked;
         f.hero.potions=book.crystals;
         audio.setPhase(1);
         $('segments').innerHTML='<span><i></i></span>'.repeat(f.guard?1:5);
@@ -112,9 +119,10 @@ export function interior({health,renderer,camera,mats,keys,menu,exit,town,score,
   }
   function pause(){
     if(panel.open||!zone)return;
-    hold=false;auto=false;score.enable(false);
+    heldSkills.clear();hold=false;auto=false;score.enable(false);
     menu('暫停探索',fighting()?loadout():'已暫停，返回廣場會結束本次迷宮探索。',[
       ['繼續',()=>syncAudio(sounding)],
+      ...(!fighting()||!f.result?[['自由鏡頭',()=>$('flight').click()]]:[]),
       ...(fighting()?[['重試本場',retry]]:[]),
       ['返回廣場',()=>enter('')]
     ]);
@@ -130,7 +138,7 @@ export function interior({health,renderer,camera,mats,keys,menu,exit,town,score,
     if(zone==='stairs' && gap(position,{x:12,z:-20})<3){start(false);return}
     if(zone==='hall'&&gap(position,nextPoint())<3){start(true);return}
     if(zone==='cleared'&&gap(position,nextPoint())<3){
-      const summary='王房練習結算';
+      const summary=mission?'斷鎖通行 · 主線完成':'王房練習結算';
       menu('第 040 層突破','通往第 041 層的道路已開啟。\n'+report+'\n\n'+summary+'\n此試作到出口為止。',[
         ['返回廣場',()=>enter('')],['再次挑戰典獄長',()=>enter('boss')]
       ]);return;
@@ -163,7 +171,7 @@ export function interior({health,renderer,camera,mats,keys,menu,exit,town,score,
       }
     }
     const d=Math.hypot(p.x-ox,p.z-oz);
-    score.footstep(d>.001);
+    score.footstep(d>.001,zone==='stairs'?'iron':'slab');
     if(d>.0001){
       p.yaw+=wrap(Math.atan2(p.x-ox,p.z-oz)-p.yaw)*Math.min(1,dt*14);
       walk+=d*1.9;
@@ -214,7 +222,13 @@ export function interior({health,renderer,camera,mats,keys,menu,exit,town,score,
     aim(p,tilt,radius,false);
   }
   function aim(p,angle,dist,battle){
-    const y=(p.y||0)+(battle?(zone==='boss'?2.95:1.85):1.18);
+    if(battle){
+      // Centre the combatants vertically, even as the warden closes the gap.
+      const limit=innerHeight<=420?.21:.32;
+      if(!dragged)angle=Math.min(angle,limit+.14*Math.max(0,1-gap(f.hero,f.enemy)/9));
+      if(innerWidth<innerHeight)dist=Math.max(dist,zone==='boss'?11:7);
+    }
+    const y=(p.y||0)+(battle?(zone==='boss'?(innerHeight<=420?3.68:2.95):1.85):1.18);
     foot.set(p.x,y,p.z);
     const flat=heading(yaw);
     let length=dist*Math.cos(angle);
@@ -247,6 +261,7 @@ export function interior({health,renderer,camera,mats,keys,menu,exit,town,score,
   }
   function updateFight(dt){
     if(!f.result){
+      for(const name of heldSkills)doMove(name);
       if(hold||keys.has('KeyJ'))doMove('slash');
       step(f,dt,dir());proficiency=f.hero.proficiency;
     }
@@ -254,15 +269,24 @@ export function interior({health,renderer,camera,mats,keys,menu,exit,town,score,
     for(const event of f.events){
       const {type,value,x,z}=event;
       if(type==='win'||type==='loss'){
-        hold=false;ending=1.25;
+        hold=false;ending=type==='win'?3:1.25;
+        if(type==='win'){
+          $('victory').hidden=false;
+          $('lastAttack').textContent='Last Attack · '+partyNames[event.lastAttack]+(f.guard?'':'　／　稱號「斷鎖者」');
+        }
         if(type==='win'){room.fx.burst(x,z,78);audio.playPolygonShatter();audio.playVictoryChord()}
       }
       if(type==='sweep'){room.fx.sweep(e,true);audio.playSlash(true)}
       if(type==='parry')audio.playSkillCharge();
+      if(type==='snag')message('鎖鏈卡柱　·　破綻 2.6 秒');
       if(type==='stagger'){audio.playParryClang();message('重拳撞柱　·　破綻 2.1 秒')}
       if(type==='deflect'){audio.playParryClang();message('彈反成功　·　露出破綻')}
       if(type==='wind')audio.playSkillCharge();
-      if(type==='hit'||type==='counter'){
+      if(type==='down')message('失衡　·　靠近按 J 處決');
+      if(type==='execute'){room.fx.burst(x,z,42);audio.playHit(true);message('處決　−150')}
+      if(type==='fallen')message('隊友倒地　·　靠近後按 Q 救援');
+      if(type==='rescue')message('隊友重新加入戰鬥');
+      if(type==='hit'||type==='counter'||type==='assist'){
         room.fx.sweep(type==='hit'?h:a,false);room.fx.burst(x,z,11);audio.playHit(value>20);
       }
       if(type==='hurt'){audio.playHit(true);message('受擊　−'+value+' HP')}
@@ -270,45 +294,58 @@ export function interior({health,renderer,camera,mats,keys,menu,exit,town,score,
       if(type==='block'){audio.playParryClang();message('接替成功　·　反擊窗口')}
       if(type==='phase'){audio.setPhase(2);audio.playPhase2Unsheathe();message(value===2?'轉身追擊　·　留意第二擊':'最後階段　·　收招節奏交替')}
       if(type==='heal'){message('回復　＋'+value+' HP');audio.playCrystalHeal()}
-      if(type==='miss')message('距離太遠，靠近後再出手');
+      if(type==='miss')message('未命中，靠近並面向敵人');
       if(type==='slash'||type==='combo')audio.playSkillCharge();
       if(type==='hit'||type==='miss')audio.playSlash();
     }
     f.events.length=0;
     score.set(f.result?'hall':zone,e.phase,e.mode==='rest');
-    room.foe.root.visible=e.hp>0;
+    room.foe.root.visible=e.hp>0||ending>1.8;
     for(const [rig,u] of [[player,h],[ally,a],[room.foe,e]]){
       rig.root.position.set(u.x,0,u.z);rig.root.rotation.y=u.yaw;
     }
-    player.pose(clock,h.stride,h.pace,h);ally.pose(clock,a.stride,a.pace,{guard:f.cover>0});
-    room.foe.pose(e,clock);room.fx.update(dt,f);
+    if(!f.hitstop||!+$('force').value){
+      player.pose(clock,h.stride,h.pace,h);
+      ally.pose(clock,a.stride,a.pace,{guard:f.cover>0,move:a.attack?'slash':'',age:.42-a.attack});
+      ally.root.rotation.z=a.hp?0:1.45;
+      if(!f.result)room.foe.pose(e,clock);
+    }
+    if(f.result==='win')room.foe.fracture(clamp((3-ending)/1.2,0,1));
+    room.fx.update(dt,f);
     room.key.position.set(h.x,6,h.z+1);
     const dist=gap(e,h);
     if(!dragged&&dist>.1)yaw+=wrap(Math.atan2(h.x-e.x,h.z-e.z)-yaw)*Math.min(1,dt*5);
     const near=zone==='guard';
     aim(h,clamp(tilt,.26,.89),clamp(radius+(near?.5:3.4),5,12),true);
-    const warning=e.mode==='wind'||e.mode==='turn';
+    if(!f.result&&f.shake&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+      const power=f.shake*Number($('force').value)/100;
+      camera.translateX(power*Math.sin(clock*143));camera.translateY(power*.55*Math.cos(clock*181));
+    }
+    const warning=warned(e);
     const tell=$('tell');
+    $('balance').hidden=near;$('balance').max=limit(e);$('balance').value=e.posture;
     tell.textContent=f.result==='win'?'擊破':f.result==='loss'?'隊伍撤退':
-      warning?(e.mode==='turn'?'轉身追擊':'抬肩橫掃')+'　'+format(e.left)+'　'+(f.cover?partyNames.ally+' 掩護':threatened(f)?'翻滾或切換':'範圍外'):
+      e.mode==='down'?(e.executed?'倒地':'J 處決')+' '+format(e.left):warning?(attacks[e.mode]?.name||(e.mode==='turn'?'轉身追擊':'抬肩橫掃'))+'　'+format(e.left)+'　'+(f.cover?partyNames.ally+' 掩護':threatened(f)?'翻滾或切換':'範圍外'):
       e.mode==='rest'?'收招停頓　'+format(e.left)+'　傷害 ×1.35':'接近中　'+dist.toFixed(1)+' m';
     tell.style.color=warning?'#ffbe87':'#a0f2ef';
     $('foeTitle').textContent=near?'冷酷的獄吏長':'典獄長布拉肯';
     $('phase').textContent=near?'MID BOSS':'PHASE '+['','I','II','III'][e.phase];
     $('bossLife').textContent=e.hp+' / '+e.max;
-    $('segments').querySelectorAll('i').forEach((el,i)=>el.style.width=clamp(e.hp-i*100,0,100)+'%');
+    $('segments').querySelectorAll('i').forEach((el,i)=>el.style.width=clamp(100*e.hp/(e.max/(near?1:5))-i*100,0,100)+'%');
     showHealth(health);
     const phase=swordPhase(h);
-    const state=h.roll?'翻滾中':h.parry?'彈反中':phase==='硬直'?'硬直'+(h.swapCD?'':' · 可切換'):
+    $('allyLife').textContent=a.hp?partyNames.ally+' '+a.hp:(gap(h,a)<=2.8?'Q 救援':'救援 '+Math.ceil(gap(h,a))+'m');
+    $('energy').value=h.stamina;
+    const state=h.fatigue?'力竭':h.roll?'翻滾中':h.parry?'彈反中':phase==='硬直'?'硬直'+(h.swapCD?'':' · 可切換'):
       phase==='預備'?'劍技預備':phase?arts[h.move].label+' '+h.hit+'/'+arts[h.move].hits.length:h.lock?'收招中':'可行動';
     $('stance').textContent=state+(f.cover?' · 掩護 '+format(f.cover):'');
     $('skillLevel').textContent='單手直劍　'+h.proficiency+' / 1000';
     $('impact').style.opacity=h.flash*3;
     for(const b of document.querySelectorAll('[data-move]')){
       const name=b.dataset.move;
-      const cd=h[name+'CD']||0;
-      b.classList.toggle('cool',cd>0||name==='heal'&&!h.potions||name!=='swap'&&(h.lock>0||h.roll>0));
-      const value=cd>0?format(cd):b.dataset.label+(name==='heal'?' ×'+h.potions:'');
+      const cd=name==='swap'&&!a.hp?0:h[name+'CD']||0;
+      b.classList.toggle('cool',cd>0||h.stamina<(costs[name]||0)||name==='heal'&&!h.potions||name!=='swap'&&(h.lock>0||h.roll>0));
+      const value=cd>0?format(cd):name==='swap'&&!a.hp?'救援':b.dataset.label+(name==='heal'?' ×'+h.potions:'');
       if(b.lastElementChild.textContent!==value)b.lastElementChild.textContent=value;
       b.classList.toggle('active',h.move===name||!!(name==='roll'&&h.roll||name==='parry'&&h.parry||name==='swap'&&f.cover));
     }
@@ -320,10 +357,13 @@ export function interior({health,renderer,camera,mats,keys,menu,exit,town,score,
           ['重試本場',retry],['返回廣場',()=>enter('')]
         ]);
       }else if(boss){
-        const best=book.clearTime(f.clock);
+        const best=book.clearTime(f.clock,f.lastAttack);
+        report+='\nLast Attack · '+partyNames[book.lastAttack]+'　'+book.reward;
         report+='\n'+(best?'新紀錄！　':'')+'王房最佳 '+book.best.toFixed(1)+' 秒';
+        if(mission)quest.advance('cleared');
         enter('cleared');message('守層王擊破　·　出口已開啟');
       }else{
+        if(mission)quest.advance('guard');
         enter('hall');message('獄吏長已解除　·　進入整備廳');
       }
     }
@@ -332,9 +372,10 @@ export function interior({health,renderer,camera,mats,keys,menu,exit,town,score,
 
     b.onpointerdown=ev=>{
       b.setPointerCapture(ev.pointerId);
-      hold=b.dataset.move==='slash';doMove(b.dataset.move);
+      if(['slash','combo','parry','roll'].includes(b.dataset.move))heldSkills.add(b.dataset.move);
+      doMove(b.dataset.move);
     };
-    b.onlostpointercapture=()=>{if(b.dataset.move==='slash')hold=false};
+    b.onpointercancel=b.onlostpointercapture=()=>heldSkills.delete(b.dataset.move);
     b.onclick=ev=>{if(!ev.detail)doMove(b.dataset.move)};
   }
   $('quick').onclick=quick;
@@ -349,6 +390,14 @@ export function interior({health,renderer,camera,mats,keys,menu,exit,town,score,
     get finished(){return fighting()&&!!f?.result},
     get fighting(){return fighting()},
     enter,interact,pause,syncAudio,
+    suspend(on){
+      heldSkills.clear();
+      hold=false;
+      if(audio.ctx&&audio.ctx.state!=='closed'){
+        if(on)audio.ctx.suspend().catch(()=>{});
+        else if(sounding)audio.ctx.resume().catch(()=>{});
+      }
+    },
     moveKey(){auto=false},
     key(code){
       if(code==='Escape'){if(!fighting()||!f.result)pause();return}
@@ -367,7 +416,9 @@ export function interior({health,renderer,camera,mats,keys,menu,exit,town,score,
         clock+=dt;
         if(fighting())updateFight(dt);else explore(dt);
       }
-      renderer.render(room.scene,camera);
+      for(const group of room.scene.children)if(group.userData.sway)swayInstances(group,clock,1.5);
+      score.listen(camera,true);
+      renderScene(room.scene);
     }
   };
 }
