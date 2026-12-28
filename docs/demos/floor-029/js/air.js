@@ -8,13 +8,13 @@ export class Air {
     this.g = new THREE.Group(); this.g.name = 'air'; scene.add(this.g); const r = rng(6121), N = low ? [260, 700, 500] : [900, 3400, 2600], n = N[0] + N[1] + N[2], sd = new Float32Array(n * 4), ex = new Float32Array(n * 4); let o = 0;
     N.forEach((c, l) => { const L = LAYER[l]; for (let i = 0; i < c; i++, o++) { for (let k = 0; k < 4; k++) sd[o * 4 + k] = r(); const q = r(); ex.set([L[3] + (L[4] - L[3]) * q * q, r() * 6.2832, .78 + .22 * r(), l], o * 4); } });
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); geo.setAttribute('sd', new THREE.BufferAttribute(sd, 4)); geo.setAttribute('ex', new THREE.BufferAttribute(ex, 4));
-    const U = this.U = { uT: su.uT, uC: su.uC, tGi: gi.U.tGi, uGiB: gi.U.uGiB, uGi: gi.U.uGi, uVH: { value: 720 }, uK: { value: 1 }, uAmb: { value: new THREE.Color('#9fb6d6') }, uSunC: { value: new THREE.Color('#fff2de') }, uSun: su.uSun, uLamp: { value: 0 }, uFall: { value: 1 } };
+    const U = this.U = { uT: su.uT, uC: su.uC, tGi: gi.U.tGi, uGiB: gi.U.uGiB, uGi: gi.U.uGi, uVH: { value: 720 }, uK: { value: 1 }, uAmb: { value: new THREE.Color('#9fb6d6') }, uSunC: { value: new THREE.Color('#fff2de') }, uSun: su.uSun, uLamp: { value: 0 }, uFall: { value: 1 }, uGo: { value: 0 }, uBig: { value: 1 } };
     const box = LAYER.map(L => `vec3(${L[0].toFixed(1)},${L[1].toFixed(1)},${L[2].toFixed(1)})`), al = LAYER.map(L => L[5].toFixed(2));
     this.snow = new THREE.Points(geo, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: U, vertexShader: `
-uniform float uT,uVH,uK,uLamp,uFall; uniform vec3 uC,uAmb,uSunC,uSun; uniform sampler2D tGi; uniform vec4 uGiB,uGi; attribute vec4 sd,ex; varying vec4 vC,vQ;
+uniform float uT,uVH,uK,uLamp,uFall,uGo,uBig; uniform vec3 uC,uAmb,uSunC,uSun; uniform sampler2D tGi; uniform vec4 uGiB,uGi; attribute vec4 sd,ex; varying vec4 vC,vQ;
 vec3 giT(vec2 p,float x,float y){ return texture2D(tGi,vec2((x+p.x)/3.,1.-(y+p.y)/3.)).rgb; }
-void main(){ float l=ex.w,w=sd.w,sz=ex.x,k=l<.5?1.:l<1.5?1.15:2.1; vec3 B=l<.5?${box[0]}:l<1.5?${box[1]}:${box[2]}; float A=l<.5?${al[0]}:l<1.5?${al[1]}:${al[2]};
-  vec3 b=sd.xyz*B; float g1=sin(uT*.21+1.3)*.5+sin(uT*.083)*.5; b.y-=uT*(.62+w*.5)*k*uFall; b.x+=uT*(.34+.26*fract(w*7.3))*k*uFall; b.z+=uT*.12*k*uFall;
+void main(){ float l=ex.w,w=sd.w,sz=ex.x*uBig,k=l<.5?1.:l<1.5?1.15:2.1; vec3 B=l<.5?${box[0]}:l<1.5?${box[1]}:${box[2]}; float A=l<.5?${al[0]}:l<1.5?${al[1]}:${al[2]};
+  vec3 b=sd.xyz*B; float g1=sin(uT*.21+1.3)*.5+sin(uT*.083)*.5; b.y-=uT*(.62+w*.5)*k*uFall; b.x+=uT*(.34+.26*fract(w*7.3))*k*uFall; b.z+=uT*.12*k*uFall; b.x+=uGo*k; b.z+=uGo*.35*k; b.y-=uGo*.16*k;
   vec3 p=mod(b-uC+.5*B,B)-.5*B,q=p+uC; float ph=w*43.,gs=sin(q.x*.11+q.z*.07+uT*.6)+.6*sin(q.z*.23-q.y*.19+uT*.9); p.x+=(gs*.22+.3*g1+.13*sin(uT*(1.1+w)+ph))*k; p.z+=(gs*.16+.12*cos(uT*(.9+.7*w)+ph*1.7))*k; p.y+=.06*sin(uT*1.7+ph)*k;
   vec3 wp=p+uC; vec4 mv=viewMatrix*vec4(wp,1.); float dz=-mv.z; vec3 e=abs(p)/(.5*B); float edge=1.-smoothstep(.72,1.,max(e.x,max(e.y,e.z)));
   float px=sz*.5*projectionMatrix[1][1]*uVH/max(dz,.05),mn=1.7,s=max(px,mn)/max(px,1e-4),al=min(1.,pow(px/mn,1.4)); float nr=1.-smoothstep(1.2,2.8,dz); s*=1.+.3*nr; al*=mix(1.,.25,nr)*smoothstep(.9,2.,dz)*(1.-.72*smoothstep(13.,38.,px*s));
@@ -29,5 +29,7 @@ varying vec4 vC,vQ; void main(){ vec2 p=gl_PointCoord*2.-1.; p=mat2(vQ.x,vQ.y,-v
       this.birds = new THREE.Mesh(g, new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { uT: su.uT, c: { value: new THREE.Color('#1b222c') } }, vertexShader: 'uniform float uT; attribute float w; attribute vec4 sd; attribute vec3 ce; void main(){ float sp=(.09+sd.x*.06)*(sd.w>.5?1.:-1.),a=uT*sp+sd.z,R=sd.y; vec3 c=ce+vec3(cos(a)*R,sin(uT*.17+sd.z)*7.,sin(a)*R*.8); vec2 t=normalize(vec2(-sin(a),cos(a)*.8))*sign(sp); float fl=sin(uT*(6.+sd.x*3.)+sd.z*5.),gl=smoothstep(.55,.9,sin(uT*.4+sd.w*20.)); vec3 l=position*.95; l.y+=w*mix(fl*.6,.12,gl); vec3 p=c+vec3(t.y*l.x+t.x*l.z,l.y,-t.x*l.x+t.y*l.z); gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }', fragmentShader: 'uniform vec3 c; void main(){ gl_FragColor=vec4(c,1.); }' })); this.birds.frustumCulled = false; this.g.add(this.birds); }
   }
   set({ sun, amb, day, low, night, fall = 1 }) { const U = this.U; U.uAmb.value.copy(amb).multiplyScalar(.55 * day + .85 * low + 1.0 * night); U.uSunC.value.copy(sun.color).multiplyScalar(Math.min(1.1, sun.intensity * (.34 * day + .34 * low + .16 * night))); U.uLamp.value = .4 * low + 2.6 * night; U.uFall.value = fall; if (this.dust) { this.dustU.uD.value = .55 * day + .9 * low; this.dustU.uDc.value.setRGB(1, .93 - .12 * low, .82 - .3 * low); this.dust.visible = night < .8; this.birds.visible = night < .5; } }
+  // 天氣：晴天只剩零星幾片，暴風雪又密又快
+  sky(w, dt = 0) { this.U.uGo.value += dt * 7.5 * w.storm; this.U.uK.value = .75 * w.snow + .10 * w.clear + .25 * w.mist + 1.6 * w.storm; this.U.uBig.value = 1 + 1.1 * w.storm; this.U.uAmb.value.multiplyScalar(1 + .9 * w.storm); }
   indoor(on, snow = false) { this.snow.visible = !on || snow; if (this.dust) this.dust.visible = this.birds.visible = !on; }
 }

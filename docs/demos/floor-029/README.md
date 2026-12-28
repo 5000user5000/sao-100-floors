@@ -3,7 +3,7 @@
 狀態：**可玩的 3D 世界**（主線從頭到守層 Boss 都能完成）
 `ai_assisted: true`・`human_reviewed: true`・`human_curator: @dick12339-arch`
 
-程式、場景、文字由 AI 依層主方向製作，層主已讀過說明並實際玩過主線。程式碼沒有逐行人工審閱。規格在 `floors/floor-029/`，兩邊的數值以這裡的程式為準。
+程式、場景、文字由 AI 依層主方向製作，層主玩過 v0.16.0 的主線，並看過 v0.17.0 試玩版。程式碼沒有逐行人工審閱。規格在 `floors/floor-029/`，兩邊的數值以這裡的程式為準。
 
 從轉移門走進繫舟鎮，到碼頭接下主線「未完的渡線」，過霜針林、在冰上打導冷樁，進湖心的升船塔，最後打守層 Boss「負舟霜犎」。
 
@@ -29,13 +29,15 @@
 | E | 提示鈕 | 對話、互動 |
 | M／Esc | 小地圖 | 地圖、選單 |
 
-網址參數：`?fps=1` 顯示幀率、`?dynres=0` 關閉動態解析度。畫質、難度、音量、減少動態效果在設定裡。
+網址參數：`?weather=snow`、`clear`、`mist`、`storm` 固定天氣、`?fps=1` 顯示幀率、`?dynres=0` 關閉動態解析度。畫質、難度、音量、減少動態效果在設定裡。
 
 ## 接到的共用系統
 
 全部直接引用 `docs/shared/` 的原檔：主角模型（`models/players/hero_kirito`，手機用 `_low`）、`aincrad-save`、`avatar/expression`、`camera/see-through`、`dynres`、`feel`、`fps-meter`、`phone`、`sky`、`sword-trail`、`link-start-login`。
 
-`js/hero.js` 在載入後把共用主角的 46 骨權重合併到本層的 17 根動作骨，原檔不改。大衣的骨頭保留，會隨步伐和風擺動。
+`js/hero.js` 在載入後把共用主角的關節轉正，46 根骨全部保留，原檔不改。17 根由動作捕捉驅動，鎖骨、手指、拇指、腳趾依動作驅動，大衣的 18 根隨步伐和風擺動。
+
+完工標準的逐條對照在 `floors/floor-029/gold-checklist.md`。
 
 ## 和第 30 層的銜接
 
