@@ -1,43 +1,55 @@
-# 第 38 層 白盒原型（本地，未上架）
+# 第 38 層 Demo（開發中）
 
-> ⚠️ **狀態：本地白盒，不送 PR。** 依 [`CONTRIBUTING.md`](../../../CONTRIBUTING.md) 3D Demo 上架品質紅線，本原型僅供層主驗證比例、視線與動線；達到展示級品質（接入共用光影、正式素材）後才會開 `docs/demos/floor-038/` PR。
+> AI-assisted（Claude Code），由層主 @hozircon 規劃並審看畫面。`human_reviewed: false`。
+
+本目錄有兩個入口：
+
+| 入口 | 內容 |
+| :--- | :--- |
+| `play.html` | **科里基昂主城試走版**：下山道、城外農牧區、平原城區與洞內七層，可在同一個世界內步行。轉址到 `m3.html` 並帶上試走參數。 |
+| `index.html` | **全層白盒原型**（舊版 v0.4 地形）：看整層比例、巨橋與神殿的視線，頁內有連到試走版的連結。 |
 
 ## 執行
 
-瀏覽器不允許 `file://` 讀資料檔，請在 `docs/` 目錄啟動本機伺服器：
+瀏覽器不允許 `file://` 讀資料檔，請從儲存庫根目錄啟動本機伺服器：
 
 ```bash
-cd docs
-python -m http.server 8038
+python -m http.server 8038 --bind 127.0.0.1 --directory docs
 ```
 
-開啟 <http://localhost:8038/demos/floor-038/>。
+開啟 <http://127.0.0.1:8038/demos/floor-038/play.html>（試走版）或 <http://127.0.0.1:8038/demos/floor-038/>（全層白盒）。
+
+## 試走版
+
+- 操作：WASD 行走、拖曳轉頭、Shift 跑步、R 重置；面板可切換視點與導覽路線。
+- 程式：`m3.html`／`m3.js` 為主程式，其餘 `mNN-*.js` 依開發階段分檔（地形、下山道、城外、城區、民房、重要建築、石紋與鋪面），由 `m3.js` 依網址參數載入。
+- 素材：`assets/corycion-house.glb`、`assets/m18/mouth.glb` 為本層以程式產生的模型；`assets/m18/` 的三組地面／岩石貼圖取自 Poly Haven（CC0），來源見 `assets/m18/CREDITS_CC0.json`。其餘貼圖沿用第 1 層共用 PBR 貼圖或由程式產生，樹木沿用第 41、74 層素材，天空與水面使用 `docs/shared/`。
+
+### 已知限制
+
+- 高畫質最高約 136 draw calls、291 萬面，開頁約 22 秒（RTX 3080 Ti、1920×1080）；中低畫質與手機尚未調整，也沒有在手機上測過。
+- 沒有戰鬥、NPC 與任務；建築不能進入；15 號特殊建物仍是佔位。
+- 面板保留開發用的切換項（美術版本、規模等）。
+- 尚未接入共用登入／HUD 等跨層系統。
+
+## 全層白盒
 
 網址參數：`?vp=2`（直接到第 2 個英雄視點）、`?labels=0`（隱藏地名）、`?sun=12`（太陽高度，度）。
 
-## 資料來源
-
-| 檔案 | 來源 |
-| :--- | :--- |
-| `map.yaml` | 由 `scripts/generate_floor_038_heightmap.py` 自 `floors/floor-038/map.yaml` 複製 |
-| `heightmap.png` | 同上腳本產生（16-bit 灰階，0.1 m 精度） |
-| `preview-map.webp` | 同上腳本產生（小地圖） |
-
-修改地圖請改 `floors/floor-038/map.yaml`，再執行 `python scripts/generate_floor_038_heightmap.py`。
-
-## 程式
-
 | 檔案 | 內容 |
 | :--- | :--- |
-| `png16.js` | 零依賴 16-bit PNG 解碼（canvas 只有 8-bit，會讓地形出現 1.6 m 梯田紋） |
-| `terrain.js` | 高度場（碰撞與擺放共用）、路線與河床雕刻、地形網格、河道、樹林 |
-| `props.js` | 比夫羅斯特（含西端天際淡出）、懸吊索、阿特拉斯神殿、衛星神殿、科里基昂、波羅斯村、轉移門、圓盤外緣 |
-| `wanderer.js` | 原創占位角色（1.72 m，純幾何） |
-| `controls.js` | 移動、坡度限制（> 55° 爬不上）、第一／第三人稱、飛行檢視 |
-| `main.js` | 場景組裝、天空與霧、HUD、小地圖 |
+| `map.yaml`、`heightmap.png`、`preview-map.webp` | 由 `scripts/generate_floor_038_heightmap.py` 自 `floors/floor-038/map.yaml` 產生；修改地圖請改來源檔後重跑腳本 |
+| `png16.js` | 零依賴 16-bit PNG 解碼 |
+| `terrain.js`、`props.js`、`wanderer.js`、`controls.js`、`main.js` | 高度場與地形、地標白模、占位角色、操作、場景組裝 |
 
-## 已知限制（白盒階段刻意不做）
+白盒只有地形碰撞，未接共用光影模組與正式素材。
 
-- 建築與橋無碰撞，只有地形碰撞。
-- 科里基昂洞內區只做洞口，洞內街區未建。
-- 未接共用光影模組（`aincrad-lighting.js`）與正式素材。
+## 測試
+
+本層的純世界驗證（不需瀏覽器）：
+
+```bash
+for t in m10 m22 m24 m26 m31 m32 m33; do node docs/demos/floor-038/$t-verify.mjs; done
+```
+
+`m22-verify.mjs` 會拿程式內的城外規劃與定案稿 `m22-plan-03.svg` 逐點比對。瀏覽器內的檢查以 `m3.html?qa=1`、`?qa=8`、`?qa=10` 等參數執行。`m1.html?qa=1`、`m2.html?qa=1` 是下山道與初見視野兩組模組的回歸檢查頁。
