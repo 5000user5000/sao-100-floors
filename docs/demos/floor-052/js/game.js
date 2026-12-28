@@ -57,7 +57,7 @@ export class Game {
   // 按 LINK START 之前先彩排：每個房間、每種怪物、Boss 和同伴都真的畫過一次，玩到一半就不用臨時準備
   *prepare() {
     const W = this.W, K = this.halls.king, keep = this.spare = ['rat', 'weevil', 'weevilX', 'guard'].map(t => new Foe(this, t, 0, 0, { noexp: true })), B = new Boss(this, K), ar = this.ally.h.root, was = ar.visible, C = this.camera, P = this.p.p.clone(), yaw = this.p.yaw; keep.push(B); // 留一份不丟掉，著色器才不會被釋放
-    const dim = []; this.scene.traverse(o => { if ((o.isMesh || o.isPoints) && !o.visible && o.material.isShaderMaterial) dim.push(o); }); yield 'compile';
+    const dim = [], sky = this.W.skyO.group, inSky = o => { for (; o; o = o.parent) if (o === sky) return true; return false; }; this.scene.traverse(o => { if ((o.isMesh || o.isPoints) && !o.visible && o.material.isShaderMaterial && !inSky(o)) dim.push(o); }); /* 天空自己決定什麼時候換上完整版；彩排完把它藏回去，白天就會是黑的 */ yield 'compile';
     for (const pl of ['field', 'rye', 'under', 'gallery', 'king']) {
       const out = pl === 'field' || pl === 'rye', at = out ? (pl === 'rye' ? { x: -130, z: 112 } : P) : this.halls[pl].spawn, y = out ? W.floorY(at.x, at.z) : this.halls[pl].floorY(at.x, at.z) || 0; if (!out) this.room(pl); ar.visible = true; for (const o of dim) o.visible = true; keep.forEach((f, i) => { if (f !== B) { this.scene.add(f.root); f.root.visible = true; f.root.position.set(at.x + i * 1.6 - 2.4, y, at.z - 4); } }); this.p.p.set(at.x, y, at.z); W.sunT.set(at.x, y, at.z); W.sunP.set(at.x + 30, y + 120, at.z + 40);
       C.position.set(at.x, y + 2, at.z + .5); if (out) for (const q of W.patches) q.update(C.position); yield* this.shots(pl);
