@@ -252,6 +252,29 @@ quest body YAML block defines quest field 'flag_rules'; move it to frontmatter
 
 `flag_rules` 和它的子欄位只能寫在檔頭。正文的狀態機若只是給人看的設計說明，換一個名字就好，例如 `flag_rules` 改成 `state_machine`、`trigger` 改成 `enter_when`。若要引擎真的照著判斷，就搬進檔頭的 `flag_rules.<旗標>`。
 
+### 通過了，但引擎不會照正文擋：先後與二選一
+
+正文寫「先做完甲才能做乙」「兩個結果不會同時成立」，稽核都會通過，但引擎讀不到。沒有寫成 `flag_rules`，玩家一開局就能成立結局旗標，兩種結局也能同時成立。
+
+把規則寫在檔頭，接在 `world_flags_set` 後面。例如第 29 層《未完的渡線》的結局二選一，可以這樣寫：
+
+```yaml
+flag_rules:
+  flag_f029_boss_defeated:
+    requires_flags: ["flag_f029_line_completed"]
+  flag_f029_unfinished_route_to_f030:
+    requires_flags: ["flag_f029_boss_defeated"]
+    excludes_flags: ["flag_f029_banner_kept_at_tower"]
+  flag_f029_banner_kept_at_tower:
+    requires_flags: ["flag_f029_boss_defeated"]
+    excludes_flags: ["flag_f029_unfinished_route_to_f030"]
+```
+
+- **先後用 `requires_flags`**：列出的旗標要全部成立，沒有「其中一個就好」的寫法。
+- **二選一用 `excludes_flags`**，兩邊都寫。
+- **不要拿可以跳過的事當前提**：例如「不立誓」也能通關，誓約旗標就不能放進 `requires_flags`，不然會把這些玩家擋住。
+- 沒有對應旗標的條件，寫在 `trigger`，由敘事者遵守。
+
 ## 5. 信任邊界與限制
 
 - **同 UID 並行寫入者在威脅模型之外**：轉換器假設執行期間沒有其他程序（尤其是同一 UID 的程序）改寫 `--out`、其父目錄或私有交易目錄。同 UID 的並行寫入者本來就能直接刪除或改寫檔案，無法用一般檔案 API 防住；本轉換器不為此增加競態防護。
@@ -269,4 +292,6 @@ quest body YAML block defines quest field 'flag_rules'; move it to frontmatter
 
 ## 7. floor-001 目前的樣子
 
-floor-001 照參考格式轉換、通過嚴格稽核。它沒有 `npcs/` 與 `quests/`，所以第一回合的請求有世界與區域名稱、建議等級、時間與氣溫、天氣、風、氣味、觸感、聲景、層主寫的開場，以及地點清單（起點之鎮、霍倫卡、托爾巴納、迷宮區……），但沒有可登場的 NPC、任務與旗標。要不要替 floor-001 加上 NPC 與任務，是 floor-001 層主的決定。
+floor-001 分成好幾區：起點之鎮寫在樓層目錄，其他各區放在 `areas/`（寫法見 3.0），每一區都有人物和任務，也都通過嚴格稽核。想看分區、人物卡和任務實際怎麼寫，可以直接打開 `floors/floor-001/`；各區的分工見 [`AREAS.md`](../../floors/floor-001/AREAS.md)。
+
+`boss.md`、`audio.md` 原樣複製，Seed 目前不讀。要看別區發生過什麼的任務，條件只寫在文字裡，引擎還不會檢查。
