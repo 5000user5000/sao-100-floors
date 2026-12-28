@@ -1806,9 +1806,9 @@ window.__F007_SKY_TIME__ = applySkyTime;
 const ITEM_NAMES = { pass_vip_beach: '🎟️ VIP 海灘通行證', spice_heat_resistant: '🌶️ 耐熱料理香料', quest_sealed_ledger: '📜 封蠟帳本（未拆封）', la_wyrm_reverse_scale: '🔥 火龍的逆鱗（LA）' };
 
 const bagToastEl = document.querySelector('#bagToast');
-let bagToastTimer = 0, pendingBagToast = null;
+let bagToastTimer = 0; const pendingBagToasts = [];
 const showBagToast = (name, total) => {
-  if (!intelPanelEl.hidden) { pendingBagToast = { name, total }; return; } // 排隊，面板關閉先出，唔遮情報
+  if (!intelPanelEl.hidden) { pendingBagToasts.push({ name, total }); return; } // 排隊，面板關閉先出，唔遮情報
   bagToastEl.querySelector('.bag-name').textContent = name;
   bagToastEl.querySelector('.bag-count').textContent = '×' + total;
   bagToastEl.classList.add('show');
@@ -1817,11 +1817,11 @@ const showBagToast = (name, total) => {
 };
 window.__F007_BAG_TOAST_HOLD__ = () => {
   if (bagToastEl.classList.contains('show')) {
-    pendingBagToast = { name: bagToastEl.querySelector('.bag-name').textContent, total: bagToastEl.querySelector('.bag-count').textContent.replace('×', '') };
+    pendingBagToasts.unshift({ name: bagToastEl.querySelector('.bag-name').textContent, total: bagToastEl.querySelector('.bag-count').textContent.replace('×', '') });
     bagToastEl.classList.remove('show'); clearTimeout(bagToastTimer);
   }
 };
-window.__F007_BAG_TOAST_FLUSH__ = () => { if (pendingBagToast) { const p = pendingBagToast; pendingBagToast = null; showBagToast(p.name, p.total); } };
+window.__F007_BAG_TOAST_FLUSH__ = () => { const p = pendingBagToasts.shift(); if (p) { showBagToast(p.name, p.total); if (pendingBagToasts.length) setTimeout(() => window.__F007_BAG_TOAST_FLUSH__(), 3100); } };
 const playerBag = createPlayerBag({ itemNames: ITEM_NAMES, uniqueIds: ['pass_vip_beach', 'quest_sealed_ledger'], onStatus: setStatus, onGrant: showBagToast });
 window.__F007_BAG__ = playerBag; // 背包數量（鍛造前置）；舊 f007_bag_v1 陣列自動遷移
 function grantItem(id) { return playerBag.grant(id) > 0; }

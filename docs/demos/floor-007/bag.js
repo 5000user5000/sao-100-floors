@@ -24,12 +24,12 @@ export function migrateBagData(raw) {
 
 export function createPlayerBag({ storage, itemNames = {}, uniqueIds = [], onStatus = () => {}, onGrant = null } = {}) {
   const store = storage ?? (() => { try { return localStorage; } catch { return null; } })();
-  let initial = {};
-  try { initial = migrateBagData(store?.getItem(BAG_KEY)); } catch { initial = {}; }
+  let initial = {}, hadRaw = false;
+  try { const raw = store?.getItem(BAG_KEY); hadRaw = raw != null; initial = migrateBagData(raw); } catch { initial = {}; }
   const inventory = createInventory(initial);
   const save = () => { try { store?.setItem(BAG_KEY, JSON.stringify(inventory.toJSON())); } catch {} };
   // 舊格式遷移後立即寫回新格式，之後存讀一致。
-  if (Object.keys(initial).length) save();
+  if (hadRaw) save(); // 舊格式／壞資料都寫回新格式，之後存讀一致
 
   return {
     count: (id) => inventory.count(id),
@@ -39,7 +39,7 @@ export function createPlayerBag({ storage, itemNames = {}, uniqueIds = [], onSta
     grant(id, n = 1) {
       if (!itemNames[id]) return 0;
       // 唯一道具（通行證／任務帳本）已有就唔疊加，避免重複觸發變 ×2。
-      if (uniqueIds.includes(id) && inventory.count(id) > 0) return inventory.count(id);
+      if (uniqueIds.includes(id) && inventory.count(id) > 0) return 0; // 已持有，回 0 令 grantItem 回 false
       if (!inventory.add(id, n)) return 0;
       save();
       const total = inventory.count(id);
