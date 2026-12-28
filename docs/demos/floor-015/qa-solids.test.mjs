@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 // 巡檢後補的碰撞：鹽場石堤、核心區地標。執行：node --test docs/demos/floor-015/qa-solids.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';

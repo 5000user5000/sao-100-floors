@@ -1,5 +1,5 @@
 // 核心區建築與地形地標補充碰撞清單（對應 coreSwap 換上的實模外廓）。
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 const box = (x, z, hx, hz, ry, minY, maxY) => ({ type: 'box', x, z, hx, hz, ry, minY, maxY });
 const cyl = (x, z, r, minY, maxY) => ({ type: 'circle', x, z, r, minY, maxY });
 
