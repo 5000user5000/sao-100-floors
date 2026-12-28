@@ -1,0 +1,76 @@
+# 低語森丘的感官規格
+floor: 1
+zone_id: "floor-001-w08-whisper-hills"
+zone_name: "低語森丘"
+human_curator: "community-starter"
+ai_assisted: true
+
+physics:
+  gravity_m_s2: 9.81
+  atmospheric_pressure_kpa: 100.6
+  air_density_kg_m3: 1.224
+
+climate:
+  base_temp_c:
+    day: 16.0
+    night: 8.0
+  humidity_percent: 70
+  wind:
+    dominant_direction: "SW"
+    speed_m_s_range: [1.0, 6.5]
+    gust_character: "從山下往上吹，遇到有洞的牆就變成說話聲；過了山口忽然變乾"
+  weather_cycle:
+    - state: "clear_sky"
+      probability: 0.68
+    - state: "passing_clouds"
+      probability: 0.20
+    - state: "gentle_shower"
+      probability: 0.12
+
+lighting:
+  sky_dome_ceiling_height_m: 420
+  sunlight_kelvin_noon: 5600
+  sunset_kelvin: 2700
+  night_ambient_source: "小屋門口的一盞燈；林子裡有一點淡藍的微光"
+  steel_castle_visibility: "過了山口看得到塔，在很遠的林子後面"
+
+sensory_details:
+  olfactory_scents:
+    - source: "石階旁的青苔"
+      intensity: 0.4
+      note: "濕的石頭、舊的葉子"
+    - source: "小屋"
+      intensity: 0.5
+      note: "劈開的木頭、煙囪的灰"
+    - source: "石桌"
+      intensity: 0.2
+      note: "皮革、鐵鏽，和一點點說不出是誰的味道"
+  tactile_surfaces:
+    - material: "客人身上的麻襯衫和腰上的劍"
+      friction: 0.58
+      temperature_feel: "每位客人來的那天就穿成這樣：白麻襯衫、灰色厚布背心，腰間掛著一把簡單的劍，多半是單手直劍，也有人是細劍；玩家沒有說過自己拿什麼，就是單手直劍"
+      footstep_feedback: "走路時劍鞘輕輕碰著腿；不記得自己有劍的人，低頭就看得到"
+    - material: "客人的選單"
+      friction: 0.1
+      temperature_feel: "一片浮在手前面的光，不冷不熱，別人看不到裡面寫什麼；玩家說要打開選單，就是右手兩根手指已經劃下去了，每次都會開，不必另外寫手勢"
+      footstep_feedback: "開的時候一聲很輕的鈴；往上推一下就收起來"
+    - material: "石階中間"
+      friction: 0.55
+      temperature_feel: "涼，被踩得很光"
+      footstep_feedback: "聲音很實，像踩在別人踩過的地方"
+    - material: "大廳的碎磚"
+      friction: 0.66
+      temperature_feel: "陰影裡冰，太陽下暖"
+      footstep_feedback: "小小的喀啦聲，有幾塊會動"
+    - material: "林子裡的落葉"
+      friction: 0.52
+      temperature_feel: "軟，底下是濕的"
+      footstep_feedback: "沙沙聲，站著不動就停"
+  soundscape_layers:
+    ambient_bed: "風在樹頂上走；靠近牆，風裡多了一點像人聲的東西"
+    midground_events:
+      - "牆說了一句很長的話，中間換了兩次氣"
+      - "一小串又快又尖的嘀咕，人一走近就停"
+      - "很遠的地方，枴杖一支碰一支"
+      - "有人劈柴，一下，停很久，又一下"
+    spatial_acoustics: "大廳裡說話會慢一點才散掉；過了山口就沒有回音了"

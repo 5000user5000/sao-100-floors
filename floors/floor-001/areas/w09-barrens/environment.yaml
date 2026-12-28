@@ -1,0 +1,76 @@
+# 荒野的感官規格
+floor: 1
+zone_id: "floor-001-w09-barrens"
+zone_name: "荒野"
+human_curator: "community-starter"
+ai_assisted: true
+
+physics:
+  gravity_m_s2: 9.81
+  atmospheric_pressure_kpa: 101.3
+  air_density_kg_m3: 1.224
+
+climate:
+  base_temp_c:
+    day: 22.0
+    night: 5.0
+  humidity_percent: 22
+  wind:
+    dominant_direction: "W"
+    speed_m_s_range: [1.5, 7.0]
+    gust_character: "貼著地走，帶著細沙；吹過乾掉的地面時，會一層一層地亮"
+  weather_cycle:
+    - state: "clear_sky"
+      probability: 0.86
+    - state: "passing_clouds"
+      probability: 0.12
+    - state: "gentle_shower"
+      probability: 0.02
+
+lighting:
+  sky_dome_ceiling_height_m: 420
+  sunlight_kelvin_noon: 5600
+  sunset_kelvin: 2700
+  night_ambient_source: "尼洛桅杆上的一盞燈，兩公里外看得到"
+  steel_castle_visibility: "沒有東西擋著，塔從頭到腳都看得到；走很久，它也沒有變大"
+
+sensory_details:
+  olfactory_scents:
+    - source: "乾掉的泥"
+      intensity: 0.4
+      note: "太陽曬過的土，和很淡的魚腥味，不知道是真的還是自己想的"
+    - source: "船底"
+      intensity: 0.6
+      note: "熱的焦油、舊木頭"
+    - source: "舊的溝"
+      intensity: 0.3
+      note: "草，剛長出來的那種"
+  tactile_surfaces:
+    - material: "客人身上的麻襯衫和腰上的劍"
+      friction: 0.58
+      temperature_feel: "每位客人來的那天就穿成這樣：白麻襯衫、灰色厚布背心，腰間掛著一把簡單的劍，多半是單手直劍，也有人是細劍；玩家沒有說過自己拿什麼，就是單手直劍"
+      footstep_feedback: "走路時劍鞘輕輕碰著腿；不記得自己有劍的人，低頭就看得到"
+    - material: "客人的選單"
+      friction: 0.1
+      temperature_feel: "一片浮在手前面的光，不冷不熱，別人看不到裡面寫什麼；玩家說要打開選單，就是右手兩根手指已經劃下去了，每次都會開，不必另外寫手勢"
+      footstep_feedback: "開的時候一聲很輕的鈴；往上推一下就收起來"
+    - material: "裂開的泥"
+      friction: 0.62
+      temperature_feel: "白天燙，夜裡很快就涼"
+      footstep_feedback: "一塊一塊，邊緣會碎"
+    - material: "碼頭的木板"
+      friction: 0.7
+      temperature_feel: "溫的，太陽曬了很多年"
+      footstep_feedback: "空空的聲音，底下沒有水接著"
+    - material: "聽水的石頭"
+      friction: 0.6
+      temperature_feel: "涼的，比旁邊都涼"
+      footstep_feedback: "沒有聲音，所以聽得到別的"
+  soundscape_layers:
+    ambient_bed: "風貼著地面，沙子一粒一粒地滾"
+    midground_events:
+      - "泥球在地上滾，悶悶的"
+      - "甲蟲的殼喀、喀兩聲"
+      - "很遠的一聲狼嚎，沒有誰回答"
+      - "很深的地方，有水在走"
+    spatial_acoustics: "聲音傳得很遠，沒有東西擋回來；自己說的話，說完就不見了"

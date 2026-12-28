@@ -1,0 +1,76 @@
+# 谷道與托爾巴納的感官規格
+floor: 1
+zone_id: "floor-001-w06-tolbana"
+zone_name: "谷道與托爾巴納"
+human_curator: "community-starter"
+ai_assisted: true
+
+physics:
+  gravity_m_s2: 9.81
+  atmospheric_pressure_kpa: 101.2
+  air_density_kg_m3: 1.224
+
+climate:
+  base_temp_c:
+    day: 20.0
+    night: 10.5
+  humidity_percent: 52
+  wind:
+    dominant_direction: "S"
+    speed_m_s_range: [2.0, 11.0]
+    gust_character: "一陣一陣，從谷口一路推到鎮上；每一座風車都是它的耳朵"
+  weather_cycle:
+    - state: "clear_sky"
+      probability: 0.70
+    - state: "passing_clouds"
+      probability: 0.20
+    - state: "gentle_shower"
+      probability: 0.10
+
+lighting:
+  sky_dome_ceiling_height_m: 420
+  sunlight_kelvin_noon: 5600
+  sunset_kelvin: 2700
+  night_ambient_source: "噴水池邊四盞燈、每一座風車的窗；會場開會時點兩盆火；谷道裡一片黑"
+  steel_castle_visibility: "谷道裡只看得到一條天；鎮上往北看，塔已經占掉半個天邊"
+
+sensory_details:
+  olfactory_scents:
+    - source: "麵包店"
+      intensity: 0.6
+      note: "黑麵包剛出爐，有一點焦"
+    - source: "磨坊"
+      intensity: 0.45
+      note: "新磨的麵粉，乾乾的，會想打噴嚏"
+    - source: "谷道的岩壁"
+      intensity: 0.35
+      note: "曬熱的石頭，和岩羊"
+  tactile_surfaces:
+    - material: "客人身上的麻襯衫和腰上的劍"
+      friction: 0.58
+      temperature_feel: "每位客人來的那天就穿成這樣：白麻襯衫、灰色厚布背心，腰間掛著一把簡單的劍，多半是單手直劍，也有人是細劍；玩家沒有說過自己拿什麼，就是單手直劍"
+      footstep_feedback: "走路時劍鞘輕輕碰著腿；不記得自己有劍的人，低頭就看得到"
+    - material: "客人的選單"
+      friction: 0.1
+      temperature_feel: "一片浮在手前面的光，不冷不熱，別人看不到裡面寫什麼；玩家說要打開選單，就是右手兩根手指已經劃下去了，每次都會開，不必另外寫手勢"
+      footstep_feedback: "開的時候一聲很輕的鈴；往上推一下就收起來"
+    - material: "主街的石板"
+      friction: 0.72
+      temperature_feel: "白天溫的，傍晚涼得很快"
+      footstep_feedback: "喀、喀，風大的時候自己聽不到"
+    - material: "會場的石階"
+      friction: 0.7
+      temperature_feel: "涼，坐久了會記得"
+      footstep_feedback: "一階一聲，開會的時候每個人都回頭"
+    - material: "牧草地"
+      friction: 0.55
+      temperature_feel: "軟，溪邊是濕的"
+      footstep_feedback: "沒有聲音，羊會先抬頭"
+  soundscape_layers:
+    ambient_bed: "風從背後來，整個鎮都在轉"
+    midground_events:
+      - "布鼓起來，木軸吱呀一聲，再一聲"
+      - "谷道裡小石子滾下來，抬頭看得到一隻羊"
+      - "「有沒有問題？」然後很久沒有聲音"
+      - "整點的曲子跟著風走，忽快忽慢，和谷口村的牛鈴一前一後"
+    spatial_acoustics: "谷道裡什麼聲音都有回音，會少一個字；鎮上的聲音往北飄"
