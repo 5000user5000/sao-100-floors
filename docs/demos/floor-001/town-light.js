@@ -164,7 +164,8 @@ export function createTownLight(renderer, camera, time) {
           float reachLamp=0.;
           for(int i=0;i<${LAMPS};i++){
             vec3 d=world-lamps[i].xyz;
-            reachLamp+=lamps[i].w/(1.+dot(d,d)*.16)*(1.-smoothstep(5.,13.,length(d)));
+            float d2=dot(d,d);
+            if(d2<169.) reachLamp+=lamps[i].w/(1.+d2*.16)*(1.-smoothstep(5.,13.,sqrt(d2)));
           }
           c+=(c+.004)*vec3(1.,.56,.22)*reachLamp*lampLevel;
         }
