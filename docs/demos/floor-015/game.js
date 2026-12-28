@@ -33,6 +33,7 @@ import { loadFloor15Kirito } from './hero-kirito-loader.js';
 import { createFollowCamera } from '../../shared/camera/follow-camera.js';
 import { createBossCameraState } from './boss-camera.js';
 import { createBossAttackFx } from './attack-fx.js';
+import { createBossWaves, hallWater, waveRise } from './boss-wave.js';
 import { finish } from './surface-finish.js';
 import { saltMantle } from './salt-mantle.js';
 import { arcade, fitGate, saltPier, stamp } from './sluice-craft.js';
@@ -936,7 +937,6 @@ export class Floor015BossGame {
     this._sparkGeo = new THREE.OctahedronGeometry(0.085, 0);
     this._sparkMats = new Map();
     this._shockGeo = new THREE.RingGeometry(0.6, 1.25, 36);
-    this._waveGeo = new THREE.BoxGeometry(6.8, 2.3, 1.35);
     this._mudGeo = new THREE.CircleGeometry(3.4, 24);
     this._mudMat = new THREE.MeshStandardMaterial({ color: 0x131920, roughness: 0.22, metalness: 0.3, transparent: true, opacity: 0.86 });
     this._shardGeo = new THREE.TetrahedronGeometry(0.24, 0);
@@ -1524,67 +1524,8 @@ export class Floor015BossGame {
       }
     }
 
-    this.waterUniforms = {
-      uTime: { value: 0 },
-      uAmp: { value: 0.05 },
-      uDepth: { value: 0.2 },
-      uBossXZ: { value: new THREE.Vector2(0, -8) },
-      uDeep: { value: new THREE.Color(0x0a3854) },
-      uShallow: { value: new THREE.Color(0x1b6e8c) },
-      uFoam: { value: new THREE.Color(0xdaf3ff) }
-    };
-    this.waterMat = new THREE.ShaderMaterial({
-      transparent: true,
-      uniforms: this.waterUniforms,
-      vertexShader: `
-        uniform float uTime, uAmp;
-        uniform vec2 uBossXZ;
-        varying vec2 vXZ;
-        varying float vWave;
-        void main() {
-          vec3 p = position;
-          float dBoss = length(p.xz - uBossXZ);
-          float w = sin(p.x * 0.38 + uTime * 2.8) * cos(p.z * 0.34 - uTime * 2.2) * uAmp
-                  + sin(dBoss * 0.85 - uTime * 4.5) * uAmp * 0.45;
-          p.y += w;
-          vXZ = p.xz;
-          vWave = w;
-          gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
-        }
-      `,
-      fragmentShader: `
-        uniform vec3 uDeep, uShallow, uFoam;
-        uniform float uTime, uAmp, uDepth;
-        uniform vec2 uBossXZ;
-        varying vec2 vXZ;
-        varying float vWave;
-        float swell(vec2 uv) {
-          vec2 q = uv + 0.23*sin(uv.yx*1.42+uTime*0.8);
-          return sin(q.x+q.y*0.47+uTime)*cos(q.y-uTime*0.85)
-            + 0.24*sin(dot(q,vec2(2.1,4.7))+uTime*1.4)
-            + 0.13*cos(dot(q,vec2(-7.2,3.9))+uTime*2.3);
-        }
-        void main() {
-          vec2 p = vXZ * 1.7;
-          float h = swell(p);
-          vec2 slope = vec2(swell(p+vec2(.06,0.)),swell(p+vec2(0.,.06)))-h;
-          vec3 n = normalize(vec3(-slope.x,1.,-slope.y));
-          vec3 eye = normalize(cameraPosition - vec3(vXZ.x,uDepth+vWave,vXZ.y));
-          float skim = pow(1.-clamp(dot(n,eye),0.,1.),3.);
-          float deep = smoothstep(.25,3.5,uDepth);
-          float d = distance(vXZ,uBossXZ);
-          float wake = smoothstep(.55,1.25,h*.4+vWave/max(.01,uAmp))*(1.-smoothstep(3.,7.,d));
-          float sun = pow(max(0.,dot(reflect(-eye,n),normalize(vec3(.35,1.,.43)))),80.);
-          vec3 col = mix(uDeep,uShallow,.45+.2*h) + vec3(.055,.089,.102)*skim;
-          col += uFoam*(.5*wake+.65*sun);
-          col *= mix(.29,1.,smoothstep(1.2,5.7,d));
-          float shade = 1.-smoothstep(1.4,5.3,d);
-          gl_FragColor = vec4(col,clamp(.26+.47*deep+.24*skim+.4*wake+.32*sun+.29*shade,.18,.92));
-          #include <tonemapping_fragment>
-          #include <colorspace_fragment>
-        }
-      `
-    });
+    this.waterMat = hallWater(THREE);
+    this.waterUniforms = this.waterMat.uniforms;
     this.waterMesh = new THREE.Mesh(waterPlaneGeo, this.waterMat);
     this.waterMesh.position.y = this.waterLevel;
     this.scene.add(this.waterMesh);
@@ -1952,6 +1893,8 @@ export class Floor015BossGame {
       quality: this.qualityMode
     });
     this.attackFx.warmup(this.renderer, this.camera);
+    this.bossWaves = createBossWaves(THREE, this.scene, { quality: this.qualityMode });
+    this.bossWaves.warmup(this.renderer, this.camera);
 
     // Drifting coastal sea-mist & salt-spray motes
     const mistCount = 480;
@@ -2144,7 +2087,7 @@ export class Floor015BossGame {
     }
     for (const mp of this.mudPatches) this.scene.remove(mp.mesh);
     this.mudPatches = [];
-    for (const ww of this.waveWalls) this.scene.remove(ww.mesh);
+    for (const ww of this.waveWalls) ww.look.release();
     this.waveWalls = [];
 
     for (const sp of this.bossRig.saltPlates) sp.visible = true;
@@ -2385,22 +2328,8 @@ export class Floor015BossGame {
 
   _spawnWaveWall(x, z, yaw) {
     // High-pressure physical ocean wave wall (Phase 2 Double-Claw Wave Wall)
-    const mesh = new THREE.Mesh(
-      this._waveGeo,
-      new THREE.MeshStandardMaterial({
-        color: 0x3ba8d8,
-        emissive: 0x165278,
-        emissiveIntensity: 0.55,
-        roughness: 0.18,
-        transparent: true,
-        opacity: 0.82
-      })
-    );
-    mesh.position.set(x, this.waterLevel + 1.0, z);
-    mesh.rotation.y = yaw;
-    this.scene.add(mesh);
     this.waveWalls.push({
-      mesh,
+      look: this.bossWaves.spawn(x, this.waterLevel, z, yaw, 2.3),
       x,
       z,
       vx: Math.sin(yaw) * 16.5,
@@ -3530,6 +3459,10 @@ export class Floor015BossGame {
       this.waterUniforms.uTime.value = t;
       this.waterUniforms.uAmp.value = this.boss.phase === 3 ? 0.24 : (this.boss.phase === 2 ? 0.13 : 0.045);
       this.waterUniforms.uBossXZ.value.set(this.boss.x, this.boss.z);
+      this.waterUniforms.uDepth.value = this.waterLevel;
+      const surge = this.waveWalls[this.waveWalls.length - 1];
+      this.waterUniforms.uSurgeRise.value = surge ? waveRise(2.3 - surge.life, surge.life) : 0;
+      if (surge) this.waterUniforms.uSurge.value.set(surge.x, surge.z, surge.vx / 16.5, surge.vz / 16.5);
     }
 
     // Phase 3 climb warning countdown & glowing rope-ladder beacons
@@ -3582,15 +3515,13 @@ export class Floor015BossGame {
       ww.life -= dt;
       ww.x += ww.vx * dt;
       ww.z += ww.vz * dt;
-      ww.mesh.position.set(ww.x, this.waterLevel + 1.0, ww.z);
-      ww.mesh.material.opacity = Math.min(0.84, ww.life * 0.9);
+      ww.look.set(ww.x, this.waterLevel, ww.z, 2.3 - ww.life, ww.life);
       if (!ww.hitPlayer && Math.hypot(this.player.x - ww.x, this.player.z - ww.z) < 3.4 && this.player.y < 2.2) {
         ww.hitPlayer = true;
         this._damagePlayer(195, false);
       }
       if (ww.life <= 0) {
-        this.scene.remove(ww.mesh);
-        ww.mesh.material?.dispose();
+        ww.look.release();
         this.waveWalls.splice(i, 1);
       }
     }
@@ -3838,6 +3769,7 @@ export class Floor015BossGame {
     closeFiles();
     this.warnings?.dispose();
     this.attackFx?.dispose();
+    this.bossWaves?.dispose();
     this.bossMotion?.dispose();
     this.mantle?.geometry.dispose();
     this.mantle?.material.dispose();
