@@ -1622,7 +1622,7 @@ const towerDoors=[];let towerDoorGlow;
 }
 
 /* ============ NPC ============ */
-const npcs=[];
+const npcs=[];window.__npcs=npcs;
 function npc(name,x,z,cloakColor,ry=0,style='ian'){
   /* 41F 標準：高面數平滑幾何、Lathe 輪廓成形、分層服裝與臉部細節 */
   const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=ry;scene.add(g);
@@ -1790,7 +1790,8 @@ npc('拾晶人・老陳',-16,150,0x5e5a3a,1.2,'glen');
         const topY=new THREE.Box3().setFromObject(model).max.y;
         n.g.traverse(o=>{if(o.isMesh)o.geometry?.dispose();});
         n.g.clear();keep.forEach(c=>{c.position.y=topY+1.1;if(file==='F076_Xiaoman')c.material.depthTest=true;n.g.add(c);});n.g.add(model);
-        n.g.position.y=0;n.arms=null;n.liteModel=model;n.glb=null;
+        n.g.position.y=0;n.arms=null;n.liteModel=model;n.glb=null;n.liteBaseY=model.position.y;
+        if(n.ry===undefined)n.ry=n.g.rotation.y;
       }catch(e){}
     }
   }catch(e){}
@@ -3365,13 +3366,30 @@ function animate(){
   if(window.__defenseCore){const dc=window.__defenseCore;dc.rotation.y+=dt*1.4;
     dc.scale.setScalar(flags.defenseOff?1:1+Math.sin(elapsed*5)*.12);}
   for(const n of npcs){
-    if(n.liteModel)continue;
+    if(n.liteModel){ /* GLB NPC 待機（v3.40）：舊版直接 continue，八位全是靜止雕像 */
+      const amp=n.name==='守冊機・零號'?.35:1; /* 機械體動作收斂 */
+      n.liteModel.position.y=n.liteBaseY+Math.sin(elapsed*1.5+n.phase)*.045*amp;
+      n.liteModel.rotation.z=Math.sin(elapsed*.9+n.phase)*.012*amp;
+      const dx=player.pos.x-n.g.position.x,dz=player.pos.z-n.g.position.z; /* player 無 .x/.z，舊寫法恆 NaN */
+      let target=n.ry;
+      if(Math.hypot(dx,dz)<30){ /* 靠近時轉身面對玩家，偏離原朝向限幅 ±0.9 */
+        let d=Math.atan2(dx,dz)-n.ry;
+        while(d>Math.PI)d-=Math.PI*2;
+        while(d<-Math.PI)d+=Math.PI*2;
+        target=n.ry+Math.max(-.9,Math.min(.9,d));
+      }
+      let dy=target-n.g.rotation.y;
+      while(dy>Math.PI)dy-=Math.PI*2;
+      while(dy<-Math.PI)dy+=Math.PI*2;
+      n.g.rotation.y+=dy*Math.min(1,dt*2);
+      continue;
+    }
     if(n.glb&&n.glb.updatePose)n.glb.updatePose({idle:1,time:elapsed+n.phase});
     if(n.arms){ /* NPC 待機：呼吸＋手臂微擺＋轉頭看玩家 */
       const br=Math.sin(elapsed*1.6+n.phase);
       n.g.position.y=br*.05;
       n.arms[0].rotation.x=br*.06;n.arms[1].rotation.x=-br*.06;
-      const dx=player.x-n.g.position.x,dz=player.z-n.g.position.z;
+      const dx=player.pos.x-n.g.position.x,dz=player.pos.z-n.g.position.z; /* player 無 .x/.z，舊寫法恆 NaN */
       const dist=Math.hypot(dx,dz);
       if(dist<26){
         let target=Math.atan2(dx,dz)-n.ry;
@@ -3381,7 +3399,7 @@ function animate(){
       }else n.head.rotation.y+= (Math.sin(elapsed*.5+n.phase)*.3-n.head.rotation.y)*Math.min(1,dt*2);
     }
     n.g.position.y=n.liteModel?0:Math.sin(elapsed*1.6+n.phase)*.07;
-    n.head.rotation.y=Math.sin(elapsed*.5+n.phase)*.4;
+    if(!n.arms)n.head.rotation.y=Math.sin(elapsed*.5+n.phase)*.4; /* 有手臂者已在上方轉頭看玩家，勿覆寫 */
   }
   updateBoss(dt);updateCrystals(dt);drawMinimap();
   for(const gr of gears)gr.g.rotation.z+=gr.speed*dt;
