@@ -89,6 +89,7 @@ export function createDefault(floor, handle = 'PLAYER', now = new Date()) {
 // 不認得的欄位照樣保留；已定義的欄位（必填或選填）都要符合型別和範圍。
 // 例外：schema_version 接受任何 1.x（較新的次版本照常讀寫並保留字串），schema 本身只列 1.0、1.1。
 const FLOOR_TAG_RE = /^f\d{3}$/;
+const REWARD_ID_RE = /^[a-z0-9][a-z0-9_.-]{0,63}$/; // 和任務日誌的任務 ID 同一套規則。只在寫入時檢查
 const isStr = (v) => typeof v === 'string';
 const isStrOrNull = (v) => v === null || typeof v === 'string';
 const isArr = Array.isArray;
@@ -156,6 +157,8 @@ export function validate(d) {
     if ('key_item_log' in m && need(isArr(m.key_item_log) && m.key_item_log.length <= 50, 'save_meta.key_item_log'))
       m.key_item_log.forEach((x, i) => need(isObj(x) && isStr(x.item_id) && isStr(x.by) && FLOOR_TAG_RE.test(x.by) && isStr(x.reason) && isStr(x.at), `save_meta.key_item_log[${i}]`));
   }
+  if ('reward_claims' in d && need(isObj(d.reward_claims), 'reward_claims'))
+    for (const [k, v] of Object.entries(d.reward_claims)) need(FLOOR_TAG_RE.test(k) && isArr(v) && v.every((x) => isStr(x) && x), `reward_claims.${k}`);
   for (const k of Object.keys(d)) if (WORLD_RE.test(k)) need(isObj(d[k]), k);
   return e;
 }
@@ -175,6 +178,8 @@ export function inspect(raw) {
 
 // ---------- 讀取用的小工具（不需要開 session） ----------
 export const getFlag = (doc, name) => doc?.world_flags?.[name];
+// 第 floor 層的這份獎勵領過了沒（畫面顯示用；發獎一律走 w.claimReward）
+export const isRewardClaimed = (doc, floor, id) => !!doc?.reward_claims?.[`f${floorTag(floor)}`]?.includes(id);
 // 第 n 層是否已解鎖：第 1 層永遠開放；或已在 unlocked_floors；或第 n−1 層 Boss 已打倒
 export function isUnlocked(doc, n) {
   floorTag(n);
@@ -216,9 +221,10 @@ export function itemsByTab(doc) {
 }
 
 // ---------- 寫入用的 Writer：只開放本層可以做的事 ----------
-// fail：記下 once 裡的錯誤。呼叫端就算把它吃掉，這次 patch 也不寫入
+// fail：記下 once、claimReward 裡的錯誤。呼叫端就算把它吃掉，這次 patch 也不寫入
 function makeWriter(doc, me, floor, log, fail) {
   let moving = false; // 正在 once 的 fn 裡
+  let claiming = false; // 正在 claimReward 的 fn 裡
   const ownFlag = `flag_${me}_`;
   const ownWorld = `floor${me.slice(1)}_world`;
   const keyIds = () => new Set(doc.key_items.map((k) => k.item_id));
@@ -448,6 +454,25 @@ function makeWriter(doc, me, floor, log, fail) {
       } catch (e) { fail(e); throw e; } finally { moving = false; }
       m.moved_old = { ...m.moved_old, [me]: [...done, name] };
       return 'ran';
+    },
+    // 只能領一次的獎勵。沒領過才執行 fn，並在同一次寫入記進 reward_claims[本層]，回 true；領過回 false、不執行。
+    // 和 once 不同：紀錄屬於這一份進度，玩家全部重新開始後會清掉、可以再領。
+    // fn 丟錯、非同步，或在 fn 裡又領另一份：整筆不寫，錯誤被呼叫端接住也一樣。
+    claimReward(id, fn) {
+      if (claiming) { const e = new TypeError('claimReward cannot be called inside another claimReward'); fail(e); throw e; }
+      if (!isStr(id) || !REWARD_ID_RE.test(id) || typeof fn !== 'function') throw new TypeError('claimReward needs an id (lowercase letters, digits, _ . -) and a function');
+      const done = doc.reward_claims?.[me] ?? [];
+      if (done.includes(id)) return false;
+      claiming = true;
+      try {
+        const returned = fn(w);
+        if (typeof returned?.then === 'function') {
+          Promise.resolve(returned).catch(() => {});
+          throw new TypeError('claimReward callback must be synchronous (IndexedDB transaction)');
+        }
+      } catch (e) { fail(e); throw e; } finally { claiming = false; }
+      doc.reward_claims = { ...doc.reward_claims, [me]: [...done, id] };
+      return true;
     },
     // 只記錄目前所在樓層，不解鎖；要擋的層請先查 isUnlocked()
     // 帶 scene 或 safePoint 時整個換掉 resume；都沒帶時保留本層的、清掉別層的
