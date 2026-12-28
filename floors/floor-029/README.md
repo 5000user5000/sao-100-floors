@@ -11,7 +11,7 @@ biome: "凍湖、針葉雪林、沉船灣、湖心升船塔迷宮"
 ai_assisted: true
 ai_role: "AI 依層主方向撰寫規格、製作遊戲，數值取自遊戲程式，層主已審閱"
 human_curator: "@dick12339-arch"
-human_reviewed: true
+human_reviewed: false
 ---
 
 # 第 29 層：薄冰湖與繫舟鎮（Floor 29）
@@ -75,7 +75,7 @@ human_reviewed: true
 ## 3. 劇本與事件
 
 - 主線：[未完的渡線](./quests/quest-unfinished-crossing.md)
-- 支線：[八塊船牌](./quests/quest-eight-nameplates.md)、[沉舟灣的老鑿冰蟹](./quests/quest-old-ice-crab.md)
+- 支線：[八塊船牌](./quests/quest-eight-nameplates.md)、[沉舟灣的老鑿冰蟹](./quests/quest-old-ice-crab.md)、[三盞沒點的燈](./quests/quest-three-unlit-lamps.md)
 
 **銜接第 30 層**
 
@@ -121,11 +121,12 @@ human_reviewed: true
 | 旅店一晚 | 480 Col（遊戲還沒有旅店） | 350–650 |
 | 血量 Lv.43／46 | 7,434／8,007 | `CORE_MECHANICS_SPEC` 第 2 節公式 |
 | 回復藥水／釘鞋 | 300／900 Col | 本層定價 |
+| 支線獎勵 | 最多 900 Col 加藥水 ×2 | 不給越階裝備 |
 | 長劍強化 +1／+2／+3 | 600／1,100／1,800 Col 加素材 | 黑岩鋼，不越階 |
 
 ## 7. 可玩版本
 
-3D 版本在 `docs/demos/floor-029/`。本頁標「遊戲」的數值以那裡的程式為準。完工標準的對照在 [`gold-checklist.md`](./gold-checklist.md)。
+[3D 可玩版](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-029/)可以從頭玩到守層 Boss，兩種結局。本頁標「遊戲」的數值以那裡的程式為準。完工標準的對照在 [`gold-checklist.md`](./gold-checklist.md)。
 
 ## 8. 其他規格
 
@@ -133,4 +134,5 @@ human_reviewed: true
 - 音樂與聲景：[`audio.md`](./audio.md)
 - 劍技：[`skills/`](./skills/)
 - 機讀地圖與數值：[`design-spec.yaml`](./design-spec.yaml)
+- 怪物、素材與裝備表：[`items.yaml`](./items.yaml)
 - 傳聞與查證：[`rumors/notes.md`](./rumors/notes.md)

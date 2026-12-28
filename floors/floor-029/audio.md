@@ -6,12 +6,12 @@ license: "CC-BY-SA-4.0"
 ai_assisted: true
 ai_role: "AI 作曲與合成，全部由程式即時產生，層主已審閱"
 human_curator: "@dick12339-arch"
-human_reviewed: true
+human_reviewed: false
 ---
 
 # 🎵 第 29 層音樂與聲景規格
 
-全部原創，由瀏覽器即時合成，沒有音檔，也沒有使用官方原聲帶。樂譜寫在製作中的 3D 版本裡，會另外送 PR。
+全部原創，由瀏覽器即時合成，沒有音檔，也沒有使用官方原聲帶。樂譜在 `docs/demos/floor-029/js/audio.js`。
 
 ## 1. 曲目
 

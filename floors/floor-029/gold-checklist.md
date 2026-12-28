@@ -5,12 +5,12 @@ version: "1.0"
 ai_assisted: true
 ai_role: "AI 對照程式與測試結果整理，層主已審閱"
 human_curator: "@dick12339-arch"
-human_reviewed: true
+human_reviewed: false
 ---
 
 # 第 29 層完工標準對照（Aincrad Gold Standard v1.0）
 
-對照 [`AINCRAD_GOLD_STANDARD.md`](../../AINCRAD_GOLD_STANDARD.md)，版本 v0.17.0。目前段位是 `🟣 3D 實機演進中`，**還不能申請 `🟢 攻略級完工`**。
+對照 [`AINCRAD_GOLD_STANDARD.md`](../../AINCRAD_GOLD_STANDARD.md)，版本 v0.18.0。目前段位是 `🟣 3D 實機演進中`，**還不能申請 `🟢 攻略級完工`**。
 
 - **有**：程式裡做了，也在桌面 Chromium 用自動測試或截圖看過。
 - **部分**：做了一部分，或只有間接證據。
