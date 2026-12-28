@@ -14,7 +14,7 @@ import { createBag as mkBag } from '../docs/demos/floor-085/drops.js';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { freeSpot } from '../docs/demos/floor-085/hud-layout.js';
-import { Collider } from '../docs/demos/floor-085/collide.js';
+import { Collider, nearestFree } from '../docs/demos/floor-085/collide.js';
 import { EarlyTap, EARLY, PlayerCombat, PLAYER, COMBO, SKILLS, GUARD, DODGE, rollShare, STATUS, FOE_STATS, foeDamageMul, dealDamage, Trihead, TRIHEAD } from '../docs/demos/floor-085/combat.js';
 import { dodgeStep } from '../docs/demos/floor-024/mover.js';
 import { SIDE } from '../docs/demos/floor-085/quest.js';
@@ -311,6 +311,13 @@ await test('任務：第一、二章流程與旗標；看完三處才可改圖�
   const r = q.interact('slope'); assert.equal(r.choice.id, 'lights');
   const bad = q.choose('lights', 0); assert.ok(!bad.ok && bad.retry); assert.ok(!q.flag('flag_f085_lights_read'));
   assert.ok(q.choose('lights', 1).ok); assert.ok(q.flag('flag_f085_lights_read')); assert.equal(q.step.id, 'flow');
+});
+await test('導板轉到人站的地方時，讓到最近的空位；站得住就不動', () => {
+  const c = new Collider(), before = c.addBox(0, 0, 1.3, 0.15, 0), after = c.addBox(0, 0, 1.3, 0.15, 1.1), ok = (x, y) => !c.blocked(x, y);
+  after.off = true; assert.ok(ok(-0.3, -0.6)); assert.equal(nearestFree(-0.3, -0.6, ok), null);
+  before.off = true; after.off = false; assert.ok(!ok(-0.3, -0.6));
+  const to = nearestFree(-0.3, -0.6, ok); assert.ok(ok(to.x, to.y)); assert.ok(Math.hypot(to.x + 0.3, to.y + 0.6) < 0.8);
+  assert.equal(nearestFree(0, 0, () => false), null);
 });
 await test('任務：第三、四章石釘、走錯回岔口、導板與拉桿；人在石脊上不復位', () => {
   const q = new Quest(null); q.s.step = 3; q.set('flag_f085_lights_read'); q.set('flag_f085_route_taken');

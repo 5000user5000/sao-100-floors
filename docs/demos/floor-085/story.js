@@ -132,6 +132,7 @@ export class Story {
     this.blockFull.off = open; for (const b of this.blockSides) b.off = !open;
     this.sl.waterY = open ? -0.7 : 0.15; this.sl.ridgeY = open ? 0.1 : -0.6;
     { const turned = !!(this.quest.s.sluice.plate || fixed); this.sl.plate.rotation.y = turned ? 1.1 : 0; this.platePose[0].off = turned; this.platePose[1].off = !turned; }
+    this.onShift?.(); // 導板或水槽換了位置，人站在上面就讓開
     this.sl.armG.rotation.z = fixed ? 1.0 : 0;
     if (instant) { this.sl.water.position.y = this.sl.waterY; this.sl.ridge.position.y = this.sl.ridgeY; }
   }

@@ -17,7 +17,7 @@ import { mergeGeometries, mergeVertices } from '../floor-010/vendor/utils/Buffer
 import { buildPlazaDress, buildStreetDress, buildHallDress, buildShroudDress, buildBountyDress, buildGrottoFerns, buildPassageDress, buildGodRays, buildPass12Dress } from './set-pieces.js';
 import { buildTown, buildZones, buildCave } from './places.js';
 import { Hud } from './hud.js';
-import { Collider } from './collide.js';
+import { Collider, nearestFree } from './collide.js';
 import { Kit, LIFT, blobShadow, hallDisc, onFloor } from './kit.js';
 import { loadModels, placeBuildings, Foes, Boss } from './models.js';
 import { Quest, SLUICE, INN_PRICE, SPOTS as QSPOTS, minimapPois } from './quest.js';
@@ -389,6 +389,7 @@ function rollContacts(ph) {
   rolledTo = now;
 }
 const story = new Story({ scene, quest, hud, collider, state, lowSpec, onTravel: (id) => travel(NODES.find((n) => n.id === id)), fight });
+story.onShift = () => { const to = nearestFree(state.x, state.y, ok); if (to) Object.assign(state, to); };
 await story.loadNpcs();
 for (const n of [...Object.values(story.npcs), ...story.folk]) lightPeople(n.g);
 // 目前任務目標的暖色描邊（共用 outline，和第 24 層相同）；只有機關房的導板與拉桿是獨立模型
@@ -793,7 +794,7 @@ function frame() {
   if (!burst?.cutting) fight.update(dt, t); // 大招特寫期間戰鬥暫停
   if (fight.exp !== savedExp) saveExp(store, savedExp = fight.exp);
   story.update(dt, t); sylvern.update(dt);
-  potions.update(dt);
+  if (!burst?.cutting) potions.update(dt); // 特寫期間戰鬥暫停，藥水也暫停
   { const k = potions.pick(), n = k ? bag.count(POTIONS[k].id) : 0, cd = Math.ceil(potions.cooldown); potionBtn.classList.toggle('off', !k); potionN.textContent = cd ? `${cd}s` : k ? `×${n}` : ''; }
   if (life.update() && !story.near && !story.open) { const p = document.getElementById('prompt'); p.classList.add('on'); p.textContent = `E　${life.label(life.near)}`; lifePrompt = true; } else if (lifePrompt && !story.near) { document.getElementById('prompt').classList.remove('on'); lifePrompt = false; }
   loot.update(dt, t, state.x, state.y);

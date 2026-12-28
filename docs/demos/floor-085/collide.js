@@ -1,3 +1,13 @@
+// 會動的機關轉到人站的地方時，由近到遠找一個站得住的位置；本來就站得住回傳 null
+export function nearestFree(x, y, ok, reach = 3) {
+  if (ok(x, y)) return null;
+  for (let r = 0.1; r <= reach; r += 0.1) for (let i = 0; i < 24; i++) {
+    const a = i * Math.PI / 12, nx = x + Math.cos(a) * r, ny = y + Math.sin(a) * r;
+    if (ok(nx, ny)) return { x: nx, y: ny };
+  }
+  return null;
+}
+
 // 平面碰撞：旋轉矩形（建築 COL_* 盒）與圓（樹幹、柱、Boss），以 4 公尺格雜湊查詢。不依賴 three.js，供測試直接使用。
 // 座標為樓層平面 (x 東, y 北)。
 
