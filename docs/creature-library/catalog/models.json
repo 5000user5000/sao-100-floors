@@ -589,7 +589,7 @@
     "sources": [
       {
         "path": "demos/floor-015/world-assets.js",
-        "line": 3915,
+        "line": 3921,
         "anchor": "if (typeId === 'brine_hermit')"
       },
       {
@@ -611,7 +611,7 @@
     "sources": [
       {
         "path": "demos/floor-015/world-assets.js",
-        "line": 3967,
+        "line": 3973,
         "anchor": "if (typeId === 'reef_monitor')"
       },
       {
@@ -633,7 +633,7 @@
     "sources": [
       {
         "path": "demos/floor-015/world-assets.js",
-        "line": 3989,
+        "line": 3995,
         "anchor": "if (typeId === 'cable_osprey')"
       },
       {
@@ -655,7 +655,7 @@
     "sources": [
       {
         "path": "demos/floor-015/world-assets.js",
-        "line": 4010,
+        "line": 4016,
         "anchor": "if (typeId === 'hollow_lobster')"
       },
       {
@@ -677,7 +677,7 @@
     "sources": [
       {
         "path": "demos/floor-015/world-assets.js",
-        "line": 3882,
+        "line": 3888,
         "anchor": "function buildMonsterRig("
       },
       {
@@ -721,12 +721,12 @@
     "sources": [
       {
         "path": "demos/floor-015/game.js",
-        "line": 541,
+        "line": 575,
         "anchor": "function buildCrassusBossRig("
       },
       {
         "path": "demos/floor-015/game.js",
-        "line": 3086,
+        "line": 3118,
         "anchor": "_updateBoss(dt) {"
       }
     ],

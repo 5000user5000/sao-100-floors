@@ -1,5 +1,6 @@
 // ai_assisted: true · human_reviewed: false
 // 近景五金與棚架支承。沿用原模型的座標、圖層與批次，遠景沿用封包內的 LOD。
+import { joinery } from './joinery.js';
 import { KIT_INDEX } from './kit-layers.js';
 
 const iron = KIT_INDEX.iron_forged, bronze = KIT_INDEX.bronze;
@@ -152,10 +153,12 @@ function detail(mesh, name) {
   }
 }
 
-export function fittings(item, lite = false) {
+export function fittings(item, lite = false, views = null) {
   const streetMesh = item.label === 'plaza' && item.cls === 'kit-3';
   if (item.lod > 1 || (!streetMesh && item.cls !== 'kit')) return null;
-  if (!streetMesh && !/^(stall_|canopy$|canopy_cream$|lamp_post$|fountain$|barrel(_salt|_water)?$|rail$)/.test(item.label)) return null;
+  const dress = views && !lite && item.lod === 0 && item.cls === 'kit' &&
+    !/^(goat|chicken|sheep|donkey|gull)/.test(item.label);
+  if (!streetMesh && !dress && !/^(stall_|canopy$|canopy_cream$|lamp_post$|fountain$|barrel(_salt|_water)?$|rail$)/.test(item.label)) return null;
   const dye = /fish|cloth|cream|produce_b/.test(item.label) ? [9, 43, 54, 226] : [63, 9, 6, 226];
   const vertices = [], indices = [];
   const mesh = {
@@ -176,6 +179,7 @@ export function fittings(item, lite = false) {
   if (streetMesh) retainingWall(mesh);
   if (item.label.startsWith('stall_')) rack(mesh, item.label);
   if (!lite && item.lod === 0) detail(mesh, item.label);
+  if (dress) joinery(item, views, mesh);
   if (!vertices.length) return null;
   // 若未來替換了素材且尺寸不符，不讓無號整數座標繞回遠處。
   for (const v of vertices) {

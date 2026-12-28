@@ -110,6 +110,28 @@ const FRAG_MAP = /* glsl */`
       c = mix(c, relief * vKTint.rgb, 0.48) * mineral;
     }
   }
+  // Stagger courses on slate and shakes. Use the original roof UVs so a
+  // return, dormer or rotated windmill gets its own slope and grain.
+  if (kl == ${KIT_INDEX.roof_slate}.0 || kl == ${KIT_INDEX.roof_shingle}.0) {
+    vec2 tile = vKUv*vec2(11.,9.);
+    tile.x += .5*mod(floor(tile.y),2.);
+    vec2 f = fract(tile);
+    float clear = 1.-smoothstep(.11,.40,length((abs(kdx)+abs(kdy))*10.));
+    float edge = min(min(f.x,1.-f.x),f.y);
+    float split = 1.-smoothstep(.012,.071,edge);
+    float shade = kHash(floor(tile));
+    c *= mix(1.,(.73+.52*shade)*(1.-.57*split),clear);
+    kTn.y += clear*(.29*split-.08);
+    kr = mix(kr,.37+.34*shade,clear*.65);
+  }
+  if (kl == ${KIT_INDEX.window_leaded}.0 || kl == ${KIT_INDEX.stained_glass}.0) {
+    vec2 pane = fract(vKUv*6.);
+    float glass = smoothstep(.012,.06,min(min(pane.x,1.-pane.x),min(pane.y,1.-pane.y)));
+    vec3 eye = normalize(cameraPosition-vKPos);
+    float sky = smoothstep(-.15,.8,reflect(-eye,kN).y);
+    c = mix(c,c*vec3(.58,.74,.83)+vec3(.09,.14,.19)*sky,glass*.72);
+    kr = mix(.63,.19,glass);
+  }
   float up = smoothstep(-0.2, 0.75, kN.y); kSalt = 0.0;
   if (vKMix.x > 0.004) { vec2 sp = abs(vKNrm.y) > 0.6 ? vKPos.xz : vec2(vKPos.x + vKPos.z, vKPos.y); float sn = kNoise(sp * 2.3) * 0.55 + kNoise(sp * 7.1) * 0.3 + kNoise(sp * 19.0) * 0.15; kSalt = smoothstep(1.0 - vKMix.x * 1.15, 1.12 - vKMix.x * 0.95, sn * 0.72 + up * 0.28); vec4 s = texture(uKitA, vec3(sp * 0.42, ${KIT_INDEX.salt_granular.toFixed(1)})); c = mix(c, s.rgb * 0.94, kSalt * 0.92); kr = mix(kr, 0.78, kSalt); kTn = mix(kTn, vec3(0.0, 0.0, 1.0), kSalt * 0.6); }
   // 潮間帶：目前水位以下及飛濺帶變深變亮，18 m 高潮線以下有藻痕
@@ -143,7 +165,7 @@ export function createKitMaterial(uniforms, { name = 'disc-kit', side = THREE.Fr
         #endif
       }`);
   };
-  m.customProgramCacheKey = () => 'f015-disc-kit-11'; return m;
+  m.customProgramCacheKey = () => 'f015-disc-kit-12'; return m;
 }
 /** 將 kit GLB 的一個 mesh 轉成執行期幾何：位置還原成 float32，其餘維持壓縮格式。 */
 export function toKitGeometry(mesh) {

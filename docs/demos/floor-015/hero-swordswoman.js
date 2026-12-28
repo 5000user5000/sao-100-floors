@@ -1,8 +1,9 @@
-// ai_assisted: true · human_reviewed: true
+// ai_assisted: true · human_reviewed: false
 // The second playable hero: a swordswoman with long black hair, half cape and a longsword. Original design by the floor owner.
 // She stands on the same bone names and rest pose as the first hero, so the shared clip library drives her as it is.
 // Colour, roughness, metal and occlusion are kept per vertex; one image carries the face and the woven patterns.
 import * as THREE from 'three';
+import { finish } from './surface-finish.js';
 import { getSmartGltfLoader } from '../../shared/models/rig-loader.js';
 import { withFileUrl } from './disc/files.js';
 import { createStrands } from './hero-strands.js';
@@ -65,6 +66,7 @@ function material(kind, skin, limbs) {
 float flesh = vMatter.z * (1. - .85 * painted); reflectedLight.indirectDiffuse *= mix(vec3(1.), vec3(1.34, 1.13, 1.02), flesh); reflectedLight.directDiffuse *= mix(vec3(1.), vec3(1.10, 1.02, .96), flesh); reflectedLight.indirectSpecular *= mix(.5, 1., vMatter.y) * (1. - .7 * flesh); reflectedLight.directSpecular *= 1. - .6 * flesh;`));
   };
   m.customProgramCacheKey = () => `f015-swordswoman-${kind}`;
+  finish(m, kind);
   return m;
 }
 
@@ -115,6 +117,9 @@ export async function loadSwordswoman(clips) {
     const mesh = new THREE.SkinnedMesh(join(list, kind), material(kind, skin, limbs)); mesh.name = kind; mesh.frustumCulled = false; mesh.castShadow = mesh.receiveShadow = true;
     mesh.bind(skeleton, frame); model.add(mesh); return mesh; // the bind matrix also undoes the 16-bit packing
   });
+  const clasp = makeClasp();
+  clasp.applyMatrix4(inverse[nodes.indexOf(byName.get('Chest'))]);
+  byName.get('Chest').add(clasp);
   const weapon = new THREE.Group(); weapon.name = 'swordswoman_sword';
   sword.scene.updateMatrixWorld(true); sword.scene.traverse((n) => { if (n.isMesh) { const g = join([n.geometry], 'sword'), m = new THREE.Mesh(g, material('steel', skin, limbs)); m.applyMatrix4(n.matrixWorld); m.castShadow = m.receiveShadow = true; weapon.add(m); } });
   const arm = byName.get('ArmL'), cape = byName.get('CapeRoot'), armRest = arm.quaternion.clone().invert(), capeRest = cape.quaternion.clone(), turn = new THREE.Quaternion(), none = new THREE.Quaternion();
@@ -144,8 +149,42 @@ export async function loadSwordswoman(clips) {
     },
     /** Puts her longsword back into its scabbard, for when she carries something else. */
     sheathe() { weapon.position.fromArray(rig.sheath.at); weapon.quaternion.fromArray(rig.sheath.turn); bone('Scab1').add(weapon); },
-    dispose() { skin.dispose(); weapon.traverse((n) => { n.geometry?.dispose(); n.material?.dispose(); }); },
+    dispose() { clasp.geometry.dispose(); clasp.material.dispose(); skin.dispose(); weapon.traverse((n) => { n.geometry?.dispose(); n.material?.dispose(); }); },
     /** Seats the palm socket where her own fist closes. */
     seat(socket) { socket.position.fromArray(rig.palm.at); socket.quaternion.fromArray(rig.palm.turn); }
   };
+}
+
+// Chased brass tide dial. One coloured mesh on the harness, in bind metres.
+// The outer cage cups the existing garnet on the crossing of the cape strap.
+function makeClasp() {
+  const xyz = [], colors = [];
+  function set(geo, shade, x,y,z, angle=0) {
+    const g = geo.index ? geo.toNonIndexed() : geo;
+    const c = new THREE.Color(shade);
+    g.rotateZ(angle).translate(x,y,z);
+    for (let i=0;i<g.attributes.position.count;i++) {
+      const p = g.attributes.position;
+      xyz.push(p.getX(i),p.getY(i),p.getZ(i));
+      colors.push(c.r,c.g,c.b);
+    }
+  }
+  const brass = 0xe2af61;
+  set(new THREE.TorusGeometry(.034,.0034,6,24),brass,0,0,0);
+  set(new THREE.TorusGeometry(.025,.002,6,16),0x764627,0,0,.002);
+  for (let i=0;i<8;i++) {
+    const a = i*Math.PI/4;
+    const fin = new THREE.OctahedronGeometry(1).scale(.006,i%2 ? .014 : .021,.004);
+    set(fin,brass,-.026*Math.sin(a),.026*Math.cos(a),.005,a);
+  }
+  set(new THREE.IcosahedronGeometry(.018,1).scale(.85,1,.65),0xb4222b,0,0,.007);
+  set(new THREE.OctahedronGeometry(.009).scale(.7,1.6,.6),brass,0,-.052,.004);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(xyz,3));
+  geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+  geo.rotateY(.32).translate(.104,1.293,.133);
+  geo.computeVertexNormals();
+  const pin = new THREE.Mesh(geo,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.31,metalness:.68}));
+  pin.name = 'tide-dial';
+  return pin;
 }

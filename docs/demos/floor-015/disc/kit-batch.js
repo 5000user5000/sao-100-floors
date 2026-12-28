@@ -15,7 +15,7 @@ export class KitLibrary {
     const details = new Map();
     let tail = nv;
     for (const p of packs) for (const m of p.items) {
-      const part = fittings(m, LITE);
+      const part = fittings(m, LITE, p.views);
       if (!part) continue;
       details.set(m, part);
       nv += part.vertices.length;

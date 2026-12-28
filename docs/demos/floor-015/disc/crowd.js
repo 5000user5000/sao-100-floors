@@ -1,6 +1,6 @@
 // 外圈居民：約九百個站位，只畫玩家附近的數十人。骨架動作先烘成貼圖，同一種人一次繪製。
 // 模型沿用第 24 層鎮民與共用 NPC（tools 減面後打包成 data/people.bin），不另外下載原始檔。
-// ai_assisted: true · human_reviewed: true
+// ai_assisted: true · human_reviewed: false
 import * as THREE from 'three';
 import { loadTextureArray } from './tex-array.js';
 import { gunzip, walkHeight, fieldHeight, fieldControl, pushOut } from './field.js';
@@ -184,7 +184,12 @@ export class DiscCrowd {
     mat.onBeforeCompile = (s) => { vs(s); applyAir(s, 'vPw'); s.vertexShader = s.vertexShader.replace('#include <beginnormal_vertex>', 'vec3 objectNormal = normal, pp = position; person(pp, objectNormal);').replace('#include <begin_vertex>', 'vec3 transformed = pp;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nprecision highp sampler2DArray; uniform sampler2DArray uPA, uPN; uniform float uLayer, uJ; varying vec2 vUv2; varying vec3 vPw, vCl; float gR2;')
         .replace('#include <map_fragment>', /* glsl */`{ vec4 a = texture(uPA, vec3(vUv2, uLayer)); vec3 c = a.rgb; float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b)), sat = (mx - mn) / max(mx, 0.001), skin = step(c.b, c.g) * step(c.g, c.r) * smoothstep(0.30, 0.42, c.r) * smoothstep(0.12, 0.22, sat) * (1.0 - smoothstep(0.62, 0.78, sat)); float l = dot(c, vec3(0.3, 0.59, 0.11));
-          if (uJ > 0.5) { vec3 k = mix(vec3(l), c, 0.62) * vCl * 0.74; k = mix(k, k * 0.72, smoothstep(0.55, 0.9, l)); c = mix(k, c * 0.80, skin); } diffuseColor.rgb = c; gR2 = clamp(a.a, 0.2, 1.0); }`)
+          if (uJ > 0.5) { vec3 k = mix(vec3(l), c, 0.62) * vCl * 0.74; k = mix(k, k * 0.72, smoothstep(0.55, 0.9, l)); c = mix(k, c * 0.80, skin); } float fade = 1.-smoothstep(3.,12.,distance(vPw,cameraPosition));
+          float twill = sin(456.*vUv2.x)*cos(338.*vUv2.y);
+          float cloth = (1.-skin)*smoothstep(.32,.78,a.a);
+          c *= 1.+cloth*fade*.115*twill;
+          diffuseColor.rgb = c*mix(vec3(1.),vec3(1.09,1.01,.94),skin);
+          gR2 = clamp(a.a+.07*fade*twill*cloth,0.26,.94); }`)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gR2;')
         .replace('#include <normal_fragment_maps>', real ? /* glsl */`{ vec2 nx = texture(uPN, vec3(vUv2, uLayer)).rg * 2.0 - 1.0; vec3 q0 = dFdx(-vViewPosition), q1 = dFdy(-vViewPosition); vec2 s0 = dFdx(vUv2), s1 = dFdy(vUv2); vec3 a1 = cross(q1, normal), b1 = cross(normal, q0), Tn = a1 * s0.x + b1 * s1.x, Bn = a1 * s0.y + b1 * s1.y; float d1 = max(dot(Tn, Tn), dot(Bn, Bn)), k1 = d1 == 0.0 ? 0.0 : inversesqrt(d1); normal = normalize(Tn * nx.x * k1 - Bn * nx.y * k1 + normal * sqrt(max(0.05, 1.0 - dot(nx, nx)))); }` : ''); };
     mat.customProgramCacheKey = () => `f015-disc-crowd-${real ? 1 : 0}-1`;

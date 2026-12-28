@@ -7,6 +7,7 @@
  */
 
 import * as THREE from 'three';
+import { finish } from './surface-finish.js';
 import {
   getSmartGltfLoader,
   enhanceNativePbrMaterial
@@ -283,6 +284,7 @@ export async function loadFloor15Kirito({
           if (!m) return;
           enhanceNativePbrMaterial(m, 'player');
           if (!fine) applyWarmSkinLift(m, [1.45, 1.22, 1.20]); // reads a skin mask only the lighter model carries
+          finish(m);
         });
       }
     });
