@@ -1,8 +1,10 @@
 // 第 10 層共用存檔：docs/shared/aincrad-save/save.js
-// flag_f010_* → world_flags；flag_f010_boss_cleared → clearBoss()；進度與內容存檔 → floor010_world
+// flag_f010_* → world_flags；flag_f010_boss_ichimonji_defeated 或 flag_f010_boss_cleared → clearBoss()；進度與內容存檔 → floor010_world
 import { openSave } from '../../../../shared/aincrad-save/save.js';
 
 const BOSS_FLAG = 'flag_f010_boss_cleared';
+// 打倒一文字時任務實際寫入的旗標（js/content/quests.js）
+const BOSS_DEFEATED_FLAG = 'flag_f010_boss_ichimonji_defeated';
 
 export async function createFloorSave({ onNotice } = {}) {
   const store = openSave({
@@ -38,6 +40,7 @@ export async function createFloorSave({ onNotice } = {}) {
           if (!k.startsWith('flag_f010_')) continue;
           if (k === BOSS_FLAG) { if (v) w.clearBoss(); continue; }
           w.setFlag(k, v);
+          if (k === BOSS_DEFEATED_FLAG && v) w.clearBoss();
         }
         const prev = w.world() || {};
         const { flags: _f, ...rest } = payload;
