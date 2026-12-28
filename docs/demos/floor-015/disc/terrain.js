@@ -37,7 +37,23 @@ precision highp sampler2DArray; uniform sampler2DArray uKitA, uKitN; uniform flo
 ${FIELD_GLSL}
 vec3 gN; float gR, gAo;
 // 以低頻雜訊挑兩個偏移量取樣後混合，消除重複圖樣
-void tap(float l, vec2 uv, vec2 dx, vec2 dy, float k, out vec4 a, out vec2 n) { float q = k * 6.0, i = floor(q), f = fract(q); vec2 o0 = sin(vec2(3.0, 7.0) * i) * 0.5, o1 = sin(vec2(3.0, 7.0) * (i + 1.0)) * 0.5; vec4 a0 = textureGrad(uKitA, vec3(uv + o0, l), dx, dy), a1 = textureGrad(uKitA, vec3(uv + o1, l), dx, dy); float m = smoothstep(0.2, 0.8, f - 0.12 * (a0.a - a1.a)); a = mix(a0, a1, m); n = mix(textureGrad(uKitN, vec3(uv + o0, l), dx, dy).rg, textureGrad(uKitN, vec3(uv + o1, l), dx, dy).rg, m) * 2.0 - 1.0; }
+void tap(float l, vec2 uv, vec2 dx, vec2 dy, float k, out vec4 a, out vec2 n) {
+  float q = k * 6.0, i = floor(q), f = fract(q);
+  vec2 base = vec2(3.0, 7.0);
+  // The alpha correction is bounded by +/-0.12. Skip the other sample
+  // pair only where its smoothstep weight is provably zero.
+  if (f <= 0.08 || f >= 0.92) {
+    vec3 p = vec3(uv + sin(base * (i + step(.92, f))) * 0.5, l);
+    a = textureGrad(uKitA, p, dx, dy);
+    n = textureGrad(uKitN, p, dx, dy).rg * 2.0 - 1.0;
+    return;
+  }
+  vec3 p0 = vec3(uv + sin(base*i)*.5,l), p1 = vec3(uv + sin(base*(i+1.))*.5,l);
+  vec4 a0 = textureGrad(uKitA,p0,dx,dy), a1 = textureGrad(uKitA,p1,dx,dy);
+  float m = smoothstep(.2,.8,f - .12*(a0.a-a1.a));
+  a = mix(a0,a1,m);
+  n = mix(textureGrad(uKitN,p0,dx,dy).rg,textureGrad(uKitN,p1,dx,dy).rg,m)*2.-1.;
+}
 void shadeDisc(out vec3 col) {
   vec2 w = vP.xz; float h = vP.y, dist = distance(cameraPosition, vP); vec4 t = texture(uNt, discUv(w)); vec2 g = t.rg * 2.0 - 1.0; vec3 N0 = normalize(vec3(g.x, sqrt(max(0.02, 1.0 - dot(g, g))), g.y)); vec4 c = texture(uCt, discUv(w)); gAo = t.b;
   float slope = length(N0.xz) / N0.y, m0 = n2(w / 210.0), m1 = n2(w / 61.0), m2 = n2(w / 17.0), m3 = n2(w / 4.3), m4 = n2(w * 1.1); float jag = (m3 - 0.5) * 0.5 + (m4 - 0.5) * 0.3;
@@ -62,6 +78,8 @@ void shadeDisc(out vec3 col) {
   // 泥路：車轍沿著路緣等距線走，低窪處積水映天
   float rd = road * land * (1.0 - fieldM), nr = 1.0 - smoothstep(60.0, 190.0, dist), pud = 0.0; if (rd * nr > 0.01) {
     float cr = c.r + (m3 - 0.5) * 0.10, rut = (smoothstep(0.66, 0.72, cr) - smoothstep(0.77, 0.83, cr)) * (1.0 - pave) * (0.55 + 0.45 * m2); float low = n2(w / 2.1 + 19.0) * 0.62 + n2(w / 0.8 + 4.0) * 0.20 + n2(w / 15.0 + 2.0) * 0.30 + rut * 0.15 - (L[i0] == ${K.cobble_rough}.0 ? 0.10 : 0.0) - (dot(cc, vec3(0.33)) - 0.12) * 0.5; float flatK = 1.0 - smoothstep(0.05, 0.13, slope);
+    // Rain joins the ruts into pools, leaving the raised gravel rough.
+    low += uWet * flatK * (.13 + .09*rut);
     float damp_ = smoothstep(0.62, 0.80, low) * rd * nr; pud = smoothstep(0.80, 0.85, low) * smoothstep(0.7, 0.95, road) * nr * flatK * land; cc *= mix(1.0, 0.70, rut * rd * nr); cc *= mix(1.0, 0.70, damp_); rr = mix(rr, 0.62, damp_); nn.y += rut * 0.10; cc = mix(cc, cc * vec3(0.80, 0.78, 0.75) + vec3(0.006, 0.007, 0.008), pud); rr = mix(rr, 0.07, pud); nn *= 1.0 - pud; }
   vec3 Nw = normalize(vec3(N0.x + nn.x * 0.9, N0.y, N0.z - nn.y * 0.9));
   if (rock > 0.01) {
@@ -69,7 +87,9 @@ void shadeDisc(out vec3 col) {
     if (b.x > 0.12) { vec2 u = vP.zy; tap(ly, u * s, pdx.zy * s, pdy.zy * s, kk, ta, e); A += ta * b.x; pn += vec3(0.0, -e.y, e.x) * b.x; F += textureGrad(uKitA, vec3(u * s2, ly), pdx.zy * s2, pdy.zy * s2).rgb * b.x; }
     if (b.z > 0.12) { vec2 u = vP.xy; tap(ly, u * s, pdx.xy * s, pdy.xy * s, kk, ta, e); A += ta * b.z; pn += vec3(e.x, -e.y, 0.0) * b.z; F += textureGrad(uKitA, vec3(u * s2, ly), pdx.xy * s2, pdy.xy * s2).rgb * b.z; }
     if (b.y > 0.12) { vec2 u = vP.xz; A += textureGrad(uKitA, vec3(u * s, ly), wdx * s, wdy * s) * b.y; e = textureGrad(uKitN, vec3(u * s, ly), wdx * s, wdy * s).rg * 2.0 - 1.0; pn += vec3(e.x, 0.0, -e.y) * b.y; F += textureGrad(uKitA, vec3(u * s2, ly), wdx * s2, wdy * s2).rgb * b.y; }
-    float bw = step(0.12, b.x) * b.x + step(0.12, b.y) * b.y + step(0.12, b.z) * b.z; A /= bw; F /= bw; pn /= bw; vec3 rc = mix(A.rgb, A.rgb * F / 0.30, 0.55); rc *= 0.86 + 0.3 * m2; float strata = n2(vec2(h * 0.55 + m2 * 2.0, m1 * 3.0)); rc *= 0.84 + 0.32 * strata; rc = mix(rc, rc * vec3(0.50, 0.53, 0.57), bas * 0.85);
+    float bw = step(0.12, b.x) * b.x + step(0.12, b.y) * b.y + step(0.12, b.z) * b.z; A /= bw; F /= bw; pn /= bw; vec3 rc = mix(A.rgb, A.rgb * F / 0.30, 0.55); rc *= 0.86 + 0.3 * m2; float strata = n2(vec2(h * 0.55 + m2 * 2.0, m1 * 3.0)); float seam = smoothstep(.51,.66,strata) - smoothstep(.66,.78,strata);
+    rc *= mix(vec3(.66,.71,.78),vec3(1.21,1.13,1.04),strata) * (1.-.16*seam);
+    pn.y += .17*seam; rc = mix(rc, rc * vec3(0.50, 0.53, 0.57), bas * 0.85);
     float salt = smoothstep(17.4, 19.0, h) * (1.0 - smoothstep(20.0, 42.0, h + (m2 - 0.5) * 16.0)) * smoothstep(0.50, 0.74, n2(vec2(w.x + w.y, h * 0.30) * 0.23) * 0.5 + m1 * 0.3 + m3 * 0.25 + (A.a - 0.5) * 0.35); rc = mix(rc, vec3(0.62, 0.61, 0.58) * (0.65 + 0.6 * A.a), salt * 0.78);
     float led = smoothstep(0.52, 0.78, N0.y + jag * 0.35) * land; rc = mix(rc, vec3(0.105, 0.115, 0.045) * (0.6 + 0.9 * m4), led * 0.7);
     rc *= vCr; cc = mix(cc, rc, rock); rr = mix(rr, 0.9, rock); Nw = normalize(mix(Nw, normalize(N0 + pn * 0.95), rock));

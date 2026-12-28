@@ -55,7 +55,14 @@ export function installFloor15Grade() {
   // The key stays warm. Let scattered skylight reach up-facing stone
   // and carry a weaker warm bounce into the undersides of the eaves.
   irradiance = max(irradiance, bounce);
-  irradiance *= mix(vec3(1.06,1.01,.98),vec3(.87,.98,1.14),skyShare);
+  // Warm bounce under eaves and a cool horizon along vertical surfaces.
+  float horizon = 1.0 - abs(fjordNormal.y);
+  irradiance *= mix(vec3(1.14,1.01,.91),vec3(.79,.94,1.14),skyShare);
+  #if NUM_DIR_LIGHTS > 0
+    float back = max(0., -dot(geometryNormal,directionalLights[0].direction));
+    irradiance += vec3(.09,.16,.23)*horizon*back;
+    irradiance += vec3(.20,.123,.057)*max(0.,-fjordNormal.y);
+  #endif
 #endif
 `;
   if (chunk.tonemapping_pars_fragment.includes(LOOK_HOOK)) {
@@ -91,12 +98,18 @@ export function installFloor15Grade() {
 	if ( fogMist.x > 0.0 ) {
 		// Height mist integrated along the ray: thick over the water, gone at the cliff tops.
 		float fogK = fogRay.y / fogMist.z;
-		float fogRun = abs( fogK ) > 0.001 ? ( 1.0 - exp( - fogK ) ) / fogK : 1.0;
-		float fogAmt = fogMist.x * min( fogLen, 900.0 ) * exp( - max( cameraPosition.y - fogMist.y, 0.0 ) / fogMist.z ) * fogRun;
+		// Integrate from the lower endpoint to keep long downward rays finite.
+		float drop = abs(fogK);
+		float fogRun = drop > .001 ? (1. - exp(-drop)) / drop : 1.;
+		float fogAmt = fogMist.x * min( fogLen, 900.0 ) * exp( - max( cameraPosition.y + min(0.,fogRay.y) - fogMist.y, 0.0 ) / fogMist.z ) * fogRun;
 		fogFactor = 1.0 - ( 1.0 - fogFactor ) * exp( - min( fogAmt, 1.35 ) );
 	}
 	float fogGlow = max( dot( fogRay / fogLen, fogSunDir ), 0.0 );
-	fogGlow = fogGlow * fogGlow * fogGlow;
+	// Layer the cliffs without veiling the nearby player.
+	float air = (1. - exp(-.00155 * max(0.,fogLen - 12.))) * smoothstep(12.,65.,fogLen);
+	float shaft = fogGlow*fogGlow; shaft *= shaft; shaft *= shaft;
+	fogFactor += (1.-fogFactor) * air * (.52+.42*shaft);
+	fogGlow = .78*fogGlow*fogGlow*fogGlow + 1.32*shaft*shaft;
 	gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor + fogSunCol * fogGlow, fogFactor );
 #endif`;
 

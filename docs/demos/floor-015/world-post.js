@@ -163,15 +163,19 @@ export function createFloor15PostPipeline(renderer, scene, camera) {
         vec3 cBounded = c / (1.0 + c * 0.34);
         c += glow * (uBloomStrength + 0.22 * dusk) * (1.0 - clamp(cBounded, 0.0, 1.0) * 0.78);
 
-        // Gentle linear HDR shoulder compression before display encoding (preserves Floor 041 midtones)
-        vec3 over = max(c - vec3(0.78), vec3(0.0));
-        c = min(c, vec3(0.78)) + over / (1.0 + over * 1.25);
+        // Roll off by the brightest channel, preserving the hue of a lantern
+        // or a sunlit salt face. The old per-channel curve exceeded 1.0.
+        float peak = max(max(c.r,c.g),c.b);
+        float over = max(0.,peak-.54);
+        float shoulder = .54 + over/(1.+over/.46);
+        c *= min(1.,shoulder/max(peak,.0001));
+        c = mix(c,vec3(shoulder),.33*smoothstep(1.25,5.,peak));
 
         // Linear -> sRGB gamma + anime-film Hermite S-curve contrast
         c = pow(max(vec3(0.0), c), vec3(0.45455));
         // Preserve the hue of shaded wood and skin through contact AO and the film curve.
         float mid = smoothstep(0.055, 0.38, dot(c, vec3(0.2126, 0.7152, 0.0722)));
-        c = mix(c, c * c * (3.0 - 2.0 * c), mix(0.04, 0.22, mid));
+        c = mix(c, c * c * (3.0 - 2.0 * c), mix(0.04, 0.31, mid));
 
         // Cool air-blue shadow lift + mood white-balance + subtle optical lens vignette
         c += uAirLift * (1.0 - c) * (1.0 - 0.52 * dusk);

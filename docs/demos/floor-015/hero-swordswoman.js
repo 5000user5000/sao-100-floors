@@ -7,6 +7,7 @@ import { tailor, fastenCape } from './yorin-cut.js';
 import { finish } from './surface-finish.js';
 import { getSmartGltfLoader } from '../../shared/models/rig-loader.js';
 import { withFileUrl } from './disc/files.js';
+import { createYorinMotion } from './yorin-motion.js';
 import { createStrands } from './hero-strands.js';
 
 const DIR = new URL('./models/disc/', import.meta.url), RIG = new URL('./hero-swordswoman.json', import.meta.url), SKIN = new URL('./textures/disc/swordswoman.webp', import.meta.url);
@@ -63,7 +64,14 @@ function material(kind, skin, limbs) {
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, own);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 _matter;\nvarying vec4 vMatter;\nvarying float vBindHeight;\nvarying vec2 vInk;\nvarying vec3 vFall;\nattribute vec2 ink;' + (kind === 'body' ? OUTSIDE : ''))
-      .replace('#include <skinning_vertex>', '#include <skinning_vertex>' + (kind === 'body' ? `\nfloat cloth = color.a; if (cloth > .05) { bool coat = cloth > .5; float share = smoothstep(.1, .5, coat ? (cloth - .5) * 2. : cloth * 2.); for (int i = coat ? 2 : 0; i < (coat ? 6 : 2); i++) transformed = clearOf(transformed, uLimbA[i].xyz, uLimbB[i].xyz, uLimbA[i].w, share); }` : ''))
+      // StandardMaterial has already combined the four bone transforms
+      // (including both bind matrices) for the normal and the hair tangent.
+      // Reuse the identical linear blend for position on this dense mesh.
+      .replace('#include <skinning_vertex>', `
+#ifdef USE_SKINNING
+  transformed = (skinMatrix * vec4(transformed,1.)).xyz;
+#endif
+` + (kind === 'body' ? `\nfloat cloth = color.a; if (cloth > .05) { bool coat = cloth > .5; float share = smoothstep(.1, .5, coat ? (cloth - .5) * 2. : cloth * 2.); for (int i = coat ? 2 : 0; i < (coat ? 6 : 2); i++) transformed = clearOf(transformed, uLimbA[i].xyz, uLimbB[i].xyz, uLimbA[i].w, share); }` : ''))
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMatter = _matter; vInk = ink;\nvBindHeight = 0.;\n#ifdef USE_SKINNING\nvBindHeight = (bindMatrix * vec4(position,1.)).y;\n#endif')
       // hair runs downwards: gravity laid onto the surface, turned with the bones
       .replace('#include <defaultnormal_vertex>', '#include <defaultnormal_vertex>\nvec3 fall = vec3(0., -1., 0.);\n#ifdef USE_SKINNING\nfall = (skinMatrix * vec4(fall, 0.)).xyz;\n#endif\nvFall = normalMatrix * fall;');
@@ -88,7 +96,7 @@ function material(kind, skin, limbs) {
 }` : ` // skin lets some light through: warmer in the shade, never grey
 float flesh = vMatter.z * (1. - .85 * painted); reflectedLight.indirectDiffuse *= mix(vec3(1.), vec3(1.14, 1.02, .98), flesh); reflectedLight.directDiffuse *= mix(vec3(1.), vec3(1.10, 1.02, .96), flesh); reflectedLight.indirectSpecular *= mix(.5, 1., vMatter.y) * (1. - .7 * flesh); reflectedLight.directSpecular *= 1. - .6 * flesh;`));
   };
-  m.customProgramCacheKey = () => `f015-swordswoman-${kind}`;
+  m.customProgramCacheKey = () => `f015-swordswoman-2-${kind}`;
   finish(m, kind);
   return m;
 }
@@ -150,6 +158,9 @@ export async function loadSwordswoman(clips) {
   const fists = ['L', 'R'].map((side) => ({ hand: bone('Hand' + side), all: bone('Fingers' + side), full: side === 'R', now: 0,
     joints: Object.entries(rig.closed).filter(([n]) => n.endsWith('.' + side)).map(([n, q]) => { const b = bone(n.replace('.', '')); return { b, open: b.quaternion.clone(), shut: new THREE.Quaternion().fromArray(q) }; }) }));
   const y = new THREE.Vector3(), toModel = new THREE.Matrix4();
+  const endpoints = LIMBS.flatMap(([a,b],i) => [
+    { joint: bone(a), value: limbs.a[i] }, { joint: bone(b), value: limbs.b[i] }
+  ]);
   const scabbard = bone('Scab1'), seam = [bone('Side2L'),bone('Side3L')];
   const axis = new THREE.Vector3(), outward = new THREE.Vector3(), lift = new THREE.Quaternion();
   // Capsule collisions can choose the inner side of the cloth on a long
@@ -159,8 +170,9 @@ export async function loadSwordswoman(clips) {
     axis.set(0,1,0).applyQuaternion(scabbard.quaternion);
     if (axis.y >= 0) return;
     let slope = axis.x / -axis.y;
+    toModel.copy(hip.matrixWorld).invert();
     for (const joint of seam) {
-      hip.worldToLocal(joint.getWorldPosition(y)).sub(scabbard.position);
+      y.setFromMatrixPosition(joint.matrixWorld).applyMatrix4(toModel).sub(scabbard.position);
       if (y.y < -.075) slope = Math.max(slope, (y.x+.021) / -y.y);
     }
     outward.copy(axis);
@@ -170,15 +182,19 @@ export async function loadSwordswoman(clips) {
   }
   return {
     model, meshes, weapon, grip: rig.grip, length: rig.length, height: rig.height, bone, triangles: rig.triangles,
+    controls: (still) => createYorinMotion(bone, still),
     animations: fitClips(clips, rig.legs),
     strands: (still) => createStrands({ model, bone, chains: Object.fromEntries(Object.entries(rig.chains).map(([n, c]) => [n, { ...c, ...LOOSE[n.replace(/[\dLR]+$/, '')] }])), still, solids: [...SOLIDS, ...PANELS], sheets: [['Fall0', 'Fall1', 'Fall2', 'Fall3', 'Fall4'], ['Cape0', 'Cape1', 'Cape2', 'Cape3']] }),
     /** The half cape is lifted by the arm under it. */
-    dress() { turn.copy(arm.quaternion).multiply(armRest); const a = 2 * Math.acos(Math.min(1, Math.abs(turn.w))); cape.quaternion.copy(none).slerp(turn, a > 0 ? Math.min(0.8, 1.2 / a) : 0).multiply(capeRest); }, // an arm held overhead slips out from under it
+    dress() { turn.copy(arm.parent.quaternion).multiply(arm.quaternion).multiply(armRest); const a = 2 * Math.acos(Math.min(1, Math.abs(turn.w))); cape.quaternion.copy(none).slerp(turn, a > 0 ? Math.min(0.8, 1.2 / a) : 0).multiply(capeRest); }, // an arm held overhead slips out from under it
     /** Tells the cloth where arms and legs are; last, when every bone is in place. */
     feel() {
       clearSeam();
       model.updateWorldMatrix(true, false); toModel.copy(model.matrixWorld).invert();
-      LIMBS.forEach(([a, b], i) => { for (const [n, v] of [[a, limbs.a[i]], [b, limbs.b[i]]]) { y.setFromMatrixPosition(bone(n).matrixWorld).applyMatrix4(toModel); v.x = y.x; v.y = y.y; v.z = y.z; } });
+      for (const point of endpoints) {
+        y.setFromMatrixPosition(point.joint.matrixWorld).applyMatrix4(toModel);
+        point.value.set(y.x,y.y,y.z,point.value.w);
+      }
     },
     /** Right hand closed round the grip while `holding`; the left one follows the clip. */
     clench(dt, holding = true) {
