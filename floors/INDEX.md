@@ -85,7 +85,7 @@
 | 051 | 鐵幕鷹架（The Iron Scaffold） | ✨ 自由原創 | 5.0 km | 🟡 建設中 | @billcheng749 | [`floor-051/`](./floor-051/) |
 | 052 | 懸穀城與逆秤糧廊（Hanging Granaries） | ✨ 自由原創 | 4.9 km | 🟡 建設中 | @dick12339-arch | [`floor-052/`](./floor-052/) |
 | 053 | 自由創作區 | ✨ 自由原創 | 4.8 km | ⬜ 待認領 | — | — |
-| 054 | 自由創作區 | ✨ 自由原創 | 4.7 km | ⬜ 待認領 | — | — |
+| 054 | 月桂城的候鯨夜（Starfin Night in Laurel City） | ✨ 自由原創 | 4.7 km | 🟡 建設中 | @jerry860416-del | [`floor-054/`](./floor-054/) |
 | 055 | 鋼鐵要塞格朗札姆（Grandzam） | ⭐ 原著錨點 | 4.6 km | 🟣 3D 實機演進中 | @jimmy77733（初稿：@roblox01011） | [`floor-055/`](./floor-055/) |
 | 056 | 帕尼村與巨樹古道（Pani） | ⭐ 原著錨點 | 4.5 km | 🟣 3D 實機演進中 | @jimmy77733 | [`floor-056/`](./floor-056/) |
 | 057 | 瑪汀城與圈內事件（Marten） | ⭐ 原著錨點 | 4.4 km | 🔵 審核中 | @tony54812026 | [`floor-057/`](./floor-057/) |
