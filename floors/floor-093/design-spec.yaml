@@ -1,10 +1,10 @@
-# 第 93 層數值表 v0.1，全部是試作值
+# 第 93 層數值表 v1.0，會照試玩結果調整
 # 本檔只放數字。玩法與應對見 boss.md、monsters.md，座標見 map.yaml，旗標見 environment.yaml，主線見 quests/
 # 最後的 combat 由程式從試玩版匯出，不手抄
 floor: 93
 spec_id: "design-spec-floor-093"
-version: "0.1"
-status: "draft"
+version: "1.0"
+status: "beta3d"
 ai_assisted: true
 ai_role: "招式的數字由程式從試玩版匯出；等級、獎勵、價格、掉落與席格的招式由 AI 提案，層主 2026-12-28 同意；已由層主逐字審校"
 human_curator: "@NatsusakaCalice"

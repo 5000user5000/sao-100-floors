@@ -269,7 +269,7 @@ quest_state_machine:
 ## 4. 世界狀態變更、獎勵與跨層伏筆（World Flags & Ripple Effects）
 
 - **旗標**：七個都已登記在 [`environment.yaml`](../environment.yaml)，初值與成立後的變化以那裡為準。本檔只寫什麼時候改變，沒有新增旗標。
-- **獎勵**：經驗與 Col 照第 IX 幕標準，數字於 v0.3 寫入 `design-spec.yaml`。主線不另外給裝備；守層戰的獎勵見 [`boss.md`](../boss.md) 第 8 節。
+- **獎勵**：經驗 280,000 與 28,000 Col，照第 IX 幕標準（[`design-spec.yaml`](../design-spec.yaml) 的 `quest_main`）。主線不另外給裝備；守層戰的獎勵見 [`boss.md`](../boss.md) 第 8 節。
 - **跨層**：第 4 章往下看見燈火，呼應第 90 層回望下方樓層的那一幕（[`lore/CROSS_FLOOR_THREADS.md`](../../../lore/CROSS_FLOOR_THREADS.md) 長線三）。第 92 層是什麼樣子，留給之後的層主。
 
 ## 5. 不做的事（給後續編寫者）

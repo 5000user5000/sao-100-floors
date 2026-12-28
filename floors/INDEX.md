@@ -133,7 +133,7 @@
 | 090 | 蒼穹迴廊（最終十層前哨要塞） | ✨ 自由原創 | 1.55 km | 🟣 3D 實機演進中 | @tommykm | [`floor-090/`](./floor-090/) |
 | 091 | 自由創作區 | ✨ 自由原創 | 1.50 km | ⬜ 待認領 | — | — |
 | 092 | 自由創作區 | ✨ 自由原創 | 1.45 km | ⬜ 待認領 | — | — |
-| 093 | 未曉櫻庭與守誓騎士城（The Undawned Sakura Court & Oathkeep） | ✨ 自由原創 | 1.40 km | 🟡 建設中 | @NatsusakaCalice | [`floor-093/`](./floor-093/) |
+| 093 | 未曉櫻庭與守誓騎士城（The Undawned Sakura Court & Oathkeep） | ✨ 自由原創 | 1.40 km | 🟣 3D 實機演進中 | @NatsusakaCalice | [`floor-093/`](./floor-093/) |
 | 094 | 熄爐階城與孤煙工坊 | ✨ 自由原創 | 1.35 km | 🤝 開放認領共創 | 開放認領（初稿：@jeffery0103） | [`floor-094/`](./floor-094/) |
 | 095 | 星海皓月之下 | ✨ 自由原創 | 1.30 km | 🟡 建設中 | @ABSDEATH | [`floor-095/`](./floor-095/) |
 | 096 | 自由創作區 | ✨ 自由原創 | 1.25 km | ⬜ 待認領 | — | — |
