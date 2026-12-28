@@ -79,7 +79,7 @@ t('儲存壞掉、整個分頁改存記憶體之後：匯出的 persistent 是 f
   await normal.save.commitTravel(80, 'town', 'gate');
   const reference = await exportOnce(normal.save);
   const { save, events } = makeService({ adapter: flakyAdapter({ always: true }) });
-  assert.deepEqual(await save.commitTravel(80, 'town', 'gate'), { ok: true });
+  assert.deepEqual(await save.commitTravel(80, 'town', 'gate'), { ok: true, persistent: false });
   assert.equal(save.persistent, false);
   assert.ok(events.some((e) => e.name === 'storage'));
   const r = await exportOnce(save);

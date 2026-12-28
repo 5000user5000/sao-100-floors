@@ -9,6 +9,9 @@
 // 34°、約 6 倍尺度）＋detail（旋轉、2.63 倍頻）三層取樣依世界座標 value-noise
 // 遮罩混合，破除 tile 方格接縫與重複圖案；同時以大尺度色斑 tint 與
 // roughness 變化（濕暗處降粗糙反光）消除色塊平坦感。bump 由呼叫端以同貼圖設定。
+// 第四輪：macro/detail 只當低頻色斑——取樣後壓縮對比並去飽和，否則 macro 會把
+// 石粒/落葉/磚縫放大成巨型卵形圖案（野外卵石牆、廣場幽靈大磚的根因）；
+// 近景顆粒依相機距離淡出，遠景不再噪點閃爍、近景不糊。
 
 // C 區溪流折線（field.js 引用並 re-export；高度函式需避開水面）
 export const STREAM_PTS = [[232, -248], [210, -228], [228, -202], [198, -184], [206, -158], [178, -140]];
@@ -109,14 +112,35 @@ export function enhanceGroundMaterial(mat, opts = {}) {
         #ifdef USE_MAP
           vec4 microTex = texture2D(map, vMapUv);
           mat2 gRot = mat2(0.82, -0.57, 0.57, 0.82);
+          mat2 gRot2 = mat2(0.62, 0.78, -0.78, 0.62); // 第二旋轉角，破單一斜向重複
           vec4 macroTex = texture2D(map, gRot * (vMapUv * uMacroScale) + uSeed);
+          vec4 macroTex2 = texture2D(map, gRot2 * (vMapUv * uMacroScale * 1.61) + uSeed * 2.3);
           vec4 detailTex = texture2D(map, gRot * (vMapUv * 2.63) + uSeed * 1.7);
           gPatch = gFbm(vGroundWorld.xz * uPatchScale + uSeed * 3.1);
-          float gMask = smoothstep(0.3, 0.74, gPatch);
-          vec3 gCol = mix(microTex.rgb, macroTex.rgb, uMacroBlend * (0.3 + 0.7 * gMask));
-          gCol = mix(gCol, detailTex.rgb, uDetailBlend);
+          float gPatch2 = gFbm(vGroundWorld.xz * uPatchScale * 3.7 + uSeed * 5.3);
+          float gMask = smoothstep(0.26, 0.78, gPatch * 0.72 + gPatch2 * 0.28);
+          // macro 兩取樣平均＋對比壓縮＋去飽和：只留大尺度明暗/色溫，不留可辨識圖案
+          vec3 gMacro = (macroTex.rgb + macroTex2.rgb) * 0.5;
+          float gMacroLum = dot(gMacro, vec3(0.333));
+          // 只去飽和＋微壓暗，不往 0.5 拉（暗區 A/E/C 會被洗白，v1 實測）
+          gMacro = mix(vec3(gMacroLum), gMacro, 0.5) * 0.94;
+          float gDetailLum = dot(detailTex.rgb, vec3(0.333));
+          vec3 gDetail = mix(vec3(gDetailLum), detailTex.rgb, 0.82);
+          vec3 gCol = mix(microTex.rgb, gMacro, uMacroBlend * (0.3 + 0.7 * gMask));
+          gCol = mix(gCol, gDetail, uDetailBlend * (0.55 + 0.7 * gPatch2));
           gLum = dot(gCol, vec3(0.333));
           gCol *= mix(uTintLo, uTintHi, gPatch);
+          // 中尺度磨損斑（約 4–7m）：踩踏/積塵的明暗起伏，破大面積均勻色塊
+          float gWear = gFbm(vGroundWorld.xz * 0.17 + uSeed * 4.7);
+          gCol *= 0.95 + gWear * 0.1;
+          // 近景細顆粒：世界座標高頻噪聲打散貼圖放大後的糊面；依距離淡出防遠景閃爍
+          float gDist = length(vGroundWorld - cameraPosition);
+          float gNear = 1.0 - smoothstep(16.0, 46.0, gDist);
+          float gGrain = gNoise(vGroundWorld.xz * 2.9 + uSeed) * 0.6
+            + gNoise(vGroundWorld.xz * 7.3 + uSeed * 2.0) * 0.4;
+          gCol *= 1.0 + (gGrain - 0.5) * (0.05 + 0.11 * gNear);
+          // 色斑邊緣微飽和差：乾處偏暖、濕處偏冷，破單色平坦
+          gCol *= mix(vec3(0.97, 1.0, 1.03), vec3(1.04, 1.0, 0.94), gPatch2);
           diffuseColor *= vec4(gCol, microTex.a);
         #endif`)
       .replace("#include <roughnessmap_fragment>", `
@@ -125,6 +149,6 @@ export function enhanceGroundMaterial(mat, opts = {}) {
           - uWetDrop * (1.0 - smoothstep(0.28, 0.6, gLum)), 0.06, 1.0);`);
   };
   mat.customProgramCacheKey = () =>
-    `ground2-${o.macroScale}-${o.macroBlend}-${o.detailBlend}-${o.patchScale}-${o.wetDrop}-${o.seed}`;
+    `ground4-${o.macroScale}-${o.macroBlend}-${o.detailBlend}-${o.patchScale}-${o.wetDrop}-${o.seed}`;
   return mat;
 }

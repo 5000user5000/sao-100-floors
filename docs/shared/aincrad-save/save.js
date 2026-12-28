@@ -20,7 +20,7 @@ const REVOKE_DELAY_MS = 60000; // 下載網址延後撤銷，大檔下載才讀�
 export const CATEGORIES = ['equipment', 'consumable', 'material'];
 // addKeyItem 帶 category 時，extra 只接受這些物品欄位
 const KEY_ITEM_EXTRA = ['indestructible', 'durability', 'enhance_level', 'crafted_by'];
-// 停止鏡像的開關：第 15 層改用本模組、實機驗證後，由站長在這裡改成 false（全站一起停）。
+// 預設鏡像的開關，改成 false 時全站一起停。第 15 層實機驗證後，是否及何時停止，由站長決定。
 // false 時不再寫回舊鍵；共用存檔是空的時仍會從舊鍵匯入一次。
 export const LEGACY_MIRROR = true;
 // IndexedDB 不能用時給玩家看的提示（樓層自己決定怎麼顯示）
@@ -144,8 +144,10 @@ export function validate(d) {
     const m = d.save_meta;
     opt(m, 'rev', (v) => isInt(v), 'save_meta.rev');
     for (const k of ['created_by', 'written_by']) opt(m, k, (v) => isStr(v) && FLOOR_TAG_RE.test(v), `save_meta.${k}`);
-    opt(m, 'placeholder_player', (v) => typeof v === 'boolean', 'save_meta.placeholder_player');
-    for (const k of ['migrated_from', 'save_id', 'digest', 'legacy_digest']) opt(m, k, isStr, `save_meta.${k}`);
+    for (const k of ['placeholder_player', 'placeholder_handle']) opt(m, k, (v) => typeof v === 'boolean', `save_meta.${k}`);
+    for (const k of ['migrated_from', 'save_id', 'digest', 'legacy_digest', 'restarted_at']) opt(m, k, isStr, `save_meta.${k}`);
+    if ('moved_old' in m && need(isObj(m.moved_old), 'save_meta.moved_old'))
+      for (const [k, v] of Object.entries(m.moved_old)) need(FLOOR_TAG_RE.test(k) && isArr(v) && v.every((x) => isStr(x) && x), `save_meta.moved_old.${k}`);
     if ('key_item_log' in m && need(isArr(m.key_item_log) && m.key_item_log.length <= 50, 'save_meta.key_item_log'))
       m.key_item_log.forEach((x, i) => need(isObj(x) && isStr(x.item_id) && isStr(x.by) && FLOOR_TAG_RE.test(x.by) && isStr(x.reason) && isStr(x.at), `save_meta.key_item_log[${i}]`));
   }
@@ -209,7 +211,9 @@ export function itemsByTab(doc) {
 }
 
 // ---------- 寫入用的 Writer：只開放本層可以做的事 ----------
-function makeWriter(doc, me, floor, log) {
+// fail：記下 once 裡的錯誤。呼叫端就算把它吃掉，這次 patch 也不寫入
+function makeWriter(doc, me, floor, log, fail) {
+  let moving = false; // 正在 once 的 fn 裡
   const ownFlag = `flag_${me}_`;
   const ownWorld = `floor${me.slice(1)}_world`;
   const keyIds = () => new Set(doc.key_items.map((k) => k.item_id));
@@ -330,10 +334,11 @@ function makeWriter(doc, me, floor, log) {
       if (keyIds().has(item_id)) return false;
       // 已有帶分類的關鍵物品時不搬動
       if (doc.inventory.items.some((it) => it.item_id === item_id && it.key_item === true && CATEGORIES.includes(it.category))) return false;
-      // 過渡期：若舊存檔把它放在 items，搬一個過來（不碰一般物品）
+      // 過渡期：若舊存檔把它放在 items，搬一個過來，保留原欄位（不碰一般物品）
       const i = legacyKeyIndex(doc.inventory.items, item_id);
+      const { key_item: _mark, ...old } = i >= 0 ? clone(doc.inventory.items[i]) : {};
       if (i >= 0 && --doc.inventory.items[i].qty === 0) doc.inventory.items.splice(i, 1);
-      const entry = { item_id, qty: 1, from_floor: floor, obtained_at_iso: new Date().toISOString() };
+      const entry = { ...old, item_id, qty: 1, from_floor: floor, obtained_at_iso: new Date().toISOString() };
       if (name_zh) entry.name_zh = name_zh;
       if (name_en) entry.name_en = name_en;
       doc.key_items.push(entry);
@@ -381,6 +386,7 @@ function makeWriter(doc, me, floor, log) {
         doc.player[k] = clone(v);
       }
       if ('level' in partial || 'hp_max' in partial) doc.save_meta.placeholder_player = false;
+      if ('handle' in partial) delete doc.save_meta.placeholder_handle;
     },
     // 差額寫法：兩層各自加減，不會互相蓋掉；結果超出 0～MAX_SAFE_INTEGER 不寫、回 false
     addCol(delta) { return addDelta('col', delta); },
@@ -413,6 +419,26 @@ function makeWriter(doc, me, floor, log) {
       if (same(merged, doc.player.skill_slots)) return false;
       doc.player.skill_slots = merged;
       return true;
+    },
+    // 本層的舊進度只搬一次。沒搬過才執行 fn，並在同一次寫入記進 save_meta.moved_old[本層]。
+    // 'ran' 這次執行了；'already' 以前搬過；'restarted' 玩家全部重新開始過而本層還沒搬：不執行，由樓層問玩家，
+    // 要帶入舊進度（或用空函式表示不要），再帶 afterRestart 呼叫一次，值是詢問當時的 save_meta.restarted_at。
+    // 等玩家回答時存檔又被換掉（重新開始、匯入），值就對不上，仍回 'restarted'，要重問。
+    // fn 裡不能再呼叫 once：整筆不寫，錯誤被呼叫端接住也一樣。
+    once(name, fn, opts = {}) {
+      if (moving) { const e = new TypeError('once cannot be called inside another once'); fail(e); throw e; }
+      if (!isStr(name) || !name || typeof fn !== 'function' || !isObj(opts)) throw new TypeError('once needs a name, a function and an options object');
+      if (opts.afterRestart !== undefined && !isStr(opts.afterRestart)) throw new TypeError('once afterRestart must be the restarted_at the player was asked about');
+      const m = doc.save_meta;
+      const done = m.moved_old?.[me] ?? [];
+      if (done.includes(name)) return 'already';
+      if (m.restarted_at !== opts.afterRestart) return 'restarted';
+      moving = true;
+      try {
+        if (typeof fn(w)?.then === 'function') throw new TypeError('once callback must be synchronous (IndexedDB transaction)');
+      } catch (e) { fail(e); throw e; } finally { moving = false; }
+      m.moved_old = { ...m.moved_old, [me]: [...done, name] };
+      return 'ran';
     },
     // 只記錄目前所在樓層，不解鎖；要擋的層請先查 isUnlocked()
     // 帶 scene 或 safePoint 時整個換掉 resume；都沒帶時保留本層的、清掉別層的
@@ -697,7 +723,13 @@ export function openSave(options = {}) {
       return { kind: 'error', raw: null, reason: errText(e) };
     }
   };
-  const playerId = (formal = !degraded) => (legacy && (formal || !tempMode) && safeGet(() => legacyStore()?.getItem('sao_player_id'))) || 'PLAYER';
+  // 玩家名稱。null = 沒有設定；undefined = 讀不到（丟例外，或暫存模式不讀舊鍵），不能當成沒有
+  const playerId = (formal = !degraded) => {
+    if (handle) return handle;
+    if (!legacy) return null;
+    if (!formal && tempMode) return undefined;
+    try { return legacyStore()?.getItem('sao_player_id') || null; } catch { return undefined; }
+  };
   let warned = false;
   // safe：這次交易剛換下的主檔原文，以及已經存進隔離區的舊鍵原文。舊鍵是別的內容時，先存一份到隔離區才換掉；存不進去就保留
   const mirrorOut = async (text, meta, safe) => {
@@ -736,6 +768,15 @@ export function openSave(options = {}) {
     doc.save_meta = { ...(isObj(doc.save_meta) ? doc.save_meta : {}), migrated_from: `localStorage:${LEGACY_KEY}`, save_id: newSaveId(), legacy_digest: checksum(lr.raw) };
     return { status: 'ok', doc, source: 'legacy' };
   }
+  // 要匯出的原文，和 load() 看到的是同一份：正式主檔是空的時，給還沒匯入的舊鍵原文（壞掉、版本較新的也給，讓玩家救援）。
+  // 只讀，不建立主檔。降級、暫存中不碰舊鍵
+  const exportable = async () => {
+    const raw = await readMain();
+    if (raw != null || degraded) return { raw };
+    const lr = readLegacy();
+    if (lr.kind === 'error') return { raw: null, blocked: true };
+    return lr.kind === 'found' ? { raw: lr.raw, source: 'legacy' } : { raw: null };
+  };
   const view = (r, t = target()) => ({ status: r.status, reason: r.reason, source: r.source, doc: r.doc == null ? null : clone(r.doc), ...modeOf(t), ...(r.notice ? { notice: r.notice } : {}) });
 
   // patch 回呼：不丟例外，所有資料問題都變成結果物件；store.update 丟出來的一定是儲存問題
@@ -745,12 +786,18 @@ export function openSave(options = {}) {
       const base = pick(raw, formal);
       if (base.status === 'unusable' || base.status === 'readonly' || base.status === 'unavailable')
         return { result: { ok: false, status: base.status, reason: base.reason, source: base.source, ...(base.notice ? { notice: base.notice } : {}) } };
-      const before = base.doc || createDefault(floor, handle || playerId(formal));
+      // 新存檔要填名字；上次讀不到名字的存檔，這次讀得到就補上
+      const name = !base.doc || base.doc.save_meta?.placeholder_handle ? playerId(formal) : null;
+      const before = base.doc || createDefault(floor);
       const doc = clone(before);
       doc.key_items = Array.isArray(doc.key_items) ? doc.key_items : [];
       doc.save_meta = isObj(doc.save_meta) ? doc.save_meta : {};
+      if (name) { doc.player.handle = name; delete doc.save_meta.placeholder_handle; }
+      else if (name === undefined) doc.save_meta.placeholder_handle = true;
       const removed = [];
-      const value = fn(makeWriter(doc, me, floor, removed));
+      let failed = null;
+      const value = fn(makeWriter(doc, me, floor, removed, (e) => { failed ??= { e }; }));
+      if (failed) throw failed.e;
       if (typeof value?.then === 'function') {
         Promise.resolve(value).catch(() => {}); // 非同步回呼稍後的錯誤也吃掉，不變成未處理的拒絕
         throw new TypeError('patch callback must be synchronous (IndexedDB transaction)');
@@ -868,8 +915,8 @@ export function openSave(options = {}) {
       if (confirmed !== true) return { ok: false, status: 'rejected', reason: 'needs player confirmation' };
       await S();
       if (backend === 'readonly') return RO();
-      let doc;
-      if (rawOrNull == null) doc = createDefault(floor, handle || playerId());
+      let doc, name;
+      if (rawOrNull == null) { name = playerId(); doc = createDefault(floor, name || undefined); }
       else {
         const next = inspect(rawOrNull);
         if (next.status !== 'ok') return { ok: false, status: next.status === 'readonly' ? 'readonly' : 'unusable', reason: next.reason };
@@ -877,6 +924,9 @@ export function openSave(options = {}) {
       }
       doc.saved_at_iso = new Date().toISOString();
       doc.save_meta = isObj(doc.save_meta) ? doc.save_meta : {};
+      // 全部重新開始：留下時間，還沒搬過舊進度的樓層就不會自動搬回來（見 w.once）
+      // 匯入的檔案原本就有這個時間時也換成現在：別的分頁還在等玩家回答的舊問題就不會套到這份進度
+      if (rawOrNull == null || doc.save_meta.restarted_at) doc.save_meta.restarted_at = doc.saved_at_iso;
       // 匯入檔的識別碼和舊鍵處理紀錄屬於匯出它的那份主檔，在這裡不算數
       doc.save_meta.save_id = newSaveId();
       delete doc.save_meta.legacy_digest;
@@ -889,14 +939,14 @@ export function openSave(options = {}) {
           // 隔離副本放在主檔前面（localStorage 後端依這個順序寫，旁鍵失敗時主檔不變）
           const puts = [];
           const temp = wrote.formal && !store.durable; // 副本不一定留得住：舊鍵留著，新主檔也不記成處理過
+          let old = raw;
           safe = temp ? [] : [raw];
           // 舊鍵原文：需要時存進隔離區，並在新主檔記下它已經可以換掉
-          const keep = (old, copy) => {
-            if (copy) puts.push([quarantineKey('quarantine-legacy'), old]);
+          const keep = (was, copy) => {
+            if (copy) puts.push([quarantineKey('quarantine-legacy'), was]);
             if (temp) return;
-            safe.push(old);
-            doc.save_meta.legacy_digest = checksum(old);
-            text = seal(doc);
+            safe.push(was);
+            doc.save_meta.legacy_digest = checksum(was);
           };
           if (raw != null) {
             puts.push([quarantineKey('quarantine'), raw]);
@@ -907,7 +957,6 @@ export function openSave(options = {}) {
               if (m.save_id) doc.save_meta.save_id = m.save_id;
               const known = sealed(raw) ? m.legacy_digest : checksum(raw);
               if (known) doc.save_meta.legacy_digest = known;
-              text = seal(doc);
             }
             // 舊鍵和主檔不同，就可能有主檔沒有的進度：先一起保全（主檔不能用時，關掉鏡像也一樣）。
             // 這時讀不到舊鍵也沒關係：新主檔換了識別碼，之後的寫入不會蓋掉它
@@ -917,8 +966,18 @@ export function openSave(options = {}) {
             // 主檔是空的：先保全舊鍵原文（鏡像開著時它即將被蓋掉）。讀不到舊鍵就不替換，關掉鏡像時也一樣
             const lr = readLegacy();
             if (lr.kind === 'error') { const { doc: _d, ...res } = LEGACY_UNREADABLE(); return { result: res }; }
-            if (lr.kind === 'found') keep(lr.raw, true);
+            if (lr.kind === 'found') { old = lr.raw; keep(lr.raw, true); }
           }
+          // 重新開始時，已經搬過的紀錄留著（舊存檔讀得懂才有）
+          const was = rawOrNull == null ? inspect(old).doc : null;
+          if (was?.save_meta?.moved_old) doc.save_meta.moved_old = was.save_meta.moved_old;
+          // 讀不到名字：沿用原本的；沒有可用的名字才用預設，並記下來等讀得到再補
+          if (rawOrNull == null && name === undefined) {
+            const kept = isStr(was?.player?.handle) && was.player.handle;
+            if (kept) doc.player.handle = kept;
+            if (!kept || was.save_meta?.placeholder_handle) doc.save_meta.placeholder_handle = true;
+          }
+          text = seal(doc); // 摘要要最後算
           puts.push([SLOT, text]);
           return { puts, result: { ok: true, status: 'ok', quarantined: puts.length > 1 } };
         });
@@ -953,8 +1012,8 @@ export function openSave(options = {}) {
       const cur = await store.read(SLOT);
       return { ok: true, status: cur == null ? 'empty' : 'ok', temp: true, backend, persistent: false, notice: TEMP_NOTICE };
     },
-    // 目前的主檔原文（降級時是記憶體裡的內容）；沒有內容回 null
-    exportJSON: () => readMain(),
+    // 目前的主檔原文（降級時是記憶體裡的內容）；主檔是空的時是還沒匯入的舊鍵原文。沒有內容或讀不到回 null
+    exportJSON: async () => (await exportable()).raw,
     // 備份提醒用：上次匯出時的 rev、時間，以及現在的內容是不是匯出的那一份；要不要提醒、何時提醒由各層決定（RFC §2.7）
     backupStatus: async () => {
       const raw = await readMain();
@@ -968,9 +1027,10 @@ export function openSave(options = {}) {
       const known = isObj(exp) && typeof exp.restorable === 'boolean';
       return { rev, exported_rev: exp?.rev ?? null, exported_at: exp?.at ?? null, exported_restorable: known ? exp.restorable : null, exported_reason: known && !exp.restorable ? (exp.reason ?? null) : null, changed_since_export: r.status === 'ok' && !same, persistent: !degraded };
     },
-    // 下載 .sao.json 備份；匯入走 importFile
+    // 下載 .sao.json 備份；匯入走 importFile。內容來自還沒匯入的舊鍵時，結果帶 source: 'legacy'
     exportFile: async ({ filename, document = globalThis.document, URL: U = globalThis.URL, Blob: B = globalThis.Blob } = {}) => {
-      const raw = await readMain();
+      const { raw, source, blocked } = await exportable();
+      if (blocked) { const { doc: _d, ...res } = LEGACY_UNREADABLE(); return res; }
       if (raw == null) return { ok: false, status: degraded && !tempMode ? 'unavailable' : 'empty', reason: 'empty' };
       const name = filename || `aincrad-save-${new Date().toISOString().slice(0, 10)}${tempMode ? '-temp' : ''}.sao.json`;
       const blob = new B([raw], { type: 'application/json' });
@@ -992,10 +1052,10 @@ export function openSave(options = {}) {
           : check.status === 'readonly' ? 'newer-major' : `unusable:${check.reason}`;
       const restorable = whyNot == null;
       const rev = check.doc?.save_meta?.rev ?? 0;
-      // 只記在旁邊的鍵，不改存檔本身
-      if (!readOnly) try { await store.update(() => ({ puts: [[EXPORT_KEY, JSON.stringify({ rev, at: new Date().toISOString(), digest: digest(raw), restorable, ...(whyNot ? { reason: whyNot } : {}) })]] }), EXPORT_KEY); } catch { /* 記不到也不影響下載 */ }
+      // 只記在旁邊的鍵，不改存檔本身。匯出的是舊鍵時不記：主檔還沒建立，匯入後內容也不同
+      if (!readOnly && !source) try { await store.update(() => ({ puts: [[EXPORT_KEY, JSON.stringify({ rev, at: new Date().toISOString(), digest: digest(raw), restorable, ...(whyNot ? { reason: whyNot } : {}) })]] }), EXPORT_KEY); } catch { /* 記不到也不影響下載 */ }
       // 不能匯回（太大、壞掉、版本較新）時照樣讓玩家把原文存下來救援，但明白回報原因
-      return { ok: true, filename: name, bytes, restorable, ...(restorable ? {} : { reason: whyNot, limit: MAX_IMPORT_BYTES }), persistent: !degraded };
+      return { ok: true, filename: name, bytes, restorable, ...(restorable ? {} : { reason: whyNot, limit: MAX_IMPORT_BYTES }), ...(source ? { source } : {}), persistent: !degraded };
     },
     // 匯入 .sao.json（<input type=file> 的 File 或 Blob）。先讓玩家確認，舊存檔會留在隔離區
     importFile: moded(async (file, { confirmed } = {}) => {

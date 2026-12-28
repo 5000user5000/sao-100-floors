@@ -1,0 +1,58 @@
+{
+  "$schema": "../../shared/sky/sky-preset.schema.json",
+  "id": "floor-058",
+  "floor": 58,
+  "sample": false,
+  "name": {
+    "zh": "第 58 層・琉璃汐城・霧鎖鏡湖",
+    "en": "Floor 58 · Glass-Tide Citadel"
+  },
+  "notes": "Act VI: bright 6400K clear blue mirror-lake daylight (no visible stars), warm balanced 3200K dusk, cool silver-grey starlit night. Ceiling 340 m.",
+  "dome": {
+    "heightM": 400,
+    "edgeFeatherM": 320,
+    "seams": 0.0
+  },
+  "atmosphere": {
+    "turbidity": 1.1,
+    "rayleigh": 1.25,
+    "exposure": 1.0,
+    "tint": "#eef6ff",
+    "gradient": {
+      "mix": 0.65,
+      "day": {
+        "zenith": "#2b6fc9",
+        "horizon": "#b6dcf8"
+      },
+      "dusk": {
+        "zenith": "#43426e",
+        "horizon": "#e08d58"
+      },
+      "night": {
+        "zenith": "#0a101c",
+        "horizon": "#1a2538"
+      }
+    }
+  },
+  "fog": {
+    "color": null,
+    "density": 0.00045,
+    "horizonHaze": 0.25
+  },
+  "clouds": {
+    "coverage": 0.36,
+    "density": 0.78,
+    "speed": 0.9,
+    "altitudeM": 920,
+    "windDeg": 135,
+    "color": "#f2f6fb"
+  },
+  "weather": {
+    "type": "clear",
+    "intensity": 0.0
+  },
+  "stars": {
+    "brightness": 0.55,
+    "milkyWay": 0.28
+  }
+}

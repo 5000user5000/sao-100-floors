@@ -294,7 +294,7 @@
       "file": "js/characters/npc-ai.js",
       "title": "NPC 智能",
       "desc": "NPC 移動、避讓、名牌與作息",
-      "lines": 164,
+      "lines": 203,
       "from": 5758,
       "to": 5848
     },
@@ -350,7 +350,7 @@
       "file": "js/ui/start.js",
       "title": "開始與按鈕",
       "desc": "進入樓層、晝夜/音效/樓層誌按鈕",
-      "lines": 53,
+      "lines": 62,
       "from": 6792,
       "to": 6813
     },
@@ -361,6 +361,12 @@
       "lines": 170,
       "from": 6817,
       "to": 6954
+    },
+    {
+      "file": "js/systems/weapon-shop.js",
+      "title": "武器選擇與購買",
+      "desc": "四把武器目錄、雲帆櫃台購買、選單切換、程序化模型與攻速/距離/單發倍率",
+      "lines": 377
     }
   ],
   "css": [

@@ -6,12 +6,14 @@ import * as ART from './arts.mjs';
 import { CFG } from './config.mjs';
 import { stepPlayer } from './player.mjs';
 import { watchTurn } from '../../core/oath.mjs';
-import { stepBoss, stand, stepRings } from './captain.mjs';
+import { stepBoss, stand } from './captain.mjs';
+import { stepRings } from './rings.mjs';
 import { stepWild } from './finale.mjs';
 import { TOOLS } from './tools.mjs';
 import { crew, stepDuel, stepGhosts, party } from './crew.mjs';
 import { stepAlly } from './mates.mjs';
-import { end, fall } from './harm.mjs';
+import { end, fall } from './fallen.mjs';
+import { stepAir, stepHero, stepSpent, stepWave } from './last-arts.mjs';
 export { chainOf } from './config.mjs';
 export { nameOf, aloft, airOf } from './arts.mjs';
 export { CFG, DIRS, SAFE, SHADE, HOW, FINALE, SWORDS } from './config.mjs';
@@ -22,7 +24,9 @@ export { dist, PILLARS, asleep, pivot, alone, rootAt, along, onPath, tempo } fro
 export { canSwitch, skillDone, press, release, steer, aidOf, rescueOf, saving } from './player.mjs';
 export { parryWindow, raised, inside } from './strikes.mjs';
 export { strength, nextBar } from './harm.mjs';
-export { ringLive } from './captain.mjs';
+export { ringLive } from './rings.mjs';
+export { floating } from './airborne.mjs';
+export { aheadArt, dueArt, heroes, hitsOf, lengthOf } from './last-arts.mjs';
 
 const { PI, min, max } = Math;
 
@@ -32,7 +36,8 @@ export function newGame(rnd = Math.random) {
   const g = {
     rnd,
     time: 0, habit: ART.habit(), heat: CFG.boss.heat.start, keen: false, over: null, events: [], extra: [], felt: [], oath: null,
-    awayT: 0, wild: [], wildT: 9, heir: null, last: null, why: null, shielded: false,
+    // hero：反英雄（獨自面對她幾秒、幾層）；arts：第四階段的四招出過沒有（1 正在出、2 出完）
+    hero: { t: 0, n: 0 }, arts: {}, wave: null, awayT: 0, wild: [], wildT: 9, heir: null, last: null, why: null, shielded: false,
     input: { x: 0, y: 0, guard: false, run: false }, buf: null, switchT: 0, cooldown: 0, path: [], pathN: 0,
     player: actor({
       who: 'player', x: 0, z: 2, f: PI, state: 'free', hp: CFG.player.hp, max: CFG.player.hp, combo: 0, comboT: 0, dodge: null,
@@ -97,6 +102,11 @@ export function step(g, dt) {
     if (g.over) break;
     stepRings(g, h);
     if (g.over) break;
+    stepHero(g, h);
+    stepSpent(g);
+    stepAir(g, h);
+    stepWave(g, h, TOOLS);
+    if (g.over) break;
     stepWild(g, h, TOOLS);
     if (g.over) break;
     for (const a of crew(g)) {
@@ -117,7 +127,12 @@ export function step(g, dt) {
         if (g.over) break;
       }
   }
-  if (g.over) g.boss.t += dt;
+  if (g.over) {
+    g.boss.t += dt;
+    // 倒在半空中的人要落回地上
+    g.boss.air = max(0, (g.boss.air ?? 0) - 9 * dt);
+    stepAir(g, dt);
+  }
 }
 
 /* ---------- 一場的統計 ---------- */

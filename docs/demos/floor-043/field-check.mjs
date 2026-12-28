@@ -16,6 +16,7 @@ import {
   clock,
 } from './field-events.js';
 import { point, step } from './layout.js';
+import { createFlight } from './petal-flight.js';
 const at = (i, x, r) => {
   const [east, , south] = point((i + 0.5) * step, r, x);
   return { x: east, z: south };
@@ -153,4 +154,51 @@ const result = {
   totalPlants: summary.reduce((n, f) => n + f.plants, 0),
 };
 if (process.argv[2]) writeFileSync(process.argv[2], JSON.stringify(result, null, 2));
+// 戰鬥的大範圍衝擊不把花海剃成圓：中間也有花留下，外圈多半還在。
+for (let i = 0; i < 5; i++) {
+  const fall = (ragged) => {
+      restore();
+      strike({ ...at(i, 21, 1365), kind: 'blast', radius: 6, ragged });
+      const far = [...patches[i].values()].map((v) => Math.hypot(v.x - 21, v.r - 1365));
+      return [far.filter((d) => d < 3).length, far.filter((d) => d > 4.8).length];
+    },
+    [core, rim] = fall(false),
+    [loose, fringe] = fall(true);
+  assert(loose > core * 0.35 && loose < core * 0.92, `花海 ${i} 中央 ${loose} / ${core}`);
+  assert(fringe < rim * 0.4, `花海 ${i} 外圈 ${fringe} / ${rim}`);
+}
+restore();
 console.log('PASS', result.totalPlots, result.totalCells, result.totalPlants);
+// 花瓣的飛行：不會瞬移，不會鑽進地裡，風大時飛得又多又遠，風停了全部落地。
+{
+  let seed = 5;
+  const random = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646,
+    ground = (x, z) => 0.4 * Math.sin(x * 0.2) + 0.3 * Math.cos(z * 0.17),
+    most = 1500,
+    eye = { x: 0, y: 2, z: 0 };
+  const blow = (speed, seconds, flight = createFlight({ capacity: most, random, ground, crest: (x) => (0.5 + 0.5 * Math.sin(x * 0.2)) ** 3 })) => {
+    let fastest = 0,
+      far = 0,
+      live = 0;
+    for (let k = 0; k < seconds * 60; k++) {
+      flight.step(1 / 60, eye, { x: 0.89, z: -0.456, speed, canopy: 0.5 });
+      assert(flight.count <= most);
+      for (let j = 0; j < flight.count; j++) {
+        const v = flight.velocity(j),
+          [x, y, z, size] = flight.spot.subarray(j * 4, j * 4 + 4);
+        assert([...v, x, y, z, size].every(Number.isFinite) && size >= 0 && size < 0.06);
+        assert(y > ground(x, z) - 0.5, '花瓣鑽進地裡');
+        if (flight.resting(j)) continue;
+        fastest = Math.max(fastest, Math.hypot(...v));
+        far += Math.hypot(v[0], v[2]);
+        live++;
+      }
+    }
+    return { flight, fastest, mean: far / Math.max(1, live), count: flight.count };
+  };
+  const calm = blow(1.8, 8),
+    gale = blow(3.8, 8);
+  assert(calm.fastest < 8 && gale.fastest < 16, '花瓣快得不自然');
+  assert(gale.count > calm.count * 1.5 && gale.mean > calm.mean * 1.5);
+  assert.equal(blow(0, 20, calm.flight).count, 0, '風停以後都要落地');
+}

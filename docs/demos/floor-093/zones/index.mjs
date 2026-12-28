@@ -1,9 +1,10 @@
 // 區域表。座標沿用樓層座標：東 +x、北 -z，1 單位 1 公尺（README 的 (x, y) 換成 (x, -y)）。
 // court 用正式 Demo 的檔案，外面包一層 boss/court.mjs（極光斷與第四階段）。
+import { loadStones } from '../core/stone.mjs';
 export const ZONES = {
   castle: { kind: 'safe', load: () => import('./castle.mjs') }, avenue: { kind: 'field', load: () => import('./avenue.mjs') },
   mountain: { kind: 'field', load: () => import('./mountain.mjs') },
-  court: { kind: 'boss', load: () => import('../boss/court.mjs') },
+  court: { kind: 'boss', load: () => import('../boss/court.mjs').then(m => m.painted().then(() => m)) },
 };
 export const pickZone = (search = '') => {
   const z = new URLSearchParams(search).get('zone');
@@ -20,7 +21,10 @@ export async function warmUp() {
           .catch(() => {});
     };
   await Promise.all([line(), line(), line(), line()]);
+  for (const id in ZONES) await loadStones(id);
 }
 export async function load(id) {
-  return (await ZONES[id].load()).createZone;
+  // 貼圖和程式同時抓，只等這張地圖要用的；抓不到也會繼續
+  const [zone] = await Promise.all([ZONES[id].load(), loadStones(id)]);
+  return zone.createZone;
 }

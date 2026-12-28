@@ -3,12 +3,15 @@
 import * as THREE from 'three';
 import { buildCaptain, pose } from './captain.mjs';
 import {
-  C, SIDES, grid, tube, plate, prim, T, RX, RY, RZ, SC, put, shell, Soup, trunkW, neckW, bend, tassetW, material, V, mix, smooth,
-  step, blend, dim, lin, hang,
+  SIDES, grid, tube, plate, prim, T, RZ, SC, put, shell, Soup, trunkW, neckW, bend, tassetW, material, V, mix, smooth, step,
+  blend, dim, lin, hang,
 } from './armour-kit.mjs';
 import { art } from './art-atlas.mjs';
 import { clamp, ease } from '../core/math.mjs';
 import { enliven, timeline } from '../core/motion.mjs';
+import { retire } from '../core/retire.mjs';
+import { SKIN } from '../core/noise.mjs';
+import { tile } from '../core/tile.mjs';
 const { sin, cos, PI, min, max, abs, pow } = Math,
   IRON = lin('#2B3039'),
   EDGE = lin('#6F7A88'),
@@ -18,6 +21,26 @@ const tone =
   (u, v) =>
     blend(dim(IRON, k * (0.85 + 0.3 * v)), EDGE, step(0.86, 1, v) * 0.35);
 
+// 它有三個人高，要站遠才看得全，甲片原本的細紋那個距離已經淡掉，看起來像塑膠。拿礦岩的圖當鍛打與落石留下的坑疤
+const aged = m => {
+  const pits = tile('rock'),
+    old = m.onBeforeCompile;
+  if (!pits) return m;
+  m.onBeforeCompile = (q, r) => {
+    old(q, r);
+    q.uniforms.uSkin = { value: pits };
+    q.fragmentShader = q.fragmentShader
+      .replace('#include <normal_pars_fragment>', '#include <normal_pars_fragment>\n' + SKIN)
+      .replace(
+        '#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>
+        { vec3 ln = normalize(cross(dFdx(vRaw), dFdy(vRaw))); float h = dot(skin(vRaw.yxz * .62, ln.yxz), vec3(.4)); diffuseColor.rgb *= mix(.95, 1.9, smoothstep(.03, .45, h)); roughnessFactor = mix(.62, .4, smoothstep(.05, .4, h)); normal = dent(normal, h, .016); }`,
+      );
+  };
+  m.customProgramCacheKey = () => 'golem-steel';
+  return m;
+};
+
 export function createGolem({ env }) {
   // 接上動作層：橫移擋路時一步一步踩過去，不是原地踏步滑過去
   const f = enliven(buildCaptain({ env, plain: true, short: true, noSkirt: true }), { role: 'armour' }),
@@ -25,13 +48,13 @@ export function createGolem({ env }) {
     bind = f.meshes[0].bindMatrix,
     index = Object.fromEntries(sk.bones.map((b, k) => [b.name, k]));
   const uni = () => ({
-      uT: { value: 0 }, uLife: { value: 0.15 }, uFrost: { value: 1 }, uLift: { value: 0.2 }, uRim: { value: 0.5 },
-      uFlat: { value: 0 }, uHue: { value: 0.1 },
+      uT: { value: 0 }, uLife: { value: 0.15 }, uFrost: { value: 1 }, uLift: { value: 0.2 }, uRim: { value: 0.3 },
+      uFlat: { value: 0 }, uHue: { value: 0.6 }, uCool: { value: 0.4 },
     }),
     U = uni(),
     US = uni(),
-    mat = material(env, U),
-    matS = material(env, US),
+    mat = aged(material(env, U)),
+    matS = aged(material(env, US)),
     A = new Soup();
   const body = shell(
     [
@@ -270,9 +293,21 @@ export function createGolem({ env }) {
   S.add(
     plate(12, 14, (u, v) => face(mix(0.2, 0.8, u), mix(0.12, 0.82, v), 0.008), {
       on: 'tlab', rim: 0.006, edge: EDGE, out: [0, null, -2], tint: tone(1.1),
-      art: art('vine', 0.1, 0, 0.9, 1),
+      // 兩枝往上長的櫻，中間一道稜；只刻線，不鑲花
+      art: art('thorn'),
     }),
   );
+  // 上下各一道橫帶，把盾面收起來
+  for (const [v0, v1] of [
+    [0.03, 0.095],
+    [0.845, 0.9],
+  ])
+    S.add(
+      plate(14, 2, (u, v) => face(mix(0.14, 0.86, u), mix(v0, v1, v), 0.007), {
+        on: 'tb', rim: 0.004, edge: EDGE, out: [0, null, -2], tint: tone(1.1),
+        art: art('border', 0, 0, 0.62, 1),
+      }),
+    );
   const shield = new THREE.Group(),
     slab = new THREE.Mesh(S.merge(), matS);
   shield.add(slab);
@@ -302,12 +337,7 @@ export function createGolem({ env }) {
   const cracks = new THREE.Mesh(CS.merge(), new THREE.MeshBasicMaterial({ color: '#ff8a4a' }));
   cracks.visible = false;
   shield.add(cracks);
-  for (const m of f.meshes) {
-    m.removeFromParent();
-    m.geometry.dispose();
-    m.material.dispose();
-  }
-  f.head.removeFromParent();
+  [...f.meshes, f.head].forEach(retire);
   f.sword.group.clear();
   f.root.add(bodyM, shield);
   f.root.scale.setScalar(SIZE);
@@ -431,7 +461,4 @@ export function createGolem({ env }) {
       f.dispose();
     },
   };
-  void RX;
-  void RY;
-  void C;
 }

@@ -24,8 +24,10 @@ state = L.mergeSave(raw);
 try { localStorage.setItem(L.SAVE_KEY, JSON.stringify(state)); } catch (e) {}
 } catch (e) { state = kernel.ExpansionLogic.defaultSave();}
 kernel.expansionState = state;
+if (Number.isFinite(state.col) && kernel.player) kernel.player.col = state.col; // 讀回持久化柯爾
 }
 function saveExpansion() {
+if (kernel.player) state.col = kernel.player.col; // 每次存檔同步柯爾，購買扣款不因重整回復
 try { localStorage.setItem(kernel.ExpansionLogic.SAVE_KEY, JSON.stringify(state));} catch (e) {}
 }
 
@@ -147,6 +149,13 @@ r.tip? '芙蘿拉多給了你 ' + r.tip + ' Col 小費' + (r.grade === 'S' || r.
 : '材料費 80 Col。配色訣竅：主花配白色或互補色，包裝跟主花同色系最穩。',
 ]);
 }
+function flowershopCounter() {
+kernel.openChoices('花冠工坊櫃台', [
+['買花束', 'FLOWER', buyShopFlower],
+['工坊武器（琳達斯寄售）', 'WEAPONS', () => kernel.weaponShop?.openShop()],
+['插花小遊戲', 'BOUQUET', playBouquet],
+]);
+}
 function buyShopFlower() {
 const items = [['晨露波斯菊', 120], ['金盞花束', 90], ['風鈴草花束', 150]];
 kernel.openChoices('晨露花店', items.map(([name, price]) => [name, price + ' Col', () => {
@@ -188,7 +197,8 @@ kernel.player.hp = kernel.player.maxhp;
 const inn = kernel.buildings.find(b => b.id === 'inn');
 const out = inn? kernel.doorWorld(inn).out: { x: kernel.player.pos.x, z: kernel.player.pos.z};
 state.innSave = { x: out.x, z: out.z, yaw: kernel.player.yaw, hp: kernel.player.maxhp,
-col: kernel.player.col, stage: kernel.quest.stage,
+col: kernel.player.col, weapons: kernel.weaponShop?.snapshot?.() || null,
+stage: kernel.quest.stage,
 at: new Date().toLocaleString('zh-TW')};
 saveExpansion(); kernel.updateHUD(); kernel.Snd.ui();
 kernel.burst(kernel.player.pos.x, kernel.player.y + 1.5, kernel.player.pos.z, 36, 0xa8e8b8, 2, 1.3, 0.8, 1.5);
@@ -205,8 +215,9 @@ const s = state.innSave;
 kernel.player.pos.set(s.x, 0, s.z);
 kernel.player.y = kernel.groundH(s.x, s.z);
 kernel.player.hp = Math.max(1, s.hp || kernel.player.maxhp);
-kernel.player.col = s.col;
-kernel.updateHUD(); kernel.Snd.warp();
+// col 與武器必須一起還原，否則存檔後買武器再讀檔可白拿；舊存檔無武器快照時不還原 col
+if (s.weapons && kernel.weaponShop?.restore?.(s.weapons)) kernel.player.col = s.col;
+saveExpansion(); kernel.updateHUD(); kernel.Snd.warp();
 kernel.toast('已讀取存檔（' + (s.at || '') + '）', 'LOAD');
 }]);
 kernel.openChoices('庭園旅館櫃檯', items);
@@ -384,7 +395,7 @@ if (label) cand(at.x, at.z, L.DOOR_PROMPT_DIST, label,
 }
 // 特色室內點
 const actions = {
-'bouquet': playBouquet, 'flowershop-counter': buyShopFlower, 'tea': playTea,
+'bouquet': playBouquet, 'flowershop-counter': flowershopCounter, 'tea': playTea,
 'inn-rest': innMenu, 'inn-save': () => innRest(true),
 'chapel-wish': chapelWish, 'chapel-bell': ringChapelBell,
 'greenhouse-water': waterGreenhouse,

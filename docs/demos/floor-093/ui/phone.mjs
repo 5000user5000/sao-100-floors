@@ -1,5 +1,6 @@
 // 手機操作：整份沿用 mobile/touch.js 的第三版手勢（停住格擋、圈縮到底往上滑彈反），每張地圖都一樣
 import { menace } from '../boss/rules/crew.mjs';
+import { aheadArt } from '../boss/rules/last-arts.mjs';
 const DEMO = new URL('../', import.meta.url).href;
 // 眼前最快落下的那一擊還有幾秒：團長的前兆與殘影、十三劍的每一劍，或路上的空甲與野獸
 export function danger(g) {
@@ -8,7 +9,13 @@ export function danger(g) {
     f = b?.fin;
   if (b) {
     const own =
-        b.state === 'tele' ? b.dur - b.t : b.state === 'finale' && ['swords', 'raise'].includes(f?.phase) ? f.dur - f.t : null,
+        b.state === 'art'
+          ? (aheadArt(b, 1)[0]?.left ?? null)
+          : b.state === 'tele'
+            ? b.dur - b.t
+            : b.state === 'finale' && ['swords', 'raise'].includes(f?.phase)
+              ? f.dur - f.t
+              : null,
       ghost = menace(g)?.left ?? null;
     return own === null ? ghost : ghost === null ? own : Math.min(own, ghost);
   }
@@ -40,12 +47,24 @@ export async function mountPhone() {
   const T = await import('../touch/touch.js');
   if (!T.touchOnly) return null;
   await import('./text.mjs');
-  await T.words(DEMO, {
-    'menu.resume': '繼續', 'help.guardKeys': '手指停住不動（橫式用右半邊）。金色圈縮到底時往上滑＝彈反',
-    'how.salute': '亮圈縮到光環上、第三聲響起時，往上滑', 'num.guardEarly': '格擋・往上滑才是彈反', 'w.goCity': '從南門進城',
-    'help.attackKeys': '直式點一下畫面，橫式按「攻擊」。搆不到時會自己跑過去',
-    'help.otherKeys': '有人花眠時按「救人」；☰ 選單（暫停、靜音、重新開始）；直式按 ⇄ 換左右手',
-  });
+  await T.words(
+    DEMO,
+    {
+      'menu.resume': '繼續', 'help.guardKeys': '手指停住不動（橫式用右半邊）。金色圈縮到底時往上滑＝彈反',
+      'how.salute': '亮圈縮到光環上、第三聲響起時，往上滑', 'num.guardEarly': '格擋・往上滑才是彈反',
+      'help.attackKeys': '直式點一下畫面，橫式按「攻擊」。搆不到時會自己跑過去',
+      'help.otherKeys':
+        '有人花眠時按「救人」；「藥水」在血很少時會換成回復結晶；北城門旁按「立誓」；點小地圖打開地圖、轉移；「朝北」把鏡頭轉回前進方向；☰ 選單（暫停、靜音、重新開始）；直式按 ⇄ 換左右手',
+    },
+    {
+      'help.guardKeys': 'Keep a finger still (right half in landscape). Swipe up as the gold ring closes to parry',
+      'how.salute': 'Swipe up as the ring closes onto her halo on the third beat', 'num.guardEarly': 'Guard - swipe up to parry',
+      'result.again': 'Fight again',
+      'help.attackKeys': 'Tap the screen in portrait, Attack button in landscape. Out of reach, you run up first',
+      'help.otherKeys':
+        'Free button when an ally sleeps; the potion button turns into a healing crystal when you are nearly down; swear an oath beside the north gate; tap the small map to open the map and travel; North turns the camera back to the way ahead; ☰ menu (pause, mute, restart); ⇄ swaps hands in portrait',
+    },
+  );
   const { CFG } = await import('../boss/rules/config.mjs');
   let api = null;
   const say = () => WORDS[api?.lang] ?? WORDS['zh-Hant']; // 先載入整合版的數值，再換成手勢版的：順序反過來，手機的設定會被蓋掉
@@ -60,6 +79,8 @@ export async function mountPhone() {
         press: () => api.zone.input.north?.(),
       },
       { cls: 'swear', text: '立誓', wide: [330, 58, 66], tall: [48, 288, 66], show: () => !!api?.atVow, press: () => api.vow() },
+      // 聖誕點燈：走到廣場的樹旁邊才出現（season/xmas.mjs）
+      { cls: 'fete', text: '煙火', wide: [330, 58, 66], tall: [48, 288, 66], show: () => !!api?.atTree, press: () => api.fete() },
       // 有人花眠或被纏住、樹根斬得斷時才出現：按一下就自己跑過去砍到他醒（層主 2026-12-24）
       {
         cls: 'aid', text: '救人', wide: [306, 134, 78], tall: [54, 136, 80],
@@ -98,8 +119,11 @@ export async function mountPhone() {
         CFG,
         () => api?.cue,
         () => shade(api?.g),
+        () => api?.g?.boss?.teleId ?? 0,
       ),
-      fight: () => !!api?.fighting,
+      // close：旁邊有不鎖定鏡頭的對手（黑鋼騎士人偶）。這時停住手指要能格擋；open：手指拖曳照樣轉鏡頭
+      fight: () => !!api?.fighting || !!api?.close,
+      open: () => !!api?.close && !api.fighting,
     },
     danger: () => danger(api?.g),
     stuck: () => (api?.g?.player.state === 'skill' ? say().busy : ''),

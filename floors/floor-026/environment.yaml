@@ -1,0 +1,146 @@
+# 第 26 層全感官環境規格（Sensory Environment Spec v0.1）
+# 大樹之丘與領頭羊鎮：中央山頂的巨樹、羊群步道、草皮下的空洞帶（Act III）
+# 標 [暫定] 的數值沒有上游依據，是本層的規劃值，待校準；規則說明見 README.md 第 2 節
+floor: 26
+zone_id: "floor-026-great-tree-hills"
+zone_name: "大樹之丘與領頭羊鎮"
+human_curator: "@justatipfromthedeadsequoiatree"
+ai_assisted: true
+ai_role: "層主定下陽光下的冷空氣、微風、新鮮青草味、鳥叫與羊叫；AI 換算成參數並補上其餘數值；層主已讀完全部內容的英文版，中文稿待雙語核對"
+human_reviewed: false
+
+physics:
+  gravity_m_s2: 9.81
+  atmospheric_pressure_kpa: 100.7       # [暫定] 略高於第 28 層的 100.6
+  air_density_kg_m3: 1.23               # 由 100.7 kPa、12°C 的乾空氣推得
+
+climate:
+  base_temp_c:
+    day: 12.0                           # [暫定] 有太陽，但空氣是冷的
+    night: 4.0                          # [暫定]
+  humidity_percent: 56                  # [暫定]
+  wind:
+    dominant_direction: "NW"
+    speed_m_s_range: [1.5, 4.5]         # [暫定]
+    gust_character: "又輕又涼的微風，剛好撥得動頭髮；山頂比低處稍強，沒有強陣風"
+  weather_cycle:                        # [暫定] 沒有暴風雨，避開第 28 層
+    - state: "clear"
+      probability: 0.62
+    - state: "thin_cloud"
+      probability: 0.22
+    - state: "valley_mist"
+      probability: 0.12
+    - state: "light_rain"
+      probability: 0.04
+
+lighting:
+  sky_dome_ceiling_height_m: 360        # 取第 25 層 340 m 與第 27 層 380 m 的中間值
+  sunlight_kelvin_noon: 5500            # [暫定]
+  sunset_kelvin: 2900                   # [暫定]
+  night_ambient_source: "人工星幕、領頭羊鎮與三座村的窗光，還有一盞在丘陵上慢慢移動的燈籠"
+  steel_castle_visibility: "約 25%（Act III）。樓梯口的鋼柱頂端、頭頂上層底盤的陰影、塌陷坑底露出的鉚接鋼板；日落時外緣護欄亮成一條細線"
+
+sensory_details:
+  olfactory_scents:
+    - source: "大樹下的山頂"
+      intensity: 0.5
+      note: "新鮮的青草和冷空氣，靠近樹幹時多一點樹皮的苦味"
+    - source: "領頭羊鎮"
+      intensity: 0.55
+      note: "剛鋸開的木頭、羊毛和熱麵包"
+    - source: "東麥村的麥田"
+      intensity: 0.45
+      note: "曬暖的麥稈和翻過的濕土"
+    - source: "快要塌陷的空洞帶"
+      intensity: 0.6
+      note: "從草皮裂縫冒出來的濕土與爛根味"
+    - source: "空響塔"
+      intensity: 0.4
+      note: "乾透的老木頭和鐵鏽"
+  tactile_surfaces:
+    - material: "山丘草地"
+      friction: 0.62
+      temperature_feel: "草葉被太陽曬暖，撥開底下是涼的"
+      footstep_feedback: "踩下去有彈性，幾乎沒有聲音"
+    - material: "空洞帶的草皮"
+      friction: 0.62
+      temperature_feel: "和旁邊的草地一樣"
+      footstep_feedback: "平常和旁邊的草地沒有差別；裂線出現以後，腳下才發軟，聲音變空"
+    - material: "領頭羊鎮的石路與矮石牆"
+      friction: 0.7
+      temperature_feel: "向陽的一面是溫的，背陽的一面冰手"
+      footstep_feedback: "鞋底落在石頭上，短而結實"
+    - material: "大樹東坡的露根"
+      friction: 0.58
+      temperature_feel: "樹皮乾而粗；被山羊啃過的地方又涼又濕"
+      footstep_feedback: "活的根踩起來很實，死的根會發出細碎的裂聲"
+    - material: "塌陷坑底的鉚接鋼板"
+      friction: 0.42
+      temperature_feel: "冰冷，沾著濕土"
+      footstep_feedback: "鞋跟敲下去，有很長的金屬回音"
+  soundscape_layers:
+    ambient_bed: "輕風、草浪和大樹的葉聲"
+    midground_events:
+      - "頭頂小鳥細碎的叫聲"
+      - "坡下綿羊一聲一聲互相應和"
+      - "山羊的鈴聲，忽近忽遠"
+      - "領頭羊鎮劈柴和關窗的聲音"
+    spatial_acoustics: "山頂開闊，沒有回音，遠處的鈴聲聽得很清楚；坑底和空響塔裡有空腔的回響"
+
+# 以下為本層自訂欄位
+
+time_cycle:                             # 規劃中的樓層常駐覆寫。羊群與綁時刻的任務照這個循環走（已獲准例外，見 README.md 第 9 節）；其他部分，包括存檔與跨層同步，仍照 JST 塔鐘（#305 定案）
+  length_min: 120
+  first_visit_starts_at: "afternoon"
+  phases:
+    - {id: "morning", name_zh: "清晨", duration_min: 25, flock: "離開牧鈴村", early_warning: "山羊"}
+    - {id: "afternoon", name_zh: "午後", duration_min: 50, flock: "散在山丘四周，東坡最多", early_warning: "山羊"}
+    - {id: "sunset", name_zh: "日落", duration_min: 20, flock: "往西回牧鈴村", early_warning: "山羊"}
+    - {id: "night", name_zh: "夜晚", duration_min: 25, flock: "在牧鈴村睡覺", early_warning: "刺果、牧杖"}
+
+zones:                                  # pos_km 為（東, 北），原點是樓層中心，與 README.md 第 1 節一致
+  - {id: "f026-stairs-from-f025", name_zh: "樓梯口", pos_km: [0.0, 2.2], safe_zone: false}
+  - {id: "f026-great-tree", name_zh: "大樹", pos_km: [0.0, 0.0], safe_zone: true, safe_radius_m: 60}
+  - {id: "f026-bellwether", name_zh: "領頭羊鎮", pos_km: [0.0, -1.0], safe_zone: true}
+  - {id: "f026-longfold", name_zh: "牧鈴村", pos_km: [-1.9, -0.4], safe_zone: true}
+  - {id: "f026-eastfallow", name_zh: "東麥村", pos_km: [1.8, -0.5], safe_zone: true}
+  - {id: "f026-beamwright", name_zh: "梁木村", pos_km: [0.5, -2.0], safe_zone: true}
+  - {id: "f026-north-ridge", name_zh: "北緣石脊", pos_km: [-0.6, 3.4], safe_zone: false}
+  - {id: "f026-hollow-tower", name_zh: "空響塔", pos_km: [0.8, -2.8], safe_zone: false}
+
+great_tree:                             # [暫定]
+  height_m: 86
+  crown_diameter_m: 120
+  trunk_base_diameter_m: 14
+  hilltop_above_bellwether_m: 110
+  root_reach_km: 2.0                    # 活根抓著鋼架上的土；根一死，土就從鋼架的縫隙漏下去
+  dying_side: "東"
+
+hollow_system:                          # [暫定]
+  where: "東坡、東麥村外的麥田、大樹與梁木村之間的窪地；西側最少"
+  flocks: {count: 8, sheep_each: 40, goats_each: 6, bells_on: "只有山羊"}
+  flock_warning_radius_m: 60            # 從塌陷點量到最近一群醒著的羊
+  warnings:
+    - {step: 1, lead_s: 20, needs_flock: true, audible: "鳥聲停了", visible: "小鳥離地飛起", reliable_alone: false}
+    - {step: 2, lead_s: 12, needs_flock: true, audible: "羊鈴停了，只剩風聲", visible: "山羊全部抬頭，轉過身，朝實地的那一邊踏出一步", reliable_alone: true}
+    - {step: 3, lead_s: 6, needs_flock: true, audible: "蹄聲", visible: "羊群開始跑", reliable_alone: true}
+    - {step: 4, lead_s: 3, needs_flock: false, audible: "草根斷裂聲", visible: "草皮出現弧形裂線", reliable_alone: true}
+  collapse:
+    radius_m_range: [6, 14]
+    depth_m_range: [5, 9]
+    fall_damage_percent_max_hp: 20
+    can_kill: false                     # 只指摔落；坑底的掘坑獾照常攻擊
+    climb_out_s: 25
+    refilled_at: "隔天清晨，由梁木村填平"
+  at_night:
+    flock_warnings: false
+    burr: {alert_radius_m: 30, parties_at_once: 1, available: "霍登睡下以後，到天亮為止"}
+    crook: {tap_s: 1.5, radius_m: 2, solid: "聲音悶，草不動", hollow: "聲音響，草屑和灰塵跳起來"}
+
+tree_rest:                              # 坐在樹下：沒有任務、計時或次數。以下是白天、羊群還在的情形，夜裡與羊群遷走後見 README.md
+  hud_fades_after_s: 5
+  layers:
+    - {after_s: 0, adds: "風聲，整棵樹的葉子"}
+    - {after_s: 20, adds: "遠處的羊鈴，鎮上劈柴的聲音"}
+    - {after_s: 45, adds: "一隻山羊走過來，在旁邊趴下"}
+    - {after_s: 90, adds: "鳥回到頭頂的枝上，雲影從西邊的牧村移到東邊的麥田"}

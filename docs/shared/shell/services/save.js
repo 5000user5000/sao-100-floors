@@ -53,6 +53,9 @@ function playerReason(status, reason, detail) {
   return notSaved(detail);
 }
 
+// 場景還沒正式進場時，存檔請求給玩家看的原因
+const NOT_COMMITTED_TEXT = '這個場景還沒正式進場，進度沒有存成。';
+
 const clone = (v) => (v === undefined ? v : JSON.parse(JSON.stringify(v)));
 
 // 一般物件：原型是 null，或原型本身沒有原型（任何一個環境的 Object.prototype 都算）。
@@ -124,10 +127,12 @@ const HANDLERS = {
   },
 };
 
-// 共用存檔沒有場景和安全點的欄位，放在這一層自己的世界資料裡
+// 成功提交換層進度時：目前樓層和續玩位置（樓層、場景、安全點）記在共用存檔的全域欄位 progression.resume。
+// 那個欄位只有一格，只記最後換進去的那一層。不寫樓層私有的 floorNNN_world：那是各層自己的，
+// 樓層整包覆寫自己的資料時，主程式放在裡面的東西會被洗掉。
+// 以前版本寫在 floorNNN_world.shell 的值不再更新，也不讀、不清。主程式目前只寫這個欄位，還不會讀它來決定進哪個場景
 const commitTravel = (w, { scene, safePoint }) => {
-  w.enterFloor();
-  w.setWorld({ ...w.world(), shell: { scene, safe_point: safePoint } });
+  w.enterFloor({ scene, safePoint });
 };
 
 // 給真人驗收物品頁用的測試物品
@@ -328,8 +333,10 @@ export function createSaveService({ log, adapter, handle, open = openSave, index
     // 儲存出問題的原因（文字）；沒出問題是 null。給選單提示「沒有存檔」用，出問題的那一刻也會通知訂閱者 { name: 'storage', floor: null, persistent: false }
     get storageIssue() { return issueReason; },
     // 每次掛載拿到一份限域的介面；離場後 revoke，晚到的請求改不到資料
-    forMount({ floor, scene }) {
+    // closed：場景正式進場之前先不開放寫入，進場時由主程式呼叫 open()；請求在那之前一律不寫入
+    forMount({ floor, scene }, { closed = false } = {}) {
       let live = true;
+      let writable = !closed;
       const api = {
         // 排在已經送出的請求後面，才讀得到剛寫的
         snapshot() {
@@ -346,6 +353,7 @@ export function createSaveService({ log, adapter, handle, open = openSave, index
         },
         request(name, payload = {}) {
           if (!live) return Promise.resolve({ ok: false, status: 'revoked' });
+          if (!writable) return Promise.resolve({ ok: false, status: 'rejected', reason: NOT_COMMITTED_TEXT, detail: 'not-committed' });
           if (typeof name !== 'string' || !Object.hasOwn(HANDLERS, name)) return Promise.resolve({ ok: false, status: 'unsupported' });
           let data;
           try { data = copyPayload(payload); } catch (err) { return Promise.resolve(rejected(name, err)); }
@@ -364,14 +372,15 @@ export function createSaveService({ log, adapter, handle, open = openSave, index
           return result;
         },
       };
-      return { api, revoke: () => { live = false; } };
+      return { api, open: () => { writable = true; }, revoke: () => { live = false; } };
     },
     // 只有主程式本身會呼叫（換層提交）。失敗用回傳值告訴呼叫端
     commitTravel(floor, scene, safePoint) {
       return enqueue(async () => {
         try {
           const r = await patchOn(floor, (w) => commitTravel(w, { scene, safePoint }));
-          if (r.ok) return { ok: true };
+          // persistent：和存檔請求成功時一樣，底層已經回報 false 就是 false，否則以服務目前的狀態為準
+          if (r.ok) return { ok: true, persistent: r.persistent };
           warn('[shell] 安全點保存失敗', r.detail);
           return { ok: false, reason: r.reason, detail: r.detail };
         } catch (err) {

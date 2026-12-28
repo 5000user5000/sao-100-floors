@@ -10,10 +10,14 @@
 import {lockedOn, tintOpacity, vignetteOpacity} from './lockcue.js';
 // the lock-on tint covers the whole screen: it pulses at 1 Hz at most (flash-safe) and holds still under prefers-reduced-motion
 const REDUCED_MOTION = matchMedia('(prefers-reduced-motion: reduce)');
-const RIG_H = 9;               // tower shaft height (m); the rig stands on top of it
-const MAST_ARMS = [[-1.0, 1], [1.0, 1], [2.2, 0.9], [-2.5, 0.55]];   // none on the line from the start position to the tower, so the tower and the rig are in view on entry   // direction (rad, arena plane) and length factor of each mast
-const MAST_LEN = [8, 10, 12, 11];                                // mast distance from the tower per phase
-const MAST_H = 11, DISC_R = 1.7;
+const TOWER_H = 11.4;          // boss.md: 高 11.4 m 的鉚接鋼製樞紐塔
+const MAST_LEN = 16;           // boss.md: 柱長 16 m. A mast changes ANGLE, never length, so the phase table below is elevation, not reach
+const HINGE_Y = 6.4;           // height on the shaft where the four masts hinge
+const MAST_ANG = [-1.0, 1.0, 2.2, -2.0];   // compass direction (rad, arena plane) of each mast; none on the line from the start position to the tower, so the tower is in view on entry
+const MAST_PITCH = [0.50, 0.72, 1.08, 0.88];   // elevation (rad) per phase; phase 3 is the steepest ("四柱同時抬到各自最大仰角"), phase 4 settles back as the heat vanes open
+const RUST_PITCH = 0.28;       // the fourth mast's seized bearing: one low elevation, whatever the phase
+const WEIGHT_RUN = 4.4;        // travel of a counterweight: it falls as its mast rises, which is why every angle change runs a chain
+const DISC_R = 1.7, NOTCHES = 24;   // boss.md: 直徑 3.4 m 主鏡，銅框上二十四道角度刻痕
 const GLARE_VEIL = [0, 0.1, 0.2, 0.4, 0.82];
 const TELE_FLASH = t => 0.36 + Math.sin(t * 24) * 0.22;           // as floor 015's telegraph ring
 
@@ -68,9 +72,46 @@ export function makeBossScene3D(K){
   function build(ctx){
     const {THREE, group, G} = ctx;
     const T = THREE;
-    S = {ctx, G, T, clock: 0, wonT: 0, sig: '', staticMeshes: [], fall: 0, yaw: 0, pose: {aL: 0, aR: 0, zL: 0, zR: 0, lean: 0, halo: 1}};
+    S = {ctx, G, T, clock: 0, wonT: 0, sig: '', staticMeshes: [], fall: 0, yaw: 0, pose: {hoist: 0, pitch: 0, twist: 0, lean: 0, halo: 1}};
     const v3 = new T.Vector3(), up = new T.Vector3(0, 1, 0);
     S.v3 = v3;
+    // Distant silhouettes never enter the arena or obscure combat markers.
+    // The shared horizon luminance keeps the pass dark during full night.
+    if (ctx.noiseTex){
+      const horizon = new T.Mesh(new T.SphereGeometry(620,36,20), new T.ShaderMaterial({
+        side:T.BackSide, depthWrite:false,
+        uniforms:{grain:{value:ctx.noiseTex}, lightLevel:{value:ctx.scene.fog.color}},
+        vertexShader:`varying vec3 dir;
+          void main(){ dir=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
+        fragmentShader:`varying vec3 dir;
+          uniform sampler2D grain;
+          uniform vec3 lightLevel;
+          void main(){
+            vec3 d=normalize(dir);
+            float h=d.y;
+            vec2 uv=vec2(atan(d.z,d.x)/6.2831853+.5,h);
+            float cloud=textureLod(grain,uv*vec2(2.,1.65),3.2).r;
+            vec3 sky=mix(vec3(1.,.41,.17),vec3(.12,.19,.43),smoothstep(.04,.58,h));
+            sky+=vec3(.38,.21,.15)*smoothstep(.49,.62,cloud)*smoothstep(0.,.46,h);
+            for(int i=0;i<3;i++){
+              float k=float(i);
+              vec2 line=vec2(uv.x*2.,.19+k*.23);
+              vec3 n=textureLod(grain,line,4.).rgb;
+              float ridge=.12-k*.073+(n.x-.5)*.49+abs(n.y-.5)*.18
+                +.05*(textureLod(grain,line,1.5).b-.5);
+              vec3 rock=mix(vec3(.34,.24,.32),vec3(.044,.054,.115),k*.48);
+              rock*=.65+.6*n.z+.33*smoothstep(0.,.15,ridge-h);
+              sky=mix(rock,sky,smoothstep(ridge-.003,ridge,h));
+            }
+            float lum=max(lightLevel.r,max(lightLevel.g,lightLevel.b));
+            gl_FragColor=vec4(sky*clamp(lum*10.,.048,1.),1.);
+            #include <tonemapping_fragment>
+            #include <colorspace_fragment>
+          }`
+      }));
+      group.add(horizon);
+      S.horizon=horizon;
+    }
 
     const basic = (col, o = {}) => new T.MeshBasicMaterial({color: col, transparent: true, depthWrite: false, fog: false, side: T.DoubleSide, ...o});
     const lam = col => new T.MeshLambertMaterial({color: col, fog: false});   // no fog: the valley's night fog (8 m) would hide the telegraphs
@@ -81,7 +122,8 @@ export function makeBossScene3D(K){
       cyl: new T.CylinderGeometry(1, 1, 1, 14), ball: new T.SphereGeometry(1, 14, 10), box: new T.BoxGeometry(1, 1, 1),
       disc: new T.CylinderGeometry(1, 1, 0.16, 24).rotateX(Math.PI / 2),
       wall: new T.BoxGeometry(1, 1, 1).translate(0.5, 0.5, 0),
-      torus: new T.TorusGeometry(1, 0.07, 8, 40), beam: new T.CylinderGeometry(1, 1, 1, 8, 1, true).translate(0, 0.5, 0)
+      torus: new T.TorusGeometry(1, 0.07, 8, 40), beam: new T.CylinderGeometry(1, 1, 1, 8, 1, true).translate(0, 0.5, 0),
+      frame: new T.RingGeometry(0.98, 1.2, 48)   // upright (XY), so it rims the mirror disc rather than lying flat
     };
     const mesh = (geo, mat, parent, x = 0, y = 0, z = 0, sx = 1, sy = sx, sz = sx) => {
       const m = new T.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); parent.add(m); return m;
@@ -121,27 +163,59 @@ export function makeBossScene3D(K){
     /* prep: both possible noon footprints, side by side */
     S.prep = [false, true].map(() => { const g = new T.Group(); mesh(S.geo.circle, basic(0xffffff), g); mesh(S.geo.ring, basic(0xffffff), g); g.visible = false; group.add(g); return g; });
 
-    /* masts */
-    S.masts = MAST_ARMS.map((_, i) => {
+    /* masts: four 16 m booms hinged on the shaft, each with the counterweight that makes its angle change audible */
+    const notchMat = new T.MeshBasicMaterial({map: notchTexture(T), transparent: true, side: T.DoubleSide, fog: false});
+    const drive = S.transmission = buildTransmission();
+    group.add(drive.g);
+    S.masts = MAST_ANG.map((ang, i) => {
       const g = new T.Group(), rust = i === 3;
-      mesh(S.geo.cyl, lam(0x2c2f38), g, 0, 0.5, 0, 1.3, 1, 1.3);
-      mesh(S.geo.cyl, lam(rust ? 0x7a5a3a : 0x8e98a6), g, 0, MAST_H / 2, 0, 0.45, MAST_H, 0.45);
-      const head = new T.Group(); head.position.y = MAST_H; g.add(head);
+      g.rotation.y = Math.atan2(-Math.cos(ang), Math.sin(ang));   // local +z is the way this mast reaches, in world terms
+      mesh(S.geo.cyl, lam(0x2c2f38), g, 0, HINGE_Y, 0, 1.15, 1.5, 1.15);          // the pitch bearing
+      const boom = new T.Group(); boom.position.y = HINGE_Y; g.add(boom);         // local +y runs out along the mast
+      const rails = new T.InstancedMesh(S.geo.box,lam(0xffffff),26);
+      const joint = new T.Object3D();
+      let next = 0;
+      function strut(y,z,w,len,h,angle,color){
+        joint.position.set(0,y,z); joint.rotation.x=angle; joint.scale.set(w,len,h);
+        joint.updateMatrix(); rails.setMatrixAt(next,joint.matrix);
+        rails.setColorAt(next++,new T.Color(color));
+      }
+      const span=MAST_LEN/16, steel=rust?0x7a4832:0x37303a;
+      for(const s of [-1,1]) strut(MAST_LEN/2,s*.39,.4,MAST_LEN,.16,0,steel);
+      for(let k=0;k<16;k++) strut((k+.5)*span,0,.2,Math.hypot(span,.78),.14,(k%2?1:-1)*Math.atan2(.78,span),rust?0x88432b:0x986339);
+      for(let k=1;k<=8;k++) strut(k*2*span,0,.53,.22,1,0,0xb77b41);
+      boom.add(rails);
+      mesh(drive.truss,drive.metal,boom);
+      const head = new T.Group(); head.position.y = MAST_LEN; boom.add(head);
       mesh(S.geo.box, lam(0x3a3d47), head, 0, 0, -0.2, 0.5, 0.5, 0.5);
       const disc = mesh(S.geo.disc, new T.MeshBasicMaterial({color: 0x6b727c}), head, 0, 0, 0.1, DISC_R, DISC_R, 1);
-      const glow = mesh(S.geo.ball, basic(0xfff3c0, {opacity: 0, blending: T.AdditiveBlending}), head, 0, 0, 0.5, 3.2);
-      const clamp3 = new T.Group(); clamp3.visible = false; g.add(clamp3);   // the lock on the fourth mast: gold bands + plate
+      mesh(drive.backing,drive.metal,head);
+      mesh(S.geo.frame, notchMat, head, 0, 0, 0.19, DISC_R * 1.08, DISC_R * 1.08, 1);   // the copper frame and its twenty-four angle notches
+      const glow = mesh(S.geo.disc, basic(0xfff3c0, {opacity: 0, blending: T.AdditiveBlending}), head, 0, 0, .26, DISC_R, DISC_R, .2);
+      const clamp3 = new T.Group(); clamp3.visible = false; boom.add(clamp3);   // the lock on the fourth mast: gold bands + plate, riding the boom
       mesh(S.geo.torus, new T.MeshBasicMaterial({color: 0xffd27a}), clamp3, 0, 3.2, 0, 0.9, 0.9, 0.9).rotation.x = Math.PI / 2;
       mesh(S.geo.torus, new T.MeshBasicMaterial({color: 0xffd27a}), clamp3, 0, 4.4, 0, 0.9, 0.9, 0.9).rotation.x = Math.PI / 2;
       mesh(S.geo.box, new T.MeshBasicMaterial({color: 0xffd27a}), clamp3, 0, 3.8, 0.55, 1.2, 1.6, 0.25);
+      // counterweight: hangs at the root on a chain over a pulley, and runs the other way to the mast
+      const WZ = TOWER.r + 1.1, PY = HINGE_Y + 1.5;
+      mesh(S.geo.torus, lam(0x6b7080), g, 0, PY, WZ, 0.6, 0.6, 0.6).rotation.y = Math.PI / 2;
+      const chain = mesh(S.geo.cyl, lam(0x8a8f9c), g, 0, 0, WZ, 0.085, 1, 0.085);
+      const weight = new T.Group(); weight.position.z = WZ; g.add(weight);
+      mesh(S.geo.box, lam(0x716053), weight, 0, 0, 0, 1.5, 1.9, 1.1);
+      const strap = lam(0x342f34), brass = lam(0xc28a46);
+      for (const sgn of [-1, 1]){
+        mesh(S.geo.box, brass, weight, 0, sgn * 0.85, 0, 1.75, 0.24, 1.3);
+        mesh(S.geo.box, strap, weight, sgn * 0.48, 0, 0, 0.16, 1.96, 1.22);
+      }
       group.add(g);
-      return {g, head, disc, glow, clamp: clamp3, p: new T.Vector3(), init: false, aim: new T.Vector3()};
+      return {g, boom, head, disc, glow, clamp: clamp3, weight, chain, rust, pulleyY: PY, pitch: RUST_PITCH, init: false};
     });
 
     /* leaves of the tower collar: the cliff's colour shutters */
     S.leafGroup = new T.Group(); group.add(S.leafGroup);
     S.leaves = Array.from({length: 12}, (_, i) => {
       const a = i / 12 * Math.PI * 2, m = mesh(S.geo.box, new T.MeshBasicMaterial({color: 0x4a4e59}), S.leafGroup, 0, 0, 0, 1, 1.5, 0.14);
+      mesh(drive.shutter,drive.metal,m);
       m.userData.a = a; return m;
     });
 
@@ -151,8 +225,8 @@ export function makeBossScene3D(K){
     S.needle = mesh(S.geo.box, new T.MeshBasicMaterial({color: 0xffffff}), S.cycle, 0, 0, 0, 0.25, 0.12, 2.1);
 
     /* the rig */
-    S.rig = buildRig();
-    S.rig.g.scale.setScalar(1.9); group.add(S.rig.g);
+    S.rig = buildHead();
+    group.add(S.rig.g);
 
     /* player */
     const pl = new T.Group(); group.add(pl);
@@ -207,36 +281,311 @@ export function makeBossScene3D(K){
     S.lockVig = quad(0x200000, new T.CanvasTexture(vig)); S.lockVig.renderOrder = 1001;
   }
 
-  function buildRig(){
-    const {T, mesh, lam, basic, geo} = {T: S.T, mesh: S.mesh, lam: S.lam, basic: S.basic, geo: S.geo};
-    const g = new T.Group(), R = {g};
-    const steel = lam(0xa4adbd), dark = lam(0x5d6577), gold = lam(0xe0b852);
-    mesh(geo.cyl, dark, g, 0, 0.4, 0, 2.5, 0.8, 2.5);
-    R.body = new T.Group(); R.body.position.y = 0.8; g.add(R.body);
-    mesh(geo.box, steel, R.body, 0, 1.8, 0, 3.4, 3.6, 2.4);
-    mesh(geo.box, dark, R.body, 0, 0.35, 0, 3.7, 0.5, 2.7);
-    R.coreMat = new T.MeshBasicMaterial({color: 0x8a5a2a, fog: false});
-    R.core = mesh(geo.ball, R.coreMat, R.body, 0, 2.1, 1.25, 0.85);
-    R.head = new T.Group(); R.head.position.y = 4.4; R.body.add(R.head);
-    mesh(geo.ball, steel, R.head, 0, 0, 0, 0.85);
-    mesh(geo.box, basic(0xffdc8a, {opacity: 0.95}), R.head, 0, 0.05, 0.7, 1.2, 0.22, 0.4);
-    R.halo = new T.Group(); R.halo.position.set(0, 0.2, -0.9); R.head.add(R.halo);
-    mesh(geo.torus, gold, R.halo, 0, 0, 0, 2.1);
-    for (let i = 0; i < 12; i++){
-      const a = i / 12 * Math.PI * 2, m = mesh(geo.box, basic(0xffe9a8, {opacity: 0.9}), R.halo, Math.cos(a) * 2.6, Math.sin(a) * 2.6, 0, 0.35, 0.9, 0.1);
-      m.rotation.z = a - Math.PI / 2;
+  /** Twenty-four angle notches round a copper frame, as one texture: four frames share it, so the notches cost no extra draw call. */
+  function notchTexture(T, doc = globalThis.document){
+    const n = 128, c = doc.createElement('canvas'); c.width = c.height = n;
+    const x = c.getContext('2d'), mid = n / 2;
+    x.strokeStyle = '#b87333'; x.lineWidth = n * 0.1; x.beginPath(); x.arc(mid, mid, n * 0.44, 0, Math.PI * 2); x.stroke();
+    x.strokeStyle = '#4a3016'; x.lineWidth = Math.max(1, n * 0.016);
+    for (let i = 0; i < NOTCHES; i++){
+      const a = i / NOTCHES * Math.PI * 2, co = Math.cos(a), si = Math.sin(a);
+      x.beginPath(); x.moveTo(mid + co * n * 0.40, mid + si * n * 0.40); x.lineTo(mid + co * n * 0.48, mid + si * n * 0.48); x.stroke();
     }
-    const arm = (side, lance) => {
-      const p = new T.Group(); p.position.set(side * 2.3, 3.3, 0); R.body.add(p);
-      mesh(geo.ball, steel, p, 0, 0, 0, 0.95);
-      mesh(geo.cyl, steel, p, 0, -1.4, 0, 0.45, 2.8, 0.45);
-      if (lance){
-        mesh(geo.cyl, gold, p, 0, -5.6, 0, 0.14, 6.4, 0.14);
-        mesh(geo.disc, basic(0xffe9a8, {opacity: 0.95}), p, 0, -8.8, 0, 0.9, 0.9, 1).rotation.x = Math.PI / 2;
-      } else mesh(geo.ball, dark, p, 0, -3.8, 0, 1.4);   // the counterweight
-      return p;
-    };
-    R.armL = arm(-1, false); R.armR = arm(1, true);
+    const tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace; return tex;
+  }
+
+  function assembly(draw){
+    const T = S.T;
+    const pos = [], normals = [], colors = [];
+    const xf = new T.Object3D(), normal = new T.Matrix3(), v = new T.Vector3(), tint = new T.Color();
+    function add(shape, color, x, y, z, sx=1, sy=sx, sz=sx, angle=0,yaw=0,tilt=0){
+      xf.position.set(x,y,z); xf.scale.set(sx,sy,sz); xf.rotation.set(tilt,yaw,angle,'YXZ');
+      xf.updateMatrix(); normal.getNormalMatrix(xf.matrix); tint.setHex(color);
+      const a = shape.attributes;
+      for (let i=0; i<(shape.index || a.position).count; i++){
+        const j = shape.index ? shape.index.getX(i) : i;
+        v.fromBufferAttribute(a.position,j).applyMatrix4(xf.matrix);
+        pos.push(v.x,v.y,v.z);
+        v.fromBufferAttribute(a.normal,j).applyNormalMatrix(normal);
+        normals.push(v.x,v.y,v.z);
+        colors.push(tint.r,tint.g,tint.b);
+      }
+    }
+    draw(add);
+    const result = new T.BufferGeometry();
+    for (const [key,data] of [['position',pos],['normal',normals],['color',colors]])
+      result.setAttribute(key,new T.Float32BufferAttribute(data,3));
+    return result;
+  }
+
+  // Rigid parts are baked once per design and shared between the four masts.
+  function buildTransmission(){
+    const {T,geo,mesh}=S;
+    const iron=0x383343, black=0x201e28, rim=0x8c542e, brass=0xd3934a, gold=0xffca75;
+    const tau=Math.PI*2;
+    const metal=new T.MeshPhongMaterial({vertexColors:true,specular:0x795a3f,shininess:28,fog:false});
+    const bolt=new T.CylinderGeometry(.084,.1,.11,6).rotateX(Math.PI/2);
+    const axle=new T.CylinderGeometry(1,1,1,16).rotateZ(Math.PI/2);
+    const collar=new T.TorusGeometry(1,.082,6,24);
+    const flatRing=new T.TorusGeometry(1,.048,6,32).rotateX(Math.PI/2);
+    const shell=assembly(add=>{
+      // Segmented drum with a tapered plinth and crown above the shutters.
+      const band=(bottom,top,y,h,c)=>add(new T.CylinderGeometry(top,bottom,h,24),c,0,y,0);
+      band(3.48,3.03,2.18,3.22,iron);
+      band(3.52,3.52,.87,.36,rim);
+      band(3.43,3.43,1.16,.16,brass);
+      band(3.05,3.47,5.72,.95,black);
+      band(3.46,3.46,6.47,.68,iron);
+      band(3.5,3.5,6.89,.14,brass);
+      band(3.45,3.02,7.31,.72,rim);
+      band(3.12,3.86,10.96,1.42,black);
+      for(const y of [8.31,10.28,11.65]) add(flatRing,brass,0,y,0,y>11?3.75:3.25,2,y>11?3.75:3.25);
+      for(let i=0;i<12;i++){
+        const a=i*tau/12, sin=Math.sin(a), cos=Math.cos(a);
+        const part=(shape,c,r,y,w,h,d,tilt=0)=>add(shape,c,r*sin,y,r*cos,w,h,d,0,a,tilt);
+        part(geo.box,black,3.3,2.3,.84,3.4,.35,-.15);
+        part(geo.box,rim,3.49,2.3,.48,3.35,.14,-.15);
+        for(const y of [1.15,2.28,3.48]) part(bolt,gold,3.59-(y-2.3)*.15,y,1.38,1.38,1);
+        part(geo.box,iron,3.22,4.18,1.34,1.54,.25);
+        for(let k=-2;k<=2;k++) part(geo.box,black,3.36,4.2+k*.23,1.04,.12,.11,.3);
+        part(geo.box,iron,3.53,10.98,1.34,1.46,.3,.41);
+        part(geo.box,rim,3.7,10.98,.3,1.36,.14,.41);
+        part(bolt,gold,3.85,11,1.35,1.35,1);
+      }
+    });
+    const g=new T.Group();
+    g.rotation.y=-Math.PI/2;
+    mesh(shell,metal,g);
+    // Recessed drive wheel on the face of the shaft. It turns with the hoist.
+    const housing=assembly(add=>{
+      add(geo.disc,black,0,0,0,1.92,1.92,3.6);
+      add(collar,rim,0,0,.28,1.87,1.87,1.5);
+      add(collar,brass,0,0,.36,1.7,1.7,.8);
+      for(let i=0;i<16;i++){
+        const a=i*tau/16;
+        add(bolt,gold,1.86*Math.cos(a),1.86*Math.sin(a),.42);
+      }
+    });
+    const rotor=assembly(add=>{
+      add(collar,brass,0,0,0,1.28,1.28,1.5);
+      add(collar,rim,0,0,.04,1.07,1.07,1);
+      for(let i=0;i<32;i++){
+        const a=i*tau/32;
+        add(geo.box,brass,1.4*Math.cos(a),1.4*Math.sin(a),0,.24,.14,.19,a);
+        if(i%4===0) add(geo.box,rim,.71*Math.cos(a),.71*Math.sin(a),0,.98,.19,.17,a+.28);
+      }
+      add(geo.disc,iron,0,0,.09,.62,.62,2.1);
+      add(collar,gold,0,0,.25,.52,.52,1);
+      add(bolt,brass,0,0,.31,3.8,3.8,2);
+    });
+    mesh(housing,metal,g,0,5.52,3.46);
+    const drive=mesh(rotor,metal,g,0,5.52,3.94);
+    // Radial reinforcing ribs and a stepped hub make the backs readable from below.
+    const backing=assembly(add=>{
+      add(geo.disc,black,0,0,-.12,1.98,1.98,1.65);
+      add(collar,rim,0,0,-.24,1.94,1.94,1.46);
+      add(collar,brass,0,0,-.29,1.65,1.65,.76);
+      for(let i=0;i<12;i++){
+        const a=i*tau/12, x=Math.cos(a), y=Math.sin(a);
+        add(geo.box,i%2?iron:rim,1.15*x,1.15*y,-.31,1.34,.155,.17,a);
+        add(bolt,gold,1.88*x,1.88*y,-.38);
+      }
+      add(geo.disc,rim,0,0,-.41,.76,.76,2.42);
+      add(collar,brass,0,0,-.6,.68,.68,1.17);
+      add(geo.disc,black,0,0,-.65,.55,.55,1.6);
+      add(bolt,brass,0,0,-.83,3.5,3.5,2.2);
+    });
+    const truss=assembly(add=>{
+      for(const side of [-1,1]){
+        // Twin suspension rods running to the elbow, then to the mirror yoke.
+        add(geo.box,iron,side*.36,5.47,0,.24,4.2,1.08);
+        add(geo.box,rim,side*.51,5.48,0,.105,3.76,.55);
+        for(const y of [3.9,5.55,7.1,11.7,15.12]){
+          const r=y===7.1?.58:.36;
+          add(axle,black,side*.43,y,0,.42,r,r);
+          add(axle,brass,side*.66,y,0,.14,r*.83,r*.83);
+          add(axle,iron,side*.76,y,0,.11,r*.45,r*.45);
+        }
+        for(const z of [-1,1]){
+          add(geo.box,brass,side*.34,9.4,z*.5,.11,4.6,.11);
+          add(geo.box,iron,side*.36,13.75,z*.37,.18,3.82,.2);
+        }
+      }
+      for(const y of [3.97,6.93,7.45,11.6,14.88])
+        add(geo.box,rim,0,y,0,1.08,.19,1.32);
+      add(axle,iron,0,MAST_LEN-.37,0,1.36,.56,.56);
+    });
+    const shutter=assembly(add=>{
+      for(const side of [-1,1]){
+        add(geo.box,rim,side*.48,0,0,.12,1.1,1.35);
+        add(geo.box,brass,0,side*.5,0,1.06,.085,1.52);
+        add(bolt,gold,side*.46,.36,.9,.68,.46,2);
+      }
+    });
+    return {g,drive,backing,truss,shutter,metal};
+  }
+
+  /** The pivot head on top of the shaft: the drum that turns, and the focal lamp inside it. No body, no limbs — boss.md: 不是一具可以走動的軀體. */
+  function buildHead(){
+    const {T, mesh, basic, geo} = S;
+    const g = new T.Group(), R = {g, vanes: [], iris: [], gears: []};
+    const drum = R.drum = new T.Group();
+    g.add(drum);
+    const iron = 0x353443, black = 0x1c1923, edge = 0x726050, copper = 0x96552b, gold = 0xe6a452;
+    const tau = Math.PI * 2;
+
+    // Combine the rigid parts of each moving assembly into one draw call.
+    const metal = new T.MeshPhongMaterial({vertexColors: true, specular: 0x917763, shininess: 24, fog: false});
+    const bolt = new T.CylinderGeometry(0.085,0.1,0.09,6).rotateX(Math.PI/2);
+    function plate(points, depth, bevel){
+      const shape = new T.Shape(points.map(([x,y]) => new T.Vector2(x,y)));
+      return new T.ExtrudeGeometry(shape, {depth, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 1});
+    }
+    // Stylised dusk sky reflected in the glass. The reflection tracks the camera
+    // and each hinge independently without rendering the arena seven more times.
+    R.glass = new T.ShaderMaterial({
+      vertexShader: `
+        varying vec3 ray;
+        varying vec2 pane;
+        void main(){
+          vec4 p = modelViewMatrix * vec4(position,1.);
+          vec3 n = normalize(normalMatrix * normal);
+          ray = reflect(normalize(p.xyz),n) * mat3(viewMatrix);
+          pane = position.xy;
+          gl_Position = projectionMatrix * p;
+        }`,
+      fragmentShader: `
+        varying vec3 ray;
+        varying vec2 pane;
+        float hash(vec2 p){
+          vec3 q = fract(p.xyx * vec3(.1031,.1030,.0973));
+          q += dot(q,q.yzx+33.33);
+          return fract((q.x+q.y)*q.z);
+        }
+        float noise(vec2 p){
+          vec2 i=floor(p), f=fract(p);
+          f=f*f*(3.-2.*f);
+          return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),
+                     mix(hash(i+vec2(0,1)),hash(i+vec2(1)),f.x),f.y);
+        }
+        void main(){
+          vec3 r=normalize(ray);
+          vec2 p=vec2(r.x-.68*r.z,r.y)*vec2(5.,12.);
+          float h=r.y;
+          float clouds=noise(p)*.54+noise(p*2.3)*.26+noise(p*5.)*.14+noise(p*12.)*.06;
+          vec3 sky=mix(vec3(1.55,.77,.34),vec3(.125,.29,.56),smoothstep(.17,.76,h));
+          sky=mix(sky,vec3(1.28,.96,.76),smoothstep(.48,.6,clouds));
+          sky+=vec3(.94,.57,.25)*exp(-abs(h-.24)*14.);
+          sky=mix(vec3(.065,.08,.15),sky,smoothstep(.035,.065,h-.09*noise(vec2(p.x*4.,2.))));
+          float bevel=1.-smoothstep(.0,.08,min(3.64-pane.y,.41+.106*pane.y-abs(pane.x)));
+          sky*=1.-.45*bevel;
+          gl_FragColor=vec4(sky,1.);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }`
+    });
+    R.spent = S.lam(0x413641);
+    // Slim, separate mirrors with steel backs, clipped corners and brass shoes.
+    const panel = plate([[-.42,.44],[-.75,3.53],[-.66,3.64],[.66,3.64],[.75,3.53],[.42,.44]],.03,.014);
+    const frame = assembly(add=>{
+      const back = plate([[-.5,.28],[-.84,3.59],[-.71,3.73],[.71,3.73],[.84,3.59],[.5,.28]],.13,.04);
+      add(back,copper,0,0,-.12);
+      add(back,gold,0,.025,.035,.975,.983,.65);
+      add(geo.box,iron,0,1.8,-.22,.21,3.55,.2);
+      add(geo.box,black,0,.32,.12,1.14,.23,.22);
+      add(geo.disc,edge,0,0,.12,.34,.34,2.4);
+      add(geo.disc,gold,0,0,.35,.215,.215,.9);
+      add(bolt,black,0,0,.45,1.35);
+      for(const s of [-1,1]){
+        add(geo.box,edge,s*.68,3.62,.14,.24,.2,.12);
+        add(bolt,black,s*.68,3.62,.22,.65);
+        add(bolt,gold,s*.43,.32,.26,.72);
+      }
+    });
+    for(let i=-3;i<=3;i++){
+      const pivot = new T.Group(), wing = new T.Group();
+      drum.add(pivot); pivot.add(wing);
+      pivot.position.z = .95;
+      pivot.rotation.z = i*.418;
+      wing.position.y = 2.57;
+      mesh(frame,metal,wing);
+      const mirror = mesh(panel,R.glass,wing,0,0,.16);
+      R.vanes.push({wing,mirror,index:i,rank: Math.abs(i)*2+(i<=0?1:0)});
+    }
+    const cage = assembly(add=>{
+      add(geo.cyl,black,0,-.65,0,2.9,1.6,2.9);
+      add(geo.cyl,edge,0,-1.32,0,3.24,.25,3.24);
+      add(geo.cyl,copper,0,-1.09,0,3.1,.14,3.1);
+      add(geo.disc,black,0,0,1.68,1.65,1.65,11);
+      for(const [r,color,z] of [[1.62,copper,2.51],[1.54,gold,2.58],[1.38,edge,2.63],[1.21,black,2.68],[1.13,gold,2.72]]){
+        add(geo.torus,color,0,0,z,r,r,.9);
+      }
+      for(let j=0;j<32;j++){
+        const a=j*tau/32;
+        add(bolt,j%2?black:gold,1.39*Math.cos(a),1.39*Math.sin(a),2.72,.8);
+      }
+      for(let i=-3;i<=3;i++){
+        const a=i*.418;
+        for(const s of [-1,1]){
+          add(geo.box,iron,-2*Math.sin(a)+s*.135*Math.cos(a),2*Math.cos(a)+s*.135*Math.sin(a),.86,.21,1.51,.55,a);
+        }
+        add(geo.box,copper,-2.08*Math.sin(a),2.08*Math.cos(a),1.15,.52,.16,.13,a);
+      }
+      // Armoured bearing housings, with a stepped sill and exposed fasteners.
+      for(const s of [-1,1]){
+        add(geo.box,black,s*3.66,-1.14,1.48,1.87,.36,.45,s*.22);
+        add(geo.disc,edge,s*4.42,-.96,1.92,.22,.22,6);
+        add(bolt,gold,s*4.42,-.96,2.45,1.65);
+        const cheek=plate([[-1,-.95],[-1,.44],[-.69,.82],[.25,.82],[1,.16],[1,-.95]].map(([x,y])=>[s*x,y]),.32,.065);
+        add(cheek,edge,s*2.18,-.66,2.27);
+        add(cheek,iron,s*2.18,-.66,2.58,.935,.918,.4);
+        for(const [x,y] of [[-.65,.46],[.08,.46],[.63,-.09],[-.65,-.54],[.65,-.54]])
+          add(bolt,gold,s*(2.18+x),y-.66,2.8);
+        add(geo.disc,black,s*2.23,-.77,2.72,.35,.35,1.4);
+        add(geo.disc,copper,s*2.23,-.77,2.86,.26,.26,1.2);
+        add(bolt,gold,s*2.23,-.77,3,1.8);
+      }
+      add(geo.box,black,0,-1.65,2.12,7.4,.3,1.5);
+      add(geo.box,copper,0,-1.53,2.88,7.25,.09,.08);
+    });
+    mesh(cage,metal,drum);
+    const wheel = assembly(add=>{
+      add(geo.torus,edge,0,0,0,1.29,1.29,3);
+      add(geo.torus,gold,0,0,.18,1.26,1.26,1.2);
+      add(geo.torus,copper,0,0,.13,1.09,1.09,1.6);
+      add(geo.disc,iron,0,0,0,.44,.44,4);
+      for(let j=0;j<28;j++){
+        const a=j*tau/28;
+        add(geo.box,j%2?gold:copper,1.42*Math.cos(a),1.42*Math.sin(a),0,.31,.182,.36,a);
+        if(j%4===0) add(geo.box,edge,.68*Math.cos(a),.68*Math.sin(a),0,.89,.18,.22,a);
+      }
+    });
+    for(const s of [-1,1]){
+      R.gears.push(mesh(wheel,metal,drum,s*2.23,-.77,1.97));
+      R.gears.push(mesh(wheel,metal,drum,s*4.42,-.96,1.97,.5));
+    }
+    // Curved overlapping blades turn about pins on the outer ring.
+    const blade = plate([[0,0],[-.08,.36],[-.38,.63],[-.82,.62],[-1,.41],[-.61,.38],[-.32,.19]],.045,.019);
+    for(let i=0;i<10;i++){
+      const socket = new T.Group();
+      socket.rotation.z = i*tau/10;
+      drum.add(socket);
+      R.iris.push(mesh(blade, i%2 ? S.lam(0xab6531) : S.lam(0x815039),socket,1.14,0,2.78+(i%2)*.07));
+    }
+    R.coreMat = new T.MeshBasicMaterial({color:0xff9a21,fog:false});
+    R.core = mesh(geo.ball,R.coreMat,drum,0,0,2.46,.53);
+    R.halo = mesh(new T.PlaneGeometry(2,2), new T.ShaderMaterial({
+      transparent:true, depthWrite:false, blending:T.AdditiveBlending,
+      uniforms:{tint:{value:R.coreMat.color}},
+      vertexShader:`varying vec2 v;
+        void main(){ v=position.xy; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
+      fragmentShader:`varying vec2 v; uniform vec3 tint;
+        void main(){
+          float d=length(v);
+          float glow=pow(max(0.,1.-d),3.);
+          gl_FragColor=vec4(tint*glow*2.+vec3(1.,.84,.43)*pow(glow,3.)*3.,1.);
+        }`
+    }),drum,0,0,3.04);
     return R;
   }
 
@@ -291,10 +640,21 @@ export function makeBossScene3D(K){
       b.box(i % 2 ? 0xd9b13a : 0x1c1d22, tx + Math.cos(a) * 4.1, Y + 0.54, tz + Math.sin(a) * 4.1, 0.9, 0.08, 0.5, 0, -a, 0);   // hazard band: the trip-plate
       b.box(0x6b7080, tx + Math.cos(a) * 4.6, Y + 0.6, tz + Math.sin(a) * 4.6, 0.25, 0.25, 0.25);                           // rivets
     }
-    b.cyl(tx, Y + 0.5 + RIG_H / 2, tz, TOWER.r, RIG_H, 0x3a3d47);
-    for (const h of [2.2, 5, 7.8]) b.cyl(tx, Y + h, tz, TOWER.r + 0.3, 0.35, 0x59606d);
-    b.cyl(tx, Y + RIG_H + 0.7, tz, TOWER.r + 0.7, 0.8, 0x2d3039);
-    for (let i = 0; i < 16; i++){ const a = i / 16 * Math.PI * 2; b.box(0x59606d, tx + Math.cos(a) * (TOWER.r + 0.9), Y + RIG_H + 0.7, tz + Math.sin(a) * (TOWER.r + 0.9), 0.5, 0.7, 0.4, 0, -a, 0); }
+    b.cyl(tx, Y + 0.5 + TOWER_H / 2, tz, TOWER.r, TOWER_H, 0x3a3d47);
+    // Riveted ribs and alternating recessed plates below the moving signal collar.
+    for (let i=0; i<16; i++){
+      const a=i*Math.PI/8;
+      const rib=(r,h,w,height,depth,color)=>b.box(color,tx+r*Math.cos(a),Y+h,tz+r*Math.sin(a),depth,height,w,0,-a,0);
+      rib(3,4.45,.3,7.85,.29,0x25212a);
+      rib(3.18,4.45,.095,7.8,.09,0x93643b);
+      rib(3.17,1.38,.58,1.68,.42,0x484048);
+      for (const y of [1,1.92,4.92,7.74]) rib(3.39,y,.15,.15,.12,0xc08e56);
+    }
+    for(const y of [.7,2.04,2.36,4.82,5.18,7.62,7.98])
+      b.cyl(tx,Y+y,tz,3.34,.085,0x99643a);
+    for (const h of [2.2, 5, 9.2]) b.cyl(tx, Y + h, tz, TOWER.r + 0.3, 0.35, 0x59606d);
+    b.cyl(tx, Y + TOWER_H + 0.7, tz, TOWER.r + 0.7, 0.8, 0x2d3039);
+    for (let i = 0; i < 16; i++){ const a = i / 16 * Math.PI * 2; b.box(0x59606d, tx + Math.cos(a) * (TOWER.r + 0.9), Y + TOWER_H + 0.7, tz + Math.sin(a) * (TOWER.r + 0.9), 0.5, 0.7, 0.4, 0, -a, 0); }
     // chains: tower to the back-of-tower shade, the ratchet's hardware
     for (const a of [0.9, 2.4, 3.9, 5.4]) b.rod([tx + Math.cos(a) * TOWER.r, Y + 1, tz + Math.sin(a) * TOWER.r], [tx + Math.cos(a) * 4.9, Y + 0.3, tz + Math.sin(a) * 4.9], 0.12, 0x8a8f9c);
     S.staticMeshes = b.flush(group, S.arenaMat, {chunk: 100000, castShadow: false, receiveShadow: false});
@@ -321,6 +681,7 @@ export function makeBossScene3D(K){
     if (sig === S.sig) return;
     for (const m of S.staticMeshes){ S.ctx.group.remove(m); m.dispose(); }
     S.sig = sig; buildStatic(B);
+    if (S.horizon) S.horizon.position.y = S.dim.drop;
   }
 
   /* ---------------- per frame ---------------- */
@@ -380,7 +741,9 @@ export function makeBossScene3D(K){
     const washAge = f && f.washLeft > 0 ? clamp(f.washAge / f.B.phases[1].moves[MV.wash].washIn, 0, 1) : 0, gray = washAge > 0.4;
     const locked = f ? f.locked : paneLocked(G, e);
     const m = f && f.move && !f.move.fired ? f.move : null;
-    const toTower = S.pos(TOWER.x, TOWER.y, RIG_H + 1.1, new T.Vector3());
+    const toTower = S.pos(TOWER.x, TOWER.y, TOWER_H + 2.2, new T.Vector3());
+    const wide = !!(f && f.win && ph !== 1);
+    animateTower(f, toTower, p, dt, c, wide, mode, B.barsTotal);   // before the masts and the collar: they read this frame's S.pose, not last frame's
 
     /* shadows */
     // only the shadows that really shelter (same rule as inShadow): tower back always, the fixed fourth mast in phase 3, the moving ones otherwise
@@ -389,20 +752,29 @@ export function makeBossScene3D(K){
     if (!f || ph !== 2) for (const s of f ? f.shadow : SHADOW_SETS[0].map(([x, y]) => ({x, y, r: 3.2}))) spots.push(s);
     S.shadows.forEach((g, i) => { const s = spots[i]; if (!s || dark4) g.visible = false; else disc(g, s.x, s.y, s.r, s === FOURTH_SHADOW && locked ? 0xffd27a : 0x8fd2ff, 1); });
 
-    /* masts */
-    const armLen = MAST_LEN[f ? ph : 0], target = m && m.id === 'noon' ? S.pos(m.x, m.y, 0, new T.Vector3()) : null, nb = [];
+    /* masts: the phase sets the elevation, the move nudges it, and each counterweight runs the opposite way */
+    const base = MAST_PITCH[f ? ph : 0], target = m && m.id === 'noon' ? S.pos(m.x, m.y, 0, new T.Vector3()) : null, nb = [];
+    const mastFoot = S.pos(TOWER.x, TOWER.y, 0, new T.Vector3());
+    S.transmission.g.position.copy(mastFoot);
+    S.transmission.drive.rotation.z = S.yaw*.4 + S.pose.hoist*2.5 + S.pose.pitch + S.pose.twist;
     S.masts.forEach((ms, i) => {
-      const [ang, k] = MAST_ARMS[i], goal = S.pos(TOWER.x + Math.cos(ang) * armLen * k, TOWER.y + Math.sin(ang) * armLen * k, 0, new T.Vector3());
-      if (!ms.init){ ms.p.copy(goal); ms.init = true; } else ms.p.lerp(goal, 1 - Math.exp(-3 * dt));
-      ms.g.position.copy(ms.p); ms.g.updateMatrixWorld();
-      const fourthLocked = i === 3 && locked, on = f && !dark4 && !fourthLocked && (ph !== 3 || f.lit);
+      const fourthLocked = i === 3 && locked, goal = clamp(ms.rust ? RUST_PITCH : base + S.pose.pitch, 0.1, 1.45);
+      ms.pitch = ms.init ? ms.pitch + (goal - ms.pitch) * (1 - Math.exp(-3 * dt)) : (ms.init = true, goal);
+      ms.g.position.copy(mastFoot);
+      ms.boom.rotation.x = Math.PI / 2 - ms.pitch;
+      // a mast rising drops its weight; hauling the weight to the top is what 配重墜擊 telegraphs
+      const wy = ms.pulleyY - 1.6 - WEIGHT_RUN * Math.sin(ms.pitch) + WEIGHT_RUN * S.pose.hoist;
+      ms.weight.position.y = wy;
+      ms.chain.position.y = (ms.pulleyY + wy + 0.95) / 2; ms.chain.scale.y = Math.max(0.05, ms.pulleyY - wy - 0.95);
+      ms.g.updateMatrixWorld(true);
+      const on = f && !dark4 && !fourthLocked && (ph !== 3 || f.lit);
       ms.clamp.visible = fourthLocked;
-      const headPos = S.v3.set(ms.p.x, ms.p.y + MAST_H, ms.p.z);
+      const headPos = ms.head.getWorldPosition(new T.Vector3());
       if (fourthLocked) { ms.head.rotation.set(0.5, ms.head.rotation.y, 0); }
       else ms.head.lookAt(target && on ? target : toTower);
       ms.disc.material.color.setHex(on ? 0xdfe9f5 : 0x4a505a);
       ms.glow.material.opacity = on ? (lit4 ? 0.5 + Math.sin(c * 6) * 0.1 : f ? 0.18 : 0) : 0;
-      if (target && on && vis > 0.1 && !m.fired) nb.push(headPos.clone());
+      if (target && on && vis > 0.1 && !m.fired) nb.push(headPos);
     });
     S.beams.forEach((bm, i) => {
       bm.visible = !!nb[i];
@@ -447,18 +819,18 @@ export function makeBossScene3D(K){
     /* tower collar leaves, cycle clock, lights */
     S.leaves.forEach((lf, i) => {
       const a = lf.userData.a, on = f && leafOn(f, i);
-      S.pos(TOWER.x + Math.cos(a) * (TOWER.r + 0.75), TOWER.y + Math.sin(a) * (TOWER.r + 0.75), 4.5, lf.position);
-      lf.rotation.y = Math.atan2(-Math.cos(a), Math.sin(a)); lf.scale.set(1.7, 2.6, 0.2);
+      const aw = a + S.pose.twist * 0.26;   // boss.md: 樞紐塔上半部環繞著一圈可獨立開合的小型快門葉片
+      const rad = TOWER.r + 0.5 + S.pose.twist * 0.45;   // they sit against the shaft and only flare when the shutters open
+      S.pos(TOWER.x + Math.cos(aw) * rad, TOWER.y + Math.sin(aw) * rad, TOWER_H - 2.1, lf.position);
+      lf.rotation.y = Math.atan2(-Math.cos(aw), Math.sin(aw)); lf.scale.set(0.95, 1.5, 0.18);
       lf.material.color.setHex(on ? hex(LEAF[i % 4]) : 0x4a4e59);
     });
     S.cycle.visible = !!f && ph === 3;
     if (S.cycle.visible){ const cy = B.phases[3].cycle, u = ((f.cycT % cy.period) / cy.period) * Math.PI * 2; S.needle.position.set(Math.cos(u) * 5.35, 0.2, -Math.sin(u) * 5.35); S.needle.rotation.y = Math.PI / 2 + u; S.needle.scale.set(0.3, 0.12, 1.5); }
     S.towerLight.position.copy(toTower).add(new T.Vector3(0, 2, 0));
     S.towerLight.intensity = mode === 'won' || dark4 ? 0 : lit4 ? 2200 : 500;   // won: the tower lamp is out, so the white light below reads against the room
-    const wide = !!(f && f.win && ph !== 1);
     S.coreLight.position.copy(toTower).add(new T.Vector3(0, -3, 0)); S.coreLight.intensity = wide && mode !== 'won' ? 500 : 0;
 
-    animateRig(f, toTower, p, dt, c, wide, mode);
     updateVictory(mode === 'won', dt, toTower, p);
 
     /* player */
@@ -485,13 +857,27 @@ export function makeBossScene3D(K){
     tl.exit.userData.set(G.t('boss.canvas.exit'), '#c9b58a'); S.pos(-6, 5, 3.4, tl.exit.position);
     tl.drop.userData.set(G.t('boss.canvas.drop', {drop: W.drop}), '#ff8a7a'); S.pos(W.w - 5, 3, 3, tl.drop.position);
     tl.mast4.userData.set(G.t(locked ? 'boss.canvas.mast4locked' : 'boss.canvas.mast4'), locked ? '#ffd27a' : '#c9b58a');
-    tl.mast4.position.set(S.masts[3].p.x, S.masts[3].p.y + MAST_H + 3.4, S.masts[3].p.z);
+    S.masts[3].head.getWorldPosition(tl.mast4.position); tl.mast4.position.y += 3.4;
     tl.shade.visible = !dark4 && spots.includes(FOURTH_SHADOW);
     if (mode === 'won') for (const k in tl) tl[k].visible = false;   // the clear picture is bare: no signposts
 
-    /* camera: the shell's third person view; the scene only gives the feet position (it falls with the player off the east edge) */
+    /* Pull back along the normal shoulder view when facing the tower.
+       Hand back to the short arm on approach, on a turn, or during a fall. */
     const cam = ctx.cam, pw = pl.g.position;
-    cam.pos.copy(pw); e.heading = cam.heading; cam.apply();   // applied here too so the screen overlays below use this frame's view
+    cam.pos.copy(pw); e.heading = cam.heading;
+    cam.manual = false;
+    cam.apply();
+    const fx = Math.cos(cam.heading), fz = Math.sin(cam.heading);
+    const facing = (p.x-TOWER.x)*fx + (TOWER.y-p.y)*fz;
+    const pull = T.MathUtils.smoothstep(facing, 6, 12) * (1-T.MathUtils.smoothstep(S.fall,0,.25));
+    if (pull > 0){
+      cam.manual = true;
+      const tilt = clamp(cam.look.pitch,-.86,1.05);
+      const arm = .34-tilt*.76, back = 14.5*Math.cos(arm);
+      ctx.camera.position.lerp(S.v3.set(pw.x-back*fx-.55*fz,pw.y+Math.max(.7,1.25+14.5*Math.sin(arm)),pw.z-back*fz+.55*fx),pull);
+      const pitch = .2-cam.look.pitch + pull*(-.24+.2*tilt);
+      ctx.camera.lookAt(S.v3.set(fx,-Math.tan(pitch),fz).add(ctx.camera.position));
+    }
     // a signpost that would sit half under the status block is left out for that frame instead (the block is DOM, drawn over the canvas)
     const plate = document.getElementById('bplate'), hud = plate && !plate.classList.contains('hidden') ? plate.getBoundingClientRect() : null;
     ctx.camera.updateMatrixWorld();
@@ -530,38 +916,53 @@ export function makeBossScene3D(K){
     place(S.veil, 0.6, veil); S.washQ.material.color.setHex(S.lockedIn ? 0xff3a1a : 0xffffff); place(S.washQ, 0.55, S.lockedIn ? tintOpacity(performance.now(), REDUCED_MOTION.matches) : wash); place(S.shadeQ, 0.57, shade); place(S.night, 0.5, dark4 ? 0.6 : 0); place(S.vig, 0.52, lamp === 'dark' ? 0.93 : 0); place(S.lockVig, 0.53, vignetteOpacity(S.lockedIn, veil, GLARE_VEIL[4]));
   }
 
-  function animateRig(f, towerTop, p, dt, c, wide, mode){
+  /** Drives the pivot head, and leaves in S.pose what the masts and the collar read the SAME frame (it runs before them, never after). */
+  function animateTower(f, towerTop, p, dt, c, wide, mode, bars){
     const R = S.rig, T = S.T, ps = S.pose, m = f && f.move;
     R.g.position.copy(towerTop);
-    let aL = -0.12 + Math.sin(c * 1.3) * 0.08, aR = -0.12 + Math.sin(c * 1.1 + 1) * 0.08, zL = 0, zR = 0, lean = 0, halo = 1, rate = 8;
+    let hoist = 0, pitch = 0, twist = 0, lean = 0, halo = 1, rate = 8;
     const toP = S.pos(p.x, p.y, 0, new T.Vector3()), face = Math.atan2(toP.x - R.g.position.x, toP.z - R.g.position.z);
     let yaw = face, core = 0x8a5a2a, shake = 0;
     if (m && !m.fired){
       const k = clamp(m.t / m.tele, 0, 1); shake = 0.05 * k;
       core = rgb(ZCOL[m.id] || '255,255,255');   // wash has no zone colour
-      if (m.id === 'sweep'){ yaw = Math.atan2(-Math.cos(m.a), Math.sin(m.a)); aR = -Math.PI / 2 * Math.min(1, k * 2); aL = -0.3; }
-      else if (m.id === 'drop'){ const tg = S.pos(m.x, m.y, 0, new T.Vector3()); yaw = Math.atan2(tg.x - R.g.position.x, tg.z - R.g.position.z); aL = -Math.PI * 0.92 * k; aR = -0.3; }
-      else if (m.id === 'dust'){ yaw = -Math.PI / 2 + Math.sin(c * 5) * 0.5; aR = -Math.PI / 2; aL = -Math.PI / 2; }
-      else if (m.id === 'noon'){ aL = aR = -Math.PI * 0.95 * k; halo = 1 + 0.9 * k; lean = -0.25 * k; }
-      else if (m.id === 'wash'){ zL = 1.2; zR = -1.2; core = new T.Color().setHSL((c * 1.5) % 1, 1, 0.6).getHex(); halo = 1.4; }
-    } else if (m){   // just fired: the strike pose
+      if (m.id === 'sweep'){ yaw = Math.atan2(-Math.cos(m.a), Math.sin(m.a)); pitch = -0.26 * Math.min(1, k * 2); }
+      else if (m.id === 'drop'){ const tg = S.pos(m.x, m.y, 0, new T.Vector3()); yaw = Math.atan2(tg.x - R.g.position.x, tg.z - R.g.position.z); hoist = k; }   // boss.md: 配重塊被抬到最高點後鏈條停止
+      else if (m.id === 'dust'){ yaw = -Math.PI / 2 + Math.sin(c * 5) * 0.5; pitch = -0.38; }                                                                  // the low sweep: the masts rake the deck
+      else if (m.id === 'noon'){ pitch = 0.34 * k; halo = 1 + 0.9 * k; lean = -0.25 * k; }                                                                     // 四柱同時抬到各自最大仰角
+      else if (m.id === 'wash'){ twist = 1.2; core = new T.Color().setHSL((c * 1.5) % 1, 1, 0.6).getHex(); halo = 1.4; }
+    } else if (m){   // just fired
       rate = 22; core = rgb(ZCOL[m.id] || '255,255,255');
-      if (m.id === 'drop'){ aL = -0.2; lean = 0.3; } else if (m.id === 'sweep'){ aR = -Math.PI / 2; yaw = Math.atan2(-Math.cos(m.a), Math.sin(m.a)); }
-      else if (m.id === 'noon'){ aL = aR = -0.3; lean = 0.35; halo = 1.8; } else if (m.id === 'dust'){ aR = aL = -Math.PI / 2; yaw = -Math.PI / 2; }
-      else if (m.id === 'wash'){ zL = 1.2; zR = -1.2; halo = 1.6; core = 0xffffff; }
+      if (m.id === 'drop'){ lean = 0.3; }                                   // the weight is down and the tower leans after it: 塔身微傾
+      else if (m.id === 'sweep'){ pitch = -0.26; yaw = Math.atan2(-Math.cos(m.a), Math.sin(m.a)); }
+      else if (m.id === 'noon'){ lean = 0.35; halo = 1.8; } else if (m.id === 'dust'){ pitch = -0.38; yaw = -Math.PI / 2; }
+      else if (m.id === 'wash'){ twist = 1.2; halo = 1.6; core = 0xffffff; }
     }
-    if (f && f.trans > 0){ aL = aR = -Math.PI * 0.9; halo = 1.5; core = 0xffffff; }
-    if (wide){ lean = 0.5; aL = aR = 0.25; halo = 0.55; core = 0x78ffa0; yaw = face; }
-    if (mode === 'won'){ lean = 1; aL = aR = 0.4; halo = 0.2; core = 0x222222; }
+    if (f && f.trans > 0){ halo = 1.5; core = 0xffffff; }
+    if (wide){ lean = 0.5; halo = 0.55; core = 0x78ffa0; yaw = face; }      // the switch window: the chain is slack, so every weight is at the bottom
+    if (mode === 'won'){ lean = 1; halo = 0.2; core = 0x222222; }
     S.yaw += angDiff(S.yaw, yaw) * (1 - Math.exp(-6 * dt));
-    ps.aL = ease(ps.aL, aL, dt, rate); ps.aR = ease(ps.aR, aR, dt, rate); ps.zL = ease(ps.zL, zL, dt, rate); ps.zR = ease(ps.zR, zR, dt, rate);
+    ps.hoist = ease(ps.hoist, hoist, dt, rate); ps.pitch = ease(ps.pitch, pitch, dt, rate); ps.twist = ease(ps.twist, twist, dt, rate);
     ps.lean = ease(ps.lean, lean, dt, rate); ps.halo = ease(ps.halo, halo, dt, 6);
-    R.body.rotation.y = S.yaw; R.body.rotation.x = ps.lean; R.body.position.set((Math.random() - 0.5) * shake * 2, 0.8, (Math.random() - 0.5) * shake * 2);
-    R.armL.rotation.set(ps.aL, 0, ps.zL); R.armR.rotation.set(ps.aR, 0, ps.zR);
-    R.head.rotation.x = -0.3 * Math.min(1, ps.halo - 1 + 0.2);
-    R.halo.scale.setScalar(ps.halo); R.halo.rotation.z = c * (0.6 + (ps.halo - 1) * 3);
-    R.coreMat.color.setHex(core);
-    R.core.scale.setScalar(0.85 + 0.1 * Math.sin(c * 5));
+    R.drum.rotation.y = S.yaw; R.drum.rotation.x = ps.lean * 0.22;
+    R.drum.position.set((Math.random() - 0.5) * shake * 2, 0, (Math.random() - 0.5) * shake * 2);
+    const won = mode === 'won';
+    const charge = !won && m && !m.fired ? clamp(m.t/m.tele,0,1) : 0;
+    R.halo.visible = !won;
+    R.halo.scale.setScalar(1.06 + charge*.55 + .1*ps.halo);
+    R.coreMat.color.setHex(core === 0x8a5a2a ? 0xff870e : core);
+    const left = won ? 0 : f ? Math.max(1, Math.ceil(f.hp * bars - 1e-9)) : bars;
+    for (const {wing, mirror, rank, index} of R.vanes){
+      const spent = rank > Math.ceil(left * R.vanes.length / bars);
+      mirror.material = spent ? R.spent : R.glass;
+      const angle = -.11 + .04*Math.sin(c*1.3+index) + ps.pitch*.4 - charge*.23;
+      wing.rotation.x = ease(wing.rotation.x, spent ? -1.22 : angle, dt, 5);
+      wing.rotation.y = index*.048;
+    }
+    for (const leaf of R.iris) leaf.rotation.z = won ? .46 : .15 - .36*charge - .12*ps.halo;
+    const turn = S.yaw*.5 + ps.hoist + ps.pitch + ps.halo*.37 + (won ? 0 : .08*Math.sin(c));
+    R.gears.forEach((gear,i)=>{ gear.rotation.z = (i<2?1:-1) * (i%2 ? -2*turn+.11 : turn); });
+    R.core.scale.setScalar(won ? .14 : .5 + charge*.14 + .03*Math.sin(c*5));
     R.g.visible = true;
   }
 

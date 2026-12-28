@@ -15,6 +15,7 @@ import {
   OUTSKIRTS_AND_BOSS_SLOTS,
   TOWN_PLAZAS
 } from '../config/world-data.js';
+import { readSound } from './files.js';
 
 const LOCAL_SFX_BASE = new URL('../audio/sfx/', import.meta.url);
 const MANIFEST_URL = new URL('../audio/sfx/manifest.json', import.meta.url).href;
@@ -510,8 +511,7 @@ export function createFloor090WinterAudio(audioState) {
     else activeBgFetches++;
 
     const url = new URL(job.relPath, LOCAL_SFX_BASE).href;
-    fetch(url)
-      .then((res) => (res.ok ? res.arrayBuffer() : null))
+    readSound(url)
       .catch(() => null)
       .then((arr) => {
         if (isFast) activeFastFetches = Math.max(0, activeFastFetches - 1);

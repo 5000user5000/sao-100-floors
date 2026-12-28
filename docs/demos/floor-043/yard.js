@@ -131,6 +131,12 @@ function wagon(root) {
   b.finish(g);
   shade(g, 0, 0.112, 0, 2.69, 3.9, 0.79);
 }
+// 溫室後面的大樹，讓開玻璃屋頂和兩側樓房：[x, z, 高]。
+const clear = {
+  [-1]: { 1: [-15.44, -38.7, 10.68], 3: [-35.72, -50.68, 17.29], 4: [-43.48, -41.12, 19.82] },
+  1: { 1: [19.1, -47.84, 13.87], 2: [27.1, -42.94, 14.47], 3: [35.8, -43.36, 10.25], 4: [43.72, -41.12, 14.38] },
+  row: { 1: [-9.6, -70.19, 13.13], 5: [9.86, -64.06, 11.03] },
+};
 export function wheelCourt(scene) {
   const frame = group(scene, -step * 2),
     root = group(frame, 0, 0, 0, -gate + 32);
@@ -326,15 +332,27 @@ export function wheelCourt(scene) {
         i % 2 ? 0xda94db : 0xffeed8,
       );
     emblem(root, 2, s * 3.15, 5.05, -30.12, 0.463, false, true);
-    for (let i = 0; i < 5; i++) crown(b, s * (7 + 8 * i), -39 - rand() * 12, 17 + rand() * 9);
+    // 亂數照舊取用，後面的花草才不會跟著換位。表裡有的改用新位置。
+    for (let i = 0; i < 5; i++) {
+      const z = -39 - rand() * 12,
+        h = 17 + rand() * 9;
+      crown(b, ...(clear[s][i] ?? [s * (7 + 8 * i), z, h]));
+    }
     for (let j = 0; j < 7; j++) {
       const u = 2 + j * 0.154 + rand() * 1.1;
       const d = j * 1.11;
       cascade(b, s * u, 0.54 + d * 0.235, -32.16 - d, 1.3, 0.47, 6, j % 2 ? 0xfed1aa : 0xd9a5fb);
-      if (j % 4 === 0) crown(b, s * (u + 1), -33 - d, 5 + rand() * 3);
+      if (j % 4 === 0) {
+        const h = 5 + rand() * 3;
+        if (j) crown(b, s * (u + 1), -33 - d, h);
+      }
     }
   }
-  for (let i = 0; i < 7; i++) crown(b, (i - 3) * 6, -55 - rand() * 16, 11 + rand() * 7);
+  for (let i = 0; i < 7; i++) {
+    const z = -55 - rand() * 16,
+      h = 11 + rand() * 7;
+    crown(b, ...(clear.row[i] ?? [(i - 3) * 6, z, h]));
+  }
   crown(b, 7.86, -18.4, 19.31);
   crown(b, 3.84, -14.84, 14.35);
   crown(b, 8.56, 1.41, 16.59);

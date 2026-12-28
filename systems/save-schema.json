@@ -137,7 +137,15 @@
         "created_by": { "type": "string", "pattern": "^f[0-9]{3}$" },
         "written_by": { "type": "string", "pattern": "^f[0-9]{3}$" },
         "placeholder_player": { "type": "boolean", "description": "true = the player block still holds defaults from a floor without a level system; a floor with one may overwrite it." },
+        "placeholder_handle": { "type": "boolean", "description": "true = player.handle is a default because the player's name could not be read. The shared module fills it in on a later write; absent once the name is known." },
         "migrated_from": { "type": "string" },
+        "moved_old": {
+          "type": "object",
+          "description": "Old per-floor progress already moved into this save (w.once), by floor tag. Kept when the player restarts everything.",
+          "patternProperties": { "^f[0-9]{3}$": { "type": "array", "items": { "type": "string", "minLength": 1 } } },
+          "additionalProperties": false
+        },
+        "restarted_at": { "type": "string", "description": "When the player restarted everything, or last imported a save that had been restarted. Floors that have not moved their old progress must ask before doing so; the answer only counts while this value is unchanged." },
         "save_id": { "type": "string", "description": "Random id of the main save this text belongs to, written by the shared module. Never taken over from an imported file or from sao_save_state." },
         "digest": { "type": "string", "description": "Checksum of this save without this field, written by the shared module. A mismatch means another writer changed the content." },
         "legacy_digest": { "type": "string", "description": "Checksum of the sao_save_state text this save has already dealt with (merged or quarantined). Travels with copies, so it is a hint, not proof that this browser holds that text." },

@@ -1,31 +1,15 @@
+import { tintedGlass } from './glass.js';
+import { shine, spill } from './glow.js';
 import { T, pi, tau, sin, cos, Batch, group, metal, stone, wood, matte } from './kit.js';
 import { limestone, pavement, bronze, brass, azur } from './artisan.js';
 import { step, point, gate } from './layout.js';
 import { garden as ringTrees } from './town-plan.js';
+import { plazaTrees, plazaBeds } from './plaza-trees.js';
+import { menagerie } from './critters.js';
 
-import { createOctagonalArtisanFountain } from './props/fountain.js';
-import { createArtisanPlanterBench } from './props/planter-bench.js';
-import { createArtisanGazebo } from './props/gazebo.js';
-import { createArtisanParkBench } from './props/park-bench.js';
-import { createArtisanStreetlamp } from './props/streetlamp.js';
-import { createArtisanHandcart } from './props/handcart.js';
-import { createMarketPushcart } from './props/pushcart.js';
-import { createQuestNoticeBoard } from './props/notice-board.js';
-import { createFantasySignpost } from './props/signpost.js';
-import { createArtisanMarketProps } from './props/market-props.js';
-import { createPlanterUrnAsset } from './props/planter-urn.js';
-import { createMapLecternAsset } from './props/map-lectern.js';
-import { createBistroSetAsset } from './props/bistro-set.js';
-import { createStoneBollardAsset } from './props/bollard.js';
-import { createWishingWellAsset } from './props/wishing-well.js';
-import { createArmillarySundialAsset } from './props/sundial.js';
-import { createLookoutTelescopeAsset } from './props/telescope.js';
-import { createPillarMailboxAsset } from './props/mailbox.js';
-import { createMusicianCornerAsset } from './props/musician-corner.js';
-import { createShibaDogAsset } from './props/shiba-dog.js';
-import { createTabbyCatAsset } from './props/tabby-cat.js';
-import { createCityPigeonAsset } from './props/city-pigeon.js';
-import { createRedSquirrelAsset } from './props/red-squirrel.js';
+import { forged, animals, fixtures, dock, landed } from './crew.js';
+import { lite } from './lite.js';
+import { unfuse } from './fused.js';
 
 // 中央鑲嵌花磚方盤範圍 |x|,|z|<=21.5 頂面為 y=0.092；其餘圓廣場 (r<=130) 頂面為 y=0.070。
 function groundY(x, z) {
@@ -36,94 +20,118 @@ function yawTo(x, z, tx, tz) {
   return Math.atan2(tx - x, tz - z);
 }
 
-// 將單一物件內共用相同材質的非實例化網格合併，大幅壓低 draw calls；
-// 保留既有 InstancedMesh 子節點避免破壞色彩或動態屬性。
-function optimizePrototype(root, castShadow = true) {
-  root.updateMatrixWorld(true);
-  const buckets = new Map();
-  const keptInstanced = [];
-  const matVec = new T.Vector3();
-  const rootInv = root.matrixWorld.clone().invert();
-  const relMat = new T.Matrix4();
-
-  root.traverse((obj) => {
-    if (!obj.isMesh || !obj.geometry || !obj.geometry.attributes.position) return;
-    if (obj.isInstancedMesh) {
-      obj.matrixAutoUpdate = true;
-      obj.updateMatrixWorld(true);
-      relMat.multiplyMatrices(rootInv, obj.matrixWorld);
-      keptInstanced.push({
-        geo: obj.geometry,
-        mat: obj.material,
-        count: obj.count,
-        rel: relMat.clone(),
-        arr: obj.instanceMatrix.array,
-        colorArr: obj.instanceColor ? obj.instanceColor.array : null,
-      });
-      return;
-    }
-    const mat = Array.isArray(obj.material) ? obj.material[0] : obj.material;
-    if (!mat) return;
-    const g = obj.geometry;
-    const hasNorm = !!g.attributes.normal;
-    const hasUv = !!g.attributes.uv;
-    const hasCol = !!g.attributes.color;
-    const key = `${mat.uuid}|${hasNorm ? 1 : 0}|${hasUv ? 1 : 0}|${hasCol ? 1 : 0}`;
-    if (!buckets.has(key)) buckets.set(key, { mat, hasNorm, hasUv, hasCol, parts: [] });
-
-    const src = g.index ? g.toNonIndexed() : g.clone();
-    relMat.multiplyMatrices(rootInv, obj.matrixWorld);
-    src.applyMatrix4(relMat);
-    if (!src.attributes.normal && hasNorm) src.computeVertexNormals();
-    buckets.get(key).parts.push(src);
+// 任何一件透射材質都會讓渲染器把整座廣場多畫一遍。玻璃另行分步繪製，
+// 花瓣只有微弱透光，近看也分不出差別，直接關閉。
+function plainGlass(mat) {
+  if (!(mat.transmission > 0)) return;
+  if (mat.transmission > 0.3) mat.userData.glass ??= tintedGlass(mat);
+  mat.transmission = 0;
+  mat.thickness = 0;
+}
+// 同一批網格依序畫玻璃的三個步驟，只有第一步投影。
+function glassLayers(im) {
+  const steps = im.material.userData?.glass;
+  if (!steps) return [im];
+  return steps.map((mat, i) => {
+    const layer = i ? new T.InstancedMesh(im.geometry, mat, im.count) : im;
+    layer.material = mat;
+    if (!i) return im;
+    layer.instanceMatrix.copy(im.instanceMatrix);
+    if (im.instanceColor) layer.instanceColor = im.instanceColor.clone();
+    layer.receiveShadow = true;
+    return layer;
   });
+}
 
-  const parts = [];
-  for (const b of buckets.values()) {
-    let totalVerts = 0;
-    for (const p of b.parts) totalVerts += p.attributes.position.count;
-    if (!totalVerts) continue;
-    const pos = new Float32Array(totalVerts * 3);
-    const nrm = b.hasNorm ? new Float32Array(totalVerts * 3) : null;
-    const uv = b.hasUv ? new Float32Array(totalVerts * 2) : null;
-    const col = b.hasCol ? new Float32Array(totalVerts * 3) : null;
-    let off = 0;
-    for (const p of b.parts) {
-      const n = p.attributes.position.count;
-      pos.set(p.attributes.position.array, off * 3);
-      if (nrm && p.attributes.normal) nrm.set(p.attributes.normal.array, off * 3);
-      if (uv && p.attributes.uv) uv.set(p.attributes.uv.array, off * 2);
-      if (col && p.attributes.color) {
-        const srcCol = p.attributes.color.array;
-        if (p.attributes.color.itemSize === 3) col.set(srcCol, off * 3);
-        else {
-          for (let i = 0; i < n; i++) {
-            col[(off + i) * 3] = srcCol[i * 4];
-            col[(off + i) * 3 + 1] = srcCol[i * 4 + 1];
-            col[(off + i) * 3 + 2] = srcCol[i * 4 + 2];
-          }
-        }
-      }
-      off += n;
-      p.dispose();
+// 把背景做好的成品還原成網格材料。貼圖以像素送進顯示卡，不必再畫一次。
+export async function restore(name, made) {
+  const { parts, instanced, materials, textures, images } = made,
+    faces = await lite(name);
+  const maps = textures.map((q) => {
+    if (!q) return null;
+    const { bitmap, width, height, data } = images[q.image],
+      t = bitmap ? new T.Texture(bitmap) : new T.DataTexture(data, width, height);
+    t.flipY = false;
+    Object.assign(t, q.values);
+    for (const k of ['offset', 'repeat', 'center']) t[k].fromArray(q[k]);
+    t.needsUpdate = true;
+    return t;
+  });
+  // 立刻送進顯示卡，不等走近才傳。一次傳太久就讓出畫面。
+  let since = performance.now();
+  const send = async (t) => {
+    dock.send?.(t);
+    if (performance.now() - since > 12) {
+      await new Promise((next) => setTimeout(next));
+      since = performance.now();
     }
-    const merged = new T.BufferGeometry();
-    merged.setAttribute('position', new T.BufferAttribute(pos, 3));
-    if (nrm) merged.setAttribute('normal', new T.BufferAttribute(nrm, 3));
-    else merged.computeVertexNormals();
-    if (uv) merged.setAttribute('uv', new T.BufferAttribute(uv, 2));
-    if (col) merged.setAttribute('color', new T.BufferAttribute(col, 3));
-    // Verify finite bounding box
-    merged.computeBoundingBox();
-    merged.computeBoundingSphere();
-    const tris = totalVerts / 3;
-    parts.push({ geo: merged, mat: b.mat, castShadow: castShadow && tris <= 24000 });
-  }
+  };
+  for (const t of maps) if (t) await send(t);
+  landed(name);
+  const { whole = [], hollow = [] } = made.sets ? await unfuse(made, faces, send) : {};
+  const used = new Set([...parts, ...instanced].map((q) => q.mat));
+  const mats = materials.map((q, i) => {
+    if (!used.has(i)) return null;
+    const m = new T[q.type]();
+    m.name = q.name;
+    Object.assign(m, q.values);
+    for (const [k, v] of Object.entries(q.colors)) (m[k] ??= new T.Color()).fromArray(v);
+    for (const [k, v] of Object.entries(q.vectors)) (m[k] ??= new T.Vector2()).fromArray(v);
+    for (const [k, i] of Object.entries(q.maps)) m[k] = maps[i];
+    plainGlass(m);
+    return m;
+  });
+  const shape = (q) => {
+    const geo = new T.BufferGeometry();
+    for (const [name, a] of Object.entries(q.attributes))
+      geo.setAttribute(name, new T.BufferAttribute(a.array, a.size, a.normalized));
+    if (q.index) geo.setIndex(new T.BufferAttribute(q.index, 1));
+    for (const g of q.groups) geo.addGroup(g.start, g.count, g.materialIndex);
+    geo.computeBoundingBox();
+    geo.computeBoundingSphere();
+    return geo;
+  };
+  // 遠處的輕量網格與原件共用頂點，只換掉面。
+  const pair = (q, slot) => {
+    const geo = shape(q),
+      index = faces(slot, geo.attributes.position.count, geo.index?.count ?? 0);
+    if (!index) return { geo };
+    const far = new T.BufferGeometry();
+    Object.assign(far.attributes, geo.attributes);
+    far.setIndex(new T.BufferAttribute(index, 1));
+    far.boundingBox = geo.boundingBox;
+    far.boundingSphere = geo.boundingSphere;
+    return { geo, far };
+  };
+  // 零件的編號沿用合併以前的，遠景面才對得上。
+  return {
+    whole,
+    hollow,
+    parts: parts.map((q, i) => ({ ...q, ...pair(q.geo, q.slot ?? i), mat: mats[q.mat] })),
+    instanced: instanced.map((q, i) => ({
+      ...q,
+      ...pair(q.geo, q.slot ?? parts.length + i),
+      mat: mats[q.mat],
+      // 背景執行緒傳回的一般陣列會讓瀏覽器把全場矩陣改存成慢速格式，每幀多花約兩成。先轉成純數字陣列。
+      rel: new T.Matrix4().fromArray(Float64Array.from(q.rel)),
+    })),
+  };
+}
 
-  // 把原有子 InstancedMesh 一併壓平或轉成可重複貼放清單
-  const instanced = keptInstanced.map((it) => ({ ...it, castShadow }));
-  void matVec;
-  return { parts, instanced };
+// 同一批擺設另備一份輕量網格，只在遠處代替原件。由 cull.js 逐個決定畫哪一份。
+const FAR = 18;
+function twin(im, geo) {
+  if (!geo) return [];
+  const light = new T.InstancedMesh(geo, im.material, im.count);
+  light.instanceMatrix.copy(im.instanceMatrix);
+  if (im.instanceColor) light.instanceColor = im.instanceColor.clone();
+  light.receiveShadow = true;
+  im.userData.span = { near: FAR };
+  light.userData.span = { far: FAR, casts: im.castShadow };
+  // 間接光只認原件。還沒挑選過的時候先不畫。
+  light.userData.lively = true;
+  light.layers.mask = 0;
+  return [light];
 }
 
 function scatterPrototype(parent, proto, placements, label) {
@@ -146,13 +154,50 @@ function scatterPrototype(parent, proto, placements, label) {
   const tmp = new T.Matrix4();
   const tmpColor = new T.Color();
 
+  for (const { geo, far, mat, castShadow } of proto.whole) {
+    const im = new T.InstancedMesh(geo, mat, placements.length);
+    baseMats.forEach((e, i) => im.setMatrixAt(i, e));
+    im.castShadow = castShadow;
+    im.receiveShadow = true;
+    // 間接光改由下面的空殼代表。
+    im.userData.lively = true;
+    g.add(im, ...twin(im, far));
+  }
+  // 只給間接光取樣的空殼，不畫、不投影、不編譯。
+  const shared = new Map();
+  for (const { slot, geo, mat, arr, rel, count = 1, colorArr } of proto.hollow) {
+    const im = new T.InstancedMesh(geo, mat, 0),
+      step = arr && new T.Matrix4().fromArray(Float64Array.from(rel));
+    const make = () => {
+      const out = new Float32Array(placements.length * count * 16);
+      baseMats.forEach((e, i) => {
+        for (let k = 0; k < count; k++) {
+          tmp.copy(e);
+          if (arr) tmp.multiply(step).multiply(new T.Matrix4().fromArray(arr, k * 16));
+          tmp.toArray(out, (i * count + k) * 16);
+        }
+      });
+      return new T.InstancedBufferAttribute(out, 16);
+    };
+    if (!arr && !shared.has('one')) shared.set('one', make());
+    im.instanceMatrix = arr ? make() : shared.get('one');
+    im.count = placements.length * count;
+    if (colorArr) for (let i = 0; i < im.count; i++) im.setColorAt(i, tmpColor.fromArray(colorArr, (i % count) * 3));
+    im.layers.mask = 0;
+    im.matrixAutoUpdate = false;
+    im.userData.live = im.userData.ghost = true;
+    im.userData.slot = slot;
+    g.add(im);
+  }
   for (const part of proto.parts) {
     const im = new T.InstancedMesh(part.geo, part.mat, placements.length);
     im.castShadow = part.castShadow;
     im.receiveShadow = true;
     for (let i = 0; i < placements.length; i++) im.setMatrixAt(i, baseMats[i]);
     im.instanceMatrix.needsUpdate = true;
-    g.add(im);
+    im.userData.slot = part.slot;
+    const light = im.material.userData.glass ? [] : twin(im, part.far);
+    g.add(...glassLayers(im), ...light);
   }
   for (const it of proto.instanced) {
     const total = placements.length * it.count;
@@ -175,8 +220,12 @@ function scatterPrototype(parent, proto, placements, label) {
     }
     im.instanceMatrix.needsUpdate = true;
     if (im.instanceColor) im.instanceColor.needsUpdate = true;
-    g.add(im);
+    im.userData.slot = it.slot;
+    const light = im.material.userData.glass ? [] : twin(im, it.far);
+    g.add(...glassLayers(im), ...light);
   }
+  // 間接光後取樣的蓋過先取樣的，照原來的零件次序排好。
+  if (proto.hollow.length) g.children.sort((a, b) => (a.userData.slot ?? -1) - (b.userData.slot ?? -1));
   parent.add(g);
   return g;
 }
@@ -225,7 +274,7 @@ function buildPlazaInlays(parent) {
     [step * 4.5, 60, 4.2, 0xdac3a5],
   ]) {
     const [x, , z] = point(a, r);
-    b.add(octGeo, limestone, col, x, y + 0.015, z, rad, 1, rad, pi / 8);
+    b.add(octGeo, pavement, col, x, y + 0.015, z, rad, 1, rad, pi / 8);
   }
   b.finish(parent, false);
 }
@@ -320,7 +369,8 @@ function makePlacements() {
   for (let i = 0; i < 5; i++) {
     const a = i * step;
     for (const s of [-1, 1]) {
-      lamps.push(at(a, 114, s * 13.8, { ry: -a + (s > 0 ? pi / 2 : -pi / 2) }));
+      // 金街口的樓房貼著 13.8 公尺線，燈柱往外讓兩公尺。
+      lamps.push(at(a, 114, s * (i ? 13.8 : 15.8), { ry: -a + (s > 0 ? pi / 2 : -pi / 2) }));
     }
   }
   for (const [a, r, lat] of [
@@ -338,8 +388,10 @@ function makePlacements() {
   const bollards = [];
   for (let i = 0; i < 5; i++) {
     const a = i * step;
-    for (const lat of [-16.2, -11.4, 11.4, 16.2]) {
-      bollards.push(at(a, 122.5, lat, { ry: -a }));
+    // 金街口讓開轉角樓房，望塔街口立在兩側店面前。
+    const u = i ? 11.4 : 14.2;
+    for (const lat of [-16.2, -u, u, 16.2]) {
+      bollards.push(at(a, i === 1 ? 120.1 : 122.5, lat, { ry: -a }));
     }
   }
 
@@ -417,11 +469,11 @@ function makePlacements() {
   for (const [a, r, lat] of [
     [step * 2.5, 47, -8.5],
     [step * 2.5, 47, 8.5],
-    [step * 0.5, 54, 4.0],
     [step * 4.5, 68, -6.0],
   ]) {
     bistros.push(at(a, r, lat, { ry: -a + 0.6 }));
   }
+  bistros.push({ x: 30.41, z: -42.81, ry: -step * 0.5 + 0.6 });
 
   // 復古銅綠郵筒（3 座：公告板旁、涼亭步道口、望塔街口）
   const mailboxes = [
@@ -452,56 +504,64 @@ function makePlacements() {
     { x: gazebos[0].x + 3.6, z: gazebos[0].z - 2.5, ry: 1.7 },
     { x: gazebos[1].x - 3.5, z: gazebos[1].z + 2.8, ry: 0.9 },
     { x: gazebos[1].x + 3.5, z: gazebos[1].z - 2.6, ry: 2.5 },
-    at(step, 34, -10.8, { ry: 0.5 }),
+    { x: 33.18, z: -19.42, ry: 0.5 },
     at(step, 114, -10.4, { ry: 1.2 }),
   ];
 
-  // 小動物群：位置合理、尺寸微調以利中景辨識；望塔街 #S01 前景兩側亦點綴（絕不佔中央 ±2.5m 視線軸）
+  // 小動物群：位置合理，體型照真實大小（柴犬 0.95、貓鴿松鼠 1）；望塔街 #S01 前景兩側亦點綴（絕不佔中央 ±2.5m 視線軸）
+  // 望塔街口的幾隻只在兩旁活動，不走到街心擋住孤塔。
+  const beside = (side) => (x, z) => {
+    const r = x * sin(step) - z * cos(step),
+      u = side * (x * cos(step) + z * sin(step));
+    return r > 122.7 && r < 127.6 && u > 2.2 && u < 5.6;
+  };
   const honeyStall = point(step, 121.35, -3.48);
   const d3 = at(step, 124.2, -3.8);
+  // 轉移門正前方。剛到這一層的人一抬頭就看得到牠們。
+  const stage = (x, z) => z > 1.5 && z < 10.2 && Math.abs(x) < (12 - z) * 0.92;
   const dogs = [
     // 轉移門旁迎接新旅人的小柴犬（#C01 可見！）
-    { x: 4.9, z: 3.1, ry: yawTo(4.9, 3.1, 0, 11.5), s: 1.15 },
+    { x: 4.9, z: 3.1, ry: yawTo(4.9, 3.1, 0, 11.5), s: 0.95, den: { x: 3.4, z: 7.2 }, roam: 4.6, tether: stage },
     // 兩座噴泉飲水缽邊的小狗
-    { x: fountains[0].x + 2.65, z: fountains[0].z - 1.2, ry: yawTo(fountains[0].x + 2.65, fountains[0].z - 1.2, fountains[0].x, fountains[0].z), s: 1.1 },
-    { x: fountains[1].x - 2.75, z: fountains[1].z + 0.8, ry: yawTo(fountains[1].x - 2.75, fountains[1].z + 0.8, fountains[1].x, fountains[1].z), s: 1.1 },
+    { x: fountains[0].x + 2.65, z: fountains[0].z - 1.2, ry: yawTo(fountains[0].x + 2.65, fountains[0].z - 1.2, fountains[0].x, fountains[0].z), s: 0.95 },
+    { x: fountains[1].x - 2.75, z: fountains[1].z + 0.8, ry: yawTo(fountains[1].x - 2.75, fountains[1].z + 0.8, fountains[1].x, fountains[1].z), s: 0.95 },
     // 望塔街口蜜餅攤旁（#S01 清晰可見！）等碎屑的小狗
-    { ...d3, ry: yawTo(d3.x, d3.z, honeyStall[0], honeyStall[2]), s: 1.18 },
+    { ...d3, ry: yawTo(d3.x, d3.z, honeyStall[0], honeyStall[2]), s: 0.95, tether: beside(-1), roam: 4 },
   ];
 
   const fabricStall = point(step, 121.35, 3.48);
   const c4 = at(step, 123.6, 4.1);
   const cats = [
     // 轉移門左後方樹蔭石邊曬太陽的橘白貓
-    { x: -8.3, z: 6.4, ry: 1.1, s: 1.18 },
+    { x: -8.3, z: 6.4, ry: 1.1, s: 1 },
     // 東南涼亭旁茶座邊
-    { x: gazebos[0].x - 4.4, z: gazebos[0].z + 3.6, ry: 2.4, s: 1.15 },
+    { x: gazebos[0].x - 4.4, z: gazebos[0].z + 3.6, ry: 2.4, s: 1 },
     // 西南西涼亭茶座邊
-    { x: gazebos[1].x + 3.9, z: gazebos[1].z + 3.4, ry: -0.9, s: 1.15 },
+    { x: gazebos[1].x + 3.9, z: gazebos[1].z + 3.4, ry: -0.9, s: 1 },
     // 東南石井緣旁
-    { x: wells[0].x + 1.5, z: wells[0].z + 0.6, ry: -2.1, s: 1.12 },
+    { x: wells[0].x + 1.5, z: wells[0].z + 0.6, ry: -2.1, s: 1 },
     // 望塔街布攤旁曬太陽的橘白貓（#S01 清晰可見！）
-    { ...c4, ry: yawTo(c4.x, c4.z, fabricStall[0], fabricStall[2]), s: 1.2 },
+    { ...c4, ry: yawTo(c4.x, c4.z, fabricStall[0], fabricStall[2]), s: 1, tether: beside(1), roam: 3.5 },
   ];
 
   // 廣場白鴿群（16 隻）：轉移門階緣＋兩座噴泉池邊＋望塔街口 #S01 兩側前景
   const pigeons = [
-    { x: 2.9, z: 6.1, ry: 0.5, s: 1.28 },
-    { x: 3.4, z: 6.7, ry: -0.8, s: 1.22 },
-    { x: -3.2, z: 6.2, ry: 1.4, s: 1.26 },
-    { x: -2.4, z: 6.9, ry: 2.2, s: 1.2 },
-    { x: 4.1, z: -4.9, ry: -2.1, s: 1.25 },
-    { x: -4.6, z: -4.2, ry: 0.9, s: 1.25 },
-    { x: fountains[0].x - 2.9, z: fountains[0].z + 2.1, ry: 0.6, s: 1.28 },
-    { x: fountains[0].x - 2.1, z: fountains[0].z + 2.8, ry: 1.9, s: 1.22 },
-    { x: fountains[0].x + 3.2, z: fountains[0].z + 1.8, ry: -1.1, s: 1.25 },
-    { x: fountains[1].x + 2.8, z: fountains[1].z - 2.4, ry: 2.6, s: 1.25 },
-    { x: fountains[1].x + 1.9, z: fountains[1].z - 3.1, ry: 0.2, s: 1.22 },
-    { x: fountains[1].x - 3.1, z: fountains[1].z - 1.9, ry: 1.2, s: 1.24 },
-    at(step, 122.9, -2.5, { ry: 0.4, s: 1.28 }),
-    at(step, 123.8, -2.9, { ry: 2.1, s: 1.24 }),
-    at(step, 124.9, 2.7, { ry: -1.6, s: 1.26 }),
-    at(step, 125.6, 3.3, { ry: -0.7, s: 1.22 }),
+    { x: 2.9, z: 6.1, ry: 0.5, s: 1.06, tether: stage },
+    { x: 3.4, z: 6.7, ry: -0.8, s: 1, tether: stage },
+    { x: -3.2, z: 6.2, ry: 1.4, s: 1.04, tether: stage },
+    { x: -2.4, z: 6.9, ry: 2.2, s: 0.98, tether: stage },
+    { x: 4.1, z: -4.9, ry: -2.1, s: 1.03 },
+    { x: -4.6, z: -4.2, ry: 0.9, s: 1.03 },
+    { x: fountains[0].x - 2.9, z: fountains[0].z + 2.1, ry: 0.6, s: 1.06 },
+    { x: fountains[0].x - 2.1, z: fountains[0].z + 2.8, ry: 1.9, s: 1 },
+    { x: fountains[0].x + 3.2, z: fountains[0].z + 1.8, ry: -1.1, s: 1.03 },
+    { x: fountains[1].x + 2.8, z: fountains[1].z - 2.4, ry: 2.6, s: 1.03 },
+    { x: fountains[1].x + 1.9, z: fountains[1].z - 3.1, ry: 0.2, s: 1 },
+    { x: fountains[1].x - 3.1, z: fountains[1].z - 1.9, ry: 1.2, s: 1.02 },
+    at(step, 122.9, -2.5, { ry: 0.4, s: 1.06, tether: beside(-1) }),
+    at(step, 123.8, -2.9, { ry: 2.1, s: 1.02, tether: beside(-1) }),
+    at(step, 124.9, 2.7, { ry: -1.6, s: 1.04, tether: beside(1) }),
+    at(step, 125.6, 3.3, { ry: -0.7, s: 1, tether: beside(1) }),
   ];
 
   // 松鼠群（8 隻）：坐在廣場與外環樹池旁
@@ -510,7 +570,8 @@ function makePlacements() {
     z: pb.z + Math.sin(k * 1.4) * 1.32,
     y: 0.07 + 0.56,
     ry: k * 1.4 + pi * 0.5,
-    s: 1.35,
+    s: 1,
+    tree: pb,
   }));
   // 注意：兩個內環樹池（最後 2 個）座標若在 intarsia 範圍內需補正高度
   for (const sq of squirrels) sq.y = groundY(sq.x, sq.z) + 0.55;
@@ -542,7 +603,82 @@ function makePlacements() {
   };
 }
 
-export function buildPlazaProps(scene) {
+// 小動物走動時要繞開的東西。半徑按擺設實際佔地，不含留給人走的空間。
+const girth = {
+  fountains: 2.5, gazebos: 3.7, planterBenches: 1.75, benches: 1, lamps: 0.45, bollards: 0.35, noticeBoards: 1.35,
+  signposts: 0.45, mapLecterns: 0.85, wells: 1.35, sundials: 1.15, telescopes: 0.6, pushcarts: 1.5, handcarts: 1.4,
+  marketProps: 1.2, bistros: 1.25, mailboxes: 0.45, musicians: 1.2, urns: 0.55,
+};
+// 花圃、噴泉、涼亭和攤位的佔地，步行時也用這一份。花園做好以後才有內容。
+export const plazaBlocks = [];
+function terrain(spots, solid) {
+  const blocks = [...solid];
+  for (const [name, r] of Object.entries(girth)) for (const { x, z } of spots[name]) blocks.push({ x, z, r });
+  plazaBlocks.push(...blocks);
+  // 轉移門的台階、店前的花壇和幾棵沒有樹池的大樹。
+  blocks.push(
+    { x: 0, z: 0, r: 5.7 },
+    ...plazaTrees.map(([x, z]) => ({ x, z, r: 0.75 })),
+    ...plazaBeds.map(([x, z]) => ({ x, z, r: 1.75 })),
+  );
+  for (const s of [-1, 1]) {
+    const [x, , z] = point(step, 121.35, s * 3.6);
+    blocks.push({ x, z, r: 1.5 });
+  }
+  const around = (x, z, r) => blocks.filter((b) => Math.hypot(b.x - x, b.z - z) < b.r + r);
+  // 松鼠的路線。沿樹池邊緣跳半圈，或跳下來在附近找吃的再回去。
+  const rim = 1.32;
+  function scamper(o, eye) {
+    const { tree } = o,
+      route = [];
+    const edge = (a) => ({ x: tree.x + rim * sin(a), z: tree.z + rim * cos(a), y: groundY(tree.x, tree.z) + 0.55 });
+    let a = Math.atan2(o.x - tree.x, o.z - tree.z);
+    const along = (to) => {
+      const n = Math.max(1, Math.round((Math.abs(to - a) * rim) / 0.3)),
+        from = a;
+      for (let i = 1; i <= n; i++) route.push(edge(from + ((to - from) * i) / n));
+      a = to;
+    };
+    if (eye) {
+      const away = Math.atan2(tree.x - eye.x, tree.z - eye.z);
+      along(a + Math.atan2(sin(away - a), cos(away - a)));
+      return route;
+    }
+    const side = o.rand() < 0.5 ? -1 : 1;
+    if (o.rand() < 0.5) {
+      along(a + side * o.between(0.7, 2.6));
+      return route;
+    }
+    // 落地後最多離樹四米，一路避開花圃和人走的東西。
+    const near = around(tree.x, tree.z, 6);
+    const clear = (x, z) => !near.some((b) => Math.hypot(b.x - x, b.z - z) < b.r + 0.12);
+    const out = [];
+    let r = 2.05,
+      b = a;
+    for (let i = 0; i < 40 && out.length < 9; i++) {
+      const nr = i ? Math.min(4.6, Math.max(2.05, r + o.between(-0.3, 0.42))) : r,
+        nb = i ? b + side * o.between(0.02, 0.13) : b,
+        x = tree.x + nr * sin(nb),
+        z = tree.z + nr * cos(nb);
+      if (!clear(x, z)) {
+        if (!i) break;
+        continue;
+      }
+      out.push({ x, z, y: groundY(x, z) });
+      r = nr;
+      b = nb;
+    }
+    if (out.length < 3) {
+      along(a + side * o.between(0.7, 2));
+      return route;
+    }
+    route.push(...out, ...out.slice(0, -1).reverse(), edge(a));
+    return route;
+  }
+  return { ground: groundY, around, scamper };
+}
+
+export function buildPlazaProps(scene, sun) {
   const root = group(scene);
   root.name = 'floor43_plaza_props';
   const aerial = group(scene);
@@ -555,81 +691,139 @@ export function buildPlazaProps(scene) {
   const spots = makePlacements();
   buildPlazaInlays(inlays);
   buildAerialProxy(aerial, spots);
+  // 花園從高空也看得見，五片花瓣對著五片花海。
+  const garden = group(scene);
+  garden.name = 'floor43_plaza_garden';
+  const beds = group(garden);
+  let planting = null;
+  const arrive = (set) => {
+    set.visible = false;
+    announce(set);
+  };
+  // 花園的程式也到用得著才載入，不佔用街景出現前的時間。傳回動物要繞開的花圃和攤位。
+  const plant = () =>
+    (planting ??= import('./plaza-garden.js').then(({ plantGarden }) => {
+      const solid = plantGarden(beds, spots);
+      arrive(beds);
+      return solid;
+    }));
 
-  let builtProps = false;
-  let queuedAnimals = false;
-
-  function ensureStaticProps() {
-    if (builtProps) return;
-    builtProps = true;
-    const jobs = [
-      ['fountain', () => createOctagonalArtisanFountain({ seed: 4301 }), spots.fountains, true],
-      ['gazebo', () => createArtisanGazebo({ textureSize: 256, segments: 8 }), spots.gazebos, true],
-      ['planterBench', () => createArtisanPlanterBench({ seed: 4303, castShadow: true }), spots.planterBenches, true],
-      ['parkBench', () => createArtisanParkBench({ seed: 4304, castShadow: true }), spots.benches, true],
-      ['streetlamp', () => createArtisanStreetlamp({ enableLights: false, castShadow: true }), spots.lamps, true],
-      ['handcart', () => createArtisanHandcart({ useInstancing: true }), spots.handcarts, true],
-      ['pushcart', () => createMarketPushcart({ seed: 4305 }), spots.pushcarts, true],
-      ['noticeBoard', () => createQuestNoticeBoard({ seed: 4306 }), spots.noticeBoards, true],
-      ['signpost', () => createFantasySignpost({ seed: 4307 }), spots.signposts, true],
-      ['marketProps', () => createArtisanMarketProps({ textureSize: 256 }), spots.marketProps, true],
-      ['planterUrn', () => createPlanterUrnAsset({ detail: 'low', seed: 4309 }), spots.urns, true],
-      ['mapLectern', () => createMapLecternAsset({ seed: 4310 }), spots.mapLecterns, true],
-      ['bistroSet', () => createBistroSetAsset({ detail: 'low', seed: 4311 }), spots.bistros, true],
-      ['bollard', () => createStoneBollardAsset({ detail: 'low', seed: 4312 }), spots.bollards, true],
-      ['wishingWell', () => createWishingWellAsset({ detail: 'low', seed: 4313 }), spots.wells, true],
-      ['sundial', () => createArmillarySundialAsset({ detail: 'low', seed: 4314 }), spots.sundials, true],
-      ['telescope', () => createLookoutTelescopeAsset({ detail: 'low', seed: 4315 }), spots.telescopes, true],
-      ['mailbox', () => createPillarMailboxAsset({ detail: 'low', seed: 4316 }), spots.mailboxes, true],
-      ['musicianCorner', () => createMusicianCornerAsset({ detail: 'low', seed: 4317 }), spots.musicians, true],
-    ];
-    for (const [name, create, list, shadow] of jobs) {
-      try {
-        const raw = create();
-        const proto = optimizePrototype(raw, shadow);
-        scatterPrototype(root, proto, list, 'plaza_' + name);
-      } catch (err) {
-        console.warn('[floor-043] failed to build plaza prop:', name, err);
-      }
+  // 燈光先到，擺設做好後整批擺上。放在動物之後，沿用原本的先後次序。
+  const still = group(root);
+  let assembled = null;
+  const layout = [
+    ['fountain', spots.fountains],
+    ['gazebo', spots.gazebos],
+    ['planterBench', spots.planterBenches],
+    ['parkBench', spots.benches],
+    ['streetlamp', spots.lamps],
+    ['handcart', spots.handcarts],
+    ['pushcart', spots.pushcarts],
+    ['noticeBoard', spots.noticeBoards],
+    ['signpost', spots.signposts],
+    ['marketProps', spots.marketProps],
+    ['planterUrn', spots.urns],
+    ['mapLectern', spots.mapLecterns],
+    ['bistroSet', spots.bistros],
+    ['bollard', spots.bollards],
+    ['wishingWell', spots.wells],
+    ['sundial', spots.sundials],
+    ['telescope', spots.telescopes],
+    ['mailbox', spots.mailboxes],
+    ['musicianCorner', spots.musicians],
+  ];
+  const alive = new Set(['shibaDog', 'tabbyCat', 'cityPigeon', 'redSquirrel']);
+  let zoo = null;
+  const flock = [
+    ['shibaDog', spots.dogs],
+    ['tabbyCat', spots.cats],
+    ['cityPigeon', spots.pigeons],
+    ['redSquirrel', spots.squirrels],
+  ];
+  function streetlight() {
+    const light = new Batch();
+    for (const { x, z, ry } of spots.lamps) {
+      const y = groundY(x, z);
+      for (const s of [-1, 1]) shine(light, x + s * 0.78 * cos(ry), y + 3.1, z - s * 0.78 * sin(ry), 1.5);
+      spill(light, x, y + 0.06, z, 4.6);
     }
+    light.finish(still, false);
   }
+  const announce = (detail) => window.dispatchEvent(new CustomEvent('floor43-props-built', { detail }));
 
-  // 四種動物使用 SDF 網格生成，延遲逐隻排程於城區進場後建立，避免阻塞首幀載入。
-  function ensureAnimals() {
-    if (queuedAnimals) return;
-    queuedAnimals = true;
-    const queue = [
-      ['shibaDog', () => createShibaDogAsset(T, { detail: 'low', seed: 4320 }), spots.dogs],
-      ['tabbyCat', () => createTabbyCatAsset({ detail: 'low', seed: 4321 }), spots.cats],
-      ['cityPigeon', () => createCityPigeonAsset(T, { detail: 'low', seed: 4322 }), spots.pigeons],
-      ['redSquirrel', () => createRedSquirrelAsset(T, { detail: 'low', seed: 4323 }), spots.squirrels],
-    ];
-    const stepBuild = () => {
-      const next = queue.shift();
-      if (!next) return;
-      const [name, create, list] = next;
-      try {
-        const raw = create();
-        const proto = optimizePrototype(raw, true);
-        scatterPrototype(animalGroup, proto, list, 'plaza_' + name);
-        window.dispatchEvent(new CustomEvent('floor43-props-ready'));
-      } catch (err) {
-        console.warn('[floor-043] failed to build animal:', name, err);
-      }
-      if (queue.length) setTimeout(stepBuild, 60);
+  // 擺設和動物都由背景執行緒製作。主執行緒只還原、擺放，每件之間讓出畫面。
+  // 街景先顯示時，做好一件送出一件。
+  let piecemeal = false;
+  function assemble() {
+    const pause = () => new Promise((next) => setTimeout(next));
+    streetlight();
+    still.visible = piecemeal;
+    // 先按固定次序留好位置。街景先顯示時各件同時等候，做好一件擺一件，不被最慢的擋住。
+    const each = (rows, place) => {
+      const slots = rows.map((row) => [...row, group(place)]);
+      const put = async ([name, list, slot], done) => {
+        try {
+          const made = await restore(name, await forged(name)),
+            set = alive.has(name) ? zoo.join(slot, name, made, list) : scatterPrototype(slot, made, list, 'plaza_' + name);
+          if (set) done(set);
+        } catch (err) {
+          console.warn('[floor-043] failed to build plaza prop:', name, err);
+          landed(name);
+        }
+        await pause();
+      };
+      return async (done) => {
+        if (piecemeal) await Promise.all(slots.map((slot) => put(slot, done)));
+        else for (const slot of slots) await put(slot, done);
+      };
     };
-    setTimeout(stepBuild, 80);
+    const furnish = async () => {
+      await each(layout, still)(piecemeal ? arrive : () => {});
+      if (!piecemeal) announce(still);
+    };
+    const populate = async () => {
+      await each(flock, animalGroup)((herd) => {
+        // 會動的角色不寫入靜態間接光。
+        herd.traverse((o) => (o.userData.lively = true));
+        arrive(herd);
+      });
+    };
+    fixtures();
+    animals();
+    // 花園和其他擺設一樣，街景先顯示時稍後才放進來。動物要避開花圃，等花園定案才上場。
+    const planted = piecemeal
+      ? new Promise((open) => window.addEventListener('floor43-open', open, { once: true })).then(plant)
+      : plant();
+    const props = Promise.all([furnish(), planted]);
+    const lively = () =>
+      planted.then((solid) => {
+        zoo = menagerie(sun, terrain(spots, solid));
+        return populate();
+      });
+    return {
+      get zoo() {
+        return zoo;
+      },
+      props,
+      all: piecemeal ? Promise.all([props, lively()]) : props.then(lively),
+    };
   }
 
-  return (p, atlas, id) => {
-    const isM02 = id === 'M02';
-    const nearCity = !atlas && Math.hypot(p.x, p.z) < 220;
+  let previous = Infinity;
+  return (p, atlas, id, swift) => {
+    if (!assembled) piecemeal = swift;
+    const isM02 = id === 'M02',
+      distance = Math.hypot(p.x, p.z);
+    const nearCity = !atlas && distance < 220;
+    // 從花海走近時提早開工，走到看得見的地方已經擺好。
+    const approaching = !atlas && distance < 420 && previous > distance && previous - distance < 30;
+    previous = distance;
     inlays.visible = isM02 || (!atlas && Math.hypot(p.x, p.z) < 420);
     aerial.visible = isM02;
     root.visible = nearCity;
-    if (nearCity) {
-      ensureStaticProps();
-      ensureAnimals();
-    }
+    garden.visible = nearCity || isM02;
+    if (isM02) plant();
+    if (nearCity || approaching) assembled ??= assemble();
+    return nearCity ? assembled : null;
   };
 }

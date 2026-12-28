@@ -39,6 +39,7 @@ function fakeDialog() {
     notes: [],       // 放進某一列裡面的小字：{ row, note }
     stray: [],       // 被接在某一列旁邊（兄弟元素）的東西：在格狀版面裡會自己佔一格，不應該有
     missing: new Set(), // 假裝共用選單少了的項目（用選單的鍵名）
+    almanacText: null, // 開發分頁的天氣和節日那一塊文字
     saveLine: null,  // 設定頁的存檔那一行和匯出鈕
     homeSave: null,  // 離開確認頁的存檔那一句
     backupButton: null,
@@ -52,6 +53,7 @@ function fakeDialog() {
       if (selector === '#body-panel') return this.bodyPanel ??= { before: (el) => { this.placed.push(el); } };
       if (selector === '[data-save-line]') return this.saveLine;
       if (selector === '[data-home-save]') return this.homeSave;
+      if (selector === '[data-almanac-text]') return this.almanacText;
       const found = /^#shell-unused-(.+)$/.exec(selector);
       if (found) return this.notes.find(({ note }) => note.id === `shell-unused-${found[1]}`)?.note ?? null;
       const row = this.rows && Object.entries({
@@ -141,6 +143,7 @@ function fakeLib(dialog) {
           dialog.ruleLine = text('data-esc-rule-line');
           dialog.saveLine = text('data-save-line');
           dialog.homeSave = text('data-home-save');
+          dialog.almanacText = text('data-almanac-text');
           const button = /<button[^>]*data-backup-button[^>]*>/.exec(options.html)?.[0];
           dialog.backupButton = button ? { hidden: / hidden[ >]/.test(button) } : null;
           const list = /<ul class="shell-items" data-inv-list>(.*?)<\/ul>/s.exec(options.html);
@@ -1373,6 +1376,214 @@ test('加入測試物品之後切到物品頁：重新讀物品', async () => {
   assert.ok(s.calls.render.at(-1).html.includes('珂爾　1,234,567'));
 });
 
+// ── 開發分頁：天氣和節日（艾恩葛朗特標準時間） ──
+
+const T0 = Date.UTC(2026, 11, 24, 3, 0); // 塔內時間（UTC+9）2026-12-24 12:00
+const SNAP = {
+  v: 1, ms: T0, floor: 80,
+  weather: { kind: 'rain', shown: null, intensity: 0.456, fadeS: 30, visibilityM: 300, source: 'schedule', untilMs: Date.UTC(2026, 11, 24, 5, 30) },
+  season: 'winter',
+  holidays: [{ id: 'christmas', occurrence: '2026-christmas', startMs: Date.UTC(2026, 11, 23, 15, 0), endMs: Date.UTC(2026, 11, 25, 15, 0), tags: [], sky: null, fantasy: true }],
+};
+const FORECAST = [
+  { kind: 'clear', intensity: 0, source: 'schedule', startMs: T0, endMs: Date.UTC(2026, 11, 24, 5, 30) },
+  { kind: 'storm', intensity: 0.9, source: 'holiday', startMs: Date.UTC(2026, 11, 24, 5, 30), endMs: Date.UTC(2026, 11, 24, 7, 0) },
+];
+const snap = (over = {}, weather = {}) => ({ ...SNAP, ...over, weather: { ...SNAP.weather, ...weather } });
+const lines = async (snapshot, forecast = []) => (await load()).almanacLines(snapshot, forecast);
+
+test('塔內時間的換算：固定的毫秒數有固定的結果，跨日、跨年都對', async () => {
+  const { jstText } = await load();
+  assert.equal(jstText(T0), '2026-12-24 12:00');
+  assert.equal(jstText(0), '1970-01-01 09:00');
+  assert.equal(jstText(Date.UTC(2026, 11, 24, 15, 30)), '2026-12-25 00:30');
+  assert.equal(jstText(Date.UTC(2026, 11, 31, 15, 0)), '2027-01-01 00:00');
+  assert.equal(jstText(Date.UTC(2028, 1, 28, 15, 5)), '2028-02-29 00:05');
+  for (const bad of [NaN, Infinity, undefined, null, 'x']) assert.equal(jstText(bad), '—', String(bad));
+});
+
+test('塔內時間的換算不看電腦的時區：四種 TZ 結果一樣，而且函式裡沒有用本地時間的方法', async () => {
+  const { jstText } = await load();
+  assert.doesNotMatch(jstText.toString(), /toLocale|getHours|getMinutes|getDate\(|getMonth|getFullYear|getDay|getTimezoneOffset|Intl\./);
+  const url = pathToFileURL(new URL('../menu.js', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')).href;
+  const code = `const { jstText } = await import(${JSON.stringify(url)}); console.log([${T0}, 0, ${Date.UTC(2026, 11, 31, 15, 0)}].map(jstText).join('|'));`;
+  const results = ['UTC', 'Asia/Tokyo', 'America/Los_Angeles', 'Pacific/Kiritimati'].map((TZ) =>
+    execFileSync(process.execPath, ['--input-type=module', '-e', code], { env: { ...process.env, TZ }, encoding: 'utf8' }).trim());
+  assert.ok(results.every((r) => r === results[0]), results.join(' / '));
+  assert.equal(results[0], '2026-12-24 12:00|1970-01-01 09:00|2027-01-01 00:00');
+});
+
+test('快照和預報的每一行', async () => {
+  assert.deepEqual(await lines(SNAP, FORECAST), [
+    '艾恩葛朗特標準時間　2026-12-24 12:00（UTC+9）',
+    '天氣　雨　強度 46%　來源 排程　能見度 300 公尺',
+    '下次改變　2026-12-24 14:30',
+    '季節　冬',
+    '節日　christmas　2026-12-24 00:00 – 2026-12-26 00:00',
+    '',
+    '接下來 6 小時',
+    '12:00–14:30　晴（排程）',
+    '14:30–16:00　雷雨（節日）',
+  ]);
+});
+
+test('天氣種類、來源、季節的中文', async () => {
+  for (const [kind, text] of [['clear', '晴'], ['overcast', '陰'], ['rain', '雨'], ['storm', '雷雨'], ['snow', '雪'], ['fog', '霧']]) {
+    assert.ok((await lines(snap({}, { kind })))[1].includes(`天氣　${text}　`), kind);
+  }
+  for (const [source, text] of [['schedule', '排程'], ['holiday', '節日'], ['floor', '樓層固定'], ['story', '劇情'], ['event', '全塔事件']]) {
+    assert.ok((await lines(snap({}, { source })))[1].includes(`來源 ${text}`), source);
+  }
+  for (const [season, text] of [['spring', '春'], ['plum', '梅雨'], ['summer', '盛夏'], ['autumn', '秋'], ['winter', '冬']]) {
+    assert.equal((await lines(snap({ season })))[3], `季節　${text}`, season);
+  }
+});
+
+test('mist 已經不是分類：照原文顯示，不當成霧', async () => {
+  const out = await lines(snap({}, { kind: 'mist' }));
+  assert.ok(out[1].includes('天氣　mist　'), out[1]);
+});
+
+test('不認得的種類、來源、季節照原文顯示，不出錯', async () => {
+  const out = await lines(snap({ season: 'monsoon' }, { kind: 'aurora', source: 'comet' }), [{ kind: 'aurora', source: 'comet', startMs: T0, endMs: T0 }]);
+  assert.ok(out[1].includes('天氣　aurora　') && out[1].includes('來源 comet'));
+  assert.equal(out[3], '季節　monsoon');
+  assert.equal(out.at(-1), '12:00–12:00　aurora（comet）');
+});
+
+test('強度、能見度、下次改變', async () => {
+  assert.ok((await lines(snap({}, { intensity: 0 })))[1].includes('強度 0%'));
+  assert.ok((await lines(snap({}, { intensity: 1 })))[1].includes('強度 100%'));
+  assert.ok((await lines(snap({}, { intensity: 'x' })))[1].includes('強度 —'));
+  assert.ok(!(await lines(snap({}, { visibilityM: null })))[1].includes('能見度'));
+  assert.equal((await lines(snap({}, { untilMs: null })))[2], '下次改變　不會自己改變');
+});
+
+test('節日：沒有、有；快照有沒有 fantasy 欄位、是什麼值都不影響顯示，不出現「奇幻」', async () => {
+  assert.equal((await lines(snap({ holidays: [] })))[4], '節日　今天沒有節日');
+  const base = SNAP.holidays[0];
+  const { fantasy, ...without } = base;
+  assert.equal(fantasy, true, '這份快照帶著 fantasy: true，下面確認它沒有影響');
+  const same = '節日　christmas　2026-12-24 00:00 – 2026-12-26 00:00';
+  for (const holiday of [base, without, { ...base, fantasy: false }, { ...base, fantasy: 'yes' }, { ...base, fantasy: null }]) {
+    const out = await lines(snap({ holidays: [holiday] }), FORECAST);
+    assert.equal(out[4], same, JSON.stringify(holiday.fantasy));
+    assert.ok(!out.join('\n').includes('奇幻'), JSON.stringify(holiday.fantasy));
+  }
+  const both = await lines(snap({ holidays: [{ ...base, id: 'obon' }, base] }));
+  assert.deepEqual(both.slice(4, 6), [`節日　obon　2026-12-24 00:00 – 2026-12-26 00:00`, same]);
+});
+
+test('時鐘的名稱只用「艾恩葛朗特標準時間」，程式裡不提日本時間、原作設定', async () => {
+  const { readFileSync } = await import('node:fs');
+  const source = readFileSync(new URL('../menu.js', import.meta.url), 'utf8');
+  assert.ok(!source.includes('日本時間'));
+  assert.ok(!source.includes('原作'));
+  assert.ok(!source.includes('塔的時間'));
+  assert.ok(!source.includes('奇幻'));
+  assert.ok(source.includes('艾恩葛朗特標準時間'));
+});
+
+test('快照是 null：整區只有一行', async () => {
+  assert.deepEqual(await lines(null, FORECAST), ['這一層沒有接曆書，或還沒進場']);
+});
+
+test('預報：空陣列、沒給', async () => {
+  assert.deepEqual((await lines(SNAP, [])).slice(-2), ['接下來 6 小時', '（沒有預報）']);
+  assert.deepEqual((await lines(SNAP)).slice(-2), ['接下來 6 小時', '（沒有預報）']);
+});
+
+async function almanacDev(over = {}, handlers = {}) {
+  const s = await setup({ handlers: { onResume() {}, ...handlers } });
+  s.rawOpen({ dev: { destinations: [], escMode: 'rfc0004', almanac: { snapshot: SNAP, forecast: FORECAST }, ...over } });
+  s.dialog.click('dev');
+  return s;
+}
+
+test('開發分頁有「天氣和節日（艾恩葛朗特標準時間）」一區，在 Esc 紀錄上面，有說明和重新讀取鈕', async () => {
+  const s = await almanacDev();
+  const html = lastHtml(s);
+  assert.ok(html.includes('天氣和節日（艾恩葛朗特標準時間）'));
+  assert.ok(!html.includes('塔的時間'));
+  assert.ok(html.indexOf('天氣和節日（艾恩葛朗特標準時間）') < html.indexOf('Esc 紀錄（對照試驗）'));
+  assert.ok(s.dialog.almanacText.textContent.includes('艾恩葛朗特標準時間　2026-12-24 12:00（UTC+9）'));
+  assert.ok(!s.dialog.almanacText.textContent.includes('奇幻'));
+  assert.match(html, /data-action="almanac-refresh">重新讀取</);
+  assert.ok(html.includes('towerTime=2026-12-24T12:00:00%2B09:00'), '說明怎麼看別的日子');
+  assert.ok(html.includes('dev=1'));
+});
+
+test('沒有 almanac 欄位或快照是 null：顯示那一行', async () => {
+  for (const almanac of [undefined, { snapshot: null, forecast: [] }]) {
+    const s = await almanacDev({ almanac });
+    assert.equal(s.dialog.almanacText.textContent, '這一層沒有接曆書，或還沒進場');
+  }
+});
+
+test('沒有 dev：選單裡沒有這一區', async () => {
+  const s = await setup();
+  s.rawOpen({ dev: null });
+  for (const page of ['storage', 'settings', 'help']) {
+    s.dialog.click(page);
+    assert.ok(!lastHtml(s).includes('天氣和節日'), page);
+  }
+});
+
+test('文字都跳脫', async () => {
+  const s = await almanacDev({ almanac: { snapshot: snap({ season: '<b>冬</b>', holidays: [{ ...SNAP.holidays[0], id: '<i>&' }] }, { kind: '<img>' }), forecast: [] } });
+  const html = lastHtml(s);
+  assert.ok(!html.includes('<b>冬') && !html.includes('<img>') && !html.includes('<i>&'));
+  assert.ok(html.includes('&lt;img>') && html.includes('&lt;i>&amp;'));
+});
+
+test('按「重新讀取」：呼叫 loadAlmanac，只更新這一區，不重畫', async () => {
+  let reads = 0;
+  const later = { snapshot: snap({ season: 'summer' }), forecast: [] };
+  const s = await almanacDev({}, { loadAlmanac: () => { reads += 1; return later; } });
+  const renders = s.calls.render.length;
+  s.dialog.click('almanac-refresh');
+  await flush();
+  assert.equal(reads, 1);
+  assert.equal(s.calls.render.length, renders);
+  assert.ok(s.dialog.almanacText.textContent.includes('季節　盛夏'));
+  s.dialog.click('settings');
+  s.dialog.click('dev');
+  assert.ok(s.dialog.almanacText.textContent.includes('季節　盛夏'), '切分頁回來是新的');
+});
+
+test('重新讀取：丟錯、回傳失敗、沒有處理函式、格式不對，都顯示「現在讀不到」，選單還能用', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  const cases = [{ loadAlmanac: () => { throw new Error('壞了'); } }, { loadAlmanac: () => Promise.reject(new Error('壞了')) }, {}, { loadAlmanac: () => 5 }, { loadAlmanac: () => ({ snapshot: 1 }) }];
+  for (const handlers of cases) {
+    const s = await almanacDev({}, handlers);
+    s.dialog.click('almanac-refresh');
+    await flush();
+    assert.equal(s.dialog.almanacText.textContent, '現在讀不到', JSON.stringify(Object.keys(handlers)));
+    assert.equal(s.menu.isOpen, true);
+  }
+});
+
+test('重新讀取期間切走：晚到的結果不去動別頁', async () => {
+  const gate = defer();
+  const s = await almanacDev({}, { loadAlmanac: () => gate.promise });
+  s.dialog.click('almanac-refresh');
+  const before = s.dialog.almanacText;
+  s.dialog.click('settings');
+  gate.resolve({ snapshot: null, forecast: [] });
+  await flush();
+  assert.ok(before.textContent.includes('艾恩葛朗特標準時間'), '舊的那一塊沒被改');
+  assert.equal(s.calls.render.at(-1).id, 'settings');
+});
+
+test('沒有 dev 時按重新讀取不理會', async () => {
+  let reads = 0;
+  const s = await setup({ handlers: { loadAlmanac: () => { reads += 1; return { snapshot: null, forecast: [] }; } } });
+  s.rawOpen();
+  s.dialog.click('almanac-refresh');
+  await flush();
+  assert.equal(reads, 0);
+});
+
 // ── 畫面很矮、頁尾被藏起來時，結果顯示在狀態列 ──
 
 const hideFooter = (s) => { s.dialog.footer.offsetParent = null; };
@@ -2248,4 +2459,41 @@ test('寬而矮的畫面：設定區塊一律由內容決定高度，不管狀�
   assert.match(head, /\(min-width:\s*715px\)\s*and\s*\(max-height:\s*510px\)/, '只在寬 715 以上、高 510 以下的版面生效');
   assert.doesNotMatch(head, /shell-status/, '規則不依賴狀態列有沒有字');
   assert.doesNotMatch(css.slice(media, at + selector.length), /:has\(\.shell-status/, '不用 :has 判斷狀態列');
+});
+
+test('開發分頁的天氣和節日那一區：窄螢幕時日期可以換行，不用左右捲；Esc 紀錄的樣式不動', async () => {
+  const { readFileSync } = await import('node:fs');
+  const css = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const rule = (selector) => new RegExp(`${selector.replace(/[.*+?^${}()|[\]\\>\[\]=-]/g, '\\$&')}\\s*\\{([^}]*)\\}`).exec(css)?.[1] ?? null;
+  const almanac = rule('dialog.shell-menu .shell-log[data-almanac-text]') ?? '';
+  assert.match(almanac, /white-space:\s*pre-wrap/);
+  assert.match(almanac, /overflow-wrap:\s*anywhere/);
+  const log = rule('dialog.shell-menu .shell-log') ?? '';
+  assert.match(log, /white-space:\s*pre;/, 'Esc 紀錄還是不換行、可以左右捲');
+});
+
+test('天氣那一行：照清單抽的，來源寫「樓層清單」，kind 是 null 寫「沒有對應」，加上層主寫的名稱，強度是橫線，不是晴', async () => {
+  const { almanacLines } = await load();
+  const snap = { v: 1, ms: T0, floor: 80, weather: { kind: null, shown: 'cloud_deck_surge', intensity: null, fadeS: 90, visibilityM: null, source: 'cycle', untilMs: Date.UTC(2026, 11, 24, 5, 30) }, season: 'winter', holidays: [] };
+  const out = almanacLines(snap, []);
+  assert.equal(out[1], '天氣　沒有對應（cloud_deck_surge）　強度 —　來源 樓層清單');
+  assert.ok(!out[1].includes('晴'));
+  assert.equal(out[2], '下次改變　2026-12-24 14:30');
+});
+
+test('天氣那一行：有 kind 的清單項目也寫出層主的名稱；其他來源的 shown 是 null 時不多寫一段', async () => {
+  const { almanacLines } = await load();
+  const w = (over) => ({ v: 1, ms: T0, floor: 80, weather: { kind: 'rain', shown: null, intensity: 0.5, fadeS: 90, visibilityM: null, source: 'schedule', untilMs: null, ...over }, season: 'winter', holidays: [] });
+  assert.equal(almanacLines(w({ kind: 'rain', shown: 'light_rain', source: 'cycle' }), [])[1], '天氣　雨（light_rain）　強度 50%　來源 樓層清單');
+  assert.equal(almanacLines(w({}), [])[1], '天氣　雨　強度 50%　來源 排程');
+  assert.equal(almanacLines(w({ kind: 'weird', shown: 5 }), [])[1].startsWith('天氣　weird'), true, '不認得的 kind 照原文，不出錯');
+});
+
+test('預報每一段：kind 是 null 寫「沒有對應」和名稱，不當成晴；沒有 shown 的照舊', async () => {
+  const { almanacLines } = await load();
+  const out = almanacLines(SNAP, [
+    { kind: null, shown: 'heavy_mist_surge', intensity: null, source: 'cycle', startMs: T0, endMs: T0 + 3600000 },
+    { kind: 'clear', shown: null, intensity: 0, source: 'schedule', startMs: T0 + 3600000, endMs: T0 + 7200000 },
+  ]);
+  assert.deepEqual(out.slice(-2), ['12:00–13:00　沒有對應（heavy_mist_surge）（樓層清單）', '13:00–14:00　晴（排程）']);
 });

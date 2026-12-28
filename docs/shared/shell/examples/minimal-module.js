@@ -71,6 +71,8 @@ export async function mount(host, services, context) {
   scope.defer(unbind);
 
   // 每一幀更新並畫出來。主程式的 frame 服務負責呼叫，不自己開迴圈。
+  // 這裡只定義，不馬上訂閱：掛載的時候安全點還沒寫完，場景還不是正式的場景。
+  // 更新、聲音這類要等場景正式開始才做的事，都等到下面的 activate() 才開始。
   const SPEED = 180;   // 像素每秒
   const step = (dt) => {
     unbind.tick();     // 按住與長按的判定靠 tick()，每一幀呼叫一次
@@ -86,9 +88,14 @@ export async function mount(host, services, context) {
     ctx.fillStyle = '#ffd27a';        // 玩家
     ctx.fillRect(pos.x - 15, pos.y - 15, 30, 30);
   };
-  scope.defer(frame.onFrame(step));   // onFrame 回傳解除函式，交給 scope
 
   return {
+    // 場景正式進場時呼叫：安全點寫成功、成為目前場景、主程式要把操作交給場景的時候，在 focus 之前。
+    // 被後面的請求接手的場景不會收到 activate；同一次掛載最多一次。
+    activate() {
+      scope.defer(frame.onFrame(step));   // onFrame 回傳解除函式，交給 scope
+    },
+
     // 主程式把操作交回場景時呼叫
     focus: () => canvas.focus({ preventScroll: true }),
 

@@ -18,8 +18,37 @@ export const starLevel = L => Math.max(0, Math.min(1, (0.1 - L.lum) / 0.08));
 export function buildCanopy(ctx, rand){
   const {THREE, group, terrain: T, spec} = ctx, g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(starPositions(T, spec, rand), 3));
-  // cold white at the night's own kelvin (5400-5800 K, environment.yaml), fog off: nothing between you and the dome is thick enough to matter at 840 m
-  const mat = new THREE.PointsMaterial({size: 5, color: 0xdfe8ff, transparent: true, opacity: 0, depthWrite: false, fog: false});
+  // One point per ceiling lamp. Vary the fittings without advancing the scene RNG:
+  // most are pinholes, with occasional brighter four-spoke apertures. No light spills onto the road.
+  const level = {value: 0};
+  const mat = new THREE.ShaderMaterial({
+    uniforms: {level}, transparent: true, depthWrite: false, fog: false,
+    vertexShader: `
+      varying float strength;
+      void main(){
+        vec4 eye = modelViewMatrix * vec4(position, 1.);
+        gl_Position = projectionMatrix * eye;
+        float seed = fract(dot(position.xz, vec2(0.317, 0.173)));
+        strength = seed * seed * seed;
+        float distanceScale = clamp(position.y / max(1., -eye.z), 0.55, 1.65);
+        gl_PointSize = (4. + 7. * strength) * distanceScale;
+      }`,
+    fragmentShader: `
+      uniform float level;
+      varying float strength;
+      void main(){
+        vec2 p = abs(gl_PointCoord * 2. - 1.);
+        float r2 = dot(p, p);
+        float core = exp(-15. * r2);
+        float halo = 0.16 * exp(-4. * r2);
+        float spokes = 0.28 * smoothstep(0.55, 1., strength)
+                     * exp(-18. * min(p.x, p.y)) * (1. - smoothstep(0., 1., r2));
+        vec3 tint = mix(vec3(0.35, 0.54, 0.94), vec3(0.89, 0.94, 1.), core);
+        float alpha = min(1., core + halo + spokes) * (0.5 + 0.5 * strength);
+        gl_FragColor = vec4(tint, alpha * level);
+        #include <colorspace_fragment>
+      }`
+  });
   const pts = new THREE.Points(g, mat); pts.frustumCulled = false; pts.renderOrder = -1; group.add(pts);
-  return {update(L){ mat.opacity = 0.85 * starLevel(L); pts.visible = mat.opacity > 0.01; }};
+  return {update(L){ level.value = 0.85 * starLevel(L); pts.visible = level.value > 0.01; }};
 }

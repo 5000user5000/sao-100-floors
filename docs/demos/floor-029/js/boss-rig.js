@@ -1,0 +1,79 @@
+// 負舟霜犎的身體：四隻腳踩在哪裡就留在哪裡（反向運動學），重心、頭、背上的船用彈簧接著晃
+import * as THREE from 'three';
+import { clamp, lerp, smooth, wrapA, TAU } from './util.js';
+import { pbr } from './fabric.js';
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), v0 = V(), v1 = V(), v2 = V(), J = V(), T = V(), K = V(), D = V(), F = V(), q0 = Q(), q1 = Q(), q2 = Q(), qp = Q(), E = new THREE.Euler(), M = new THREE.Matrix4(), ONE = V(1, 1, 1);
+class Spring { constructor(x = 0) { this.x = x; this.v = 0; } to(t, w, z, dt) { const n = Math.ceil(w * dt / .35) || 1, h = dt / n; for (let i = 0; i < n; i++) { this.v += (w * w * (t - this.x) - 2 * z * w * this.v) * h; this.x += this.v * h; } return this.x; } }
+export const REST = { y: 0, z: 0, x: 0, pit: 0, rol: 0, yw: 0, cp: 0, ny: 0, np: 0, nr: 0, jaw: 0, rear: 0 };
+const CH = Object.keys(REST);
+// 走：左後、左前、右後、右前依序；跑：後腳先蹬、前腳接著撲
+const LEG = [['HL', 0, 0], ['FL', .25, .50], ['HR', .5, .13], ['FR', .75, .63]];
+export class BeastRig {
+  constructor(boss, SC) {
+    this.o = boss; const b = this.b = boss.b; this.SC = SC; this.s = {}; for (const k of CH) this.s[k] = new Spring(); this.T = { ...REST }; this.w = 8; this.zt = .72; this.wk = {}; this.ph = 0; this.t = 0; this.shk = 0; this.air = 0; this.h = 0; this.sink = 0; this.front = 'plant'; this.hind = 'plant'; this.fw = 0; this.hw = 0; this.pw = Q(); this.yaw0 = boss.yaw; this.v0 = V();
+    this.hull = new THREE.Group(); b.Spine.add(this.hull); this.rx = new Spring(); this.rz = new Spring(); this.ry = new Spring(); this.sw = [new Spring(), new Spring()]; this.sway = V(); this.kick = { r: 0, p: 0 };
+    boss.root.updateMatrixWorld(true); const inv = M.copy(boss.root.matrixWorld).invert().clone(), at = n => V().setFromMatrixPosition(b[n].matrixWorld).applyMatrix4(inv); this.R = {}; for (const n in b) this.R[n] = b[n].position.clone();
+    this.legs = LEG.map(([n, a, g]) => { const A = at(n + '1'), B = at(n + '2'), C = at(n + '3'); return { n, off: [a, g], fr: n[0] === 'F', side: n[1] === 'L' ? 1 : -1, b1: b[n + '1'], b2: b[n + '2'], b3: b[n + '3'], u: A.distanceTo(B), l: B.distanceTo(C), d1: B.clone().sub(A).normalize(), d2: C.clone().sub(B).normalize(), hx: C.x, hz: C.z, ay: C.y, ch: C.clone().sub(at('Chest')), f: V(), y: 0, pit: 0, s: -1, from: V(), to: V(), dur: .3, in: false }; }); this.plant();
+  }
+  // 把腳直接擺回身體底下
+  plant() { const o = this.o, c = Math.cos(o.yaw), s = Math.sin(o.yaw); for (const l of this.legs) { l.f.set(o.p.x + c * l.hx + s * l.hz, 0, o.p.z - s * l.hx + c * l.hz); l.s = -1; l.y = 0; l.pit = 0; } this.yaw0 = o.yaw; this.p0 = o.p.clone(); }
+  hit(dx, dz, k) { const o = this.o, s = Math.sin(o.yaw), c = Math.cos(o.yaw), side = dx * c - dz * s, fw = dx * s + dz * c; this.s.rol.v -= side * k * 1.5; this.s.x.v += side * k * 1.1; this.s.pit.v += fw * k * .6; this.s.np.v += k * 1.9; this.s.ny.v += side * k * 2.2; this.rz.v += side * k * 2; }
+  slam(k) { this.s.y.v -= 5.5 * k; this.s.np.v += 4 * k; this.rx.v += 2.6 * k; this.sw[1].v -= 7 * k; }
+  // 每幀：先算身體，再用腳去配
+  update(dt, vx, vz) {
+    const o = this.o, b = this.b, R = this.R, S = this.s, SC = this.SC, t = this.t += dt, sp = Math.hypot(vx, vz), cy = Math.cos(o.yaw), sy = Math.sin(o.yaw), fwd = vx * sy + vz * cy, idt = 1 / Math.max(dt, 1e-3); const dy = wrapA(o.yaw - this.yaw0) * idt; this.yaw0 = o.yaw; const ax = clamp((vx - this.v0.x) * idt, -40, 40), az = clamp((vz - this.v0.z) * idt, -40, 40); this.v0.set(vx, 0, vz); const af = ax * sy + az * cy, as = ax * cy - az * sy;
+    const run = smooth(6, 12, sp), mv = smooth(.2, 1.1, sp), L = lerp(2.9, 9.4, run), f = sp / L; this.ph = (this.ph + dt * f) % 1; const P = this.ph * TAU, br = Math.sin(t * 1.55), G = this.T;
+    for (const k of CH) S[k].to(G[k], this.wk[k] ?? this.w, this.zt, dt);
+    // 走路的起伏：每踏一步身體往那一側壓；奔跑時脊椎一伸一縮
+    const wa = mv * (1 - run), bob = wa * (.055 * Math.cos(P * 2 + .6) - .03) + run * .26 * Math.sin(P + .4), rolW = wa * .050 * Math.sin(P + .8), pitG = run * .15 * Math.sin(P - .5), flex = run * .20 * Math.sin(P + .7), nod = wa * .085 * Math.sin(P * 2 + 1.5) + run * .16 * Math.sin(P + 2.2);
+    const shk = this.shk, tw = t * 25, rear = S.rear.x, sway = (1 - mv) * .02 * Math.sin(t * .8); this.lag = lerp(this.lag || 0, clamp(-dy * .10, -.45, .45), 1 - Math.exp(-9 * dt));
+    const X = (n, x, y, z) => b[n] && b[n].rotation.set(x, y, z, 'YXZ'); b.Hips.position.set(R.Hips.x + (S.x.x + sway) / SC, R.Hips.y + (S.y.x + bob + br * .014 - rear * .62 + this.h) / SC, R.Hips.z + (S.z.x - clamp(af, -16, 16) * .010 - rear * .30) / SC);
+    X('Hips', S.pit.x + pitG - rear * .74, -S.yw.x * .35 + wa * .04 * Math.sin(P), S.rol.x + rolW + shk * .15 * Math.sin(tw - 1.3)); X('Spine', -rear * .20 + flex * .55 + br * .006 - S.pit.x * .15, S.yw.x * .6, shk * .10 * Math.sin(tw - .7)); X('Chest', S.cp.x - rear * .08 + flex * .5 + br * .010, S.yw.x * .75 - wa * .05 * Math.sin(P), shk * .13 * Math.sin(tw) - S.rol.x * .3);
+    const np = S.np.x + nod - S.pit.x * .55 + rear * .42, ny = clamp(S.ny.x + this.lag, -1.5, 1.5); X('Neck', np * .55 + br * .012, ny * .48, S.nr.x * .3 + shk * .16 * Math.sin(tw + .6)); X('Head', np * .45 + br * .016, ny * .52, S.nr.x * .7 - ny * .16 + shk * .22 * Math.sin(tw + 1.1)); X('Jaw', .04 + Math.max(0, S.jaw.x) * .52 + .02 * br, 0, 0); X('Tail', .12 - S.rear.x * .5 + run * .5, Math.sin(t * 2.1) * .28 + this.lag * 1.4, 0);
+    // 背上的船很重：慢半拍、晃過頭、再回來
+    this.rx.to(clamp(-af * .006 + S.pit.v * .035, -.14, .14), 5.2, .26, dt); this.rz.to(clamp(as * .008 - S.rol.v * .045 + dy * .02, -.17, .17), 4.6, .24, dt); this.hull.rotation.set(this.rx.x, 0, this.rz.x + shk * .12 * Math.sin(tw - 2)); this.hull.position.y = Math.abs(this.rz.x) * .35;
+    // 毛被身體甩動
+    this.sw[0].to(clamp(-(vx * cy - vz * sy) * .05 - S.rol.v * .16 - dy * .10, -.6, .6), 9, .28, dt); this.sw[1].to(clamp(-S.y.v * .10, -.5, .5), 11, .25, dt); this.sway.set(this.sw[0].x + shk * .5 * Math.sin(tw + 1), this.sw[1].x, clamp(-fwd * .045, -.6, .3));
+    this.feet(dt, vx, vz, sp, f, run); o.root.position.y = 0; b.Hips.parent.updateWorldMatrix(true, false); b.Hips.updateMatrixWorld(true); this.ik(dt);
+  }
+  feet(dt, vx, vz, sp, f, run) {
+    const o = this.o, c = Math.cos(o.yaw), s = Math.sin(o.yaw), duty = lerp(.66, .34, run), g = run > .5 ? 1 : 0, moving = sp > .45, spin = Math.abs(o.spinV || 0); let busy = 0; for (const l of this.legs) if (l.s >= 0) busy++; const k = 1 - Math.exp(-14 * dt); this.fw += ((this.front === 'plant' ? 0 : 1) - this.fw) * k; this.hw += ((this.hind === 'plant' ? 0 : 1) - this.hw) * k;
+    for (const l of this.legs) {
+      const wd = o.wide || 0, hx = l.hx + l.side * wd, hz = l.hz + (l.fr ? wd * .6 : -wd * .5), H = v0.set(o.p.x + c * hx + s * hz, 0, o.p.z - s * hx + c * hz), off = (l.fr ? this.front : this.hind) !== 'plant' || this.air > .3;
+      if (off) { l.s = -1; l.f.copy(H); l.y = 0; l.loose = true; continue; } if (l.loose) { l.loose = false; l.f.copy(H); }
+      if (moving && !o.skid) { const lp = (this.ph + l.off[g]) % 1, In = lp < 1 - duty; if (In && !l.in && l.s < 0) { l.s = 0; l.from.copy(l.f); l.dur = (1 - duty) / f; l.gait = true; } l.in = In; if (l.s >= 0 && l.gait) { const left = (1 - l.s) * l.dur; l.to.copy(H).add(v1.set(vx, 0, vz).multiplyScalar(left + duty / f * .46)); } }
+      if (l.s < 0) { const e = Math.hypot(H.x - l.f.x, H.z - l.f.z); if (e > 3.4) l.f.copy(H); else if (o.skid) l.f.addScaledVector(v1.set(vx, 0, vz), dt); else if (!moving && e > (busy ? .75 : .30) && busy < (spin > 2 ? 3 : 2)) { l.s = 0; l.gait = false; l.from.copy(l.f); l.dur = spin > 2 ? .13 : .30; busy++; } }
+      if (l.s >= 0) { if (!l.gait) l.to.copy(H).add(v1.set(vx, 0, vz).multiplyScalar(.12)); l.s += dt / l.dur; const q = clamp(l.s), e = q * q * (3 - 2 * q); l.f.lerpVectors(l.from, l.to, e); l.y = Math.pow(Math.sin(Math.PI * Math.pow(q, .82)), .9) * (l.gait ? lerp(.44, .85, run) : .34); l.pit = Math.sin(Math.PI * q) * lerp(1.0, -.35, q) * (l.fr ? 1 : .8); if (l.s >= 1) { l.s = -1; l.y = l.pit = 0; o.step && o.step(l, l.gait ? .4 + run * .6 : .3); } }
+    }
+  }
+  ik() {
+    const o = this.o, yaw = o.yaw, c = Math.cos(yaw), s = Math.sin(yaw), qy = this.pw.setFromAxisAngle(v1.set(0, 1, 0), -yaw), t = this.t, loc = w => w.set((w.x - o.p.x) * c - (w.z - o.p.z) * s, w.y, (w.x - o.p.x) * s + (w.z - o.p.z) * c);
+    for (const l of this.legs) {
+      J.setFromMatrixPosition(l.b1.matrixWorld); loc(J); const w = l.fr ? this.fw : this.hw; T.copy(l.f); T.y = l.y + l.ay; loc(T);
+      if (w > .001) { // 離地的腳：前腳收在胸前划動，或扒著冰緣
+        const m = l.fr ? this.front : this.hind; if (m === 'claw') { const a = t * 5.2 + (l.side > 0 ? 0 : Math.PI); K.set(l.hx * 1.25, l.ay + .22 + Math.max(0, Math.cos(a)) * .95 - this.sink * .0, l.hz + 1.55 + Math.sin(a) * .75); } else if (m === 'fold') K.set(l.hx * 1.12, .34, l.hz + (l.fr ? .95 : .55)); else if (m === 'paw') { const a = this.paw || 0; l.side < 0 ? K.set(l.hx, l.ay + Math.max(0, Math.sin(a)) * .85, l.hz + .25 + Math.cos(a) * .85) : K.copy(T); } else { D.set(l.ch.x * .95, l.ch.y * .52 + .16 * Math.sin(t * 9 + l.side * 1.4), l.ch.z + (l.fr ? 1.25 : -.9) + .22 * Math.cos(t * 9 + l.side * 1.4)).divideScalar(this.SC).applyMatrix4(this.b[l.fr ? 'Chest' : 'Hips'].matrixWorld); if (!l.fr) D.y = Math.max(D.y, .3); K.copy(loc(D)); } T.lerp(K, w); }
+      D.copy(T).sub(J); let d = D.length(); D.divideScalar(d); const hi = l.u + l.l - .012, lo = Math.abs(l.u - l.l) + .05; if (d > hi || d < lo) { d = clamp(d, lo, hi); T.copy(J).addScaledVector(D, d); } const ca = clamp((l.u * l.u + d * d - l.l * l.l) / (2 * l.u * d), -1, 1), sa = Math.sqrt(1 - ca * ca); F.set(l.side * .10, 0, 1).addScaledVector(D, -(D.x * l.side * .10 + D.z)).normalize(); K.copy(J).addScaledVector(D, l.u * ca).addScaledVector(F, l.u * sa);
+      q1.setFromUnitVectors(l.d1, v1.copy(K).sub(J).normalize()); q2.setFromUnitVectors(l.d2, v2.copy(T).sub(K).normalize()); l.b1.parent.matrixWorld.decompose(v1, qp, v2); qp.premultiply(qy).invert(); l.b1.quaternion.copy(qp).multiply(q1); l.b2.quaternion.copy(q0.copy(q1).invert()).multiply(q2); q1.setFromEuler(E.set((l.pit + (w > .5 && (l.fr ? this.front : this.hind) !== 'claw' ? .9 : 0)) * .9, 0, 0)); l.b3.quaternion.copy(q0.copy(q2).invert()).multiply(q1); l.b1.updateMatrixWorld(true);
+    }
+  }
+}
+// 皮、毛、角、眼：毛束在著色器裡切成一根根的毛絲
+export function beastSkin(model, tex, noise) {
+  const U = { uN: { value: noise }, uSw: { value: V() }, uT: { value: 0 }, uFl: { value: 0 }, uHot: { value: 0 }, uDis: { value: 0 }, uRim: { value: new THREE.Color('#9cc8ff') }, uRk: { value: .5 } }; const wood = pbr(tex.wood_d, tex.wood_n, { mean: [.116, .025, .010], sat: .12, k: 1.6, side: THREE.DoubleSide, color: new THREE.Color(.92, .94, .98) }), iron = pbr(tex.iron_d, tex.iron_n, { mean: [.050, .034, .013], sat: .3, metalness: .7, color: new THREE.Color(1.2, 1.15, 1.1), side: THREE.DoubleSide });
+  const near = '{ float nd=smoothstep(1.4,3.6,length(vViewPosition)); if(nd<1.&&fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))>nd) discard; }\n'; const dis = near + `{ float dn=texture2D(uN,vB.xz*.16+vB.y*.11).a*.55+texture2D(uN,vB.xy*.5).r*.25+clamp(vB.y/5.5,0.,1.)*.35; float dk=uDis*1.35-.08; if(dn<dk) discard; totalEmissiveRadiance+=vec3(.35,.85,1.6)*4.*(1.-smoothstep(0.,.09,dn-dk))*step(.001,uDis); }`;
+  for (const m of [wood, iron]) { const f = m.onBeforeCompile, k = m.customProgramCacheKey(); m.customProgramCacheKey = () => k + 'near'; m.onBeforeCompile = s => { f(s); s.fragmentShader = s.fragmentShader.replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n' + near); }; }
+  model.traverse(o => {
+    if (!o.isMesh) return; const kind = o.name.startsWith('BossFur') ? 'fur' : o.name.startsWith('BossBody') ? 'hide' : o.name.startsWith('BossHorn') ? 'horn' : o.name.startsWith('BossEye') ? 'eye' : o.name.startsWith('BossRope') ? 'rope' : o.name === 'KeelIce' ? 'ice' : o.name === 'Anchor' ? 'iron' : 'wood';
+    if (kind === 'wood') { o.material = wood; return; } if (kind === 'iron') { o.material = iron; return; } if (kind === 'ice') { o.material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .07, envMapIntensity: 1.7, emissive: '#16405a', emissiveIntensity: .5 }); return; }
+    const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: { fur: .78, hide: .82, horn: .42, eye: .12, rope: .9 }[kind], side: kind === 'fur' ? THREE.DoubleSide : THREE.FrontSide }); if (kind === 'eye') m.emissive.set('#ffffff'); m.defines = { USE_UV: '' }; const Dq = { value: o.isSkinnedMesh ? o.skeleton.boneInverses[Math.max(0, o.skeleton.bones.findIndex(b => b.name === 'Root'))] : new THREE.Matrix4() }; m.customProgramCacheKey = () => 'beast' + kind;
+    m.onBeforeCompile = s => { Object.assign(s.uniforms, U, { uDq: Dq }); s.vertexShader = 'varying vec3 vB,vBn; uniform mat4 uDq; uniform vec3 uSw; uniform float uT;\n' + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\nvB=(uDq*vec4(position,1.)).xyz; vBn=normalize(normal);\n${kind === 'fur' ? 'float vv=uv.y*uv.y, iq=1./length(uDq[0].xyz); transformed+=(uSw*.42+vec3(sin(uT*1.9+vB.z*2.1+vB.y),0.,cos(uT*1.5+vB.x*2.7))*.022)*vv*iq;' : ''}`);
+      const head = `varying vec3 vB,vBn; uniform sampler2D uN; uniform float uT,uFl,uHot,uDis,uRk; uniform vec3 uRim; float hs(float n){ return fract(sin(n*91.17)*4375.85); } float pelt(vec3 p){ vec3 w=abs(normalize(vBn)); w/=w.x+w.y+w.z; return texture2D(uN,vec2(p.z*1.35,p.y*.20)).a*w.x+texture2D(uN,vec2(p.x*1.35,p.z*.20)).a*w.y+texture2D(uN,vec2(p.x*1.35,p.y*.20)).a*w.z; }\n`;
+      const col = { hide: 'diffuseColor.rgb*=vColor.rgb; float pe=pelt(vB); float face=smoothstep(4.25,4.7,vB.z); float wr=texture2D(uN,vB.xy*.55+vB.z*.3).a; diffuseColor.rgb*=mix(.45+1.15*pe,.95+.75*wr,face);',
+        fur: `diffuseColor.rgb*=vColor.rgb; float n=7.+floor(vColor.a*4.),x=vUv.x*n+vColor.a*13.,id=floor(x),h=hs(id+vColor.a*57.); float cr=abs(fract(x)-.5),ww=.52*(1.-smoothstep(.30+.62*h,1.02,vUv.y)); float px=fwidth(x); ww=mix(ww,.5,smoothstep(.22,.62,px)); float ed=abs(vUv.x-.5)*2.; if(vUv.y>.30&&cr>ww||ed>1.05-.55*vUv.y*h) discard; float bend=(fract(x)-.5)*(1.-smoothstep(.3,.8,px)); diffuseColor.rgb*=.62+.72*h; diffuseColor.rgb*=mix(.55,1.12,smoothstep(.0,.55,vUv.y));`,
+        horn: 'diffuseColor.rgb*=vColor.rgb; float hr=texture2D(uN,vB.xy*vec2(.9,.35)+vB.z*.5).a; float ck=texture2D(uN,vB.zy*.9+vB.x*.4).r; diffuseColor.rgb*=.62+.75*hr; diffuseColor.rgb*=mix(.55,1.,smoothstep(.34,.46,ck));', eye: 'diffuseColor.rgb*=vColor.rgb;', rope: 'diffuseColor.rgb*=vColor.rgb*(.7+.6*texture2D(uN,vUv*vec2(1.,.35)).a);' }[kind];
+      const nrm = { hide: `{ vec3 e=vec3(.045,0.,0.); float a=pelt(vB); vec3 tl=vec3(a-pelt(vB+e.xyy),(a-pelt(vB+e.yxy))*.4,a-pelt(vB+e.yyx))*3.2*(1.-face*.6); float b0=texture2D(uN,vB.xy*.55+vB.z*.3).a,b1=texture2D(uN,vB.xy*.55+vB.z*.3+.02).a; normal=normalize(normal+mat3(viewMatrix)*tl*.5+vec3(b0-b1)*face*1.6); }`, fur: 'normal=normalize(normal+normalize(cross(normal,normalize(vViewPosition))+vec3(1e-4))*bend*1.15);', horn: 'normal=normalize(normal+vec3(hr-.5,ck-.5,0.)*.7);', eye: '', rope: '' }[kind];
+      s.fragmentShader = head + s.fragmentShader.replace('#include <color_fragment>', col).replace('#include <normal_fragment_maps>', nrm).replace('#include <emissivemap_fragment>', `${kind === 'eye' ? 'totalEmissiveRadiance=vColor.rgb*vColor.rgb*(1.1+2.6*uHot);' : 'float fr=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.); totalEmissiveRadiance+=uRim*fr*uRk*diffuseColor.rgb*clamp(.35+vBn.y*.8+.3,0.,1.); totalEmissiveRadiance+=vec3(1.,.42,.26)*(uFl*.22+uHot*(.012+.012*sin(uT*5.)));'}\n${dis}`);
+      s.fragmentShader = s.fragmentShader.replace(/#include <emissivemap_fragment>/g, '');
+    }; o.material = m;
+  }); wood.userData.keep = 1; return U;
+}

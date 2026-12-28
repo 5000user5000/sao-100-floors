@@ -17,6 +17,7 @@ import {
 } from './kit.js';
 import { limestone, bronze, brass } from './artisan.js';
 import { green, spray } from './grove.js';
+import { lampLit } from './glow.js';
 
 import { volumes } from './town-plan.js';
 export { volumes };
@@ -25,7 +26,9 @@ archShell.rotateX(-pi / 2);
 const fan = new T.CircleGeometry(1, 24, 0, pi);
 
 const vault = new T.MeshStandardMaterial({ side: T.DoubleSide, roughness: 0.55, metalness: 0.28 });
-const glazing = new T.MeshStandardMaterial({ color: 0x496162, roughness: 0.28, metalness: 0.32 });
+const glazing = lampLit(new T.MeshStandardMaterial({ color: 0x496162, roughness: 0.28, metalness: 0.32 }), {
+  strength: 1.6,
+});
 function arc(b, q, x, y, z, r, h, d, n = 13) {
   for (let k = 0; k < n; k++) {
     const a = ((k + 0.5) * pi) / n;

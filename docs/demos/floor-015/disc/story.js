@@ -89,7 +89,7 @@ export const DISC_QUESTS = [
       ] }
     ], reward: { col: 620, exp: 150 } },
 
-  { id: 'disc_bellstones', giver: 'bellstones', type: '機關支線', title: '石頭先知道', en: 'The Stones Know First',
+  { id: 'disc_bellstones', giver: 'bellstones', type: '機關支線', title: '石頭先知道', en: 'The Stones Know First', flag: 'flag_f015_outer_bellstones_done',
     summary: '潮鐘石陣會隨潮聲共鳴。守夜人埃吉爾相信石頭比鐘樓更早知道潮水，只是沒有人願意把「石頭說的」寫進潮汐表。', ask: '「照順序敲給它聽，它就會把下一次漲潮的音高唱回來。記下來，拿去給量潮站那個頑固的老頭。」',
     steps: [
       { k: 'puzzle', at: 'bellstones', f: 'gravestone|milestone|bench', kind: 'twin_beacon', title: '潮鐘石陣（順序記憶）', label: '敲響石陣', obj: '在潮鐘石陣敲出正確的順序' },
@@ -98,7 +98,7 @@ export const DISC_QUESTS = [
       { k: 'talk', at: 'bellstones', obj: '回石陣告訴埃吉爾', say: '「寫進去了？寫在哪一欄？……『經驗觀測』。哼。總比『傳說』好。」', act: '收下報酬', end: true }
     ], reward: { col: 900, exp: 220, mats: { sluice_gear_core: 1 } } },
 
-  { id: 'disc_sailcloth', giver: 'windgap', type: '工坊支線', title: '風口的帆布', en: 'Canvas for the Wind Gap',
+  { id: 'disc_sailcloth', giver: 'windgap', type: '工坊支線', title: '風口的帆布', en: 'Canvas for the Wind Gap', flag: 'flag_f015_outer_sailcloth_done',
     summary: '風口磨坊的帆布昨晚又被撕了一片。新布在製繩坊，舊布前進營搶著要，煞車木偏偏這時候卡死。', ask: '「先幫我把風葉停住，不然誰爬上去誰倒楣。然後跑一趟製繩坊，蘿莎欠我一匹布。」',
     steps: [
       { k: 'puzzle', at: 'windgap', f: 'wheelbarrow|cart_sacks|bench', kind: 'windmill_sync', title: '風口磨坊的煞車木（時機條）', label: '扳動煞車木', obj: '看準時機扳下煞車木，停住風葉' },
@@ -130,7 +130,7 @@ export const DISC_QUESTS = [
       ] }
     ], reward: { col: 700, exp: 180 } },
 
-  { id: 'disc_three_letters', giver: 'rivetpost', type: '送信支線', title: '哨所的三封家書', en: 'Three Letters from the Rivet Post',
+  { id: 'disc_three_letters', giver: 'rivetpost', type: '送信支線', title: '哨所的三封家書', en: 'Three Letters from the Rivet Post', flag: 'flag_f015_outer_three_letters_done',
     summary: '迪特的哨所輪班延了三個星期。他寫好三封信，卻等不到送信的人。補給車只往北走，信要往東、往南。', ask: '「一封給我老師，一封給我姊，一封……給一個我欠她一頓飯的人。幫我送，好嗎？」',
     steps: [
       { k: 'talk', at: 'southgate', obj: '把第一封信交給南海門的葛哈德', say: '「『報告：學生還沒死。』……這小子，錯字還是一樣多。」守備長把信摺好，放進胸甲內側。', act: '前往下一站' },
@@ -139,7 +139,7 @@ export const DISC_QUESTS = [
       { k: 'talk', at: 'rivetpost', obj: '回鉚釘哨所找迪特', say: '「她、她說什麼？……第五頓？」迪特抱著還溫熱的派，在崗位上站得比誰都直。', act: '收下謝禮', end: true }
     ], reward: { col: 850, exp: 200, items: { 'item-f015-smoked-fjord-fillet': 1 }, title: '風雨信使' } },
 
-  { id: 'disc_ninety_seconds', giver: 'southgate', type: '機關支線', title: '鐵閘落下之前', en: 'Ninety Seconds Before the Gate',
+  { id: 'disc_ninety_seconds', giver: 'southgate', type: '機關支線', title: '鐵閘落下之前', en: 'Ninety Seconds Before the Gate', flag: 'flag_f015_outer_ninety_seconds_done',
     summary: '南海門的鐵閘落下需要九十秒，但昨天花了一百一十秒。葛哈德要在下一次大潮前找出多出來的二十秒。', ask: '「二十秒，夠一道浪走進來。閘道的配重燈號全亂了，你替我把它調回去。」',
     steps: [
       { k: 'use', at: 'southgate', f: 'stall_gear|curtain_link|bell_post', n: 3, label: '檢查閘鏈與信號', obj: '檢查南海門的三處閘鏈與信號', say: ['閘鏈第十七節被鹽粒咬死了。清掉，三秒。', '信號鐘的繩子被人打了蝴蝶結。解開，五秒。', '守備兵說，他們會先互相確認「真的要放嗎」。這個，十二秒。'] },
@@ -147,7 +147,7 @@ export const DISC_QUESTS = [
       { k: 'talk', at: 'southgate', obj: '向葛哈德回報', say: '「九十秒整。」守備長收起沙漏，「剩下那十二秒，我自己處理。從今天起，信號一響就放，出錯算我的。」', act: '收下報酬', end: true }
     ], reward: { col: 1000, exp: 260, mats: { sluice_gear_core: 1 } } },
 
-  { id: 'disc_amber_lens', giver: 'ambermine', type: '採集支線', title: '蜜色的海', en: 'A Sea the Colour of Honey',
+  { id: 'disc_amber_lens', giver: 'ambermine', type: '採集支線', title: '蜜色的海', en: 'A Sea the Colour of Honey', flag: 'flag_f015_outer_amber_lens_done',
     summary: '多明尼克收到一筆奇怪的訂單：三種不同深度的鹽晶，要能看見裡面的氣泡。下單的人，是南東大燈塔的鏡室管理人。', ask: '「坑裡的、礦口的、窟市的，各要一塊。別敲發光的那種。她說她要看的不是鹽，是裡面的空氣。」',
     steps: [
       { k: 'use', at: 'ambermine', f: 'minecart|wheelbarrow|chest', n: 1, label: '挑選琥珀鹽', obj: '在琥珀鹽坑挑一塊蜜色鹽晶', say: ['對著光看，裡面有一顆米粒大的氣泡，正慢慢往上爬。'] },
@@ -156,7 +156,7 @@ export const DISC_QUESTS = [
       { k: 'talk', at: 'selight', obj: '把三塊鹽晶送到南東大燈塔', say: '「你看，深的氣泡小，淺的氣泡大。」艾爾莎把三片晶疊在鏡前，「這裡以前不是峽谷，是海底。整片海慢慢走掉的時候，留下了這些呼吸。」', act: '看她點亮燈室', end: true }
     ], reward: { col: 1050, exp: 260, title: '看過古海的人' } },
 
-  { id: 'disc_beacon_chain', giver: 'beaconhill', type: '限時支線', title: '三分鐘的火', en: 'Three Minutes of Fire',
+  { id: 'disc_beacon_chain', giver: 'beaconhill', type: '限時支線', title: '三分鐘的火', en: 'Three Minutes of Fire', flag: 'flag_f015_outer_beacon_chain_done',
     summary: '烽火一亮，錨石站必須在三分鐘內關門。索菲想知道訊號能不能真的在三分鐘內傳完三座烽火台，而不是只寫在手冊上。', ask: '「我點第一盆，你去點另外兩盆。可以用轉移點。計時從你離開這裡開始。別跟手冊客氣。」',
     steps: [
       { k: 'use', at: 'beaconhill', f: 'brazier|campfire', n: 1, label: '點燃第一盆烽火', obj: '點燃烽火丘的火籃（開始計時）', timer: true, say: ['火舌竄起，索菲翻過沙漏。「跑！」'] },
@@ -165,7 +165,7 @@ export const DISC_QUESTS = [
       { k: 'talk', at: 'beaconhill', obj: '回烽火丘找索菲核對時間', say: '「讓我看看沙漏……」', act: '核對時間', end: true, timed: 180 }
     ], reward: { col: 800, exp: 220 } },
 
-  { id: 'disc_heather_honey', giver: 'apiary', type: '採集支線', title: '蜜蜂不喜歡鹽', en: 'Bees Do Not Care for Salt',
+  { id: 'disc_heather_honey', giver: 'apiary', type: '採集支線', title: '蜜蜂不喜歡鹽', en: 'Bees Do Not Care for Salt', flag: 'flag_f015_outer_heather_honey_done',
     summary: '鹽霧爬上了蜂箱坡，蜜蜂不肯出門。伊芙想在果園牆後面給牠們找一塊沒有鹽味的花地。', ask: '「帶三束石楠回來就好，要背風面的。還有，走路輕一點，牠們今天心情不好。」',
     steps: [
       { k: 'use', at: 'orchard', f: 'milestone|scarecrow|bench|well|bucket', n: 3, label: '採一束背風的石楠', obj: '在鹽風果園的石牆後採三束石楠', say: ['沒有鹽味，有一點蘋果味。', '花心裡已經睡著一隻熊蜂。留牠繼續睡。', '牆角的石楠最密，風繞過去了。'] },
@@ -173,7 +173,7 @@ export const DISC_QUESTS = [
       { k: 'talk', at: 'apiary', obj: '回蜂箱坡找伊芙', say: '「牠們聞到了。」一隻蜜蜂停在你的袖口，繞了兩圈，朝果園的方向飛去。「你看，牠在帶路。」', act: '收下一罐石楠蜜', end: true }
     ], reward: { col: 560, exp: 140, items: { 'item-f015-smoked-fjord-fillet': 2 } } },
 
-  { id: 'disc_doorsill_marks', giver: 'fenstilt', type: '調查支線', title: '門檻上的刻痕', en: 'Marks on the Doorsill',
+  { id: 'disc_doorsill_marks', giver: 'fenstilt', type: '調查支線', title: '門檻上的刻痕', en: 'Marks on the Doorsill', flag: 'flag_f015_outer_doorsill_marks_done',
     summary: '霧沼高腳村把每年最高的潮位刻在門檻上。托爾本發現，刻痕之間的距離正在變大，不是一家，是每一家。', ask: '「我怕是自己老眼昏花。你去把三家的刻痕量一遍，再拿去和量潮站的銅尺比一比。」',
     steps: [
       { k: 'use', at: 'fenstilt', f: 'drying_rack|fish_line|hay_stack', n: 3, label: '測量門檻刻痕', obj: '量下霧沼高腳村三戶的門檻刻痕', say: ['前年到去年：四公分。', '這一戶：十一公分。刻的人換了一把更長的刀。', '最新的一道刻痕，在門把的高度。'] },
@@ -195,7 +195,7 @@ export const DISC_QUESTS = [
       ] }
     ], reward: { col: 1300, exp: 340, title: '繪圖的中立者' } },
 
-  { id: 'disc_third_bell', giver: 'saltworks', type: '潮汐支線', title: '第三響鐘之後', en: 'After the Third Bell',
+  { id: 'disc_third_bell', giver: 'saltworks', type: '潮汐支線', title: '第三響鐘之後', en: 'After the Third Bell', flag: 'flag_f015_outer_third_bell_done',
     summary: '芙蕾雅的鹽場缺一雙手。低潮的四小時內要刮完三池鹽，再替最高的石龕補上繩梯。漲潮之後，誰都別想回頭拿耙子。', ask: '「水退到底才准下池。刮完就走，別貪。我這裡不缺鹽，缺的是會走的人。」',
     steps: [
       { k: 'use', at: 'saltworks', f: '@salter', n: 3, tide: 'low', label: '刮取鹽池的結晶', obj: '低潮時在白殼階梯鹽場刮取三池鹽', say: ['耙子劃過池底，鹽殼整片翹起來，像翻開一頁紙。', '第二池的鹽帶一點粉紅色，芙蕾雅說那是好兆頭。', '第三池刮到一半，遠處傳來第一響鐘。耙子放下，走。'] },
@@ -203,7 +203,7 @@ export const DISC_QUESTS = [
       { k: 'talk', at: 'saltersrow', obj: '把鹽送到鹽工聚落的多蘿那裡', say: '「邊角是尖的，好鹽。」多蘿在帳本上畫了一個圈，「芙蕾雅說你第一響就放下耙子？這才是老手。新來的都以為自己還有時間。」', act: '收下工錢', end: true }
     ], reward: { col: 950, exp: 240, mats: { salt_shell_shard: 4 }, title: '第一響就走的人' } },
 
-  { id: 'disc_fountain_coins', giver: 'plaza', type: '日常支線', title: '噴泉底的硬幣', en: 'Coins at the Bottom of the Fountain',
+  { id: 'disc_fountain_coins', giver: 'plaza', type: '日常支線', title: '噴泉底的硬幣', en: 'Coins at the Bottom of the Fountain', flag: 'flag_f015_outer_fountain_coins_done',
     summary: '小皮普把一枚很重要的硬幣丟進噴泉許願，結果後悔了。問題是，願望可不可以收回來？', ask: '「我許了一個很壞的願。我想在它實現之前把硬幣撿回來。你手比較長。」',
     steps: [
       { k: 'use', at: 'plaza', f: 'ring:6.4', n: 3, label: '在水邊找硬幣', obj: '在噴泉圓環找到皮普的硬幣', say: ['一枚 5 柯爾。上面刻著「讓船回來」。放回去。', '一枚 10 柯爾。上面什麼也沒刻，邊緣被摸得發亮。放回去。', '一枚被咬過的 1 柯爾。就是它。'] },
@@ -223,7 +223,7 @@ export const DISC_QUESTS = [
       ] }
     ], reward: { col: 1000, exp: 260 } },
 
-  { id: 'disc_first_settlers', giver: 'barrow', type: '巡禮支線', title: '第一批來的人', en: 'The First Who Came',
+  { id: 'disc_first_settlers', giver: 'barrow', type: '巡禮支線', title: '第一批來的人', en: 'The First Who Came', flag: 'flag_f015_outer_first_settlers_done',
     summary: '古塚丘、松影祠、懸崖小祠，三處老地方各供著一只空陶罐。芬恩說，罐子不是空的，只是沒有人再去添水。', ask: '「他們帶來三樣東西：麥、鹽、水。順序不能錯。我腿不行了，你替我走一趟。」',
     steps: [
       { k: 'use', at: 'barrow', f: 'gravestone|jar_group|bench', n: 1, label: '在古塚前放下一把麥', obj: '在古塚丘的石門前放下麥穗', say: ['石門上的刻痕是一排人，手牽著手，最小的那個只到別人腰際。'] },
@@ -233,7 +233,20 @@ export const DISC_QUESTS = [
     ], reward: { col: 880, exp: 240, title: '走過三祠的人' } }
 ];
 export const DISC_QUEST_MAP = new Map(DISC_QUESTS.map((q) => [q.id, q]));
-export const DISC_FLAGS = DISC_QUESTS.flatMap((q) => q.steps.flatMap((s) => (s.opts || []).map((o) => o.flag)));
+export const DISC_FLAGS = DISC_QUESTS.flatMap((q) => [
+  ...(q.flag ? [q.flag] : []),
+  ...q.steps.flatMap((s) => (s.opts || []).map((o) => o.flag)).filter(Boolean)
+]);
+
+/** 舊存檔已完成的線性外圈支線，讀檔時補齊對應完成旗標，不重發獎勵 */
+export function backfillOuterQuestFlags(st) {
+  if (!st?.quests || !st?.world_flags) return;
+  for (const q of DISC_QUESTS) {
+    if (q.flag && st.quests[q.id]?.status === 'completed') {
+      st.world_flags[q.flag] = true;
+    }
+  }
+}
 
 /** 給共用任務日誌（S15）的定義 */
 export const discQuestDefs = () => DISC_QUESTS.map((q) => ({ floor: 15, id: q.id, title: q.title, steps: [{ id: 'accept' }, { id: 'work' }, { id: 'report' }], reward: { id: `reward_f015_${q.id}`, col: q.reward.col } }));

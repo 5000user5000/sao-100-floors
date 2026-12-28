@@ -14,6 +14,7 @@ import atlasTests from './selftest-atlas.js';
 import propsTests from './selftest-props.js';
 import buildingsTests from './selftest-buildings.js';
 import hollowGroundTests from './selftest-hollow-ground.js';
+import routineTests from './selftest-routine.js';
 
 const out = [], ok = (n,c)=>out.push((c?"PASS":"FAIL") + "  " + n);
 const S = FALLBACK;
@@ -40,6 +41,7 @@ ok("熄燈走得比點燈慢", walkSpeed("dark") < walkSpeed("coloured"));
 ok("0 m 在第 1 根石柱", stoneAt(S,0) === 1);
 ok("1400 m 在第 4 根石柱", stoneAt(S,1400) === 4);
 ok("超出不超過第 8 根", stoneAt(S,99999) === 8);
+ok("貨運坡道在石柱 1 以東（里程為負）仍算第 1 根，不報 0 或負數", stoneAt(S,-1) === 1 && stoneAt(S,-900) === 1 && stoneAt(S,-99999) === 1);
 
 /* ---- 拆檔後新增：純函式其餘行為 ---- */
 ok("總長 2800 m（石柱 1→8）", totalMetres(S) === 2800);
@@ -198,6 +200,11 @@ for (const [mode, locked, pub] of [["publish", false, true], ["both", true, true
   const R = fresh(); GM.restore(R.state, raw, opt); R.emit("reset");
   ok("[save] reset 後任務切片回到預設（旗標歸零由瀏覽器實測覆蓋）", R.state.ext.quest.stage === "none" && R.state.ext.quest.mode === null);
   ok("[save] 存檔鍵以 f049_ 開頭，且與語言鍵不同", GM.SAVE_KEY.startsWith("f049_") && GM.SAVE_KEY !== I18N.STORE_KEY);
+  const TR = await import("./render/terrain.js"), ramp = {...opt, minMetres: TR.terrainBounds(S).x0};
+  const F = fresh(); GM.restore(F.state, JSON.stringify({...snap, metres:-600}), ramp);
+  const F2 = fresh(); GM.restore(F2.state, JSON.stringify({...snap, metres:-99999}), ramp);
+  ok("[save] 在貨運坡道上存檔（里程為負）讀回來還在坡道，不被夾回石柱 1；超出地圖東緣才夾",
+    F.state.player.metres === -600 && F2.state.player.metres === TR.terrainBounds(S).x0);
 }
 
 /* ---- 3D 階段新增的純函式：地形、碰撞、移動、光照、共用巨柱。每條 [fix] 都對應一個真的修過的 bug ---- */
@@ -255,7 +262,14 @@ for (const [mode, locked, pub] of [["publish", false, true], ["both", true, true
   ok("[fix] 45° 往南壁走同樣順牆滑", diagS.x >= 130);
   const head = mv(500, T.roadZ(500), 0, -200);
   ok("[移動] 90° 正面撞北崖壁會停在坡腳，不爬上崖", head.z > -80 && !T.blocked(head.x, head.z, S));
-  ok("[移動] 超出 0 與總長一步也走不過去", mv(1, T.roadZ(1), -50, 0).x >= 0 && mv(L - 1, T.roadZ(L), 50, 0).x <= total);
+  // 原本這條斷言「超出 0 一步也走不過去」。它與設定相反：README「東端接脊上貨運坡道（貨從轉移門下來的地方）」，
+  // 地形本來就把 x<0 做成升到脊高的坡道（見上面 -900 m ≈ 480 的斷言），是 walk3d 的 x>=0 夾限把那段地形鎖住了。
+  // 改成現在的規則：西端仍停在總長，東端走得上坡道、到地圖東緣為止。
+  ok("[移動] 往西超出總長一步也走不過去", mv(L - 1, T.roadZ(L), 50, 0).x <= total);
+  ok("[移動] 往東走得上貨運坡道：從石柱 1 一路往東會走到坡道頂以東、不越過地圖東緣，而且腳下已經是脊高",
+    (() => { const q = {x: 1, z: T.roadZ(1)}; for (let i = 0; i < 2200; i++) W.moveBy(T, S, q, -1, 0, total);
+      return q.x <= T.rampHeadX() && q.x >= T.terrainBounds(S).x0 && T.valleyHeight(q.x, q.z, S) > 440; })());
+  ok("[移動] 地圖東緣外一步也走不過去", T.walkBlocked(T.terrainBounds(S).x0 - 1, T.roadZ(0), S) && mv(T.terrainBounds(S).x0, T.roadZ(0), -50, 0).x >= T.terrainBounds(S).x0);
   let inside = false, p2 = {x: pillars[0].x - 40, z: pillars[0].z - 40};
   for (let i = 0; i < 400; i++){ W.moveBy(T, S, p2, 0.7, 0.7, total); for (const q of pillars) if (Math.hypot(p2.x - q.x, p2.z - q.z) < q.radius - 1e-6) inside = true; }
   ok("[移動] 對著巨柱斜著走 400 步，不會走進柱子裡", !inside);
@@ -336,6 +350,32 @@ for (const [mode, locked, pub] of [["publish", false, true], ["both", true, true
   c3.heading = 0; c3.cast = () => 1; c3.apply(0); const pulled = Math.hypot(fakeCam.position.x - 10, fakeCam.position.z - 20);
   ok("[第三人稱] 鏡頭在身後（朝向 0 與朝向 90 度都在面向的反方向）、看向角色上方；牆擋住時鏡頭拉近；舊的第一人稱模式不再存在", threwFirst && behind < -2.5 && behind2 < -2.5 && toPlayer < 1 && pulled < 1.2);
   ok("[第三人稱] 動畫速度檔：站 0／走 0.3／跑 0.6／衝刺 1（走 1.4 m/s、衝刺約 11 m/s）", W3.rigSpeed(0) === 0 && W3.rigSpeed(1.4) === 0.3 && W3.rigSpeed(5) === 0.6 && W3.rigSpeed(11) === 1);
+  /* ---- 上帝視角（G）：看整座城的佈局用的，平視的一切都不准被它改掉 ---- */
+  {
+    const h0 = 0.73, p0 = -0.31;
+    c3.cast = null; c3.heading = h0; c3.look.pitch = p0; c3.pos.set(100, 480, 660);
+    const on = c3.toggleGod(), centred = c3.god.x === 100 && c3.god.z === 660;
+    c3.apply(0);
+    const camY = fakeCam.position.y, aim = fakeCam.target, off = c3.toggleGod();
+    ok("[上帝視角] G 升到脊上幾百公尺、俯視你站的那一點；再按一次關掉，heading 與 look.pitch 一個都沒動（回去還是原來的視角）",
+      on === true && off === false && c3.god === null && centred
+      && camY - 480 > 250 && Math.hypot(aim.x - 100, aim.z - 660) < 1 && aim.y === 480
+      && c3.heading === h0 && c3.look.pitch === p0);
+    const cam3 = await (await fetch("./camera3d.js")).text(), app3 = await (await fetch("./app3d.js")).text(), walk3 = await (await fetch("./walk3d.js")).text();
+    const html = await (await fetch("./index.html")).text();
+    ok("[上帝視角] 拉得遠也拉得近（有上下限）、滾輪縮放、拖曳與 WASD 平移，而且平移速度跟著高度走",
+      /min: 70, max: 1700/.test(cam3) && /Math\.max\(GOD\.min, Math\.min\(GOD\.max/.test(cam3) && /addEventListener\('wheel'/.test(cam3)
+      && /if \(cam\.god\)\{   \/\/ dragging slides the map/.test(cam3) && /GOD\.keyPan \* gd\.h \* dt/.test(cam3));
+    ok("[上帝視角] 只有俯視時把霧拉薄（平視的霧規則一行沒動）；HUD 收起來；上帝視角裡沒有人在走路",
+      /scene\.fog\.density = L\.density \* \(cam\.god \? 0\.02 : 1\)/.test(app3)
+      && /body\[data-god='1'\] #ui,body\[data-god='1'\] #side,body\[data-god='1'\] #touch\{display:none\}/.test(html)
+      && /document\.body\.dataset\.god = on \? '1' : ''/.test(app3)
+      && /if \(cam\.god\)\{ held\.clear\(\); pl\.moving = false/.test(walk3));
+    const others = await Promise.all(["./atlas.js", "./menu.js", "./features/valley.js", "./features/hollow.js", "./features/dialogue.js", "./scenes/valley3d.js", "./walk3d.js"].map(u => fetch(u).then(r => r.text())));
+    ok("[上帝視角] G 這個鍵沒跟別人撞（N 地圖、M 選單、E 互動、F 揮劍、Space 走停、1/2/3 燈都還在，而且 Boss 戰裡不開）",
+      !others.some(t => /KeyG|key === 'g'|key === 'G'/.test(t)) && /e\.code !== 'KeyG'/.test(app3)
+      && /G\.state\.scene === 'boss' \|\| cam\.manual/.test(app3));
+  }
   ok("[劍] 連點節流：整個揮擊（含鎖定）比出刀段長，出刀前不能再揮", SW.SWING_TOTAL > SW.SWING.windup + SW.SWING.strike + SW.SWING.recover);
   const sp0 = SW.spawnSpider(100, 0, 0, S.night.detectM + 2, 0), steps = n => { const sp = SW.spawnSpider(100, 0, 0, S.night.detectM + 2, 0); let r = null; for (let i = 0; i < n && !r; i++) r = SW.stepSpider(sp, 100, 0, true, 0.1); return {sp, r}; };
   ok("[蛛] 從探測範圍外一點點的地方出現（detectM + 2），在你前方", Math.abs(Math.hypot(sp0.x - 100, sp0.z) - (S.night.detectM + 2)) < 1e-9 && sp0.x > 100);
@@ -397,8 +437,16 @@ for (const [mode, locked, pub] of [["publish", false, true], ["both", true, true
   ok("[商道] 兩端淡出：路線頭尾單位沒有碰撞箱、中段有，不會在眼前憑空冒出來", R.routeFade(-140, E) === 0 && R.routeFade(E / 2, E) === 1 && R.unitRects(T, 0, 0, E).some(r => r === null) && at(0).length > 0);
   const marks = R.stoneMarks(S);
   ok("[里程石] 第 n 根石柱掛 n 盞燈（遠遠數燈就知道走到哪），桅桿隨之加高", marks.length === S.stones && marks.every((m, i) => m.lamps === i + 1 && m.n === i + 1 && (i === 0 || m.mast > marks[i - 1].mast)));
-  const hl = R.hollowLights(T, S), ps = T.pillarSites(S), xs = ps.map(p => p.x), zs = ps.map(p => p.z);
-  ok("[白燈窪] 路上看得見的白燈：每戶一盞（約六十戶），都在四根巨柱圍成的範圍內", hl.lights.length === hl.lots.houses.length && hl.lights.length >= 55 && hl.lights.every(([x, z]) => x > Math.min(...xs) && x < Math.max(...xs) && z > Math.min(...zs) - 3 && z < Math.max(...zs) + 3));
+  // 新圖把住戶移到高橋東側，四柱只定位任務。按每戶門向核對燈的位置，避免重疊或漏戶。
+  const {lots, lights} = R.hollowLights(T, S);
+  ok("[白燈窪] 六十戶各有一盞獨立門燈，位於村界內、門外 0.4 m",
+    lots.houses.length === 60 && lights.length === lots.houses.length && new Set(lights.map(p => p.join(','))).size === 60 &&
+    lights.every(([x,z], i) => {
+      const {x0,x1,z0,z1,door} = lots.houses[i];
+      const dx = door === 'e' ? x1+.4 : door === 'w' ? x0-.4 : (x0+x1)/2;
+      const dz = door === 's' ? z1+.4 : door === 'n' ? z0-.4 : (z0+z1)/2;
+      return x > lots.hx0 && x < lots.hx1 && z > lots.hz0 && z < lots.hz1 && Math.hypot(x-dx,z-dz) < 1e-6;
+    }));
 }
 
 /* ---- 聲音：synthplayer.js 的排程算術與 audio 功能的純規則（實際發聲由瀏覽器實測） ---- */
@@ -497,10 +545,207 @@ selftestDialogue(ok);
   ok("[HUD] 短視窗（高 ≤ 330 px）提燈面板改成一排圓形數字鈕（不再往上長到小地圖）", !!short && [...short.cssRules].some(r => r.selectorText === "#lamppanel" && r.style.flexDirection === "row"));
 }
 
+/* ---- 脊上主城邁延：街的東端＝貨運坡道頂＝轉移門（README「轉移門立在東端的脊口」「東端接脊上貨運坡道」） ---- */
+{
+  const T = await import("./render/terrain.js"), HL = await import("./scenes/hollow-layout.js"), HF = await import("./features/hollow.js");
+  const rl = HL.ridgeLots(T.rampHeadX()), hl = HL.hollowLots(T.pillarSites(S)), head = T.rampHeadX();
+  ok("[脊上] 街的東端就是貨運坡道的頂，轉移門口開在那裡，街往西延伸 1.3 km",
+    rl.X0 === head && rl.X1 === rl.X0 + HL.LAYOUT.townLen && HL.LAYOUT.townLen === 1300 && rl.xc === rl.X0 + 650 && rl.reserved.gateMouth.x0 <= rl.X0 && rl.reserved.gateMouth.x1 > rl.X0);
+  ok("[脊上] 坡道頂站得上去：高度在脊線（≈480 m）、沒被坡度或地圖邊界擋住",
+    T.valleyHeight(head, T.roadZ(head), S) > 440 && T.valleyHeight(head, T.roadZ(head), S) < 530 && !T.walkBlocked(head, T.roadZ(head), S) && head > T.terrainBounds(S).x0);
+  ok("[脊上] 要走完坡道才算到脊口：坡道頂起算 " + HF.RAMP_REACH + " m 內成立，石柱 1 與谷裡都不成立",
+    HF.atRampHead(head) && HF.atRampHead(head + HF.RAMP_REACH) && !HF.atRampHead(head + HF.RAMP_REACH + 1) && !HF.atRampHead(0) && !HF.atRampHead(1400));
+  ok("[脊上] 街整條都在南脊上（脊緣到甲板盡頭之間），而且南脊那一段地形撐得住整條街（全線 ≥ 440 m）",
+    rl.Z.rail > 290 && rl.Z.street1 < rl.Z.deckEnd && (() => { for (let x = rl.X0; x <= rl.X1; x += 25) if (T.valleyHeight(x, (rl.Z.street0 + rl.Z.street1) / 2, S, false) < 440) return false; return true; })());
+  // 南脊與村落改由高度與南北位置區隔，舊版東西距離不再代表落差。
+  ok("[脊上] 村落全在高橋東側谷底，南脊高出村心逾 400 m，任務仍在里程石 4～5 間",
+    hl.hx1 < HL.crossing.east - 6 && hl.hz1 < rl.Z.rail &&
+    T.valleyHeight(rl.xc, rl.Z.street0, S, false) - T.valleyHeight(hl.xc,(hl.hz0+hl.hz1)/2,S,false) > 400 &&
+    T.pillarSites(S).length === 4 && T.pillarSites(S).every(q => q.x > 3*S.stoneGapM && q.x < 4*S.stoneGapM));
+  const h3 = await (await fetch("./scenes/hollow3d.js")).text();   // 這一區好幾條斷言都讀它，所以在最前面取一次
+  const R = rl.reserved, mid = r => (r.x0 + r.x1) / 2, hit = (a, b, m = 0) => a.x0 - m < b.x1 && a.x1 + m > b.x0 && a.z0 - m < b.z1 && a.z1 + m > b.z0;
+  ok("[脊上] 重封蠟貨場在脊口內側、街的南側（北側留給朝谷露台）；商會聯盟所在市集東側的北排，兩者都沒壓到民房、攤位或其他保留地",
+    R.wax.x0 > rl.X0 && R.wax.x1 < rl.dome.x && R.wax.z0 >= rl.Z.southFront && R.guild.z1 <= rl.Z.front && mid(R.guild) < rl.dome.x
+    && !rl.houses.some(h => hit(h, R.wax, 1) || hit(h, R.guild, 1))
+    && !rl.stalls.some(q => q.x > R.wax.x0 - 3 && q.x < R.wax.x1 + 3 && q.z > R.wax.z0 - 3 && q.z < R.wax.z1 + 3)
+    && !['register', 'tea', 'inn', 'oil', 'gateMouth', 'teaYard'].some(k => hit(R.wax, R[k]) || hit(R.guild, R[k])));
+  ok("[脊上] 從轉移門走到榨油坊，沿街每隔不到 300 m 就有一個地方（原本從脊口往西 650 m 全是程序化民房）",
+    (() => { const xs = ['gateMouth', 'wax', 'guild', 'register', 'tea', 'inn', 'oil'].map(k => mid(R[k])).concat(rl.dome.x).sort((a, b) => a - b);
+      for (let i = 1; i < xs.length; i++) if (xs[i] - xs[i - 1] > 300) return false; return xs[0] <= rl.X0 + 40; })());
+  // 搬家（c56c2ea0）之後這條的名字整個反了：梯田以前在南側，現在在朝谷的北面崖壁上，街反過來在梯田的南邊。
+  // 條件本來只是又量一次 street1 < deckEnd，跟梯田無關，所以順手讓它真的去量現在的方位。
+  const band = HL.terraceBand(rl, S, T);
+  ok("[脊上] 梯丘仍是十九級，而且整條街在梯田的南邊——梯田在朝谷那一側的崖壁上，不在街的南側",
+    band.steps === 19 && HL.LAYOUT.terraces === 19 && rl.Z.street0 > band.zTop && rl.Z.street1 < rl.Z.deckEnd
+    && T.valleyHeight(rl.xc, band.zTop, S) < T.valleyHeight(rl.xc, rl.Z.street0, S) - 20);   // 梯田頂比街面低一截：它在崖面上，不在街旁的平地
+  // 第一輪那四條「街形」斷言寫的是我們自己那版彎街與環巷；主城幾何已改以 Codex 的為準，那版街不存在了，
+  // 所以它們是過時而不是程式錯，照規矩刪掉，不去改程式讓它們變綠。保留地與 NPC 可達性由下面幾條繼續守。
+  ok("[NPC] 人是實的，而且擋塊跟著人走：每人一個長方形，每幀從他現在站的地方重寫，人走了舊位置就放開；玩家已經站在裡面時那一格會讓開，不會把人關死",
+    /S\.npcBlock = \{\};/.test(h3) && /S\.npcBlock\[id\] = b; blockers\.push\(b\);/.test(h3)
+    && /nb\.x0 = rig\.pos\.x - NR; nb\.x1 = rig\.pos\.x \+ NR/.test(h3)
+    && /if \(inside\)\{ nb\.x0 = nb\.x1 = nb\.z0 = nb\.z1 = 0; \}/.test(h3)
+    && /NR = 0\.42/.test(h3) && HL.LAYOUT.trigger > 0.42 * 2);   // 擋塊比對話距離小得多：擋得住人，但照樣走得近到能說話
+
+  ok("[梯丘] 十九級梯田搬到臨崖那一側的崖壁上，只佔上半段（底緣高過脊線到地面的一半），而且人走不上去：沒有平台也沒有上得去的路",
+    band.TOP === 455 && band.BOT === 300 && band.steps === 19 && band.zBot < band.zTop && band.zTop < rl.Z.rail
+    // 場景和全層圖讀的是同一份 terraceBand，所以它們不可能各說各話 —— 但前提是場景真的從它建。
+    // 有人在這裡重新硬寫一份座標、繞過共用那份，地圖照樣畫、別的斷言照樣綠，只有這一條會紅。
+    && /const band = terraceBand\(RL, spec, TR\)/.test(h3)
+    && 300 > (T.valleyHeight(rl.xc, 660, S) + T.valleyHeight(rl.xc, 300, S)) / 2
+    && /the retaining wall, face out over the valley/.test(h3)
+    && !/platforms\.push\(\{x0: X0 - 10, x1: X1 \+ 10, z0, z1: z0 \+ 4\.5/.test(h3)   // 舊的南側梯田平台已經不在
+    && /block\(X0 - 30, X1 \+ 30, Z\.deckEnd, 900\)/.test(h3));                     // 南側收乾淨：擋牆起點就是甲板平台的盡頭，中間不留縫
+
+  {  // 甲板南緣：平台在 deckEnd 結束，擋牆也從 deckEnd 起。差 0.2 m 就是一條掉得下去的縫（掉下去 10 m，回頭一步又爬得上來）。
+    const Zd = rl.Z.deckEnd;
+    let ridgeY = 0;
+    for (let x = rl.X0 - 20; x <= rl.X1 + 20; x += 6) for (let z = rl.Z.edge - 6; z <= Zd + 6; z += 6) ridgeY = Math.max(ridgeY, T.valleyHeight(x, z, S));
+    const wall = h3.match(/block\(X0 - 30, X1 \+ 30, Z\.deckEnd([^,]*), 900\)/);   // 擋牆起點照原始碼讀，不是照抄一份：有人把 + 0.2 放回去，這條就要紅
+    const Y = ridgeY + 0.6, deck = {...S,
+      platforms: [{x0: rl.X0 - 10, x1: rl.X1 + 10, z0: rl.Z.rail, z1: Zd, y: Y}],
+      blockers: [{x0: rl.X0 - 30, x1: rl.X1 + 30, z0: Zd + Number((wall && wall[1].replace('+', '').trim()) || 0), z1: 900}]};
+    let hole = null;
+    for (let k = -100; k <= 100 && hole === null; k++){ const z = Zd + k / 100;
+      if (!T.walkBlocked(rl.xc, z, deck) && T.surfaceY(rl.xc, z, deck) < Y - 0.5) hole = z; }
+    ok("[脊上] 甲板南緣沒有可以掉下去的縫：擋牆起點就是平台盡頭，中間每一公分不是甲板就是牆", hole === null);
+  }
+
+  {  // README 開場：「往前走三十步，到脊緣，低頭。」走得到、低得下頭，但不能因此多出一條下谷的路。
+    const c3 = await (await fetch("./camera3d.js")).text();
+    ok("[脊緣] 低頭只動相機，不動人：camera3d 從頭到尾只讀 cam.pos，沒有任何一行寫它",
+      /cam\.pos\.x \+ Math\.cos\(h\) \* LEAN_OUT/.test(c3) && !/cam\.pos\.(set|copy|add|sub|lerp|x =|y =|z =)/.test(c3));
+    ok("[脊緣] 探頭只在這道欄杆前：走近最後 3 m 才拉起來，離開這個場景就歸零，別的場景繼承不到",
+      /cam\.brink = S\.place === 'ridge' && pl\.z != null \? Math\.max\(0, Math\.min\(1, \(atRail \+ 3 - pl\.z\) \/ 3\)\) : 0;/.test(h3)
+      && /ctx\.cam\.brink = 0;/.test(h3) && /brink: 0\}/.test(c3));
+    // 高橋需要唯一的開口。驗證其餘欄杆仍封閉、橋面和甲板接合且兩側有護欄。
+    const bridge = HL.crossing, compact = h3.replace(/\s/g,'');
+    ok("[脊緣] 南脊只向高橋開口，橋兩側不能踏空",
+      bridge.startZ === rl.Z.rail && bridge.z < 0 &&
+      [bridge.z+1,0,bridge.startZ].every(z => HL.onHighRoad(bridge.east,z) &&
+        [-1,1].every(side => HL.onHighRoad(bridge.east+side*6,z) && !HL.onHighRoad(bridge.east+side*7,z))) &&
+      compact.includes('for(const[left,right]of[[X0,bx-6],[bx+6,X1]])') &&
+      compact.includes('block(left-1,right+1,560,Z.rail+.6)') &&
+      compact.includes('block(x-4,x+4,bz-2,Z.rail)') &&
+      compact.includes('platforms.push({x0:bx-6,x1:bx+6,z0:bz-52,z1:Z.rail,y:Y,viaduct:true})') &&
+      (h3.match(/platforms\.push/g) || []).length === 2
+      && /platforms\.push\(\{x0: X0 - 10, x1: X1 \+ 10, z0: Z\.rail, z1: Z\.deckEnd, y: Y\}\)/.test(h3));
+  }
+
+  /* ---- 臨崖：吊機與連拱橋（Codex 的概念建模，我們只做接入）---- */
+  const via = await (await fetch("./scenes/viaduct.js")).text(), frg = await (await fetch("./scenes/freight.js")).text();
+  const h3b = h3.slice(h3.indexOf("the cliff freight line and the crossing"), h3.indexOf("glow over the Hollow"));
+  ok("[臨崖] viaduct.js 與 freight.js 原樣複製進來：Codex 的出處、human_reviewed: false 與「貨籃是景物不是電梯」那句都還在，沒有被改掉",
+    /art\/concepts\/myujen-crossing\.jpg/.test(via) && /human_reviewed: false/.test(via)
+    && /The carrier is scenery, not a player lift/.test(frg)
+    && /createBatcher/.test(frg) && via.includes("export function buildViaduct") && frg.includes("export function buildFreight"));
+  ok("[臨崖] 連拱橋只是看得見的景物：兩端（燈籍驛、碎鏡坡裝卸台）都還沒建，所以它不加任何碰撞、也不加可站的平台",
+    !/block\(|platforms\.push/.test(via) && h3b.length > 400
+    && !/platforms\.push/.test(h3b) && (h3b.match(/block\(/g) || []).length === 1);   // 唯一那一個是吊機的桅杆
+  ok("[臨崖] 吊機的桅杆擋得住人（貨籃仍然只是景物）、兩個模組的材質都進了 fogMats，所以上脊時霧照樣關得掉",
+    /block\(cx - 3\.2, cx \+ 3\.2/.test(h3b)
+    && (h3b.match(/traverse\(o => \{ if \(o\.material\) fogMats\.push\(o\.material\); \}\)/g) || []).length === 2
+    && /S\.freight\.update\(dt\)/.test(h3) && /S\.spanLamps\.material\.color\.setScalar\(1 - 0\.72 \* L\.noon\)/.test(h3));
+
+  // 幾何改以 Codex 的為準之後，「離車道多遠」沒有車道可量了；真正要守的是每個地方還站在 README 給的位置上，
+  // 以及整座城仍然掛在脊口（轉移門那一端）而不是又飄回白燈窪正上方。
+  ok("[街形] 每個有名字的地方都還站在 README 給的位置上，整座城仍以脊口為東端（A+B 的錨點沒有被幾何合併換掉）",
+    rl.X0 === T.rampHeadX() && rl.X1 === rl.X0 + HL.LAYOUT.townLen && rl.xc === rl.X0 + 650
+    && mid(R.register) === rl.xc - 90 && mid(R.oil) === rl.xc + 192 && mid(R.tea) === rl.xc + 114
+    && R.wax.x0 === rl.X0 + 72 && R.guild.x0 === rl.X0 + 352
+    && R.gateMouth.x0 <= rl.X0 && R.gateMouth.x1 > rl.X0);
+  const waxSrc = h3.slice(h3.indexOf("RL.reserved.wax"), h3.indexOf("RL.reserved.guild"));   // the yard's own block; plain slicing, no backtracking regex over 40 KB
+  ok("[脊上] 亞麻的「風一過像水波」是頂點位移（連法線一起算，才看得出光影走），純程式、沒有貼圖或檔案；榨油坊仍是脊上唯一一團暖霧（重封蠟貨場不冒煙、不生火）",
+    // 這條本來比對「檔名出現過沒有」，但註解裡提一句概念圖的檔名就會誤判。要防的是「真的去載資產」，
+    // 所以改成比對載入器與帶引號的資產路徑：散文裡提到 myujen-crossing.jpg 不算，load('x.glb') 才算。
+    /transformed\.y \+= 0\.30 \* wA/.test(h3) && /objectNormal = normalize/.test(h3)
+    && !/TextureLoader|GLTFLoader|['"][^'"]*\.(?:glb|png|jpe?g|hdr|ktx2?)['"]/.test(h3)
+    && h3.includes("S.steam") && waxSrc.length > 200 && !/steam|Sprite|fire/i.test(waxSrc));
+
+  /* ---- 開場：踏出轉移門（README「踏出轉移門時，陽光是斜的……往前走三十步，到脊緣，低頭」） ---- */
+  const gsrc2 = await (await fetch("./game.js")).text(), hsrc = await (await fetch("./features/hollow.js")).text(), HS = I18N.STRINGS.hollow;
+  ok("[開場] 新遊戲開在脊上的轉移門（不是谷底），有存檔則照存檔的場景續玩",
+    /if \(sc\) G\.setScene\(sc\); else G\.setScene\('white-lamp-hollow', \{from: 'start'\}\);/.test(gsrc2) && !/setScene\(sc \|\| 'valley'\)/.test(gsrc2));
+  ok("[開場] from:'start' 等於上脊、掛起開場旗標、說開場那段；走到脊緣（z ≤ Z.edge）再說一次俯瞰，而且只說一次",
+    /how === 'ramp' \|\| how === 'start'/.test(hsrc) && /ext\(\)\.opening = how === 'start'/.test(hsrc)
+    && /how === 'start' \? 'hollow\.msg\.open'/.test(hsrc)
+    && /!ext\(\)\.brink[\s\S]{0,120}ext\(\)\.brink = true; G\.setMsg\('hollow\.msg\.brink'\)/.test(hsrc)
+    && /opening: false, brink: false/.test(hsrc));
+  // 全層圖的入城路由南向北，東端轉移門保留為地標。只在新開場套用南門出生點。
+  ok("[開場] 南門外的甲板上出生，沿市集軸線朝北，首次定位後清除開場旗標",
+    HL.southGate.arrival > HL.southGate.z && HL.southGate.arrival < rl.Z.deckEnd &&
+    HL.southGate.z > rl.Z.street1 && Math.abs(rl.dome.x-rl.xc) < 5 &&
+    h3.replace(/\s/g,'').includes('ext.opening?{x:dome.x,z:southGate.arrival,h:-Math.PI/2}') &&
+    /ext\.opening = false;/.test(h3));
+  const carry = h3.match(/S\.carry = \{x0: (-?\d+), x1: (-?\d+)/);
+  ok("[開場] 谷底那排燈：五盞、琥珀／靛／青／兩盞白，沿谷底路走，一個 mesh 一個 draw call，無貼圖無檔案",
+    !!carry && +carry[1] >= T.terrainBounds(S).x0 && +carry[2] <= totalMetres(S)
+    && /COLS = \[FILTER\[0\], FILTER\[1\], FILTER\[2\], WHITE, WHITE\]/.test(h3)
+    && /new T\.Points\(cg, cm\)/.test(h3) && /sizeAttenuation: false/.test(h3) && /S\.TR\.roadZ\(x\)/.test(h3));
+  ok("[重載] 在脊上存檔再讀回仍在脊上（存檔不留白燈窪切片，所以靠座標反推），谷底與坡道都算谷",
+    HF.onRidgeAt(-500, 663) && HF.onRidgeAt(rl.X1, rl.Z.deckEnd) && !HF.onRidgeAt(hl.xc, 0) && !HF.onRidgeAt(-500, null)
+    && !HF.onRidgeAt(-500, -33) && !HF.onRidgeAt(rl.X1 + 200, 663) && rl.Z.rail > 300
+    && /if \(!how\)\{ ext\(\)\.place = onRidgeAt\(/.test(hsrc)
+    && /here\)\{ S\.place = want; setRealm\(want\)/.test(h3));
+  /* ---- 穹頂市集：正照 35 分鐘開秤，鐘一敲收秤（README「市集只在正照的 35 分鐘內開秤……鐘一敲，三百個攤位同時收秤」）---- */
+  const ni = S.phases.findIndex(q => q.phase === "direct_noon"), n0 = S.phases.slice(0, ni).reduce((a, q) => a + q.min, 0);
+  ok("[市集] 開秤的窗口就是正照那一段，長度正好 35 分鐘，讀的是同一條 phaseAt 規則（市集不自己數時間）",
+    S.phases[ni].min === 35 && phaseAt(S, n0).phase === "direct_noon" && phaseAt(S, n0 + 34.9).phase === "direct_noon"
+    && phaseAt(S, n0 - 0.1).phase !== "direct_noon" && phaseAt(S, n0 + 35.1).phase !== "direct_noon"
+    && /phaseAt\(G\.spec, G\.state\.clock\.tMin\)\.phase === 'direct_noon'/.test(h3));
+  // 原本這條守的是「攤棚撐起來／捲起來」那兩組幾何，那是我們自己畫的攤位；主城幾何改以 Codex 的
+  // buildMarketStall 為準之後它不存在了，所以幾何那半是過時的，照規矩不留。開秤／收秤的「行為」還在，
+  // 改成守行為：整點一次換掉全部（一個旗標，不是一攤一攤），而且攤位現在走 Codex 的建法。
+  // 待辦：把攤棚撐起／捲起的視覺重新接到 buildMarketStall 上——這是這次合併唯一掉的東西，沒有偷偷算了。
+  ok("[市集] 開秤／收秤是整座市集一次換掉（一個旗標，不是一攤一攤），而且攤位改走 Codex 的 buildMarketStall",
+    /if \(weighing !== S\.weighing\)\{/.test(h3) && /S\.weighing = weighing;/.test(h3)
+    && /buildMarketStall\(s, g, st, Y, S\.hollowSink\)/.test(h3)
+    && !/sOpen\.|sShut\./.test(h3));
+  ok("[市集] 進場或剛生成不敲鐘，只有真的換了狀態才敲，而且人不在脊上就不插話",
+    /const first = S\.weighing === null;/.test(h3) && /if \(!first\)\{ S\.bellT =/.test(h3)
+    && /S\.place === 'ridge'\) G\.setMsg\(weighing \? 'hollow\.msg\.weighOn' : 'hollow\.msg\.weighOff'\)/.test(h3)
+    && /S\.weighing = null; S\.bellT = 0;/.test(h3));
+  ok("[市集] 收秤那句照設定寫：鐘一敲、三百個攤位同時收秤（zh / en 都在）",
+    /鐘一敲/.test(HS.zh["hollow.msg.weighOff"]) && /三百個攤位/.test(HS.zh["hollow.msg.weighOff"]) && /三十五分鐘/.test(HS.zh["hollow.msg.weighOn"])
+    && /bell strikes/.test(HS.en["hollow.msg.weighOff"]) && /three hundred stalls/.test(HS.en["hollow.msg.weighOff"]));
+
+  ok("[開場] 俯瞰那段照設定寫：四百八十公尺、兩盞白、四根鋼柱扛著第 50 層（zh / en 都在）",
+    /四百八十公尺/.test(HS.zh["hollow.msg.brink"]) && /兩盞白/.test(HS.zh["hollow.msg.brink"]) && /第 50 層/.test(HS.zh["hollow.msg.brink"])
+    && /two white/.test(HS.en["hollow.msg.brink"]) && /Floor 50/.test(HS.en["hollow.msg.brink"]));
+}
+
 atlasTests(ok);
 propsTests(ok);
 buildingsTests(ok);
 hollowGroundTests(ok);
+routineTests(ok);
+
+/* ---- 作息接線：場景這一側（scenes/hollow3d.js、scenes/hollow-npc.js）---- */
+{
+  const h3 = await (await fetch("./scenes/hollow3d.js")).text(), hn = await (await fetch("./scenes/hollow-npc.js")).text(), hr = await (await fetch("./scenes/hollow-routine.js")).text();
+  ok("[作息] 站位只有一份來源：場景與作息表都用 ridgeSpots()，木板、櫃檯、掛鉤、磨晶鋪沒有第二組寫死的座標",
+    /ridgeSpots\(RL\)/.test(h3) && /SPOT\.board\.x, bz = SPOT\.board\.z/.test(h3) && /const kz = SPOT\.counterZ;/.test(h3) && /const lz = SPOT\.lampRowZ;/.test(h3) && /const lx = SPOT\.lampX\[i\]/.test(h3) && /const mz = SPOT\.grind\.z;/.test(h3));
+  ok("[作息] 每一幀按當下時段取站位，而不是建場時固定一次", /stationAt\(S\.route, id, L\.phase, f, rig\.late\)/.test(h3) && /S\.route = routine\(HL, RL\)/.test(h3));
+  ok("[作息] 人會走動了，所以沒有人再留下站著的碰撞盒（不會有看不見的牆）",
+    !/block\(p\.x - 0\.5/.test(h3) && /No standing blocker on anyone/.test(h3));
+  ok("[作息] 磨輪與工作檯留在鋪子裡：是場景的子物件，不掛在瑪瑞身上（她去穹頂時不會把磨檯一起扛走）",
+    /S\.npcs\.marrie\.bench\.position\.set/.test(h3) && /group\.add\(S\.npcs\.marrie\.bench\)/.test(h3) && /const bench = new T\.Group\(\)/.test(hn) && !/b\.g\.add\(wheel\)/.test(hn));
+  ok("[作息] 走路中不會自己彈出對話，也不會在半路對著玩家轉身", /&& !rig\.walking && G\.state\.scene === SCENE_ID/.test(h3) && /rig\.walking \? rig\.walkYaw/.test(h3));
+  ok("[作息] 家具只有一份座標：場景擋人用的就是 hollow-routine.js 的 furniture()，不再各寫一份（長桌、木板、兩張櫃檯、茶屋九桌、攤位）",
+    /S\.furn = FURN\.all/.test(h3) && /blockRect\(FURN\.table\)/.test(h3) && /blockRect\(FURN\.board\)/.test(h3) && /blockRect\(FURN\.counter\)/.test(h3) &&
+    /blockRect\(FURN\.grind\)/.test(h3) && /blockRect\(FURN\.teaTables\[i\]\)/.test(h3) && /blockRect\(FURN\.stalls\[si\]\)/.test(h3) &&
+    !/block\(SPOT\.table\.x|block\(cx - 5\.6|block\(dome\.x - 4\.7|block\(tx - 0\.8/.test(h3));
+  ok("[作息] 繞路是看路線有沒有撞到家具決定的，不是看距離夠不夠遠（原本 gap > 6 的寫死門檻已經移除）",
+    /retarget\(rig, st, S\.furn,/.test(h3) && /legTo\(rig\.pos, st, rects, rig\.leg\)/.test(hr) && !/st\.via && gap > 6/.test(h3) && /export function legTo/.test(hr) && /export function blocked/.test(hr));
+  ok("[作息] 對話開著的時候，被搭話的那個人停下來；關掉之後才把剩下的路走完",
+    /const heldBy = talk && G\.state\.ext\.dialogue \? G\.state\.ext\.dialogue\.npc : null/.test(h3) && /if \(rig\.leg && id === heldBy\)\{ rig\.walking = false; \}/.test(h3));
+  ok("[作息] 這一塊沒有引入任何外部素材（無 .glb、無貼圖檔、無 TextureLoader）",
+    [h3, hn, hr].every(t => !/TextureLoader|GLTFLoader|\.glb|\.png|\.jpg|\.jpeg|\.webp|\.hdr/.test(t)));
+  ok("[作息] 奧倫的擔子：靠近時一定放下（卡上「說話前先把擔子放下」），走路時一定在肩上", /const down = \(near \|\| \(st && st\.pose === 'ready'\)\) && !\(st && st\.walking\)/.test(hn));
+  ok("[作息] 走完一段路停下來時解除自動對白：人走到你旁邊不會自己開口（走上去搭話是玩家的動作）",
+    /if \(!rig\.leg\) S\.armed\[id\] = false;/.test(h3));
+  ok("[作息] 場景掛出 hollow3d 除錯把手（與 boss3d 同一套做法），站位與走動可以從主控台核對", /group\.userData\.hollow3d = S;/.test(h3));
+  ok("[作息] 瑪瑞正照停磨（開秤鐘一響先停磨），鏡片只在驗色時在手上", /const check = st && st\.pose === 'checking'/.test(hn) && /rig\.pane\.visible = !!check/.test(hn));
+}
 
 document.body.innerHTML = "<pre style='padding:20px;font-size:14px;line-height:1.7'>" +
   out.join("\n") + "\n\n" + out.filter(l=>l.startsWith("PASS")).length + " / " + out.length + " 通過</pre>";

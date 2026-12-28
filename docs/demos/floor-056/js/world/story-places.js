@@ -174,7 +174,7 @@ function buildCouncil(){
   kernel.pop();
   kernel.collideBox(x,z,2.45,.92,-.08,{y1:y+1.05,kind:"counciltable"});
   bench(x-.4,z-1.75,.08);bench(x+.4,z+1.8,Math.PI+.08);
-  hangingSign(0.6,8.2,.35,1,.92);
+  hangingSign(0.6,12,.35,1,.92); // 北移避開出生點左前景
   kernel.crate(9.4,12.8,1,.4);kernel.barrel(10.3,11.6,.92);
 }
 

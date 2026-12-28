@@ -19,7 +19,7 @@ function updatePlayer(t,dt){
   if(p.grounded&&p.stamina<100){p.stamina=Math.min(100,p.stamina+38*dt);
     if((t*8|0)!==((t-dt)*8|0))kernel.updateHUD()}
   let ix=0,iz=0;
-  if(kernel.started&&!kernel.cineLock&&!kernel.dlgState&&!kernel.choiceEl&&!kernel.loreOpen&&!kernel.exploreOpen&&!p.sitting){ /* cineLock：Boss 演出中凍結移動輸入 */
+  if(kernel.started&&!kernel.cineLock&&!kernel.dlgState&&!kernel.choiceEl&&!kernel.loreOpen&&!kernel.exploreOpen&&!kernel.sharedMenuOpen&&!kernel.uiPanelOpen&&!p.sitting){ /* cineLock：Boss 演出中凍結移動輸入；面板開啟凍結 */
     if(kernel.keys.KeyW||kernel.keys.ArrowUp)iz+=1;
     if(kernel.keys.KeyS||kernel.keys.ArrowDown)iz-=1;
     if(kernel.keys.KeyA||kernel.keys.ArrowLeft)ix-=1;
@@ -71,14 +71,14 @@ function updatePlayer(t,dt){
   // 攻擊時間軸
   let strike=0;
   if(p.atk){
-    const dur=p.atk===3?.62:.44;
+    const dur=(p.atk===3?.62:.44)/(kernel.weaponShop?kernel.weaponShop.mods(p.atk).speed:1);
     p.atkT+=dt/dur;
     if(p.atkT>=.4&&!p.atkHit){p.atkHit=true;kernel.swordHit(p.atk);
       p.vel.x+=Math.sin(p.yaw)*(p.atk===3?4.4:2.6);
       p.vel.z+=Math.cos(p.yaw)*(p.atk===3?4.4:2.6);}
     if(p.atkT>=1){
       if(p.atkQueue&&p.atk<3){p.atk++;p.atkT=0;p.atkHit=false;p.atkQueue=0;kernel.Snd.swing(p.atk-1);
-        kernel.anim.trail.m.material.uniforms.uCol.value.set([0x6fd4e8,0x8ae8c8,0xffc94d][p.atk-1]);}
+        kernel.anim.trail.m.material.uniforms.uCol.value.set((kernel.weaponShop?kernel.weaponShop.trailColors():[0x6fd4e8,0x8ae8c8,0xffc94d])[p.atk-1]);}
       else{p.atk=0;p.atkQueue=0}
     }
   }

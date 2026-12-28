@@ -1,4 +1,4 @@
-// Original procedural masonry and leaded glass · MIT · AI-assisted · @5000user5000
+// Small helpers for drawn textures · MIT · AI-assisted · @5000user5000
 import * as T from '../floor-041/three.module.min.js';
 
 export function randomSource(seed) {
@@ -15,160 +15,51 @@ export function canvasMap(size, paint, color = true) {
   return texture;
 }
 
-export function stoneSurface() {
-  const random = randomSource(68);
-  const bumpMap = canvasMap(512, (ctx, size) => {
-    ctx.fillStyle = '#888';
-    ctx.fillRect(0, 0, size, size);
-    for (let cell = 64; cell >= 1; cell /= 2) {
-      const layer = document.createElement('canvas');
-      layer.width = layer.height = size / cell;
-      const brush = layer.getContext('2d');
-      for (let x = 0; x < layer.width; x++) {
-        for (let y = 0; y < layer.height; y++) {
-          brush.fillStyle = 'hsl(0,0%,' + random() * 100 + '%)';
-          brush.fillRect(x, y, 1, 1);
-        }
-      }
-      ctx.globalAlpha = cell === 1 ? 0.26 : 0.32;
-      ctx.drawImage(layer, 0, 0, size, size);
-    }
-    ctx.strokeStyle = '#272727';
-    ctx.globalAlpha = 0.55;
-    for (let i = 0; i < 14; i++) {
-      let x = random() * size;
-      let y = random() * size;
-      ctx.beginPath();
-      ctx.moveTo(x, y);
-      for (let j = 0; j < 10; j++) {
-        x += random() * 13;
-        y += random() * 17 - 6;
-        ctx.lineTo(x, y);
-      }
-      ctx.stroke();
-    }
-    for (let i = 0; i < 350; i++) {
-      ctx.fillStyle = i % 3 ? '#303030' : '#bdbdbd';
-      ctx.fillRect(random() * size, random() * size, 1 + random() * 4, random() * 5);
-    }
-    ctx.globalAlpha = 0.7;
-    ctx.strokeStyle = '#202020';
-    ctx.lineWidth = 6;
-    ctx.strokeRect(0, 0, size, size);
-  }, false);
-  const map = bumpMap.clone();
-  map.colorSpace = T.SRGBColorSpace;
-  map.needsUpdate = true;
-  const stone = new T.MeshStandardMaterial({ map, bumpMap, bumpScale: 0.034, roughness: 0.86 });
-  // World-space drifts cross the joints between individually instanced stones.
-  stone.onBeforeCompile = shader => {
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>
-        varying vec3 vStonePosition;
-        varying float vUp;`)
-      .replace('#include <project_vertex>', `#include <project_vertex>
-        vec4 stoneVertex = vec4(transformed, 1.0);
-        #ifdef USE_INSTANCING
-          stoneVertex = instanceMatrix * stoneVertex;
-        #endif
-        vStonePosition = (modelMatrix * stoneVertex).xyz;
-        vUp = inverseTransformDirection(transformedNormal, viewMatrix).y;`);
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>
-        varying vec3 vStonePosition;
-        varying float vUp;`)
-      .replace('#include <color_fragment>', `#include <color_fragment>
-        vec2 stoneUV = vStonePosition.xz + vStonePosition.y * vec2(0.32, 0.58);
-        float weather = texture2D(bumpMap, fract(stoneUV * vec2(0.083, 0.12))).r;
-        float salt = texture2D(bumpMap, fract(stoneUV * 0.34)).r;
-        float exposure = smoothstep(-7.0, -0.4, vStonePosition.y);
-        float drift = smoothstep(0.52, 0.67, 0.69 * weather + 0.31 * salt);
-        float snow = drift * smoothstep(0.46, 0.93, vUp) * exposure;
-        diffuseColor.rgb *= 0.58 + weather * 0.86;
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.48, 0.51, 0.54) * salt, snow * 0.85);`);
-  };
-  return stone;
-}
-
+// The wheel of glass in the plaza floor and over the west door: twelve hours, twelve people on their knees, twelve bells.
 export function roseWindow() {
-  const random = randomSource(19);
+  const random = randomSource(1968), { PI, sin, cos } = Math, TAU = PI * 2;
   return canvasMap(1024, (g, size) => {
-    g.translate(size / 2, size / 2);
-    g.fillStyle = '#132237';
-    g.fillRect(-512, -512, size, size);
-    const blue = ['#193853', '#416b77', '#24486a', '#202d47', '#537889', '#89adb2'];
-    const gold = ['#b28c51', '#704834', '#c2a976'];
-    function lead(fill, width = 6) {
-      g.fillStyle = fill;
-      g.fill();
-      g.strokeStyle = '#172239';
-      g.lineWidth = width;
-      g.stroke();
-    }
-    for (const [radius, count, palette] of [[503, 96, gold], [476, 48, blue], [417, 48, gold], [394, 24, blue]]) {
-      const step = 2 * Math.PI / count;
-      for (let i = 0; i < count; i++) {
-        g.beginPath();
-        g.moveTo(0, 0);
-        g.arc(0, 0, radius, 0, step);
-        g.closePath();
-        lead(palette[Math.floor(random() * palette.length)]);
-        g.rotate(step);
+    const C = size / 2; g.translate(C, C); g.lineJoin = g.lineCap = 'round';
+    const lead = '#080a10', shade = ([h, s, l], k = 1) => `hsl(${h + (random() - 0.5) * 12} ${s + (random() - 0.5) * 12}% ${Math.max(3, l * k + (random() - 0.5) * 13)}%)`;
+    const blue = [216, 74, 38], deep = [226, 66, 25], ruby = [356, 68, 38], gold = [40, 78, 60], moss = [150, 34, 36], pale = [46, 46, 82], sky = [204, 56, 58], plum = [286, 30, 34];
+    // Fill a shape with little panes: a lattice of diamonds, each its own piece of glass, leaded together.
+    function glaze(shape, tone, step, turn = 0, edge = 5) {
+      g.save(); shape(); g.clip(); g.rotate(turn); g.lineWidth = 1.7; g.strokeStyle = lead;
+      for (let i = -C; i < C; i += step) for (let k = -C; k < C; k += step * 1.5) for (const o of [0, 1]) {
+        const x = i + o * step / 2, y = k + o * step * 0.75; g.beginPath(); g.moveTo(x, y - step * 0.75); g.lineTo(x + step / 2, y); g.lineTo(x, y + step * 0.75); g.lineTo(x - step / 2, y); g.closePath(); g.fillStyle = shade(tone); g.fill(); g.stroke();
       }
+      g.restore(); shape(); g.lineWidth = edge; g.strokeStyle = lead; g.stroke();
     }
+    const solid = (shape, tone, edge = 3) => { shape(); g.fillStyle = shade(tone); g.fill(); g.lineWidth = edge; g.strokeStyle = lead; g.stroke(); };
+    const disc = (x, y, r) => () => { g.beginPath(); g.arc(x, y, r, 0, TAU); };
+    const wedge = (r0, r1, a, e) => () => { g.beginPath(); g.arc(0, 0, r1, a, e); g.arc(0, 0, r0, e, a, true); g.closePath(); };
+    g.fillStyle = lead; g.fillRect(-C, -C, size, size);
+    for (let i = 0; i < 72; i++) solid(wedge(478, 508, i * TAU / 72, (i + 1) * TAU / 72), i % 3 ? i % 6 < 3 ? blue : deep : gold, 3);
+    for (let i = 0; i < 48; i++) solid(wedge(462, 477, i * TAU / 48, (i + 1) * TAU / 48), i % 2 ? pale : ruby, 2);
+    for (let i = 0; i < 24; i++) { const a = i * TAU / 24, e = a + TAU / 24; glaze(wedge(352, 460, a + 0.012, e - 0.012), i % 2 ? deep : ruby, 17, a, 7); const m = a + TAU / 48, x = cos(m) * 408, y = sin(m) * 408; glaze(disc(x, y, 30), i % 2 ? sky : gold, 9, m, 5); solid(disc(x, y, 11), i % 2 ? pale : ruby, 3); }
     for (let i = 0; i < 12; i++) {
-      for (const [r, width, tint] of [[398, 103, '#b5996c'], [375, 87, blue[i % 3]], [303, 52, '#6696a7'], [252, 29, '#203551']]) {
-        g.beginPath();
-        g.moveTo(0, 0);
-        g.bezierCurveTo(220, -width, r - 48, -width, r, 0);
-        g.bezierCurveTo(r - 48, width, 220, width, 0, 0);
-        lead(tint);
-      }
-      g.beginPath();
-      g.arc(444, 0, 21, 0, 2 * Math.PI);
-      lead('#e8cb89');
-      g.rotate(Math.PI / 6);
+      g.save(); g.rotate(i * TAU / 12);
+      // One light of the wheel, pointing outward, and somebody in it who is waiting.
+      const light = () => { g.beginPath(); g.moveTo(-26, -98); g.lineTo(-62, -262); g.bezierCurveTo(-66, -312, -34, -338, 0, -346); g.bezierCurveTo(34, -338, 66, -312, 62, -262); g.lineTo(26, -98); g.closePath(); };
+      glaze(light, i % 2 ? blue : [222, 70, 30], 13, 0, 9);
+      g.save(); light(); g.clip(); const robe = [ruby, moss, plum, gold, ruby, sky, moss, ruby, gold, plum, moss, ruby][i];
+      solid(() => { g.beginPath(); g.moveTo(-60, -170); g.lineTo(60, -170); g.lineTo(60, -156); g.lineTo(-60, -156); g.closePath(); }, gold, 2); solid(() => { g.beginPath(); g.moveTo(-60, -155); g.lineTo(60, -155); g.lineTo(40, -90); g.lineTo(-40, -90); g.closePath(); }, deep, 2);
+      solid(disc(4, -266, 23), gold, 3); solid(disc(4, -264, 12.5), pale, 2.4);
+      const cloak = () => { g.beginPath(); g.moveTo(-3, -252); g.bezierCurveTo(-30, -240, -36, -206, -44, -172); g.lineTo(38, -172); g.bezierCurveTo(34, -196, 26, -222, 12, -250); g.closePath(); };
+      glaze(cloak, robe, 11, 0.4, 4); g.lineWidth = 2.4; g.strokeStyle = lead; for (const u of [-22, -4, 14]) { g.beginPath(); g.moveTo(u * 0.3, -236); g.quadraticCurveTo(u * 0.9, -204, u * 1.3, -173); g.stroke(); }
+      solid(() => { g.beginPath(); g.moveTo(14, -232); g.lineTo(34, -222); g.lineTo(38, -230); g.lineTo(20, -244); g.closePath(); }, pale, 2.4); g.restore();
+      // Between the lights, a bell.
+      g.rotate(TAU / 24); glaze(disc(0, -306, 31), ruby, 10, 0.3, 7); solid(() => { g.beginPath(); g.moveTo(-15, -292); g.quadraticCurveTo(-9, -300, -8, -315); g.quadraticCurveTo(0, -327, 8, -315); g.quadraticCurveTo(9, -300, 15, -292); g.closePath(); }, gold, 3);
+      glaze(() => { g.beginPath(); g.moveTo(0, -262); g.lineTo(22, -240); g.lineTo(7, -112); g.lineTo(-7, -112); g.lineTo(-22, -240); g.closePath(); }, sky, 10, 0, 6); g.restore();
     }
-    for (const [r, color] of [[119, '#e4bc77'], [99, '#237388'], [66, '#1d3552'], [41, '#ffe39c']]) {
-      g.beginPath();
-      g.arc(0, 0, r, 0, 2 * Math.PI);
-      lead(color);
-    }
-    for (let i = 0; i < 18000; i++) {
-      g.fillStyle = random() > 0.5 ? '#fce1a82b' : '#16263626';
-      g.fillRect(random() * size - 512, random() * size - 512, random() * 6, 2);
-    }
-    // The same fracture is visible from the pews and from the roof.
-    for (let i = 0; i < 9; i++) {
-      g.rotate(random() * 1.3);
-      g.beginPath();
-      g.moveTo(500, 0);
-      const length = 2 + random() * 8;
-      for (let k = 0; k < length; k++) g.lineTo(486 - k * 43, random() * 84 - 42);
-      g.strokeStyle = '#121822';
-      g.lineWidth = 7;
-      g.stroke();
-      g.strokeStyle = '#e6cca46b';
-      g.lineWidth = 1.4;
-      g.stroke();
-    }
-  });
-}
-
-export function skyMap() {
-  return canvasMap(1024, (g, size) => {
-    const gradient = g.createLinearGradient(0, 0, 0, size);
-    for (const [stop, color] of [[0,'#10141f'],[0.39,'#232a36'],[0.45,'#4f393d'],[0.48,'#ac4b39'],[0.5,'#d77c55'],[0.54,'#523639'],[0.65,'#232733'],[1,'#171922']]) {
-      gradient.addColorStop(stop, color);
-    }
-    g.fillStyle = gradient;
-    g.fillRect(0, 0, size, size);
-    const random = randomSource(51);
-    for (let i = 0; i < 680; i++) {
-      g.fillStyle = i % 5 ? '#1e1c2966' : '#ffc38e1a';
-      g.beginPath();
-      g.ellipse(random() * size, 340 + random() * 174, random() * 78, random() * 5, -0.05, 0, 2 * Math.PI);
-      g.fill();
-    }
+    // The middle: a flame with twelve rays, and nobody tending it.
+    for (let i = 0; i < 24; i++) solid(wedge(74, 92, i * TAU / 24, (i + 1) * TAU / 24), i % 2 ? gold : blue, 3);
+    glaze(disc(0, 0, 73), deep, 12, 0, 6); for (let i = 0; i < 12; i++) { const a = i * TAU / 12, r = i % 3 ? 46 : 66; solid(() => { g.beginPath(); g.moveTo(sin(a) * r, -cos(a) * r); g.lineTo(sin(a + 0.24) * 24, -cos(a + 0.24) * 24); g.lineTo(sin(a - 0.24) * 24, -cos(a - 0.24) * 24); g.closePath(); }, gold, 2.6); }
+    solid(disc(0, 0, 25), pale, 4); solid(disc(0, 0, 12), [30, 90, 62], 2.4);
+    // Uneven glass, soot along the leads, and where something heavy once fell on it.
+    for (let i = 0; i < 9000; i++) { g.fillStyle = random() > 0.55 ? '#fff0cc12' : '#04060d1f'; const a = random() * TAU, r = Math.sqrt(random()) * C; g.fillRect(cos(a) * r, sin(a) * r, 2 + random() * 9, 1 + random() * 2.4); }
+    const rim = g.createRadialGradient(0, 0, C * 0.4, 0, 0, C); rim.addColorStop(0, '#0000'); rim.addColorStop(1, '#0208149a'); g.fillStyle = rim; g.fillRect(-C, -C, size, size);
+    const [hx, hy] = [148, 96]; g.strokeStyle = '#05070c';
+    for (let i = 0; i < 13; i++) { let a = i * TAU / 13 + random() * 0.4, x = hx, y = hy; const long = 3 + random() * 9; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < long; k++) { a += (random() - 0.5) * 0.7; const d = 16 + random() * 30; x += cos(a) * d; y += sin(a) * d; g.lineTo(x, y); } g.lineWidth = 1.2 + random() * 2.6; g.stroke(); }
   });
 }

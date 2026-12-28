@@ -2,6 +2,7 @@ import {createHash} from 'node:crypto'
 import {setTimeout as sleep} from 'node:timers/promises'
 
 export const repo = 'waterdolphinkiller/sao-100-floors'
+export const hfAssetsRepo = 'sao-100-floors/sao-100-floors-assets'
 export const seed = 'waterdolphinkiller/the-seed'
 export const site = 'https://waterdolphinkiller.github.io/sao-100-floors'
 const hub = 'https://github.com/' + repo
@@ -114,6 +115,34 @@ export function published(floors,builders,tree) {
       `${hub}/tree/main/docs/shared/${group}`,0x16a085))
   }
   return {monument,demo,assets}
+}
+
+export function hfIndexAlerts(treeEntries, readmeText, datasetRepo = hfAssetsRepo) {
+  const start = readmeText.indexOf('<!-- FLOOR_INDEX:START -->')
+  const end = readmeText.indexOf('<!-- FLOOR_INDEX:END -->')
+  const section = start !== -1 && end > start
+    ? readmeText.slice(start, end)
+    : (/(?:^|\n)##\s+樓層索引[^\n]*\n[\s\S]*?(?=\n##\s|$)/.exec(readmeText)?.[0] ?? '')
+  const indexed = new Set()
+  for (const match of section.matchAll(/^\|\s*(00[1-9]|0[1-9]\d|100)\s*\|/gm)) {
+    indexed.add(match[1])
+  }
+  const alerts = []
+  for (const entry of treeEntries) {
+    if (entry.type !== 'directory') continue
+    const match = /^floor-(00[1-9]|0[1-9]\d|100)$/.exec(entry.path)
+    if (!match || indexed.has(match[1])) continue
+    const num = match[1]
+    const tag = /^[0-9a-f]{7,40}$/i.test(entry.oid ?? '') ? entry.oid.slice(0, 12) : 'missing'
+    alerts.push(card(
+      `hf-index-missing:${num}:${tag}`,
+      `📋 HF 資產倉索引缺漏 · 第 ${num} 層`,
+      `資產倉 \`${entry.path}/\` 已存在於 \`main\`，但 README.md「樓層索引」尚未列出。請確認自動同步工作流或補寫條目。`,
+      `https://huggingface.co/datasets/${datasetRepo}/tree/main/${entry.path}`,
+      0xe67e22,
+    ))
+  }
+  return alerts
 }
 
 export function engine(commits,releases) {

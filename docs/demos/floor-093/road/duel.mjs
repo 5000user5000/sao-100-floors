@@ -1,7 +1,7 @@
 // 六具空甲的對決規則（本機試做，暫訂）。不碰畫面，可以用 Node 測。玩家的攻擊、閃避、格擋與劍技數值沿用團長戰。
 // 座標同 avenue.mjs：東 +x、北 -z。角度 f 的方向是 (sin f, cos f)。招名出處：floors/floor-093/boss.md 第四階段第 1–6 劍。
-import { newShades, stepShades, struck, reset } from './shade.mjs';
-import { MOVES, KIT } from './moves.mjs';
+import { newShades, stepShades, struck, reset, alive } from './shade.mjs';
+import { MOVES, KIT, moves } from './moves.mjs';
 import { wrap } from '../core/math.mjs';
 import { SEEK, leaving, mark, moved } from '../core/seek.mjs';
 import { OATH, keeps, scarred, breakOath, burden, behind, watchTurn } from '../core/oath.mjs'; // 立誓：違誓的判定與空甲的讓步
@@ -36,6 +36,9 @@ export const TEMPER = {
 export const RULE = {
   near: 9, leash: 15, block: 6, gap: [0.5, 1.1], speed: 2.5, turn: 5, greet: 1.4, yield: 1.5, walk: 4.4, run: 7.5, regen: 10,
   calm: 4, down: 3.2, spawn: 114,
+  // 空甲與花影不取人性命（層主 2026-12-24，monsters.md 第 4、5 節）。danger：HP 剩幾成（血條變紅）就停手；ready：養回幾成，它才會再應戰
+  // spare：放下武器幾秒才走回去；last：打贏時它還剩幾成血，停在最後一絲，不會歸零碎裂
+  danger: 0.2, ready: 0.6, spare: 1, last: 0.02,
 };
 
 // input：x 右、y 前，都是從鏡頭看；yaw 是鏡頭角度，0 朝北。打鬥時左右是繞圈、前後是遠近，和團長戰一樣
@@ -46,7 +49,7 @@ export function newWalk(rnd = Math.random) {
     input: { x: 0, y: 0, yaw: 0, run: false, guard: false }, over: false,
     player: {
       who: 'player', x: 0, z: RULE.spawn, f: PI, v: 0, state: 'free', t: 0, hp: 100, max: 100, combo: 0, comboT: 0, rest: 0,
-      guardAt: -9, guardEnd: -9, fresh: true, dodge: null, skill: null, hitN: 0, knock: null, calm: 9,
+      guardAt: -9, guardEnd: -9, fresh: true, dodge: null, skill: null, hitN: 0, knock: null, calm: 9, spared: false,
     },
     foes: FOES.map((d, i) => ({
       i, d, x: 0, z: d.z, f: 0, hp: d.hp, max: d.hp, state: 'wait', t: 0, dur: 0, gap: 0, gapDir: 0, m: i, next: i, queue: [],
@@ -137,6 +140,7 @@ function stepPlayer(g, dt, limit) {
     return;
   }
   if (p.calm > RULE.calm && !lock && !scarred(g)) p.hp = min(p.max, p.hp + RULE.regen * dt);
+  if (p.spared && p.hp >= p.max * RULE.ready) p.spared = false;
   if (p.knock) {
     const k = p.knock,
       d = min(k.left, k.v * dt);
@@ -253,7 +257,7 @@ function stepPlayer(g, dt, limit) {
       const line = e.d.z - RULE.block;
       if (p.z < line) {
         p.z = line;
-        if (e.state === 'wait') engage(g, e);
+        if (e.state === 'wait' && !p.spared) engage(g, e);
         else if (g.time - (e.told ?? -9) > 4) {
           e.told = g.time;
           say(g, 'blocked', { i: e.i });
@@ -313,7 +317,7 @@ function engage(g, e) {
   say(g, 'greet', { i: e.i, rude });
 }
 function beat(g, e) {
-  e.hp = 0;
+  e.hp = e.max * RULE.last; // 停在最後一絲血，不碎裂
   const s = g.stats.foes[e.i];
   s.time = g.time - s.start;
   e.from = { x: e.x, z: e.z };
@@ -411,7 +415,23 @@ function lunge(g, b) {
   const go = max(0, m.lane ? m.step : min(m.step, dist(p, b) - 1.4));
   b.goal = { x: b.x + sin(b.f) * go, z: b.z + cos(b.f) * go };
 }
-// 套用一擊的結果：傷害、推開、倒下。空甲和花影共用
+// 停手：空甲放下武器走回原位，花影散回樹間。傷沒養好之前（p.spared）不再出手，也打不到它
+function spare(g, b) {
+  const p = g.player,
+    ghosts = b === g.shade || b.mv ? g.shades.filter(alive).map(({ i, x, z }) => ({ i, x, z })) : null;
+  p.hp = max(1, p.hp);
+  p.spared = true;
+  g.buf = null;
+  g.stats.falls++;
+  if (ghosts) reset(g);
+  else {
+    Object.assign(b, { air: 0, mark: null, told2: false, queue: [] });
+    set(b, 'spare', RULE.spare);
+    g.cur = null;
+  }
+  say(g, 'spare', { x: b.x, z: b.z, i: b.i, ghosts });
+}
+// 套用一擊的結果：傷害、推開、倒下。空甲、花影與櫻花山的野獸共用；會讓玩家倒下的只有野獸
 function land(g, b, m, r) {
   const p = g.player,
     f = toward(b, p);
@@ -434,6 +454,7 @@ function land(g, b, m, r) {
     g.buf = null;
     say(g, 'hit', { x: p.x, z: p.z, dmg, i: b.i, m: b.m, move: m.move, tip: m.tip });
   }
+  if (!g.wild && p.hp <= p.max * RULE.danger) return spare(g, b);
   if (p.hp <= 0) {
     p.hp = 0;
     p.state = 'down';
@@ -469,7 +490,7 @@ function pick(g, e) {
 function prepare(g, e, k, link) {
   if (!keeps(g, 'back')) return windup(g, e, k, link);
   e.plan = { k, link };
-  set(e, 'sign', OATH.sign * (link && !MOVES[k].shift ? min(MOVES[k].tele, TEMPER.link) : MOVES[k].tele));
+  set(e, 'sign', OATH.sign * (link && !moves(MOVES[k]) ? min(MOVES[k].tele, TEMPER.link) : MOVES[k].tele));
   say(g, 'sign', { i: e.i });
 }
 function windup(g, e, k, link) {
@@ -483,7 +504,8 @@ function windup(g, e, k, link) {
   const slow = !link && !m.shift && !e.first && !keeps(g, 'back') && g.rnd() < TEMPER.slow;
   e.first = false;
   e.taken = 0;
-  set(e, 'tele', link && !m.shift ? min(m.tele, TEMPER.link) : m.tele * (slow ? TEMPER.slowBy : 1));
+  // 位移招（踏步、衝刺）當第二招也不縮，不然來不及看它往哪裡去（monsters.md 第 4 節）
+  set(e, 'tele', link && !moves(m) ? min(m.tele, TEMPER.link) : m.tele * (slow ? TEMPER.slowBy : 1));
   e.teleAt = g.time;
   e.teleId++;
   if (m.evade === 'gap') {
@@ -546,7 +568,7 @@ function stepFoe(g, e, dt) {
   };
   switch (e.state) {
     case 'wait':
-      if (p.state !== 'down' && d < RULE.near) engage(g, e);
+      if (p.state !== 'down' && !p.spared && d < RULE.near) engage(g, e);
       break;
     case 'greet':
       turn(RULE.turn);
@@ -630,6 +652,10 @@ function stepFoe(g, e, dt) {
         e.gap = 0.15;
       }
       break;
+    case 'spare':
+      turn(2);
+      if (e.t >= e.dur) set(e, 'return');
+      break;
     case 'return': {
       const h = { x: 0, z: m.z },
         r = dist(e, h),
@@ -688,7 +714,7 @@ export function step(g, dt, limit) {
     g.time += h;
     stepPlayer(g, h, limit);
     for (const e of g.foes)
-      if (e.state !== 'kneel' && (e.i === g.cur || e.state === 'wait' || e.state === 'return' || e.state === 'yield'))
+      if (e.state !== 'kneel' && (e.i === g.cur || ['wait', 'spare', 'return', 'yield'].includes(e.state)))
         watchTurn(e, g.player, () => stepFoe(g, e, h));
     stand(g);
     if (g.wild) g.wild.step(g, h, { answer, land, say, glide });

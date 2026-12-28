@@ -1,14 +1,16 @@
-// 誰傷到誰：玩家與隊友的劍砍中什麼、她換血條、倒下、花眠、纏根、醒來、結束。
+// 誰傷到誰：玩家與隊友的劍砍中什麼、她的血見底與換血條。倒下、花眠、醒來與勝負在 fallen.mjs。
 import * as ART from './arts.mjs';
 import { CFG, FINALE } from './config.mjs';
-import { wrap, toward, rad, along, say, dist, rootAt, shove, set, note } from './base.mjs';
-import { tanker, party, held, endDuel, awake, cover } from './crew.mjs';
+import { wrap, toward, rad, along, say, dist, rootAt, shove, set } from './base.mjs';
+import { held, party, tanker } from './crew.mjs';
 import { say2, crackHit, halt, pull, wound } from './finale.mjs';
-import { follow } from './captain.mjs';
+import { end, wake } from './fallen.mjs';
+import { follow } from './tell.mjs';
 import { behind, breakOath } from '../../core/oath.mjs';
 import { TOOLS } from './tools.mjs';
+import { closeArt, holdAt } from './last-arts.mjs';
 
-const { abs, max, sin, cos } = Math;
+const { abs, max, min, sin, cos } = Math;
 
 /* ---------- 出劍打中什麼 ---------- */
 export function strength(g, a) {
@@ -111,8 +113,9 @@ export function swing(g, a, dmg, skill = null) {
   const m = strength(g, a),
     d = dmg * m;
   if (a.who === 'player' && m < 1) g.habit.mash++;
-  b.hp -= d;
-  if (b.state === 'finale') b.hp = max(b.hp, b.max * FINALE.floor);
+  // 十三劍途中、一定要出的連擊還沒出完時，血有下限。只會停在那裡，不會往上加
+  const least = b.max * (b.state === 'finale' ? FINALE.floor : holdAt(g));
+  b.hp = max(b.hp - d, min(b.hp, least));
   g.stats.dealt[a.who] += d;
   if (m === CFG.attack.switched) g.stats.dealt.switched += d;
   if (skill) {
@@ -127,6 +130,7 @@ export function swing(g, a, dmg, skill = null) {
 // 血條打空（boss.md §4）：鎖在 1，主根浮起，她停下 12 秒。斬斷主根才進下一條血
 function seal(g) {
   const b = g.boss;
+  closeArt(g);
   if (b.bar === 2) return halt(g, TOOLS);
   if (b.bar === 3) return pull(g, TOOLS); // 批次 2：最深的主根玩家斬不斷；最後一條血見底後是最後一擊
   b.queue = [];
@@ -141,6 +145,7 @@ function seal(g) {
 // 主根斬斷後進下一條血；已經是最後一條就鎖血。?dev=1 的 jumpBar 也走這裡，會跳過前兩條的主根
 export function nextBar(g) {
   const b = g.boss;
+  closeArt(g);
   if (b.bar > 1) {
     seal(g);
     return false;
@@ -167,92 +172,4 @@ export function expose(g) {
   if (b.rootHp <= 0) b.rootHp = b.rootMax = CFG.root.hp[b.bar];
   set(b, 'root', CFG.root.time);
   say(g, 'root');
-}
-
-/* ---------- 花眠與救援 ---------- */
-export function fall(g, a, taken = false) {
-  // taken：單挑開始時被她收走，不是被打倒的
-  const b = g.boss,
-    me = a.who === 'player';
-  if (b.bar === 3) {
-    // 批次 2：第四階段會死
-    a.hp = 0;
-    a.state = 'gone';
-    a.dead = true;
-    a.t = 0;
-    a.knock = null;
-    a.tank = false;
-    if (b.target === a.who) b.target = 'player';
-    (g.extra ??= []).push({ type: 'dead', who: a.who, x: a.x, z: a.z });
-    if (me) {
-      g.why = 'dead';
-      end(g, 'lose');
-    }
-    return;
-  }
-  a.hp = 1;
-  a.sleeps++;
-  a.state = 'sleep';
-  a.t = 0;
-  a.knock = null;
-  a.sleepT = CFG.sleep.time;
-  a.lunge = false;
-  a.rootHp = a.rootMax = CFG.sleep.rootHp * (1 + CFG.sleep.grow * (a.sleeps - 1));
-  // 單挑輸了：Corin 掙脫出來，還有人能救
-  if (me) {
-    g.stats.sleeps++;
-    g.buf = null;
-    g.switchT = 0;
-    if (g.duel) endDuel(g, 'lost');
-  } else {
-    if (a.tank || a === g.ally) g.cooldown = CFG.switch.cooldown;
-    a.tank = false;
-  }
-  b.queue = [];
-  b.chain = 0;
-  note(g, 'sleep', { who: a.who, taken });
-  if (!party(g).some(awake)) return end(g, 'lose');
-  if (me || (b.target === a.who && !awake(g.player))) cover(g);
-  else if (b.target === a.who) b.target = 'player';
-}
-
-export function bind(g, a) {
-  // 花眠之擁：隊友 6 秒內斬斷細根，逾時直接睡著
-  Object.assign(a, {
-    state: 'bound', t: 0, knock: null, bindT: CFG.bind.time, rootHp: CFG.bind.rootHp, rootMax: CFG.bind.rootHp, lunge: false,
-  });
-  g.boss.queue = [];
-  g.boss.chain = 0;
-  g.stats.binds++;
-  if (a.who === 'player') {
-    g.buf = null;
-    g.switchT = 0;
-    cover(g);
-  } else {
-    a.tank = false;
-    if (g.boss.target === a.who) g.boss.target = 'player';
-  }
-  note(g, 'bind', { who: a.who });
-}
-
-function wake(g, a) {
-  const t = tanker(g);
-  if (a.state === 'bound') {
-    Object.assign(a, { state: 'free', t: 0, safe: CFG.bind.safe });
-    g.stats.unbinds++;
-    if (a.who === 'player' && t) t.tankT = CFG.bind.cover;
-    return note(g, 'unbind', { who: a.who });
-  }
-  Object.assign(a, { state: 'free', t: 0, hp: CFG.sleep.wakeHp, safe: CFG.sleep.safe });
-  g.stats.rescues++;
-  if (a.who === 'player' && t) t.tankT = CFG.sleep.cover;
-  note(g, 'wake', { who: a.who });
-}
-
-export function end(g, result) {
-  if (g.over) return;
-  g.over = result;
-  g.boss.state = result === 'win' ? 'freed' : 'still';
-  g.boss.t = 0;
-  say(g, result);
 }

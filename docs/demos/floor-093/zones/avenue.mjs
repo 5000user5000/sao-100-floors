@@ -1,4 +1,5 @@
 // 櫻並木道：六具空甲擋路、北段有花影。規則在 avenue/duel.mjs、shade.mjs，走路與鏡頭在 core/walk-zone.mjs。
+import { quality } from '../core/env.mjs';
 import { AMOUNT } from '../core/petal-amount.mjs';
 import * as THREE from 'three';
 import { createWalkZone } from '../core/walk-zone.mjs';
@@ -8,10 +9,13 @@ import { MIMIC, SHADE, alive } from '../road/shade.mjs';
 import { createShadeView } from '../road/shade-view.mjs';
 import { createFarHill } from '../scene/far-hill.mjs';
 import { buildAvenue, ROAD, along, open } from '../road/avenue.mjs';
+import { frostAt } from '../road/road-map.mjs';
 import { buildArmour, armourPose } from '../road/armour.mjs';
 import { createAhead } from '../road/armour-strike.mjs';
 import { arcOf } from '../core/strike-fx.mjs';
-import { sin, cos, min, max, PI, atan2, round, clamp, mix, smooth, ease, clockText } from '../core/math.mjs';
+import { landings } from '../scene/floor-plan.mjs';
+import { withStones } from '../scene/waystone.mjs';
+import { sin, cos, min, max, PI, atan2, hypot, round, clamp, mix, smooth, ease, clockText } from '../core/math.mjs';
 const { FOES, MOVES } = D,
   SLIT = { low: 6000, mid: 8000, high: 10500 };
 const PLACES = [
@@ -60,7 +64,8 @@ export const createZone = ctx =>
     build({ env, ctx }) {
       const dawn = ctx.world.cleared;
       const a = buildAvenue({ env });
-      a.scene.add(createFarHill({ dawn }));
+      // 櫻花山的山腳離路只有幾十公尺：從路旁慢慢升起
+      a.scene.add(createFarHill({ dawn, foot: x => smooth((-46 - x) / 150) }));
       if (dawn)
         // 打贏團長之後：極光墜下、晶燈熄滅、櫻花落盡
         a.scene.traverse(o => {
@@ -69,12 +74,16 @@ export const createZone = ctx =>
           else if (o.material?.isMeshBasicMaterial && o.material.color.getHexString() === '9af3e6')
             o.material.color.set('#3c4a50');
         });
-      return {
+      if (dawn) a.gate.dawn();
+      const stage = {
         scene: a.scene, props: a.props, limit: a.limit, ground: a.height,
         stand: (x, z) => a.height(x, z) * 0.5,
+        gate: a.gate,
         setBloom: k => a.setBloom(dawn ? 'bare' : k),
         along: p => along(p.z),
-        fog: p => mix(0.0075, 0.026, smooth(along(p.z))),
+        // 越往北霧越濃；走到庭門前最後一段，霧散開，整座門一次露出來
+        fog: p => mix(0.0075, 0.026, smooth(along(p.z))) * mix(1, 0.3, smooth((-372 - p.z) / 34)),
+        frost: p => frostAt(p.z),
         petals: p => (dawn ? 0.06 : 1) * mix(1500, 17000 * 0.85, smooth(along(p.z))),
         update: o => a.update(o.clock, o.p.z, dawn ? o.dim * 0.05 : o.dim, o.focus),
         eye(E) {
@@ -82,20 +91,21 @@ export const createZone = ctx =>
           E.z = min(ROAD.from + 0.6, E.z);
         },
       };
+      return withStones(stage, 'avenue', ctx.world.lit);
     },
-    spawns: { south: { x: 0, z: 114, yaw: 0 }, north: { x: 0, z: -432, yaw: PI } },
+    spawns: { south: { x: 0, z: 114, yaw: 0 }, north: { x: 0, z: -432, yaw: PI }, ...landings('avenue') },
     enter: (name, w) => D.enterAt(name, w.yielded),
     exits: [
       { id: 'court', test: p => p.z < ROAD.to + 6, to: 'court' },
       { id: 'castle', test: p => p.z > 117.6, to: 'castle', spawn: 'north' },
     ],
     place: (p, t) => t(PLACES.find(q => p.z > q[0])[1]),
-    goal: p => `${max(0, round(p.z - ROAD.to))} m`,
+    goal: p => ['w.courtGate', p.z - ROAD.to],
     actors: actors,
   });
 
 function actors({ zone, env, scene, ctx, stage }) {
-  const { hud, t, flash, world, prefs, tr } = ctx,
+  const { hud, t, world, prefs, tr } = ctx,
     { fx, arc, S, U, sfx, num, say } = zone,
     H = (x, z) => zone.height(x, z);
   const ahead = [];
@@ -119,11 +129,12 @@ function actors({ zone, env, scene, ctx, stage }) {
     else if (way.lengthSq() > 0) arc.strikes.slash({ ...arcOf(at, tip, way), half, inner: 0.5, ...look });
   }
   const armours = FOES.map((d, i) => {
-    const a = buildArmour({ i, kind: d.kind, v: FOES.slice(0, i).filter(o => o.kind === d.kind).length, env });
+    const a = buildArmour({ i, kind: d.kind, v: FOES.slice(0, i).filter(o => o.kind === d.kind).length, env, low: quality.low });
     scene.add(a.root, a.world);
     return a;
   });
   const ghosts = createShadeView({ scene, env, CFG, height: stage.ground });
+  let ajar = false; // 庭門往裡開的聲音，一次就好
   const marks = MOVES.map(d => {
     const g = d.lane
         ? new THREE.PlaneGeometry(d.lane * 2, d.reach).rotateX(-PI / 2).translate(0, 0, d.reach / 2)
@@ -151,7 +162,6 @@ function actors({ zone, env, scene, ctx, stage }) {
     clear = 0,
     dense = 0,
     G = null;
-  const passed = e => ['yield', 'kneel'].includes(e.state);
   hud.marks?.(FOES.map(d => along(d.z)));
   const ON = {
     greet: e => {
@@ -221,8 +231,7 @@ function actors({ zone, env, scene, ctx, stage }) {
       } else if (e.m !== 3 && !m.thrown) swept.add(armours[e.i]);
     },
     again: e => {
-      const b = G.foes[e.i],
-        m = MOVES[e.m];
+      const m = MOVES[e.m];
       sfx(m.thrown ? 'dodge' : 'strike');
       if (!m.thrown) swept.add(armours[e.i]);
     },
@@ -302,13 +311,23 @@ function actors({ zone, env, scene, ctx, stage }) {
       world.yielded.add(e.i);
       say(t('w.beat', { n: e.i + 1 }), t('w.beatSub', { move: tr(FOES[e.i].move), s: e.time.toFixed(0) }), 3);
     },
-    down: () => {
-      sfx('hurt');
-      sfx('scatter');
-      ghosts.shatter(G.player.x, H(G.player.x, G.player.z), G.player.z);
-      say(t('w.down'), t('w.downSub'), 3.2);
+    // HP 進了危險值：空甲放下武器走回去，花影散回樹間
+    spare: e => {
+      sfx('salute', { gain: 0.5, rate: 0.75 });
+      for (const o of e.ghosts ?? []) {
+        sfx('scatter', { gain: 0.6 });
+        fx.spark(o.x, 1.2, o.z, '#f2b6c6', 1.8);
+      }
+      say(t(e.ghosts ? 'w.spareShade' : 'w.spare'), t(world.oath.broken ? 'w.spareScar' : 'w.spareSub'), 4);
     },
   };
+  // 讓過路的空甲跪在路旁
+  const DONE = ['yield', 'kneel'],
+    settle = g => {
+      for (const i of world.yielded)
+        if (g.foes[i].state !== 'kneel') Object.assign(g.foes[i], { state: 'kneel', x: 2.5, z: FOES[i].z, f: -PI / 2 });
+      if (g.cur !== null && DONE.includes(g.foes[g.cur].state)) g.cur = null;
+    };
   return {
     armours,
     ghosts,
@@ -320,9 +339,15 @@ function actors({ zone, env, scene, ctx, stage }) {
       hush = clear = dense = 0;
       for (const a of armours) a.reset();
       ghosts.reset();
-      for (const i of world.yielded) Object.assign(g.foes[i], { state: 'kneel', x: 2.5, z: FOES[i].z, f: -PI / 2 });
+      settle(g);
       for (const i of world.shades) g.shades[i].state = 'gone';
     },
+    settle,
+    // 還守著路的空甲站在路上，遠遠就看得到，所以一直標；花影混在花瓣裡，出手了才標
+    marks: g => [
+      ...g.foes.filter(e => !DONE.includes(e.state)).map(e => ({ x: e.x, z: e.z, kind: e.i === g.cur ? 'foe' : 'still' })),
+      ...(g.shade ? [{ x: g.shade.x, z: g.shade.z, kind: 'foe' }] : []),
+    ],
     event: e => ON[e.type]?.(e),
     label: (foe, g) =>
       foe.mv
@@ -337,9 +362,16 @@ function actors({ zone, env, scene, ctx, stage }) {
     copied: g => (g.shade && (g.shade.state === 'tele' || g.shade.state === 'strike') ? g.shade.copy : null),
     // 快走到還沒讓路的空甲面前，或附近有花影：先把劍拔出來（core/walk-zone.mjs）
     wary: (p, g) => !!g.shade || g.foes.some(e => !['yield', 'kneel'].includes(e.state) && D.dist(p, e) < 15),
-    update(dt, g, clock, foe, lock) {
+    update(dt, g, clock, foe) {
       G = g;
       const p = g.player;
+      if (stage.gate.open > 0.04 !== ajar) {
+        ajar = !ajar;
+        if (ajar && !world.cleared) {
+          sfx('roots', { gain: 0.4, rate: 0.55 });
+          sfx('gust', { gain: 0.55, rate: 0.5 });
+        }
+      }
       for (const m of marks) m.visible = false;
       g.foes.forEach((e, i) => {
         const a = armours[i],
@@ -347,6 +379,7 @@ function actors({ zone, env, scene, ctx, stage }) {
           was = a.root.visible;
         a.root.visible = a.world.visible = near;
         if (!near) return;
+        a.lod(hypot(e.x - p.x, e.z - p.z));
         if (!was) a.reset();
         const [to, rate, spin] = armourPose(e),
           go = (ahead[i] ??= createAhead())(e, D.moveOf(e), p, dt),
@@ -374,7 +407,7 @@ function actors({ zone, env, scene, ctx, stage }) {
           m.material.opacity = on ? 0.06 + 0.26 * smooth(e.t / e.dur) : 0.5;
         }
       });
-      ghosts.update(g, dt, clock, flash.calm);
+      ghosts.update(g, dt, clock);
       g.shades.forEach(
         (e, i) => ghosts.bodies[i].root.visible && sweep(ghosts.bodies[i], e, ghosts.bodies[i].sword.tip, { color: '#7fc4f5' }),
       );
@@ -423,7 +456,7 @@ function actors({ zone, env, scene, ctx, stage }) {
     report() {
       const st = G.stats;
       return (
-        `櫻並木道 ${clockText(S.t)}，倒下 ${st.falls} 次\n空甲｜秒數｜出招｜閃開｜格擋｜彈反｜被打中\n` +
+        `櫻並木道 ${clockText(S.t)}，被放過 ${st.falls} 次${world.skipped.size ? `，用地圖跳過第 ${[...world.skipped].map(i => i + 1).join('、')} 具` : ''}\n空甲｜秒數｜出招｜閃開｜格擋｜彈反｜被打中\n` +
         st.foes
           .map(
             (f, i) =>

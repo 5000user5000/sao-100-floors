@@ -95,7 +95,7 @@ source: "docs/demos/floor-015/disc/data/meta.json、places.js、story.js"
 
 | 模型 | 來源 | 動作 | 狀態 |
 | :--- | :--- | :--- | :--- |
-| 驢（馱貨／空鞍）、綿羊、山羊（淺／深色）、雞、海鷗 | 本層以 Blender 程式自製，收在 `docs/demos/floor-015/models/disc/props_*.glb` 的共用材質包 | 靜態擺設，沒有骨架，也沒有行為 | 尚未登記 ACL；授權與跨層使用待層主確認 |
+| 驢（馱貨／空鞍）、綿羊、山羊（淺／深色）、雞、海鷗 | 本層以 Blender 程式自製，收在[資產倉](https://huggingface.co/datasets/sao-100-floors/sao-100-floors-assets) `floor-015/models/disc/props_*.glb` 的共用材質包（登記在 `docs/demos/floor-015/asset-manifest.json`） | 靜態擺設，沒有骨架，也沒有行為 | 尚未登記 ACL；授權與跨層使用待層主確認 |
 
 - 建模前查過 ACL：`proc_056_goat` 與 `proc_007_gull` 都是綁定該層場景的程式模型，標示「未確認跨層可用，勿直接移植」；驢與雞沒有登記，所以自製。
 - 本層改動造成 `world-assets.js`、`world-engine.js` 行號位移，共用圖鑑需由維護者執行 `node docs/creature-library/sync.mjs` 重新同步。

@@ -7,7 +7,8 @@ home_floor: 51
 faction_or_guild: "無"
 is_ai_npc: true
 ai_assisted: true
-ai_role: "人類層主定唯一 NPC、隨機遭遇與熊要素功能；AI 協助整理遭遇條件、五堂課台詞與人格卡，經人工審校"
+human_reviewed: false
+ai_role: "人類層主定唯一 NPC、隨機遭遇與熊要素功能；AI 協助整理遭遇條件、五堂課台詞與人格卡；尚未經層主逐字審校"
 human_curator: "SmileBear (@billcheng749)"
 version: "V0.3.0.14"
 ---

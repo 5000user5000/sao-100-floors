@@ -15,7 +15,8 @@ requires_flag: "flag_f051_lesson_progress >= 4（未完成第四課者無判讀�
 info_bonus: "結構聲方向八方位->十六方位、距離帶誤差減半、氣流估計誤差 +-2 m/s、陣風預警 +1 秒；不改變任何聽覺半徑與警戒判定"
 version: "V0.3.0.20"
 ai_assisted: true
-ai_role: "人類層主定校準刻痕為高層鋼構環境的判讀道具與 75 層伏筆；AI 協助落成 LA 道具規格，經人工審校"
+human_reviewed: false
+ai_role: "人類層主定校準刻痕為高層鋼構環境的判讀道具與 75 層伏筆；AI 協助落成 LA 道具規格；尚未經層主逐字審校"
 human_curator: "SmileBear (@billcheng749)"
 ---
 

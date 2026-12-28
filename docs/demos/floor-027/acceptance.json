@@ -1,0 +1,204 @@
+{
+  "demo": "docs/demos/floor-027/index.html",
+  "ready_timeout_ms": 60000,
+  "settle_ms": 6000,
+  "sample_ms": 2000,
+  "devices": {
+    "desktop": {
+      "width": 1280,
+      "height": 720
+    },
+    "phone": {
+      "width": 844,
+      "height": 390,
+      "scale": 3,
+      "touch": true
+    }
+  },
+  "budgets": {
+    "desktop": {
+      "draw_calls": 300,
+      "triangles": 120000,
+      "texture_mb": 256,
+      "frame_ms_p95": 22.2
+    },
+    "phone": {
+      "draw_calls": 150,
+      "triangles": 50000,
+      "texture_mb": 128,
+      "frame_ms_p95": 33.3
+    }
+  },
+  "views": [
+    {
+      "name": "ronbaru-plaza",
+      "query": "shot=1",
+      "zone": "plaza (0,20)",
+      "camera": {
+        "position": [
+          -16,
+          18,
+          48
+        ],
+        "target": [
+          1,
+          2,
+          18
+        ]
+      }
+    },
+    {
+      "name": "vigil-watchtower",
+      "query": "shot=1",
+      "zone": "watchtower (34,30)",
+      "camera": {
+        "position": [
+          20,
+          12,
+          50
+        ],
+        "target": [
+          34,
+          7,
+          30
+        ]
+      }
+    },
+    {
+      "name": "thermometry-station",
+      "query": "shot=1",
+      "zone": "thermo (50,-26)",
+      "camera": {
+        "position": [
+          36,
+          9,
+          -44
+        ],
+        "target": [
+          50,
+          3,
+          -26
+        ]
+      }
+    },
+    {
+      "name": "valley-patrol",
+      "query": "shot=1",
+      "zone": "ravine (90,22)",
+      "camera": {
+        "position": [
+          72,
+          10,
+          44
+        ],
+        "target": [
+          90,
+          2,
+          20
+        ]
+      }
+    },
+    {
+      "name": "guild-liaison",
+      "query": "shot=1",
+      "zone": "guild (14,-30)",
+      "camera": {
+        "position": [
+          0,
+          9,
+          -50
+        ],
+        "target": [
+          14,
+          3,
+          -30
+        ]
+      }
+    },
+    {
+      "name": "dragon-corridor",
+      "query": "shot=1",
+      "zone": "corridor (130,0)",
+      "camera": {
+        "position": [
+          112,
+          7,
+          0
+        ],
+        "target": [
+          134,
+          3,
+          0
+        ]
+      }
+    },
+    {
+      "name": "boss-room",
+      "query": "shot=1",
+      "zone": "boss (174,0)",
+      "camera": {
+        "position": [
+          152,
+          10,
+          0
+        ],
+        "target": [
+          176,
+          4,
+          0
+        ]
+      }
+    },
+    {
+      "name": "snow-night-plaza",
+      "query": "shot=1&snow=1",
+      "zone": "plaza (0,20)",
+      "camera": {
+        "position": [
+          -16,
+          9,
+          40
+        ],
+        "target": [
+          2,
+          2,
+          18
+        ]
+      }
+    },
+    {
+      "name": "day-plaza",
+      "query": "shot=1&snow=0",
+      "zone": "plaza (0,20)",
+      "camera": {
+        "position": [
+          -16,
+          9,
+          40
+        ],
+        "target": [
+          2,
+          2,
+          18
+        ]
+      }
+    },
+    {
+      "name": "valley-overview",
+      "query": "shot=1",
+      "zone": "overview",
+      "camera": {
+        "position": [
+          70,
+          70,
+          110
+        ],
+        "target": [
+          80,
+          0,
+          0
+        ]
+      }
+    }
+  ]
+}

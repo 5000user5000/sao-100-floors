@@ -108,6 +108,17 @@ class SaveSchemaTests(unittest.TestCase):
         doc["floor015_world"] = "open"
         self.assertTrue(self.errors(doc))
 
+    def test_moved_old_and_restarted_at(self):
+        ok = {"rev": 1, "moved_old": {"f030": ["old-save", "casino"], "f085": []}, "restarted_at": "2026-12-23T00:00:00.000Z"}
+        self.assertEqual(self.errors({**V10_SAVE, "save_meta": ok}), [])
+        for bad in ({"moved_old": []}, {"moved_old": {"f30": ["x"]}}, {"moved_old": {"f030": "x"}}, {"moved_old": {"f030": [1]}}, {"moved_old": {"f030": [""]}}, {"restarted_at": 5}):
+            with self.subTest(bad=bad):
+                self.assertTrue(self.errors({**V10_SAVE, "save_meta": bad}))
+
+    def test_placeholder_handle(self):
+        self.assertEqual(self.errors({**V10_SAVE, "save_meta": {"rev": 1, "placeholder_handle": True}}), [])
+        self.assertTrue(self.errors({**V10_SAVE, "save_meta": {"rev": 1, "placeholder_handle": "yes"}}))
+
     def test_progression_resume(self):
         # Same cases as the validate() test in save.test.mjs
         ok = {"floor": 80, "scene": "camp", "safe_point": "fire"}

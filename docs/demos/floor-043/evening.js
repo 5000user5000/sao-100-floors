@@ -2,10 +2,22 @@ import { T, pi, sin, cos, group, Batch, metal, iron, ball, round, matte, wood } 
 import { step, gate } from './layout.js';
 import { bronze, brass, intarsia, limestone, pavement, azur } from './artisan.js';
 import { hall, lamp, canopy } from './market.js';
+import { spill, shine } from './glow.js';
 import { crown } from './grove.js';
 import { tub, cascade } from './garden.js';
 import { oriel, arch } from './frontage.js';
 
+// 街樹立在人行道內側，樹冠避開店面的雨棚：[x, z, 高]。
+const trees = [
+  [-18.48, 29.57, 9.03],
+  [-17.28, 57.27, 11.27],
+  [-19.08, 71.12, 9.03],
+  [-18.48, 112.67, 9.03],
+  [19.12, 30.01, 9.03],
+  [18.51, 57.72, 11.27],
+  [17.91, 71.57, 9.03],
+  [19.44, 113.93, 9.03],
+];
 export function duskStreet(scene) {
   const pivot = group(scene, -step),
     stage = group(pivot, 0, 0, 0, -gate + 7.3);
@@ -25,6 +37,7 @@ export function duskStreet(scene) {
   const lamps = new T.MeshStandardMaterial({ color: 0xf7ad59, roughness: 0.31, emissive: 0xff9620 });
   const glass = lamps.clone();
   const copper = 0x587771;
+  for (const [x, z, h] of trees) crown(b, x, z, h);
   for (const side of [-1, 1]) {
     const block = group(stage, (-side * pi) / 2, side * 22.65, 0, 0);
     const face = new Batch();
@@ -50,11 +63,11 @@ export function duskStreet(scene) {
           );
         }
         cascade(face, x + 3.15, 5.77, z + 1.06, 2.18, 1.85, 6, j % 2 ? 0xff8faa : 0xfdcb53);
-        if (j % 3 === 0 || j === 2) crown(b, side * 21.48, dist + 5.67, 9.03 + (j % 3) * 1.12);
       }
       for (let k of [-1, 1]) {
         const a = x + 6.28 * k;
         lamp(face, a, 3.09, z + 1.47, 1.29);
+        spill(face, a, 0.14, z + 2.5, 3.6);
         face.b(bronze, brass, a, 4.51, z + 0.75, 0.095, 0.108, 1.41);
         face.add(round, lamps, 0xffbf5a, a, 3.1, z + 1.47, 0.243, 0.685, 0.243);
         for (let n = -1; n <= 1; n++)
@@ -103,7 +116,10 @@ export function duskStreet(scene) {
         face.b(wood, 0x582d1e, x + a * 5.84, 6, 0.22, 0.283, 12, 0.44);
         face.b(matte, 0x493929, x + a * 5.84 + 2, 2, 0.22, 2.9, 4, 0.38);
         face.b(matte, j % 3 === 0 ? 0x90634f : 0x563423, x + a * 5.84 + 2, 7.14, 0.22, 2.16, 2.5, 0.31);
-        if (j % 2 === 0) face.b(glass, 0xe9b55f, x + a * 5.84, 3, 0.77, 0.34, 0.61, 0.43);
+        if (j % 2 === 0) {
+          face.b(glass, 0xe9b55f, x + a * 5.84, 3, 0.77, 0.34, 0.61, 0.43);
+          shine(face, x + a * 5.84, 3, 0.9, 1.6);
+        }
       }
     }
     face.finish(block);
