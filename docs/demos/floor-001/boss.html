@@ -1101,7 +1101,7 @@
       <div class="reward-strip">
         <div>
           <strong>LAST ATTACK BONUS · 午夜大衣（Coat of Midnight）</strong>
-          <span>第 1 層守層 Boss 尾刀限定稀有防具 · 已登錄攻略組戰果</span>
+          <span>第 1 層守層 Boss 尾刀限定稀有防具 · 戰果記在這個瀏覽器</span>
         </div>
         <div class="rank-letter" id="vic-rank">S</div>
       </div>
@@ -1325,6 +1325,8 @@
         $('vic-rank').textContent = rank;
         document.querySelector('.touch-actions').hidden = true;
         victoryOverlay.classList.remove('hidden');
+        // 野外 3D 的塔門要知道這個人打贏過。只存在這個瀏覽器
+        try { localStorage.setItem('f001.boss.v1','won'); } catch {}
       },
       onDefeat(isIronman) {
         dangerVig.classList.remove('active');
@@ -1419,6 +1421,14 @@
       chime(game.audio, 'confirm');
       game.startFight();
     });
+
+    // 從野外 3D 的塔門來的（?from=tower）：「返回探索」回塔門外，不回主城
+    if (new URLSearchParams(location.search).get('from') === 'tower' && history.length > 1) {
+      document.querySelectorAll('a[href="./?return=1"]').forEach(a => a.addEventListener('click', e => {
+        e.preventDefault();
+        history.back();
+      }));
+    }
 
     $('btn-mute').addEventListener('click', () => {
       muted = !muted;
