@@ -1,8 +1,8 @@
 // ai_assisted: true · human_reviewed: false
 /**
- * SAO 100 Floors — Floor 015 Linear 4× MSAA Depth Contact AO + Golden-Angle Bloom Pipeline
+ * SAO 100 Floors — Floor 015 Linear Depth Contact AO + Golden-Angle Bloom Pipeline
  * Modeled directly after Floor 041's lightweight 3-pass film composite architecture:
- *   Pass 1: Single geometry pass into 4× MSAA HalfFloat render target + DepthTexture
+ *   Pass 1: Single geometry pass into HalfFloat render target + DepthTexture
  *   Pass 2: 1/4-resolution 4-tap highlight extraction into linear light buffer
  *   Pass 3: 14-tap golden-angle spiral Contact AO (IGN jitter + depth-slope normal reconstruction)
  *           + 10-tap golden-angle soft Bloom (highlight-protected against salt-flat washout)
@@ -45,6 +45,26 @@ export function createFloor15PostPipeline(renderer, scene, camera) {
   const texel = { value: new THREE.Vector2(1 / 1280, 1 / 720) };
   const stretch = { value: new THREE.Vector2(1, 1) };
   const frustum = { value: new THREE.Vector2(camera.near, camera.far) };
+  // Project the existing key direction into the quarter-size bloom target.
+  // Its unused alpha stores sky visibility along the direction to the sun.
+  const sunScreen = { value: new THREE.Vector3() };
+  const key = new THREE.Vector3(), aim = new THREE.Vector3();
+  let sun;
+  function projectSun() {
+    const uv=sunScreen.value;
+    uv.set(0,0,0);
+    if (!sun?.parent) sun=scene.children.find(n=>n.isDirectionalLight && n.castShadow);
+    if (!sun?.visible || !sun.intensity) return;
+    key.setFromMatrixPosition(sun.matrixWorld).sub(aim.setFromMatrixPosition(sun.target.matrixWorld)).normalize();
+    const elevation=key.y;
+    key.transformDirection(camera.matrixWorldInverse);
+    if (key.z>=-.12) return;
+    const x = -.5*camera.projectionMatrix.elements[0]*key.x/key.z;
+    const y = -.5*camera.projectionMatrix.elements[5]*key.y/key.z;
+    const strength = THREE.MathUtils.smoothstep(elevation,.01,.22)
+      * (1-THREE.MathUtils.smoothstep(Math.max(Math.abs(x),Math.abs(y)),.48,.88));
+    uv.set(.5+x,.5+y,strength*Math.min(1,sun.intensity*.25));
+  }
   const uDusk = { value: 0.0 };
   const uMoodTint = { value: new THREE.Vector3(1.016, 1.0, 0.976) };
   const uAirLift = { value: new THREE.Vector3(0.018, 0.026, 0.056) };
@@ -81,8 +101,28 @@ export function createFloor15PostPipeline(renderer, scene, camera) {
   const bloomPassObj = makePass(
     /* glsl */ `
       varying vec2 coord;
-      uniform sampler2D picture;
-      uniform vec2 texel;
+      uniform sampler2D picture, depth;
+      uniform vec3 sunScreen;
+      uniform vec2 texel, frustum;
+      float skyLight() {
+        if (sunScreen.z<=0.) return 0.;
+        vec2 ray=sunScreen.xy-coord;
+        float reach=1.-smoothstep(.1,.82,length(ray));
+        if (reach<=0.) return 0.;
+        // March toward distant openings. Depth stops a near wall, sail or
+        // canopy from becoming a source of light. Fade at the viewport edge.
+        float openSky=0.;
+        for (int i=0;i<14;i++) {
+          float t=(float(i)+.5)/14.;
+          vec2 uv=coord+ray*t*.58;
+          vec2 edge=min(uv,1.-uv);
+          if (min(edge.x,edge.y)<=0.) break;
+          float d=texture2D(depth,uv).r;
+          float z=frustum.x*frustum.y/(frustum.y+d*(frustum.x-frustum.y));
+          openSky+=smoothstep(.0,.055,min(edge.x,edge.y))*smoothstep(80.,245.,z)*(1.-t*.6);
+        }
+        return sunScreen.z*reach*openSky/9.8;
+      }
       void main() {
         vec3 acc = vec3(0.0);
         for (int i = 0; i < 4; i++) {
@@ -94,10 +134,10 @@ export function createFloor15PostPipeline(renderer, scene, camera) {
           vec3 softC = c / (1.0 + c * 0.28);
           acc += softC * w;
         }
-        gl_FragColor = vec4(acc * 0.25, 1.0);
+        gl_FragColor = vec4(acc * 0.25, skyLight());
       }
     `,
-    { picture: { value: surface.texture }, texel }
+    { picture: { value: surface.texture }, depth: {value:surface.depthTexture}, sunScreen, texel, frustum }
   );
 
   // Pass 3: Depth-reconstructed 14-tap Contact AO + 10-tap golden-angle soft Bloom + film color curve
@@ -125,8 +165,7 @@ export function createFloor15PostPipeline(renderer, scene, camera) {
         return abs(a.z) < abs(b.z) ? a : b;
       }
 
-      float contact() {
-        vec3 p = eye(coord);
+      float contact(vec3 p) {
         if (-p.z > 108.0) return 1.0;
         vec3 n = normalize(cross(slope(p, vec2(texel.x, 0.0)), slope(p, vec2(0.0, texel.y))));
         float r = clamp(-p.z * 0.076, 0.24, 2.15);
@@ -148,16 +187,22 @@ export function createFloor15PostPipeline(renderer, scene, camera) {
         vec3 c = max(texture2D(picture, coord).rgb, vec3(0.0));
 
         // 10-tap golden-angle (2.39996 rad) spiral soft bloom
-        vec3 glow = texture2D(light, coord).rgb * 2.0;
+        vec4 halo = texture2D(light, coord)*2.;
         for (int j = 0; j < 10; j++) {
           float a = float(j) * 2.39996;
-          glow += texture2D(light, coord + vec2(cos(a), sin(a)) * texel * (4.0 + float(j) * 1.55)).rgb;
+          halo += texture2D(light, coord + vec2(cos(a), sin(a)) * texel * (4.0 + float(j) * 1.55));
         }
-        glow /= 12.0;
+        halo /= 12.;
+        vec3 glow=halo.rgb;
 
         // 14-tap depth-reconstructed cool crevice Contact AO
-        float ao = contact();
+        vec3 pos=eye(coord);
+        float ao = contact(pos);
         c *= mix(vec3(0.93, 0.96, 1.0), vec3(1.0), ao) * ao;
+
+        // Keep nearby faces clear and let warm light veil distant stone.
+        float scatter = halo.a*smoothstep(3.,32.,-pos.z)*(1.-.72*smoothstep(85.,300.,-pos.z));
+        c += vec3(.126,.094,.054)*scatter;
 
         // Soft highlight-protected additive glow (keeps salt flats & sunlit clouds crisp)
         vec3 cBounded = c / (1.0 + c * 0.34);
@@ -295,6 +340,7 @@ export function createFloor15PostPipeline(renderer, scene, camera) {
         renderer.render(scene, camera);
         const mainDrawCalls = renderer.info.render.calls - callsBeforeMain;
 
+        projectSun();
         renderer.setRenderTarget(light);
         renderer.render(bloomPassObj.passScene, orthoCam);
 

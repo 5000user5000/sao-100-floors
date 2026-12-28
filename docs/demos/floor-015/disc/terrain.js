@@ -1,5 +1,5 @@
 // 8.6 km 圓盤地形：四元樹 LOD 網格（一次繪製），高度與法線取自高度場貼圖，材質沿用共用紋理陣列。
-// ai_assisted: true
+// ai_assisted: true · human_reviewed: false
 import * as THREE from 'three';
 import { field, FIELD_N as N, CELL, DISC_R, CORE_R } from './field.js';
 import { KIT_INDEX as K, KIT_LAYERS } from './kit-layers.js';
@@ -122,17 +122,38 @@ export class DiscTerrain {
     // 高度極值金字塔
     this.levels = []; let S = 1 << LEAF, k = N / S, lo = new Float32Array(S * S).fill(1e9), hi = new Float32Array(S * S).fill(-1e9); const H = field.H; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const q = ((j / k) | 0) * S + ((i / k) | 0), v = H[j * N + i]; if (v < lo[q]) lo[q] = v; if (v > hi[q]) hi[q] = v; }
     this.levels[LEAF] = { lo, hi }; for (let l = LEAF - 1; l >= 0; l--) { const s = 1 << l, a = new Float32Array(s * s), b = new Float32Array(s * s), p0 = this.levels[l + 1]; for (let j = 0; j < s; j++) for (let i = 0; i < s; i++) { const q = j * 2 * s * 2 + i * 2, r = q + s * 2; a[j * s + i] = Math.min(p0.lo[q], p0.lo[q + 1], p0.lo[r], p0.lo[r + 1]); b[j * s + i] = Math.max(p0.hi[q], p0.hi[q + 1], p0.hi[r], p0.hi[r + 1]); } this.levels[l] = { lo: a, hi: b }; }
+    this.lastProjection = new THREE.Matrix4(); this.lastEye = new THREE.Vector3();
     this.lod = 6.5; this._f = new THREE.Frustum(); this._m = new THREE.Matrix4(); this._b = new THREE.Box3(); this.count = 0;
   }
   update(camera) {
-    const e = camera.getWorldPosition(this.u.uEye.value); this._f.setFromProjectionMatrix(this._m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); this.count = 0; this._visit(0, 0, 0, e); this.geo.instanceCount = this.count; this.attr.clearUpdateRanges(); this.attr.addUpdateRange(0, this.count * 4); this.attr.needsUpdate = true;
+    const e = camera.getWorldPosition(this.u.uEye.value);
+    this._m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    if (this.lastLod===this.lod && this.lastProjection.equals(this._m) && this.lastEye.equals(e)) return;
+    this.lastProjection.copy(this._m);
+    this.lastEye.copy(e);
+    this.lastLod=this.lod;
+    this._f.setFromProjectionMatrix(this._m);
+    this.count=0;
+    this.changed=false;
+    const previousCount=this.geo.instanceCount;
+    this._visit(0,0,0,e);
+    this.geo.instanceCount=this.count;
+    // Slight camera motion often leaves the entire patch sequence unchanged.
+    if (this.changed || this.count>previousCount) {
+      this.attr.clearUpdateRanges();
+      this.attr.addUpdateRange(0,this.count*4);
+      this.attr.needsUpdate=true;
+    }
   }
   _visit(l, i, j, e) {
     const s = TOP / (1 << l), x0 = i * s - DISC_R, z0 = j * s - DISC_R, L = this.levels[l], q = j * (1 << l) + i, y0 = L.lo[q] - 3, y1 = L.hi[q] + 3; const cx = Math.max(x0, Math.min(0, x0 + s)), cz = Math.max(z0, Math.min(0, z0 + s)); if (cx * cx + cz * cz > DISC_R * DISC_R) return; const fx = Math.max(Math.abs(x0), Math.abs(x0 + s)), fz = Math.max(Math.abs(z0), Math.abs(z0 + s)); if (fx * fx + fz * fz < (CORE_R - 2) ** 2) return;
     this._b.min.set(x0 - 3, y0, z0 - 3); this._b.max.set(x0 + s + 3, y1, z0 + s + 3); if (!this._f.intersectsBox(this._b)) return;
     const dx = Math.max(x0 - e.x, 0, e.x - x0 - s), dy = Math.max(y0 - e.y, 0, e.y - y1), dz = Math.max(z0 - e.z, 0, e.z - z0 - s), d2 = dx * dx + dy * dy + dz * dz, child = (s / 2) * this.lod;
     if (l < LEAF && d2 < child * child) { this._visit(l + 1, i * 2, j * 2, e); this._visit(l + 1, i * 2 + 1, j * 2, e); this._visit(l + 1, i * 2, j * 2 + 1, e); this._visit(l + 1, i * 2 + 1, j * 2 + 1, e); return; }
-    if (this.count >= MAXN) return; const n = this.count++ * 4; this.nodes[n] = x0; this.nodes[n + 1] = z0; this.nodes[n + 2] = s; this.nodes[n + 3] = l === 0 ? 1e9 : s * this.lod;
+    if (this.count >= MAXN) return; const n = this.count++ * 4; const range=Math.fround(l===0 ? 1e9 : s*this.lod);
+    if (this.nodes[n]===x0 && this.nodes[n+1]===z0 && this.nodes[n+2]===s && this.nodes[n+3]===range) return;
+    this.changed=true;
+    this.nodes[n] = x0; this.nodes[n + 1] = z0; this.nodes[n + 2] = s; this.nodes[n + 3] = range;
   }
 }
 export const TERRAIN_LAYERS = KIT_LAYERS.map((l) => l[0]);

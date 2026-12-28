@@ -12,7 +12,7 @@ const THREE = await import(lib);
 const { createYorinMotion } = await import('./yorin-motion.js');
 const rig = JSON.parse(readFileSync(new URL('./hero-swordswoman.json', import.meta.url), 'utf8'));
 
-function setup() {
+function setup(still=false) {
   const root = new THREE.Group(), nodes = new Map();
   const get = name => nodes.get(name.replaceAll('.', ''));
   for (const {name, t, r, parent} of rig.bones) {
@@ -24,7 +24,7 @@ function setup() {
   }
   root.updateMatrixWorld(true);
   const bind = [...nodes.values()].map(b => b.matrixWorld.clone());
-  const layer = createYorinMotion(get, false);
+  const layer = createYorinMotion(get, still);
   root.updateMatrixWorld(true);
   [...nodes.values()].forEach((b,i) => assert.ok(b.matrixWorld.equals(bind[i])));
   const pose = (move,t,dt=1/60) => layer.pose(dt, { move, part:clipAt(move,t) }, {
@@ -100,4 +100,33 @@ test('shoulder swing follows playback phase and a held charge stays braced', () 
     layer.pose(.05,null,{activeAction:'SkillCharge',activeActionTime:t,activeActionDuration:30});
     assert.ok(driven('Spine').y < -.02);
   }
+});
+
+test('eyelids, gaze and free hand pause on hit stop and respect reduced motion', () => {
+  const idle = {grounded:true,speed:0};
+  const {layer,pose}=setup(), reduced=setup(true);
+  for (let i=0;i<133;i++) {
+    layer.pose(1/60,null,idle);
+    reduced.layer.pose(1/60,null,idle);
+  }
+  assert.ok(layer.blink>.95);
+  assert.equal(reduced.layer.blink,0);
+  assert.equal(reduced.layer.gaze,0);
+  for (let i=0;i<15;i++) layer.pose(1/60,null,idle);
+  assert.equal(layer.blink,0);
+  pose(HERO_MOVES.dodge.left,.18);
+  const expression=()=>[layer.blink,layer.gaze,layer.curl];
+  const held=expression();
+  assert.ok(layer.gaze>0 && layer.curl<0);
+  pose(HERO_MOVES.dodge.left,.72,0);
+  assert.deepEqual(expression(),held);
+});
+
+test('one knee leads on ascent and the free arm extends for landing', () => {
+  const {layer,driven}=setup();
+  const air={speed:.3,grounded:false};
+  for (let i=0;i<11;i++) layer.pose(1/60,null,air);
+  assert.ok(driven('ThighR').x-driven('ThighL').x>.09);
+  for (let i=0;i<28;i++) layer.pose(1/60,null,air);
+  assert.ok(driven('ArmL').x<-.19);
 });

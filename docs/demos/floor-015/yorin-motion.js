@@ -27,6 +27,9 @@ export function createYorinMotion(bone, still) {
   }).map(([name, r]) => ({ joint: bone(name), r }));
   const e = new Euler(0, 0, 0, 'YXZ'), desired = new Quaternion();
   let clock = 0, gain = 0, roll = 0;
+  let strideLoad=0, gaze=0, fingerCurl=0, lid=0, airTime=0;
+  const rests = [3.37,4.83,2.79,5.07];
+  let blinkAt=2.15, restIndex=0;
   function drive(name, x, y, z) {
     joints[name].quaternion.slerp(desired.setFromEuler(e.set(x, y, z)), gain);
   }
@@ -43,6 +46,11 @@ export function createYorinMotion(bone, still) {
     gain = 1 - Math.exp(-dt * (name ? 54 : 23));
     let pitch = 0, twist = 0, bank = 0, chin = 0, aim = 0, reach = 0, lift = 0;
     let open = 0, elbow = 0, wrist = 0, guard = 0, tuck = 0, split = 0;
+    let focus=0, curl=0, glance=0;
+    const speed = MathUtils.clamp(state.speed || 0,0,1.2);
+    const push = MathUtils.clamp((speed-strideLoad)*1.55,-1,1);
+    strideLoad += (speed-strideLoad)*(1-Math.exp(-dt*7));
+    airTime = state.grounded ? 0 : airTime+dt;
     if (tumbling) {
       const coil = pulse(u,0,.26,.54), land = pulse(u,.54,.77,1);
       tuck = pulse(u,.11,.43,.81);
@@ -55,6 +63,11 @@ export function createYorinMotion(bone, still) {
       guard = .32*coil - .28*land;
       elbow = .29*tuck;
       wrist = -.18*tuck;
+      open = .28*coil + .31*land;
+      guard += .16*tuck;
+      curl = -.52*coil+.36*tuck-.4*land;
+      focus = .66*tuck;
+      chin -= .09*pulse(u,.59,.72,.92);
     } else if (/^Dodge/.test(name)) {
       const side = name === 'DodgeLeft' ? 1 : name === 'DodgeRight' ? -1 : 0;
       const load = pulse(u,0,.16,.35), glide = pulse(u,.1,.41,.79), catchStep = pulse(u,.48,.76,1);
@@ -65,6 +78,10 @@ export function createYorinMotion(bone, still) {
       aim = -twist;
       lift = .14*(glide - catchStep);
       wrist = .13*(load - glide);
+      glance = side*(.84*load+.47*glide);
+      open = .46*glide - .12*catchStep;
+      curl = -.44*glide + .17*catchStep;
+      focus = .36*glide;
     } else if (name === 'SkillCharge') {
       // The charge can be held for several seconds. Set the shoulder once
       // then follow the breath without restarting the wind-up each cycle.
@@ -78,6 +95,8 @@ export function createYorinMotion(bone, still) {
       elbow = .16*brace;
       wrist = -.09*brace;
       guard = -.13*brace;
+      focus = .47*brace;
+      curl = .36*brace;
     } else if (/Slash|Skill(Slant|Horizontal|Vertical|Thrust)|Cleave|Flurry/.test(name)) {
       const vertical = /Vertical|Cleave/.test(name), thrust = /Thrust|Flurry/.test(name);
       const side = name === 'Slash2' ? -1 : 1;
@@ -108,10 +127,16 @@ export function createYorinMotion(bone, still) {
       elbow = (.18*load - .095*cut + .1*recoil)*power;
       wrist = (thrust ? .07 : .23)*side*(flick - .6*load - .39*recoil)*power;
       guard = (.21*cut - .16*load - .12*recoil)*power;
+      // Pick up the next line before the chest turns and relax the free hand.
+      glance = side*(.68*load - .43*flick);
+      focus = .36*load + .22*cut;
+      curl = .25*load - .43*cut + .28*recoil;
+      chin += .052*load - .045*recoil;
       if (name === 'SkillVertical') {
         // The shared overhead stroke raises both hands. Fan the free arm
         // out from the shoulder to balance the one-handed overhead cut.
         open = .96*load*power;
+        curl -= .63*open;
         bank -= .095*open;
         reach -= .13*open;
         aim += .075*open;
@@ -122,6 +147,20 @@ export function createYorinMotion(bone, still) {
       elbow = .22*brace;
       chin = -.4*pitch;
       guard = .17*brace;
+      focus = .57*brace;
+      curl = .42*brace;
+    } else if (!name && !still && !state.grounded) {
+      // Lead with one knee on takeoff, then extend for landing.
+      const spring = pulse(airTime,0,.18,.55);
+      const fall = smooth(airTime,.21,.53);
+      pitch = .12*spring-.065*fall;
+      bank = .09*spring;
+      chin = .13*fall;
+      tuck = .48*spring;
+      split = .18*spring-.07*fall;
+      guard = .19*fall;
+      open = .52*fall+.15*spring;
+      curl = -.34*fall;
     } else if (!name && !still && state.grounded) {
       // Phase-lock shoulder swing to the actual stride as playback speed
       // changes. A second time source would drift out of sync with the feet.
@@ -129,7 +168,7 @@ export function createYorinMotion(bone, still) {
       const run = smooth(state.speed,.08,.96);
       const swing = run*Math.sin(stride);
       const breath = Math.sin(clock*2.65) * (1 - smooth(state.speed,.03,.62));
-      pitch = -.024*breath + run*(.047+.019*Math.sin(2*stride));
+      pitch = .13*push - .024*breath + run*(.047+.019*Math.sin(2*stride));
       lift = .021*breath + .041*swing;
       twist = -.069*swing;
       aim = -.81*twist;
@@ -138,7 +177,18 @@ export function createYorinMotion(bone, still) {
       elbow = run*(.043+.029*Math.sin(stride-.43));
       bank = .018*Math.sin(clock*1.72) + .048*swing;
       chin = .019*Math.sin(clock*2.65-.6) - .036*run;
-      wrist = .034*Math.sin(clock*2.65-.83);
+      wrist = .034*Math.sin(clock*2.65-.83) - .083*push;
+      curl = .17*run+.056*swing;
+      glance = (1-run)*.24*Math.sin(clock*1.16)*Math.sin(clock*.55);
+    }
+    if (!still) {
+      // Defer spontaneous blinks during a move. Closing is faster than opening.
+      if (clock>=blinkAt && name && clock<blinkAt+.22) blinkAt=clock+.28;
+      const blink = pulse(clock,blinkAt,blinkAt+.072,blinkAt+.206);
+      if (clock>blinkAt+.206) blinkAt=clock+rests[restIndex++%rests.length];
+      lid = Math.max(blink,MathUtils.clamp(focus,0,1)*.38);
+      gaze += (glance-gaze)*(1-Math.exp(-dt*36));
+      fingerCurl += (curl-fingerCurl)*(1-Math.exp(-dt*25));
     }
     drive('Spine',pitch*.46,twist*.42,bank*.5);
     drive('Chest',pitch*.54,twist*.58,bank*.5);
@@ -155,6 +205,9 @@ export function createYorinMotion(bone, still) {
   }
   return {
     pose,
+    get blink() { return lid; },
+    get gaze() { return gaze; },
+    get curl() { return fingerCurl; },
     get rolling() { return roll > 0; },
     // Match the support point as it moves from shoulder to back to boots.
     // Never displace the collision body or pin airborne feet to the ground.

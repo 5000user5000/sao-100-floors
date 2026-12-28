@@ -7,6 +7,7 @@ import { tailor, fastenCape } from './yorin-cut.js';
 import { finish } from './surface-finish.js';
 import { getSmartGltfLoader } from '../../shared/models/rig-loader.js';
 import { withFileUrl } from './disc/files.js';
+import { createSurfaceQueue } from './yorin-parts.js';
 import { createYorinMotion } from './yorin-motion.js';
 import { createStrands } from './hero-strands.js';
 
@@ -33,7 +34,25 @@ const FAR = /* glsl */ `
 const PAINT = /* glsl */ `
   float painted = 0.;
   if (vInk.x > 0.) {
-    vec4 ink = texture2D(uSkin, vInk);
+    // Sweep the lid over the iris in the face island of this 4096px atlas.
+    vec2 px = vInk*4096.;
+    float x = abs(px.x-768.)-337.;
+    float eyes = (1.-smoothstep(178.,214.,abs(x))) * smoothstep(491.,529.,px.y)
+               * (1.-smoothstep(743.,762.,px.y)) * step(1.43,vBindHeight);
+    float iris = (1.-smoothstep(72.,117.,abs(x+12.))) * smoothstep(568.,608.,px.y)
+               * (1.-smoothstep(693.,723.,px.y));
+    vec4 ink = texture2D(uSkin, vInk-vec2(eyes*iris*uEyes.y*(13./4096.),0.));
+    float aa = max(2.,fwidth(px.y));
+    if (eyes>0. && uEyes.x>0.) {
+      float t = clamp(x/165.,-1.,1.);
+      float line = mix(546.+61.*t*t-42.*t, 702.-68.*t*t-28.*t, uEyes.x);
+      float edge = 13.*(1.-.62*t*t);
+      float stroke = 1.-smoothstep(edge-aa,edge+aa,abs(px.y-line));
+      float swept = 1.-smoothstep(line-aa,line+aa,px.y);
+      float weight = eyes*smoothstep(0.,.18,uEyes.x);
+      ink.a *= 1.-weight*max(swept,smoothstep(.70,.97,uEyes.x));
+      ink = mix(ink,vec4(.033,.012,.009,1.),stroke*weight);
+    }
     diffuseColor.rgb = mix(diffuseColor.rgb, ink.rgb, ink.a);
     painted = ink.a;
   }
@@ -60,7 +79,7 @@ const O = [0, 0, 0], PANELS = [
 function material(kind, skin, limbs) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 1, envMapIntensity: kind === 'hair' ? 0.55 : 0.9 });
   m.name = `swordswoman_${kind}`;
-  const own = { uSkin: { value: skin }, uLimbA: { value: limbs.a }, uLimbB: { value: limbs.b } };
+  const own = { uEyes: limbs.eyes, uSkin: { value: skin }, uLimbA: { value: limbs.a }, uLimbB: { value: limbs.b } };
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, own);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 _matter;\nvarying vec4 vMatter;\nvarying float vBindHeight;\nvarying vec2 vInk;\nvarying vec3 vFall;\nattribute vec2 ink;' + (kind === 'body' ? OUTSIDE : ''))
@@ -75,7 +94,7 @@ function material(kind, skin, limbs) {
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMatter = _matter; vInk = ink;\nvBindHeight = 0.;\n#ifdef USE_SKINNING\nvBindHeight = (bindMatrix * vec4(position,1.)).y;\n#endif')
       // hair runs downwards: gravity laid onto the surface, turned with the bones
       .replace('#include <defaultnormal_vertex>', '#include <defaultnormal_vertex>\nvec3 fall = vec3(0., -1., 0.);\n#ifdef USE_SKINNING\nfall = (skinMatrix * vec4(fall, 0.)).xyz;\n#endif\nvFall = normalMatrix * fall;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vMatter;\nvarying float vBindHeight;\nvarying vec2 vInk;\nvarying vec3 vFall;\nuniform sampler2D uSkin;')
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vMatter;\nvarying float vBindHeight;\nvarying vec2 vInk;\nvarying vec3 vFall;\nuniform sampler2D uSkin; uniform vec2 uEyes;')
       .replace('#include <color_fragment>', `diffuseColor.rgb = vColor.rgb;\n${kind === 'hair' ? FAR : PAINT}`)
       .replace('#include <roughnessmap_fragment>', kind === 'hair' ? 'float roughnessFactor = mix(max(.48,vMatter.x), .94, far) * (1.-pin) + pin*.295;' : 'float roughnessFactor = roughness * vMatter.x;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = metalness * vMatter.y;')
       .replace('#include <aomap_fragment>', 'float shut = mix(.35, 1., vMatter.w); reflectedLight.indirectDiffuse *= shut; reflectedLight.indirectSpecular *= shut * shut;' + (kind === 'hair' ? `
@@ -136,18 +155,38 @@ function fitClips(clips, scale) {
 
 export async function loadSwordswoman(clips) {
   const rig = await (await fetch(RIG)).json();
-  const [skin, sword, ...files] = await Promise.all([withFileUrl(SKIN, (u) => new THREE.TextureLoader().loadAsync(u), { now: true }), read('swordswoman_sword.glb'), ...rig.files.map(read)]);
-  skin.colorSpace = THREE.SRGBColorSpace; skin.flipY = false; skin.anisotropy = 8; skin.needsUpdate = true;
   const nodes = rig.bones.map((b) => { const n = new THREE.Bone(); n.name = b.name.replace(/\./g, ''); n.position.fromArray(b.t); n.quaternion.fromArray(b.r); return n; }), byName = new Map(nodes.map((n) => [n.name, n]));
   const model = new THREE.Group(); model.name = 'swordswoman';
   rig.bones.forEach((b, i) => (b.parent ? byName.get(b.parent.replace(/\./g, '')) : model).add(nodes[i]));
-  const limbs = { a: LIMBS.map((l) => new THREE.Vector4(0, 0, 0, l[2])), b: LIMBS.map(() => new THREE.Vector4()) };
+  const limbs = { eyes: {value:new THREE.Vector2()}, a: LIMBS.map((l) => new THREE.Vector4(0, 0, 0, l[2])), b: LIMBS.map(() => new THREE.Vector4()) };
   const inverse = rig.bones.map((b) => new THREE.Matrix4().fromArray(b.ibm)), skeleton = new THREE.Skeleton(nodes, inverse), pieces = { hair: [], body: [] }, frame = new THREE.Matrix4();
-  for (const f of files) f.scene.traverse((n) => { if (!n.isMesh) return; n.updateWorldMatrix(true, false); frame.copy(n.matrixWorld); pieces[/hair/.test(n.name) ? 'hair' : 'body'].push(n.geometry); n.material.dispose(); });
+  const queue = createSurfaceQueue();
+  const loadPart = async file => {
+    const f = await read(file), jobs = [];
+    f.scene.traverse(n => {
+      if (!n.isMesh) return;
+      n.updateWorldMatrix(true,false);
+      const hair = /hair/.test(n.name);
+      tailor(n.geometry,n.matrixWorld,hair);
+      if (!hair) fastenCape(n.geometry,n.matrixWorld,nodes);
+      jobs.push(queue.add(n.geometry,n.matrixWorld,hair));
+      n.material.dispose();
+    });
+    await Promise.all(jobs);
+    return f;
+  };
+  const [skin, sword, ...files] = await Promise.all([
+    withFileUrl(SKIN, u => new THREE.TextureLoader().loadAsync(u), {now:true}),
+    read('swordswoman_sword.glb'), ...rig.files.map(loadPart)
+  ]).finally(queue.stop);
+  skin.colorSpace = THREE.SRGBColorSpace; skin.flipY = false; skin.anisotropy = 8; skin.needsUpdate = true;
+  for (const f of files) f.scene.traverse(n => {
+    if (!n.isMesh) return;
+    frame.copy(n.matrixWorld);
+    pieces[/hair/.test(n.name) ? 'hair' : 'body'].push(n.geometry);
+  });
   const meshes = Object.entries(pieces).filter(([, l]) => l.length).map(([kind, list]) => {
     const mesh = new THREE.SkinnedMesh(join(list, kind), material(kind, skin, limbs)); mesh.name = kind; mesh.frustumCulled = false; mesh.castShadow = mesh.receiveShadow = true;
-    tailor(mesh.geometry, frame, kind === 'hair');
-    if (kind === 'body') fastenCape(mesh.geometry,frame,nodes);
     mesh.bind(skeleton, frame); model.add(mesh); return mesh; // the bind matrix also undoes the 16-bit packing
   });
   const weapon = new THREE.Group(); weapon.name = 'swordswoman_sword';
@@ -156,7 +195,7 @@ export async function loadSwordswoman(clips) {
   const bone = (n) => byName.get(n);
   // every finger has its own three joints: the clips only know one bone for all four, so its bend is shared out
   const fists = ['L', 'R'].map((side) => ({ hand: bone('Hand' + side), all: bone('Fingers' + side), full: side === 'R', now: 0,
-    joints: Object.entries(rig.closed).filter(([n]) => n.endsWith('.' + side)).map(([n, q]) => { const b = bone(n.replace('.', '')); return { b, open: b.quaternion.clone(), shut: new THREE.Quaternion().fromArray(q) }; }) }));
+    joints: Object.entries(rig.closed).filter(([n]) => n.endsWith('.' + side)).map(([n, q]) => { const b = bone(n.replace('.', '')); return { b, finger: Number(n[1]), open: b.quaternion.clone(), shut: new THREE.Quaternion().fromArray(q) }; }) }));
   const y = new THREE.Vector3(), toModel = new THREE.Matrix4();
   const endpoints = LIMBS.flatMap(([a,b],i) => [
     { joint: bone(a), value: limbs.a[i] }, { joint: bone(b), value: limbs.b[i] }
@@ -181,7 +220,7 @@ export async function loadSwordswoman(clips) {
     scabbard.updateWorldMatrix(false,true);
   }
   return {
-    model, meshes, weapon, grip: rig.grip, length: rig.length, height: rig.height, bone, triangles: rig.triangles,
+    model, meshes, weapon, grip: rig.grip, length: rig.length, height: rig.height, bone, triangles: [...meshes,...weapon.children].reduce((n,m) => n+m.geometry.index.count/3,0),
     controls: (still) => createYorinMotion(bone, still),
     animations: fitClips(clips, rig.legs),
     strands: (still) => createStrands({ model, bone, chains: Object.fromEntries(Object.entries(rig.chains).map(([n, c]) => [n, { ...c, ...LOOSE[n.replace(/[\dLR]+$/, '')] }])), still, solids: [...SOLIDS, ...PANELS], sheets: [['Fall0', 'Fall1', 'Fall2', 'Fall3', 'Fall4'], ['Cape0', 'Cape1', 'Cape2', 'Cape3']] }),
@@ -197,11 +236,15 @@ export async function loadSwordswoman(clips) {
       }
     },
     /** Right hand closed round the grip while `holding`; the left one follows the clip. */
-    clench(dt, holding = true) {
+    clench(dt, holding = true, motion) {
+      limbs.eyes.value.set(motion.blink,motion.gaze);
       for (const f of fists) {
         const bend = Math.acos(THREE.MathUtils.clamp(y.set(0, 1, 0).applyQuaternion(f.all.quaternion).y, -1, 1)), want = f.full && holding ? 1 : THREE.MathUtils.clamp((bend - 0.35) / 1.25, 0, 0.92);
         f.now += (want - f.now) * (1 - Math.exp(-dt * 16));
-        for (const j of f.joints) j.b.quaternion.slerpQuaternions(j.open, j.shut, f.now);
+        for (const j of f.joints) {
+          const curl = f.full ? f.now : THREE.MathUtils.clamp(f.now+motion.curl*(.64+.09*j.finger),0,1);
+          j.b.quaternion.slerpQuaternions(j.open,j.shut,curl);
+        }
       }
     },
     /** Puts her longsword back into its scabbard, for when she carries something else. */

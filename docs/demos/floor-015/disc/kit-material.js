@@ -221,6 +221,16 @@ export function createKitMaterial(uniforms, { name = 'disc-kit', side = THREE.Fr
           float polish = 1.-roughnessFactor;
           totalEmissiveRadiance += uLampColor*uLampPower*(diffuseColor.rgb*ls*2.15
             + glint*polish*polish*mix(.53,2.6,kPool));
+          // Water bounce on the first metres above the tide. The reflected
+          // light reaches the underside of piers and breaks across rough stone.
+          float waterBand = 1.-smoothstep(.3,4.5,abs(vKPos.y-uTide));
+          if (waterBand>0. && ln.y<.6) {
+            vec2 tideUv=vKPos.xz*.8+vKPos.y*vec2(.38,-.41);
+            float wave=kNoise(tideUv+uTime*vec2(.073,.043));
+            float caustic=1.-smoothstep(.018,.17,abs(wave-.53));
+            vec3 bounce=vec3(.044,.117,.142)*(.36+caustic);
+            totalEmissiveRadiance+=diffuseColor.rgb*bounce*waterBand*(.6-ln.y)*vKTint.a;
+          }
           float cw = 1.0 - smoothstep(0.62, 1.0, distance(vKPos, uCaveP.xyz) / uCaveP.w);
           if (cw > 0.0) {
             float skylight = smoothstep(-0.3, 0.9, ln.y);
@@ -230,12 +240,21 @@ export function createKitMaterial(uniforms, { name = 'disc-kit', side = THREE.Fr
       .replace('#include <aomap_fragment>', /* glsl */`{ float ao = vKTint.a * mix(1.0, 0.55, kThin * (1.0 - vKTint.a)) * kInst.x;
         // 頂點、實例與螢幕空間都提供接觸陰影，保留漫反射，避免重複遮蔽壓成純黑。
         reflectedLight.indirectDiffuse *= mix(0.27, 1.0, ao); reflectedLight.directDiffuse *= mix(1.0, ao, 0.35);
+        // Warm the sun-facing facets, preserve cooler light in cast shadow.
+        // Mask the soft grazing response with the same crevice AO as the base.
+        float facingSky = clamp((geometryNormal * mat3(viewMatrix)).y*.5+.5,0.,1.);
+        float wrap = 1.-saturate(dot(geometryNormal,geometryViewDir));
+        float rim = wrap*wrap*wrap * smoothstep(.2,.94,ao);
+        reflectedLight.directDiffuse *= vec3(1.085,1.012,.922);
+        reflectedLight.indirectDiffuse *= mix(vec3(1.,.95,.89),vec3(.81,.95,1.11),facingSky);
+        reflectedLight.indirectSpecular += rim*(.025+.115*kPool+.031*kWet)
+          * mix(vec3(.31,.28,.24),vec3(.63,.81,1.),facingSky);
         #if defined( USE_ENVMAP ) && defined( STANDARD )
           reflectedLight.indirectSpecular *= computeSpecularOcclusion(saturate(dot(geometryNormal, geometryViewDir)), ao, material.roughness);
         #endif
       }`);
   };
-  m.customProgramCacheKey = () => 'f015-disc-kit-13'; return m;
+  m.customProgramCacheKey = () => 'f015-disc-kit-14'; return m;
 }
 /** 將 kit GLB 的一個 mesh 轉成執行期幾何：位置還原成 float32，其餘維持壓縮格式。 */
 export function toKitGeometry(mesh) {
