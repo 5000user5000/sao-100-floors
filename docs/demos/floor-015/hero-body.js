@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: true
+// ai_assisted: true · human_reviewed: false
 // Footwork and weight on top of the shared clips: hips that drop, feet that step into a blow and stay on the ground,
 // a chest that winds up and follows through, eyes on the target, and a coat that lags behind the body.
 // Runs after the mixer each frame and only turns bones, so it works on any clip.
@@ -47,9 +47,10 @@ export function createHeroBody({ pivot, model, bone, build = 1, still = false })
   const q = new THREE.Quaternion(), qp = new THREE.Quaternion(), d = new THREE.Quaternion(), qw = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ');
   const H = new THREE.Vector3(), K = new THREE.Vector3(), A = new THREE.Vector3(), T = new THREE.Vector3(), K2 = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), fwd = new THREE.Vector3(), pole = new THREE.Vector3(), look = new THREE.Vector3();
 
+  const worldPos = new THREE.Vector3(), worldScale = new THREE.Vector3();
   /** Turns a bone by `delta`, given in world axes. */
   const turnWorld = (node, delta) => {
-    node.parent.getWorldQuaternion(qp);
+    node.parent.matrixWorld.decompose(worldPos, qp, worldScale);
     node.quaternion.premultiply(q.copy(qp).invert().multiply(delta).multiply(qp));
   };
   /** Same, given in the hero's own axes: x to the left hand, y up, z ahead. */
@@ -62,7 +63,7 @@ export function createHeroBody({ pivot, model, bone, build = 1, still = false })
     keys = move?.body || null; lead = move?.lead || 1; k = 0; held = null;
   }
 
-  function step(dt, { grounded = true, target = null, busy = false } = {}) {
+  function step(dt, { grounded = true, target = null, motion = null, busy = false } = {}) {
     if (!ok) return;
     bodyAt(keys, k, want);
     if (held) for (const n of NAMES) want[n] = held[n] || 0;
@@ -92,11 +93,12 @@ export function createHeroBody({ pivot, model, bone, build = 1, still = false })
     pivot.getWorldQuaternion(qw);
     fwd.set(0, 0, 1).applyQuaternion(qw);
 
-    const floor = here.y, feet = grounded;
-    if (feet) for (const l of legs) { l.foot.getWorldPosition(l.ankle); l.foot.getWorldQuaternion(l.turn); }
+    const floor = here.y, feet = grounded && !motion?.rolling;
+    if (grounded && motion?.rolling) motion.settle(pivot, floor);
+    if (feet) for (const l of legs) { l.ankle.setFromMatrixPosition(l.foot.matrixWorld); l.foot.getWorldQuaternion(l.turn); }
 
     // Hips. A clip that already crouches or turns its hips aside gets less of the move's own drop and stride
-    pelvis.getWorldPosition(a);
+    a.setFromMatrixPosition(pelvis.matrixWorld);
     now.drop = Math.min(now.drop, Math.max(0, a.y - here.y - now.hop - 0.72));
     a.set(0, 0, 1).applyQuaternion(pelvis.getWorldQuaternion(q)).setY(0).normalize();
     now.lunge *= clamp(a.dot(fwd) * 1.25, 0.2, 1);
@@ -108,12 +110,16 @@ export function createHeroBody({ pivot, model, bone, build = 1, still = false })
     const tw = -now.twist * 0.72, lean = now.lean * 0.72, tilt = -now.tilt;
     if (tw || lean || tilt || bank) {
       turnOwn(pelvis, lean * 0.3, tw * 0.35, tilt * 0.4 + bank * 0.6);
-      pelvis.updateMatrixWorld(true);
+      // Only the path to the next pivot needs updating here. Refresh
+      // legs and both arms once all three rotations have been composed.
+      pelvis.updateWorldMatrix(false,false);
+      spine.parent.updateWorldMatrix(false,false);
       turnOwn(spine, lean * 0.4, tw * 0.4, tilt * 0.35 + bank * 0.4);
-      spine.updateMatrixWorld(true);
+      spine.updateWorldMatrix(false,false);
+      chest.parent.updateWorldMatrix(false,false);
       turnOwn(chest, lean * 0.3, tw * 0.35, tilt * 0.25);
-      chest.updateMatrixWorld(true);
-    } else pelvis.updateMatrixWorld(true);
+    }
+    pelvis.updateMatrixWorld(true);
 
     if (keys) { // a clip that already bows must not fold in half once the move leans too
       a.set(0, 1, 0).applyQuaternion(chest.getWorldQuaternion(q).multiply(d.copy(chestUp).invert()));
@@ -135,7 +141,7 @@ export function createHeroBody({ pivot, model, bone, build = 1, still = false })
     // Eyes: on the target when there is one, otherwise level while the body leans
     let ly = tw * -0.75, lp = lean * -0.6;
     if (target && !busy) {
-      head.getWorldPosition(A);
+      A.setFromMatrixPosition(head.matrixWorld);
       look.copy(target).sub(A);
       const flat = Math.hypot(look.x, look.z), y = wrap(Math.atan2(look.x, look.z) - yaw);
       if (Math.abs(y) < 1.9) { ly = clamp(y, -0.95, 0.95); lp = clamp(-Math.atan2(look.y, flat), -0.5, 0.4); }
@@ -159,37 +165,41 @@ export function createHeroBody({ pivot, model, bone, build = 1, still = false })
       for (const c of coat) {
         const x = c.front ? Math.min(0, -sway.x * 0.4) : Math.max(-0.08, sway.x);
         turnOwn(c.b, x * c.gain, 0, sway.z * c.gain);
+        c.b.updateWorldMatrix(false,false); // next panel link uses this parent
       }
     }
     pivot.updateMatrixWorld(true);
     measureLegs();
-    drape();
+    drape(false, grounded && motion?.rolling ? floor : -Infinity);
     if (handR && blade.drawn) clearBlade(grounded ? floor + 0.03 : -Infinity);
   }
 
   function measureLegs() {
     legs.forEach((l, i) => {
       const [th, ca, fo] = legCaps[i];
-      l.thigh.getWorldPosition(th.a); l.calf.getWorldPosition(th.b); ca.a.copy(th.b); l.foot.getWorldPosition(ca.b);
-      fo.a.copy(ca.b); if (toes[i]) toes[i].getWorldPosition(fo.b); else fo.b.copy(fo.a);
+      th.a.setFromMatrixPosition(l.thigh.matrixWorld); th.b.setFromMatrixPosition(l.calf.matrixWorld); ca.a.copy(th.b); ca.b.setFromMatrixPosition(l.foot.matrixWorld);
+      fo.a.copy(ca.b); if (toes[i]) fo.b.setFromMatrixPosition(toes[i].matrixWorld); else fo.b.copy(fo.a);
     });
   }
 
+  const hipFrame = new THREE.Quaternion();
   /** Lifts the coat off the legs: every joint of every strand is moved out past the leg that would come through it.
    *  With `fit` it only notes how closely this coat hangs when the hero stands still, which is never too close. */
-  function drape(fit = false) {
-    pelvis.getWorldQuaternion(q);
-    pelvis.getWorldPosition(H);
-    side.set(1, 0, 0).applyQuaternion(q).setY(0).normalize();
+  function drape(fit = false, floor = -Infinity) {
+    // turnWorld reuses q for each joint. All six panels need the same
+    // pelvis frame, even after the first panel has hit a leg.
+    pelvis.getWorldQuaternion(hipFrame);
+    H.setFromMatrixPosition(pelvis.matrixWorld);
+    side.set(1, 0, 0).applyQuaternion(hipFrame).setY(0).normalize();
     reach.fill(-9);
     strands.forEach((st, n) => {
       const row = st.side > 0 ? 0 : 3;
-      const o = st.dir.copy(st.out).applyQuaternion(q);
+      const o = st.dir.copy(st.out).applyQuaternion(hipFrame);
       o.y = 0; o.normalize();
       for (let i = 0; i < 3; i++) {
         const node = st.links[i];
-        node.getWorldPosition(K);
-        if (i < 2) st.links[i + 1].getWorldPosition(A);
+        K.setFromMatrixPosition(node.matrixWorld);
+        if (i < 2) A.setFromMatrixPosition(st.links[i + 1].matrixWorld);
         else A.copy(st.tip).applyMatrix4(node.matrixWorld);
         const len = A.distanceTo(K);
         T.copy(A);
@@ -214,8 +224,15 @@ export function createHeroBody({ pivot, model, bone, build = 1, still = false })
           if (need <= 1e-4) break;
           T.addScaledVector(o, need);
           T.sub(K).normalize();
-          if (T.y > LIMP) { T.y = 0; T.setLength(Math.sqrt(1 - LIMP * LIMP)); T.y = LIMP; } // cloth never stands straight out
+          if (floor === -Infinity && T.y > LIMP) { T.y = 0; T.setLength(Math.sqrt(1 - LIMP * LIMP)); T.y = LIMP; } // cloth never stands straight out
           T.setLength(len).add(K);
+        }
+        // While rolling the coat can fold upward against the ground.
+        if (T.y < floor + .055) {
+          const rise = Math.min(len, floor + .055 - K.y);
+          T.sub(K).setY(0);
+          if (T.lengthSq() < 1e-10) T.copy(o);
+          T.setLength(Math.sqrt(Math.max(0, len*len - rise*rise))).setY(rise).add(K);
         }
         if (T.distanceToSquared(A) > 1e-7) {
           turnWorld(node, d.setFromUnitVectors(a.subVectors(A, K).normalize(), b.subVectors(T, K).normalize()));
@@ -235,11 +252,11 @@ export function createHeroBody({ pivot, model, bone, build = 1, still = false })
 
   /** Turns the wrist just enough that the blade misses the ground, the legs, the trunk and the head. */
   function clearBlade(floor) {
-    pelvis.getWorldPosition(trunk.a); chest.getWorldPosition(trunk.b);
-    head.getWorldPosition(skull.a); skull.b.copy(skull.a).y += 0.16;
+    trunk.a.setFromMatrixPosition(pelvis.matrixWorld); trunk.b.setFromMatrixPosition(chest.matrixWorld);
+    skull.a.setFromMatrixPosition(head.matrixWorld); skull.b.copy(skull.a).y += 0.16;
     skull.a.y += 0.03;
     for (let n = 0; n < 10; n++) {
-      handR.getWorldPosition(K);
+      K.setFromMatrixPosition(handR.matrixWorld);
       A.copy(blade.dir).applyQuaternion(handR.getWorldQuaternion(qp));
       let deep = 0.004, at = 1;
       for (let i = 2; i <= 9; i++) {
@@ -263,7 +280,7 @@ export function createHeroBody({ pivot, model, bone, build = 1, still = false })
 
   /** Two-bone leg: puts the ankle where the step wants it and keeps the sole as the clip had it. */
   function plant(l) {
-    l.thigh.getWorldPosition(H); l.calf.getWorldPosition(K); l.foot.getWorldPosition(A);
+    H.setFromMatrixPosition(l.thigh.matrixWorld); K.setFromMatrixPosition(l.calf.matrixWorld); A.setFromMatrixPosition(l.foot.matrixWorld);
     T.copy(l.ankle);
     T.y = Math.max(T.y, here.y + 0.088); // the ankle's own height above the sole
     const up = H.distanceTo(K), low = K.distanceTo(A);
@@ -277,7 +294,7 @@ export function createHeroBody({ pivot, model, bone, build = 1, still = false })
     K2.copy(H).addScaledVector(b, along).addScaledVector(pole, Math.sqrt(Math.max(0, up * up - along * along)));
     turnWorld(l.thigh, d.setFromUnitVectors(a.subVectors(K, H).normalize(), b.subVectors(K2, H).normalize()));
     l.thigh.updateMatrixWorld(true);
-    l.calf.getWorldPosition(K); l.foot.getWorldPosition(A);
+    K.setFromMatrixPosition(l.calf.matrixWorld); A.setFromMatrixPosition(l.foot.matrixWorld);
     turnWorld(l.calf, d.setFromUnitVectors(a.subVectors(A, K).normalize(), b.subVectors(T, K).normalize()));
     l.calf.updateMatrixWorld(true);
     l.calf.getWorldQuaternion(qp);
@@ -285,7 +302,7 @@ export function createHeroBody({ pivot, model, bone, build = 1, still = false })
     l.foot.updateMatrixWorld(true);
     const toe = toes[l.lead > 0 ? 0 : 1];
     if (!toe) return;
-    toe.getWorldPosition(K); l.foot.getWorldPosition(A);
+    K.setFromMatrixPosition(toe.matrixWorld); A.setFromMatrixPosition(l.foot.matrixWorld);
     if (K.y < here.y + 0.03) { // toes up, until the sole lies on the ground
       T.copy(K); T.y = here.y + 0.03;
       turnWorld(l.foot, d.setFromUnitVectors(a.subVectors(K, A).normalize(), b.subVectors(T, A).normalize()));

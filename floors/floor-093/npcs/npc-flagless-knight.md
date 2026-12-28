@@ -1,6 +1,6 @@
 ---
 character_id: "char-f093-flagless-knight"
-name_zh: "席格・殘光【暫名】"
+name_zh: "席格・殘光"
 name_en: "Sieg Afterglow (working name)"
 role: "守誓騎士團無旗騎士 / 眠櫻庭的守門人"
 home_floor: 93
@@ -11,7 +11,7 @@ ai_role: "依 README 的人物定位撰寫人物卡，情節由 AI 提案；已�
 human_curator: "@NatsusakaCalice"
 ---
 
-# 🧑‍🎨 人物檔案：席格・殘光【暫名】
+# 🧑‍🎨 人物檔案：席格・殘光
 
 > 本卡的「十二年」為系統居民的設定年資，不與 [`lore/TIMELINE.md`](../../../lore/TIMELINE.md) 的玩家時間軸衝突。樓層的祕密見 [`README.md`](../README.md) 第 0 節。
 

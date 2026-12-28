@@ -34,6 +34,9 @@ import { createFollowCamera } from '../../shared/camera/follow-camera.js';
 import { createBossCameraState } from './boss-camera.js';
 import { createBossAttackFx } from './attack-fx.js';
 import { createBossWaves, hallWater, waveRise } from './boss-wave.js';
+import { finish } from './surface-finish.js';
+import { saltMantle } from './salt-mantle.js';
+import { arcade, fitGate, saltPier, stamp } from './sluice-craft.js';
 import { sight } from './sight.js';
 import { createFloor15Stats } from './floor-systems.js';
 import { loadFloor15Model, getFloor15ModelLoader } from './world-assets.js';
@@ -187,10 +190,10 @@ function makeSaltCrustFloorPBR() {
   for (let i = 0; i < 48; i++) {
     const cx = ((i * 97) % size);
     const cy = ((i * 151 + 43) % size);
-    const rad = 28 + (i % 5) * 14;
+    const rad = 10 + (i % 5) * 7;
     const g = dCtx.createRadialGradient(cx, cy, 4, cx, cy, rad);
-    g.addColorStop(0, 'rgba(221, 216, 206, 0.72)');
-    g.addColorStop(0.55, 'rgba(206, 204, 196, 0.42)');
+    g.addColorStop(0, 'rgba(221, 216, 206, 0.25)');
+    g.addColorStop(0.55, 'rgba(206, 204, 196, 0.18)');
     g.addColorStop(1, 'rgba(180, 185, 190, 0)');
     dCtx.fillStyle = g;
     dCtx.beginPath();
@@ -214,7 +217,14 @@ function makeSaltCrustFloorPBR() {
     dCtx.fillRect(px, py, 2, 2);
   }
 
-  const dImg = dCtx.getImageData(0, 0, size, size).data;
+  const grain = dCtx.getImageData(0, 0, size, size);
+  const dImg = grain.data;
+  for (let i = 0; i < size * size; i++) {
+    const v = Math.sin(i * 71.31) * 12684.79;
+    const lift = (v - Math.floor(v) - 0.36) * 23;
+    for (let k = 0; k < 3; k++) dImg[4*i+k] += lift;
+  }
+  dCtx.putImageData(grain, 0, 0);
   const height = new Float32Array(size * size);
   for (let i = 0; i < size * size; i++) height[i] = dImg[i * 4] / 255;
 
@@ -268,10 +278,22 @@ function makeSaltCrystalPBR() {
   }
   for (let k = 0; k < 420; k++) {
     ctx.fillStyle = k % 3 === 0 ? 'rgba(235,232,224,0.38)' : 'rgba(34,42,52,0.22)';
-    ctx.fillRect((k * 59) % size, (k * 97) % size, 3, 2);
+    ctx.fillRect((k * 59) % size, (k * 97) % size, 1, 1);
   }
 
-  const dImg = ctx.getImageData(0, 0, size, size).data;
+  // Cleaved facets break across the sediment lines instead of stretching the
+  // same horizontal striations all the way around every column.
+  const pixels = ctx.getImageData(0, 0, size, size);
+  const dImg = pixels.data;
+  const original = dImg.slice();
+  for (let y=0; y<size; y++) for (let x=0; x<size; x++) {
+    const bend = Math.sin(x*Math.PI/32)*3 + 7*Math.cos(x*Math.PI/64+y*0.041);
+    const offset = Math.min(size-1,Math.max(0,Math.round(y+bend)));
+    const edge = Math.sin(x*0.19 + y*0.014 + Math.sin(y*0.032));
+    const shine = edge > 0.82 ? 15 : edge*8;
+    for (let k=0;k<3;k++) dImg[4*(x+y*size)+k] = original[4*(x+offset*size)+k]+shine;
+  }
+  ctx.putImageData(pixels,0,0);
   const h = new Float32Array(size * size);
   for (let i = 0; i < size * size; i++) h[i] = dImg[i * 4] / 255;
 
@@ -279,7 +301,7 @@ function makeSaltCrystalPBR() {
   map.wrapS = map.wrapT = THREE.RepeatWrapping;
   map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = 8;
-  const normalMap = buildNormalFromHeight(h, size, 3.8);
+  const normalMap = buildNormalFromHeight(h, size, 1.5);
   return { map, normalMap };
 }
 
@@ -447,6 +469,18 @@ function buildWarhammerMesh() {
   spike.position.y = 1.32;
   g.add(spike);
 
+  const bands = [], studs = [];
+  for (let i=0; i<20; i++) bands.push(new THREE.Matrix4().makeTranslation(0,0.04+i*0.034,0));
+  stamp(g,new THREE.CylinderGeometry(0.028,0.029,0.029,12),gripMat,bands);
+  for (const side of [-1,1]) {
+    for (const z of [-0.135,0,0.135]) {
+      studs.push(new THREE.Matrix4().makeTranslation(side*0.12,1.14,z));
+    }
+  }
+  stamp(g,new THREE.IcosahedronGeometry(0.026),bronzeMat,studs);
+  stamp(g,new THREE.BoxGeometry(0.247,0.226,0.025),bronzeMat,
+    [-0.14,0.14].map(z => new THREE.Matrix4().makeTranslation(0,1.14,z)));
+  finish(steelMat);
   return { group: g, bladeMat: steelMat };
 }
 
@@ -594,6 +628,7 @@ function buildCrassusBossRig(ironPbr, saltPbr) {
   });
 
   // Main domed sea-rock crustacean carapace (width ~4.8m, length ~6.4m)
+  finish(carapaceMat, 'shell');
   const mainShell = new THREE.Mesh(new THREE.DodecahedronGeometry(2.55, 2), carapaceMat);
   mainShell.scale.set(1.08, 0.64, 1.28);
   mainShell.position.set(0, 2.35, -0.3);
@@ -709,13 +744,11 @@ function buildCrassusBossRig(ironPbr, saltPbr) {
   rImpactCrown.castShadow = true;
   rHammerGroup.add(rImpactCrown);
 
-  // Iron mineral ore knuckles studded around hammer rim
-  for (let k = 0; k < 5; k++) {
-    const ka = -0.9 + k * 0.45;
-    const stud = new THREE.Mesh(new THREE.DodecahedronGeometry(0.28, 0), sawToothMat);
-    stud.position.set(Math.sin(ka) * 0.72, Math.cos(ka) * 0.62, 2.75);
-    rHammerGroup.add(stud);
-  }
+  stamp(rHammerGroup, new THREE.DodecahedronGeometry(0.28, 0), sawToothMat,
+    Array.from({length:5}, (_,k) => {
+      const a = -0.9 + k*0.45;
+      return new THREE.Matrix4().makeTranslation(Math.sin(a)*0.72,Math.cos(a)*0.62,2.75);
+    }));
 
   const rSaltCap = new THREE.Mesh(new THREE.DodecahedronGeometry(0.84, 0), saltMat);
   rSaltCap.scale.set(1.05, 0.56, 1.28);
@@ -756,56 +789,56 @@ function buildCrassusBossRig(ironPbr, saltPbr) {
   lInnerBlade.position.set(-0.34, -0.12, 1.28);
   lSawGroup.add(lInnerBlade);
 
-  for (let t = 0; t < 6; t++) {
-    const tooth = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.38, 4), sawToothMat);
-    tooth.position.set(-0.08, 0.06, 0.45 + t * 0.42);
-    tooth.rotation.z = Math.PI * 0.5;
-    lSawGroup.add(tooth);
-  }
+  stamp(lSawGroup, new THREE.ConeGeometry(0.11,0.38,4), sawToothMat,
+    Array.from({length:6}, (_,k) => new THREE.Matrix4().makeRotationZ(Math.PI/2)
+      .setPosition(-0.08,0.06,0.45+k*0.42)));
 
   // DRAGGING BROKEN BRONZE SLUICE CHAIN anchored to right dorsal carapace
   const chainGroup = new THREE.Group();
   chainGroup.position.set(-1.35, 2.85, -1.55);
   body.add(chainGroup);
-  const chainLinks = [];
-  for (let i = 0; i < 11; i++) {
-    const link = new THREE.Mesh(new THREE.TorusGeometry(0.30, 0.085, 7, 12), bronzeTrimMat);
-    link.position.set(-i * 0.15, -i * 0.24, -i * 0.44);
-    link.rotation.set(i % 2 === 0 ? 0.35 : Math.PI * 0.5, 0.2, 0.15);
-    link.castShadow = true;
-    chainGroup.add(link);
-    chainLinks.push(link);
+  // Keep articulated transforms independent, but submit all eight legs
+  // in three batches and the eleven links in one.
+  const links = Array.from({length:11}, (_,i) => new THREE.Matrix4()
+    .makeRotationFromEuler(new THREE.Euler(i%2 ? Math.PI/2 : .35,.2,.15))
+    .setPosition(-i*.15,-i*.24,-i*.44));
+  const chain = stamp(chainGroup,new THREE.TorusGeometry(.30,.085,7,12),bronzeTrimMat,links,true);
+  const hips = [];
+  for (const side of [-1,1]) for (let idx=0;idx<4;idx++) {
+    hips.push({side,idx,
+      base:new THREE.Vector3(side*2,1.75,.95-idx*1.05),
+      femur:new THREE.Matrix4().makeRotationZ(-side*1.02).setPosition(side*.85,.42,0),
+      knee:new THREE.Matrix4().makeTranslation(side*1.72,.84,0),
+      tibia:new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(Math.PI,0,side*.22))
+        .setPosition(side*2.02,-.45,0)});
   }
-
-  // 8 ARTICULATED KING-CRAB LEGS (high angled knee joints + armored tips)
-  const legs = [];
-  for (let side of [-1, 1]) {
-    for (let idx = 0; idx < 4; idx++) {
-      const hip = new THREE.Group();
-      const zOff = 0.95 - idx * 1.05;
-      hip.position.set(side * 2.0, 1.75, zOff);
-
-      const femur = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 2.05, 7), carapaceMat);
-      femur.position.set(side * 0.85, 0.42, 0);
-      femur.rotation.z = -side * 1.02;
-      femur.castShadow = true;
-      hip.add(femur);
-
-      const knee = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 7), bronzeTrimMat);
-      knee.position.set(side * 1.72, 0.84, 0);
-      hip.add(knee);
-
-      const tibia = new THREE.Mesh(new THREE.ConeGeometry(0.25, 2.65, 7), darkJointMat);
-      tibia.position.set(side * 2.02, -0.45, 0);
-      tibia.rotation.z = side * 0.22;
-      tibia.rotation.x = Math.PI;
-      tibia.castShadow = true;
-      hip.add(tibia);
-
-      body.add(hip);
-      legs.push({ hip, side, idx, baseZ: zOff });
-    }
+  const limbs = {
+    femur:stamp(body,new THREE.CylinderGeometry(.22,.28,2.05,7),carapaceMat,hips.map(h=>h.femur),true),
+    knee:stamp(body,new THREE.SphereGeometry(.28,8,7),bronzeTrimMat,hips.map(h=>h.knee)),
+    tibia:stamp(body,new THREE.ConeGeometry(.25,2.65,7),darkJointMat,hips.map(h=>h.tibia),true)
+  };
+  const joint = new THREE.Matrix4(), part = new THREE.Matrix4(), rotation = new THREE.Euler();
+  const pieces = Object.entries(limbs);
+  for (const batch of [chain,...Object.values(limbs)]) {
+    batch.frustumCulled = false;
+    batch.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   }
+  function scuttle(time, stalking, fast) {
+    const freq = stalking ? (fast ? 7.5 : 5.6) : 1.8;
+    hips.forEach(({side,idx,base},i) => {
+      const wave = Math.sin(time*freq+idx*1.4+(side>0?0:Math.PI));
+      rotation.set(0,wave*(stalking ? .24 : .05),Math.max(0,wave)*(stalking ? .16 : .03)*side);
+      joint.makeRotationFromEuler(rotation).setPosition(base);
+      for (const [name,batch] of pieces) batch.setMatrixAt(i,part.multiplyMatrices(joint,hips[i][name]));
+    });
+    for (const [,batch] of pieces) batch.instanceMatrix.needsUpdate = true;
+    links.forEach((m,i) => {
+      rotation.set(i%2 ? Math.PI/2 : .35,Math.sin(time*3.4-i*.4)*.22,.15);
+      chain.setMatrixAt(i,m.makeRotationFromEuler(rotation).setPosition(-i*.15,-i*.24,-i*.44));
+    });
+    chain.instanceMatrix.needsUpdate = true;
+  }
+  scuttle(0,false,false);
 
   return {
     root,
@@ -813,8 +846,7 @@ function buildCrassusBossRig(ironPbr, saltPbr) {
     rightClaw,
     leftClaw,
     chainGroup,
-    chainLinks,
-    legs,
+    scuttle,
     eyeStalks,
     eyeMat,
     bellyWeakMat,
@@ -1051,11 +1083,11 @@ export class Floor015BossGame {
     this.cinemaPipeline?.setMood('afternoon');
 
     // Cool coastal fjord skylight + deep sea bounce hemisphere
-    const hemi = new THREE.HemisphereLight(0xaad8f5, 0x1a3040, 0.92);
+    const hemi = new THREE.HemisphereLight(0xc4def1, 0x766258, 1.22);
     this.scene.add(hemi);
 
     // 5500K crisp daylight pouring from the skylight oculus
-    const sunKey = new THREE.DirectionalLight(0xd9f0ff, 2.45);
+    const sunKey = new THREE.DirectionalLight(0xffebce, 2.76);
     sunKey.position.set(12, 34, 14.5);
     sunKey.castShadow = true;
     sunKey.shadow.mapSize.set(2048, 2048);
@@ -1069,7 +1101,7 @@ export class Floor015BossGame {
     this.scene.add(sunKey);
 
     // Dramatic rim highlight from northern sluice skylight gap
-    const rim = new THREE.DirectionalLight(0x52c2e8, 1.05);
+    const rim = new THREE.DirectionalLight(0x86cfed, 1.72);
     rim.position.set(-13, 18, -29);
     this.scene.add(rim);
 
@@ -1099,8 +1131,8 @@ export class Floor015BossGame {
       normalMap: saltFloorPbr.normalMap,
       normalScale: new THREE.Vector2(1.1, 1.1),
       roughnessMap: saltFloorPbr.roughnessMap,
-      roughness: 0.78,
-      metalness: 0.14
+      roughness: 0.97,
+      metalness: 0.04
     });
     const floor = new THREE.Mesh(new THREE.CircleGeometry(HALL.radius + 0.6, 72), floorMat);
     floor.rotation.x = -Math.PI / 2;
@@ -1140,7 +1172,7 @@ export class Floor015BossGame {
 
     // Overhead Oculus Dome Ring + Visible Floor 16 Steel Girder Underside (20% Steel Visibility)
     const ironMat = new THREE.MeshStandardMaterial({
-      color: 0x46515e,
+      color: 0x8a929b,
       map: ironPbr.map,
       normalMap: ironPbr.normalMap,
       roughnessMap: ironPbr.roughnessMap,
@@ -1148,7 +1180,7 @@ export class Floor015BossGame {
       metalness: 0.82
     });
     const bronzeMat = new THREE.MeshStandardMaterial({
-      color: 0x6e593d,
+      color: 0xc29258,
       map: ironPbr.map,
       normalMap: ironPbr.normalMap,
       normalScale: new THREE.Vector2(1.4, 1.4),
@@ -1166,17 +1198,17 @@ export class Floor015BossGame {
     steelRing.position.y = HALL.height - 0.3;
     this.scene.add(steelRing);
 
+    arcade(this.scene, wallMat, ironMat, bronzeMat);
+
+    // Grazing amber key across the floodgate, warm against the open skylight.
+    const gateLight = new THREE.PointLight(0xffaf62,275,24,1.55);
+    gateLight.position.set(0,16,-21);
+    this.scene.add(gateLight);
+
     // 12 Vertical Riveted Steel Structural Trusses & Warm Anti-Rust Harbor Lanterns
     const glowTex = makeGlowSpriteTex('rgba(255, 224, 150, 0.95)', 'rgba(240, 145, 50, 0.42)');
     for (let i = 0; i < 12; i++) {
       const a = (i / 12) * Math.PI * 2;
-      const gx = Math.sin(a) * (HALL.radius - 0.7);
-      const gz = Math.cos(a) * (HALL.radius - 0.7);
-      const truss = new THREE.Mesh(new THREE.BoxGeometry(1.2, HALL.height, 1.4), ironMat);
-      truss.position.set(gx, HALL.height / 2, gz);
-      truss.rotation.y = a;
-      this.scene.add(truss);
-
       // Warm amber bronze oil lantern hanging above the +5.5m walkway
       if (i % 2 === 1) {
         const lx = Math.sin(a) * (HALL.radius - 2.2);
@@ -1240,22 +1272,12 @@ export class Floor015BossGame {
     this.sluiceLeftDoor.position.set(-2.9, 7.6, -0.2);
     const leftLeaf = new THREE.Mesh(new THREE.BoxGeometry(5.6, 15.2, 0.9), bronzeMat);
     this.sluiceLeftDoor.add(leftLeaf);
-    for (let ribY = -5.5; ribY <= 5.5; ribY += 2.75) {
-      const rib = new THREE.Mesh(new THREE.BoxGeometry(5.7, 0.48, 1.15), frameMat);
-      rib.position.y = ribY;
-      this.sluiceLeftDoor.add(rib);
-    }
     this.sluiceGroup.add(this.sluiceLeftDoor);
 
     this.sluiceRightDoor = new THREE.Group();
     this.sluiceRightDoor.position.set(2.9, 7.6, -0.2);
     const rightLeaf = new THREE.Mesh(new THREE.BoxGeometry(5.6, 15.2, 0.9), bronzeMat);
     this.sluiceRightDoor.add(rightLeaf);
-    for (let ribY = -5.5; ribY <= 5.5; ribY += 2.75) {
-      const rib = new THREE.Mesh(new THREE.BoxGeometry(5.7, 0.48, 1.15), frameMat);
-      rib.position.y = ribY;
-      this.sluiceRightDoor.add(rib);
-    }
     this.sluiceGroup.add(this.sluiceRightDoor);
 
     // Giant sluice counterweight gear wheels
@@ -1266,6 +1288,8 @@ export class Floor015BossGame {
       this.sluiceGroup.add(gear);
       this.sluiceGears.push(gear);
     });
+
+    fitGate(this, ironMat, bronzeMat);
 
     // Twin red-copper tidal warning lamps on the sluice frame
     this.sluiceAlarmMat = new THREE.MeshStandardMaterial({
@@ -1338,14 +1362,7 @@ export class Floor015BossGame {
       core.receiveShadow = true;
       intactMesh.add(core);
 
-      // Crystalline side shards jutting from the column
-      for (let k = 0; k < 5; k++) {
-        const ka = (k / 5) * Math.PI * 2;
-        const shard = new THREE.Mesh(new THREE.ConeGeometry(0.55, 2.8, 5), saltPillarMat);
-        shard.position.set(Math.cos(ka) * 1.15, 1.4 + (k % 2) * 1.2, Math.sin(ka) * 1.15);
-        shard.rotation.z = (k % 2 === 0 ? 0.16 : -0.16);
-        intactMesh.add(shard);
-      }
+      saltPier(intactMesh, saltPillarMat, this.pillars.length);
 
       // Timber/iron bridgehead cap at +5.8m linking toward the outer ring
       const cap = new THREE.Mesh(new THREE.CylinderGeometry(1.9, 1.6, 0.45, 8), thinIron);
@@ -1414,6 +1431,7 @@ export class Floor015BossGame {
     const cableMat = sight.patch(new THREE.MeshStandardMaterial({ color: 0x627080, roughness: 0.35, metalness: 0.88 }));
     const rungMat = sight.patch(deckMat.clone());
 
+    const posts = [], cables = [], decks = [], ramps = [];
     for (let i = 0; i < segCount; i++) {
       // Angle 0 = South (+Z), +/-PI = North (-Z)
       const a0 = -Math.PI + (i / segCount) * Math.PI * 2;
@@ -1436,42 +1454,39 @@ export class Floor015BossGame {
       const arcW = (outerR - innerR);
       const midR = (innerR + outerR) * 0.5;
       const segLen = midR * (a1 - a0) + 0.55;
-      const segMesh = new THREE.Mesh(
-        new THREE.BoxGeometry(segLen, isRamp ? elev + 0.4 : 0.45, arcW),
-        isRamp ? stoneStepMat : deckMat
-      );
-      segMesh.position.set(
-        Math.sin(aMid) * midR,
-        isRamp ? elev * 0.5 : elev - 0.22,
-        Math.cos(aMid) * midR
-      );
-      segMesh.rotation.y = aMid;
-      segMesh.castShadow = true;
-      segMesh.receiveShadow = true;
-      this.scene.add(segMesh);
+      const cuttable = !isRamp && (Math.abs(absFromSouth-Math.PI*.5)<.18 || absFromSouth>Math.PI-.22);
+      const transform = new THREE.Matrix4().makeRotationY(aMid)
+        .setPosition(Math.sin(aMid)*midR,isRamp ? elev*.5 : elev-.22,Math.cos(aMid)*midR);
+      const height = isRamp ? elev+.4 : .45;
+      if (cuttable) {
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(segLen,height,arcW),deckMat);
+        mesh.applyMatrix4(transform);
+        mesh.castShadow = mesh.receiveShadow = true;
+        this.scene.add(mesh);
+        this.bridges.push({angle:aMid,mesh,intact:true});
+      } else {
+        (isRamp ? ramps : decks).push(transform.scale(new THREE.Vector3(segLen,height,arcW)));
+      }
 
       // Outer iron handrail posts & suspension cables anchoring to the chamber wall
       if (!isRamp && i % 2 === 0) {
-        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.15, 6), thinIron);
-        post.position.set(Math.sin(aMid) * (innerR + 0.18), elev + 0.55, Math.cos(aMid) * (innerR + 0.18));
-        this.scene.add(post);
-
+        posts.push(new THREE.Matrix4().makeTranslation(
+          Math.sin(aMid)*(innerR+0.18), elev+0.55, Math.cos(aMid)*(innerR+0.18)));
         // Diagonal suspension steel cable from inner edge up to chamber wall
         const pStart = new THREE.Vector3(Math.sin(aMid) * (innerR + 0.25), elev + 0.9, Math.cos(aMid) * (innerR + 0.25));
         const pEnd = new THREE.Vector3(Math.sin(aMid) * (HALL.radius - 0.5), 19.5, Math.cos(aMid) * (HALL.radius - 0.5));
         const dir = new THREE.Vector3().subVectors(pEnd, pStart);
         const len = dir.length();
-        const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, len, 5), cableMat);
-        cable.position.copy(pStart).add(pEnd).multiplyScalar(0.5);
-        cable.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
-        this.scene.add(cable);
+        cables.push(new THREE.Matrix4().compose(pStart.clone().lerp(pEnd,0.5),
+          new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),dir.normalize()),
+          new THREE.Vector3(1,len,1)));
       }
 
-      // Track the 3 bridge sections (West, East, North) that Crassus can threaten with Cable Cut
-      if (!isRamp && (Math.abs(absFromSouth - Math.PI * 0.5) < 0.18 || absFromSouth > Math.PI - 0.22)) {
-        this.bridges.push({ angle: aMid, mesh: segMesh, intact: true });
-      }
     }
+    stamp(this.scene,new THREE.BoxGeometry(),deckMat,decks,true);
+    stamp(this.scene,new THREE.BoxGeometry(),stoneStepMat,ramps,true);
+    stamp(this.scene, new THREE.CylinderGeometry(0.08,0.115,1.15,8), thinIron, posts);
+    stamp(this.scene, new THREE.CylinderGeometry(0.052,0.052,1,6), cableMat, cables);
 
     // 4 Hanging Rope Ladders dropping from +5.5m platforms with glowing Phase-3 climb beacons!
     const ladderAngles = [-Math.PI * 0.68, Math.PI * 0.68, -Math.PI * 0.34, Math.PI * 0.34];
@@ -1481,16 +1496,10 @@ export class Floor015BossGame {
       const ladGroup = new THREE.Group();
       ladGroup.position.set(lx, 0, lz);
       ladGroup.rotation.y = la;
-      for (const sx of [-0.42, 0.42]) {
-        const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 5.8, 5), thinBronze);
-        rope.position.set(sx, 2.9, 0);
-        ladGroup.add(rope);
-      }
-      for (let rungY = 0.5; rungY <= 5.3; rungY += 0.55) {
-        const rung = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.07, 0.1), rungMat);
-        rung.position.set(0, rungY, 0);
-        ladGroup.add(rung);
-      }
+      stamp(ladGroup, new THREE.CylinderGeometry(0.044, 0.044, 5.8, 7), thinBronze,
+        [-0.42,0.42].map(x => new THREE.Matrix4().makeTranslation(x,2.9,0)));
+      stamp(ladGroup, new THREE.BoxGeometry(0.94,0.085,0.12), rungMat,
+        Array.from({ length: 9 }, (_,i) => new THREE.Matrix4().makeTranslation(0,0.5+i*0.55,0)));
       const beacon = new THREE.Mesh(
         new THREE.CylinderGeometry(0.55, 0.55, 6.2, 12, 1, true),
         new THREE.MeshBasicMaterial({ color: 0xf5ab35, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false })
@@ -1502,7 +1511,7 @@ export class Floor015BossGame {
     }
 
     // 6. GPU-SHADED ANIMATED TRANSLUCENT FJORD SEA WATER SURFACE (Zero CPU vertex loop!)
-    const waterPlaneGeo = new THREE.PlaneGeometry(HALL.radius * 2 + 0.4, HALL.radius * 2 + 0.4, 56, 56);
+    const waterPlaneGeo = new THREE.PlaneGeometry(HALL.radius * 2 + 0.4, HALL.radius * 2 + 0.4, 96, 96);
     waterPlaneGeo.rotateX(-Math.PI / 2);
     const posAttr = waterPlaneGeo.attributes.position;
     for (let i = 0; i < posAttr.count; i++) {
@@ -1681,6 +1690,7 @@ export class Floor015BossGame {
               if (typeof m.envMapIntensity === 'number') m.envMapIntensity = 1.28;
               if (typeof m.roughness === 'number') m.roughness = Math.min(0.92, Math.max(0.24, m.roughness));
               m.needsUpdate = true;
+              finish(m, 'shell');
               glbMats.push(m);
             }
           });
@@ -1706,6 +1716,8 @@ export class Floor015BossGame {
             still: matchMedia('(prefers-reduced-motion: reduce)').matches,
             onStep: (x, z, speed) => { if (this.state === 'playing' && !this.boss.under) this.audio.boss.step(Math.hypot(x - this.player.x, z - this.player.z), speed); if (this.qualityMode !== 'fast') this._spawnSparks(x, this.waterLevel + 0.05, z, this.boss.phase === 1 ? 0xd9d2c2 : 0xbfe6f2, 2, 2.4); }
           });
+          this.mantle = saltMantle(model);
+          if (this.mantle) this.mantle.visible = !this.boss?.saltBroken;
           if (!this.bossMotion && gltf.animations && gltf.animations.length > 0) {
             this.bossMixer = new THREE.AnimationMixer(model);
             this.bossActions = new Map();
@@ -1898,7 +1910,8 @@ export class Floor015BossGame {
     mGeo.setAttribute('position', new THREE.BufferAttribute(mPos, 3));
     this.seaMist = new THREE.Points(mGeo, new THREE.PointsMaterial({
       color: 0xd4eefc,
-      size: 0.18,
+      map: makeGlowSpriteTex('rgba(255,255,255,0.84)', 'rgba(215,233,248,0.19)'),
+      size: 0.135,
       transparent: true,
       opacity: 0.42,
       blending: THREE.AdditiveBlending,
@@ -2079,6 +2092,7 @@ export class Floor015BossGame {
 
     for (const sp of this.bossRig.saltPlates) sp.visible = true;
     this.bossRig.rSaltCap.visible = true;
+    if (this.mantle) this.mantle.visible = true;
     this.bossRig.root.visible = true;
     this.bossRig.body.rotation.set(0, 0, 0);
     this.bossRig.bellyWeakMat.emissiveIntensity = 0.18;
@@ -2376,6 +2390,7 @@ export class Floor015BossGame {
   _shatterSaltArmor(silent = false) {
     if (this.boss.saltBroken) return;
     this.boss.saltBroken = true;
+    if (this.mantle) this.mantle.visible = false;
     this.boss.saltArmor = 0;
     this.bossRig.bellyWeakMat.emissiveIntensity = 1.65;
     if (this.bossGlbWeakLight) this.bossGlbWeakLight.intensity = 52;
@@ -3043,19 +3058,7 @@ export class Floor015BossGame {
     const dist = Math.hypot(dx, dz) || 1;
     b.timer -= dt;
 
-    // Animate 8 crustacean legs scuttling
-    const walkFreq = b.state === 'stalk' ? (b.phase === 3 ? 7.5 : 5.6) : 1.8;
-    for (const leg of this.bossRig.legs) {
-      const wave = Math.sin(this.elapsedFight * walkFreq + leg.idx * 1.4 + (leg.side > 0 ? 0 : Math.PI));
-      leg.hip.rotation.y = wave * (b.state === 'stalk' ? 0.24 : 0.05);
-      leg.hip.rotation.z = Math.max(0, wave) * (b.state === 'stalk' ? 0.16 : 0.03) * leg.side;
-    }
-
-    // Animate dragging bronze sluice chain swaying
-    for (let i = 0; i < this.bossRig.chainLinks.length; i++) {
-      const lnk = this.bossRig.chainLinks[i];
-      lnk.rotation.y = Math.sin(this.elapsedFight * 3.4 - i * 0.4) * 0.22;
-    }
+    if (this.bossRig.body.visible) this.bossRig.scuttle(this.elapsedFight, b.state === 'stalk', b.phase === 3);
 
     if (b.state === 'flood_cast') {
       // Retreating roar while sluice gate breaches!
@@ -3452,6 +3455,7 @@ export class Floor015BossGame {
 
     // GPU-shaded ocean ripple uniforms (zero per-frame CPU vertex updates!)
     if (this.waterMesh.visible && this.waterUniforms) {
+      this.waterUniforms.uDepth.value = this.waterLevel;
       this.waterUniforms.uTime.value = t;
       this.waterUniforms.uAmp.value = this.boss.phase === 3 ? 0.24 : (this.boss.phase === 2 ? 0.13 : 0.045);
       this.waterUniforms.uBossXZ.value.set(this.boss.x, this.boss.z);
@@ -3767,6 +3771,8 @@ export class Floor015BossGame {
     this.attackFx?.dispose();
     this.bossWaves?.dispose();
     this.bossMotion?.dispose();
+    this.mantle?.geometry.dispose();
+    this.mantle?.material.dispose();
     for (const g of this._heroGhost || []) g.removeFromParent();
     this._heroGhost = null;
     this._heroGhostMat?.dispose();

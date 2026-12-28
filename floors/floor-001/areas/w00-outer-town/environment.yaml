@@ -1,0 +1,78 @@
+# 外城西半的感官規格
+floor: 1
+zone_id: "floor-001-w00-outer-town"
+zone_name: "外城西半"
+human_curator: "community-starter"
+ai_assisted: true
+
+physics:
+  gravity_m_s2: 9.81
+  atmospheric_pressure_kpa: 101.2
+  air_density_kg_m3: 1.224
+
+climate:
+  base_temp_c:
+    day: 21.5
+    night: 13.0
+  humidity_percent: 57
+  wind:
+    dominant_direction: "SW"
+    speed_m_s_range: [0.5, 4.0]
+    gust_character: "巷子裡幾乎沒有風，只有轉角會忽然吹一下；過了水渠，風從牆的缺口灌進來，帶著外面的草味"
+  weather_cycle:
+    - state: "clear_sky"
+      probability: 0.72
+    - state: "passing_clouds"
+      probability: 0.20
+    - state: "gentle_shower"
+      probability: 0.08
+
+lighting:
+  sky_dome_ceiling_height_m: 420
+  sunlight_kelvin_noon: 5600
+  sunset_kelvin: 2700
+  night_ambient_source: "巷子和工坊街有掛燈，一盞管一小段；過了水渠只剩農舍門口那盞。守夜的棚子有燈，不點"
+  steel_castle_visibility: "巷子窄，抬頭只看得到一條淡紫色的底；走到草地才忽然整片打開。傍晚光從牆的缺口橫著進來，照到田的一半"
+
+sensory_details:
+  olfactory_scents:
+    - source: "湯店"
+      intensity: 0.6
+      note: "骨頭湯的熱氣和濕木頭的味道，聞起來什麼都有，喝了才知道少一樣"
+    - source: "皮匠門口"
+      intensity: 0.55
+      note: "皮油，厚厚的，有一點甜"
+    - source: "公有草地"
+      intensity: 0.45
+      note: "被咬斷的草和羊身上的暖味"
+    - source: "合租的田"
+      intensity: 0.5
+      note: "翻開的土，和高麗菜葉折斷的青味"
+  tactile_surfaces:
+    - material: "客人身上的麻襯衫和腰上的劍"
+      friction: 0.58
+      temperature_feel: "每位客人來的那天就穿成這樣：白麻襯衫、灰色厚布背心，腰間掛著一把簡單的劍，多半是單手直劍，也有人是細劍；玩家沒有說過自己拿什麼，就是單手直劍"
+      footstep_feedback: "走路時劍鞘輕輕碰著腿；不記得自己有劍的人，低頭就看得到"
+    - material: "客人的選單"
+      friction: 0.1
+      temperature_feel: "一片浮在手前面的光，不冷不熱，別人看不到裡面寫什麼；玩家說要打開選單，就是右手兩根手指已經劃下去了，每次都會開，不必另外寫手勢"
+      footstep_feedback: "開的時候一聲很輕的鈴；往上推一下就收起來"
+    - material: "石板路"
+      friction: 0.72
+      temperature_feel: "早上涼而濕，中午才乾"
+      footstep_feedback: "平，走很久也不累；少數幾塊左邊缺一角，踩到會輕輕響一聲"
+    - material: "水渠過後的土路"
+      friction: 0.64
+      temperature_feel: "鬆，溫的"
+      footstep_feedback: "腳步聲忽然沒有了，才發現剛才一直有"
+    - material: "橡樹的樹根"
+      friction: 0.35
+      temperature_feel: "比旁邊的土涼，又亮又滑"
+      footstep_feedback: "底下全是殼，踩下去喀啦一聲"
+  soundscape_layers:
+    ambient_bed: "隔著牆的樂隊，只剩低音；往外走，慢慢換成風"
+    midground_events:
+      - "皮匠的鎚子，一下，停，一下"
+      - "羊叫，有時候從頭頂上傳來"
+      - "整點時內城的大鐘響報時曲，石板跟著嗡一聲"
+    spatial_acoustics: "巷子裡聲音貼著牆走，轉角另一邊的人說話像在旁邊；到了草地就散掉"

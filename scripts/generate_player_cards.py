@@ -150,11 +150,24 @@ def fit_handle(text: str, size: float = 21) -> float:
     return size if width <= LEFT_COL_W else round(size * LEFT_COL_W / width, 1)
 
 
+def _truncate_line(text: str, size: float) -> str:
+    """Truncate a single line with an ellipsis only when it exceeds LEFT_COL_W."""
+    if est_text_w(text, size) <= LEFT_COL_W:
+        return text
+    out = text
+    while out and est_text_w(out + "…", size) > LEFT_COL_W:
+        out = out[:-1]
+    return out.rstrip(" ·") + "…"
+
+
 def fit_titles(titles_list: list[str]) -> tuple[list[str], float]:
     """Wrap titles into <=2 lines inside the left column, shrinking font if needed."""
+    cleaned = [str(t) for t in titles_list if str(t).strip()]
+    if not cleaned:
+        return ["Pioneer"], 10.2
     for size in (10.2, 9.6, 9.0, 8.4):
         lines, cur = [], ""
-        for t in titles_list:
+        for t in cleaned:
             cand = f"{cur}  ·  {t}" if cur else t
             if est_text_w(cand, size) <= LEFT_COL_W:
                 cur = cand
@@ -166,11 +179,12 @@ def fit_titles(titles_list: list[str]) -> tuple[list[str], float]:
             lines.append(cur)
         if len(lines) <= 2 and all(est_text_w(l, size) <= LEFT_COL_W for l in lines):
             return lines, size
-    # last resort: truncate second line with ellipsis
-    lines = [titles_list[0], "  ·  ".join(titles_list[1:])]
-    while lines[1] and est_text_w(lines[1] + "…", 8.4) > LEFT_COL_W:
-        lines[1] = lines[1][:-1]
-    return [lines[0], lines[1] + "…"], 8.4
+    # Last resort at 8.4pt: clamp each line to LEFT_COL_W without producing an orphan ellipsis line.
+    if len(cleaned) == 1:
+        return [_truncate_line(cleaned[0], 8.4)], 8.4
+    first = _truncate_line(cleaned[0], 8.4)
+    second = _truncate_line("  ·  ".join(cleaned[1:]), 8.4)
+    return [first, second], 8.4
 
 
 def render_bar(label: str, value: int, x: int, y: int, theme: dict, width: int = 162) -> str:
@@ -230,8 +244,25 @@ def tier_ornaments(tier: str, theme: dict) -> str:
 def generate_card(builder: dict) -> str:
     tier = detect_tier(builder)
     theme = THEMES[tier]
-    handle = html.escape(str(builder["handle"]))
-    handle_size = fit_handle(f"@{builder['handle']}")
+    raw_handle = str(builder["handle"])
+    handle = html.escape(raw_handle)
+    handle_size = fit_handle(f"@{raw_handle}")
+    display_name = str(builder.get("display_name") or "").strip()
+    custom_name = display_name if display_name and display_name.lower() != raw_handle.lower() else ""
+    if custom_name:
+        name_esc = html.escape(custom_name)
+        name_size = fit_handle(custom_name, size=19)
+        sub_size = fit_handle(f"@{raw_handle}", size=9.8)
+        aria_subject = f"{name_esc} (@{handle})"
+        identity_svg = (
+            f'<text x="24" y="63" fill="#F6F2EA" font-family="Segoe UI, Arial, {CJK_FONT}" font-size="{name_size}" font-weight="700">{name_esc}</text>\n'
+            f'  <text x="24" y="77" fill="#8E939E" font-family="Consolas, monospace" font-size="{sub_size}">@{handle}</text>'
+        )
+    else:
+        aria_subject = handle
+        identity_svg = (
+            f'<text x="24" y="72" fill="#F6F2EA" font-family="Segoe UI, Arial, sans-serif" font-size="{handle_size}" font-weight="700">@{handle}</text>'
+        )
     level = int(builder.get("level", 1))
     exp_pct = max(0, min(100, int(builder.get("exp_percent", 20))))
     title_lines, title_size = fit_titles([str(t) for t in builder.get("titles", ["Pioneer"])])
@@ -264,7 +295,7 @@ def generate_card(builder: dict) -> str:
 
     ornaments = tier_ornaments(tier, theme)
 
-    return f"""<svg xmlns="http://www.w3.org/2000/svg" width="560" height="220" viewBox="0 0 560 220" role="img" aria-label="SAO 100 Floors {tier.upper()} Player Card for {handle}">
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" width="560" height="220" viewBox="0 0 560 220" role="img" aria-label="SAO 100 Floors {tier.upper()} Player Card for {aria_subject}">
   <defs>
     <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
       <stop offset="0%" stop-color="{theme['bg0']}"/>
@@ -290,7 +321,7 @@ def generate_card(builder: dict) -> str:
   <line x1="24" y1="42" x2="516" y2="42" stroke="{theme['border']}" stroke-opacity="0.28" stroke-width="1"/>
 
   <!-- Left Identity Column -->
-  <text x="24" y="72" fill="#F6F2EA" font-family="Segoe UI, Arial, sans-serif" font-size="{handle_size}" font-weight="700">@{handle}</text>
+  {identity_svg}
 
   <rect x="24" y="83" width="64" height="20" rx="4" fill="{theme['lv_bg']}" stroke="{theme['lv_stroke']}" stroke-width="0.9"/>
   <text x="56" y="97" text-anchor="middle" fill="{theme['lv_fg']}" font-family="Consolas, monospace" font-size="11" font-weight="700">Lv. {level:02d}</text>

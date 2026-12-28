@@ -84,6 +84,8 @@ export function hallWater(T) {
         col += THIN * .16 * smoothstep(.62, .88, swell) * calm;
         col = mix(col, vec3(.05, .1, .13), rim * .7);
         col += vec3(.8, .95, 1.) * pow(max(0., dot(reflect(-L, N), V)), 60.) * .3;
+        float under = smoothstep(5.7, 1.2, length(p - uBossXZ));                            // the beast darkens the water it stands in
+        col *= 1. - .7 * under;
         // Foam: loose lace on the swell, a ring round the beast, and the trail behind a wave
         vec2 q = drift * 1.55 + tilt * .9 + b.yz * .22;
         q += vec2(uTime * .25, 0.);
@@ -94,7 +96,7 @@ export function hallWater(T) {
         want += uSurgeRise * smoothstep(4.3, 2.4, across) * smoothstep(-10., -2., ahead) * smoothstep(3.2, 1.6, ahead) * 1.1;
         float foam = smoothstep(.98 - min(want, 1.) * .75, 1.16 - min(want, 1.) * .5, lace) * smoothstep(0., .15, want);
         col = mix(col, FOAM * (.35 + .5 * c.x), foam * .85);
-        float alpha = mix(.38, .74, smoothstep(.05, .8, uDepth)) + .2 * smoothstep(.9, 2.5, uDepth) + rim * .2;
+        float alpha = mix(.38, .74, smoothstep(.05, .8, uDepth)) + .2 * smoothstep(.9, 2.5, uDepth) + rim * .2 + .25 * under;
         gl_FragColor = vec4(col * .8, min(.97, max(alpha, foam * .85))); ${OUT}
       }`
   });

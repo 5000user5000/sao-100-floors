@@ -277,7 +277,7 @@ const forge = track({
 
 /* ---------- 墓園：大提琴獨奏，聽起來沒有固定的拍子 ---------- */
 const grave = track({
-  id: 'grave', level: 1.78, title: '碑前', scene: '無名騎士墓園', bpm: 50, sig: [4, 4], key: ['B', 'minor'],
+  id: 'grave', level: 1.78, title: '還早', scene: '無名騎士墓園', bpm: 50, sig: [4, 4], key: ['B', 'minor'],
   note: '只有大提琴，動機停在第三個音。',
   voices: [
     [
@@ -292,7 +292,7 @@ const grave = track({
   ],
 });
 const oath = track({
-  id: 'oath-full', level: 1.43, title: '花落之日，方可言歸', scene: '讀到誓詞後半句', bpm: 52, sig: [4, 4], key: ['B', 'minor'],
+  id: 'oath-full', level: 1.43, title: '後半句', scene: '讀到誓詞後半句', bpm: 52, sig: [4, 4], key: ['B', 'minor'],
   loop: false, note: '動機第一次完整出現。',
   voices: [
     ['cello', 'cello', ['B2:1 D3:1 E3:2', 'F#3:1.5 A3:2.5', ''], 0.85],
@@ -311,7 +311,7 @@ const HILL = [
   ],
   climb = f => HILL.flatMap(f);
 const hill = track({
-  id: 'hill', level: 1.45, title: '花落在礦脈上', scene: '櫻花山', bpm: 72, note: '小提琴獨奏；坑道裡只剩低音提琴與滴水聲。',
+  id: 'hill', level: 1.45, title: '花覆黑鋼', scene: '櫻花山', bpm: 72, note: '小提琴獨奏；坑道裡只剩低音提琴與滴水聲。',
   voices: [
     ['violin', 'violin', climb(p => p.m), 0.78],
     ['strings', 'strings', climb(p => waltz(p.c).map(c => `${CHORD[c].join('+')}:3`)), 0.8],
@@ -330,7 +330,7 @@ const hill = track({
 
 /* ---------- 黑鋼騎士人偶：沒有旋律。盾的低鳴；玩家停手才有大提琴長音 ---------- */
 const golem = track({
-  id: 'golem', level: 0.75, title: '盾', scene: '礦口平台', bpm: 30, sig: [4, 4], key: ['E', 'minor'],
+  id: 'golem', level: 0.75, title: '身後', scene: '礦口平台', bpm: 30, sig: [4, 4], key: ['E', 'minor'],
   note: '低鳴為主；玩家停手時，cello 聲部才浮現。',
   voices: [
     ['hum', 'hum', ['E1+B1:4', 'E1+B1:4', 'D1+A1:4', 'E1+B1:4'], 0.7],
@@ -371,7 +371,7 @@ const vow = track({
   ],
 });
 const last = track({
-  id: 'last-note', level: 2.5, title: '最後一個音', scene: '她化為光片之後', bpm: 44, sig: [4, 4], loop: false,
+  id: 'last-note', level: 2.5, title: '方可言歸', scene: '她化為光片之後', bpm: 44, sig: [4, 4], loop: false,
   note: '鋼琴補上動機的第五個音。',
   voices: [
     ['piano', 'grand', ['A5:4', ''], 0.85],

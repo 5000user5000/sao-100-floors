@@ -19,7 +19,7 @@ body.play:not(.walk):not(.touch) #msg { top: max(17vh, 160px); } @media (max-wid
 #skills div.copied::after { content: var(--copied); position: absolute; left: 50%; bottom: calc(100% + 6px); transform: translateX(-50%); white-space: nowrap; font-size: 13px; color: #ffc2d6; text-shadow: 0 1px 3px #000; }
 details { margin: 0 0 12px; } summary { cursor: pointer; color: var(--petal); padding: 4px 0; }
 /* 落櫻斬教學：連續兩次沒閃開才出現，標在玩家身旁 */
-#lead { position: fixed; left: 0; top: 0; width: 0; height: 0; z-index: 1; pointer-events: none; } #lead[hidden], #lead b[hidden], .walk #lead { display: none; }
+#lead { position: fixed; left: 0; top: 0; width: 0; height: 0; z-index: 1; pointer-events: none; } #lead[hidden], #lead b[hidden] { display: none; }
 #lead b { position: absolute; width: 46px; height: 60px; margin: -30px 0 0 -23px; background: #ffd9e5; clip-path: polygon(62% 0, 100% 0, 42% 50%, 100% 100%, 62% 100%, 0 50%); filter: drop-shadow(0 0 7px #ff7fae); animation: leadGo .42s ease-in-out infinite alternate; }
 #lead .left { left: -92px; } #lead .right { left: 92px; rotate: 180deg; } #lead .back { top: 104px; rotate: -90deg; } @keyframes leadGo { from { transform: translateX(5px); } to { transform: translateX(-7px); } }
 #lead span { position: absolute; top: 60px; left: 0; transform: translateX(-50%); white-space: nowrap; font-size: 19px; font-weight: 600; color: #fff; padding: 2px 12px 3px; border-radius: 8px; background: rgba(8, 13, 20, .66); text-shadow: 0 1px 3px #000; } @media (prefers-reduced-motion: reduce) { #lead b { animation: none; } }

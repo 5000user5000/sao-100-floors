@@ -23,15 +23,16 @@ export function oathEvents({ t, say, sfx, world }) {
   };
 }
 
-// near()：站在門柱旁；act(id)：走過去把手按在黑鋼上，回傳 false 表示不在門柱旁，直接立誓
-export function createOathUi({ t, world, near, act, onOpen, onClose }) {
+// act(id)：走過去把手按在黑鋼上，回傳 false 表示不在門柱旁，直接立誓
+export function createOathUi({ t, world, act, onOpen, onClose }) {
   const box = $('#oath'),
     tag = $('#vow'),
-    ask = $('#ask'),
     o = world.oath,
     name = id => t('oath.' + id);
   let pick = null,
-    shown = null;
+    shown = null,
+    taker = null, // 主線接手時（quest/gate.mjs）：關掉之後把選了哪一條交給它，沒選是 null
+    taken = null;
   const el = (n, text, cls) => {
     const e = document.createElement(n);
     if (text) e.textContent = text;
@@ -70,8 +71,9 @@ export function createOathUi({ t, world, near, act, onOpen, onClose }) {
       const id = pick;
       if (!id) return;
       pick = null;
+      if (taker) taken = id;
       box.close();
-      if (!act(id)) swear(o, id);
+      if (!taker && !act(id)) swear(o, id);
     };
     no.onclick = () => box.close();
     if (!free) no.autofocus = true;
@@ -80,7 +82,13 @@ export function createOathUi({ t, world, near, act, onOpen, onClose }) {
     box.replaceChildren(head, el('p', t('oath.lead')), now, list, row);
     if (free) choose(null);
   }
-  box.addEventListener('close', () => onClose());
+  box.addEventListener('close', () => {
+    onClose();
+    const f = taker,
+      id = taken;
+    taker = taken = null;
+    f?.(id);
+  });
   box.addEventListener('keydown', e => {
     const i = { Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3 }[e.code];
     if (i !== undefined && canSwear(o)) {
@@ -92,8 +100,10 @@ export function createOathUi({ t, world, near, act, onOpen, onClose }) {
     get open() {
       return box.open;
     },
-    show() {
+    show({ take = null } = {}) {
       if (box.open) return;
+      taker = take;
+      taken = null;
       build();
       onOpen();
       box.showModal();
@@ -106,10 +116,7 @@ export function createOathUi({ t, world, near, act, onOpen, onClose }) {
         tag.hidden = !o.id;
         tag.classList.toggle('bad', o.broken);
         tag.textContent = o.id ? (o.broken ? t('oath.scar', { name: name(o.id) }) : name(o.id)) : '';
-        ask.innerHTML = `<kbd>F</kbd> ${t('oath.ask')}`;
       }
-      const off = !near();
-      if (ask.hidden !== off) ask.hidden = off;
     },
   };
 }

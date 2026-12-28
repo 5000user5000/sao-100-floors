@@ -1,3 +1,4 @@
+// ai_assisted: true · human_reviewed: false
 import * as THREE from 'three';
 
 /**
@@ -23,7 +24,7 @@ const LOOK = /* glsl */ `
 	// contrast around mid grey
 	color = clamp( color, 0.0, 1.0 );
 	color = mix(
-		0.42 * pow( color / 0.42, vec3( 1.24 ) ),
+		0.42 * pow( color / 0.42, vec3( 1.075 ) ),
 		1.0 - 0.58 * pow( ( 1.0 - color ) / 0.58, vec3( 1.26 ) ),
 		step( 0.42, color )
 	);
@@ -31,10 +32,10 @@ const LOOK = /* glsl */ `
 	float gradeL = dot( color, vec3( 0.2126, 0.7152, 0.0722 ) );
 	float gradeS = max( color.r, max( color.g, color.b ) ) - min( color.r, min( color.g, color.b ) );
 	float gradeGreen = clamp( ( color.g - max( color.r, color.b ) ) * 6.0, 0.0, 1.0 );
-	color = mix( vec3( gradeL ), color, mix( 0.90, 0.70, smoothstep( 0.10, 0.50, gradeS ) ) );
-	color = mix( color, gradeL * vec3( 1.04, 1.02, 0.80 ), gradeGreen * 0.62 );
+	color = mix( vec3( gradeL ), color, mix( 1.04, 0.86, smoothstep( 0.10, 0.50, gradeS ) ) );
+	color = mix( color, gradeL * vec3( 1.04, 1.02, 0.80 ), gradeGreen * 0.44 );
 	// cold shade, warm light
-	color *= mix( vec3( 0.95, 0.995, 1.045 ), vec3( 1.02, 1.0, 0.965 ), smoothstep( 0.16, 0.66, gradeL ) );
+	color *= mix( vec3( 0.89, 0.995, 1.13 ), vec3( 1.06, 1.014, 0.943 ), smoothstep( 0.25, 0.68, gradeL ) );
 	${LOOK_HOOK}`;
 
 let installed = false;
@@ -43,6 +44,27 @@ export function installFloor15Grade() {
   if (installed) return;
   installed = true;
   const chunk = THREE.ShaderChunk;
+  // 塔鐘入夜時天光可能趨近零，但峽谷仍有很強的主光。為漫反射保留
+  // 方向性的天光與地面反彈光下限。保留材質色、法線、金屬度與後續 AO。
+  // 放在燈光計算內，讓直接輸出、電影後製與倒影使用相同的照明。
+  chunk.lights_fragment_begin += /* glsl */`
+#if defined( RE_IndirectDiffuse )
+  vec3 fjordNormal = geometryNormal * mat3(viewMatrix);
+  float skyShare = 0.5 + 0.5 * fjordNormal.y;
+  vec3 bounce = mix(vec3(0.29, 0.258, 0.23), vec3(0.55, 0.69, 0.87), skyShare);
+  // The key stays warm. Let scattered skylight reach up-facing stone
+  // and carry a weaker warm bounce into the undersides of the eaves.
+  irradiance = max(irradiance, bounce);
+  // Warm bounce under eaves and a cool horizon along vertical surfaces.
+  float horizon = 1.0 - abs(fjordNormal.y);
+  irradiance *= mix(vec3(1.14,1.01,.91),vec3(.79,.94,1.14),skyShare);
+  #if NUM_DIR_LIGHTS > 0
+    float back = max(0., -dot(geometryNormal,directionalLights[0].direction));
+    irradiance += vec3(.09,.16,.23)*horizon*back;
+    irradiance += vec3(.20,.123,.057)*max(0.,-fjordNormal.y);
+  #endif
+#endif
+`;
   if (chunk.tonemapping_pars_fragment.includes(LOOK_HOOK)) {
     chunk.tonemapping_pars_fragment = chunk.tonemapping_pars_fragment.replace(LOOK_HOOK, LOOK);
   }
@@ -76,12 +98,18 @@ export function installFloor15Grade() {
 	if ( fogMist.x > 0.0 ) {
 		// Height mist integrated along the ray: thick over the water, gone at the cliff tops.
 		float fogK = fogRay.y / fogMist.z;
-		float fogRun = abs( fogK ) > 0.001 ? ( 1.0 - exp( - fogK ) ) / fogK : 1.0;
-		float fogAmt = fogMist.x * min( fogLen, 900.0 ) * exp( - max( cameraPosition.y - fogMist.y, 0.0 ) / fogMist.z ) * fogRun;
+		// Integrate from the lower endpoint to keep long downward rays finite.
+		float drop = abs(fogK);
+		float fogRun = drop > .001 ? (1. - exp(-drop)) / drop : 1.;
+		float fogAmt = fogMist.x * min( fogLen, 900.0 ) * exp( - max( cameraPosition.y + min(0.,fogRay.y) - fogMist.y, 0.0 ) / fogMist.z ) * fogRun;
 		fogFactor = 1.0 - ( 1.0 - fogFactor ) * exp( - min( fogAmt, 1.35 ) );
 	}
 	float fogGlow = max( dot( fogRay / fogLen, fogSunDir ), 0.0 );
-	fogGlow = fogGlow * fogGlow * fogGlow;
+	// Layer the cliffs without veiling the nearby player.
+	float air = (1. - exp(-.00155 * max(0.,fogLen - 12.))) * smoothstep(12.,65.,fogLen);
+	float shaft = fogGlow*fogGlow; shaft *= shaft; shaft *= shaft;
+	fogFactor += (1.-fogFactor) * air * (.52+.42*shaft);
+	fogGlow = .78*fogGlow*fogGlow*fogGlow + 1.32*shaft*shaft;
 	gl_FragColor.rgb = mix( gl_FragColor.rgb, fogColor + fogSunCol * fogGlow, fogFactor );
 #endif`;
 

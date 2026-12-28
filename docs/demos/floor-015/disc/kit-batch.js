@@ -1,5 +1,7 @@
 // 大量靜態物件的批次繪製：同一份幾何、同一個材質，以 multi-draw 一次送出。自行做網格剔除、細節等級與陰影清單。
-// ai_assisted: true
+// ai_assisted: true · human_reviewed: false
+import { fittings } from './harbor-fittings.js';
+import { LITE } from '../phone-lite.js';
 import * as THREE from 'three';
 import { loadPacks } from './pack.js';
 import { THIN_PROPS } from '../sight.js';
@@ -9,14 +11,37 @@ export class KitLibrary {
   constructor(packs) {
     this.urls = packs.map((p) => p.url);
     let nv = 0, ni = 0; for (const p of packs) { nv += p.views[1].length / 4; ni += p.views[5].length; }
+    // 額外頂點放在所有封包之後，索引則緊接各自的 LOD，保留一次繪製。
+    const details = new Map();
+    let tail = nv;
+    for (const p of packs) for (const m of p.items) {
+      const part = fittings(m, LITE, p.views);
+      if (!part) continue;
+      details.set(m, part);
+      nv += part.vertices.length;
+      ni += part.indices.length;
+    }
     const P = new Uint16Array(nv * 4), N = new Int8Array(nv * 4), U = new Uint16Array(nv * 2), C = new Uint8Array(nv * 4), K = new Uint8Array(nv * 4), thin = new Uint8Array(nv), I = new Uint32Array(ni); let v = 0, q = 0; this.models = new Map();
     for (const p of packs) {
       P.set(p.views[0], v * 4); N.set(p.views[1], v * 4); U.set(p.views[2], v * 2); C.set(p.views[3], v * 4); K.set(p.views[4], v * 4);
       for (const m of p.items) {
-        const a = v + m.v0, s = q + m.i0, src = p.views[5], see = THIN_PROPS.has(m.label); for (let k = 0; k < m.ni; k++) { const w = I[s + k] = src[m.i0 + k] + a; if (see) thin[w] = 1; }
-        let M = this.models.get(m.label); if (!M) this.models.set(m.label, M = {}); let G = M[m.cls]; if (!G) G = M[m.cls] = { off: m.off, sc: m.sc, lods: [null, null, null], ext: [0, 0, 0] }; G.lods[m.lod] = { start: s * 4, count: m.ni }; for (let k = 0; k < 3; k++) G.ext[k] = Math.max(G.ext[k], m.ext[k] / 65535 * m.sc);
+        const a = v + m.v0, s = q, src = p.views[5], see = THIN_PROPS.has(m.label);
+        for (let k = 0; k < m.ni; k++) { const w = I[q++] = src[m.i0 + k] + a; if (see) thin[w] = 1; }
+        const part = details.get(m);
+        if (part) {
+          for (const i of part.indices) I[q++] = tail + i;
+          for (const pt of part.vertices) {
+            P.set(pt.p, tail * 4);
+            N.set(pt.normal, tail * 4);
+            U.set([Math.round(32768 + pt.s * 1024), Math.round(32768 + pt.t * 1024)], tail * 2);
+            C.set(pt.tint, tail * 4);
+            K[tail * 4] = pt.layer;
+            thin[tail++] = Number(see);
+          }
+        }
+        let M = this.models.get(m.label); if (!M) this.models.set(m.label, M = {}); let G = M[m.cls]; if (!G) G = M[m.cls] = { off: m.off, sc: m.sc, lods: [null, null, null], ext: [0, 0, 0] }; G.lods[m.lod] = { start: s * 4, count: q - s }; for (let k = 0; k < 3; k++) G.ext[k] = Math.max(G.ext[k], m.ext[k] / 65535 * m.sc);
       }
-      v += p.views[1].length / 4; q += p.views[5].length;
+      v += p.views[1].length / 4;
     }
     for (const M of this.models.values()) for (const G of Object.values(M)) { G.c = G.ext.map((e, k) => G.off[k] + e / 2); G.r = Math.hypot(...G.ext) / 2; }
     const g = this.geometry = new THREE.BufferGeometry(), drop = function () { this.array = null; }; // 上傳後釋放 CPU 副本
@@ -56,6 +81,7 @@ export class KitBatch extends THREE.Mesh {
     }
     this._matricesTexture.needsUpdate = this._colorsTexture.needsUpdate = true;
     this.cells = [...grid.values()].map((ids) => { let a = [1e9, 1e9, 1e9], b = [-1e9, -1e9, -1e9], big = 0; for (const i of ids) { const r = this.cr[i], p = [this.cx[i], this.cy[i], this.cz[i]]; big = Math.max(big, r); for (let k = 0; k < 3; k++) { a[k] = Math.min(a[k], p[k] - r); b[k] = Math.max(b[k], p[k] + r); } } ids.sort((x, y) => this.cr[y] - this.cr[x]); return { ids: Uint32Array.from(ids), s: new THREE.Sphere(new THREE.Vector3((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2), Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / 2), big, d: 0 }; });
+    this.lastPV = new THREE.Matrix4(); this.lastEye = new THREE.Vector3();
     this.vis = []; this.stats = { draws: 0, tris: 0 };
   }
   _pre(G, i) { if (this.pre) this.pre[i] = G; }
@@ -66,18 +92,36 @@ export class KitBatch extends THREE.Mesh {
   /** 每幀一次：依相機重建可見清單 */
   update(camera, h, sunPos) {
     if (this.lib.loading) { this.visible = false; return; }
-    const L = this.lists.main, S = this.lists.shadow, p = camera.position, e = camera.matrixWorldInverse; void e; _pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); fr.setFromProjectionMatrix(_pv);
-    const px = (h / 2) * camera.projectionMatrix.elements[5] * this.quality, k0 = 34 / this.lodBias, k1 = 7 / this.lodBias, vis = this.vis; vis.length = 0; L.n = S.n = 0; L.tris = 0; const shr = this.castShadow ? this.shadowR : 0;
+    const L = this.lists.main, S = this.lists.shadow, p = camera.position;
+    _pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    const px = (h / 2) * camera.projectionMatrix.elements[5] * this.quality, k0 = 34 / this.lodBias, k1 = 7 / this.lodBias, vis = this.vis; const shr = this.castShadow ? this.shadowR : 0;
+    // Static cells are immutable. Reuse both lists while the view and all
+    // LOD / shadow inputs match, even while weather and lights animate.
+    if (!this.dynamic && this.main === camera && this.lastPV.equals(_pv) && this.lastEye.equals(p)
+      && this.lastPx === px && this.lastBias === this.lodBias && this.lastMin === this.minPx && this.lastShadow === shr) {
+      this._bind(L);
+      this.visible = L.n + S.n > 0;
+      return;
+    }
+    this.lastPV.copy(_pv); this.lastEye.copy(p);
+    this.lastPx = px; this.lastBias = this.lodBias; this.lastMin = this.minPx; this.lastShadow = shr;
+    fr.setFromProjectionMatrix(_pv);
+    const mainIds = L.ids.image.data, shadowIds = S.ids.image.data;
+    let mainChanged = !L.ids.version, shadowChanged = !S.ids.version;
+    vis.length = L.n = S.n = L.tris = 0;
     for (const c of this.cells) { const d = Math.max(0, c.s.center.distanceTo(p) - c.s.radius); c.d = d; c.in = c.big * px > d * this.minPx && fr.intersectsSphere(c.s); if (c.in || d < shr) vis.push(c); }
     vis.sort((a, b) => a.d - b.d);
     for (const c of vis) for (const i of c.ids) {
       const dx = this.cx[i] - p.x, dy = this.cy[i] - p.y, dz = this.cz[i] - p.z, r = this.cr[i], d = Math.sqrt(dx * dx + dy * dy + dz * dz), s = r * px / Math.max(0.5, d - r * 0.8);
       if (s < this.minPx && !this.dynamic) { if (d > c.s.radius * 2 + r) break; continue; } const l = s > k0 * 4 ? 0 : s > k1 * 3 ? 1 : 2;
-      if (d - r < shr && s > 9 && S.n < S.cap) { const q = Math.min(2, l + 1); S.starts[S.n] = this.st[i * 3 + q]; S.counts[S.n] = this.ct[i * 3 + q]; S.ids.image.data[S.n++] = i; }
+      if (d - r < shr && s > 9 && S.n < S.cap) { const q = Math.min(2, l + 1); S.starts[S.n] = this.st[i * 3 + q]; S.counts[S.n] = this.ct[i * 3 + q]; if (shadowIds[S.n] !== i) { shadowIds[S.n] = i; shadowChanged = true; } S.n++; }
       if (!c.in || L.n >= L.cap) continue; const P = fr.planes; let ok = true; for (let q = 0; q < 6; q++) { const a = P[q], nn = a.normal; if (nn.x * this.cx[i] + nn.y * this.cy[i] + nn.z * this.cz[i] + a.constant < -r) { ok = false; break; } } if (!ok) continue;
-      L.starts[L.n] = this.st[i * 3 + l]; L.counts[L.n] = this.ct[i * 3 + l]; L.tris += this.ct[i * 3 + l] / 3; L.ids.image.data[L.n++] = i;
+      L.starts[L.n] = this.st[i * 3 + l]; L.counts[L.n] = this.ct[i * 3 + l]; L.tris += this.ct[i * 3 + l] / 3; if (mainIds[L.n] !== i) { mainIds[L.n] = i; mainChanged = true; } L.n++;
     }
-    L.ids.needsUpdate = true; if (shr) S.ids.needsUpdate = true; this.main = camera; this.stats.draws = L.n; this.stats.tris = L.tris; this._bind(L); this.visible = L.n + S.n > 0; void sunPos;
+    // LOD changes update CPU draw ranges. GPU indirection needs only the instance indices.
+    if (mainChanged) L.ids.needsUpdate = true;
+    if (shadowChanged && S.n) S.ids.needsUpdate = true;
+    this.main = camera; this.stats.draws = L.n; this.stats.tris = L.tris; this._bind(L); this.visible = L.n + S.n > 0; void sunPos;
   }
   onBeforeRender(renderer, scene, camera) { this.lib.watch(renderer); this._bind(this.lists.main); if (camera !== this.main) this._multiDrawCount = 0; }
   onBeforeShadow() { this._bind(this.lists.shadow); }

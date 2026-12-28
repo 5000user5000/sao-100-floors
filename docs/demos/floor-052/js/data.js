@@ -1,6 +1,11 @@
 // 劇情、任務、道具文字
-export const VER = 'v0.13.1'; export const DATE = '2026-12-28';
+export const VER = 'v0.14.0'; export const DATE = '2026-12-28';
 export const LOG = [
+  ['v0.14.0', '2026-12-28', [
+    '新支線「風鈴的銷子」：幫希格修好野外三座風鈴，陣風的預警會提早。最後決定夜裡要不要響：響著夜裡也有預警，但怪物會更早發現你',
+    '畫面負擔變輕：被擋住的地方不再上色，畫面不變。內顯電腦 1080p 實測，城裡的顯示卡時間少約 28%，野外少 7% 到 9%',
+    '忙的時候會真的降低解析度。以前畫面跟螢幕同步時會誤判沒有用，一直停在原本的解析度'
+  ]],
   ['v0.13.1', '2026-12-28', [
     '修正：載入時天空有時會被藏起來，白天變成黑天空'
   ]],
@@ -38,10 +43,11 @@ export const LOG = [
 ];
 export const hpMax = lv => Math.round(342 + (lv - 1) * 128.356 + Math.pow(lv - 1, 1.52) * 5.8);
 // 跨層旗標，由任務進度推算，舊存檔不用轉換
-export const flags = ({ q = 0, fl = null, pn = 0, wx = false }) => ({
+export const flags = ({ q = 0, fl = null, pn = 0, wx = false, bl = 0, bc = null }) => ({
   flag_f052_grain_found: q >= 8, flag_f052_grain_raised: q >= 11,
   flag_f052_last_sack_stove: q >= 12 && fl === 'stove', flag_f052_last_sack_cable: q >= 12 && fl === 'cable',
   flag_f052_boss_defeated: q >= 15, flag_f052_ledger_returned: pn >= 8, flag_f052_old_weevil_defeated: !!wx,
+  flag_f052_wind_bells_mended: bl >= 2, flag_f052_wind_bells_ring_at_night: bl >= 2 && bc === 'all', flag_f052_wind_bells_tied_at_night: bl >= 2 && bc === 'day',
 });
 export const expNext = lv => Math.round(120 * Math.pow(lv, 1.85));
 export const NAMES = { osla: '秤政官 烏絲菈', sig: '鍛鏈師 希格', marta: '灶長 瑪塔', nilo: '記帳員 尼洛', yandi: '送糧人 雁荻' };
@@ -73,6 +79,11 @@ export const TALK = {
   oslaU: ['osla', ['帳是平的，人是餓的。這種平，我不收。', '去吧。重的東西總要有人扛到對的地方。']],
   oslaW: ['osla', ['塔上的大秤停在中間了。我當秤政官十一年，第一次看到它不動。', '我把那九批糧重新記了一遍，這次寫的是「收到」，不是「送達」。']],
   sig: ['sig', ['要磨劍就把素材放桌上。倉鼠的鐵齒、穀象的硬殼，摻一點進去就不會捲刃。', '司秤獸那條鏈是我師父打的。鏈子有多長，牠就能跑多遠。記著這句。']],
+  bell0: ['sig', ['你在外面吹過那種風吧。以前風來之前，野外的風鈴會先響。', '三座都掉了，銷子斷的。銷子要硬，倉鼠的鐵齒剛好，一座一顆。', '你拿三顆來，我磨成銷子，你幫我裝回去。風大的時候別裝，孔對不準。']],
+  bell1: ['sig', ['三座：南崖一座，風篩場旁邊一座，過了斷橋的北崖一座。', '等風過去再裝。銷子只有三支，掉下去就沒了。']],
+  bell2: ['sig', ['我聽到了，三個音都對。', '剩一件事。夜裡要不要讓它響？', '響著，夜裡趕路的人躲得掉風。可是外面那些東西，也會跟著聲音找過來。']],
+  bellAll: ['sig', ['那就讓它響。睡不好的人來罵我就是了。']],
+  bellDay: ['sig', ['入夜我叫人去把鈴舌綁起來。夜裡的風，你自己看麥子。']],
   nilo: ['nilo', ['藥水、斗篷、背架，都在帳上，價錢也在帳上。', '我記的帳從來不會錯。可是今年這本，怎麼加都少一袋。', '有幾頁被風颳走了。你要是在外面看到，幫我帶回來。']],
   marta0: ['marta', ['湯是稀的，我知道。你喝，別往鍋裡看。', '這口灶燒了四十年，沒有一天讓人空著碗走。今年大概要破例了。']],
   marta1: ['marta', ['九批糧都掛在城底？那孩子說的是真的啊。', '最後那一袋，你要是扛來給我，今晚全城都能喝到稠的。', '你要是拿去壓纜車，我也不怪你。上去的人早一天打通塔，大家就早一天不用數袋子。']],
@@ -98,6 +109,8 @@ export const MAT = { tooth: '倉鼠鐵齒', shell: '穀象硬殼', iron: '鏽秤
 export const UP = [{ need: { tooth: 2, shell: 1 }, col: 800 }, { need: { tooth: 3, shell: 3 }, col: 1500 }, { need: { shell: 3, iron: 2 }, col: 2400 }];
 export const BIRDS = [[-58, 118.5], [-101, 110], [-148, 100]];
 export const PAGES = [[30, 58.5], [-108, 122], [-171, 128], [-232, 60], [-128, -56], [-20, -44], [66, -62], [150, 104]];
+export const BELLS = [[62, 100], [-88, 115], [-60, -70]];
+export const BELL_TX = ['南崖', '風篩場', '北崖'];
 export const PAGE_TX = ['第一批　送達', '第二批　送達，少半斤', '第三批　送達，風大', '第四批　送達，換繩', '第五批　送達', '第六批　送達，鐵鉤結冰', '第八批　送達，雁荻手凍傷', '第九批　（空白）'];
 export const CHESTS = [[-198, 122, 'potion'], [-262, -44, 'col'], [104, -98, 'mat'], [146, 84, 'col'], [44, -118, 'potion']];
 export const CREDITS = ['人形角色與鏽秤衛的底模：SAO 100 Floors 共用模型（CC BY-SA 4.0），已減面並重新綁骨架，懸穀城的居民改了顏色；臉部由第 29 層的做法重雕', '主角：SAO 100 Floors 共用模型 hero_kirito（CC BY-SA 4.0），原檔沒有改動，載入後換成本層的動作骨架；跟第 29 層同一個主角', '走路、跑步動作：ACCAD／俄亥俄州立大學 Open Motion Project（CC BY 3.0），真人動作捕捉，已轉到本作骨架並改成循環', '站立、拄杖、後退與側走：The 100STYLE Dataset - Ian Mason（CC BY 4.0），真人動作捕捉，已剪輯並轉到本作骨架', '劍技、翻滾、受擊、倒下、手勢：Quaternius Universal Animation Library 1 與 2（CC0）', '揮手：Mesh2Motion 動作捕捉（CC0）。動作的完整出處、授權連結與修改說明在 assets/CREDITS-motion.txt', '電影光影、石牆與屋瓦材質：改自 SAO 100 Floors 第 1 層（程式 MIT，石面貼圖 CC BY-SA 4.0），由第 29 層整理成共用模組', '天空、日月、星星與雲：SAO 100 Floors 全塔共用天空（MIT）；星表 Yale Bright Star Catalogue 第 5 版（公有領域）；日月食預報 Fred Espenak（NASA\'s GSFC）', '石板路、木頭貼圖：Poly Haven（CC0）', '穀秤旗、腳下陰影、窗光麥粉、鏡頭避障與分區繪製：來自同一專案的 Codex 版 v0.2.0。旗面圖案由程式畫出，沒有用外部素材', 'LINK START 進場動畫：SAO 100 Floors 共用模組 link-start-login.js（MIT），原檔沒有改動；起始畫面版型改自計畫第 1 層（MIT），由第 29 層整理成各層共用', 'Three.js r180、meshopt 解碼器（MIT）', '司秤獸・鐵頷、鐵齒倉鼠、硬殼穀象、灰雀、扛袋與拉桿動作、街屋、秤亭、場景、機關、介面、劇情、配樂與音效：本作原創（內容 CC BY-SA 4.0、程式 MIT）', '打擊手感、劍光、擋視線化開：SAO 100 Floors 共用模組 feel、sword-trail、camera/see-through（MIT），原檔沒有改動', '光影和順暢度：場景間接光學 SAO 100 Floors 第 61 層（MIT），由第 29 層整理成共用的烘焙程式和著色器，這一層重烘；路燈光霧和底片顆粒參考第 68 層（MIT）；合批和影子分層學第 74 層（MIT），讓步順序學第 61 層。只學做法，沒有搬那幾層的模型和貼圖', '自動調整解析度：共用模組 dynres（MIT），原檔沒有改動', '幀率顯示、手機轉向與縮放修正：SAO 100 Floors 共用模組 fps-meter、phone（MIT），原檔沒有改動', '動作系統與戰鬥手感沿用同一位樓主準備中的第 29 層', '字型：Noto Serif TC、Barlow Condensed（SIL OFL）'];

@@ -30,6 +30,7 @@ import { devMode } from './progress.js';
 import { createFrameGovernor } from './frame-governor.js';
 import { createCombatFeel, createWarnings, createBurst } from './combat-kit.js';
 import { createFloorTravel } from './world-travel.js';
+import { footContact } from './foot-contact.js';
 import { createBrineholdCrowd } from './world-crowd.js';
 import { RIGGED_NPCS, loadRiggedNpc } from './npc-rigged.js';
 import { personaForTownCrowd } from './npc-persona.js';
@@ -556,6 +557,7 @@ export class Floor015WorldEngine {
   /** Fixed light count, per-instance culling and visible-only matrix updates (see world-perf.js). */
   _initFrameCost() {
     updateVisibleMatrices(this.scene);
+    this.updateFootContact = footContact(this);
     this.lightSlots = createLightSlots(this.scene, 3);
     this.lightSlots.update(0, this.playerPos, true);
     this.instanceCuller = createInstanceCuller(this.scene);
@@ -5720,6 +5722,7 @@ export class Floor015WorldEngine {
     this.gorgeScene.update(this.elapsed, this.waterY);
     this.vista?.update?.(this.elapsed, this.waterY, this.scene.fog);
     this.disc?.update();
+    this.updateFootContact();
     this.expansion?.update?.(simDt, this.elapsed, this.waterY, this.playerPos, this.camera.position);
     this.expansion?.syncChests?.(this.state.openedChests);
 
@@ -5911,6 +5914,7 @@ export class Floor015WorldEngine {
           this.gorgeScene.update(this.elapsed, this.waterY);
           this.vista?.update?.(this.elapsed, this.waterY, this.scene.fog);
           this.disc?.update();
+          this.updateFootContact();
           this.ecology?.update?.(0, this.elapsed, this.waterY, this.weather?.wind ?? 8.1, this.playerPos, 0, 0, this.camera.position.y);
         }
       }

@@ -4,14 +4,14 @@ audio_pack_id: "audio-floor-026"
 composer_or_curator: "@justatipfromthedeadsequoiatree"
 license: "CC-BY-SA-4.0"
 ai_assisted: true
-ai_role: "層主定下山頂的風聲、鳥叫、羊叫與時間變慢的感覺，從三段試聽稿選出主旋律，並聽過七首配樂與全部環境音效後認可；規格、作曲、音效與製作程式由 AI 完成；層主已讀完全部內容的英文版，中文稿待雙語核對"
+ai_role: "層主定下山頂的風聲、鳥叫、羊叫與時間變慢的感覺，從三段試聽稿選出主旋律，並聽過七首配樂與全部音效後認可；規格、作曲、音效與製作程式由 AI 完成；層主已讀完全部內容的英文版，中文稿待雙語核對"
 human_curator: "@justatipfromthedeadsequoiatree"
 human_reviewed: false
 ---
 
 # 🎵 第 26 層音樂與聲景規格（Audio & Music Spec）
 
-> 現況：七首原創配樂見第 5 節，37 個環境音效見第 6 節，還缺的聲音列在第 8 節。只使用原創或 CC0 音源，不使用官方原聲帶。
+> 現況：七首原創配樂見第 5 節，64 個音效見第 6 節，還缺的聲音列在第 8 節。只使用原創或 CC0 音源，不使用官方原聲帶。
 
 **原則**：這一層最好聽的東西是環境聲，音樂要讓路。聲音停下來，多半代表有事要發生。例外有三個：隼飛過時鳥會噤聲；夜裡羊和鳥都睡了；空響塔的靜層本來就沒有風。
 
@@ -100,7 +100,7 @@ human_reviewed: false
 | 〈看牠的腳〉（Watch His Feet） | 蒼角 Phase 1 | 0:53 | −17 LUFS | [OGG](./audio/06-watch-his-feet-boss-1.ogg)・[MIDI](./audio/06-watch-his-feet-boss-1.mid) |
 | 〈跟著牠跑〉（Run With Him） | 蒼角 Phase 2 | 1:04 | −16 LUFS | [OGG](./audio/07-run-with-him-boss-2.ogg)・[MIDI](./audio/07-run-with-him-boss-2.mid) |
 
-## 6. 環境音效
+## 6. 音效
 
 全部放在 [`audio/sounds/`](./audio/sounds/)，副檔名都是 `.ogg`。
 
@@ -110,27 +110,35 @@ human_reviewed: false
 | 葉聲 | `tree-leaves` | 循環 64 秒，立體聲。只在樹冠底下；整棵樹的葉子一起動，再一起靜下來 |
 | 鳥 | `birds` | 循環 64 秒。羊群旁邊的小鳥、樹上的鳥，還有高處的一隻雲雀 |
 | 羊 | `sheep` | 循環 64 秒。坡下的羊互相應和 |
-| 羊鈴 | `goat-bells-grazing`、`goat-bells-walking` | 循環 64 秒與 32 秒。前者是吃草，後者是清晨出門與日落回村 |
+| 羊鈴 | `goat-bells-grazing`、`goat-bells-walking`、`goat-bells-few` | 循環 64、32、64 秒。依序是吃草、清晨出門與日落回村，以及三座村各讓一步以後，稀稀落落的幾聲 |
 | 劈柴 | `wood-chopping` | 循環 48 秒。從 1 公里外的鎮上傳來 |
+| 關窗 | `shutter-1`、`shutter-2` | 領頭羊鎮的木窗板關上，再扣上窗栓 |
+| 修圍欄 | `fence-mending` | 循環 48 秒。三座村各讓一步以後，有人在東坡敲木樁，越敲聲音越高 |
 | 吉他單音 | `guitar-note-1` 到 `guitar-note-5` | 立體聲。坐滿 45 秒後，每隔 40–60 秒放一個 |
+| 刺果 | `burr-whine-1` 到 `burr-whine-3` | 前面的地是空的，牠停下來低聲嗚嗚叫。第 2 個會先聞兩下地面 |
+| 提燈 | `lantern-clink-1` 到 `lantern-clink-3` | 芮恩的提燈把手碰到燈身。每走兩步放一個，看不清的玩家可以循著聲音跟上去 |
+| 朽根天牛 | `root-beetle-1` 到 `root-beetle-3` | 連續的喀喀聲。聽到的越多，腳下的地越不能信 |
 | 塌陷 | `birds-fly-up`、`flock-running`、`roots-tearing`、`ground-falls` | 依序是示警的第 1、3、4 步，以及塌落 |
 | 敲地 | `tap-board-solid`、`tap-board-hollow`、`tap-turf-solid`、`tap-turf-hollow` | 每種各有 `-1` 到 `-3`。前兩種是塔裡的樓板，後兩種是丘陵的草皮。實的短而悶，空的會響 |
 | 空響塔 | `tower-creak-1` 到 `tower-creak-3`、`tower-steel-1`、`tower-steel-2` | 木頭的吱嘎聲，和鋼樑的悶響 |
-| 蒼角 | `boss-gust-1` 到 `boss-gust-3`、`iron-bell-falls` | 三陣風各長 7、9、11 秒，停得很乾脆，風停就是前搖。最後一個是鐵鈴落地 |
+| 蒼角的前搖 | `boss-hoof-tap`、`boss-snort-short`、`boss-horn-scrape`、`boss-snort-long` | 依序是點地衝撞、後蹄蹬踢、橫角甩擊、躍坑重踏。`boss-hoof-tap` 有 `-1` 到 `-3`，照順序放，間隔 0.4 秒；其他各有 `-1` 和 `-2`，輪流用 |
+| 蒼角繞場 | `roof-hum`、`roof-hum-harsh`、`boss-hoof-step-1` 到 `boss-hoof-step-3` | 鋼座的嗡鳴，循環 16 秒；站上去的人超過 12 個，就換成刺耳的那一個。蹄聲每拍放一個，Phase 3 不放，因為那時牠的腳步沒有聲音 |
+| 蒼角的風與鐵鈴 | `boss-gust-1` 到 `boss-gust-3`、`iron-bell-falls` | 三陣風各長 7、9、11 秒，停得很乾脆，風停就是前搖。最後一個是鐵鈴落地 |
 
 - **分開放**：每種聲音各自一個檔案，才能一樣一樣停掉。示警第 1 步停 `birds`；第 2 步把 `goat-bells-grazing` 和 `sheep` 一起停掉。
 - **放在場景裡**：風、葉聲和吉他單音是立體聲，其他都是單聲道，可以用 `PannerNode` 定位。
-- **和配樂的關係**：羊鈴的音高取自 G 大調，和配樂合得起來。
+- **和配樂的關係**：羊鈴的音高取自 G 大調，和配樂合得起來。鋼座的嗡鳴定在 E，和 Boss 戰的配樂同一個調；蹄聲照 120 BPM 放，每一步都落在鼓點上。
+- **踏地**：前搖用 `roots-tearing` 的最後 1 秒。
 - **樹下的音量**：試聽時用的是風 −7 dB、葉聲 −1 dB、鳥 −11 dB、羊 −9 dB、羊鈴 −10 dB、劈柴 0 dB，可以從這裡開始調。
 
 ## 7. 製作方式與接入
 
 - **製作**：配樂由 [`audio/compose_floor026.py`](./audio/compose_floor026.py)、音效由 [`audio/sounds_floor026.py`](./audio/sounds_floor026.py) 計算出來，沒有取樣，也沒有現成素材。執行這兩支程式可以重做全部 MIDI 與 WAV（需要 numpy）。音樂與音效採 CC BY-SA 4.0，程式採 MIT。
-- **格式**：Ogg Opus，48 kHz。七首配樂共 4.4 MB，37 個音效共 3.6 MB。
+- **格式**：Ogg Opus，48 kHz。七首配樂共 4.4 MB，64 個音效共 4.5 MB。
 - **循環**：整個檔案就是一圈，從頭播到尾再接回開頭。尾音已經折回開頭，接點是連續的。
 - **接上共用播放器**：七個檔案都能在 Chromium 裡由共用的 [`BgmCrossfader`](../../docs/shared/audio/README.md) 載入。實測 `<audio>` 每次循環會停大約 0.04 秒，如果 Boss 的拍子不能斷，改用 `AudioBufferSourceNode`，把 `loop` 設成 `true`。
 
 ## 8. 待補
 
-- **角色與 Boss 的聲音**：刺果發現空洞時的嗚嗚聲、芮恩燈籠把手的碰撞聲、蒼角點地的三聲與鼻息。
+- **腳步聲**：草地、空洞帶、石路、大樹的露根和坑底的鋼板，踩起來各不相同（見 [`environment.yaml`](./environment.yaml)），等 3D 場景一起做。
 - **切換**：3D 場景完成後，依時段與 Boss 階段切換曲目，並照第 2 節的步驟，讓環境聲一樣一樣停掉。

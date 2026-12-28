@@ -59,6 +59,12 @@
       "to": 773
     },
     {
+      "file": "js/world/atmosphere.js",
+      "title": "大氣散射",
+      "desc": "Rayleigh/Mie 散射殼層+地平線霧融合+fbm 體積感雲，?atmo=0 回舊天空、手機自動降級",
+      "lines": 194
+    },
+    {
       "file": "js/world/materials.js",
       "title": "材質庫",
       "desc": "全場共用材質定義",
