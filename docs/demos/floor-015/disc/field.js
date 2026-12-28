@@ -1,6 +1,6 @@
 // 8.6 km 圓盤的高度場：地形網格、水面、植被與角色站立共用同一份資料。無 THREE 依賴，可在 Node 測試。
 // 核心峽谷（半徑 338 m 內）仍由 world-assets.js 的公式負責，這裡只回答外圈。
-// ai_assisted: true
+// ai_assisted: true · human_reviewed: false
 import { readBytes } from './files.js';
 export const DISC_R = 4300, FIELD_N = 2048, CELL = (2 * DISC_R) / FIELD_N, CORE_R = 338;
 const N = FIELD_N, CS = 4;
@@ -18,7 +18,57 @@ export function decodeControl(b) { const n = N * N, C = new Uint8Array(n * 4); f
 export async function loadField(base) {
   const json = async (f) => { const r = await fetch(new URL(f, base)); if (!r.ok) throw new Error(`${f} ${r.status}`); return r.json(); };
   const [h, c, meta] = await Promise.all([gunzip(new URL('height.bin', base)), gunzip(new URL('control.bin', base)), json('meta.json')]);
-  field.H = decodeHeight(h); field.C = decodeControl(c); field.meta = meta; for (const r of RIM_ROADS) stampRoad(...r); return field;
+  field.H = decodeHeight(h); field.C = decodeControl(c); field.meta = meta;
+  supportPaving(field.H, meta.scenes);
+  for (const r of RIM_ROADS) stampRoad(...r); return field;
+}
+
+// 岩壁底面在離線切地形時也會挖掉鋪面下的土。只補實地石鋪面的地基，
+// 保留碼頭下的水路、跨谷棧道與鹽池。先補高度再產生 GPU 地形、法線與碰撞。
+export function supportPaving(H, scenes) {
+  const margin = CELL * Math.SQRT2;
+  function bed([cx, y, cz, yaw], bounds, surface, levelStreet = false) {
+    const c = Math.cos(yaw), s = Math.sin(yaw);
+    const index = x => Math.floor((x + DISC_R) / CELL);
+    for (let j = index(cz - 85); j <= index(cz + 85); j++) {
+      for (let i = index(cx - 85); i <= index(cx + 85); i++) {
+        const dx = (i + 0.5) * CELL - DISC_R - cx, dz = (j + 0.5) * CELL - DISC_R - cz;
+        const x = dx * c - dz * s, z = dx * s + dz * c;
+        // 多覆蓋一格對角線，旋轉後的邊緣仍由四個實心採樣點支撐。
+        const d = bounds(x, z) - margin;
+        if (d > CELL * 2) continue;
+        const k = j * N + i, t = Math.max(0, d / (2 * CELL));
+        const target = surface(x, z, y);
+        // 上街尾端的山脊也會穿出鋪石，只在街道範圍內整平。窟市保留外圍岩壁。
+        const delta = levelStreet && z < -27 ? target - H[k] : Math.max(0, target - H[k]);
+        H[k] += delta * (1 - t * t * (3 - 2 * t));
+      }
+    }
+  }
+  // 布萊恩港下層廣場及上層街道，留出兩者間的樓梯。
+  bed(scenes.plaza, (x, z) => Math.max(-40 - x, x - 30, -20 - z, z - 36), (_, __, y) => y - 0.21);
+  bed(scenes.plaza, (x, z) => Math.max(-8 - x, x - 9, -68 - z, z + 23.6), (_, z) =>
+    Math.min(38.4, 36.98 + (-z - 23.6) * 1.42 / 44.4, 32 + Math.max(0, -z - 23.5) * 0.85) - 0.21, true);
+  // 錨石站入口往西南延伸，沿斜邊收窄，避開洞口海岸。
+  bed(scenes.cave, (x, z) => Math.max(-32 - z, z - 38, x - 23, -20 - x - 0.52 * (z + 32)),
+    (_, __, y) => y - 0.18);
+}
+
+// 上街石階由斜面承托，離線抽出的踏步立面不能再被當成橫牆。
+// 只辨識廣場這段六公尺寬的梯道，保留側牆、柱子、其他高度與場景手工碰撞。
+export function isPlazaRiser([x, , z, yaw], segment) {
+  if (segment.length !== 7) return false;
+  const [ax, az, bx, bz, radius, bottom, top] = segment;
+  if (radius > 0.13 || bottom < 32 || top > 37 || Math.abs(ax - x) > 25 || Math.abs(az - z) > 25) return false;
+  const c = Math.cos(yaw), s = Math.sin(yaw);
+  const onStair = (px, pz, width) => {
+    const u = (px - x) * c - (pz - z) * s - 1.6, v = (px - x) * s + (pz - z) * c + 15.6;
+    const across = u * Math.cos(0.04) + v * Math.sin(0.04);
+    const run = u * Math.sin(0.04) - v * Math.cos(0.04);
+    return Math.abs(across) <= width && run >= 0 && run <= 8.2;
+  };
+  // 跨過踏步的線段端點可能伸入兩側石欄，中點仍須落在踏面內。
+  return onStair(ax, az, 3.3) && onStair(bx, bz, 3.3) && onStair((ax + bx) / 2, (az + bz) / 2, 2.8);
 }
 /** 核心區聯外道路跨過接縫的兩小段（對應 world-gorge.js 的 TOWN_ROADS） */
 const RIM_ROADS = [[-330, -36, -372, -40], [330, 46, 352, 56], [352, 56, 372, 60]];

@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: true
+// ai_assisted: true · human_reviewed: false
 // Loose things on a character: hair, half cape, sash and straps. Every joint is a small weight on a string that is blown,
 // pulled by gravity, dragged along by the body and kept outside it. Runs last in the frame and only turns bones.
 import * as THREE from 'three';
@@ -47,7 +47,8 @@ export function createStrands({ model, bone, chains, solids, sheets = [], still 
     v.copy(to).applyAxisAngle(axis.normalize(), most);
   };
   const reset = () => { for (const s of all) { s.held.copy(s.links[0].parent.matrixWorld); s.links.forEach((l, i) => { l.quaternion.copy(s.rest0[i]); l.updateWorldMatrix(i === 0, false); s.p[i].set(0, s.len[i] / size, 0).applyMatrix4(l.matrixWorld); s.o[i].copy(s.p[i]); }); } };
-  function solve(h) {
+  const inv = new THREE.Quaternion(), origin = V(), scale = V();
+  function solve(h, floor) {
     for (const s of all) {
       const keep = Math.exp(-s.drag * h * 3.2);
       s.links.forEach((l, i) => {
@@ -64,7 +65,9 @@ export function createStrands({ model, bone, chains, solids, sheets = [], still 
       s.links.forEach((l, i) => {
         const node = i ? s.p[i - 1] : root.setFromMatrixPosition(l.matrixWorld), p = s.p[i];
         // the shape it was modelled with, carried by whatever it hangs from
-        l.parent.getWorldQuaternion(qp); l.quaternion.copy(s.rest0[i]);
+        // The parent is already current from the body pass or the previous link.
+        l.parent.matrixWorld.decompose(origin, qp, scale);
+        l.quaternion.copy(s.rest0[i]);
         dir.copy(UP).applyQuaternion(l.quaternion).applyQuaternion(qp);
         aim.copy(dir).multiplyScalar(s.rest).y -= 1 - s.rest; aim.normalize().multiplyScalar(s.len[i]).add(node);
         p.lerp(aim, s.stiff);
@@ -75,15 +78,23 @@ export function createStrands({ model, bone, chains, solids, sheets = [], still 
           if (d < r && d > 1e-6) p.addScaledVector(off, (r - d) / d / t);
         } }
         off.subVectors(p, node); const d = off.length() || 1; p.copy(node).addScaledVector(off, s.len[i] / d);
-        s.ahead[i].copy(off).divideScalar(d);
-        l.quaternion.premultiply(qd.setFromUnitVectors(dir, s.ahead[i]).premultiply(qp.invert()).multiply(l.parent.getWorldQuaternion(qp)));
+        // Slide over the ground on a constant-length arc, even when inverted.
+        if (p.y < floor + s.r) {
+          const rise = Math.min(s.len[i], floor + s.r - node.y);
+          off.y = 0;
+          if (off.lengthSq() < 1e-12) off.z = 1;
+          off.setLength(Math.sqrt(Math.max(0, s.len[i]**2 - rise**2))).y = rise;
+          p.copy(node).add(off);
+          s.ahead[i].copy(off).normalize();
+        } else s.ahead[i].copy(off).divideScalar(d);
+        l.quaternion.premultiply(qd.setFromUnitVectors(dir, s.ahead[i]).premultiply(inv.copy(qp).invert()).multiply(qp));
         l.updateWorldMatrix(false, false);
       });
     }
   }
   return {
     reset,
-    step(dt, { breeze = 1 } = {}) {
+    step(dt, { breeze = 1, floor = -Infinity } = {}) {
       centre.getWorldPosition(root);
       if (still || !seen || root.distanceTo(was) > FAR) { seen = true; was.copy(root); reset(); left = 0; if (still) return; }
       place();
@@ -91,15 +102,15 @@ export function createStrands({ model, bone, chains, solids, sheets = [], still 
       // The same for a quick turn, or long hair would whip round the neck at every blow.
       was.copy(root);
       for (const s of all) {
-        const now = s.links[0].parent.matrixWorld; s.links[0].parent.updateWorldMatrix(true, false); carried.copy(s.held).invert().premultiply(now); s.held.copy(now);
+        const now = s.links[0].parent.matrixWorld; carried.copy(s.held).invert().premultiply(now); s.held.copy(now);
         for (let i = 0; i < s.p.length; i++) { tmp.copy(s.p[i]).applyMatrix4(carried).sub(s.p[i]).multiplyScalar(s.carry); s.p[i].add(tmp); s.o[i].add(tmp); }
       }
       clock += dt; const g = 0.55 + 0.45 * Math.sin(clock * 0.63) * Math.sin(clock * 0.21 + 1.3);
       wind.set(Math.sin(clock * 0.9) * 0.7 + Math.sin(clock * 2.3) * 0.35, 0.12 * Math.sin(clock * 1.7), Math.cos(clock * 0.7) * 0.7 + Math.sin(clock * 3.1) * 0.25).multiplyScalar(breeze * g * 1.7);
       left = Math.min(left + dt, STEP * MOST);
       let n = Math.floor(left / STEP); left -= n * STEP; n = Math.max(1, n);
-      for (const s of all) s.links[0].updateWorldMatrix(true, false);
-      while (n--) solve(STEP);
+      for (const s of all) s.links[0].updateWorldMatrix(false, false);
+      while (n--) solve(STEP, floor);
     },
     dispose() { all.length = 0; }
   };
