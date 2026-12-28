@@ -66,6 +66,10 @@ function findInteract(){
       consider(it.x,it.z,it.r,it.label,it.fn,it.y,it.door);
     });
   }
+  if(kernel.furnitureInteractables){ /* 室內家具：床/椅/櫃/物品（最近者優先） */
+    kernel.furnitureInteractables().forEach(function(it){
+      consider(it.x,it.z,it.r,it.label,it.fn,it.y);});
+  }
   kernel.dummies.forEach(function(dm){
     consider(dm.x,dm.z,2.4,"訓練假人（用劍技打它）",function(){kernel.startAttack()});
   });

@@ -82,7 +82,7 @@ function buildBossFlora() {
     top: 0xf8e8f0, top2: 0xe86a9e, dress: true, skirt: 0xd84f8a, skirtLen: .6,
     flare: .42, puff: true, corset: 0x4a7d42, stockings: 0xfdf2f6,
     boots: 0x7a3a5e, tallBoots: true, eyes: "#8a3ac4", face: "smile",
-    fringe: "sweep", skin: 0xf8d8c4, scale: 3.3, hero: true, seed: 47047,
+    fringe: "part", faceClear: true, skin: 0xf8d8c4, scale: 3.3, hero: true, seed: 47047, // 中分瀏海+側髮外移露臉（修復 7）
   });
   const root = ch.root;
   if (ch.skirt) ch.skirt.visible = false;      // 裙改由花瓣裙取代
@@ -316,12 +316,15 @@ function poseBossFlora(rig, t, dt, p) {
     tilt.rotation.x = kernel.lerp(-.14, 2.42, bloom) + wave;
   });
   rig.crown.forEach((tilt, i) => {
-    tilt.rotation.x = kernel.lerp(-.25, .92, bloom) + Math.sin(t * 2.2 + i) * .05;
+    // 前瓣（i=0,1,8）收斂不遮臉，其餘全開（修復 7）
+    const front = i === 0 || i === 1 || i === 8;
+    tilt.rotation.x = (front ? kernel.lerp(-.55, -.12, bloom) : kernel.lerp(-.25, .92, bloom)) // 前瓣後仰露臉（試點再驗）
+      + Math.sin(t * 2.2 + i) * .05;
   });
   rig.backPetals.forEach((tilt, i) => {
-    tilt.rotation.x = kernel.lerp(.15, -.62, bloom) + Math.sin(t * 1.7 + i * 1.3) * .06;
+    tilt.rotation.x = kernel.lerp(.05, -.8, bloom) + Math.sin(t * 1.7 + i * 1.3) * .06;
   });
-  rig.backFan.rotation.x = -.18 - bloom * .25;
+  rig.backFan.rotation.x = -.3 - bloom * .35; // 背扇後仰，臉前不遮
   // 翅膀：綻放展開＋拍動（狂暴更快）
   const flap = (p.flap ?? 1) * Math.sin(t * (5.2 + (p.enrage || 0) * 3.4)) * .34;
   for (const [w, s] of [[rig.wings.L, -1], [rig.wings.R, 1]]) {

@@ -19,15 +19,20 @@ function furnish(opt,L,w,d,h,ry,dx){
   function S(lx,lz,bw,bd,y1){var p=L(lx,lz);kernel.solid(p[0],p[1],bw,bd,0,y1||1.2,ry);}
   function CY(mat,lx,y,lz,rt,rb,hh,seg){var p=L(lx,lz);kernel.cyl(mat,p[0],y,p[1],rt,rb,hh,seg||12);}
   function table(lx,lz,r){CY("darkWood",lx,0.42,lz,0.09,0.13,0.84,8);
-    CY("wood",lx,0.92,lz,r,r*0.94,0.1,16);S(lx,lz,r*1.5,r*1.5,1.0);}
+    CY("wood",lx,0.92,lz,r,r*0.94,0.1,16);S(lx,lz,r*1.5,r*1.5,1.0);
+    var p=L(lx,lz);if(kernel.addFurniture)kernel.addFurniture("item",p[0],0,p[1],ry,"桌上物品",
+      {desc:"桌上放著水杯與一小包乾糧，補充一下體力。"});}
   function stool(lx,lz){CY("wood",lx,0.46,lz,0.24,0.24,0.09,10);
-    CY("darkWood",lx,0.22,lz,0.05,0.07,0.44,6);}
+    CY("darkWood",lx,0.22,lz,0.05,0.07,0.44,6);
+    var p=L(lx,lz);if(kernel.addFurniture)kernel.addFurniture("chair",p[0],0,p[1],ry,"凳子",{seatY:0.5});}
   function bed(lx,lz,alongX,blanket){
     var bw=alongX?2.3:1.15,bd=alongX?1.15:2.3;
     B("darkWood",lx,0.32,lz,bw,0.5,bd);B("cream",lx,0.66,lz,bw-0.12,0.22,bd-0.12);
     B(blanket||"red",lx+(alongX?0.32:0),0.8,lz+(alongX?0:0.32),alongX?1.5:bw-0.16,0.12,alongX?bd-0.16:1.5);
     B("cream",lx-(alongX?0.85:0),0.82,lz-(alongX?0:0.85),alongX?0.5:bw-0.3,0.16,alongX?bd-0.3:0.5);
-    S(lx,lz,bw,bd,0.95);}
+    S(lx,lz,bw,bd,0.95);
+    var p=L(lx,lz);if(kernel.addFurniture)kernel.addFurniture("bed",p[0],0,p[1],
+      ry+(alongX?Math.PI/2:0),"床",{topY:0.88});}
   function shelf(lx,lz,len,alongX){
     var bw=alongX?len:0.42,bd=alongX?0.42:len;
     [-0.5,0.5].forEach(function(t){B("cabinetWood",lx+(alongX?t*len:0),1.15,lz+(alongX?0:t*len),alongX?0.1:bw,2.3,alongX?bd:0.1);});
@@ -37,10 +42,14 @@ function furnish(opt,L,w,d,h,ry,dx){
       if(i%4===3)continue;
       B(cols[i%5],lx+(alongX?t:0),0.72,lz+(alongX?0:t),alongX?0.24:0.3,0.62,alongX?0.3:0.24,{nouv:1});
       B(cols[(i+2)%5],lx+(alongX?t:0),1.42,lz+(alongX?0:t),alongX?0.2:0.28,0.55,alongX?0.28:0.2,{nouv:1});}
-    S(lx,lz,bw+0.15,bd+0.15,2.4);}
+    S(lx,lz,bw+0.15,bd+0.15,2.4);
+    var p=L(lx,lz);if(kernel.addFurniture)kernel.addFurniture("cabinet",p[0],0,p[1],ry,"櫃子/書架",
+      {desc:"架上是帳本、備品與幾本攻略筆記，翻到夾著乾花的一頁。"});}
   function counter(lx,lz,len){
     B("cabinetWood",lx,0.55,lz,len,1.1,0.92);B("darkWood",lx,1.16,lz,len+0.18,0.12,1.06);
-    B("red",lx,0.62,lz+0.48,len*0.7,0.5,0.05,{nouv:1});S(lx,lz,len,1.0,1.25);}
+    B("red",lx,0.62,lz+0.48,len*0.7,0.5,0.05,{nouv:1});S(lx,lz,len,1.0,1.25);
+    var p=L(lx,lz);if(kernel.addFurniture)kernel.addFurniture("cabinet",p[0],0,p[1],ry,"櫃台",
+      {desc:"櫃台抽屜裡是找零的柯爾與今日的訂單，別亂動店家的帳。"});}
   var type=opt.interior||"generic",back=-d/2+0.95;
   if(type==="diner"){
     counter(w*0.14,back,w*0.62);
@@ -70,7 +79,8 @@ function furnish(opt,L,w,d,h,ry,dx){
     [[-0.5,d/2-0.8],[1.9,d/2-0.8]].forEach(function(t){   /* 右前角讓給樓梯口 */
       B("wood",t[0],0.45,t[1],2.2,0.14,0.55);
       [-0.9,0.9].forEach(function(o){B("darkWood",t[0]+o,0.2,t[1],0.14,0.4,0.5);});
-      B("cream",t[0]-0.5,0.6,t[1],0.7,0.16,0.42,{nouv:1});S(t[0],t[1],2.3,0.65,0.6);});
+      B("cream",t[0]-0.5,0.6,t[1],0.7,0.16,0.42,{nouv:1});S(t[0],t[1],2.3,0.65,0.6);
+      var p=L(t[0],t[1]);if(kernel.addFurniture)kernel.addFurniture("chair",p[0],0,p[1],ry,"浴場長椅",{seatY:0.55});});
     CY("wood",-w/2+0.95,0.32,back,0.34,0.28,0.64,12);
     CY("wood",w/2-0.95,0.32,back,0.34,0.28,0.64,12);
     B("canvas",w*0.3,1.7,back-0.35,2.4,2.6,0.08);                 /* screen */
@@ -86,6 +96,8 @@ function furnish(opt,L,w,d,h,ry,dx){
     [-1.5,1.5].forEach(function(o){B("darkWood",o,0.38,0.7,0.16,0.76,1.3);});
     B("cream",0,0.88,0.7,2.7,0.04,1.15,{nouv:1});
     B("red",-0.5,0.92,0.55,0.5,0.05,0.12,{nouv:1});S(0,0.7,3.5,1.6,0.95);
+    var mp=L(0,0.7);if(kernel.addFurniture)kernel.addFurniture("item",mp[0],0,mp[1],ry,"兵營地圖桌物品",
+      {desc:"地圖桌上是峽谷巡邏路線與值勤表。"});
     shelf(-w/2+0.75,-1.5,3.6,false);   /* 左牆後段；中段留機關門通道 */
     B("darkWood",-w/2+0.7,1.15,2.6,0.35,2.3,2.2);                /* weapon rack（機關門旁） */
     for(var i=0;i<4;i++){var lz=-0.78+i*0.52;
@@ -185,7 +197,7 @@ function house(x,z,w,d,h,ry,opt){
       if(Math.abs(s)>0.7){var t=bw;bw=bd;bd=t;}
       kernel.deck(q[0],q[1],bw,bd,hh);}
     /* 閣樓地板：主區（左+中）+ 梯側平台（後段），梯井上方留空 */
-    var loftFront=-0.55,loftBack=-d/2+0.25;
+    var loftFront=0.25,loftBack=-d/2+0.25; /* 閣樓擴大（2026-12-27） */
     var mainCx=(-w/2+0.25+(w/2-1.5))/2,mainW=(w/2-1.5)-(-w/2+0.25);
     LB("wood",mainCx,LY-0.09,(loftFront+loftBack)/2,mainW,0.18,loftFront-loftBack);
     LD(mainCx,(loftFront+loftBack)/2,mainW,loftFront-loftBack,LY);
@@ -234,6 +246,15 @@ function house(x,z,w,d,h,ry,opt){
     LB("red",bedX+0.32,LY+0.66,loftBack+0.85,1.5,0.12,0.99);
     LB("cream",bedX-0.85,LY+0.68,loftBack+0.85,0.5,0.16,0.7);
     LS(bedX,loftBack+0.85,2.3,1.15,LY,LY+0.85);
+    if(kernel.addFurniture){var bp=L(bedX,loftBack+0.85);
+      kernel.addFurniture("bed",bp[0],LY,bp[1],ry+Math.PI/2,"閣樓床",{topY:LY+0.72});
+      var dp=L(-0.4,loftBack+0.75);
+      kernel.addFurniture("item",dp[0],LY,dp[1],ry,"書桌物品",
+        {desc:"桌上有寫到一半的信與地圖草稿，墨跡還沒乾。"});
+      var sp=L(-0.4,-0.9);
+      kernel.addFurniture("chair",sp[0],LY,sp[1],ry,"閣樓椅子",{seatY:0.5});}
+    LB("wood",-0.4,LY+0.46,-0.9,0.52,0.09,0.52); /* 閣樓椅（擴大後新增） */
+    LB("darkWood",-0.4,LY+0.22,-0.9,0.12,0.44,0.12);
     LB("wood",-0.4,LY+0.74,loftBack+0.75,2.0,0.12,0.95);
     [-1.25,0.45].forEach(function(lx){LB("darkWood",lx,LY+0.37,loftBack+0.75,0.14,0.74,0.85);});
     LB("cream",-0.7,LY+0.84,loftBack+0.75,0.7,0.05,0.5);
@@ -297,7 +318,7 @@ function house(x,z,w,d,h,ry,opt){
   var doorCol=kernel.solid(doorC[0],doorC[1],1.56,0.44,0,3.05,ry);
   kernel.xDoors=kernel.xDoors||[];
   kernel.xDoors.push({kind:"swing",pivot:pivot,baseRy:ry,x:doorC[0],z:doorC[1],y:0,
-    open:0,target:0,col:doorCol,name:opt.name||"建築",swing:1.82});
+    open:0,target:0,col:doorCol,name:opt.name||"建築",swing:2.75});
   kernel.xInteriors=kernel.xInteriors||[];
   kernel.xInteriors.push({name:opt.name||"建築",x:x,z:z,w:deckW,d:deckD,h:h,doorX:doorC[0],doorZ:doorC[1],
     floors:2,ry:ry,loftY:3.56,hw:w,hd:d});
@@ -395,23 +416,26 @@ export async function init(context) {
   kernel = context;
 
 
-/* south avenue: outfitters for three climates */
-house(-34,28.5,12,8.5,7.6,Math.PI,{name:"雪原裝備店",interior:"shop",shop:true,sign:"雪原裝備",sub:"西山 · 防寒 · 水晶",awn:"#2c4a6a",banner:kernel.texBannerKoB});
+/* south avenue: outfitters for three climates
+   2026-12-27 室內擴大：南街五棟 w+1~1.2/d+1/h+0.6（巷寬仍 >=1m、後牆距城牆 >=1.1m，
+   門位/NPC 路徑/食堂互動點仍在門寬與室內範圍內）；西北公寓/浴場 w+1/d+1；
+   兵營只加深 d+1（w 受北牆密室限制不加）；閣樓前緣由 -0.55 擴至 0.25。 */
+house(-34,28.5,13.2,9.5,8.2,Math.PI,{name:"雪原裝備店",interior:"shop",shop:true,sign:"雪原裝備",sub:"西山 · 防寒 · 水晶",awn:"#2c4a6a",banner:kernel.texBannerKoB});
 
-house(-19.5,29,11,8,8.6,Math.PI,{name:"結晶與藥水店",interior:"shop",shop:true,sign:"結晶與藥水",sub:"回復 · 解毒 · 轉移",awn:"#2e5a44"});
+house(-19.5,29,12,9,9.2,Math.PI,{name:"結晶與藥水店",interior:"shop",shop:true,sign:"結晶與藥水",sub:"回復 · 解毒 · 轉移",awn:"#2e5a44"});
 
-house(-6,28.5,12,8.5,7.2,Math.PI,{name:"鐵砧食堂",interior:"diner",shop:true,sign:"鐵砧食堂",sub:"攻略組的早餐",awn:"#b8252a",lit:1});
+house(-6,28.5,13,9.5,7.8,Math.PI,{name:"鐵砧食堂",interior:"diner",shop:true,sign:"鐵砧食堂",sub:"攻略組的早餐",awn:"#b8252a",lit:1});
 
-house(8,29,11,8,9.2,Math.PI,{name:"鋼鐵旅店",interior:"inn",sign:"鋼鐵旅店",sub:"長租 · 浴場 · 情報",banner:kernel.texBannerRed});
+house(8,29,12,9,9.8,Math.PI,{name:"鋼鐵旅店",interior:"inn",sign:"鋼鐵旅店",sub:"長租 · 浴場 · 情報",banner:kernel.texBannerRed});
 
-house(20.5,28.5,10,8.5,7.8,Math.PI,{name:"峽谷補給店",interior:"shop",shop:true,sign:"峽谷補給",sub:"水袋 · 乾糧 · 繩索",awn:"#8a6a2e"});
+house(20.5,28.5,11,9.5,8.4,Math.PI,{name:"峽谷補給店",interior:"shop",shop:true,sign:"峽谷補給",sub:"水袋 · 乾糧 · 繩索",awn:"#8a6a2e"});
 
 /* north-west life quarter + forge lane */
-house(-36,-24,11,8,8.4,Math.PI/2,{name:"圈內公寓",interior:"apartment",sign:"圈內公寓",sub:"生活玩家長租"});
+house(-36,-24,12,9,9.0,Math.PI/2,{name:"圈內公寓",interior:"apartment",sign:"圈內公寓",sub:"生活玩家長租"});
 
-house(-36,-10,10,7.5,7.4,Math.PI/2,{name:"浴場",interior:"bath",shop:true,sign:"浴場",sub:"雪原回來先泡湯",awn:"#3a5a6e"});
+house(-36,-10,11,8.5,8.0,Math.PI/2,{name:"浴場",interior:"bath",shop:true,sign:"浴場",sub:"雪原回來先泡湯",awn:"#3a5a6e"});
 
-house(37,-27,12,8,8.8,-Math.PI/2,{name:"兵營",interior:"barracks",secretAt:1,sign:"兵營",sub:"血盟騎士團 · 前鋒隊",steel:true,banner:kernel.texBannerKoB});
+house(37,-27,12,9,9.4,-Math.PI/2,{name:"兵營",interior:"barracks",secretAt:1,sign:"兵營",sub:"血盟騎士團 · 前鋒隊",steel:true,banner:kernel.texBannerKoB});
 
 
 /* forge: open smithy with furnace */
@@ -419,12 +443,15 @@ house(37,-27,12,8,8.8,-Math.PI/2,{name:"兵營",interior:"barracks",secretAt:1,s
 
 (function(){
   var x=-31,z=17;
-  kernel.box("stone",x,2.4,z+3.4,13,4.8,1.2);
-  kernel.box("stone",x-6.2,2.4,z,1.2,4.8,8);
-  kernel.box("stone",x+6.2,2.4,z+1.5,1.2,4.8,5);
-  [-6.2,-2.2,2.2,6.2].forEach(function(o){
+  /* 2026-12-27 擴大：後牆/側牆外推（13x8 → 約14.2x9），正門/鐵砧/武器架座標不動 */
+  kernel.box("stone",x,2.4,z+4.3,14.2,4.8,1.2);
+  kernel.box("stone",x-7.1,2.4,z+0.4,1.2,4.8,8.8);
+  kernel.box("stone",x+7.1,2.4,z+1.9,1.2,4.8,6.4);
+  kernel.box("wood",x,0.07,z+0.4,13.8,0.14,7.8);
+  kernel.deck(x,z+0.4,13.8,7.8,0.14);
+  [-7.1,-2.2,2.2,7.1].forEach(function(o){
     kernel.cyl("darkWood",x+o,2.6,z-3.6,0.17,0.2,5.2,10);kernel.solid(x+o,z-3.6,0.5,0.5,0,5);});
-  kernel.put("roof",kernel.prismGeo(14.6,3.0,9.6),x,5.3,z,{});
+  kernel.put("roof",kernel.prismGeo(16.4,3.4,11.0),x,5.3,z+0.4,{});
   kernel.box("darkWood",x,5.15,z-3.6,13.4,0.3,0.3);
   var sm=new kernel.THREE.Mesh(new kernel.THREE.PlaneGeometry(5.6,1.75),
     kernel.std({map:kernel.signTex("鍛爐巷 · 重鍛鋼工坊","格朗札姆重鍛鋼 / 暗銀合金"),roughness:.55}));
@@ -459,7 +486,7 @@ house(37,-27,12,8,8.8,-Math.PI/2,{name:"兵營",interior:"barracks",secretAt:1,s
   });
   for(var i=0;i<9;i++)kernel.rbox("steel",x-6.6+ (i%3)*0.62,0.18+Math.floor(i/3)*0.3,z-1.6,0.56,0.26,0.3,{ry:kernel.rr(-.1,.1)});
   kernel.barrel(x+6.8,z-2.4);kernel.barrel(x+7.6,z-1.5);kernel.crate(x-7.6,z-2.8,1.1,0.3);
-  kernel.solid(x,z+3.4,13.2,1.4,0,5);kernel.solid(x-6.2,z,1.4,8.2,0,5);kernel.solid(x+6.2,z+1.5,1.4,5.2,0,5);
+  kernel.solid(x,z+4.3,14.4,1.4,0,5);kernel.solid(x-7.1,z+0.4,1.4,9.0,0,5);kernel.solid(x+7.1,z+1.9,1.4,6.6,0,5);
   kernel.lampPts.push(new kernel.V3(x-3.6,2,z-1));
   /* 鍛造鋪正門雙扇門（擴充）：中央開間，靠近自動開 */
   kernel.xDoors=kernel.xDoors||[];
@@ -475,10 +502,34 @@ house(37,-27,12,8,8.8,-Math.PI/2,{name:"兵營",interior:"barracks",secretAt:1,s
     var dcx=x+(o<0?-1.15:1.15); /* 門扇中心世界座標 */
     var dcol=kernel.solid(dcx,z-3.6,2.15,0.44,0,2.8);
     kernel.xDoors.push({kind:"swing",pivot:pivot,baseRy:Math.PI,x:dcx,z:z-3.6,y:0,
-      open:0,target:0,col:dcol,name:"鍛造鋪",swing:(o<0?-1.75:1.75)});
+      open:0,target:0,col:dcol,name:"鍛造鋪",swing:(o<0?-2.75:2.75)});
   });
   kernel.xInteriors=kernel.xInteriors||[];
-  kernel.xInteriors.push({name:"鍛造鋪",x:x,z:z,w:12.4,d:7.2,h:5.3,doorX:x,doorZ:z-3.6,floors:1});
+  /* 東側儲藏閣樓（擴大後新增二樓）：武器架上方夾層＋實體樓梯，家具可互動 */
+  (function(){
+    var LY=3.3;
+    kernel.box("wood",x+5.3,LY-0.09,z+2.1,2.7,0.18,3.2);
+    kernel.deck(x+5.3,z+2.1,2.7,3.2,LY);
+    kernel.box("darkWood",x+4.0,LY+0.92,z+2.1,0.09,0.09,3.0);
+    kernel.solid(x+4.0,z+2.1,0.2,3.0,LY,LY+0.98);
+    var steps=11,zB=z-3.0,zT=z+0.6;
+    for(var i=0;i<steps;i++){var t=i/(steps-1);
+      kernel.box(i%2?"darkWood":"wood",x+5.6,0.14+(LY-0.14)*t-0.08,zB+(zT-zB)*t,1.15,0.16,(zT-zB)/steps+0.1);}
+    kernel.surfaces.push({x1:x+5.0,x2:x+6.2,z1:zB-0.3,z2:zT+0.3,axis:"z",h0:0.14,h1:LY});
+    kernel.crate(x+5.9,z+3.2,0.9,0.15,LY);kernel.barrel(x+4.7,z+3.3);
+    kernel.solid(x+5.3,z+3.25,2.2,1.0,LY,LY+1.1);
+    kernel.box("darkWood",x+5.3,LY+0.55,z+0.9,1.8,1.1,0.5); /* 閣樓工具櫃 */
+    kernel.solid(x+5.3,z+0.9,1.9,0.6,LY,LY+1.2);
+    if(kernel.addFurniture){
+      kernel.addFurniture("cabinet",x+5.3,LY,z+0.9,Math.PI,"閣樓工具櫃",
+        {desc:"櫃裡是備用錘頭、皮圍裙與一包鉚釘。"});
+      kernel.addFurniture("item",x+5.3,LY,z+3.25,0,"閣樓儲藏箱",
+        {desc:"箱裡是待鍛的鋼錠與油布，沉甸甸的。"});
+      kernel.addFurniture("chair",x+4.6,LY,z+1.9,Math.PI,"閣樓凳子",{seatY:0.5});}
+    kernel.box("wood",x+4.6,LY+0.46,z+1.9,0.52,0.09,0.52);
+    kernel.box("darkWood",x+4.6,LY+0.22,z+1.9,0.12,0.44,0.12);
+  })();
+  kernel.xInteriors.push({name:"鍛造鋪",x:x,z:z+0.4,w:13.8,d:7.8,h:5.3,doorX:x,doorZ:z-3.6,floors:2,loftY:3.3});
 })();
 
 
@@ -563,7 +614,7 @@ kernel.dummies = [];
 
 /* quartermaster warehouse (SE) — 可進入軍需庫（擴充）：空心牆、滑動大門、貨架室內 */
 (function(){
-  var x=35,z=22,W=17,D=11,H=6.4;
+  var x=35,z=22,W=18,D=11.6,H=6.4; /* 2026-12-27 擴大：W+1/D+0.6，門/櫃台/樓梯座標仍在室內 */
   /* walls: front (z-5.5) with 3.2m door gap at x 31.9..35.1 */
   function seg(cx,cz,len,alongX,y0,y1,mat){
     kernel.box(mat,cx,(y0+y1)/2,cz,alongX?len:0.4,y1-y0,alongX?0.4:len);}
@@ -610,7 +661,9 @@ kernel.dummies = [];
       if(i%3!==2)kernel.crate(px,cz,0.92,(i%2?0.08:-0.06),0.46);
       if(i%2===0)kernel.crate(px,cz,0.85,0.05,1.56);
       if(i%3===0)kernel.sph("crystal",px,3.05,cz,0.24,{sy:1.5});}
-    kernel.solid(cx,cz,len,1.2,0,3.6);}
+    kernel.solid(cx,cz,len,1.2,0,3.6);
+    if(kernel.addFurniture)kernel.addFurniture("cabinet",cx,0,cz,0,"軍需貨架",
+      {desc:"貨架上是結晶、乾糧與修理素材，奧黛特的帳本記得清清楚楚。"});}
   shelfRow(x-3.4,z+3.6,9.5);
   shelfRow(x+3.6,z+0.4,5.2);   /* 東牆讓給上夾層樓梯 */
   shelfRow(x-4.8,z-0.6,5.6);
@@ -618,6 +671,8 @@ kernel.dummies = [];
   kernel.box("darkWood",30.2,1.16,19.6,3.8,0.12,1.14);
   kernel.box("red",30.2,0.62,19.06,2.4,0.5,0.05,{nouv:1});
   kernel.solid(30.2,19.6,3.7,1.1,0,1.25);
+  if(kernel.addFurniture)kernel.addFurniture("cabinet",30.2,0,19.6,Math.PI,"軍需櫃台",
+    {desc:"櫃台上是領用登記簿，今日的份額還沒領完。"});
   kernel.box("cream",29.4,1.28,19.6,0.85,0.07,0.6,{nouv:1});      /* ledger */
   for(var k=0;k<4;k++){
     kernel.rbox("darkSteel",37.6+k*1.15,0.32,18.6,0.95,0.64,0.7,{ry:kernel.rr(-.06,.06)});

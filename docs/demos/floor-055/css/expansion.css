@@ -41,6 +41,13 @@ body.ui-modal #xProgress,body.ui-modal #xBuffs,body.ui-modal #xNav{
   background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.35)}
 #xMeterFill{height:100%;width:0;background:linear-gradient(90deg,#3d9cc8,#7fd4c8)}
 #xMeterFill.danger{background:linear-gradient(90deg,#e8a83e,#e84b3c)}
+/* 剩餘時間主題（訓練/冰晶）：暗色軌道＋單一琥珀漸變填充，低於 25% 轉紅；無中央綠區 */
+#xTiming[data-theme="time"] #xTrack{background:rgba(255,255,255,.13)}
+#xTiming[data-theme="time"] #xMarker{display:none}
+#xTimeFill{display:none;height:100%;width:100%;border-radius:4px;
+  background:linear-gradient(90deg,#b87a1e,#e8a83e 55%,#ffd24d);transition:width .12s linear}
+#xTiming[data-theme="time"] #xTimeFill{display:block}
+#xTimeFill.low{background:linear-gradient(90deg,#a41f18,#e8543f)}
 #xTiming .hint{font-size:11px;color:#9db4c4;text-align:center;margin-top:9px;letter-spacing:.14em}
 #xTiming .pips{text-align:center;margin-top:7px;font-size:13px;letter-spacing:.35em;color:#ffd24d;min-height:18px}
 .xrow{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:rgba(255,255,255,.55);

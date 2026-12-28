@@ -83,6 +83,7 @@ function bench(x,z,ry){
   });
   kernel.pop();kernel.collideBox(x,z,.95,.28,ry,{y1:y+1.0,kind:"bench",los:false});
   kernel.supportBox(x,z,.9,.24,ry,y+.58,{kind:"bench"});
+  if(kernel.addFurniture)kernel.addFurniture("chair",x,y,z,ry,"木長凳",{seatY:.58});
 }
 
 function trough(x,z,ry){
@@ -258,7 +259,10 @@ function buildFortressCamp(){
 }
 
 function gatekeeperStatue(x,z,ry,flip){
+  /* 2026-12-27 修復第 10 項：基座下沉+裙座台階，斜坡上不懸空 */
   const y=kernel.groundH(x,z)-.3;kernel.push(x,y,z,{ry:ry});
+  kernel.put("stone",kernel.RB(4.6,1.3,4.2,.1),0,-.55,.1,{uv:1.9}); // 裙座埋入斜坡
+  kernel.put("stone",kernel.RB(4.0,.65,3.6,.09),0,.02,.12,{uv:1.8});
   kernel.put("stone",kernel.RB(3.4,1.0,3.0,.12),0,.5,0,{uv:1.8});
   kernel.put("stone",kernel.RB(2.7,.55,2.4,.08),0,1.25,0,{uv:1.6});
   [-1,1].forEach(s=>{
@@ -318,9 +322,11 @@ function buildLabyrinth(){
   hangingSign(-25.5,-119,.12,2,1.05);
   // tower shell rising into the next floor
   kernel.put("stone",kernel.CYL(7.2,10.4,86,28),x,base+41,z,{uvx:10,uvy:14,uv:1});
-  {const g=kernel.rockGeo(91,24,.24,.42),o={sx:11.2,sy:7.2,sz:10.6,uv:2.6};
-   kernel.put("rock",g,x,base+3.2,z,o);
-   kernel.collideRock(g,x,base+3.2,z,o,{y0:base-2,y1:base+8.5,kind:"labyrinth",clipZ:.96,surfY:base-.2});}
+  /* 2026-12-27 修復第 10 項：塔基巨石後移+縮深，前緣退到封印門
+     之後（原 sz10.6 前緣 z=-125.4 穿插拱門/木門） */
+  {const g=kernel.rockGeo(91,24,.24,.42),o={sx:11.2,sy:7.2,sz:8.4,uv:2.6};
+   kernel.put("rock",g,x,base+3.2,z-4.6,o);
+   kernel.collideRock(g,x,base+3.2,z-4.6,o,{y0:base-2,y1:base+8.5,kind:"labyrinth",clipZ:.96,surfY:base-.2});}
   for(let i=0;i<7;i++){
     const y=base+9+i*11.5,r=kernel.lerp(10.0,7.5,i/6);
     kernel.put("steel",kernel.TOR(r+.22,.34),x,y,z,{rx:Math.PI/2,uv:4});

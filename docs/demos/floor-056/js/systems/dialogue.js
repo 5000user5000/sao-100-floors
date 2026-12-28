@@ -241,9 +241,16 @@ function animateNPC(n,dt,time){
   n.neck.rotation.y=kernel.damp(n.neck.rotation.y,wantYaw-chestY*.55,5,dt);
   n.neck.rotation.x=kernel.damp(n.neck.rotation.x,headPitch,5,dt);
   n.neck.rotation.z=act==="sing"?Math.sin(time*1.05+.6)*.13:-chestZ*.85-n.hips.rotation.z*.5;
-  if(n.flow){n.flow.rotation.x=Math.sin(time*1.9+n.phase)*.035+mw*.10
-      +Math.sin(ph*2)*.045*mw;
-    n.flow.rotation.z=Math.sin(time*1.4+n.phase*2)*.03+Math.sin(ph)*.05*mw}
+  /* spring 頭髮/衣物擺動（anime-pilot 方法）：二階彈簧追目標角，
+     步伐與轉頭給激勵，落後+過衝取代純 sin 微晃。 */
+  if(!n._spr)n._spr={x:0,vx:0,z:0,vz:0};
+  const _tx=mw*.16+Math.sin(ph*2)*.05*mw+chestX*.22+Math.sin(time*1.9+n.phase)*.02;
+  const _tz=Math.sin(ph)*.06*mw-chestZ*.5+Math.sin(time*1.4+n.phase*2)*.018;
+  const _k=46,_c=7.2;
+  n._spr.vx+=((_tx-n._spr.x)*_k-n._spr.vx*_c)*dt;n._spr.x+=n._spr.vx*dt;
+  n._spr.vz+=((_tz-n._spr.z)*_k-n._spr.vz*_c)*dt;n._spr.z+=n._spr.vz*dt;
+  if(n.flow){n.flow.rotation.x=n._spr.x*1.25;n.flow.rotation.z=n._spr.z*1.2}
+  if(n.hair){n.hair.rotation.x=n._spr.x*.32;n.hair.rotation.z=n._spr.z*.3}
   if(n.lantern){
     n.lantern.rotation.x=Math.sin(time*1.7+n.gait*.7)*(.12+mw*.14);
     n.lantern.rotation.z=Math.sin(time*1.3+1)*.12;

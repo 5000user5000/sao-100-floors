@@ -28,7 +28,7 @@
 #ac-sheet .row .skill-name{display:flex;align-items:center;gap:10px}
 #ac-sheet .row .slash{width:34px;height:34px;stroke:none;background:radial-gradient(circle at 42% 30%,#2c3e57,#131e2e);border-radius:50%;padding:4px}
 /* 三格技能快捷欄：照參考圖（深藍圓＋斬擊弧光＋數字徽＋貼底標籤） */
-#ac-skills{position:fixed;right:22px;bottom:20px;display:flex;gap:14px;z-index:30;pointer-events:none}
+#ac-skills{position:fixed;right:16px;bottom:calc(62px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));display:flex;gap:14px;z-index:30;pointer-events:none}
 #ac-skills .sk{width:72px;text-align:center;color:#fff;pointer-events:auto;background:none;border:0;cursor:pointer;font:inherit;padding:0}
 #ac-skills .ic{width:62px;height:62px;margin:auto;border-radius:50%;position:relative;display:grid;place-items:center;
  background:radial-gradient(circle at 42% 28%,#33465f,#141f30 78%);border:2px solid #93a7ba;
@@ -40,11 +40,33 @@
  padding:3px 0;font-size:14px;font-weight:600;letter-spacing:.06em;cursor:pointer;box-shadow:0 2px 6px #0e26384d}
 #ac-skills .sk:hover .ic{border-color:#ffc255}
 #ac-skills .sk:active{scale:.96}
-#ac-menu-btn{position:fixed;right:26px;bottom:118px;z-index:31;width:54px;height:54px;border-radius:50%;
+#ac-menu-btn{position:fixed;right:20px;bottom:calc(158px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));z-index:31;width:54px;height:54px;border-radius:50%;
  border:1px solid #ffffffbe;background:#15253d91;backdrop-filter:blur(3px);color:#fff;cursor:pointer;
  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;font:inherit;
  box-shadow:0 3px 14px #14223140,inset 0 0 0 3px #ffffff1c}
 #ac-menu-btn svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
 #ac-menu-btn span{font-size:10px;font-weight:600;letter-spacing:.14em}
 #ac-menu-btn:hover{color:#253241;background:#ffbf57}
-@media(max-width:700px){#ac-sheet .character .figure{height:130px}#ac-skills{right:10px;bottom:96px;transform:scale(.82);transform-origin:bottom right}#ac-menu-btn{right:14px;bottom:182px}}
+/* 2026-12-27 右下介面重排：由下而上 音訊面板(14) → 技能鈕(62) → 選單鈕(158) → 回復結晶欄(222)，
+   每層間距 >=8px 不重疊；modal 開啟時整組隱藏（同 touch.css 互斥規則）。 */
+#inv{right:16px;bottom:calc(222px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+body.modal-open #ac-skills,body.modal-open #ac-menu-btn,body.modal-open #saoAudPanel,
+body.ui-modal #ac-skills,body.ui-modal #ac-menu-btn,body.ui-modal #saoAudPanel{
+  opacity:0;visibility:hidden;pointer-events:none!important}
+#ac-skills,#ac-menu-btn,#saoAudPanel{transition:opacity .25s,visibility .25s}
+/* STATUS 主面板跑位修復（2026-12-27 夜實玩回報）：本層舊 panels.css 的
+   .panel{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%)}
+   會套到共用選單主面板，把它從 dialog flex 抽離、與左側選項欄錯位且上緣裁切。
+   覆寫回 flex 內定位：面板與選項欄同框、dialog 整體垂直置中（margin:auto）。
+   舊 padding-left:64px 預留欄寬也會拉開間距，一併移除。 */
+#ac-sheet{overflow:visible!important;width:min(640px,96vw);max-width:96vw;padding:0}
+#ac-sheet[open]{align-items:center;gap:20px}
+#ac-sheet .panel{position:relative!important;left:auto!important;top:auto!important;
+  transform:none;width:auto;max-height:min(556px,92dvh);overflow:hidden;z-index:1}
+#ac-sheet #body-panel{overflow:auto}
+#ac-sheet .ac-rail{position:relative;z-index:20;overflow:visible}
+#ac-sheet .ac-rail-btn{position:relative;z-index:21;pointer-events:auto}
+@media(max-width:700px){#ac-sheet .character .figure{height:130px}
+ #ac-skills{right:8px;bottom:calc(58px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));transform:scale(.78);transform-origin:bottom right}
+ #ac-menu-btn{right:12px;bottom:calc(138px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+ #inv{bottom:calc(202px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}}

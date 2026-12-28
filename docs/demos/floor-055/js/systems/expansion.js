@@ -190,13 +190,27 @@ function expansionInteractables() {
     kernel.toast("廣場路燈", lp.on ? "四盞路燈亮起，鋼鐵之城的夜有了邊界。" : "路燈熄了，廣場只剩轉移門的冷光。", 2.8);
   });
   const lift = P.lift;
+  const pp0 = kernel.player.pos;
+  const onLift = Math.abs(pp0.x - lift.x) < 1.45 && Math.abs(pp0.z - lift.z) < 1.5 &&
+    Math.abs(pp0.y - (lift.y + 0.24)) < 0.85;
   const liftFn = () => {
-    lift.targetY = lift.targetY > 3 ? 0.12 : lift.topY;
+    const p = kernel.player.pos;
+    const aboard = Math.abs(p.x - lift.x) < 1.45 && Math.abs(p.z - lift.z) < 1.5 &&
+      Math.abs(p.y - (lift.y + 0.24)) < 0.85;
     kernel.sfx("gate");
-    kernel.toast("東牆升降台", lift.targetY > 3 ? "升降台上行——城牆巡邏道見。" : "升降台下行，回到地面。", 2.6);
+    if (aboard) { /* 站在台上才搭乘上下 */
+      lift.targetY = lift.y > 3 ? 0.12 : lift.topY;
+      kernel.toast("東牆升降台", lift.targetY > 3 ?
+        "升降台上行——站穩，頂站接城牆巡邏道。" : "升降台下行，回到地面。", 2.6);
+    } else { /* 人不在台上：先把台叫到自己這一層，不空車跑掉 */
+      lift.targetY = p.y > 3 ? lift.topY : 0.12;
+      kernel.toast("東牆升降台", "絞盤轉動，升降台往你這一層來——站上台面再按 E 搭乘。", 2.8);
+    }
   };
-  add(lift.x - 1.6, lift.z, 0, 3.6, "升降台 · 上城牆", liftFn);
-  add(lift.x, lift.z, lift.topY, 3.4, "升降台 · 回地面", liftFn);
+  add(lift.x - 1.6, lift.z, 0, 3.6,
+    onLift ? "升降台 · 上城牆（站穩）" : (lift.y > 3 ? "升降台 · 叫台下來" : "升降台 · 站上台面按 E 上城牆"), liftFn);
+  add(lift.x, lift.z, lift.topY + 0.24, 3.6,
+    onLift ? "升降台 · 回地面（站穩）" : (lift.y > 3 ? "升降台 · 站上台面按 E 回地面" : "升降台 · 叫台上來"), liftFn);
   add(34.6, -31.4, 0, 3.0, kernel.xSecretDoor?.target > 0.5 ? "武器架機關 · 關閉密門" : "武器架機關 · 有什麼在動……", () => {
     const sd = kernel.xSecretDoor;
     sd.target = sd.target > 0.5 ? 0 : 1;
@@ -430,7 +444,12 @@ function updatePlaces(t, dt) {
     lift.y += dy;
     lift.plat.position.y = lift.y;
     lift.deck.h = lift.y + 0.24;
-    if (onPlat) { p.pos.y = lift.y + 0.24; p.vel.y = 0; p.grounded = true; }
+    if (onPlat) { p.pos.y = lift.y + 0.24; p.vel.y = 0; p.grounded = true;
+      /* 移動中欄杆範圍：夾在台面內不滑落（跳躍離台不受限） */
+      if (p.vel.y <= 0) {
+        p.pos.x = Math.min(lift.x + 0.95, Math.max(lift.x - 0.95, p.pos.x));
+        p.pos.z = Math.min(lift.z + 1.0, Math.max(lift.z - 1.0, p.pos.z));
+      } }
   }
   // chests lid animation
   for (const c of kernel.xProps.chests) {

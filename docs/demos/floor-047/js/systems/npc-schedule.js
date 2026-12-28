@@ -60,7 +60,7 @@ function resolveSpot(n, key) {
     case 'chapel': { const b = buildingBy('chapel'); return indoor(b, 1.9, b ? -hd(b) + 2.6 : 0, 'read', 0.3); }
     case 'greenhouse': { const b = buildingBy('greenhouse'); return indoor(b, 0, 0.7, 'arrange', Math.PI); }
     case 'inn-terrace':
-      return { kind: 'outdoor', x: n.id === 'aoi' ? 20.6 : 19.4, z: n.id === 'aoi' ? 4.6 : 3.2, action: 'talk' };
+      return { kind: 'outdoor', x: n.id === 'aoi' ? 19.8 : 18.6, z: n.id === 'aoi' ? 4.6 : 3.2, action: 'talk' }; // 露台隨旅館擴大外移 .8
     case 'garden': return { kind: 'free', x: -6, z: 11 };
     case 'plaza': return { kind: 'free', x: 8.6, z: 16.8 };
     case 'bench': return { kind: 'free', x: -6.8, z: 13.4, bench: true };

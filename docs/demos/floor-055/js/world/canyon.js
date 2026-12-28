@@ -26,19 +26,39 @@ export async function init(context) {
     if(Math.abs(z-4)<8&&x<104)continue;
     kernel.rock(x,z,kernel.rr(0.6,2.4),"sandRock");
   }
-  /* mesas and canyon walls */
+  /* mesas and canyon walls：封閉剖面岩體（2026-12-27 重做接合）
+     舊版 9 邊柱體＋中段圓盤層理會互相穿插、露破面縫隙；改為同心剖面環
+     （角度噪聲各環一致、頂部收圓、底部封口），層理改剖面微凸，不再有
+     切過鄰岩的平面。半徑收斂至 p[2]*0.5，減少岩體重疊穿插。 */
+  function mesaGeo(baseR,h,seed){
+    var prof=[[1.0,-0.06],[0.97,0.02],[0.90,0.22],[0.93,0.34],[0.82,0.52],
+      [0.85,0.63],[0.72,0.80],[0.60,0.94],[0.52,1.0]];
+    var seg=18,pos=[],uv=[],idx=[];
+    var noise=[];for(var a=0;a<seg;a++)
+      noise.push(1+0.10*Math.sin(seed+a*2.39)+0.06*Math.sin(seed*1.7+a*5.13));
+    prof.forEach(function(pr,ri){
+      for(var a2=0;a2<=seg;a2++){var ang=a2/seg*Math.PI*2;
+        var r=baseR*pr[0]*noise[a2%seg];
+        pos.push(Math.cos(ang)*r,pr[1]*h,Math.sin(ang)*r);
+        uv.push(a2/seg*10,pr[1]*4);}});
+    for(var ri2=0;ri2<prof.length-1;ri2++)for(var a3=0;a3<seg;a3++){
+      var v0=ri2*(seg+1)+a3,v1=v0+1,v2=v0+seg+1,v3=v2+1;
+      idx.push(v0,v2,v1,v1,v2,v3);}
+    var topC=pos.length/3;pos.push(0,h*1.03,0);uv.push(5,4.1);
+    var topRing=(prof.length-1)*(seg+1);
+    for(var a4=0;a4<seg;a4++)idx.push(topRing+a4,topC,topRing+a4+1);
+    var botC=pos.length/3;pos.push(0,-h*0.08,0);uv.push(5,0);
+    for(var a5=0;a5<seg;a5++)idx.push(a5+1,botC,a5);
+    var g=new kernel.THREE.BufferGeometry();
+    g.setAttribute("position",new kernel.THREE.Float32BufferAttribute(pos,3));
+    g.setAttribute("uv",new kernel.THREE.Float32BufferAttribute(uv,2));
+    g.setIndex(idx);g.computeVertexNormals();return g;
+  }
   [[86,-34,26,15],[104,-52,34,20],[78,40,24,13],[108,46,36,19],[132,-16,30,24],
-   [136,30,28,22],[66,-52,20,11],[62,62,22,12],[150,-58,44,28],[152,74,42,26]].forEach(function(p){
-    var g=new kernel.THREE.CylinderGeometry(p[2]*0.42,p[2]*0.62,p[3],9,3);
-    var pos=g.attributes.position,seen={};
-    for(var i=0;i<pos.count;i++){
-      var key=[pos.getX(i).toFixed(1),pos.getY(i).toFixed(1),pos.getZ(i).toFixed(1)].join(",");
-      if(!(key in seen))seen[key]=kernel.rr(0.84,1.14);
-      var f=seen[key];pos.setX(i,pos.getX(i)*f);pos.setZ(i,pos.getZ(i)*f);}
-    g.computeVertexNormals();
-    kernel.put("sandRock",g,p[0],p[3]/2-0.5,p[1],{ry:kernel.rnd()*3,uv:[10,4]});
-    kernel.cyl("sandRock",p[0],p[3]*0.55,p[1],p[2]*0.56,p[2]*0.6,1.1,9,{uv:[10,1]});
-    if(p[0]<120)kernel.solid(p[0],p[1],p[2]*0.95,p[2]*0.95,0,p[3]);
+   [136,30,28,22],[66,-52,20,11],[62,62,22,12],[150,-58,44,28],[152,74,42,26]].forEach(function(p,mi){
+    kernel.put("sandRock",mesaGeo(p[2]*0.5,p[3],mi*1.37+0.6),p[0],0,p[1],{ry:kernel.rnd()*3});
+    /* 碰撞保留（收斂至岩體實寬，避免方形罩過大堵路） */
+    if(p[0]<120)kernel.solid(p[0],p[1],p[2]*0.82,p[2]*0.82,0,p[3]);
   });
   /* dead trees + scrub */
   for(var j=0;j<16;j++){

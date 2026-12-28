@@ -86,11 +86,20 @@ function updateStamina(dt){
     kernel.$("bRun").classList.toggle("dashWait",wait)}
 }
 
-function queueAttack(){
+function queueAttack(n){
   if(!kernel.P.started||actionLocked())return;
   if(kernel.expState&&kernel.expState.carrying){kernel.toast("抱著箱子，騰不出手揮劍",1.6);return} /* 鎖定時不排入緩衝，解鎖後不補揮 */
-  if(kernel.P.atk>=0){kernel.P.atkBuffered=true;return}
-  kernel.startSwing(kernel.P.atkIdx%3);
+  /* 技能分流 A：1/2/3 直接放對應段（揮劍中排入），第3段冷卻5秒；
+     一般攻擊維持依序輪替，下一段是第3段但冷卻中則回第1段 */
+  const sv=kernel.skillVfx;let seg;
+  if(n===1||n===2||n===3)seg=n;
+  else seg=(kernel.P.atk>=0?(kernel.P.atkIdx+1)%3:kernel.P.atkIdx%3)+1;
+  if(sv&&seg===3&&!sv.gate.tryUse(3)){
+    if(n===3){kernel.toast("垂直斬冷卻中，還需 "+Math.ceil(sv.cooldownMs()/1000)+" 秒",1.2);return}
+    seg=1;
+  }
+  if(kernel.P.atk>=0){kernel.P.atkBuffered=true;kernel.P.atkQueueSeg=seg;return}
+  kernel.startSwing(seg-1);
 }
 
 function startSwing(idx){
@@ -103,13 +112,15 @@ function startSwing(idx){
   targets.forEach(t=>{const d=Math.hypot(t.x-kernel.P.pos.x,t.z-kernel.P.pos.z);if(d<bd){bd=d;best=t}});
   if(best)kernel.P.yaw=Math.atan2(best.x-kernel.P.pos.x,best.z-kernel.P.pos.z);
   kernel.rig.sword.userData.blade.material.emissiveIntensity=1.6;
+  if(kernel.skillVfx)kernel.skillVfx.begin(idx+1,kernel.weaponTrailColor||0x53d8ec);
   const spd=kernel.weaponStats?kernel.weaponStats().speedMul:1;
-  setTimeout(()=>{if(kernel.P.atk>=0)kernel.SFX.swoosh(kernel.SWINGS[idx].heavy)},kernel.SWINGS[idx].dur*300/spd);
+  setTimeout(()=>{if(kernel.P.atk>=0)kernel.SFX.swoosh(idx)},kernel.SWINGS[idx].dur*300/spd); /* 三段揮劍音 */
 }
 
 function applyHit(){
   if(kernel.bossTryPlayerHit&&kernel.bossTryPlayerHit(kernel.SWINGS[kernel.P.atkIdx].heavy))return;
   const heavy=kernel.SWINGS[kernel.P.atkIdx].heavy;
+  const seg=kernel.P.atkIdx+1,segCol=kernel.skillVfx?kernel.skillVfx.segColors[kernel.P.atkIdx]:0x9feaff;
   const ws=kernel.weaponStats?kernel.weaponStats():{rangeMul:1,dmgMul:1,backMul:1};
   const fwd=new kernel.V3(Math.sin(kernel.P.yaw),0,Math.cos(kernel.P.yaw));
   const reach=kernel.P.pos.clone().addScaledVector(fwd,1.7*ws.rangeMul);reach.y+=1.35;
@@ -134,9 +145,11 @@ function applyHit(){
   if(Math.hypot(kernel.DUMMY.x-kernel.P.pos.x,kernel.DUMMY.z-kernel.P.pos.z)<3.1*ws.rangeMul){
     kernel.dummyWob=heavy?1.5:1;
     kernel.burst(new kernel.V3(kernel.DUMMY.x,kernel.groundH(kernel.DUMMY.x,kernel.DUMMY.z)+1.5,kernel.DUMMY.z),heavy?46:30,
-      {cols:[0xd8bd85,0xb89a5e,0xffe9bb,0x8a764f],s0:2,s1:6.5,g:11,life:1.1});
-    kernel.burst(reach,12,{cols:[0x9feaff,0xffffff],s0:3,s1:8,g:2,life:.5});
-    kernel.SFX.straw();kernel.hitstop=heavy?.09:.055;kernel.P.shake=Math.max(kernel.P.shake,heavy?.35:.18);
+      {cols:[segCol,0xb89a5e,0xffe9bb,0x8a764f],s0:2,s1:6.5,g:11,life:1.1});
+    kernel.burst(reach,12,{cols:[segCol,0xffffff],s0:3,s1:8,g:2,life:.5});
+    kernel.SFX.straw();
+    if(!(kernel.skillVfx&&kernel.skillVfx.hit(reach.x,reach.y,reach.z,kernel.P.yaw,seg,{heavy})))
+      {kernel.hitstop=heavy?.09:.055;kernel.P.shake=Math.max(kernel.P.shake,heavy?.35:.18)}
     kernel.damageNum(new kernel.V3(kernel.DUMMY.x,kernel.groundH(kernel.DUMMY.x,kernel.DUMMY.z)+2.2,kernel.DUMMY.z),
       String(Math.round(kernel.rr(820,1150)*(heavy?1.8:1)*ws.dmgMul)),heavy);
     return;
@@ -144,21 +157,26 @@ function applyHit(){
   // Geocrawler: head, weak point, or any armoured segment in reach
   if(kernel.snake.dead===0){
     let hitP=null,weak=false;
-    if(kernel.P.pos.distanceTo(kernel.snake.headPos)<5.2*Math.max(.8,ws.rangeMul)){
+    /* 2026-12-27 修復第 7 項：Boss 受擊判定擴大——頭 5.2→6.4m、
+       節段逐節檢查（原隔節）且距離 3.4→4.4m+節段半徑、高度容差放寬，
+       近戰揮劍確實命中（蛇身碰撞體把玩家推在半徑外，判定須含半徑） */
+    if(kernel.P.pos.distanceTo(kernel.snake.headPos)<6.4*Math.max(.8,ws.rangeMul)){
       hitP=kernel.snake.headPos.clone();weak=kernel.snake.sleepT>.6;
     }else{
-      for(let i=6;i<kernel.SNAKE_N;i+=2){const t=i/(kernel.SNAKE_N-1)*.965;
+      for(let i=4;i<kernel.SNAKE_N;i++){const t=i/(kernel.SNAKE_N-1)*.965;
         const p=kernel.snakePoint(t,kernel.perfTime,new kernel.V3());
-        if(Math.hypot(p.x-kernel.P.pos.x,p.z-kernel.P.pos.z)<3.4*ws.rangeMul&&Math.abs(p.y-(kernel.P.pos.y+1.3))<2.6){hitP=p;break}}
+        const rr2=4.4*ws.rangeMul+(kernel.snakeRadius?kernel.snakeRadius(t)*.8:0);
+        if(Math.hypot(p.x-kernel.P.pos.x,p.z-kernel.P.pos.z)<rr2&&Math.abs(p.y-(kernel.P.pos.y+1.3))<3.4){hitP=p;break}}
     }
     if(hitP){
       const crit=weak;
       const dmg=(heavy?7.5:3.6)*ws.dmgMul*(crit?3.4:1)*kernel.rr(.88,1.14);
       kernel.snake.hp=Math.max(0,kernel.snake.hp-dmg);kernel.snake.hitT=1;kernel.snake.alert=1;kernel.snake.seenT=0;
-      kernel.burst(hitP,crit?90:52,{cols:crit?[0x7df2ff,0xffffff,0xffd75e]:[0xffd9a0,0xff8a34,0xfff3d8,0x9fb4c4],
+      kernel.burst(hitP,crit?90:52,{cols:crit?[0x7df2ff,0xffffff,0xffd75e]:[segCol,0xff8a34,0xfff3d8,0x9fb4c4],
         s0:3,s1:crit?13:9.5,g:8,life:.9});
       kernel.SFX.clang(heavy||crit);
-      kernel.hitstop=crit?.14:heavy?.1:.065;kernel.P.shake=Math.max(kernel.P.shake,crit?.6:.34);
+      if(!(kernel.skillVfx&&kernel.skillVfx.hit(hitP.x,hitP.y,hitP.z,kernel.P.yaw,seg,{heavy,crit})))
+        {kernel.hitstop=crit?.14:heavy?.1:.065;kernel.P.shake=Math.max(kernel.P.shake,crit?.6:.34)}
       kernel.damageNum(hitP.clone().add(new kernel.V3(0,1.2,0)),
         String(Math.round(dmg*286)),crit);
       kernel.$("boss").classList.add("on");
@@ -197,6 +215,7 @@ function toggleNight(){
 }
 
 function doInteract(){
+  if(kernel.telescopeActive){kernel.stopTelescope();return}
   if(kernel.bossCinematicActive)return;
   if(!kernel.P.started)return;
   if(typeof kernel.dialogue!=="undefined"&&kernel.dialogue){kernel.advanceDialogue();return}
@@ -237,8 +256,10 @@ function updatePrompts(){
   if(!p&&expP)p=expP;
   if(!p&&kernel.P.supportKind==="lookout"){
     p={txt:"用望遠鏡看整層",target:new kernel.V3(kernel.TREE.x,30,kernel.TREE.z-20),fn(){
+      const lo=window.__treeLookout;
+      const sg=kernel.lookoutSpyglass;
+      if(sg&&kernel.startTelescope)kernel.startTelescope(sg.x,sg.y,sg.z,sg.yaw,"巨樹瞭望台望遠鏡");
       kernel.subtitle("瞭望台","南邊是帕尼村與木門，東邊聖龍聯合要塞，北邊古道盡頭就是迷宮塔。",4.8);
-      kernel.SFX.ui();
     }};
   }
   if(!p&&dist(kernel.GATE_X+1.5,1.2)<6.2&&nearGround){

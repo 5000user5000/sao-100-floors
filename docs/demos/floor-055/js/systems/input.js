@@ -13,7 +13,7 @@ let airRingGeo = null, airRingPool = [];
 
 function jump(){
   var p=kernel.player;
-  if(p.hp<=0||kernel.dlgNPC||kernel.panelOpen)return;
+  if(p.hp<=0||kernel.dlgNPC||kernel.panelOpen||kernel.furniturePose)return; /* 躺/坐時空白只起身不跳 */
   if(p.grounded){p.vel.y=8.6;p.grounded=false;p.jumps=1;kernel.sfx("step");}
   else if(p.jumps===1){
     /* second jump: SAO-style air step with a ring of light */

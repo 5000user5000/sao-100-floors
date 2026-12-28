@@ -18,11 +18,16 @@ function windify(mat,strength){
      #ifdef USE_INSTANCING
        vec4 ipos = instanceMatrix * vec4(0.,0.,0.,1.);
        float ph = ipos.x*0.34 + ipos.z*0.26;
-       float gust = sin(uTime*0.55 + ipos.x*0.045 + ipos.z*0.03)*0.5+0.5;
-       float sway = (sin(uTime*1.9+ph) + sin(uTime*3.7+ph*2.3)*0.35) * (0.35+gust*0.9);
+       /* 2026-12-27 陣風波：以距離相位讓風浪一波波掃過花海（波前沿 +X/+Z 推進），
+          疊加兩層偽噪聲避免整齊劃一；陣風峰值時彎幅約 2.2 倍、谷值近乎靜止。 */
+       float wave = sin(uTime*0.85 - (ipos.x*0.85+ipos.z*0.52)*0.085
+         + sin(ipos.x*0.021+ipos.z*0.017)*2.4 + cos(ipos.z*0.013-ipos.x*0.009)*1.6);
+       float gust = pow(wave*0.5+0.5, 2.2);
+       float sway = (sin(uTime*1.9+ph) + sin(uTime*3.7+ph*2.3)*0.35) * (0.22+gust*1.55)
+         + gust*0.85;
        float hh = clamp(position.y,0.,1.4);
        transformed.x += sway * hh*hh * ${strength};
-       transformed.z += cos(uTime*1.5+ph*1.3) * hh*hh * ${strength} * 0.55;
+       transformed.z += (cos(uTime*1.5+ph*1.3)*(0.3+gust) + gust*0.4) * hh*hh * ${strength} * 0.55;
      #endif`);
   };
   return mat;
@@ -121,10 +126,18 @@ function buildFlowers(){
     perType[kernel.rng()<b.w?b.t2:b.t].push([x,z,kernel.rr(.7,1.1)]);
   }
   let total=0;
-  { /* 六種花合併圖集：6 個 InstancedMesh -> 1 個 draw call（per-instance tile UV） */
-    const TILE=280,PAD=12,atlas=kernel.cnv(TILE*3,TILE*2,(g)=>{
+  { /* 六種花合併圖集：1 個 draw call（per-instance tile UV）。
+       2026-12-27 精緻化：圖集升 2048x1536（4x3 格、每格 512），
+       6 花種各明/暗兩階色票共 12 格，花形以 488px 向量重繪非放大。 */
+    const TILE=512,PAD=12,COLS=4,ROWS=3,atlas=kernel.cnv(2048,1536,(g)=>{
       FLOWER_TYPES.forEach((ft,ti)=>{
-        g.drawImage(ft.c(),(ti%3)*TILE+PAD,Math.floor(ti/3)*TILE+PAD);});
+        for(let v=0;v<2;v++){const idx=ti*2+v,cx=(idx%COLS)*TILE,cy=Math.floor(idx/COLS)*TILE;
+          g.drawImage(ft.c(TILE-PAD*2),cx+PAD,cy+PAD);
+          g.save();g.beginPath();g.rect(cx+PAD,cy+PAD,TILE-PAD*2,TILE-PAD*2);g.clip();
+          g.globalCompositeOperation="source-atop";
+          g.fillStyle=v?"rgba(46,24,72,.30)":"rgba(255,246,220,.15)"; // 暗階偏紫、明階暖光
+          g.fillRect(cx+PAD,cy+PAD,TILE-PAD*2,TILE-PAD*2);g.restore();}
+      });
     });
     const mat=windify(new kernel.THREE.MeshStandardMaterial({
       map:kernel.tex(atlas,false),alphaTest:.42,side:kernel.THREE.DoubleSide,roughness:.9,
@@ -135,7 +148,7 @@ function buildFlowers(){
       windCompile(sh);
       sh.vertexShader="attribute vec2 aTile;\n"+sh.vertexShader.replace("#include <uv_vertex>",
       `#include <uv_vertex>
-       vec2 tileUv = vec2((aTile.x*280.0+12.0+uv.x*256.0)/840.0, 1.0-(aTile.y*280.0+268.0-uv.y*256.0)/560.0);
+       vec2 tileUv = vec2((aTile.x*512.0+12.0+uv.x*488.0)/2048.0, 1.0-(aTile.y*512.0+500.0-uv.y*488.0)/1536.0);
        #ifdef USE_MAP
          vMapUv = tileUv;
        #endif
@@ -148,13 +161,20 @@ function buildFlowers(){
       list.forEach(p=>all.push([p[0],p[1],p[2],ti]))});
     const geo=crossGeo(1.05,.92,3);
     const tiles=new Float32Array(all.length*2);
-    all.forEach((p,i)=>{tiles[i*2]=p[3]%3;tiles[i*2+1]=Math.floor(p[3]/3)});
+    /* 明/暗色票以位置雜湊分配（不消耗 rng 序列、重跑穩定），暗階約 42% */
+    all.forEach((p,i)=>{const hv=Math.sin(p[0]*12.9898+p[1]*78.233)*43758.5453;
+      const idx=p[3]*2+((hv-Math.floor(hv))<.42?1:0);
+      tiles[i*2]=idx%4;tiles[i*2+1]=Math.floor(idx/4)});
     geo.setAttribute("aTile",new kernel.THREE.InstancedBufferAttribute(tiles,2));
     const im=new kernel.THREE.InstancedMesh(geo,mat,all.length);
     const c=new kernel.THREE.Color();
-    all.forEach(([x,z,s],i)=>{
+    const typeCols=[0xff6b9d,0xffc83d,0xa882f5,0xff6b9d,0xfff9f0,0x63b3ff];
+    all.forEach(([x,z,s,ti],i)=>{
       im.setMatrixAt(i,kernel.M(x,kernel.groundH(x,z)-.04,z,kernel.rr(0,kernel.TAU),kernel.rr(-.06,.06),kernel.rr(-.06,.06),s,s*kernel.rr(.9,1.2),s));
-      im.setColorAt(i,c.setHSL(0,0,kernel.rr(.86,1.05)));
+      /* 色帶染色：實例色向本帶花色輕染，遠看色帶更成片、近看仍有明暗變化 */
+      c.set(typeCols[ti]).lerp(new kernel.THREE.Color(0xffffff),.84)
+        .multiplyScalar(kernel.rr(.88,1.04));
+      im.setColorAt(i,c);
     });
     im.receiveShadow=true;kernel.scene.add(im);
   }
@@ -212,6 +232,38 @@ function buildFlowers(){
     im1.castShadow=im2.castShadow=false;im2.receiveShadow=true;
     kernel.scene.add(im1,im2);
   }
+  /* 花瓣地面層（2026-12-27）：沿既有花位散落扁平花瓣合併成 1 個 mesh，
+     解決花浮在綠地上的接縫感；顏色跟隨色帶，polygonOffset 防 z-fight。 */
+  {
+    const MAXP=4200,P=[],COL=[],IDX=[];let np=0;
+    const c=new kernel.THREE.Color(),cols=[0xff6b9d,0xffc83d,0xa882f5,0xff8fb8,0xfff9f0,0x63b3ff];
+    outer: for(let ti=0;ti<perType.length;ti++)for(const [x,z] of perType[ti]){
+      const hv=Math.sin(x*39.7+z*17.3)*24634.6;
+      if(hv-Math.floor(hv)>.16)continue;
+      const px=x+kernel.rr(-.5,.5),pz=z+kernel.rr(-.5,.5);
+      if(!scatterOK(px,pz,-.2))continue;
+      const y=kernel.groundH(px,pz)+.03,a=kernel.rr(0,kernel.TAU),s=kernel.rr(.16,.34);
+      const ca=Math.cos(a)*s,sa=Math.sin(a)*s;
+      P.push(px-ca,y,pz-sa, px+ca,y,pz+sa, px-sa*.62,y+.012,pz+ca*.62, px+sa*.62,y+.012,pz-ca*.62);
+      c.set(cols[ti]).lerp(new kernel.THREE.Color(0xffffff),kernel.rr(.25,.6));
+      for(let k=0;k<4;k++)COL.push(c.r,c.g,c.b);
+      IDX.push(np,np+1,np+2,np+1,np+3,np+2);np+=4;
+      if(np/4>=MAXP)break outer;
+    }
+    if(np){
+      const g=new kernel.THREE.BufferGeometry();
+      g.setAttribute("position",new kernel.THREE.BufferAttribute(new Float32Array(P),3));
+      g.setAttribute("color",new kernel.THREE.BufferAttribute(new Float32Array(COL),3));
+      const nor=new Float32Array(np*3);for(let i=0;i<np;i++)nor[i*3+1]=1;
+      g.setAttribute("normal",new kernel.THREE.BufferAttribute(nor,3));
+      g.setIndex(IDX);
+      const mesh=new kernel.THREE.Mesh(g,new kernel.THREE.MeshStandardMaterial({
+        vertexColors:true,roughness:.92,side:kernel.THREE.DoubleSide,
+        polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}));
+      mesh.receiveShadow=true;mesh.name="petal-ground";kernel.scene.add(mesh);
+      kernel.petalGroundCount=np/4;
+    }
+  }
   // 石頭與蘑菇圈、池畔蓮花
   const ROCK_GEOS=[0,1,2,3].map(i=>kernel.blobGeo(1,i*13+5,.42));
   for(let i=0;i<150;i++){
@@ -257,12 +309,12 @@ export async function init(context) {
 kernel.windUni = {uTime:{value:0}};
 
 FLOWER_TYPES = [
-  {c:()=>kernel.flowerSprite("#ff6b9d","#e04a7e","#c97a08",401,"cosmos"),name:"波斯菊"},
-  {c:()=>kernel.flowerSprite("#ffc83d","#e8a83c","#8a5a10",402,"daisy"),name:"金盞花"},
-  {c:()=>kernel.flowerSprite("#a882f5","#7a5fd0","#5a4480",403,"bell"),name:"風鈴草"},
-  {c:()=>kernel.flowerSprite("#ff6b9d","#d94f7c","#7a2e1c",404,"tulip"),name:"鬱金香"},
-  {c:()=>kernel.flowerSprite("#fff9f0","#f2d3dc","#e8a83c",405,"daisy"),name:"白雛菊"},
-  {c:()=>kernel.flowerSprite("#63b3ff","#3f8fe0","#2e4a78",406,"cosmos"),name:"矢車菊"},
+  {c:(sz)=>kernel.flowerSprite("#ff6b9d","#e04a7e","#c97a08",401,"cosmos",sz),name:"波斯菊"},
+  {c:(sz)=>kernel.flowerSprite("#ffc83d","#e8a83c","#8a5a10",402,"daisy",sz),name:"金盞花"},
+  {c:(sz)=>kernel.flowerSprite("#a882f5","#7a5fd0","#5a4480",403,"bell",sz),name:"風鈴草"},
+  {c:(sz)=>kernel.flowerSprite("#ff6b9d","#d94f7c","#7a2e1c",404,"tulip",sz),name:"鬱金香"},
+  {c:(sz)=>kernel.flowerSprite("#fff9f0","#f2d3dc","#e8a83c",405,"daisy",sz),name:"白雛菊"},
+  {c:(sz)=>kernel.flowerSprite("#63b3ff","#3f8fe0","#2e4a78",406,"cosmos",sz),name:"矢車菊"},
 ];
 
 _colGrid = null;
