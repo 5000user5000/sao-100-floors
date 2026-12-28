@@ -1,0 +1,72 @@
+# 第 29 層怪物、素材與裝備表。數值取自 3D 版（docs/demos/floor-029/js/data.js、actors.js、ui.js）
+# 空間座標和 Boss 在 design-spec.yaml，這裡不重複。遊戲沒有賣素材的功能，所以不寫賣價
+floor: 29
+spec_id: "items-floor-029"
+version: "1.0"
+ai_assisted: true
+ai_role: "AI 依層主方向撰寫規格、製作遊戲，數值取自遊戲程式，層主已審閱"
+human_curator: "@dick12339-arch"
+human_reviewed: true
+currency_unit: "Col"
+
+monsters:
+  - {id: "f029-rime-wolf", name_zh: "霜鬃狼", level: 43, hp: 2600, exp: 11000, col: 95, drops: ["mat-f029-rime-fang"], drop_qty: 1, drop_chance: 0.75}
+  - {id: "f029-ice-crab", name_zh: "鑿冰蟹", level: 44, hp: 3500, exp: 14000, col: 120, drops: ["mat-f029-ice-claw"], drop_qty: 1, drop_chance: 0.75}
+  - {id: "f029-old-ice-crab", name_zh: "老鑿冰蟹", level: 46, hp: 11000, exp: 42000, col: 520, drops: ["mat-f029-ice-claw"], drop_qty: 3, drop_chance: 1.0}
+  - {id: "f029-gate-guard", name_zh: "舊閘門衛", level: 46, hp: 9500, exp: 36000, col: 380, drops: ["mat-f029-gate-iron"], drop_qty: 1, drop_chance: 1.0}
+
+materials:
+  - {item_id: "mat-f029-rime-fang", name_zh: "霜鬃狼牙", category: "material", source: "霜鬃狼", used_for: "長劍強化"}
+  - {item_id: "mat-f029-ice-claw", name_zh: "冰鉗尖", category: "material", source: "鑿冰蟹、老鑿冰蟹", used_for: "長劍強化"}
+  - {item_id: "mat-f029-gate-iron", name_zh: "閘門黑岩鐵", category: "material", source: "舊閘門衛", used_for: "長劍強化 +3"}
+
+equipment:
+  - item_id: "eq-f029-linewalker-sword"
+    name_zh: "巡線者長劍"
+    category: "one_handed_sword"
+    required_level: 43
+    attack_base: 250
+    attack_formula: "250 × (1 + (等級 - 43) × 0.045) × (1 + 強化 × 0.14)"
+    enhance_max: 3
+    source: "開始就有"
+  - item_id: "eq-f029-spiked-boots"
+    name_zh: "釘鞋"
+    category: "boots"
+    price_col: 900
+    ice_load_mult: 0.7
+    ice_turn_response: 9
+    effect: "冰的負擔少三成，轉彎不打滑"
+    source: "塔維的攤子"
+  - item_id: "acc-f029-unsinking-anchor"
+    name_zh: "不沉錨"
+    category: "accessory"
+    rarity: "unique_la"
+    attack_mult: 1.18
+    effect: "攻擊力 +18%"
+    source: "守層 Boss「負舟霜犎・洛德倫」最後一擊獎勵"
+  - item_id: "use-f029-healing-potion"
+    name_zh: "回復藥水"
+    category: "consumable"
+    price_col: 300
+    carry_max_from_shop: 12
+    heal_percent: 42
+    source: "塔維的攤子、木箱、支線獎勵"
+  - item_id: "use-f029-lamp-oil"
+    name_zh: "燈油"
+    category: "quest_item"
+    qty: 3
+    effect: "點亮舊船燈，半徑 26 公尺的冰永久變厚"
+    source: "支線「三盞沒點的燈」"
+  - item_id: "item-f029-third-crossing-banner"
+    name_zh: "第三渡隊的旗"
+    category: "key_item"
+    detail: "items/item-third-crossing-banner.md"
+    source: "主線結尾選「帶去第 30 層」"
+
+forging:
+  smith: "荷妲"
+  attack_per_step: 0.14
+  steps:
+    - {to: 1, col: 600, materials: {mat-f029-rime-fang: 2, mat-f029-ice-claw: 1}}
+    - {to: 2, col: 1100, materials: {mat-f029-rime-fang: 3, mat-f029-ice-claw: 3}}
+    - {to: 3, col: 1800, materials: {mat-f029-ice-claw: 3, mat-f029-gate-iron: 2}}

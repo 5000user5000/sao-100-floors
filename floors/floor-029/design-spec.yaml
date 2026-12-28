@@ -1,4 +1,4 @@
-# 第 29 層機讀規格。數值取自製作中的 3D 版本 v0.15.0，會另外送 PR
+# 第 29 層機讀規格。數值取自 docs/demos/floor-029 的 3D 版 v0.18.0
 floor: 29
 spec_id: "design-spec-floor-029"
 version: "1.0"
@@ -28,6 +28,8 @@ map:
   wreck_bay: [205, 30]
   mooring_column: [70, 372]
   stakes: [[16, -40], [46, -4], [16, 34], [-24, 64], [-6, 98]]
+  lake_lamps: {east_shoal: [70, -20], west_shoal: [-50, -38], wreck_bay: [120, 10], mooring_column: [30, 250]}
+  lake_lamp_ice_radius: 26
   weight_hall_radius: 21
   boss_room_radius: 27.5
 
@@ -59,6 +61,9 @@ world_flags:
   - "flag_f029_old_crab_defeated"
   - "flag_f029_banner_kept_at_tower"
   - "flag_f029_unfinished_route_to_f030"
+  - "flag_f029_lake_lamps_lit"
+  - "flag_f029_third_lamp_at_wreck_bay"
+  - "flag_f029_third_lamp_at_mooring_column"
 
 shared_assets:
   sky: "docs/shared/sky"
