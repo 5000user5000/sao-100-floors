@@ -1,6 +1,6 @@
 // AI-assisted（Claude Code，claude-opus-5-6）· 第 38 層 M22 城外規劃的唯一資料檔（不依賴 three，Node 可載入）。human_reviewed: false
 // 第 1 段是層主核可的 v0.3（floors/floor-038/M22_OUTSKIRTS_PLAN_03.gen.mjs）的資料邏輯：座標、種子 38（田塊與建物）、亂數取用順序都照搬，樹存種子 3803 的結果，
-//   m22-verify 會拿它和 M22_OUTSKIRTS_PLAN_03.svg 逐點比對。要改規劃請先改定案稿。
+//   m22-verify 會拿它和 m22-plan-03.svg（定案稿 M22_OUTSKIRTS_PLAN_03.svg 的副本） 逐點比對。要改規劃請先改定案稿。
 // 第 2 段起把圖上的記號變成可以走進去的東西：建物的大小與朝向、田界、樹位、擺設、碰撞。圖上的建物是點，實際有長寬，所以會就近挪開道路（位移記在 b.moved）。
 import { buildRules } from './m21-rules.js';
 
