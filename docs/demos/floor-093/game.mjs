@@ -661,7 +661,6 @@ export async function main({ touch = null, login = { on: false, done: Promise.re
   // 可以開始玩了。其他地圖的檔案與隊友的模型在背後慢慢抓（檢查用 title 這個記號分辨前後）
   performance.mark('title');
   // 登入播完才輪到標題畫面：掀開背景，把焦點交給主按鈕，城裡的音樂也從這裡開始
-  login.sfx = (name, o) => sound.sfx(name, o);
   const linked = login.on;
   login.done.then(() => {
     title.ready();

@@ -45,7 +45,7 @@ python3 -m http.server 8093 --bind 127.0.0.1 --directory docs
 | `boss/` | 守層戰。`rules/` 是規則與數值，不碰畫面，可以用 Node 測；`poses/` 姿勢，`fx/` 特效 |
 | `road/`、`field/` | 櫻並木道的空甲與花影、櫻花山的野獸與人偶 |
 | `scene/`、`models/` | 場景與角色的造型，都由程式產生 |
-| `textures/` | 團長的臉（半垂、睜開）、鋼面、布面、櫻花紋飾，城裡的石牆、街石、屋瓦、彩窗，四張地圖共用的霜地、鋼板、礦岩、櫻樹皮、櫻花、落瓣、霜花、石板細紋，南門外的雲海，四招連擊的毛筆字與劍痕，共二十三張 WebP。`arts/shards.json` 是裂縫的形狀 |
+| `textures/` | 團長的臉（半垂、睜開）、鋼面、布面、櫻花紋飾，城裡的石牆、街石、屋瓦、彩窗，四張地圖共用的霜地、鋼板、礦岩、櫻樹皮、櫻花、落瓣、霜花、石板細紋，樓層外緣的雲海，四招連擊的毛筆字與劍痕，共二十三張 WebP。`arts/shards.json` 是裂縫的形狀 |
 | `zones/` | 每張地圖一份設定 |
 | `season/` | 聖誕點燈。只在 12/24～12/26、只在守誓騎士城載入，其他日子不下載 |
 | `ui/`、`touch/`、`i18n/` | 介面、手機操作、文字 |
@@ -91,6 +91,7 @@ node --test docs/demos/floor-093/tests/*.test.mjs
 - 共用模型庫，CC BY-SA 4.0：`hero_kirito`、`hero_asuna`、`weapons/arms`（tas287／YiShan8787），`npc_swordsman_corin`（Michael Wan）。檔案直接引用，沒有複製。載入時由程式調整，原檔沒有改：Corin 的衣服、手勢與骨架；桐人的褲子後側往內收，免得穿出大衣。
 - 配樂是原創樂譜，用真的樂器錄音演奏：VSCO 2 Community Edition 與 VCSL（Versilian Studios，CC0 1.0）。裁切壓縮後放在 `audio/band/`，共 1.7 MB；載不到時改用共用的合成器。
 - 打鬥音效是程式算出來的原創聲音，其中鐵砧、大鼓、定音鼓、銅鈸取自同一批 CC0 錄音。包成一個檔放在 `audio/blows/`，0.8 MB；載不到時改用 `audio/sfx/` 的合成樂譜。
+- LINK START 過場的聲音是本層自己的，由程式當場算出來（`audio/login-sound.mjs`），沒有音檔。
 - LINK START 登入（S01）、天空、選單外框、劍軌、音效合成、解析度調節、地圖上的轉移（S29）用 `docs/shared/` 的共用模組。
 - 共用天空的節日特效（聖誕雪橇、跨年煙火）只在守層戰以外的三張地圖出現，開關在 `game.mjs` 的 `festive`。
 - 聖誕點燈：

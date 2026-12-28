@@ -10,7 +10,7 @@ const FILES = {
   NEED = {
     castle: ['wall', 'street', 'roof', 'glass', 'frost', 'plate', 'bark', 'blossom', 'rime', 'cloud'],
     avenue: ['street', 'frost', 'plate', 'rock', 'bark', 'blossom', 'petals', 'rime'],
-    mountain: ['frost', 'rock', 'bark', 'blossom', 'rime'], court: ['frost', 'plate', 'bark', 'blossom', 'slab', 'cloud'],
+    mountain: ['cloud', 'frost', 'rock', 'bark', 'blossom', 'rime'], court: ['frost', 'plate', 'bark', 'blossom', 'slab', 'cloud'],
   },
   got = {},
   asked = {};
