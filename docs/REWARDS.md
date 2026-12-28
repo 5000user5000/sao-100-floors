@@ -38,9 +38,17 @@
 
 ![Founder Player Card](./cards/waterdolphinkiller.svg)
 
-### ✨ 自訂卡面暱稱與個人台詞（3 行 PR 即可）
+### ✨ 自訂卡面暱稱與個人台詞（填表單免寫程式，或 3 行 PR）
 
-狀態卡預設顯示 `@你的GitHub帳號`（不自動批次抓取 GitHub Profile 名稱覆寫既有卡片）。如果你想把卡面主標題換成你的 **SAO 角色名／暱稱**，或自訂卡底的一句個人台詞，只要在 [`docs/builder-profiles.json`](./builder-profiles.json) 的 `"profiles"` 裡新增你的 GitHub 帳號區塊，提一個 **Tier 1 PR** 即可自動生效：
+狀態卡預設顯示 `@你的GitHub帳號`（不自動批次抓取 GitHub Profile 名稱覆寫既有卡片）。如果你想把卡面主標題換成你的 **SAO 角色名／暱稱**，或自訂卡底的一句個人台詞，有兩種方式：
+
+#### 方式 A（推薦，免碰程式碼與 JSON）：填寫 GitHub 表單自動建 PR
+1. 點擊前往 [**🪪 自訂狀態卡暱稱與台詞表單**](https://github.com/waterdolphinkiller/sao-100-floors/issues/new?template=player-card-profile.yml)（僅限**已有合併過 PR 或已認領樓層**的建造者，防刷屏）。
+2. 填入 **新卡面暱稱**（或選填 **個人台詞**；留空不變，輸入 `RESET` 恢復預設）並送出。
+3. 系統會自動以**你登入提交的 GitHub 帳號**套用（天然防冒名），跑完驗證後自動幫你開好只修改 `docs/builder-profiles.json` 的 PR，維護者合併後約 1 分鐘上線！
+
+#### 方式 B（進階）：直接編輯 JSON 提 3 行 PR
+直接編輯 [`docs/builder-profiles.json`](./builder-profiles.json)，在 `"profiles"` 裡新增你的 GitHub 帳號區塊並提一個 **Tier 1 PR**：
 
 ```json
 {

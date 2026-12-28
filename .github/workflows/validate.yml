@@ -100,6 +100,7 @@ jobs:
           python scripts/test_validate_floors.py
           python scripts/test_sync_builders.py
           python scripts/test_generate_player_cards.py
+          python scripts/test_apply_profile_issue.py
           python scripts/test_check_floor_claims.py
           python scripts/test_check_autonomous_agent_pr.py
           python scripts/test_inventory_totals.py
