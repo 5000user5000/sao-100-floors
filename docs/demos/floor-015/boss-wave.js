@@ -1,5 +1,6 @@
 // ai_assisted: true · human_reviewed: false
-// The breaking wave Crassus throws with both claws (WAVE WALL): a curling sheet of water, its foam and its spray.
+// The water of the hall and the breaking wave Crassus throws with both claws (WAVE WALL): both are the same sea,
+// so they share their colours, foam and light.
 // Only the look lives here; where the wave is and whom it hits stays in game.js.
 // The curl with a bright foam crest follows the "tide" effect of LumenForge (MIT); no code or image of it is used.
 
@@ -38,12 +39,70 @@ const CREST = `
   float crest(float u){ return (1. - pow(abs(u), 3.4)) * (.94 + .035 * sin(u * 5.3 + uSeed + uTime * 2.3) + .025 * sin(u * 13. - uTime * 4.)) * uRise; }
   float curl(float u){ return smoothstep(.05, .75, uAge - abs(u) * .22 + .1 * sin(u * 5. + uSeed)) * (.92 + .08 * sin(uTime * 5. + u * 4.)); }
   float bow(float u){ return -.75 * u * u; }`;
+const SEA = `
+  const vec3 DEEP = vec3(.006, .062, .1), THIN = vec3(.03, .3, .37), FOAM = vec3(.5, .66, .7), SUN = vec3(.35, .85, .3);`;
 const OUT = '\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n';
+
+/** The water that covers the hall's floor. `uDepth` is how deep it stands, `uSurge` the wave crossing it: x, z and its heading. */
+export function hallWater(T) {
+  const uniforms = {
+    uTime: { value: 0 }, uAmp: { value: 0.05 }, uDepth: { value: 0.2 },
+    uBossXZ: { value: new T.Vector2(0, -8) }, uSurge: { value: new T.Vector4(0, 0, 0, 1) }, uSurgeRise: { value: 0 }
+  };
+  return new T.ShaderMaterial({
+    transparent: true, uniforms,
+    vertexShader: `
+      uniform float uTime, uAmp, uSurgeRise; uniform vec2 uBossXZ; uniform vec4 uSurge;
+      varying vec3 vW; varying float vWave;
+      void main(){
+        vec3 p = position;
+        float dBoss = length(p.xz - uBossXZ);
+        vWave = sin(p.x * .38 + uTime * 2.8) * cos(p.z * .34 - uTime * 2.2) * uAmp + sin(dBoss * .85 - uTime * 4.5) * uAmp * .45;
+        vec2 d = p.xz - uSurge.xy; float ahead = dot(d, uSurge.zw), across = dot(d, vec2(uSurge.w, -uSurge.z));
+        p.y += vWave + .22 * uSurgeRise * exp(-pow(ahead / 3.2, 2.) - pow(across / 4., 2.));   // the sea lifts under the wave
+        vec4 w = modelMatrix * vec4(p, 1.); vW = w.xyz;
+        gl_Position = projectionMatrix * viewMatrix * w;
+      }`,
+    fragmentShader: `
+      uniform float uTime, uAmp, uDepth, uSurgeRise; uniform vec2 uBossXZ; uniform vec4 uSurge;
+      varying vec3 vW; varying float vWave; ${NOISE} ${SEA}
+      // noise with its slope: value, d/dx, d/dy
+      vec3 slope(vec2 p){ vec2 i = floor(p), f = fract(p), u = f * f * (3. - 2. * f), du = 6. * f * (1. - f);
+        float a = hash(i), b = hash(i + vec2(1, 0)), c = hash(i + vec2(0, 1)), d = hash(i + 1.), k = a - b - c + d;
+        return vec3(a + (b - a) * u.x + (c - a) * u.y + k * u.x * u.y, du * (vec2(b - a, c - a) + k * u.yx)); }
+      void main(){
+        vec2 p = vW.xz; float far = length(cameraPosition - vW), calm = smoothstep(.08, .8, uDepth);
+        vec2 drift = p + .5 * vec2(sin(p.y * .55 + uTime * .8), cos(p.x * .5 - uTime * .7));  // bends the grid of the noise
+        vec3 a = slope(drift * mat2(.8, -.6, .6, .8) * .75 + vec2(uTime * .55, -uTime * .3));
+        vec3 b = slope(drift * mat2(.6, .8, -.8, .6) * 1.9 - vec2(uTime * .8, uTime * .5));
+        vec3 c = slope(drift * 4.6 + vec2(-uTime * .9, uTime * 1.3));
+        float fine = 1. / (1. + far * far * .004);                                          // small ripples blur away with distance
+        vec2 tilt = a.yz * .3 * mat2(.8, .6, -.6, .8) + b.yz * .26 * mat2(.6, -.8, .8, .6) + c.yz * .16 * fine;
+        vec3 N = normalize(vec3(-tilt.x * (.35 + .5 * calm), 1., -tilt.y * (.35 + .5 * calm))), V = normalize(cameraPosition - vW), L = normalize(SUN);
+        float swell = a.x * .4 + b.x * .36 + c.x * .24 + vWave * 1.2, look = max(0., dot(N, V)), rim = pow(1. - look, 4.);
+        vec3 col = mix(DEEP, THIN, smoothstep(.38, .9, swell) * .42) * (.4 + .55 * max(0., dot(N, L)));
+        col += THIN * .16 * smoothstep(.62, .88, swell) * calm;
+        col = mix(col, vec3(.05, .1, .13), rim * .7);
+        col += vec3(.8, .95, 1.) * pow(max(0., dot(reflect(-L, N), V)), 60.) * .3;
+        // Foam: loose lace on the swell, a ring round the beast, and the trail behind a wave
+        vec2 q = drift * 1.55 + tilt * .9 + b.yz * .22;
+        q += vec2(uTime * .25, 0.);
+        float lace = 1. - abs(noise(q) * 1.04 + noise(q * 2.7 + 7.) * .66 + c.x * .3 - 1.) * 2.7, spots = noise(p * .42 - uTime * .12) * .7 + a.x * .3;
+        float want = smoothstep(.5, .74, spots) * .5 * calm;
+        want += smoothstep(1.7, .2, abs(length(p - uBossXZ) - 5.2)) * .45 * calm;
+        vec2 d = p - uSurge.xy; float ahead = dot(d, uSurge.zw), across = abs(dot(d, vec2(uSurge.w, -uSurge.z)));
+        want += uSurgeRise * smoothstep(4.3, 2.4, across) * smoothstep(-10., -2., ahead) * smoothstep(3.2, 1.6, ahead) * 1.1;
+        float foam = smoothstep(.98 - min(want, 1.) * .75, 1.16 - min(want, 1.) * .5, lace) * smoothstep(0., .15, want);
+        col = mix(col, FOAM * (.35 + .5 * c.x), foam * .85);
+        float alpha = mix(.38, .74, smoothstep(.05, .8, uDepth)) + .2 * smoothstep(.9, 2.5, uDepth) + rim * .2;
+        gl_FragColor = vec4(col * .8, min(.97, max(alpha, foam * .85))); ${OUT}
+      }`
+  });
+}
 
 export function createBossWaves(T, scene, { quality = 'balanced' } = {}) {
   const fast = quality === 'fast';
   const sheetGeo = sheet(T, fast ? 24 : 44, fast ? 30 : 48);
-  const foamGeo = new T.PlaneGeometry(8.6, 8).rotateX(-Math.PI / 2);
   const sprayGeo = spray(T, fast ? 200 : 560);
   const pool = [];
 
@@ -63,15 +122,15 @@ export function createBossWaves(T, scene, { quality = 'balanced' } = {}) {
         vec4 m = modelViewMatrix * vec4(p, 1.); vP = m.xyz; vUv = uv; vUp = side.y / 2.6;
         gl_Position = projectionMatrix * m;
       }`, `
-      uniform float uTime, uFade, uSeed; varying vec2 vUv; varying vec3 vN, vP; varying float vUp; ${NOISE}
+      uniform float uTime, uFade, uSeed; varying vec2 vUv; varying vec3 vN, vP; varying float vUp; ${NOISE} ${SEA}
       void main(){
         float x = vUv.x * 6.8 + uSeed, tip = ${(TIP / (SWELL.length - 1)).toFixed(4)}, run = vUv.y * 9.;
         float n1 = fbm(vec2(x * 2.6, run * .8 - uTime * 3.4)), n2 = fbm(vec2(x * 1.1 + 9., run * 1.6 - uTime * 2.));
         vec3 N = normalize(vN + vec3(n1 - .5, n2 - .5, 0.) * .9), V = normalize(-vP);
         if (dot(N, V) < 0.) N = -N;
-        vec3 L = normalize((viewMatrix * vec4(.35, .85, .3, 0.)).xyz);
+        vec3 L = normalize((viewMatrix * vec4(SUN, 0.)).xyz);
         float lip = smoothstep(.17, .0, abs(vUv.y - tip)), thin = smoothstep(.25, 1., vUp);
-        vec3 col = mix(vec3(.006, .062, .1), vec3(.03, .3, .37), thin) * (.55 + .6 * max(0., dot(N, L)));
+        vec3 col = mix(DEEP, THIN, thin) * (.55 + .6 * max(0., dot(N, L)));
         col += vec3(.05, .4, .42) * thin * lip * .55;                                   // light through the thin lip
         col += vec3(.3, .5, .58) * pow(1. - max(0., dot(N, V)), 4.) * .5;
         col += vec3(.9, 1., 1.) * pow(max(0., dot(reflect(-L, N), V)), 42.) * .55;
@@ -80,21 +139,11 @@ export function createBossWaves(T, scene, { quality = 'balanced' } = {}) {
         float froth = smoothstep(.5, .68, n1 * .45 + lace * .4 + lip * .3);
         float foot = smoothstep(.2, .0, vUp) * smoothstep(.38, .62, n2 + .12);
         float foam = clamp(max(froth, max(streak, foot * .85)), 0., 1.);
-        col = mix(col, vec3(.5, .66, .7) * (.3 + .55 * lace + .5 * max(0., dot(N, L))), foam * .92);
+        col = mix(col, FOAM * (.3 + .55 * lace + .5 * max(0., dot(N, L))), foam * .92);
         float torn = mix(1., smoothstep(.3, .46, lace + (1. - lip) * .5), smoothstep(.55, 1., lip));
         float edge = smoothstep(0., .07, vUv.x) * smoothstep(1., .93, vUv.x);
         gl_FragColor = vec4(col * .8, mix(.9, .97, foam) * edge * torn * uFade); ${OUT}
       }`, { side: T.DoubleSide }));
-    const foam = new T.Mesh(foamGeo, mat(`
-      varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`, `
-      uniform float uTime, uFade, uRise, uSeed; varying vec2 vUv; ${NOISE}
-      void main(){
-        float a = abs(vUv.x - .5) * 2., back = vUv.y;                                    // 0 ahead of the wave, 1 behind it
-        float n = fbm(vec2(vUv.x * 11. + uSeed, back * 9. - uTime * 4.5));
-        float band = smoothstep(.1, .24, 1. - back) * smoothstep(1., .72, 1. - back) * smoothstep(1., .55, a);
-        gl_FragColor = vec4(vec3(.55, .72, .77), smoothstep(.45, .7, n * band + band * .16) * .75 * uFade * uRise); ${OUT}
-      }`, { depthWrite: false }));
-    foam.position.set(0, 0.16, -1.4);
     const drops = new T.Points(sprayGeo, mat(`
       attribute vec4 seed; uniform float uView; varying float vA; ${CREST}
       void main(){
@@ -112,8 +161,8 @@ export function createBossWaves(T, scene, { quality = 'balanced' } = {}) {
       void main(){ float d = length(gl_PointCoord - .5); gl_FragColor = vec4(vec3(.7, .86, .9), smoothstep(.5, .15, d) * vA * .85 * uFade); ${OUT} }`, { depthWrite: false }));
     drops.onBeforeRender = (r, s, camera) => { u.uView.value = r.domElement.height * 0.5 * camera.projectionMatrix.elements[5]; };
     const group = new T.Group();
-    foam.renderOrder = 1; water.renderOrder = 2; drops.renderOrder = 3;
-    for (const o of [foam, water, drops]) { o.frustumCulled = false; group.add(o); } // the shaders move them
+    water.renderOrder = 2; drops.renderOrder = 3;
+    for (const o of [water, drops]) { o.frustumCulled = false; group.add(o); } // the shaders move them
     group.visible = false;
     scene.add(group);
     const wave = {
@@ -148,7 +197,7 @@ export function createBossWaves(T, scene, { quality = 'balanced' } = {}) {
     },
     dispose() {
       for (const w of pool.splice(0)) { scene.remove(w.group); for (const o of w.group.children) o.material.dispose(); }
-      for (const g of [sheetGeo, foamGeo, sprayGeo]) g.dispose();
+      for (const g of [sheetGeo, sprayGeo]) g.dispose();
     }
   };
 }

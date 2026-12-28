@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { WAVE_HALF_WIDTH, along, waveRise, createBossWaves } from './boss-wave.js';
+import { WAVE_HALF_WIDTH, along, waveRise, createBossWaves, hallWater } from './boss-wave.js';
 
 function fakeThree() {
   class Node { constructor(geometry, material) { Object.assign(this, { geometry, material, children: [], visible: true, rotation: {}, position: { set(x, y, z) { Object.assign(this, { x, y, z }); } } }); } add(o) { this.children.push(o); } }
@@ -55,4 +55,14 @@ test('meshes are sound, waves are reused and everything is freed', () => {
 test('the light quality uses fewer points', () => {
   const size = (quality) => { const s = scene(); createBossWaves(fakeThree(), s, { quality }).spawn(0, 0, 0, 0, 1); return s.items[0].children.reduce((n, o) => n + (o.geometry.attributes.position?.count || 0), 0); };
   assert.ok(size('fast') < size('balanced') / 2);
+});
+
+test('the hall water knows how deep it is and where the wave crosses it', () => {
+  const vector = class { constructor(...v) { this.v = v; } };
+  const { uniforms } = hallWater({ ...fakeThree(), Vector2: vector, Vector4: vector });
+  const game = fs.readFileSync(new URL('./game.js', import.meta.url), 'utf8');
+  for (const name of ['uTime', 'uAmp', 'uDepth', 'uBossXZ', 'uSurge', 'uSurgeRise']) {
+    assert.ok(name in uniforms, name);
+    assert.match(game, new RegExp(`waterUniforms\\.${name}\\.value`));
+  }
 });

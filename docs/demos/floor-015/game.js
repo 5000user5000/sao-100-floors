@@ -33,7 +33,7 @@ import { loadFloor15Kirito } from './hero-kirito-loader.js';
 import { createFollowCamera } from '../../shared/camera/follow-camera.js';
 import { createBossCameraState } from './boss-camera.js';
 import { createBossAttackFx } from './attack-fx.js';
-import { createBossWaves } from './boss-wave.js';
+import { createBossWaves, hallWater, waveRise } from './boss-wave.js';
 import { sight } from './sight.js';
 import { createFloor15Stats } from './floor-systems.js';
 import { loadFloor15Model, getFloor15ModelLoader } from './world-assets.js';
@@ -1515,50 +1515,8 @@ export class Floor015BossGame {
       }
     }
 
-    this.waterUniforms = {
-      uTime: { value: 0 },
-      uAmp: { value: 0.05 },
-      uBossXZ: { value: new THREE.Vector2(0, -8) },
-      uDeep: { value: new THREE.Color(0x0a3854) },
-      uShallow: { value: new THREE.Color(0x1b6e8c) },
-      uFoam: { value: new THREE.Color(0xdaf3ff) }
-    };
-    this.waterMat = new THREE.ShaderMaterial({
-      transparent: true,
-      uniforms: this.waterUniforms,
-      vertexShader: `
-        uniform float uTime, uAmp;
-        uniform vec2 uBossXZ;
-        varying vec2 vXZ;
-        varying float vWave;
-        void main() {
-          vec3 p = position;
-          float dBoss = length(p.xz - uBossXZ);
-          float w = sin(p.x * 0.38 + uTime * 2.8) * cos(p.z * 0.34 - uTime * 2.2) * uAmp
-                  + sin(dBoss * 0.85 - uTime * 4.5) * uAmp * 0.45;
-          p.y += w;
-          vXZ = p.xz;
-          vWave = w;
-          gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
-        }
-      `,
-      fragmentShader: `
-        uniform vec3 uDeep, uShallow, uFoam;
-        uniform float uTime, uAmp;
-        varying vec2 vXZ;
-        varying float vWave;
-        void main() {
-          float r1 = sin(vXZ.x * 0.65 + vXZ.y * 0.45 + uTime * 2.3);
-          float r2 = sin(vXZ.x * -0.48 + vXZ.y * 0.72 - uTime * 2.8);
-          float ripple = (r1 + r2) * 0.5;
-          vec3 col = mix(uDeep, uShallow, clamp(0.42 + ripple * 0.35 + vWave * 1.6, 0.0, 1.0));
-          float spec = pow(max(0.0, ripple), 5.0) * 0.36;
-          float crest = smoothstep(uAmp * 0.45, uAmp * 1.15, vWave) * 0.35;
-          col += uFoam * (spec + crest);
-          gl_FragColor = vec4(col, 0.76);
-        }
-      `
-    });
+    this.waterMat = hallWater(THREE);
+    this.waterUniforms = this.waterMat.uniforms;
     this.waterMesh = new THREE.Mesh(waterPlaneGeo, this.waterMat);
     this.waterMesh.position.y = this.waterLevel;
     this.scene.add(this.waterMesh);
@@ -3497,6 +3455,10 @@ export class Floor015BossGame {
       this.waterUniforms.uTime.value = t;
       this.waterUniforms.uAmp.value = this.boss.phase === 3 ? 0.24 : (this.boss.phase === 2 ? 0.13 : 0.045);
       this.waterUniforms.uBossXZ.value.set(this.boss.x, this.boss.z);
+      this.waterUniforms.uDepth.value = this.waterLevel;
+      const surge = this.waveWalls[this.waveWalls.length - 1];
+      this.waterUniforms.uSurgeRise.value = surge ? waveRise(2.3 - surge.life, surge.life) : 0;
+      if (surge) this.waterUniforms.uSurge.value.set(surge.x, surge.z, surge.vx / 16.5, surge.vz / 16.5);
     }
 
     // Phase 3 climb warning countdown & glowing rope-ladder beacons
