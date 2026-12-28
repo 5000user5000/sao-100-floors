@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: true
+// ai_assisted: true · human_reviewed: false
 // S09 shared sound files for both entry pages. `play` answers false while a file is missing, still loading or switched
 // off (?sfx=local); the caller then keeps its own synthesised sound, so nothing ever goes silent.
 import { createSharedSfx } from '../../shared/audio/sfx-player.js';
@@ -28,9 +28,22 @@ const MAP = {
 
 /** `engine` is a floor audio engine with `ctx` and `sfxBus`; its bus already carries volume and mute. `more`: a page's own entries. */
 export function connectSharedSfx(engine, more = {}) {
-  const sfx = createSharedSfx({ map: { ...MAP, ...more }, getContext: () => engine.ctx, getDestination: () => engine.sfxBus });
+  // Only fetch the shared step variations during a successful local load.
+  const settings = { getContext: () => engine.ctx, getDestination: () => engine.sfxBus };
+  const steps = createSharedSfx({...settings, map: Object.fromEntries(Object.entries(MAP).filter(([k])=>k.startsWith('step_')))});
+  const sfx = createSharedSfx({ ...settings, map: { ...MAP, ...more } });
   let asked = false;
   const load = () => { if (engine.ctx && !asked) { asked = true; sfx.preload(); } };
-  const play = (name, options) => { load(); return !!engine.ctx && sfx.play(name, options); };
-  return Object.assign(play, { load, stats: sfx.stats });
+  const play = (name, options) => {
+    if (!engine.ctx || engine.closed) return false;
+    if (name.startsWith('step_')) {
+      const played = steps.play(name, options);
+      engine.mix?.foot(name, options?.pitch, played);
+      return played || !!engine.mix?.bank;
+    }
+    if (engine.mix?.cue(name, options)) return true;
+    if (!engine.mix?.bank) load();
+    return sfx.play(name, options);
+  };
+  return Object.assign(play, { load, steps: steps.preload, stats: sfx.stats });
 }

@@ -2286,7 +2286,7 @@ export class Floor015WorldEngine {
       this.playerYaw = Math.atan2(c * ix - s * iz, -s * ix - c * iz);
     }
     this._dodgeDashDir.set(Math.sin(this.playerYaw), 0, Math.cos(this.playerYaw));
-    this.dodgeTimer = DODGE_TIME;
+    this.dodgeTimer = DODGE_TIME; this.audio.playDodge();
     this._dodgeDashTimer = DODGE_TIME;
     this.worldAttackFx?.onFootwork({
       x: this.playerPos.x, y: this.playerPos.y, z: this.playerPos.z,
@@ -3070,7 +3070,7 @@ export class Floor015WorldEngine {
       });
     }
 
-    this.audio.playSlash(true);
+    this.audio.playCharge();
     this.cb.onSkillCallout?.(say(skill.name, skill.en), skill.color);
     this._emitHud();
     return true;
@@ -3188,7 +3188,7 @@ export class Floor015WorldEngine {
           this._land({ last, skill: true, burst: last && sk.slot === 'burst' });
           if (sk.slot === 'burst') this.burst.hit(last);
         }
-        this.audio.playSlash(i === sk.hits.length - 1);
+        this.audio.playSlash(true, this.state.weaponId, i, i === sk.hits.length - 1);
         this._emitHud();
       }
     }
@@ -3267,7 +3267,7 @@ export class Floor015WorldEngine {
       waterY: this.waterY, yaw: this.playerYaw,
       weaponId: this.state.weaponId, comboStep: this.comboStep
     });
-    this.audio.playSlash(false);
+    this.audio.playSlash(false, this.state.weaponId);
 
     this._faceNearestCombatTarget(Math.max(7.0, wep.range + 2.0));
     if (this.state.weaponId === 'rapier') {
@@ -5115,7 +5115,7 @@ export class Floor015WorldEngine {
         } else {
           m.atkTimer -= dt;
           if (m.atkTimer <= 0 && this.attackTokenPool.requestToken(m.idx)) {
-            m.isWindingUp = true;
+            m.isWindingUp = true; this.audio.warn(this.playerPos, m.pos, this.camera);
             m.windupTimer = 0.55; // 0.55s readable telegraph window!
             this.warnings.show(m, { x: m.pos.x, y: m.pos.y, z: m.pos.z, radius: m.def.attackRange + 1.4 });
           } else {
@@ -5775,7 +5775,7 @@ export class Floor015WorldEngine {
       this.audio.updateEnvironment({
         zone: this.currentSurface.zone,
         waterY: this.waterY,
-        windSpeed: w.wind,
+        windSpeed: w.wind, rain: w.rain, safe: this.currentSurface.safe, fighting: this.elapsed - this.lastFoeAt < 5,
         pillarHz: this.pillarHz,
         nearHollow: Math.hypot(this.playerPos.x - HOLLOW.x, this.playerPos.z - HOLLOW.z) < 32,
         calibrated: this.state.world_flags.flag_f015_resonance_pipes_calibrated,
@@ -6387,7 +6387,6 @@ export class Floor015WorldEngine {
     this.fpsMeter?.dispose();
     this.warnings?.dispose();
     this.audio?.dispose?.();
-    this.audio?.ctx?.close?.().catch?.(() => {});
     this.postPipeline?.dispose?.();
     this.mirrorRT?.dispose?.();
     this._envRT?.dispose?.();

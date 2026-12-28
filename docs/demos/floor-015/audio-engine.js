@@ -1,15 +1,6 @@
-/**
- * SAO 100 Floors — Floor 015 Adaptive Tidal-Bell & Boss Web Audio Engine
- * Zero-dependency procedural Web Audio synthesizer honoring floors/floor-015/audio.md:
- * - Unified "Tidal-Bell Motif":
- *     Phase 1-2 (D minor): D4 -> A4 -> G4 -> F4 (126 -> 134 BPM)
- *     Phase 3   (E minor / E Dorian heroic punish): E4 -> B4 -> A4 -> F#4 (146 BPM)
- * - E2 (82.4 Hz) Bronze Harbor Bell with canyon delay echo
- * - Sluice Flood roar, Salt-Armor / Pillar crack rumble, High-pressure Water Wave,
- *   Anvil carapace clang, Parry sparks, Switch call, Polygon Shatter & E-Dorian Victory Cello.
- */
-
-import { BgmCrossfader } from '../../shared/audio/bgm-player.js?v=1';
+// ai_assisted: true · human_reviewed: false
+// Salt canyon mix. Retain the floor's procedural instruments for offline fallback.
+import { TidalFoley, locate } from './tidal-foley.js';
 import { connectSharedSfx } from './shared-sfx.js';
 import { BOSS_SOUND_MAP, createBossSounds } from './boss-sounds.js';
 
@@ -17,22 +8,15 @@ export class Floor015AudioEngine {
   constructor() {
     this.ctx = null;
     this.shared = connectSharedSfx(this, BOSS_SOUND_MAP); // recorded files first, the synthesised sounds below as fallback
-    this.boss = createBossSounds((name, how) => this.shared(name, how));
-    this.bgm = new BgmCrossfader({
-      tracks: {
-        phase1: '../floor-001/audio/floor-001-field-combat.ogg',
-        phase2: '../floor-001/audio/floor-001-boss-illfang.ogg',
-        phase3: '../floor-001/audio/floor-001-boss-illfang.ogg'
-      },
-      baseVolumes: {
-        phase1: 0.34,
-        phase2: 0.42,
-        phase3: 0.48
-      },
-      fadeInMs: 900,
-      fadeOutMs: 800,
-      onFallback: () => { this._startSynthBgm(this.bgmPhase); }
+    this.boss = createBossSounds((name, how) => {
+      if (name === 'toll') { this.playBronzeBell(); return true; }
+      const pos = this.mix?.pos || {pan:0,gain:1};
+      return this.shared(name,{...how,pan:pos.pan,gain:pos.gain*how.gain});
+    }, {
+      silence: () => this.mix?.hush('tell'),
+      now: () => this.ctx?.currentTime ?? 0
     });
+    this.closed = false;
     this.master = null;
     this.bgmBus = null;
     this.bgmFilter = null;
@@ -41,12 +25,12 @@ export class Floor015AudioEngine {
     this.bgmTimer = null;
     this.bgmPhase = 1;
     this.step = 0;
-    this.duckUntil = 0;
     this.heroicUntil = 0;
     this._noiseBuf = null;
   }
 
   ensure() {
+    if (this.closed) return null;
     if (!this.ctx) {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return null;
@@ -57,10 +41,10 @@ export class Floor015AudioEngine {
 
       this.bgmFilter = this.ctx.createBiquadFilter();
       this.bgmFilter.type = 'lowpass';
-      this.bgmFilter.frequency.value = 3200;
+      this.bgmFilter.frequency.value = 19000;
 
       this.bgmBus = this.ctx.createGain();
-      this.bgmBus.gain.value = 0.28;
+      this.bgmBus.gain.value = .51;
       this.bgmBus.connect(this.bgmFilter);
       this.bgmFilter.connect(this.master);
 
@@ -74,9 +58,12 @@ export class Floor015AudioEngine {
       level.gain.value = 0.72; // a web audio compressor turns its own output up by about 4 dB
       limit.connect(level);
       level.connect(this.master);
-      this.shared.load();
+      this.ambBus = this.ctx.createGain();
+      this.ambBus.gain.value = .43;
+      this.ambBus.connect(this.master);
+      this.mix = new TidalFoley(this,true);
     }
-    if (this.ctx.state === 'suspended') {
+    if (!document.hidden && this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});
     }
     return this.ctx;
@@ -84,7 +71,6 @@ export class Floor015AudioEngine {
 
   setMuted(flag) {
     this.muted = !!flag;
-    this.bgm?.setMuted?.(this.muted);
     if (this.master && this.ctx) {
       this.master.gain.setTargetAtTime(this.muted ? 0 : 0.72, this.ctx.currentTime, 0.04);
     }
@@ -133,7 +119,7 @@ export class Floor015AudioEngine {
   playBronzeBell(baseHz = 82.41) {
     const ctx = this.ensure();
     if (!ctx) return;
-    if (this.shared('toll', { pitch: baseHz / 82.41 })) return;
+    this.mix?.cue('metal',{gain:.38,pitch:.68});
     const now = ctx.currentTime;
     const partials = [
       { ratio: 1.0,   amp: 0.24, decay: 2.8 },
@@ -239,6 +225,8 @@ export class Floor015AudioEngine {
     const ctx = this.ensure();
     if (!ctx) return;
     this.heroicUntil = ctx.currentTime + 3.4;
+    this.mix?.cue('crit',{gain:.68});
+    this.mix?.focus(.25,.52);
     if (this.boss.event('stuck')) return;
     this.playSaltCrack(true);
     const now = ctx.currentTime;
@@ -267,12 +255,7 @@ export class Floor015AudioEngine {
   duckForTelegraph(sec = 1.6) {
     const ctx = this.ensure();
     if (!ctx) return;
-    this.duckUntil = ctx.currentTime + sec;
-    if (this.bgmBus) {
-      this.bgmBus.gain.setTargetAtTime(0.08, ctx.currentTime, 0.08);
-      this.bgmBus.gain.setTargetAtTime(0.28, ctx.currentTime + sec, 0.18);
-    }
-    this.playSaltCrack(false);
+    this.mix?.focus(sec,.23);
   }
 
   /* Physical water suction + wave crash */
@@ -309,9 +292,32 @@ export class Floor015AudioEngine {
   }
 
   /** `weapon` picks the kind of swing: a rapier stabs, a hammer drags the air along. */
-  playSlash(isSkill = false, weapon = '') {
+  beginStroke(kind, weapon, move) {
+    this.charging = kind !== 'light' && move.hits[0][0] * move.dur > .28;
+    if (this.charging) this.playCharge();
+    else this.playSlash(kind !== 'light',weapon);
+  }
+
+  followStroke(weapon, index, final, move) {
+    // Use the actual hit windows. Hit-stop and cancels can shift these in real time.
+    if (index > 0 || this.charging) {
+      this.playSlash(true,weapon,index,final);
+    }
+    if (move.quake) this.mix?.cue('slam_low',{gain:final ? .91 : .53});
+  }
+
+  warn(id, duration) {
+    if (id !== 'pillar_smash') this.mix?.focus(duration,.58);
+  }
+
+  finishFight() {
+    this.finishTimer = setTimeout(() => this.playVictoryChord(),420);
+  }
+
+  playSlash(isSkill = false, weapon = '', index, final=false) {
     const ctx = this.ensure();
     if (!ctx) return;
+    if (this.mix.stroke(weapon,isSkill,index,final)) return;
     const swing = weapon === 'rapier' ? 'hero_thrust' : isSkill || weapon === 'hammer' ? 'hero_heavy' : 'hero_swing';
     if (this.shared(swing, { pitch: 0.95 + Math.random() * 0.1 })) { if (isSkill) this.shared('skill', { gain: 0.8 }); return; }
     if (this.shared(isSkill ? 'skill' : 'slash', { pitch: 0.94 + Math.random() * 0.12 })) return;
@@ -384,7 +390,8 @@ export class Floor015AudioEngine {
   playParryClang() {
     const ctx = this.ensure();
     if (!ctx) return;
-    if (this.shared('parry', { gain: 1.7, pitch: 0.94 + Math.random() * 0.12 })) return;
+    this.mix?.focus(.26,.53);
+    if (this.shared('parry', { gain: 1.14, pitch: 0.94 + Math.random() * 0.12 })) return;
     const now = ctx.currentTime;
     [1318, 1976, 2637, 3520].forEach((freq, i) => {
       const osc = ctx.createOscillator();
@@ -467,7 +474,8 @@ export class Floor015AudioEngine {
   }
 
   /* E2 single bronze bell + calm draining water + warm E-Dorian solo cello chord */
-  playVictoryChord() {
+  async playVictoryChord() {
+    if (!this.mix || this.closed || await this.mix.music.play('victory',.12) !== false) return;
     const ctx = this.ensure();
     if (!ctx) return;
     const now = ctx.currentTime;
@@ -493,16 +501,32 @@ export class Floor015AudioEngine {
   }
 
   /* Adaptive 3-Phase Boss BGM: Phase 1 (126 BPM D minor), Phase 2 (134 BPM water LPF), Phase 3 (146 BPM E minor) */
-  startBgm(phase = 1) {
+  spatial(player,boss,camera) {
+    if (this.mix) this.mix.pos = locate(player,boss,camera);
+  }
+
+  async startBgm(phase = 1) {
+    if (!this.ensure()) return;
+    this._stopSynthBgm();
+    clearTimeout(this.finishTimer);
+    this.boss.reset();
+    this.mix.hush();
+    this.mix.lastCue.clear();
+    this.mix.until = 0;
+    this.mix.focus(0,1);
+    this.mix.music.stop(.08);
+    await this.scorePhase(phase);
+  }
+
+  async scorePhase(phase) {
     this.bgmPhase = phase;
-    if (this.bgm) {
-      this._stopSynthBgm();
-      this.bgm.unlock?.();
-      this.bgm.play?.(`phase${phase}`, { fadeInMs: 900, fadeOutMs: 700 });
-      this.bgm.setIntensity?.(phase === 3 ? 1.12 : (phase === 2 ? 1.04 : 0.96), 800);
-      return;
+    this._stopSynthBgm();
+    const t = this.ctx.currentTime;
+    this.bgmFilter.frequency.setTargetAtTime(phase===2?5600:19000,t,.44);
+    this.ambBus.gain.setTargetAtTime(phase===1 ? .43 : .64,t,.69);
+    if (await this.mix.music.play('phase'+phase,phase===1 ? .43 : 1.08) === false) {
+      this._startSynthBgm(phase);
     }
-    this._startSynthBgm(phase);
   }
 
   _startSynthBgm(phase = 1) {
@@ -594,9 +618,7 @@ export class Floor015AudioEngine {
   }
 
   setPhase(phase) {
-    if (this.bgmPhase !== phase && this.bgmTimer) {
-      this.startBgm(phase);
-    }
+    if (this.mix && !this.closed && this.bgmPhase !== phase) return this.scorePhase(phase);
   }
 
   _stopSynthBgm() {
@@ -608,11 +630,17 @@ export class Floor015AudioEngine {
 
   stopBgm() {
     this._stopSynthBgm();
-    this.bgm?.stop?.({ fadeMs: 500 });
+    this.mix?.music.stop(.23);
+    this.mix?.hush('wave');
+    this.boss.hush();
   }
 
   dispose() {
     this._stopSynthBgm();
-    this.bgm?.destroy?.();
+    clearTimeout(this.finishTimer);
+    this.closed = true;
+    this.boss?.dispose();
+    this.mix?.dispose();
+    this.ctx?.close().catch(() => {});
   }
 }
