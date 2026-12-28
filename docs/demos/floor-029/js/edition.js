@@ -5,4 +5,4 @@ export const HERO = { high: [at('hero_kirito.glb'), 1486], low: [at('hero_kirito
 export const NOTE = '非官方同人作品，沒有取得《刀劍神域》原作權利人授權，不收費、不營利。';
 export const STATE = '公開試玩';
 export const ABOUT = '';
-export const HERO_CREDIT = '主角：計畫共用模型 docs/shared/models/players/hero_kirito（CC BY-SA 4.0，SAO 100 Floors Contributors），直接讀取原檔；js/hero.js 在載入後換成這一層的 17 根動作骨架';
+export const HERO_CREDIT = '主角：計畫共用模型 docs/shared/models/players/hero_kirito（CC BY-SA 4.0，SAO 100 Floors Contributors），直接讀取原檔；js/hero.js 在載入後把關節轉正，46 根骨全部保留';
