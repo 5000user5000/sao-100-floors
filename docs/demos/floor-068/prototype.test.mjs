@@ -166,9 +166,12 @@ test('a stair through a floor can be climbed close to its edge', () => {
 });
 
 test('everything borrowed is still where the plan expects it', async () => {
-  const { shelf } = await import('./props.js'), book = JSON.parse(readFileSync(new URL('lod/lod.json', here)));
-  for (const { name } of city.props) { assert.ok(shelf[name], name); assert.ok(existsSync(new URL('../' + shelf[name].src, here)), shelf[name].src); }
-  for (const [name, { src }] of Object.entries(book)) assert.ok(existsSync(new URL('lod/' + name + '.idx', here)) && existsSync(new URL('../../' + src, here)), name);
+  const { shelf } = await import('./props.js'), { lenders } = await import('./files.js'), book = JSON.parse(readFileSync(new URL('lod/lod.json', here)));
+  // A floor may keep its files outside the repository. Its own list then says where they are.
+  const lists = Object.fromEntries(lenders.map(f => [f, JSON.parse(readFileSync(new URL('../' + f + 'asset-manifest.json', here))).files]));
+  const there = src => existsSync(new URL('../' + src, here)) || lenders.some(f => src.startsWith(f) && Object.hasOwn(lists[f], src.slice(f.length)));
+  for (const { name } of city.props) { assert.ok(shelf[name], name); assert.ok(there(shelf[name].src), shelf[name].src); }
+  for (const [name, { src }] of Object.entries(book)) assert.ok(existsSync(new URL('lod/' + name + '.idx', here)) && (existsSync(new URL('../../' + src, here)) || there(src.replace('demos/', ''))), name);
 });
 
 // ── Those who wait in it ────────────────────────────────────────────────────────────────────
