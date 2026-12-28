@@ -211,7 +211,7 @@ export function buildAvenue({ env }) {
         o.getColorAt(i, cold);
         o.setColorAt(i, cold.setRGB(cold.r * mix(1, 0.68, k), cold.g * mix(1, 1.06, k), cold.b * mix(1, 1.24, k)));
       });
-  seeThrough(wood);
+  seeThrough(wood, 3.6);
   seeThrough(bloomMat);
   let cards = 0;
   // 以前樹每 47 公尺、每種樹形各一批，剛出城門一格光樹和花就要畫 45 批（2026-12-25 改成 7 批）。
