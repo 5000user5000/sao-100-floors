@@ -1,4 +1,4 @@
-// 第 61 层：湖上的船（2026-12-23 用户「你看看41层的船怎么做 我要全部模组都精细过他 比他好看」）
+// 第 61 层：湖上的船（2026-12-23）
 //   以前：三艘网上的古船 / 小船模组，整艘一个棕色。第 41 层的船好看在：船身有色带、舷板看得出一条条、船里有肋骨和桨、三角帆有条纹和小旗。
 //   现在：全部自己搭（没有搬第 41 层的代码），每一条船板都是真的叠上去的，赛尔姆堡自己的配色（漆色每艘不同 + 米白 + 金线、帆上绣城徽）。
 //     sail ＝单桅帆船（7.4 m：主帆 + 两张前帆、斜桅、绳梯、帆箍、缩帆绳、甲板舱口、小锚）
@@ -319,8 +319,8 @@ function mooring(kind, lod) {
 export const BOAT_LEN = { sail: SPEC.sail, ferry: SPEC.ferry, skiffA: SPEC.skiffA, skiffB: SPEC.skiffB };
 export const BOAT_KINDS = ['sail', 'ferry', 'skiffA', 'skiffB'];
 export const PAINTS = ['#2A4E93', '#1F7C82', '#A83A3A', '#6A559E', '#3B7A57', '#4F86BE'];   // 王蓝、湖绿、砖红、紫藤、林绿、天蓝
-export function buildBoatKit(TK) {
-  const geo = {}; for (const n of BOAT_KINDS) geo[n] = [0, 1, 2, 3].map((l) => draw(n, l)); for (const n of ['pile', 'ring', 'line']) geo[n] = [0, 1, 2, 3].map((l) => mooring(n, l));
+export function boatGeo() { const geo = {}; for (const n of BOAT_KINDS) geo[n] = [0, 1, 2, 3].map((l) => draw(n, l)); for (const n of ['pile', 'ring', 'line']) geo[n] = [0, 1, 2, 3].map((l) => mooring(n, l)); return geo; }   // 只算形状（另外一条线可以先算好，见 geow.js）
+export function buildBoatKit(TK, geo = boatGeo()) {
   const mat = new THREE.MeshStandardMaterial({ color: '#FFFFFF', roughness: 0.7, side: THREE.DoubleSide, emissive: '#000000' });
   mat.userData.sail = { value: 0.14 }; mat.userData.lamp = { value: 0.25 };   // 帆布透多少光、船灯多亮（map.js 照时间改）
   mat.onBeforeCompile = (sh) => {

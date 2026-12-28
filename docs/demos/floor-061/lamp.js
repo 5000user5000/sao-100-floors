@@ -1,4 +1,4 @@
-// 第 61 层：全城的灯（2026-12-24 第十一批，用户「路灯不够好看 有些路灯的光就显示一个球」）
+// 第 61 层：全城的灯（2026-12-24 第十一批）
 //   给以后的人看的说明：
 //   ① 光场（addNight）：每盏灯记一份资料（在哪、多亮、照多远、朝哪、四周 128 个方向各隔几米碰到房子），地面分成 4 米一格，每格记「照得到这里的灯是哪几盏」。
 //      每个像素真的算附近几盏灯：离得越远越暗（1/距离²）、斜着照比较暗、被房子挡住就没有；灯座挡出脚下的圆影，铁框挡出一条条放射的暗纹；光滑的石板有反光。
@@ -27,10 +27,6 @@ const KIND = {
   hut: { I: 3, R: 9, t: 2, g: [4, 0.063, 0, 0.063, 0.108], f: [-0.3, 0.62, 0.22], bz: 1, star: 0.7 },
   fire: { I: 20, R: 24, t: 3, g: [-1, 0.95, 0, 0.95, 1.25], f: [0, 0, 0], bz: 0, star: 0.5 },
   glow: { I: 11, R: 16, t: 4, g: null, star: 0 },
-  xtree: { I: 34, R: 27, t: 4, g: null, star: 0 }, xstar: { I: 0, R: 0, t: 0, g: null, star: 1.25 },   // 圣诞树：整棵照到地上的暖光；树顶那颗星的光晕和光芒
-  // 圣诞市集（灯罩在素材的贴图里，这里只登记光）：木摊前面 / 里面、花环灯柱、拱门的吊灯；三脚火盆的火焰照旧用算的
-  stall: { I: 3.8, R: 12, t: 4, g: null, star: 0 }, stallin: { I: 2.0, R: 5, t: 4, g: null, star: 0 }, xpost: { I: 7.5, R: 13, t: 4, g: null, star: 0.9 }, xarch: { I: 5, R: 11, t: 4, g: null, star: 0.7 },
-  xfire: { I: 6.5, R: 15, t: 3, g: [-1, 0.42, 0, 0.42, 0.6], f: [0, 0, 0], bz: 0, star: 0.45 },
   cyan: { I: 0, R: 0, t: 0, g: null, star: 0.35 },
 };
 // 每个时间：ng＝灯照在东西上几成、on＝火苗几成、halo＝光晕几成、eh / ez＝玻璃反的天空（贴地平线 / 头顶）
@@ -49,6 +45,9 @@ export const NG = {   // 每个吃灯光的材质共用
   uNGZ: { value: Array.from({ length: 5 }, () => new THREE.Vector4(0, 0, 1, -1)) },   // [x0, z0, 边长, 从第几格开始（-1＝没有）]：主岛、广场码头、迷宫区两套、针叶岛小屋
 };
 export const NG_GLSL = /* glsl */`
+#ifndef NG_WET
+#define NG_WET 1.0
+#endif
 uniform highp sampler2D uNGMap; uniform float uNGOn, uNGT, uNGB; uniform vec4 uNGZ[5];
 vec4 ngTx(int i) { return texelFetch(uNGMap, ivec2(i & ${TW - 1}, i >> 9), 0); }
 int ngCell(vec2 w) {
@@ -103,7 +102,7 @@ int ngK = uNGOn > 0.001 ? ngCell((${posVar}).xz) : -1; vec4 ngG = ngK < 0 ? vec4
 if (ngG.x > 0.5) {   // 夜灯（黄昏刚点灯时淡一点）：这一格照得到灯才算
   vec3 ngN = inverseTransformDirection(normal, viewMatrix), ngS; float up = smoothstep(0.3, 0.7, ngN.y);
 #ifdef STANDARD
-  float ngR = clamp(roughnessFactor * mix(1.0, 0.56, up), 0.2, 1.0);   // 夜里地上有露水，石板亮一点
+  float ngR = clamp(roughnessFactor * mix(1.0, 0.56, up * NG_WET), 0.2, 1.0);   // 夜里地上有露水，石板亮一点（草地不会，见 grass.js 的 NG_WET）
 #else
   float ngR = 1.0;
 #endif
@@ -143,7 +142,7 @@ void main() {
       float r = length(p.xz + sw * vec2(sin(uT * 2.1 + v * 4.0), cos(uT * 1.7 + v * 3.0))) / (vR.x * (0.92 * pow(1.0 - v, 0.6) * (0.9 + 0.8 * v) + 0.06)), k = smoothstep(0.0, 0.4, (1.0 - r) - (a - 0.2) * (0.5 + v * 1.5)) * smoothstep(0.0, 0.06, v);
       sum += k * mix(vec3(1.0, 0.17, 0.015), vec3(1.0, 0.56, 0.14), smoothstep(0.3, 1.0, k * (1.2 - v))) * mix(0.62, 0.42, v); al += k * 0.1;
     }
-    o = vec4(sum * 0.36 * uLpOn, min(al * 0.35, 0.5) * uLpOn); if (max(o.r, o.a) < 0.002) discard;
+    float fOn = max(uLpOn, 0.92), dK = smoothstep(0.72, 1.0, uLpSun); o = vec4(sum * 0.36 * fOn * (1.0 + 0.9 * dK), min(al * mix(0.35, 0.80, dK), mix(0.5, 0.85, dK)) * fOn);   /* 明火白天也烧着；大太阳底下要亮一点、实一点才看得到 */ if (max(o.r, o.a) < 0.002) discard;
   } else {
     float rm = mix(mix(vR.x, vR.y, 0.5), mix(vR.y, vR.z, 0.5), 0.5), v = vP.y / H, r = length(vP.xz), th = atan(vP.z, vP.x), sl = (vR.x - vR.z) / (2.0 * H); vec3 N; vec2 pq; float hw = 1e3;
     if (n > 0.5) { float sg = 6.2831853 / n, fa = floor(th / sg + 0.5) * sg; N = normalize(vec3(cos(fa), sl, sin(fa))); pq = vec2(r * sin(th - fa), vP.y); hw = r * cos(th - fa) * tan(sg * 0.5); } else { float t = v * 0.5 + 0.5, dr = ((vR.y - vR.x) * (1.0 - t) + (vR.z - vR.y) * t) / H; N = normalize(vec3(vP.x / r, -dr, vP.z / r)); pq = vec2(th * rm, vP.y); }
@@ -214,9 +213,48 @@ void main() {
   #include <colorspace_fragment>                              // 一点点抖动：很淡的地方不会一圈一圈
 }`;
 
+// 房子的格子（40 米一格，查「这里在不在谁的屋里」用）
+const GS = 40;
+function houseGrid(houses) {
+  const HB = houses.filter((h) => !h.gone && h.w).map((h) => ({ x: h.x, z: h.z, a: h.w / 2, b: h.d / 2, c: cos(h.yaw), s: sin(h.yaw), r: hypot(h.w, h.d) / 2 })), grid = new Map();
+  HB.forEach((h) => { const k = `${floor(h.x / GS)},${floor(h.z / GS)}`; if (!grid.has(k)) grid.set(k, []); grid.get(k).push(h); }); return grid;
+}
+// ---- 门窗投在地上的光：每扇亮着的门窗 { x, z, nx, nz（朝外）, w（半宽）, h（窗中心离地）, y（地面）, I } ----
+//   只是算数字，不用场景、不用显卡：另外一条线可以先算好（geow.js 的「winlight」）→ { u0, v0, nu, nv 哪一块, on 哪几格有光, nt 几格, D 每格 13 个点 }
+export function winLight({ houses, main, wins }) {
+    const grid = houseGrid(houses);
+    const cs = main[2] / NC, R = 5, sx = cs / 9, sz = cs / 8;
+    // 贴着别家的墙、朝着别家屋里的窗：照不到地，不算
+    const W = wins.filter((q) => { const x = q.x + q.nx * 0.9, z = q.z + q.nz * 0.9, gx = floor(x / GS), gz = floor(z / GS); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const h of grid.get(`${gx + a},${gz + b}`) || []) { const dx = x - h.x, dz = z - h.z; if (Math.abs(dx * h.c + dz * h.s) < h.a - 0.1 && Math.abs(-dx * h.s + dz * h.c) < h.b - 0.1) return false; } return true; });
+    let u0 = NC, u1 = 0, v0 = NC, v1 = 0; for (const q of W) { u0 = min(u0, (q.x - R - main[0]) / cs); u1 = max(u1, (q.x + R - main[0]) / cs); v0 = min(v0, (q.z - R - main[1]) / cs); v1 = max(v1, (q.z + R - main[1]) / cs); }
+    u0 = max(0, floor(u0)); v0 = max(0, floor(v0)); u1 = min(NC - 1, floor(u1)); v1 = min(NC - 1, floor(v1));
+    const nu = u1 - u0 + 1, nv = v1 - v0 + 1, GX = nu * 9 + 1, GY = nv * 8 + 1, ox = main[0] + u0 * cs, oz = main[1] + v0 * cs, acc = new Float32Array(GX * GY), on = new Uint8Array(nu * nv), cx = nu + 1, cyA = new Float32Array(cx * (nv + 1)), cyB = new Float32Array(cx * (nv + 1));   // acc：格子点多亮；cyA / cyB：格子角的地面高度
+    for (const q of W) {
+      const i0 = max(0, Math.ceil((q.x - R - ox) / sx)), i1 = min(GX - 1, floor((q.x + R - ox) / sx)), j0 = max(0, Math.ceil((q.z - R - oz) / sz)), j1 = min(GY - 1, floor((q.z + R - oz) / sz)), h2 = q.h * q.h + 0.25, A = q.I * q.h, iR = 1 / (R * R), w7 = q.w * 0.7;
+      for (let j = j0; j <= j1; j++) {
+        const dz = oz + j * sz - q.z; let a = i0, b = i1; if (Math.abs(q.nx) > 1e-3) { const t = ((-0.7 - dz * q.nz) / q.nx + q.x - ox) / sx; if (q.nx > 0) a = max(a, Math.ceil(t)); else b = min(b, floor(t)); } else if (dz * q.nz < -0.7) continue;   // 只走墙外那一半
+        for (let i = a, o = j * GX + a; i <= b; i++, o++) {
+          const dx = ox + i * sx - q.x, d = dx * q.nx + dz * q.nz, l = Math.abs(dx * q.nz - dz * q.nx) - w7, aa = l > 0 ? l * l : 0, e = 1 - (d * d + aa) * iR; if (e <= 0) continue;
+          const dd = (d > 0 ? d : 0) + 0.3, r2 = dd * dd + aa + h2; acc[o] += ((A * dd * e * e) / (r2 * r2)) * (d < 0 ? 1 + d / 0.75 : 1);
+        }
+      }
+      const a0 = max(0, floor((q.x - R - ox) / cs)), a1 = min(nu, floor((q.x + R - ox) / cs) + 1), b0 = max(0, floor((q.z - R - oz) / cs)), b1 = min(nv, floor((q.z + R - oz) / cs) + 1);
+      for (let j = b0; j <= b1; j++) for (let i = a0; i <= a1; i++) { const dx = ox + i * cs - q.x, dz = oz + j * cs - q.z, r = 0.6 + dx * dx + dz * dz, w = 1 / (r * r), o = i + j * cx; cyA[o] += q.y * w; cyB[o] += w; if (i < nu && j < nv) on[i + j * nu] = 1; }
+    }
+    const by = new Uint8Array(GX * GY); for (let i = 0; i < by.length; i++) if (acc[i] > 0.0015) by[i] = min(255, Math.sqrt(acc[i] / 1.6) * 255 + 0.5);
+    let nt = 0; for (let v = 0; v < nv; v++) for (let u = 0; u < nu; u++) { if (!on[u + v * nu]) continue; let k = 0; for (let j = 0; j <= 8 && !k; j++) for (let i = 0, o = (v * 8 + j) * GX + u * 9; i <= 9; i++, o++) if (by[o]) { k = 1; break; } on[u + v * nu] = k; nt += k; }
+    const D = new Float32Array(nt * 13 * 4); let o = 0;
+    for (let v = 0; v < nv; v++) for (let u = 0; u < nu; u++) {
+      if (!on[u + v * nu]) continue; 
+      for (let gz = 0; gz < 4; gz++) for (let gx = 0; gx < 3; gx++) { const p = (v * 8 + gz * 2) * GX + u * 9 + gx * 3, p1 = p + GX, p2 = p1 + GX; D[o++] = by[p] + by[p + 1] * 256 + by[p + 2] * 65536; D[o++] = by[p + 3] + by[p1] * 256 + by[p1 + 1] * 65536; D[o++] = by[p1 + 2] + by[p1 + 3] * 256 + by[p2] * 65536; D[o++] = by[p2 + 1] + by[p2 + 2] * 256 + by[p2 + 3] * 65536; }
+      for (let k = 0; k < 4; k++) { const c = u + (k & 1) + (v + (k >> 1)) * cx; D[o++] = cyB[c] > 0 ? cyA[c] / cyB[c] : 0; }
+    }
+    return { u0, v0, nu, nv, on, nt, D };
+}
+
 // ================= 建起来 =================
 //   houses＝挡光的房子；labV()＝迷宫区现在哪一套；depth＝有没有深度图（没有就画在场景里，照旧被挡）
-export function buildLamps({ scene, renderer, NIGHT, houses, main, labV, depth, off = false, wins = [] }) {
+export function buildLamps({ scene, renderer, NIGHT, houses, main, labV, depth, off = false, wins = () => [], winLit = null, bake = null }) {   // wins()＝照得到地的亮门窗；winLit＝另外一条线先算好的 winLight；bake＝存档（bake.js）
   const tB = performance.now();
   const U = { uNGOn: NG.uNGOn, uWGOn: NG.uWGOn, uLpOn: { value: 0 }, uLpHalo: { value: 0 }, uLpSun: { value: 1 }, uLpEH: { value: new THREE.Vector3(...TIME.day.eh) }, uLpEZ: { value: new THREE.Vector3(...TIME.day.ez) } };   // 慢慢换时间时照比例走的
   const C = { uT: NG.uNGT, uSunW: { value: new THREE.Vector3(0, 1, 0) }, uRes: { value: new THREE.Vector2(1920, 1080) }, uFog: { value: new THREE.Vector2(1e8, 2e8) }, uLab: { value: 1 }, tZ: { value: null } };
@@ -229,13 +267,16 @@ export function buildLamps({ scene, renderer, NIGHT, houses, main, labV, depth, 
   const LV = lamps.filter((l) => l.K.I > 0), cells = [], T0 = NIGHT.zoneRect || {};
   const Z = [main, null, null, null, null], nameOf = ['', 'plaza', 'low', 'high', 'hut'], inMain = (x, z) => x > main[0] && x < main[0] + main[2] && z > main[1] && z < main[1] + main[2];
   for (let k = 1; k < 5; k++) { const L = LV.filter((l) => l.zone === nameOf[k]); if (!L.length) continue; const R = max(...L.map((l) => l.K.R * min(l.s, 1.2))), x0 = min(...L.map((l) => l.x)) - R, z0 = min(...L.map((l) => l.z)) - R; Z[k] = [x0, z0, max(max(...L.map((l) => l.x)) + R - x0, max(...L.map((l) => l.z)) + R - z0)]; }
-  const list = LV.map((l) => ({ x: l.x, y: l.y, z: l.z, R: l.K.R * (l.k === 'street' ? min(l.s / 1.18, 1.2) : l.k === 'xtree' ? 0.45 + 0.55 * l.s : 1), t: l.K.t, yaw: l.yaw, zi: max(0, nameOf.indexOf(l.zone || '')), I: l.K.I * (l.k === 'street' ? (l.s / 1.18) ** 1.6 : l.k === 'xtree' ? l.s ** 1.2 : 1) * l.b, col: l.col }));
+  const list = LV.map((l) => ({ x: l.x, y: l.y, z: l.z, R: l.K.R * (l.k === 'street' ? min(l.s / 1.18, 1.2) : 1), t: l.K.t, yaw: l.yaw, zi: max(0, nameOf.indexOf(l.zone || '')), I: l.K.I * (l.k === 'street' ? (l.s / 1.18) ** 1.6 : 1) * l.b, col: l.col }));
   for (const [x, z, r, hex, y = 0] of NIGHT.ground) { c.set(hex); list.push({ x, y, z, R: r * 1.25, t: 0, yaw: 0, zi: 0, I: 0.8, col: [c.r, c.g, c.b] }); }
   if (list.length > 2046) console.warn('灯太多，光场放不下', list.length);
   let at = 0; const base = Z.map((q, k) => { if (!q) return -1; const b = at; at += k ? NZ * NZ : NC * NC; return b; }), LB = at, total = LB + list.length * STR, TH = Math.ceil(total / TW), per = new Map(); let D = new Float32Array(TW * TH * 4);
+  let worst = 0, avg = 0, wgN = 0, wgMs = 0;
+  // 光场的小图存起来了（2026-12-25）：灯一盏都没变才用
+  const sig = [list.length, total, NC, list.reduce((q, l) => q + l.x * 3 + l.z + l.y * 5 + l.I * 7 + l.R + l.col[1] + l.yaw * 11, 0)].join(), SV = bake && bake.get('lamp');
+  if (SV && SV.sig === sig) ({ D, worst, avg } = SV); else {
   // 每盏灯往四周看：几米外碰到房子
-  const HB = houses.filter((h) => !h.gone && h.w).map((h) => ({ x: h.x, z: h.z, a: h.w / 2, b: h.d / 2, c: cos(h.yaw), s: sin(h.yaw), r: hypot(h.w, h.d) / 2 })), grid = new Map(), GS = 40;
-  HB.forEach((h) => { const k = `${floor(h.x / GS)},${floor(h.z / GS)}`; if (!grid.has(k)) grid.set(k, []); grid.get(k).push(h); });
+  const grid = houseGrid(houses);
   const CA = Array.from({ length: NA }, (_, i) => dirOf((i / NA) * 4));
   list.forEach((l) => {
     const sh = (l.sh = new Float32Array(NA).fill(1e3)); if (!l.t || l.zi) return;
@@ -262,38 +303,12 @@ export function buildLamps({ scene, renderer, NIGHT, houses, main, labV, depth, 
       const w = (1 - d2 / (l.R * l.R)) ** 2, e = l.t ? (l.I * w) / (d2 + 9) : 0.3 * w, key = base[l.zi] + a + j * n; let L = per.get(key); if (!L) per.set(key, (L = [])); L.push([e, i + 1]);
     }
   });
-  let worst = 0, avgN = 0; for (const [key, L] of per) { L.sort((a, b) => b[0] - a[0]); let sm = 0; for (const e of L) sm += e[0]; while (L.length > 1 && L[L.length - 1][0] < 0.03 * sm) L.pop(); worst = max(worst, L.length); avgN += L.length; const g = [0, 0, 0, 0, 0, 0, 0, 0]; for (let k = 0; k < min(8, L.length); k++) g[k] = L[k][1]; for (let k = 0; k < 2; k++) D[key * 4 + k] = g[k * 2] + g[k * 2 + 1] * 2048; }   // 着色器只看最亮的四盏；第 3 个数＝门窗光那一块表在哪
-  // ---- 门窗投在地上的光：每扇亮着的门窗 { x, z, nx, nz（朝外）, w（半宽）, h（窗中心离地）, y（地面）, I } ----
-  let wgN = 0, wgMs = 0;
-  if (wins.length && main) {
-    const t0 = performance.now(), cs = main[2] / NC, R = 5, sx = cs / 9, sz = cs / 8;
-    // 贴着别家的墙、朝着别家屋里的窗：照不到地，不算
-    const W = wins.filter((q) => { const x = q.x + q.nx * 0.9, z = q.z + q.nz * 0.9, gx = floor(x / GS), gz = floor(z / GS); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const h of grid.get(`${gx + a},${gz + b}`) || []) { const dx = x - h.x, dz = z - h.z; if (Math.abs(dx * h.c + dz * h.s) < h.a - 0.1 && Math.abs(-dx * h.s + dz * h.c) < h.b - 0.1) return false; } return true; });
-    let u0 = NC, u1 = 0, v0 = NC, v1 = 0; for (const q of W) { u0 = min(u0, (q.x - R - main[0]) / cs); u1 = max(u1, (q.x + R - main[0]) / cs); v0 = min(v0, (q.z - R - main[1]) / cs); v1 = max(v1, (q.z + R - main[1]) / cs); }
-    u0 = max(0, floor(u0)); v0 = max(0, floor(v0)); u1 = min(NC - 1, floor(u1)); v1 = min(NC - 1, floor(v1));
-    const nu = u1 - u0 + 1, nv = v1 - v0 + 1, GX = nu * 9 + 1, GY = nv * 8 + 1, ox = main[0] + u0 * cs, oz = main[1] + v0 * cs, acc = new Float32Array(GX * GY), on = new Uint8Array(nu * nv), cx = nu + 1, cyA = new Float32Array(cx * (nv + 1)), cyB = new Float32Array(cx * (nv + 1));   // acc：格子点多亮；cyA / cyB：格子角的地面高度
-    for (const q of W) {
-      const i0 = max(0, Math.ceil((q.x - R - ox) / sx)), i1 = min(GX - 1, floor((q.x + R - ox) / sx)), j0 = max(0, Math.ceil((q.z - R - oz) / sz)), j1 = min(GY - 1, floor((q.z + R - oz) / sz)), h2 = q.h * q.h + 0.25, A = q.I * q.h, iR = 1 / (R * R), w7 = q.w * 0.7;
-      for (let j = j0; j <= j1; j++) {
-        const dz = oz + j * sz - q.z; let a = i0, b = i1; if (Math.abs(q.nx) > 1e-3) { const t = ((-0.7 - dz * q.nz) / q.nx + q.x - ox) / sx; if (q.nx > 0) a = max(a, Math.ceil(t)); else b = min(b, floor(t)); } else if (dz * q.nz < -0.7) continue;   // 只走墙外那一半
-        for (let i = a, o = j * GX + a; i <= b; i++, o++) {
-          const dx = ox + i * sx - q.x, d = dx * q.nx + dz * q.nz, l = Math.abs(dx * q.nz - dz * q.nx) - w7, aa = l > 0 ? l * l : 0, e = 1 - (d * d + aa) * iR; if (e <= 0) continue;
-          const dd = (d > 0 ? d : 0) + 0.3, r2 = dd * dd + aa + h2; acc[o] += ((A * dd * e * e) / (r2 * r2)) * (d < 0 ? 1 + d / 0.75 : 1);
-        }
-      }
-      const a0 = max(0, floor((q.x - R - ox) / cs)), a1 = min(nu, floor((q.x + R - ox) / cs) + 1), b0 = max(0, floor((q.z - R - oz) / cs)), b1 = min(nv, floor((q.z + R - oz) / cs) + 1);
-      for (let j = b0; j <= b1; j++) for (let i = a0; i <= a1; i++) { const dx = ox + i * cs - q.x, dz = oz + j * cs - q.z, r = 0.6 + dx * dx + dz * dz, w = 1 / (r * r), o = i + j * cx; cyA[o] += q.y * w; cyB[o] += w; if (i < nu && j < nv) on[i + j * nu] = 1; }
-    }
-    const by = new Uint8Array(GX * GY); for (let i = 0; i < by.length; i++) if (acc[i] > 0.0015) by[i] = min(255, Math.sqrt(acc[i] / 1.6) * 255 + 0.5);
-    let nt = 0; for (let v = 0; v < nv; v++) for (let u = 0; u < nu; u++) { if (!on[u + v * nu]) continue; let k = 0; for (let j = 0; j <= 8 && !k; j++) for (let i = 0, o = (v * 8 + j) * GX + u * 9; i <= 9; i++, o++) if (by[o]) { k = 1; break; } on[u + v * nu] = k; nt += k; }
-    const D2 = new Float32Array(TW * Math.ceil((total + nt * 13) / TW) * 4); D2.set(D.subarray(0, total * 4)); D = D2; let b = total;
-    for (let v = 0; v < nv; v++) for (let u = 0; u < nu; u++) {
-      if (!on[u + v * nu]) continue; D[(base[0] + u + u0 + (v + v0) * NC) * 4 + 2] = b; let o = b * 4;
-      for (let gz = 0; gz < 4; gz++) for (let gx = 0; gx < 3; gx++) { const p = (v * 8 + gz * 2) * GX + u * 9 + gx * 3, p1 = p + GX, p2 = p1 + GX; D[o++] = by[p] + by[p + 1] * 256 + by[p + 2] * 65536; D[o++] = by[p + 3] + by[p1] * 256 + by[p1 + 1] * 65536; D[o++] = by[p1 + 2] + by[p1 + 3] * 256 + by[p2] * 65536; D[o++] = by[p2 + 1] + by[p2 + 2] * 256 + by[p2 + 3] * 65536; }
-      for (let k = 0; k < 4; k++) { const c = u + (k & 1) + (v + (k >> 1)) * cx; D[o++] = cyB[c] > 0 ? cyA[c] / cyB[c] : 0; } b += 13;
-    }
-    const tiles = { size: nt };
-    wgN = tiles.size; wgMs = performance.now() - t0;
+  let avgN = 0; for (const [key, L] of per) { L.sort((a, b) => b[0] - a[0]); let sm = 0; for (const e of L) sm += e[0]; while (L.length > 1 && L[L.length - 1][0] < 0.03 * sm) L.pop(); worst = max(worst, L.length); avgN += L.length; const g = [0, 0, 0, 0, 0, 0, 0, 0]; for (let k = 0; k < min(8, L.length); k++) g[k] = L[k][1]; for (let k = 0; k < 2; k++) D[key * 4 + k] = g[k * 2] + g[k * 2 + 1] * 2048; }   // 着色器只看最亮的四盏；第 3 个数＝门窗光那一块表在哪
+  avg = +(avgN / per.size).toFixed(2); if (bake) bake.put('lamp', () => ({ sig, D: D.slice(0, total * 4), worst, avg }));
+  }
+  if (main) {   // 门窗光接在灯的后面：每格 13 个点；那一格的第 3 个数＝它的资料从第几个点开始
+    const t0 = performance.now(), q = winLit || winLight({ houses, main, wins: wins() }), D2 = new Float32Array(TW * Math.ceil((total + q.nt * 13) / TW) * 4); D2.set(D.subarray(0, total * 4)); D2.set(q.D, total * 4); D = D2; let b = total; wgN = q.nt;
+    if (q.nt) for (let v = 0; v < q.nv; v++) for (let u = 0; u < q.nu; u++) if (q.on[u + v * q.nu]) { D[(base[0] + u + q.u0 + (v + q.v0) * NC) * 4 + 2] = b; b += 13; } wgMs = performance.now() - t0;
   }
   const TH2 = D.length / 4 / TW;
   { const t = new THREE.DataTexture(D, TW, TH2, THREE.RGBAFormat, THREE.FloatType); t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; t.needsUpdate = true; t.onUpdate = () => { t.image.data = null; t.onUpdate = null; }; D = null; NG.uNGMap.value = t; NG.uNGB.value = LB; Z.forEach((q, k) => { if (q) NG.uNGZ.value[k].set(q[0], q[1], q[2], base[k]); }); }
@@ -309,6 +324,7 @@ export function buildLamps({ scene, renderer, NIGHT, houses, main, labV, depth, 
     const m = new THREE.Mesh(g, gMat); m.frustumCulled = false; m.renderOrder = 3; m.name = name; scene.add(m); return m;
   };
   const gN = mkG(12, 4, 'lamp-glass-near'), gF = mkG(6, 1, 'lamp-glass-far'), last = new THREE.Vector3(1e9, 0, 0); let lastV = '';
+  if (depth) for (const m of [gN, gF]) m.layers.set(1);   // 湖面倒影里只画光晕：一盏灯的玻璃在那张图上不到半个像素（2026-12-28）
   const split = (cam) => {
     let a = 0, b = 0; const v = labV();
     for (const q of rec) {
@@ -327,10 +343,10 @@ export function buildLamps({ scene, renderer, NIGHT, houses, main, labV, depth, 
   const v2 = new THREE.Vector2(); hIn.onBeforeRender = (r) => { const t = r.getRenderTarget(); if (t) C.uRes.value.set(t.width, t.height); else C.uRes.value.copy(r.getDrawingBufferSize(v2)); hIn.material.uniformsNeedUpdate = true; };
   let cur = 'day'; const cc = new THREE.Color(), buildMs = +(performance.now() - tB).toFixed(1);
   return {
-    U, C, lamps, KIND, NG, info: () => ({ lamps: lamps.length, lights: list.length, worst, avg: +(avgN / per.size).toFixed(2), ms: buildMs, wins: wins.length, tiles: wgN, winMs: +wgMs.toFixed(1), tex: [TW, TH2], near: gN.geometry.instanceCount, far: gF.geometry.instanceCount }),
+    U, C, lamps, KIND, NG, info: () => ({ lamps: lamps.length, lights: list.length, worst, avg, ms: buildMs,  tiles: wgN, winMs: +wgMs.toFixed(1), tex: [TW, TH2], near: gN.geometry.instanceCount, far: gF.geometry.instanceCount }),
     // 离湖边近的灯（湖面画长长的倒影用）：[x, y, z, 多亮]
     waterLights(V, cam) { const L = this.shore; for (const q of L) q[4] = (q[0] - cam.x) ** 2 + (q[2] - cam.z) ** 2; L.sort((a, b) => a[4] - b[4]); for (let i = 0; i < V.length; i++) { const q = L[i], f = q && L[V.length] ? Math.max(0, 1 - q[4] / L[V.length][4]) : 1; if (q) V[i].set(q[0], q[1], q[2], q[3] * Math.min(1, f * 4)); else V[i].set(0, 0, 0, 0); } },   // 最近的几盏给湖面；第几近换人时慢慢淡，不会忽然冒出一条
-    shore: lamps.filter((l) => l.k === 'pier' || (l.k === 'xtree' && l.zone === 'plaza') || l.k === 'hut' || (l.zone === null && l.k === 'street' && l.s < 1)).map((l) => [l.x, l.y, l.z, l.K.I * l.b * l.s]),
+    shore: lamps.filter((l) => l.k === 'pier' || l.k === 'hut' || (l.zone === null && l.k === 'street' && l.s < 1)).map((l) => [l.x, l.y, l.z, l.K.I * l.b * l.s]),
     setTime(name, dir) { cur = name; const T = TIME[name], k = off ? 0 : 1; U.uNGOn.value = T.ng * k; U.uWGOn.value = T.wg * k; U.uLpOn.value = T.on * k; U.uLpHalo.value = T.halo * k; U.uLpSun.value = T.sun; U.uLpEH.value.set(...T.eh); U.uLpEZ.value.set(...T.ez); if (dir) C.uSunW.value.set(...dir).normalize(); },
     gain(G) { const T = TIME[cur], k = off ? 0 : G; U.uNGOn.value = T.ng * k; U.uWGOn.value = T.wg * k; U.uLpHalo.value = T.halo * k; U.uLpOn.value = T.on * k; },   // 整组灯一起调亮调暗
     update(cam, t, fog) { NG.uNGT.value = t % 1000; const v = labV(); if (v !== lastV || last.distanceToSquared(cam) > 4) { last.copy(cam); lastV = v; split(cam); labZ(); } if (fog) C.uFog.value.set(fog.near, fog.far); else C.uFog.value.set(1e8, 2e8); },

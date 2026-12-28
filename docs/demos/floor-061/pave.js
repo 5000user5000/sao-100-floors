@@ -1,4 +1,4 @@
-// 第 61 层 脚下的石头（2026-12-24 第十二批，用户「我要电影的质感 每一个地方截图都可以做壁纸的级别」）
+// 第 61 层 脚下的石头（2026-12-24 第十二批）
 //   石板：每块长短不一、缝一公分上下（近看有土、苔）、边角磕掉一点、边缘踩圆；石面贴真的石头照片（每块转个方向、取不同的一角），有凿痕、裂纹、水渍；走得多的地方磨亮
 //   卵石：扫描的卵石贴图（项目共用的 CC0，只引用）压成中灰偏暖；一片一片换方向、换大小、换新旧；大的空地铺成一道道弧（欧洲老城那种），墙脚、路边有一排大石收边，空地里一圈石带
 //   边界小图（edgeMap）：开网页时算一张「离墙、离路边几米、沿着边走了几米、在不在树下」的图，地形和路的着色器查它，才知道哪里该收边、哪里返潮
@@ -292,7 +292,7 @@ export function makePave() {
     '  float R0 = uPlz.z - 1.6, W = 0.66, r0, r1, len = 0.98, sd, dark = 0.0, gap = 0.0045; vec2 jt = vec2(0.5, 0.0);',
     '  if (r > R0) { r0 = R0; r1 = uPlz.z; len = 2.1; sd = 90.0; }',
     '  else if (r > R0 - 0.36) { r0 = R0 - 0.36; r1 = R0; len = 0.8; sd = 91.0; dark = 1.0; }',
-    '  else if (r > 6.6) { float G = (R0 - 0.36 - 6.6) / 7.0, gi = floor((r - 6.6) / G), rg = r - 6.6 - gi * G, nb = G - 0.3, w = nb / 7.0, j = min(floor(rg / w), 7.0); if (j > 6.5) { r0 = 6.6 + gi * G + nb; r1 = r0 + 0.3; len = 0.62; dark = 0.8; } else { r0 = 6.6 + gi * G + j * w; r1 = r0 + w; len = 0.8 + 0.5 * pvHash(vec2(j, gi + 40.0)); } sd = 2.0 + gi * 8.0 + j; }',
+    '  else if (r > 6.6) { float G = (R0 - 6.96) / floor((R0 - 6.96) / 4.49 + 0.5), gi = floor((r - 6.6) / G), rg = r - 6.6 - gi * G, nb = G - 0.3, w = nb / 7.0, j = min(floor(rg / w), 7.0); if (j > 6.5) { r0 = 6.6 + gi * G + nb; r1 = r0 + 0.3; len = 0.62; dark = 0.8; } else { r0 = 6.6 + gi * G + j * w; r1 = r0 + w; len = 0.8 + 0.5 * pvHash(vec2(j, gi + 40.0)); } sd = 2.0 + gi * 8.0 + j; }',
     '  else if (r > 6.05) { r0 = 6.05; r1 = 6.6; len = 0.72; sd = 92.0; dark = 1.0; }',
     '  else { float j = floor(r / 0.55); r0 = j * 0.55; r1 = r0 + 0.55; len = 0.8; sd = 70.0 + j; dark = 0.42; }',
     '  float rm = 0.5 * (r0 + r1), n = max(5.0, floor(6.2831853 * rm / len + 0.5)), ln = 6.2831853 * rm / n, kr = rm / r;',
@@ -351,8 +351,8 @@ export function makePave() {
   // ---------- 边界小图：每一格记「离最近的墙或路边几米、那条边朝哪、沿着边走了几米」；下半张记树冠盖到几成 ----------
   //   T＝terrace.js（路的取样点）、houses＝房子、trees＝树。约 60 毫秒
   let EDGE = null;
-  function edgeMap(T, houses, trees) {
-    const t0 = performance.now(), N = EM.N, { DMAX, DMIN, L } = EM; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const h of houses) { x0 = Math.min(x0, h.x); x1 = Math.max(x1, h.x); z0 = Math.min(z0, h.z); z1 = Math.max(z1, h.z); }
+  function edgeCalc(T, houses, trees) {   // 只算数字（bake.js 会存起来）→ { O 每格四个数, ox, oz, span }
+    const N = EM.N, { DMAX, DMIN, L } = EM; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const h of houses) { x0 = Math.min(x0, h.x); x1 = Math.max(x1, h.x); z0 = Math.min(z0, h.z); z1 = Math.max(z1, h.z); }
     const span = Math.max(x1 - x0, z1 - z0) + 60, ox = (x0 + x1 - span) / 2, oz = (z0 + z1 - span) / 2, c = span / N, ic = 1 / c, D = new Float32Array(N * N).fill(DMAX), O = new Uint8Array(N * N * 8), RS = new Uint8Array(N * N).fill(255), TAU = Math.PI * 2;
     const put = (k, d, ex, ez, al) => { D[k] = d; const p = k * 4; let a = Math.atan2(ez, ex) / TAU; a -= Math.floor(a); O[p + 1] = Math.round(a * 256) & 255; al /= L; al -= Math.floor(al); O[p + 2] = al * 255.99; };
     for (let k = 0; k < N * N; k++) O[k * 4 + 3] = 255;
@@ -387,12 +387,16 @@ export function makePave() {
     const H = N * N * 4; for (const t of trees) {
       if (t.gone) continue; const r = 1.3 * t.s + 0.6, ci = (t.x - ox) * ic, cj = (t.z - oz) * ic, q = r * ic; for (let j = Math.max(0, Math.floor(cj - q)); j <= Math.min(N - 1, cj + q); j++) for (let i = Math.max(0, Math.floor(ci - q)); i <= Math.min(N - 1, ci + q); i++) { const f = Math.min(1, Math.max(0, (1 - Math.hypot(i + 0.5 - ci, j + 0.5 - cj) / q) * 1.6)), k = H + (j * N + i) * 4, v = f * f * (3 - 2 * f) * 255; if (v > O[k]) O[k] = v; }
     }
-    const t = new THREE.DataTexture(O, N, N * 2); t.magFilter = t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true; slim(t); U.uPvM.value = t; U.uPvMO.value.set(ox, oz, 1 / span, 1); textures.push(t); EDGE = { D, O, ox, oz, c, N, ms: 0 };
+    return { O, ox, oz, span };
+  }
+  function edgeMap({ O, ox, oz, span }) {
+    const t0 = performance.now(), N = EM.N, c = span / N;
+    const t = new THREE.DataTexture(O, N, N * 2); t.magFilter = t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true; slim(t); U.uPvM.value = t; U.uPvMO.value.set(ox, oz, 1 / span, 1); textures.push(t); EDGE = { O, ox, oz, c, N, ms: 0 };
     EDGE.ms = Math.round(performance.now() - t0); return EDGE;
   }
-  const freeEdge = () => { if (EDGE) { EDGE = { ...EDGE, D: null, O: null }; } };   // 树坑摆好以后叫
-  // 那一点附近的边朝哪（弧度）、离边几米：树坑的方石沿照它摆正
-  const edgeAt = (x, z) => { if (!EDGE || !EDGE.D) return null; const i = Math.floor((x - EDGE.ox) / EDGE.c), j = Math.floor((z - EDGE.oz) / EDGE.c); if (i < 0 || j < 0 || i >= EDGE.N || j >= EDGE.N) return null; const k = j * EDGE.N + i; return { d: EDGE.D[k], a: (EDGE.O[k * 4 + 1] / 256) * Math.PI * 2 }; };
+  const freeEdge = () => { if (EDGE) { EDGE = { ...EDGE, O: null }; } };   // 树坑摆好以后叫
+  // 那一点附近的边朝哪（弧度）：树坑的方石沿照它摆正
+  const edgeAt = (x, z) => { if (!EDGE || !EDGE.O) return null; const i = Math.floor((x - EDGE.ox) / EDGE.c), j = Math.floor((z - EDGE.oz) / EDGE.c); if (i < 0 || j < 0 || i >= EDGE.N || j >= EDGE.N) return null; const k = j * EDGE.N + i; return { a: (EDGE.O[k * 4 + 1] / 256) * Math.PI * 2 }; };
 
   // ---------- 树坑 ----------
   // 每棵 { x, z, y, R 外圈半径, gx gz 地面往哪边斜, yaw, sq 方的几成, sd 0～1 }；镜头 60 米内的才画（最多 44 个，近的远的各一次绘制），46～60 米淡掉
@@ -472,5 +476,5 @@ export function makePave() {
     }); return n;
   }
   const nzS = (i) => { const v = Math.sin(i * 12.9898) * 43758.5453; return v - Math.floor(v); };
-  return { U, FACE, ready, textures, FRAG, STONE, STONE1, FDECL, ROAD, ROUGH, terrain, NORMAL, plaza, grain, wall, flat, edgeMap, buildPits, pitsFor, freeEdge, edge: () => EDGE };
+  return { U, FACE, ready, textures, FRAG, STONE, STONE1, FDECL, ROAD, ROUGH, terrain, NORMAL, plaza, grain, wall, flat, edgeCalc, edgeMap, buildPits, pitsFor, freeEdge, edge: () => EDGE };
 }
