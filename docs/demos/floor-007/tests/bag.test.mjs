@@ -47,3 +47,15 @@ test('唯一道具重複 grant 唔疊加，素材照疊', () => {
   bag.grant('iron'); bag.grant('iron');
   assert.equal(bag.count('iron'), 2);
 });
+
+test('繼承屬性／危險 ID 拒絕，唯一道具遷移上限 1，壞資料不覆寫', () => {
+  const bag = createPlayerBag({ storage: mem(), itemNames: NAMES, uniqueIds: ['pass'] });
+  assert.equal(bag.grant('toString'), 0);
+  assert.equal(bag.grant('pass', 3), 0);
+  assert.deepEqual(migrateBagData('["__proto__","iron"]'), { iron: 1 });
+  const s = mem(JSON.stringify(['pass', 'pass']));
+  assert.equal(createPlayerBag({ storage: s, itemNames: NAMES, uniqueIds: ['pass'] }).count('pass'), 1);
+  const bad = mem('not-json');
+  createPlayerBag({ storage: bad, itemNames: NAMES });
+  assert.equal(bad.dump(), 'not-json');
+});

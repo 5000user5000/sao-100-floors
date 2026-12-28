@@ -568,7 +568,6 @@ import { DEV_TELEPORTS, parseDevFlag, flyVertical, formatDevHud } from './dev-mo
 import { buildCasino, buildHouses, buildPalms, buildSea, buildWeather, buildGulls, buildAudience, buildSandstorm, buildChips, buildSky, buildTerraceAvenue, buildBoardwalk, buildHarbourBoats, buildMonsters, applyWeathering, buildLifeTraces, buildGroundingDetails, buildBakedArchitecture, buildLifeProps, buildTerrainTerraces, HOUSE_LAYOUT, FRONT_STAIR, PALM_LAYOUT } from './scenery.js';
 import { createFloorLighting } from './lighting.js';
 import { detectPerfTier, createFpsDowngrader, pixelBudgetCap, createFrameStats } from './perf-tier.js';
-import { createDynres } from '../../shared/dynres/dynres.js';
 import { buildChamber, createChamberStory, CHAMBER_VIEW } from './chamber.js';
 import { createGeometryBaker } from './baker.js';
 import { createSoundscape, createWindField } from './soundscape.js';
@@ -676,31 +675,11 @@ const ecoMode = perfTier.eco;
 // eco 明示降級（UI＋註解）：不載共用天空、也不生成 sky 反射（PMREM scene.environment），
 // 改用漸層天空球；金屬／水面反射變弱是刻意取捨，不是載入失敗。主選單 hint 同步明示。
 if (ecoMode) document.getElementById('f007MenuEco')?.removeAttribute('hidden');
-// S25 dynres（預設開，共用 docs/shared/dynres：p90 / 螢幕更新率清單 rates / 停頓重置 pause / 回退加倍 backoff）：
-// 取代 L3 像素降檔，level 最高 L2；?dynres=0 回滾舊行為（maxLevel=3、L3 像素上限 1）。
-const dynresEnabled = new URLSearchParams(location.search).get('dynres') !== '0';
-const fpsDowngrader = createFpsDowngrader({ maxLevel: dynresEnabled ? 2 : 3 });
-const dynres = createDynres({
-  on: dynresEnabled,
-  high: 18,
-  low: 12,
-  floor: 0.6,
-  apply: () => applyDynres(),
-});
-let dynresBase = 1;
-let dynresPixelRatioValue = 1;
-let dynresAdjustments = 0;
-let dynresWarmupFrames = 0;
-function dynresPixelRatio() {
-  dynresBase = pixelCap();
-  const scale = dynresEnabled ? dynres.scale : 1;
-  dynresPixelRatioValue = dynresBase * scale;
-  return dynresPixelRatioValue;
-}
+const fpsDowngrader = createFpsDowngrader();
 const pixelCap = () => pixelBudgetCap({ width: innerWidth, height: innerHeight, mobile: perfTier.mobile, eco: perfTier.eco, level: fpsDowngrader.level, pixelCap: perfTier.pixelCap, devicePixelRatio: devicePixelRatio || 1 }); // 像素預算：桌機 200 萬／mobile·eco 95 萬（provisional）
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.info.autoReset = false; // 每幀手動 reset，__F007_PERF__ 量到的 calls／tris 含後處理各 pass
-renderer.setPixelRatio(dynresPixelRatio());
+renderer.setPixelRatio(pixelCap());
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -3357,7 +3336,7 @@ function updateMergedCellCulling() {
 }
 let lastShadowAt = -1, shadowWarmup = 3;
 // FPS 逐級升降檔（遲滯機制借 floor-001 frame-budget，級距 provisional）：
-// L1 關後處理 → L2 陰影減半；S25 dynres 預設開時 level 最高 L2，像素改由 dynres 連續縮放（?dynres=0 才回舊 L3 像素比降至 1）；連續快視窗達標逐級恢復，不用重新整理。
+// L1 關後處理 → L2 陰影減半 → L3 像素比降至 1；連續快視窗達標逐級恢復，不用重新整理。
 let lastFrameAt = 0;
 const frameStats = createFrameStats({ windowFrames: 300 }); // 近 300 幀 median／p95（效能預算規格口徑）
 // longtask 記錄：>50ms 主執行緒長任務（進廳建構/shader 編譯）獨立計數，
@@ -3388,30 +3367,6 @@ function renderPerfHud(now) {
     `合併 ${p.merged ?? '—'} 實例 ${p.instanced ?? '—'} meshes ${p.sceneMeshes ?? '—'}\n` +
     `像素比 ${fmt(p.pixelRatio, 2)}  預算 ${p.pixelBudget ? (p.pixelBudget / 10000).toFixed(0) + '萬px' : '—'}  陰影 ${p.shadowSize ?? '—'}  大廳 ${p.hallBuilt ? (p.hallInside ? '內' : '已建') : '未建'}  eco=${ecoMode ? 'on·不載sky反射' : 'off'}`;
 }
-// S25 apply 節流：RT 重配（setPixelRatio/setSize/lighting.resize）至多每 1000ms 一次，
-// 期間多次 scale 變更合併為一次 trailing apply，避免頻繁重配。
-let dynresLastApplyAt = -Infinity;
-let dynresApplyTimer = 0;
-function applyDynres() {
-  const waitMs = 1000 - (performance.now() - dynresLastApplyAt);
-  if (waitMs > 0) {
-    if (!dynresApplyTimer) {
-      dynresApplyTimer = setTimeout(() => { dynresApplyTimer = 0; applyDynres(); }, waitMs);
-    }
-    return;
-  }
-  dynresLastApplyAt = performance.now();
-  dynresAdjustments += 1;
-  renderer.setPixelRatio(dynresPixelRatio());
-  renderer.setSize(innerWidth, innerHeight);
-  lighting.resize?.(innerWidth, innerHeight);
-}
-// 暖機：跳過前 45 幀，不餵共用 dynres，避免載入期長幀誤降 scale。
-function sampleDynres(now, frameMs) {
-  if (!dynresEnabled) return;
-  if (dynresWarmupFrames < 45) { dynresWarmupFrames += 1; return; }
-  dynres.sample(now, frameMs);
-}
 function applyPerfLevel(level, prevLevel) {
   if (level >= 1) lighting.downgradePost(); else lighting.restorePost();
   const shadowTarget = level >= 2 ? Math.max(512, perfTier.shadowSize / 2) : perfTier.shadowSize;
@@ -3420,7 +3375,7 @@ function applyPerfLevel(level, prevLevel) {
     if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
     renderer.shadowMap.needsUpdate = true;
   }
-  renderer.setPixelRatio(dynresPixelRatio());
+  renderer.setPixelRatio(pixelCap());
   renderer.setSize(innerWidth, innerHeight);
   lighting.resize?.(innerWidth, innerHeight);
   setStatus(level > prevLevel
@@ -3455,7 +3410,6 @@ function animate() {
     // 進/離廳寬限：轉場中與轉場後 2s 不餵降檔器。舊寫法 feed 照吃、level
     // 已變但 apply 被跳過，下一窗 changedTo=null 永不補套，level 與畫面脫節。
     if (!hallTransition && frameNow > perfCooldownUntil) {
-      sampleDynres(frameNow, frameMs);
       const prevLevel = fpsDowngrader.level;
       const changedTo = fpsDowngrader.feed(frameNow - lastFrameAt);
       if (changedTo !== null) applyPerfLevel(changedTo, prevLevel); // 回到 L0 時 changedTo 為 0，須用 !== null
@@ -3631,17 +3585,6 @@ function animate() {
   window.__F007_PERF__ = {
     tier: perfTier.tier,
     level: fpsDowngrader.level,
-    dynres: {
-      enabled: dynresEnabled,
-      scale: dynres.scale,
-      base: dynresBase,
-      pixelRatio: dynresPixelRatioValue,
-      floor: dynres.config.floor,
-      high: dynres.config.high,
-      low: dynres.config.low,
-      warmupFrames: dynresWarmupFrames,
-      adjustments: dynresAdjustments,
-    },
     medianMs: fpsDowngrader.medianMs,
     calls: renderer.info.render.calls,
     triangles: renderer.info.render.triangles,
@@ -3716,7 +3659,7 @@ function onResize() {
     resizeQueued = false;
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
-    renderer.setPixelRatio(dynresPixelRatio());
+    renderer.setPixelRatio(pixelCap());
     renderer.setSize(innerWidth, innerHeight);
     lighting.resize?.(innerWidth, innerHeight);
     renderer.shadowMap.needsUpdate = true;
