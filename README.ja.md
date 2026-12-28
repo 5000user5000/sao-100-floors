@@ -158,6 +158,16 @@ PR がマージされると、アインクラッド独自のシステム報酬�
   </a>
 </p>
 
+### 🛡️ カーディナル評議会・コアメンテナー＆領域代表（Cardinal Council）
+
+> [`MAINTAINERS.md`](./MAINTAINERS.md)・[`rfcs/`](./rfcs/)・`floors/` 先駆署名・[`tools/ledger/`](./tools/ledger/) 貢献台帳から自動同期（クリックで [`MONUMENT_OF_BUILDERS.md`](./MONUMENT_OF_BUILDERS.md) へ）。
+
+<p align="center">
+  <a href="./MONUMENT_OF_BUILDERS.md">
+    <img src="https://waterdolphinkiller.github.io/sao-100-floors/cards/core-council.svg" alt="SAO 100 Floors Cardinal Council" width="900" />
+  </a>
+</p>
+
 ---
 
 ## 🚀 5分で参加する方法（日本語 PR・AI 協業 OK！）
