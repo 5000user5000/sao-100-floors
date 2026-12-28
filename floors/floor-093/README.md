@@ -201,6 +201,8 @@ human_curator: "@NatsusakaCalice"
 
 ## 3. 主線《晚安，直到花落》
 
+各章的經過、玩家要做的事與選擇的結果，見 [`quests/quest-main-bloom-day.md`](./quests/quest-main-bloom-day.md)。
+
 | 章 | 引導者 | 內容 |
 | --- | --- | --- |
 | 1. 落瓣成霜 | 艾芮 | 轉移門第一次亮起，居民圍著玩家，沒有人敢靠近。見習騎士艾芮帶玩家到北城門立誓，誓詞背得一字不差 |
