@@ -1,5 +1,6 @@
 // 團長戰的 HUD：沿用正式 Demo，加上極光斷與第四階段的說明列、裂口的倒數、隊友倒下
 import { createHud as make } from '../ui/hud.mjs';
+import { leadOf } from '../ui/lead.mjs';
 import { CFG, SAFE, SWORDS, chainOf } from './rules/config.mjs';
 import { rootAt } from './rules/base.mjs';
 import { nameOf } from './rules/arts.mjs';
@@ -204,12 +205,7 @@ export function createHud(o) {
     rescue.update(g, on);
     if (!mark.hidden && !['root', 'crack'].includes(g.boss.state)) mark.hidden = true; // 原本那一塊只留給她的主根與裂口
   }
-  $('#lead')?.remove();
-  $('#hud').insertAdjacentHTML(
-    'beforeend',
-    '<div id="lead" hidden><b class="left"></b><b class="right"></b><b class="back"></b><span></span></div>',
-  );
-  const lead = $('#lead');
+  const lead = leadOf({ t, camera });
   function teach(g, on) {
     const b = g.boss,
       p = g.player,
@@ -221,13 +217,8 @@ export function createHud(o) {
         b.move === 'petal' &&
         b.target === 'player' &&
         !(p.dodge && p.dodge.at >= b.teleAt);
-    if (lead.hidden === show) lead.hidden = !show;
-    if (!show) return;
-    const way = SAFE[b.petal.k];
-    for (const e of lead.querySelectorAll('b')) e.hidden = !way.includes(e.className);
-    set(lead.lastChild, t('lead.' + (way.length > 1 ? 'both' : way[0])));
-    V.set(p.x, 1.1, p.z).project(camera);
-    lead.style.transform = `translate(${((V.x * 0.5 + 0.5) * innerWidth).toFixed(1)}px, ${((-V.y * 0.5 + 0.5) * innerHeight).toFixed(1)}px)`;
+    if (show) lead.show(p, SAFE[b.petal.k]);
+    else lead.hide();
   }
   // 第四階段：反天使失效，同一列換成反英雄，一格一層
   function lone(g) {

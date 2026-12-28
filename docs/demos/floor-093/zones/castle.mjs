@@ -1,4 +1,5 @@
 // 守誓騎士城：安全區。走路、鏡頭、按鍵與其他地圖相同；可以揮劍，但沒有東西會受傷。
+import { createGate } from '../quest/gate.mjs';
 import { createWalkZone } from '../core/walk-zone.mjs';
 import { buildCastle } from '../scene/castle-scene.mjs';
 import { PLACES, SHAPES, PORTAL, TOMBS, VOWS, GUARDS, ANVIL, SMITH } from '../scene/castle-map.mjs';
@@ -98,7 +99,14 @@ export const createZone = ctx =>
       const guards = createGuards({ env, scene, spots: GUARDS, stand: stage.stand, low: quality.low }),
         smith = createSmith({ env, scene, ...SMITH, low: quality.low }),
         { say, sfx } = zone,
-        w = ctx.world;
+        w = ctx.world,
+        // 主線第 1 章：艾芮站在北城門（quest/gate.mjs）
+        gate = (zone.folk = createGate({ zone, env, scene, stage, ctx, low: quality.low }));
+      const walls = stage.limit;
+      stage.limit = p => {
+        gate.push(p);
+        return walls(p); // 聖誕點燈會接著用回傳的位置（season/xmas.mjs）
+      };
       let near = -1,
         lit = [-2, 0, false],
         spot = null;
@@ -132,22 +140,29 @@ export const createZone = ctx =>
           dy: -0.7, dz: -0.62, lfz: 0.12, rfz: -0.1,
         });
       zone.vow = {
-        get near() {
-          return zone.S.on && !zone.S.act && zone.game.player.state === 'free' ? spot : null;
+        // 離誓詞板幾公尺，不在旁邊就是無限遠。艾芮站得近，誰比較近就先和誰互動
+        get gap() {
+          const p = zone.game.player;
+          return spot ? hypot(p.x - spot.x, p.z - spot.z) : Infinity;
         },
-        swear(id, done) {
-          const v = spot;
+        get near() {
+          return zone.S.on && !zone.S.act && zone.game.player.state === 'free' && !gate.near && !gate.lesson.on ? spot : null;
+        },
+        // at：在哪一塊誓詞板前；end：手放下來之後接著做什麼（給了就不把操作還給玩家，由它接手）
+        swear(id, done, { at: v = spot, end } = {}) {
           if (!v) return false;
+          const late = end ? 0.55 : 0; // 從艾芮身邊走過去，路遠一點
           zone.perform({
-            to: { ...v, f: PI }, walk: 0.55, dur: 3.9,
-            pose: t => (t > 0.75 && t < 3.3 ? [touch, 7] : [stand, 6]),
+            to: { ...v, f: PI }, walk: end ? 1.1 : 0.55, dur: end ? Infinity : 3.9, cut: !!end,
+            pose: t => (t > late + 0.75 && t < late + 3.3 ? [touch, 7] : [stand, 6]),
             view: [
-              [v.x - 1.35, 1.5, v.z + 2.75],
+              // 東側的門塔旁邊靠著門閂，鏡頭站過去一點
+              [v.x - (v.x > 0 ? 0.85 : 1.35), 1.5, v.z + 2.75],
               [v.x + 0.02, 1.86, v.z - 0.5],
             ],
             at: [
               [
-                1.15,
+                late + 1.15,
                 () => {
                   swear(w.oath, id);
                   sfx('salute', { gain: 0.7 });
@@ -157,6 +172,7 @@ export const createZone = ctx =>
                   done?.();
                 },
               ],
+              ...(end ? [[late + 3.7, end]] : []),
             ],
           });
           return true;
@@ -165,11 +181,16 @@ export const createZone = ctx =>
       return {
         guards,
         label: () => null,
-        marks: () => folk,
+        marks: () => [...folk, gate.marks],
+        begin: () => gate.reset(),
+        event: e => gate.event(e),
+        petals: (dt, n) => gate.petals(dt, n),
+        quest: () => gate.goal(),
         update(dt, g, clock) {
           const p = g.player;
           xmas?.update(dt, p, clock);
           guards.update(dt, clock, p, w.cleared);
+          gate.update(dt, clock, p);
           if (smith.update(dt, p, ctx.music?.beat ?? (clock * 76) / 60, w.cleared) && hypot(p.x - ANVIL.x, p.z - ANVIL.z) < 30)
             zone.fx.spark(ANVIL.x, 0.95, ANVIL.z, '#ffb56a', 0.5);
           if (!w.gate && zone.S.on && hypot(p.x - PORTAL.x, p.z - PORTAL.z) < 9) {
@@ -179,7 +200,8 @@ export const createZone = ctx =>
           }
           if (w.gate && stage.gate < 1) stage.kindle(Math.min(1, stage.gate + dt / 2.4));
           spot = VOWS.find(v => hypot(p.x - v.x, p.z - v.z) < 2.3) ?? null;
-          if (!w.oath.id && !w.vowSeen && zone.S.on && p.z < 141) {
+          // 主線會由艾芮帶他立誓，還沒問過他之前不用另外說明
+          if (!w.oath.id && !w.vowSeen && zone.S.on && p.z < 141 && ctx.story.next !== 'take-oath') {
             w.vowSeen = true;
             say(ctx.t('oath.gate'), ctx.t(ctx.touch ? 'oath.gateTouch' : 'oath.gateSub'), 4.5);
           }
@@ -214,6 +236,7 @@ export const createZone = ctx =>
         dispose: () => {
           zone.dead = true;
           xmas?.dispose();
+          gate.dispose();
           guards.dispose();
           smith.dispose();
         },
