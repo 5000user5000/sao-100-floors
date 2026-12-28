@@ -2905,7 +2905,7 @@
       "name": "鹽殼寄居蟹",
       "format": "樓層程式",
       "stage": "程式行為",
-      "source_version": "sha256:2e621b988ea3a4a313babeef6e73129082f7a8adefea65a92b59f0852dd87341",
+      "source_version": "sha256:940108735bc3959e607554bd1575e200b9e1cd0d5dc19886ca24ab62f5f367a8",
       "release_version": null,
       "species_ref": null,
       "level": "L3",
@@ -2949,12 +2949,12 @@
       "sources": [
         {
           "path": "demos/floor-015/world-assets.js",
-          "line": 3921,
+          "line": 3922,
           "anchor": "if (typeId === 'brine_hermit')"
         },
         {
           "path": "demos/floor-015/world-engine.js",
-          "line": 4968,
+          "line": 4971,
           "anchor": "_updateMonstersAndWorld(dt) {"
         }
       ]
@@ -2965,7 +2965,7 @@
       "name": "礁霧蜥",
       "format": "樓層程式",
       "stage": "程式行為",
-      "source_version": "sha256:2e621b988ea3a4a313babeef6e73129082f7a8adefea65a92b59f0852dd87341",
+      "source_version": "sha256:940108735bc3959e607554bd1575e200b9e1cd0d5dc19886ca24ab62f5f367a8",
       "release_version": null,
       "species_ref": null,
       "level": "L3",
@@ -3009,12 +3009,12 @@
       "sources": [
         {
           "path": "demos/floor-015/world-assets.js",
-          "line": 3973,
+          "line": 3974,
           "anchor": "if (typeId === 'reef_monitor')"
         },
         {
           "path": "demos/floor-015/world-engine.js",
-          "line": 4968,
+          "line": 4971,
           "anchor": "_updateMonstersAndWorld(dt) {"
         }
       ]
@@ -3025,7 +3025,7 @@
       "name": "斷崖索翼鶚",
       "format": "樓層程式",
       "stage": "程式行為",
-      "source_version": "sha256:2e621b988ea3a4a313babeef6e73129082f7a8adefea65a92b59f0852dd87341",
+      "source_version": "sha256:940108735bc3959e607554bd1575e200b9e1cd0d5dc19886ca24ab62f5f367a8",
       "release_version": null,
       "species_ref": null,
       "level": "L3",
@@ -3069,12 +3069,12 @@
       "sources": [
         {
           "path": "demos/floor-015/world-assets.js",
-          "line": 3995,
+          "line": 3996,
           "anchor": "if (typeId === 'cable_osprey')"
         },
         {
           "path": "demos/floor-015/world-engine.js",
-          "line": 4968,
+          "line": 4971,
           "anchor": "_updateMonstersAndWorld(dt) {"
         }
       ]
@@ -3085,7 +3085,7 @@
       "name": "潮穴巨螯蝦",
       "format": "樓層程式",
       "stage": "程式行為",
-      "source_version": "sha256:2e621b988ea3a4a313babeef6e73129082f7a8adefea65a92b59f0852dd87341",
+      "source_version": "sha256:940108735bc3959e607554bd1575e200b9e1cd0d5dc19886ca24ab62f5f367a8",
       "release_version": null,
       "species_ref": null,
       "level": "L3",
@@ -3129,12 +3129,12 @@
       "sources": [
         {
           "path": "demos/floor-015/world-assets.js",
-          "line": 4016,
+          "line": 4017,
           "anchor": "if (typeId === 'hollow_lobster')"
         },
         {
           "path": "demos/floor-015/world-engine.js",
-          "line": 4968,
+          "line": 4971,
           "anchor": "_updateMonstersAndWorld(dt) {"
         }
       ]
@@ -3145,7 +3145,7 @@
       "name": "海閘重裝蟹衛",
       "format": "樓層程式",
       "stage": "程式行為",
-      "source_version": "sha256:2e621b988ea3a4a313babeef6e73129082f7a8adefea65a92b59f0852dd87341",
+      "source_version": "sha256:940108735bc3959e607554bd1575e200b9e1cd0d5dc19886ca24ab62f5f367a8",
       "release_version": null,
       "species_ref": null,
       "level": "L3",
@@ -3189,12 +3189,12 @@
       "sources": [
         {
           "path": "demos/floor-015/world-assets.js",
-          "line": 3888,
+          "line": 3889,
           "anchor": "function buildMonsterRig("
         },
         {
           "path": "demos/floor-015/world-engine.js",
-          "line": 4968,
+          "line": 4971,
           "anchor": "_updateMonstersAndWorld(dt) {"
         }
       ]
