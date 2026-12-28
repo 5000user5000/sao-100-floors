@@ -40,6 +40,12 @@ npx tsc -p docs/demos/floor-084/tsconfig.json
 
 安裝 Playwright Core 後可由 repo 根目錄執行 `node scripts/test_floor_084_game.mjs` 測試 WebGL2 相容模式，或加上 `--gpu` 測試 WebGPU 管線。測試由 localhost 提供已安裝的依賴，會檢查移動、鎖門碰撞、主線互動、近戰、Boss 通關、存檔與離線續玩。可使用 `CHROME_PATH` 指定 Chromium 執行檔，使用 `FLOOR084_QA_DIR` 指定截圖存放位置。
 
+## 角色造型
+
+- 戰鬥夥伴、陸鉚、岑曜、吊籠工人、失控監工、巡梁獵犬與星穹鋼鐵帝王依層主提供的「第 84 層角色概念圖」（AI 生成）重做，程式碼在 `src/cast.ts`。
+- 角色仍由少數基本形體即時組成（不是匯入的 3D 模型），所以只取概念圖的輪廓、配色與裝備：鏽蝕鐵甲、黃銅、破損紅布、皮圍裙、長大衣、安全帽與提燈等。
+- 玩家角色仍使用層主的 `models/star-rivet-swordsman.glb`。
+
 ## 時間與天氣
 
 - 時間跟隨玩家電腦的現實時鐘：白天太陽由東升起、傍晚在王城西邊落下，夜晚有月亮、星空與城市燈火。

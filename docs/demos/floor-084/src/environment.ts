@@ -110,7 +110,30 @@ export function createMaterials() {
     color: PALETTE.gold, emissive: 0xf7a049, emissiveIntensity: 2.1, roughness: .44,
   });
   ember.emissiveNode = tslColor(0xf7a049).mul(atmosphere.lamp.mul(2.1));
-  return { steel, stone, armor, copper, cloth, glow, ember, noise };
+  // Character costumes (cast.ts), after the floor keeper's concept sheet: rusted
+  // iron, brass, red cloth, leather and work cloth. Made on first use and shared,
+  // so every figure wearing the same stuff is drawn in one batch.
+  const costumes = new Map<string, THREE.Material>();
+  function costume(color: number, metalness: number, roughness: number, riveted = 0) {
+    const key = `${color}/${metalness}/${roughness}/${riveted}`;
+    let made = costumes.get(key);
+    if (!made) {
+      made = surface(color, metalness, roughness, riveted ? plate : undefined, riveted);
+      costumes.set(key, made);
+    }
+    return made;
+  }
+  const lamps = new Map<number, THREE.Material>();
+  function lamp(color: number, strength: number) {
+    let made = lamps.get(color);
+    if (!made) {
+      const m = new THREE.MeshStandardNodeMaterial({ color, emissive: color, roughness: .4 });
+      m.emissiveNode = tslColor(color).mul(atmosphere.lamp.mul(strength));
+      lamps.set(color, made = m);
+    }
+    return made;
+  }
+  return { steel, stone, armor, copper, cloth, glow, ember, noise, costume, lamp };
 }
 
 export type Materials = ReturnType<typeof createMaterials>;

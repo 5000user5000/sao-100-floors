@@ -3,6 +3,7 @@ import * as THREE from 'three/webgpu';
 import { float, uv } from 'three/tsl';
 import { CELL, PALETTE, ZONES, seedRandom } from './floor.config.js';
 import { CELLS, surfaceAt } from './topology.js';
+import { dressCast } from './cast.js';
 const box = new THREE.BoxGeometry(1, 1, 1);
 const jointGeo = new THREE.IcosahedronGeometry(1, 1);
 const beamCylinder = new THREE.CylinderGeometry(.85, 1, 1, 10);
@@ -366,6 +367,20 @@ function addRigBatch(scene, root) {
             return;
         const geometry = object.geometry, material = object.material, shadows = object.castShadow;
         let batch = batches.find(entry => entry.mesh.geometry === geometry && entry.mesh.material === material && entry.mesh.castShadow === shadows);
+        if (batch && batch.parts.length >= batch.mesh.instanceMatrix.count) {
+            // grow: the dressed cast has many small parts per figure
+            const old = batch.mesh;
+            const mesh = new THREE.InstancedMesh(geometry, material, old.instanceMatrix.count * 2);
+            mesh.count = 0;
+            mesh.castShadow = old.castShadow;
+            mesh.receiveShadow = old.receiveShadow;
+            mesh.frustumCulled = false;
+            mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+            scene.remove(old);
+            old.dispose();
+            scene.add(mesh);
+            batch.mesh = mesh;
+        }
         if (!batch) {
             const mesh = new THREE.InstancedMesh(geometry, material, 128);
             mesh.count = 0;
@@ -504,51 +519,6 @@ function weapon(hand, look, mat, length, width) {
     individual(grip, box, look.trim, 0, 0, .12, .21, .05, .04, false);
     return blade;
 }
-function hound(torso, shoulders, hips, root, look) {
-    const { plate, trim, lamp, cloth } = look;
-    // A beam-patrol hound: a riveted chassis on four legs, head low and forward.
-    individual(torso, box, plate, 0, .66, 0, .34, .28, .86);
-    individual(torso, jointGeo, plate, 0, .70, .40, .22, .20, .20);
-    individual(torso, box, trim, 0, .82, -.05, .10, .05, .70, false);
-    for (let k = 0; k < 3; k++)
-        individual(torso, box, lamp, 0, .815, .24 - k * .22, .04, .02, .06, false);
-    individual(torso, beamCylinder, cloth, 0, .76, .55, .08, .14, .08, false).rotation.x = .9;
-    const head = individual(torso, box, plate, 0, .80, .70, .18, .16, .26);
-    head.rotation.x = .18;
-    individual(torso, box, trim, 0, .74, .86, .14, .07, .16, false);
-    individual(torso, box, lamp, -.055, .84, .83, .035, .025, .02, false);
-    individual(torso, box, lamp, .055, .84, .83, .035, .025, .02, false);
-    const tail = individual(torso, beamCylinder, trim, 0, .78, -.52, .035, .34, .035, false);
-    tail.rotation.x = -.9;
-    const legs = [[shoulders[0], .30], [shoulders[1], .30], [hips[0], -.30], [hips[1], -.30]];
-    legs.forEach(([leg, z], i) => {
-        const side = i % 2 === 0 ? -1 : 1;
-        leg.position.set(side * .15, .58, z);
-        leg.rotation.set(0, 0, 0);
-        root.add(leg);
-        individual(leg, jointGeo, plate, 0, 0, 0, .09, .09, .09, false);
-        individual(leg, beamCylinder, cloth, 0, -.24, 0, .05, .40, .05, false);
-        individual(leg, box, trim, 0, -.52, .04, .09, .08, .14, false);
-    });
-}
-function emperor(torso, look, mat) {
-    const { plate, trim, lamp } = look;
-    // boss.md: a chest compass sharing the mirror's scale, a crown gear, a back brake drum.
-    individual(torso, box, plate, 0, 1.30, 0, .52, .36, .30).rotation.z = .02;
-    const dial = individual(torso, disc, trim, 0, 1.28, .19, .17, .03, .17, false);
-    dial.rotation.x = Math.PI / 2;
-    individual(torso, ring, lamp, 0, 1.28, .21, .17, .17, .6, false);
-    individual(torso, box, lamp, .04, 1.31, .215, .11, .012, .012, false).rotation.z = .6;
-    const crown = individual(torso, ring, trim, 0, 1.74, 0, .13, .13, .5, false);
-    crown.rotation.x = Math.PI / 2;
-    for (let k = 0; k < 8; k++) {
-        const a = k * Math.PI / 4;
-        individual(torso, box, plate, Math.cos(a) * .13, 1.78, Math.sin(a) * .13, .035, .07, .035, false);
-    }
-    const drum = individual(torso, disc, mat.armor, 0, 1.24, -.24, .16, .30, .16);
-    drum.rotation.z = Math.PI / 2;
-    individual(torso, ring, lamp, 0, 1.24, -.24, .165, .165, .4, false).rotation.y = Math.PI / 2;
-}
 export function createRig(scene, mat, kind) {
     const root = new THREE.Group();
     const torso = new THREE.Group();
@@ -559,18 +529,20 @@ export function createRig(scene, mat, kind) {
     const hips = [new THREE.Group(), new THREE.Group()];
     const hand = shoulders[1], offHand = shoulders[0];
     let blade;
-    if (kind === 'beast') {
-        hound(torso, shoulders, hips, root, look);
-        blade = individual(torso, box, look.lamp, 0, 0, 0, .01, .01, .01, false);
-        blade.visible = false;
+    const cast = kind !== 'player' && kind !== 'hero';
+    if (cast) {
+        // the concept-sheet cast (cast.ts)
+        blade = dressCast(kind, mat, root, torso, shoulders, hips);
+        if (kind === 'astronomer')
+            root.scale.setScalar(FEMALE);
+        if (kind === 'guard')
+            root.scale.setScalar(1.08);
     }
     else {
-        humanoid(torso, shoulders, hips, root, look, kind !== 'smith' && kind !== 'astronomer' && kind !== 'worker');
-        blade = weapon(hand, look, mat, kind === 'hero' ? 1.15 : kind === 'boss' ? 1.2 : kind === 'guard' ? .95 : 1.05, kind === 'guard' ? .16 : .10);
-        if (kind === 'smith' || kind === 'astronomer' || kind === 'worker')
-            blade.parent.children.slice(-3).forEach(part => { part.visible = false; });
+        humanoid(torso, shoulders, hips, root, look, true);
+        blade = weapon(hand, look, mat, kind === 'hero' ? 1.15 : 1.05, .10);
     }
-    switch (kind) {
+    switch (cast ? 'cast' : kind) {
         case 'player':
             // coat tails and a single pauldron
             individual(torso, box, mat.cloth, 0, .98, -.14, .36, .52, .03, false).rotation.x = .12;
@@ -615,69 +587,6 @@ export function createRig(scene, mat, kind) {
             individual(hand, box, mat.copper, 0, -.40, 0, .125, .12, .125, false);
             break;
         }
-        case 'ally': {
-            // Rivet-guard companion, the demo for the character pass: segmented chest
-            // plates over the round core, layered friendly pauldrons with lamp strips,
-            // exposed elbow and knee pistons, a crest fin, and the round shield.
-            for (let k = 0; k < 3; k++) {
-                const band = individual(torso, box, look.plate, 0, 1.36 - k * .085, .125 - k * .012, .33 - k * .03, .07, .10, false);
-                band.rotation.x = .18;
-                individual(torso, box, mat.copper, 0, 1.33 - k * .085, .178 - k * .012, .30 - k * .03, .012, .012, false);
-            }
-            individual(torso, box, look.plate, 0, 1.25, -.12, .30, .24, .06, false);
-            individual(torso, box, look.lamp, 0, 1.30, -.155, .05, .14, .012, false);
-            individual(torso, box, look.plate, 0, 1.70, -.01, .03, .08, .17, false).rotation.x = -.25;
-            individual(torso, box, look.lamp, 0, 1.745, -.03, .012, .02, .12, false).rotation.x = -.25;
-            for (let i = 0; i < 2; i++) {
-                const side = i === 0 ? -1 : 1;
-                const shoulder = shoulders[i], leg = hips[i];
-                for (let k = 0; k < 2; k++) {
-                    const pad = individual(shoulder, box, look.plate, side * (.03 + k * .03), .07 - k * .07, 0, .20 - k * .03, .045, .21 - k * .02, false);
-                    pad.rotation.z = side * (.35 + k * .2);
-                }
-                individual(shoulder, box, look.lamp, side * .085, .045, .108, .07, .016, .012, false).rotation.z = side * .4;
-                individual(shoulder, beamCylinder, mat.copper, 0, -.30, -.07, .022, .22, .022, false);
-                individual(shoulder, beamCylinder, mat.armor, 0, -.23, -.07, .032, .09, .032, false);
-                individual(leg, beamCylinder, mat.copper, 0, -.42, .095, .022, .26, .022, false);
-                individual(leg, beamCylinder, mat.armor, 0, -.34, .095, .034, .10, .034, false);
-                individual(leg, box, look.plate, 0, -.43, .07, .11, .09, .05, false);
-            }
-            individual(offHand, disc, look.plate, -.07, -.40, .04, .21, .035, .21, false).rotation.z = Math.PI / 2;
-            individual(offHand, ring, look.lamp, -.09, -.40, .04, .21, .21, .4, false).rotation.y = Math.PI / 2;
-            individual(offHand, disc, mat.copper, -.095, -.40, .04, .07, .02, .07, false).rotation.z = Math.PI / 2;
-            break;
-        }
-        case 'guard':
-            // overseer: slit helmet, counterweight pack, heavy cleaver
-            individual(torso, box, look.plate, 0, 1.62, 0, .23, .22, .23, false);
-            individual(torso, box, look.lamp, 0, 1.62, .118, .17, .022, .02, false);
-            individual(torso, disc, mat.armor, 0, 1.20, -.20, .12, .34, .12);
-            individual(torso, box, look.plate, 0, 1.40, 0, .66, .08, .26, false);
-            break;
-        case 'smith':
-            torso.scale.x = 1.06;
-            individual(torso, box, mat.copper, 0, 1.03, .135, .32, .56, .025, false);
-            individual(torso, box, mat.ember, 0, 1.665, .095, .17, .03, .03, false);
-            individual(hand, beamCylinder, mat.cloth, 0, -.56, .22, .025, .40, .025, false).rotation.x = Math.PI / 2;
-            individual(hand, box, mat.copper, 0, -.56, .42, .16, .10, .10, false);
-            break;
-        case 'astronomer':
-            root.scale.setScalar(FEMALE);
-            individual(torso, beamCylinder, mat.cloth, 0, .62, 0, .25, .66, .21, false);
-            individual(torso, ring, mat.glow, 0, 1.68, 0, .11, .11, .4, false).rotation.x = Math.PI / 2;
-            individual(hand, beamCylinder, mat.copper, 0, -.56, .14, .03, .30, .03, false).rotation.x = Math.PI / 2;
-            break;
-        case 'worker':
-            individual(torso, jointGeo, mat.copper, 0, 1.69, 0, .125, .06, .13, false);
-            individual(torso, disc, mat.copper, 0, 1.665, .02, .17, .015, .17, false);
-            individual(torso, box, mat.glow, 0, 1.18, .18, .30, .025, .02, false);
-            individual(torso, box, mat.copper, 0, .98, 0, .36, .07, .26, false);
-            break;
-        case 'boss':
-            emperor(torso, look, mat);
-            for (const leg of hips)
-                individual(leg, jointGeo, look.lamp, 0, -.42, .09, .05, .05, .04, false);
-            break;
     }
     if (kind === 'boss')
         root.scale.setScalar(2.2);
