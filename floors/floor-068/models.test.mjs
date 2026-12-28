@@ -48,8 +48,9 @@ test('the lists of the floors that lend to us can be read, and every picture on 
 });
 test('a model that is gone is named', () => { const { errors } = outside((files, file) => { delete files[file]; }); assert.deepEqual(told(errors), ['barrel missing']); assert.match(errors[0].text, /f090_barrel_single\.glb is gone/); });
 test('a model that only moved is found again', () => {
-  const { models } = record(), { errors } = check({ read: p => p === 'docs/old/barrel.glb' ? null : real(p), wanted: { barrel: 'docs/old/barrel.glb' }, list: { barrel: models.barrel }, book: {} });
-  assert.match(errors[0].text, /now at docs\/demos\/floor-090\/models\/props\/f090_barrel_single\.glb/);
+  // Only what is on disk can be found again, so take any model that is.
+  const { models } = record(), [name, path] = Object.entries(borrowed()).find(([, p]) => existsSync(root + p)), old = 'docs/old/' + name + '.glb';
+  const { errors } = check({ read: p => p === old ? null : real(p), wanted: { [name]: old }, list: { [name]: models[name] }, book: {} }); assert.equal(errors[0].text, `${old} is gone, now at ${path}`);
 });
 test('another shape breaks the light index, and says so', () => { const { errors, warnings } = alone(barrel, () => real(also)); assert.deepEqual(told(errors), ['barrel lod']); assert.match(errors[0].text, /4169 points, was 3073/); assert.match(warnings[0].text, /shape changed/); });
 test('a format this floor cannot read is named', () => { const { errors } = alone(barrel, d => rewrite(d, s => s.replaceAll('KHR_texture_basisu', 'KHR_texture_future'))); assert.deepEqual(told(errors), ['barrel format']); assert.match(errors[0].text, /KHR_texture_future/); });

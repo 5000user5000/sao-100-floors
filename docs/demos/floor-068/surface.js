@@ -1,7 +1,7 @@
 // One stone for the whole city, and one light for everything that stands in it · MIT · AI-assisted · @5000user5000
 import * as T from '../floor-041/three.module.min.js';
 import { stuff, layerCount } from './level/stuff.js';
-import { download } from './files.js';
+import { download, tell, Trouble } from './files.js';
 
 // Shared by every patched material. The lamplight volume is swapped in when it has been baked.
 const blank = (rgba) => { const t = new T.Data3DTexture(new Uint8Array(rgba), 1, 1, 1); t.needsUpdate = true; return t; };
@@ -314,7 +314,7 @@ export function cityStone(atlas, { mirror = true } = {}) {
 
 // Fetch and pack the surfaces in the background.
 export function loadAtlas(size, report = () => {}) {
-  const layer = size * size * 4, colour = new Uint8Array(layer * layerCount), relief = new Uint8Array(layer * layerCount), missing = [];
+  const layer = size * size * 4, colour = new Uint8Array(layer * layerCount), relief = new Uint8Array(layer * layerCount);
   // Painted surfaces take longest, so they are handed out first.
   const queue = Object.keys(stuff).sort((a, b) => !!stuff[b].draw - !!stuff[a].draw), hands = Math.min(4, Math.max(2, (navigator.hardwareConcurrency ?? 4) - 3));
   const make = (pixels, space) => {
@@ -328,20 +328,19 @@ export function loadAtlas(size, report = () => {}) {
   return Promise.all(Array.from({ length: hands }, () => new Promise((resolve, reject) => {
     const worker = new Worker(new URL('./level/atlas.worker.js', import.meta.url), { type: 'module' });
     // Pictures are fetched here and not in the workers, so that two surfaces made from one picture ask for it once.
-    const next = async () => {
-      const name = queue.shift(); if (!name) { worker.terminate(); return resolve(); }
-      const files = {}; await Promise.all(Object.entries(stuff[name].from ?? {}).map(async ([kind, url]) => { try { files[kind] = (await download(new URL(url, import.meta.url).href)).buffer; } catch (error) { missing.push(error.message); } }));
+    let name; const next = async () => {
+      name = queue.shift(); if (!name) { worker.terminate(); return resolve(); }
+      const files = {}; await Promise.all(Object.entries(stuff[name].from ?? {}).map(async ([kind, url]) => { try { files[kind] = (await download(new URL(url, import.meta.url).href)).buffer; } catch (error) { tell('surface ' + name, error); } }));
       worker.postMessage({ size, name, files }, Object.values(files));
     };
     worker.onerror = event => reject(Error(event.message || 'atlas'));
     worker.onmessage = ({ data }) => {
       if (data.error) { worker.terminate(); return reject(Error(data.error)); }
-      colour.set(data.colour, data.layer * layer); relief.set(data.relief, data.layer * layer); missing.push(...data.missing);
+      colour.set(data.colour, data.layer * layer); relief.set(data.relief, data.layer * layer); for (const text of data.missing) tell('surface ' + name, new Trouble('picture', text));
       report(1 / layerCount); next().catch(reject);
     };
     next().catch(reject);
   }))).then(() => {
-    if (missing.length) console.warn('Floor 068: surfaces replaced by plain ones', missing);
     return { colour: make(colour, T.SRGBColorSpace), relief: make(relief, T.NoColorSpace) };
   });
 }

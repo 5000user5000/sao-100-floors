@@ -5,23 +5,32 @@
 //   PORT=8068 ENGINE=webkit node floors/floor-068/models.browser.mjs shelf
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { createAssets } from '../../docs/shared/assets/assets.js';
 
 const kind = process.env.ENGINE || 'chromium', engine = createRequire(import.meta.url)('playwright-core')[kind];
 const browser = await engine.launch(kind === 'chromium' ? { channel: process.env.CHANNEL || 'chrome', args: ['--mute-audio'] } : {});
 const base = 'http://127.0.0.1:' + Number(process.env.PORT || 8000) + '/demos/floor-068/', only = process.argv.slice(2);
 const imports = readFileSync(new URL('../../docs/demos/floor-068/index.html', import.meta.url), 'utf8').match(/<script type="importmap">[\s\S]*?<\/script>/)[0];
 
+// What floor 090 has in the store (S44), which may or may not still lie in the repository. Every test says for itself which it is:
+// the originals are here unless it calls `remove`. Those not on disk are downloaded once and kept in memory.
+const there = base.replace('floor-068', 'floor-090'), home = new URL('../../docs/demos/floor-090/', import.meta.url), list = JSON.parse(readFileSync(new URL('asset-manifest.json', home))), { files } = list;
+const lender = createAssets({ base: 'http://localhost/', manifest: list, localFirst: false }), kept = new Map(), listed = r => { const file = r.request().url().slice(there.length); return Object.hasOwn(files, file) ? file : null; };
+const original = file => { if (!kept.has(file)) kept.set(file, existsSync(new URL(file, home)) ? readFileSync(new URL(file, home)) : lender.bytes(file).then(Buffer.from)); return kept.get(file); };
+const here = page => page.route(there + '{models,textures}/**', async r => listed(r) ? r.fulfill({ body: await original(listed(r)) }) : r.continue());
+const remove = page => page.route(there + '{models,textures}/**', r => listed(r) ? r.fulfill({ status: 404 }) : r.continue());
+
 // A bare page with the floor's import map and its renderer. `formats` leaves only some of the packed formats, as other graphics cards would.
 async function bench({ formats, before, context = browser } = {}) {
   const page = await context.newPage(), said = [], asked = [];
-  page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') said.push(m.text()); }); page.on('pageerror', e => said.push('pageerror ' + e.message)); page.on('request', r => asked.push(r.url()));
+  page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') said.push(m.text() + ' ' + m.location().url); }); page.on('pageerror', e => said.push('pageerror ' + e.message)); page.on('request', r => asked.push(r.url()));
   await page.route('**/floor-068/bench.html', r => r.fulfill({ contentType: 'text/html', body: '<!doctype html>' + imports }));
   if (formats) await page.addInitScript(keep => {
     const hide = name => /compress/i.test(name) && !keep.some(k => name.includes(k)), P = WebGL2RenderingContext.prototype, get = P.getExtension, all = P.getSupportedExtensions;
     P.getExtension = function (name) { return hide(name) ? null : get.call(this, name); }; P.getSupportedExtensions = function () { return all.call(this).filter(n => !hide(n)); };
   }, formats);
-  await before?.(page); await page.goto(base + 'bench.html');
+  await here(page); await before?.(page); await page.goto(base + 'bench.html');
   await page.evaluate(async () => {
     const T = await import('three'), props = await import('./props.js'), borrow = await import('./borrow.js'), pictures = await import('./pictures.js');
     const renderer = new T.WebGLRenderer(); renderer.setSize(96, 96); pictures.openPictures(renderer); Object.assign(globalThis, { T, props, borrow, pictures, renderer });
@@ -30,8 +39,8 @@ async function bench({ formats, before, context = browser } = {}) {
 }
 const put = (page, names) => page.evaluate(async names => { const g = new T.Group(); await props.placeProps(names.map((name, i) => ({ name, tag: 'x', at: [i * 5, 0, 0], yaw: 0, scale: 1 })), g); return g.children.map(m => ({ name: m.userData.name, standIn: m.userData.standIn, corners: m.geometry.index.count, cuts: m.geometry.userData.cuts?.length ?? 0, map: !!m.material.map })); }, names);
 
-async function shelf(formats) {
-  const b = await bench({ formats }), { page, said } = b;
+async function shelf(formats, moved) {
+  const b = await bench({ formats, before: moved && remove }), { page, said } = b;
   const seen = await page.evaluate(async () => {
     const book = await (await fetch('lod/lod.json')).json(), gl = renderer.getContext(), { plain } = await import('./standin.js'), out = [];
     const load = async name => {
@@ -53,13 +62,10 @@ async function shelf(formats) {
     await Promise.all(Object.keys(props.shelf).map(load)); return out;
   });
   const bad = seen.filter(r => r.faults.length), used = {}; for (const r of seen) for (const f of r.formats ?? []) used[f] = (used[f] ?? 0) + 1;
-  console.log(`shelf ${kind} ${formats ?? 'all formats'}: ${seen.length - bad.length} of ${seen.length} loaded`, used);
-  assert.deepEqual(bad, []); assert.deepEqual(await b.troubles(), []); assert.deepEqual(said.filter(s => !/GPU stall|swiftshader|software/i.test(s)), []); assert.equal(b.count('basis_transcoder.wasm'), 1); await page.close();
+  console.log(`shelf ${kind} ${formats ?? 'all formats'}${moved ? ', from the store' : ''}: ${seen.length - bad.length} of ${seen.length} loaded`, used);
+  assert.deepEqual(bad, []); assert.deepEqual(await b.troubles(), []); assert.deepEqual(said.filter(s => !/GPU stall|swiftshader|software/i.test(s) && !(moved && /404/.test(s) && s.includes(there))), []); assert.equal(b.count('huggingface.co') > 0, !!moved); assert.equal(b.count('basis_transcoder.wasm'), 1); await page.close();
 }
 
-// Take away whatever floor 090 has in the store, as if its originals had been removed. The one picture that is not in the store stays.
-const there = base.replace('floor-068', 'floor-090'), { files } = JSON.parse(readFileSync(new URL('../../docs/demos/floor-090/asset-manifest.json', import.meta.url)));
-const remove = page => page.route(there + '{models,textures}/**', r => Object.hasOwn(files, r.request().url().slice(there.length)) ? r.fulfill({ status: 404 }) : r.continue());
 const store = 'https://huggingface.co/**', busy = seconds => ({ status: 429, headers: { 'access-control-allow-origin': '*', 'access-control-expose-headers': 'ratelimit', ratelimit: `"resolvers";r=0;t=${seconds}` } });
 const barrel = '**/f090_barrel_single.glb', far = '**/lod/barrel.idx';
 const faults = {
@@ -69,7 +75,7 @@ const faults = {
     await b.page.unroute(barrel); assert.ok(!(await put(b.page, ['barrel']))[0].standIn, 'a failure must not be kept'); return b;
   },
   async 'a bad line, twice'() {
-    let n = 0; const b = await bench({ before: p => p.route(barrel, r => ++n === 1 ? r.abort() : n === 2 ? r.fulfill({ status: 503 }) : r.continue()) }), [a] = await put(b.page, ['barrel']);
+    let n = 0; const b = await bench({ before: p => p.route(barrel, r => ++n === 1 ? r.abort() : n === 2 ? r.fulfill({ status: 503 }) : r.fallback()) }), [a] = await put(b.page, ['barrel']);
     assert.ok(!a.standIn && a.map); assert.equal(n, 3); assert.deepEqual(await b.troubles(), []); return b;
   },
   async 'a line that stays bad'() {
@@ -81,7 +87,7 @@ const faults = {
     const b = await bench({ before: remove }), names = ['barrel', 'bench', 'gear', 'fountain'], far = () => b.count('huggingface.co');
     const look = () => b.page.evaluate(async () => { const { loadAtlas } = await import('./surface.js'), { stuff } = await import('./level/stuff.js'), { colour } = await loadAtlas(16), { layer } = stuff.cliff; return { slate: [...colour.image.data.slice(stuff.slate.layer * 1024, stuff.slate.layer * 1024 + 4)], cliff: [...colour.image.data.slice(layer * 1024, layer * 1024 + 4)] }; });
     for (const m of await put(b.page, names)) assert.ok(!m.standIn && m.map, m.name); const first = await look(); for (const [name, colour] of Object.entries(first)) assert.notDeepEqual(colour.slice(0, 3), [170, 170, 170], name);
-    assert.ok(far() >= 10, 'asked the store ' + far()); assert.deepEqual(await b.troubles(), []); assert.ok(!b.said.some(s => s.includes('surfaces replaced')), b.said.join('\n')); return b;
+    assert.ok(far() >= 10, 'asked the store ' + far()); assert.deepEqual(await b.troubles(), []); return b;
   },
   // Needs the internet the first time. The second visit has only what the browser kept.
   async 'a second visit without the store'() {
@@ -98,7 +104,8 @@ const faults = {
   },
   async 'the store asks for minutes'() {
     let n = 0; const b = await bench({ before: async p => { await remove(p); await p.route(store, r => { n++; return r.fulfill(busy(280)); }); } }), t = performance.now(), [a] = await put(b.page, ['barrel']);
-    assert.ok(a.standIn); assert.equal(n, 1, 'asking again only makes it longer'); assert.ok(performance.now() - t < 10000); assert.deepEqual((await b.troubles()).map(t => t.kind), ['network']); return b;
+    assert.ok(a.standIn); assert.equal(n, 1, 'asking again only makes it longer'); assert.ok(performance.now() - t < 10000); assert.deepEqual((await b.troubles()).map(t => t.kind), ['network']);
+    assert.equal(await b.page.evaluate(async () => (await import('./files.js')).minutesToWait()), 5); return b;
   },
   async 'the list of files is gone'() {
     const b = await bench({ before: p => p.route(there + 'asset-manifest.json', r => r.fulfill({ status: 404 })) }), list = await put(b.page, ['barrel', 'bench']);
@@ -112,7 +119,23 @@ const faults = {
     const b = await bench({ before: async p => { await remove(p); await p.route(store, () => {}); } }), dropped = b.page.waitForEvent('requestfailed', { predicate: r => r.url().startsWith('https://huggingface.co'), timeout: 5000 }), asked = b.page.waitForRequest(r => r.url().startsWith('https://huggingface.co'));
     await b.page.evaluate(() => { globalThis.end = props.fetchModel('barrel').then(() => 'loaded', e => e.kind); }); await asked;
     await b.page.evaluate(async () => (await import('./files.js')).closeLoans()); await dropped;
-    assert.equal(await b.page.evaluate(() => end), 'network'); assert.equal(b.count('huggingface.co'), 1, 'nothing is asked for after leaving'); return b;
+    assert.equal(await b.page.evaluate(() => end), 'left'); assert.equal(b.count('huggingface.co'), 1, 'nothing is asked for after leaving'); assert.deepEqual(await b.troubles(), []); return b;
+  },
+  async 'leaving between two tries'() {
+    const b = await bench({ before: async p => { await remove(p); await p.route(store, r => r.fulfill({ status: 503, headers: { 'access-control-allow-origin': '*' } })); } }), refused = b.page.waitForResponse(r => r.url().startsWith('https://huggingface.co'));
+    await b.page.evaluate(() => { globalThis.end = props.fetchModel('barrel').then(() => 'loaded', e => e.kind); }); await refused; await b.page.waitForTimeout(100);
+    const before = b.asked.length; await b.page.evaluate(async () => (await import('./files.js')).closeLoans()); assert.equal(await b.page.evaluate(() => end), 'left');
+    await b.page.waitForTimeout(2000); assert.deepEqual(b.asked.slice(before), []); return b;
+  },
+  async 'the store sends something else'() {
+    let n = 0; const b = await bench({ before: async p => { await remove(p); await p.route(store, async r => { n++; await r.fulfill({ headers: { 'access-control-allow-origin': '*' }, body: await original('models/props/f090_crate_open.glb') }); }); } }), [a] = await put(b.page, ['barrel']);
+    assert.ok(a.standIn); assert.equal(n, 3); assert.deepEqual((await b.troubles()).map(t => t.kind), ['network']); return b;
+  },
+  // Needs the internet for the other pictures.
+  async 'a surface is gone'() {
+    const b = await bench({ before: async p => { await remove(p); await p.route('**/fortress_slate_diff.webp', r => r.fulfill({ status: 404, headers: { 'access-control-allow-origin': '*' } })); } });
+    const seen = await b.page.evaluate(async () => { const { loadAtlas } = await import('./surface.js'), { stuff } = await import('./level/stuff.js'), { degraded, minutesToWait } = await import('./files.js'), at = stuff.slate.layer * 1024, { colour } = await loadAtlas(16); return { slate: [...colour.image.data.slice(at, at + 3)], told: degraded(), minutes: minutesToWait() }; });
+    assert.deepEqual(seen, { slate: [170, 170, 170], told: true, minutes: 0 }); assert.deepEqual((await b.troubles()).map(t => t.name + ' ' + t.kind), ['surface slate missing']); return b;
   },
   async 'no unpacker for the pictures'() {
     const b = await bench({ before: p => p.route('**/basis_transcoder.wasm', r => r.fulfill({ status: 404 })) }), list = await put(b.page, ['barrel', 'bench', 'fountain', 'chest']);
@@ -136,15 +159,15 @@ const faults = {
     for (const m of list) assert.equal(m.corners, m.name === 'barrel' ? 13500 : 3600, m.name); assert.deepEqual((await b.troubles()).map(t => t.name + t.kind), ['barrellod']); return b;
   },
   async 'another model under the same name'() {
-    const b = await bench({ before: p => p.route(barrel, async r => r.fulfill({ response: await r.fetch({ url: r.request().url().replace('barrel_single', 'crate_open') }) })) }), [a] = await put(b.page, ['barrel']);
+    const b = await bench({ before: p => p.route(barrel, async r => r.fulfill({ body: await original('models/props/f090_crate_open.glb') })) }), [a] = await put(b.page, ['barrel']);
     assert.ok(!a.standIn && a.map); assert.equal(a.corners, 13500); assert.deepEqual((await b.troubles()).map(t => t.kind), ['lod']); return b;
   },
   async 'a format from the future'() {
-    const b = await bench({ before: p => p.route(barrel, async r => { const reply = await r.fetch(), body = Buffer.from((await reply.body()).toString('latin1').replaceAll('KHR_texture_basisu', 'KHR_texture_future'), 'latin1'); await r.fulfill({ response: reply, body }); }) }), [a] = await put(b.page, ['barrel']);
+    const b = await bench({ before: p => p.route(barrel, async r => r.fulfill({ body: Buffer.from((await original('models/props/f090_barrel_single.glb')).toString('latin1').replaceAll('KHR_texture_basisu', 'KHR_texture_future'), 'latin1') })) }), [a] = await put(b.page, ['barrel']);
     assert.ok(a.standIn); assert.match((await b.troubles())[0].message, /cannot read KHR_texture_future.*barrel_single/); return b;
   },
   async 'a download cut short'() {
-    const b = await bench({ before: p => p.route(barrel, async r => r.fulfill({ body: (await (await r.fetch()).body()).subarray(0, 90000) })) }), [a] = await put(b.page, ['barrel']);
+    const b = await bench({ before: p => p.route(barrel, async r => r.fulfill({ body: (await original('models/props/f090_barrel_single.glb')).subarray(0, 90000) })) }), [a] = await put(b.page, ['barrel']);
     assert.ok(a.standIn); assert.deepEqual((await b.troubles()).map(t => t.kind), ['network']); assert.equal(b.count('barrel_single'), 3); return b;
   },
 };
@@ -158,7 +181,7 @@ async function floor() {
   console.log('floor', r); assert.deepEqual(r.standIns, ['fountain']); assert.ok(r.told && r.saved && r.drawn > 1e5 && r.crowds && r.people); assert.ok(r.troubles.includes('fountain missing') && r.troubles.includes('pictures picture')); assert.deepEqual(said, []); await page.close();
 }
 
-const all = { shelf: () => shelf(), astc: () => shelf(['astc']), bc: () => shelf(['s3tc', 'bptc']), etc: () => shelf(['texture_etc']), none: () => shelf([]), floor, ...Object.fromEntries(Object.entries(faults).map(([name, run]) => [name, async () => { const b = await run(); assert.ok(!b.said.some(s => s.startsWith('pageerror')), b.said.join('\n')); await b.page.close(); }])) };
+const all = { shelf: () => shelf(), 'shelf from the store': () => shelf(undefined, true), astc: () => shelf(['astc']), bc: () => shelf(['s3tc', 'bptc']), etc: () => shelf(['texture_etc']), none: () => shelf([]), floor, ...Object.fromEntries(Object.entries(faults).map(([name, run]) => [name, async () => { const b = await run(); assert.ok(!b.said.some(s => s.startsWith('pageerror')), b.said.join('\n')); await b.page.close(); }])) };
 try {
   const queue = Object.entries(all).filter(([name]) => !only.length || only.some(o => name.includes(o))); let failed = 0;
   // A few at a time: software rendering uses every core it is given.

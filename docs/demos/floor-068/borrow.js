@@ -1,18 +1,10 @@
 // Reads the models other floors keep, and says plainly what went wrong when it cannot · MIT · AI-assisted · @5000user5000
 import { getSmartGltfLoader } from '../../shared/models/rig-loader.js';
 import { download, tries, Trouble } from './files.js';
-export { download, tries, Trouble };
+export { download, tries, Trouble, tell, troubles, degraded } from './files.js';
 
 // Required glTF extensions this floor can read. floors/floor-068/models.mjs checks the files against the same list.
 export const able = new Set(['EXT_meshopt_compression', 'EXT_texture_webp', 'KHR_mesh_quantization', 'KHR_texture_basisu', 'KHR_texture_transform', 'KHR_materials_emissive_strength', 'KHR_materials_specular', 'KHR_materials_ior', 'KHR_materials_unlit']);
-
-// Every fault is told once in the console. `degraded` counts only what somebody could see.
-export const troubles = [];
-export const degraded = () => troubles.some(t => t.kind !== 'lod');
-export function tell(name, error) {
-  const kind = error.kind ?? 'decode'; if (troubles.some(t => t.name === name && t.kind === kind)) return;
-  troubles.push({ name, kind, message: error.message }); console.warn(`Floor 068: ${name} [${kind}]`, error.message);
-}
 
 function inspect(data, url) {
   const view = new DataView(data.buffer), whole = data.length >= 20 && view.getUint32(0, true) === 0x46546c67;

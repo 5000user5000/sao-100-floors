@@ -14,8 +14,7 @@ import { quarterAt, lookAt, stepAt, fires } from './areas.js';
 import { createStage } from './stage.js';
 import { raiseCity, views } from './quarry.js';
 import { openPictures, closePictures } from './pictures.js';
-import { degraded } from './borrow.js';
-import { whenQueued, closeLoans } from './files.js';
+import { whenQueued, closeLoans, degraded, minutesToWait } from './files.js';
 import { createWalk } from './walk.js';
 import { createMechanisms } from './mechanisms.js';
 import { traveler } from './traveler.js';
@@ -445,4 +444,8 @@ seen.enterFloor(68, 'hearth');
 if (state.pendingClear) record();
 log.follow(state); game.busy = false; hud.veil(false, false);
 if (fresh(state) && params.get('cut') !== '1' && !prefs.quiet) await scenes.arrival();
-if (degraded()) hud.notice(t('部分場景素材未能載入，以簡化外觀代替。重新整理可再試。', 'Some scenery could not be loaded and is shown in a simpler form. Reload to try again.'), 8);
+if (degraded()) {
+  const minutes = minutesToWait();
+  hud.notice(minutes ? t(`下載人數過多，部分場景以簡化外觀代替。約 ${minutes} 分鐘後重新整理可再試。`, `Too many downloads right now. Some scenery is shown in a simpler form. Reload in about ${minutes} min to try again.`)
+    : t('部分場景素材未能載入，以簡化外觀代替。重新整理可再試。', 'Some scenery could not be loaded and is shown in a simpler form. Reload to try again.'), 8);
+}
