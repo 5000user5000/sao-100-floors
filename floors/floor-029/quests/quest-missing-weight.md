@@ -11,10 +11,10 @@ cross_floor_thread: ""
 prerequisites: []
 world_flags_set: []
 ai_assisted: true
-ai_workflow: "AI 依層主需求補寫並實作，待層主審閱"
+ai_workflow: "AI 依層主需求補寫並實作，已由層主逐字審閱"
 human_curator: "@dick12339-arch"
 ai_role: "故事、互動、存檔和遊戲測試"
-human_reviewed: false
+human_reviewed: true
 ---
 
 # 秤上少了一人

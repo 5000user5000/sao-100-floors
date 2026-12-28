@@ -16,10 +16,10 @@ world_flags_set:
   - "flag_f029_unfinished_route_to_f030"
   - "flag_f029_banner_kept_at_tower"
 ai_assisted: true
-ai_workflow: "AI 撰寫並製作，本次新增內容待層主審閱"
+ai_workflow: "AI 撰寫並製作，本次新增內容已由層主逐字審閱"
 human_curator: "@dick12339-arch"
-ai_role: "AI 依層主方向撰寫，本次新增內容待層主審閱"
-human_reviewed: false
+ai_role: "AI 依層主方向撰寫，本次新增內容已由層主逐字審閱"
+human_reviewed: true
 ---
 
 # 📜 主線：未完的渡線

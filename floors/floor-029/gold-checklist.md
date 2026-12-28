@@ -3,9 +3,9 @@ floor: 29
 doc: "gold-checklist"
 version: "1.0"
 ai_assisted: true
-ai_role: "AI 對照程式與測試結果整理，本次變動待層主審閱"
+ai_role: "AI 對照程式與測試結果整理，本次變動已由層主逐字審閱"
 human_curator: "@dick12339-arch"
-human_reviewed: false
+human_reviewed: true
 ---
 
 # 第 29 層完工標準對照（Aincrad Gold Standard v1.0）

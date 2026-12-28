@@ -9,9 +9,9 @@ diameter_km: 7.2
 recommended_level: "43-46"
 biome: "凍湖、針葉雪林、沉船灣、湖心升船塔迷宮"
 ai_assisted: true
-ai_role: "AI 依層主方向撰寫規格、製作遊戲，數值取自遊戲程式，本次新增內容待層主審閱"
+ai_role: "AI 依層主方向撰寫規格、製作遊戲，數值取自遊戲程式，本次新增內容已由層主逐字審閱"
 human_curator: "@dick12339-arch"
-human_reviewed: false
+human_reviewed: true
 ---
 
 # 第 29 層：薄冰湖與繫舟鎮（Floor 29）
@@ -130,7 +130,7 @@ human_reviewed: false
 
 ## 7. 可玩版本
 
-v0.19.0 新內容待層主審閱，以下計畫網站網址對應已合併版。
+v0.19.1 新內容已由層主逐字審閱。
 
 [3D 可玩版](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-029/)可以從頭玩到守層 Boss，兩種結局。本頁標「遊戲」的數值以那裡的程式為準。完工標準的對照在 [`gold-checklist.md`](./gold-checklist.md)。
 
