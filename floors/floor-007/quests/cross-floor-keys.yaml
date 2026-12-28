@@ -8,7 +8,7 @@
 floor: 7
 version: "1.0"
 provisional: true
-human_reviewed: false
+human_reviewed: true
 
 convention:
   pattern: "f007.<name>.v1"
