@@ -42,7 +42,7 @@ import { HOLIDAY_NAMES, SEASON_NAMES } from './almanac.js';
 import {
   WEAPONS, ITEMS, MATERIALS, LANDMARKS, WEATHERS, NPC_DEFS,
   QUEST_CATALOG, TAVERN_RUMORS, SWORD_SKILLS, SWORD_SKILL_MAP, DEFAULT_EQUIPPED_SKILLS,
-  getPrice, persistState
+  getPrice, payReward, persistState
 } from './world-data.js';
 import {
   isEn, say, TABS_EN, EXTRAS_EN, trTitle, WEAPON_EN, MATERIAL_EN, SHOP_ITEM_EN,
@@ -2122,9 +2122,12 @@ function renderNpc() {
           q.status = 'completed';
           f.flag_f015_resonance_pipes_calibrated = true;
           st.hasDial = true;
-          st.col += 1800;
+          const paid = payReward(st, 'quest.bell_listener', () => {
+            st.col += 1800;
+          });
           engine.celebrate();
-          addToast(say(
+          if (!paid) engine.cb.onRewardRepeat();
+          else addToast(say(
             '🧭 任務完成！獲得《校準懷錶型潮汐刻度尺》與 1,800 Col，HUD 已解鎖迷宮提前 9m15s 精準倒數！',
             '🧭 Quest Complete! Earned Calibrated Tide-Gauge Pocket Dial + 1,800 Col. Your HUD now tracks the 9m 15s early labyrinth surge!'
           ), 'good');
@@ -2187,16 +2190,19 @@ function renderNpc() {
           en ? 'Deliver Ore ×2 + Fen Leather ×2 · Re-Strand Cables' : '交付精鋼×2 ＋ 韌革×2 · 重絞主鋼索',
           en ? '+25% cage speed, lifetime free pass, 1,600 Col & Fillets ×4' : '吊籠永久提速 25%、終身免票、1,600 Col 與魚排×4',
           () => {
-            st.materials.weathered_steel_ore -= 2;
-            st.materials.fen_leather -= 2;
+            const paid = payReward(st, 'quest.salt_convoy', () => {
+              st.materials.weathered_steel_ore -= 2;
+              st.materials.fen_leather -= 2;
+              st.col += 1600;
+              st.items['item-f015-smoked-fjord-fillet'] = (st.items['item-f015-smoked-fjord-fillet'] || 0) + 4;
+            });
             q.status = 'completed';
             q.choice = 'B';
             f.flag_f015_cableway_reinforced = true;
             st.freeCablePass = true;
-            st.col += 1600;
-            st.items['item-f015-smoked-fjord-fillet'] = (st.items['item-f015-smoked-fjord-fillet'] || 0) + 4;
             engine.celebrate();
-            addToast(say(
+            if (!paid) engine.cb.onRewardRepeat();
+            else addToast(say(
               '🚠 主懸索渡口全面升級！獲得終身免費通行牌、1,600 Col、魚排 ×4，強風紅旗門檻放寬至 16 m/s！',
               '🚠 Main Triple Cableway upgraded! Earned lifetime free pass, 1,600 Col, Fillets ×4, and 16 m/s wind tolerance!'
             ), 'good');
@@ -2239,11 +2245,14 @@ function renderNpc() {
             q.status = 'completed';
             f.flag_f015_salt_convoy_canyon_route = true;
             const bonus = f.flag_f015_south_niche_prioritized ? 2000 : 1600;
-            st.col += bonus;
-            st.items['item-f015-smoked-fjord-fillet'] = (st.items['item-f015-smoked-fjord-fillet'] || 0) + 4;
-            st.items['item-f015-salt-bath-oil'] = (st.items['item-f015-salt-bath-oil'] || 0) + 3;
+            const paid = payReward(st, 'quest.salt_convoy', () => {
+              st.col += bonus;
+              st.items['item-f015-smoked-fjord-fillet'] = (st.items['item-f015-smoked-fjord-fillet'] || 0) + 4;
+              st.items['item-f015-salt-bath-oil'] = (st.items['item-f015-salt-bath-oil'] || 0) + 3;
+            });
             engine.celebrate();
-            addToast(say(
+            if (!paid) engine.cb.onRewardRepeat();
+            else addToast(say(
               `🎉 商隊搶運成功！獲得 ${bonus} Col、魚排 ×4、防鏽油 ×3，全城油料與料理永久 85 折！`,
               `🎉 Convoy delivered! Gained ${bonus} Col, Fillets ×4, Anti-Rust Oil ×3, and permanent -15% on oil & food!`
             ), 'good');
@@ -2356,11 +2365,14 @@ function renderNpc() {
         () => {
           q.status = 'completed';
           f.flag_f015_salt_bath_tempering_unlocked = true;
-          st.col += 1200;
-          st.items['item-f015-salt-bath-oil'] = (st.items['item-f015-salt-bath-oil'] || 0) + 3;
+          const paid = payReward(st, 'quest.quench_seal', () => {
+            st.col += 1200;
+            st.items['item-f015-salt-bath-oil'] = (st.items['item-f015-salt-bath-oil'] || 0) + 3;
+          });
           if (q.choice === 'B') st.oilTimerMin = 24 * 60;
           engine.celebrate();
-          addToast(say(
+          if (!paid) engine.cb.onRewardRepeat();
+          else addToast(say(
             '🔥 克勞斯右槽燃起紅焰！解鎖 24 小時鹽浴回火防鏽工藝，獲得防鏽油 ×3 與 1,200 Col！',
             '🔥 Klaus fires up the right tank! Unlocked 24h Salt-Bath Tempering, plus Anti-Rust Oil ×3 and 1,200 Col!'
           ), 'good');
@@ -2439,8 +2451,11 @@ function renderNpc() {
         en ? 'Lotti mails back Fen Leather ×2' : '換取洛緹回寄《沼澤韌革 ×2》',
         () => {
           q.leftSupply = true;
-          st.materials.fen_leather = (st.materials.fen_leather || 0) + 2;
-          addToast(say(
+          const paid = payReward(st, 'gift.lotti_supply', () => {
+            st.materials.fen_leather = (st.materials.fen_leather || 0) + 2;
+          });
+          if (!paid) engine.cb.onRewardRepeat();
+          else addToast(say(
             '📜 洛緹回寄《沼澤韌革 ×2》與字條：「你的結晶救了採鹽人的腳踝。謝那個留退路的人。」',
             '📜 Lotti sent Fen Leather ×2 with a note: "Your crystal saved a salter’s ankle. Thanks to whoever left a way back."'
           ), 'good');
@@ -2468,11 +2483,14 @@ function renderNpc() {
           q.priority = 'north';
           f.flag_f015_tide_niches_inspected = true;
           f.flag_f015_north_niche_prioritized = true;
-          st.col += 1400;
+          const paid = payReward(st, 'quest.tide_niche_keeper', () => {
+            st.col += 1400;
+          });
           st.title = '退路守望者';
           if (q.centralResolved === 'relocated') st.hasBoots = true;
           engine.celebrate();
-          addToast(say(
+          if (!paid) engine.cb.onRewardRepeat();
+          else addToast(say(
             '🪜 任務完成！獲得稱號「退路守望者」、1,400 Col' + (q.centralResolved === 'relocated' ? ' 與洛緹親手綁的《粗麻防滑縛鞋》！' : '！'),
             '🪜 Quest Complete! Earned Title "Watcher of the Way Back", 1,400 Col' + (q.centralResolved === 'relocated' ? ', and Lotti’s hand-lashed Hemp-Cleat Salt Boots!' : '!')
           ), 'good');
@@ -2486,11 +2504,14 @@ function renderNpc() {
           q.priority = 'south';
           f.flag_f015_tide_niches_inspected = true;
           f.flag_f015_south_niche_prioritized = true;
-          st.col += 1400;
+          const paid = payReward(st, 'quest.tide_niche_keeper', () => {
+            st.col += 1400;
+          });
           st.title = '退路守望者';
           if (q.centralResolved === 'relocated') st.hasBoots = true;
           engine.celebrate();
-          addToast(say(
+          if (!paid) engine.cb.onRewardRepeat();
+          else addToast(say(
             '🪜 任務完成！獲得稱號「退路守望者」、1,400 Col' + (q.centralResolved === 'relocated' ? ' 與洛緹親手綁的《粗麻防滑縛鞋》！' : '！'),
             '🪜 Quest Complete! Earned Title "Watcher of the Way Back", 1,400 Col' + (q.centralResolved === 'relocated' ? ', and Lotti’s hand-lashed Hemp-Cleat Salt Boots!' : '!')
           ), 'good');
@@ -2518,10 +2539,13 @@ function renderNpc() {
         en ? 'Claim 650 Col + Salt-Bath Anti-Rust Oil ×2' : '領取 650 Col ＋ 鹽浴防鏽油 ×2',
         () => {
           q.status = 'completed';
-          st.col += 650;
-          st.items['item-f015-salt-bath-oil'] = (st.items['item-f015-salt-bath-oil'] || 0) + 2;
+          const paid = payReward(st, 'quest.bazaar_delivery', () => {
+            st.col += 650;
+            st.items['item-f015-salt-bath-oil'] = (st.items['item-f015-salt-bath-oil'] || 0) + 2;
+          });
           engine.celebrate();
-          addToast(say('🎉 《西崖市集的急件鹽箱》完成！獲得 650 Col 與防鏽油 ×2！', '🎉 "Express Salt Cargo" Complete! Gained 650 Col and Anti-Rust Oil ×2!'), 'good');
+          if (!paid) engine.cb.onRewardRepeat();
+          else addToast(say('🎉 《西崖市集的急件鹽箱》完成！獲得 650 Col 與防鏽油 ×2！', '🎉 "Express Salt Cargo" Complete! Gained 650 Col and Anti-Rust Oil ×2!'), 'good');
         }, true
       );
     }

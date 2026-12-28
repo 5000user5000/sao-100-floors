@@ -57,10 +57,23 @@ const world = await (async () => {
   return import('./world-data.js');
 })();
 const live = await import('./progress.js');
+const liveMap = new Map(); // the save the live page keeps open through these tests
+
+test('a page opened on an empty save keeps what another tab wrote first', async () => {
+  const F = 'item-f015-smoked-fjord-fillet', st = world.loadPersistedState(); // nothing is open yet, so this page starts fresh
+  const bag = (fillet) => new Proxy({}, { get: (_, id) => (id === F ? fillet : 0) }), start = st.items[F];
+  const snap = { lv: 27, hp: 1200, hpMax: 1200, weaponId: 'hammer', owned: {}, flags: {}, world: {}, safePoint: null };
+  const map = new Map(), from = { col: st.col, exp: st.exp, bag: bag(start) };
+  await otherTab(map, (w) => world.writeWorld(w, snap, { col: st.col + 800, exp: st.exp + 220, bag: bag(start + 5) }, from));
+  assert.equal((await otherTab(map, (w) => world.writeWorld(w, snap, { col: st.col + 50, exp: st.exp, bag: bag(start + 1) }))).ok, true);
+  const d = at(map);
+  assert.deepEqual([d.player.col, d.player.exp], [st.col + 850, st.exp + 220]);
+  assert.equal(d.inventory.items.find((it) => it.item_id === F).qty, start + 6);
+});
 
 test('an old floor save moves into the shared one with nothing lost', async (t) => {
   const p = await page(t, { legacy: { sao_save_state: JSON.stringify(oldFloorSave()) } });
-  const map = new Map();
+  const map = liveMap;
   await live.openProgress({ adapter: memoryAdapter(map), channel: null });
   assert.equal(live.progressStatus(), 'ok');
   const st = world.loadPersistedState();
@@ -109,6 +122,79 @@ test('calls made in one burst are written once, with the newest state', async (t
   await live.progressSettled();
   assert.equal(live.readProgress().player.col, 5403);
   assert.ok(live.readProgress().save_meta.rev - before <= 2);
+});
+
+/** A second tab: its own world-data and progress modules would share this process's, so it writes through the shared module. */
+const otherTab = (map, fn) => openSave({ floor: 15, adapter: memoryAdapter(map), legacy: null, channel: null }).patch(fn);
+
+test('a one-time reward is paid once, even when two tabs finish the same quest', async (t) => {
+  await page(t);
+  const map = liveMap, st = world.loadPersistedState(), told = [];
+  world.onRewardRepeat((id) => told.push(id));
+  const leather = () => at(map).inventory.items.filter((it) => it.item_id === 'item-f015-fen-leather').reduce((n, it) => n + it.qty, 0);
+  const pay = (col, exp = 0) => () => { st.col += col; st.exp += exp; st.materials.fen_leather += 2; };
+  const col = at(map).player.col, exp = at(map).player.exp, had = leather();
+
+  // First claim: paid and recorded in one write, and a second click gives nothing
+  assert.equal(world.payReward(st, 'quest.test_a', pay(500, 40)), true);
+  assert.equal(world.payReward(st, 'quest.test_a', pay(500, 40)), false);
+  assert.equal((await world.persistState(st)).ok, true);
+  assert.equal(world.payReward(st, 'quest.test_a', pay(500, 40)), false);
+  await world.persistState(st);
+  assert.deepEqual([at(map).player.col, at(map).player.exp, leather(), st.col], [col + 500, exp + 40, had + 2, col + 500]);
+  assert.ok(at(map).reward_claims.f015.includes('quest.test_a'));
+
+  // Another tab got there first and this one does not know: the amounts are taken back, money earned meanwhile stays
+  await otherTab(map, (w) => w.claimReward('quest.test_b', () => { w.addCol(700); }));
+  assert.equal(world.payReward(st, 'quest.test_b', pay(700, 60)), true);
+  st.col += 9;
+  const first = world.persistState(st);
+  await Promise.resolve();
+  st.col += 1; // a second write queued with the same unconfirmed reward must not pay it, or take it back, again
+  await Promise.all([first, world.persistState(st)]);
+  await world.persistState(st);
+  assert.deepEqual(told, ['quest.test_b']);
+  assert.deepEqual([at(map).player.col, at(map).player.exp, leather()], [col + 500 + 700 + 10, exp + 40, had + 2]);
+  assert.equal(st.materials.fen_leather, had + 2);
+  assert.deepEqual(validate(at(map)), []);
+  world.onRewardRepeat(null);
+});
+
+test('a repeated reward also gives back the level it raised', async (t) => {
+  await page(t);
+  const st = world.loadPersistedState();
+  await otherTab(liveMap, (w) => w.claimReward('quest.test_level', () => {}));
+  const was = [st.lv, st.exp, st.hpMax, st.expNext], level = at(liveMap).player.level;
+  world.payReward(st, 'quest.test_level', () => { st.lv += 1; st.exp -= 100; st.hpMax += 45; st.expNext += 50; });
+  await world.persistState(st);
+  assert.deepEqual([st.lv, st.exp, st.hpMax, st.expNext], was);
+  assert.equal(at(liveMap).player.level, level);
+});
+
+test('quests, chests and events finished before claims existed cannot be claimed again', async () => {
+  const seed = oldFloorSave();
+  Object.assign(seed.floor015_world, {
+    quests: { salt_convoy: { status: 'completed' }, quench_seal: { status: 'active' }, before_the_bell: { status: 'completed' }, tide_niche_keeper: { status: 'active', leftSupply: true } },
+    openedChests: { chest_village: true }, tideEvents: { lowGatherClaimed: true, surgeRefugeClaimed: false }
+  });
+  const map = new Map([['main', JSON.stringify(seed)]]), bag = new Proxy({}, { get: () => 0 }), now = { col: 4321, exp: 300, bag };
+  const snap = { lv: 29, hp: 900, hpMax: 1260, weaponId: 'rapier', owned: {}, flags: {}, world: {}, safePoint: null };
+  assert.equal((await otherTab(map, (w) => world.writeWorld(w, snap, now, now))).ok, true);
+  assert.deepEqual(at(map).reward_claims.f015, ['quest.salt_convoy', 'chest.chest_village', 'event.low_gather', 'gift.lotti_supply']);
+  assert.equal(at(map).player.col, 4321);
+});
+
+test('every place that hands out a one-time reward goes through payReward', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const read = (f) => readFile(new URL(f, import.meta.url), 'utf8');
+  const [ui, engine, quests, fill] = await Promise.all(['./world-ui.js', './world-engine.js', './disc/quests.js', './world-fill.js'].map(read));
+  for (const id of ['bell_listener', 'salt_convoy', 'quench_seal', 'tide_niche_keeper', 'bazaar_delivery']) assert.ok(ui.includes(`payReward(st, 'quest.${id}'`), id);
+  assert.equal(engine.match(/payReward\(this\.state, `quest\.\$\{questId\}`/g).length, 4);
+  assert.ok(engine.includes('payReward(this.state, `chest.${ch.id}`') && quests.includes('payReward(S, `quest.${x.id}`'));
+  // The shared module only takes lowercase ids of up to 64 characters
+  const ids = [...(engine + fill).matchAll(/id: '(chest_[^']+)'/g)].map((m) => `chest.${m[1]}`).concat(Object.keys(world.createDefaultState().quests).map((k) => `quest.${k}`));
+  assert.ok(ids.length > 30);
+  for (const id of ids) assert.match(id, /^[a-z0-9][a-z0-9_.-]{0,63}$/);
 });
 
 const cleared = async (seed, times = 1) => {

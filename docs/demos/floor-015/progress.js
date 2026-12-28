@@ -70,7 +70,7 @@ export function patchLatest(fn, done) {
   const turn = waiting = { fn, done, run: null };
   turn.run = patchProgress((w) => { waiting = null; return turn.fn(w); }).then((r) => {
     if (waiting === turn) waiting = null;
-    if (r.ok) turn.done?.();
+    if (r.ok) turn.done?.(r);
     return r;
   });
   return turn.run;
