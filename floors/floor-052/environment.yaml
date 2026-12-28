@@ -32,7 +32,7 @@ climate:
     - state: "flour_haze"
       probability: 0.12
       kind: "fog"
-  weather_note: "遊戲目前是固定的多雲天加陣風，其他天氣還沒做"
+  weather_note: "遊戲裡三種天氣輪流，一段 210 秒，前 20 秒慢慢換。麥粉霧時怪物的察覺距離少四成"
 
 lighting:
   sky_dome_ceiling_height_m: 330
@@ -56,6 +56,7 @@ sensory_details:
     - source: "王房"
       intensity: 0.6
       note: "冷鐵、陳麥和大型動物的氣味"
+  # friction 已放進移動控制：越小起步越慢、放開方向後滑得越遠。夜裡室外再乘 0.9（結霜）
   tactile_surfaces:
     - material: "石板街"
       friction: 0.64
@@ -69,7 +70,7 @@ sensory_details:
       friction: 0.58
       temperature_feel: "鬆軟"
       footstep_feedback: "沙沙聲"
-    - material: "糧廊鐵地板"
+    - material: "城底吊倉鐵地板"
       friction: 0.48
       temperature_feel: "冷從鞋底往上"
       footstep_feedback: "金屬回音"
