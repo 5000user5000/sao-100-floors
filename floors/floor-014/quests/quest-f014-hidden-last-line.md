@@ -11,8 +11,8 @@ prerequisites: []
 world_flags_set:
   - "flag_f014_letter_done"
 ai_assisted: true
-ai_workflow: "層主提供方向，AI 協助設計與成文；尚未完成逐字人工審校，未實機測試"
-human_reviewed: false
+ai_workflow: "層主提供方向，AI 協助設計與成文；已完成逐字人工審校，未實機測試"
+human_reviewed: true
 human_curator: "@yuan0202"
 ---
 

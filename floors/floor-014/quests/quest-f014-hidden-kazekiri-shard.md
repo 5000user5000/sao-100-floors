@@ -15,8 +15,8 @@ flag_rules:
   flag_f014_kazekiri_seen:
     requires_flags: ["flag_f014_floor_boss_defeated"]
 ai_assisted: true
-ai_workflow: "層主提供構想與逐項定案，AI 協助整理成文；尚未完成逐字人工審校，未實機測試"
-human_reviewed: false
+ai_workflow: "層主提供構想與逐項定案，AI 協助整理成文；已完成逐字人工審校，未實機測試"
+human_reviewed: true
 human_curator: "@yuan0202"
 ---
 
