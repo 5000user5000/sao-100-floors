@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#102330">
+<title>第 054 層 ｜ 月桂城的候鯨夜</title>
+<link rel="icon" href="data:,">
+<link id="expedition-skin" rel="stylesheet" href="style.css">
+<link id="ball-skin" rel="stylesheet" href="ball.css" media="not all">
+<script type="importmap">{"imports":{"three":"../floor-041/three.module.min.js"}}</script>
+</head>
+<body>
+<canvas id="world" tabindex="0" aria-label="第 054 層"></canvas>
+<div id="hud">
+  <div id="vignette"></div><div id="red"></div>
+  <section id="player">
+    <div id="plaque"><div><b id="handle">Rin</b><span id="level"></span></div>
+      <div class="bar hp"><i></i></div><div class="bar sp"><i></i></div>
+      <small id="vitals"></small>
+    </div>
+    <div id="crest" data-icon="crest"></div>
+  </section>
+  <div id="compass"><div id="scale"></div><div id="pin"></div></div>
+  <nav><button id="sound" data-icon="sound"></button><button id="lang" data-icon="globe"></button><button id="menu" data-icon="menu"></button></nav>
+  <section id="quest"><span id="questKicker"></span><h2 id="questTitle"></h2><span id="goal"></span><span id="sideGoal" hidden></span></section>
+  <div id="boss" hidden><strong></strong><em></em><div class="bar"><i></i></div><span></span></div>
+  <div id="markers"></div><div id="floats"></div>
+  <div id="place"><div id="floor">FLOOR &nbsp; 054</div><b></b><small></small></div>
+  <div id="actions">
+    <button data-act="heal" data-icon="heal"><kbd>H</kbd><small id="potions"></small></button>
+    <button data-act="switch" data-icon="switch"><kbd>Q</kbd><small id="cool"></small></button>
+    <button data-act="guard" data-icon="guard"><kbd>K</kbd></button>
+    <button data-act="dodge" data-icon="dodge"><kbd>Space</kbd></button>
+    <button data-act="attack" data-icon="attack"><kbd>J</kbd></button>
+  </div>
+  <div id="controls"><div id="hint"></div><button id="use" hidden><kbd>F</kbd><span></span></button></div>
+  <div id="stick"><i></i></div><button id="recenter" data-icon="target"></button>
+  <div id="toast" role="status" hidden></div>
+</div>
+<dialog id="dialog" aria-labelledby="speaker"><div id="eyebrow"></div><h1 id="speaker"></h1><div id="text"></div>
+<div id="plan" hidden><div class="sweep"><b></b><i></i></div><div id="rail"><b></b><i></i></div><div id="pegs"><b></b><i></i></div></div><div id="answers"></div><button id="close" data-icon="close"></button></dialog>
+<div id="loading">054 &nbsp; ／ &nbsp; 月桂城</div>
+<script type="module">
+if (new URLSearchParams(location.search).get('scene') === 'ball') {
+  document.body.replaceChildren(document.getElementById('world'), document.getElementById('loading'));
+  document.getElementById('loading').textContent='054  ·  候鯨舞會';
+  document.getElementById('expedition-skin').media='not all';
+  document.getElementById('ball-skin').media='all';
+  import('./ball.js').then(({start})=>start()).catch(error=>{
+    console.error(error);
+    document.getElementById('loading').textContent='無法開啟舞會 / Could not load the ball — '+error.message;
+  });
+} else {
+  import('./game.js');
+}
+</script>
+</body></html>
