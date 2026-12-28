@@ -16,6 +16,16 @@ world_flags_set:
   - "flag_f093_gate_answer"
   - "flag_f093_boss_cleared"
   - "flag_f093_epitaph"
+flag_rules:
+  flag_f093_gate_answer:
+    requires_flags: ["flag_f093_golem_passed"]
+    trigger: "第 5 章做了決定以後，回答席格「你替誰來？」，並打到他讓路"
+  flag_f093_boss_cleared:
+    requires_flags: ["flag_f093_gate_answer"]
+    trigger: "團長倒下"
+  flag_f093_epitaph:
+    requires_flags: ["flag_f093_boss_cleared"]
+    trigger: "選好碑文"
 ai_assisted: true
 ai_role: "依 README.md 第 3 節、七張人物卡與層主 2026-12-28 同意的大綱撰寫，新的情節與台詞由 AI 提案；已由層主逐字審校"
 human_curator: "@NatsusakaCalice"
