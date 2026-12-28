@@ -225,3 +225,33 @@ BGM 與 NPC 作息跟著同一時鐘走；跨層導航時刻由 sessionStorage �
   `__game.night()` 同步天空時刻，不再被 sky RAF 覆寫。
 - 驗證：`node tests-review2.mjs`（第二包探針）、`node tests-expansion.mjs`、
   `node tests-buildings.mjs`、全檔 `node --check`。真機手感/幀率未確認。
+
+## 精緻化共用資產（2026-12-27，Jimmy 核准）
+
+`js/world/beautify-055.js` 以相對路徑引用公開庫共用資產（**不複製 GLB 進本層**），
+程序 fallback 先行、GLB 非同步升級取代；同款 InstancedMesh 合批、樹木 LOD1 遠景
+切換、距離隱藏、小道具不投陰影；無新增 PointLight。`?nobeautify` 可整組關閉對照。
+
+引用清單與署名（授權義務，勿刪）：
+
+- **winter-christmas-pack**（`../../shared/winter-christmas-pack/props/`）：幼松
+  `f090_alpine_pine_young`（+LOD1）、寬冠雪松 `f090_alpine_pine_wide`（+LOD1）、
+  花環燈柱 `f090_garland_pillar`、石火盆 `f090_brazier_stone`、雪堆
+  `f090_snowbank_a/b`、市集攤 `f090_stall_red/warm/green`。
+  作者 **Km**（第 90 層層主），**CC BY-SA 4.0**；AI 協作標註：基礎網格經
+  Tripo Studio（H3.5）AI 輔助生成，人工朝向審校、Blender 5.3 UV 焊接/減面、
+  LOD1 與 WebP 貼圖封裝。本層改作（佈置/合批/LOD 切換）以相同方式分享。
+- **floor-001 環境套組**（`../floor-001/models/env/`，經 `env-model-loader.js`
+  引用）：`env_fountain.glb` 廣場噴泉。**CC BY-SA 4.0**，原作者見 floor-001
+  assets README；AI 生成資產標註同上游。
+- **castle_stone PBR 貼圖**（`../floor-001/textures/pbr/`）：Poly Haven
+  `castle_brick_01` diff/normal/rough，**CC0**（見該目錄 `CREDITS_CC0.json`），
+  套用於城牆石材（MAT.stone/stoneTile），載入失敗保留程序石紋。
+- **shared/models**（`../../shared/models/`）：`npcs/npc_town_gate_guard.glb`
+  城門衛兵 ×2 守總部台階。**CC BY-SA 4.0**，署名見 shared/models manifest。
+  血盟盾衛 `npc_kob_shield_guard` 單件約 144k 三角面過重，本輪跳過（面數控制），
+  既有 NPC 改套 anime-pilot 方法的 toon 邊緣光（rim fresnel shader 注入，
+  方法參考 andrewtdiz/anime-pilot，MIT；未使用其角色造型/參考圖）。
+- 紅旗風吹 shader、噴泉水面/水幕 shader 為本層自寫（MIT，隨本層程式）。
+- NVIDIA SimReady 小道具：寫實工業風與本層不搭且需逐件減面烘焙管線，
+  本輪評估後跳過，不硬塞。

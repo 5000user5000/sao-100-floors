@@ -57,7 +57,7 @@ function buildLanternStrings() {
   });
   // 街道串燈：橫跨主路（柱位沿用 village.js 既有燈柱，串高在柱頭下）
   const post = (px, pz) => [px, kernel.groundH(px, pz) + 3.85, pz];
-  lanternString(post(-20, -5.5), post(-20, 6), .55, 7);      // 廣場西口（出生點視野）
+  lanternString(post(-21.5, -9), post(-21.5, 9.5), .55, 7);  // 廣場西口（柱外移，串燈不擋出生視野）
   lanternString(post(-4, -6.5), post(2, 7), .6, 8);          // 廣場斜跨
   lanternString(post(16, 12), post(22, -3), .65, 9);         // 東街
   lanternString([-28.5, kernel.groundH(-28.5, -4.3) + 4.15, -4.3],
@@ -260,16 +260,16 @@ function buildHouseBacks() {
     kernel.push(x, 0, z, { ry });
     const variant = idx % 3;
     if (variant === 0) {                                   // 屋頂瓦帽＋第二煙囪
-      kernel.put("shingle", kernel.RB(w * .72, .14, 3.4, .04), -w * .08, h * 1.02, -4.6,
+      kernel.put("shingle", kernel.RB(w * .72, .14, 3.4, .04), -w * .08, h * 1.02, -6.2,
         { rx: .34, uvx: 3.4, uvy: 1.2, uv: 1 });
-      kernel.put("shingle", kernel.RB(w * .72, .14, 3.4, .04), -w * .08, h * 1.02, -6.4,
+      kernel.put("shingle", kernel.RB(w * .72, .14, 3.4, .04), -w * .08, h * 1.02, -8.0,
         { rx: -.34, uvx: 3.4, uvy: 1.2, uv: 1 });
-      kernel.put("log", kernel.CYL(.09, .09, w * .74, 8), -w * .08, h * 1.1, -5.5, { rz: Math.PI / 2 });
+      kernel.put("log", kernel.CYL(.09, .09, w * .74, 8), -w * .08, h * 1.1, -7.1, { rz: Math.PI / 2 });
       const cx = -w * .32;
-      kernel.put("stone", kernel.CYL(.26, .38, 2.0, 10), cx, h + .35, -4.4, { uv: 1.6 });
-      kernel.put("stone", kernel.CYL(.4, .34, .22, 10), cx, h + 1.42, -4.4, { uv: 1.4 });
+      kernel.put("stone", kernel.CYL(.26, .38, 2.0, 10), cx, h + .35, -6.0, { uv: 1.6 });
+      kernel.put("stone", kernel.CYL(.4, .34, .22, 10), cx, h + 1.42, -6.0, { uv: 1.4 });
     } else if (variant === 1) {                            // 曬架＋布料（背面生活感）
-      const sx = w * .52, sz = -6.2;
+      const sx = w * .52, sz = -7.8;
       [-1.5, 1.5].forEach(dx => {
         kernel.put("log", kernel.CYL(.06, .08, 2.5, 8), sx + dx, 1.25, sz);
         kernel.beam("log", [sx + dx, 2.35, sz], [sx + dx * .82, 2.5, sz], .04);
@@ -283,18 +283,56 @@ function buildHouseBacks() {
       for (let i = 0; i < 7; i++) {
         const vx = -w * .34 + i * w * .11, vy = h * (.3 + R() * .5);
         kernel.put("leaf", kernel.PLANE(1.1 + R() * .8, 1.4 + R()),
-          vx, vy, -7.6 + R() * .5, { ry: Math.PI + (R() - .5) * .6 });
+          vx, vy, -9.2 + R() * .5, { ry: Math.PI + (R() - .5) * .6 });
       }
       for (let i = 0; i < 6; i++)
         kernel.put("log", kernel.CYL(.13, .15, 1.7, 8),
-          w * .5 + (i % 3) * .3, .16 + ((i / 3) | 0) * .28, -6.4, { rz: Math.PI / 2, uv: 1.2 });
+          w * .5 + (i % 3) * .3, .16 + ((i / 3) | 0) * .28, -8.0, { rz: Math.PI / 2, uv: 1.2 });
     }
     kernel.pop();
   });
 }
 
 /* 人口填充：廣場市集人群（站立微晃）＋東路巡邏隊（往返走動）
-   InstancedMesh 身體＋頭共 4 draw；遠距整組隱藏降級，不動 NPC 本體/HCS */
+   2026-12-27 修復第 1 項：膠囊假人換正式外觀——
+   (a) 市集 3 位換共用商人 NPC GLB（shared/models/npcs，引用不複製，
+       見 shared-models.js；載入成功後 crowdHide 隱藏對應程序化人物）；
+   (b) 其餘與 GLB 載入失敗時用程序化人物：腿/軀幹+手臂/頭/髮帽 4 個
+       InstancedMesh 部件（倒角盒+收分圓柱，非膠囊），instance color
+       分衣服/褲/膚/髮色。遠距整組隱藏；update 零配置（重用矩陣池）。 */
+function crowdPartGeo(kind) {
+  const T = kernel.THREE;
+  const merge = list => kernel.THREE.BufferGeometryUtils.mergeGeometries(
+    list.map(([g, x, y, z, o]) => {
+      const gg = kernel.prep(g);   // 正規化屬性/非索引，merge 才不會失敗
+      gg.applyMatrix4(kernel.composeM(x, y, z, o || {}));
+      return gg;
+    }), false);
+  if (kind === "legs") return merge([           // 雙腿+靴
+    [kernel.RB(.17, .78, .2, .05), -.13, .39, 0, {}],
+    [kernel.RB(.17, .78, .2, .05), .13, .39, 0, {}],
+    [kernel.RB(.19, .1, .3, .03), -.13, .05, .05, {}],
+    [kernel.RB(.19, .1, .3, .03), .13, .05, .05, {}]]);
+  if (kind === "torso") return merge([          // 收分軀幹+腰帶+圍巾領+雙臂（同衣色合併省 draw）
+    [new T.CylinderGeometry(.21, .3, .72, 10), 0, 1.14, 0, { sz: .78 }],
+    [kernel.RB(.52, .1, .4, .03), 0, .82, 0, {}],
+    [kernel.TOR(.17, .055), 0, 1.48, 0, { rx: Math.PI / 2 }],
+    [new T.CylinderGeometry(.075, .09, .62, 8), -.34, 1.16, 0, { rz: .16 }],
+    [new T.CylinderGeometry(.075, .09, .62, 8), .34, 1.16, 0, { rz: -.16 }],
+    [kernel.SPH(.075, 8, 6), -.39, .83, 0, {}],
+    [kernel.SPH(.075, 8, 6), .39, .83, 0, {}],
+    [new T.CylinderGeometry(.30, .40, .55, 10, 1, true), 0, .62, -.04, { sz: .8 }]]); // 衣襬錐
+  if (kind === "head") return merge([           // 頭+鼻（臉朝 +z）
+    [kernel.SPH(.205, 13, 10), 0, 1.72, 0, { sy: 1.12 }],
+    [kernel.SPH(.045, 7, 6), 0, 1.7, .2, {}]]);
+  if (kind === "eyes") return merge([           // 雙眼（深色小球，臉朝 +z）
+    [kernel.SPH(.028, 7, 6), -.072, 1.74, .185, { sz: .55 }],
+    [kernel.SPH(.028, 7, 6), .072, 1.74, .185, { sz: .55 }]]);
+  return merge([                                // 髮帽：半球髮+帽簷+後髮片
+    [kernel.SPH(.225, 12, 8), 0, 1.8, -.02, { sy: .82 }],
+    [new T.CylinderGeometry(.3, .32, .045, 12), 0, 1.86, 0, {}],
+    [kernel.RB(.34, .42, .1, .04), 0, 1.58, -.17, { rx: .12 }]]);
+}
 function buildCrowd() {
   const T = kernel.THREE, R = kernel.mulberry(5623);
   const folks = [];
@@ -305,49 +343,66 @@ function buildCrowd() {
   for (let i = 0; i < 4; i++)
     folks.push({ x: 42 + i * 3.2, z: 1.2 + (i % 2) * 1.6, yaw: Math.PI / 2,
       s: .95 + R() * .12, patrol: 1, phase: i * 1.7, off: i * 3.2 });
-  const bodyIM = new T.InstancedMesh(new T.CapsuleGeometry(.31, .66, 3, 9),
-    new T.MeshStandardMaterial({ roughness: .92 }), folks.length);
-  const headIM = new T.InstancedMesh(kernel.SPH(.215, 11, 9),
-    new T.MeshStandardMaterial({ roughness: .88 }), folks.length);
   const cols = [0x7a4a3a, 0x3d5a6b, 0x6b7a44, 0x8a6a3c, 0x5c4a6e, 0x94503c, 0x46635a, 0xb08a5a];
+  const pants = [0x4a3a2c, 0x35404a, 0x5c4a34, 0x3d4a3a];
   const skins = [0xe8bf98, 0xd8a87e, 0xc99872, 0xf0cda8];
+  const hairs = [0x2c2018, 0x4a3420, 0x6b4a2c, 0x8a8078, 0x3a3a42];
+  const parts = {};
+  for (const kind of ["legs", "torso", "head", "hair", "eyes"]) {
+    const mat = new T.MeshStandardMaterial(kind === "eyes"
+      ? { roughness: .35, color: 0x241812 } : { roughness: .9 });
+    if (kernel.toonify) kernel.toonify(mat, "crowd");
+    const im = new T.InstancedMesh(crowdPartGeo(kind), mat, folks.length);
+    im.castShadow = kind !== "hair";
+    im.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    parts[kind] = im;
+    kernel.scene.add(im);
+  }
   const col = new T.Color();
   folks.forEach((f, i) => {
-    bodyIM.setColorAt(i, col.setHex(cols[(R() * cols.length) | 0]));
-    headIM.setColorAt(i, col.setHex(skins[(R() * skins.length) | 0]));
+    const cloth = cols[(R() * cols.length) | 0];
+    parts.torso.setColorAt(i, col.setHex(cloth));
+    parts.legs.setColorAt(i, col.setHex(pants[(R() * pants.length) | 0]));
+    parts.head.setColorAt(i, col.setHex(skins[(R() * skins.length) | 0]));
+    parts.hair.setColorAt(i, col.setHex(hairs[(R() * hairs.length) | 0]));
+    f.hidden = false;
   });
-  bodyIM.castShadow = headIM.castShadow = true;
-  kernel.scene.add(bodyIM, headIM);
-  crowd = { folks, bodyIM, headIM, m4: new T.Matrix4(), q: new T.Quaternion(),
+  crowd = { folks, parts, m4: new T.Matrix4(), q: new T.Quaternion(),
             e: new T.Euler(), v: new T.Vector3(), sc: new T.Vector3() };
+  /* GLB 商人載入成功後隱藏對應程序化人物（shared-models.js 呼叫） */
+  kernel.crowdHide = i => { if (folks[i]) folks[i].hidden = true; };
+  kernel.crowdFolks = folks;
 }
 function updateCrowd(time) {
   if (!crowd) return;
   const px = kernel.P ? kernel.P.pos.x : 0, pz = kernel.P ? kernel.P.pos.z : 0;
   const near = Math.hypot(px, pz) < 120;                   // 遠距降級：整組隱藏
-  crowd.bodyIM.visible = crowd.headIM.visible = near;
+  for (const k in crowd.parts) crowd.parts[k].visible = near;
   if (!near) return;
   crowd.folks.forEach((f, i) => {
     let x = f.x, z = f.z, yaw = f.yaw, bob = Math.sin(time * 1.6 + f.phase) * .02;
+    let swing = Math.sin(time * 1.3 + f.phase) * .03;
     if (f.patrol) {                                        // 東路巡邏：x 40↔64 往返
       const span = 24, u = ((time * .055 + f.off / span) % 2 + 2) % 2;
       const k = u < 1 ? u : 2 - u;
       x = 40 + k * span; z = f.z;
       yaw = u < 1 ? Math.PI / 2 : -Math.PI / 2;
       bob = Math.abs(Math.sin(time * 5.2 + f.phase)) * .07;
+      swing = Math.sin(time * 5.2 + f.phase) * .05;
     }
     const y = kernel.groundH(x, z);
-    crowd.e.set(0, yaw, Math.sin(time * 1.3 + f.phase) * .03);
+    const s = f.hidden ? 0 : f.s;
+    /* spring 擺動：二階彈簧平滑 swing/bob，巡邏轉向時衣襬感過衝 */
+    if (f._sv == null) { f._sv = 0; f._sx = 0; }
+    f._sv += ((swing - f._sx) * 38 - f._sv * 6.4) * 0.016;
+    f._sx += f._sv * 0.016;
+    crowd.e.set(0, yaw, f._sx);
     crowd.q.setFromEuler(crowd.e);
-    crowd.m4.compose(crowd.v.set(x, y + .78 * f.s + bob, z), crowd.q,
-      crowd.sc.set(f.s, f.s, f.s));
-    crowd.bodyIM.setMatrixAt(i, crowd.m4);
-    crowd.m4.compose(crowd.v.set(x, y + 1.58 * f.s + bob, z), crowd.q,
-      crowd.sc.set(f.s, f.s, f.s));
-    crowd.headIM.setMatrixAt(i, crowd.m4);
+    crowd.m4.compose(crowd.v.set(x, y + bob, z), crowd.q,
+      crowd.sc.set(s, s, s));
+    for (const k in crowd.parts) crowd.parts[k].setMatrixAt(i, crowd.m4);
   });
-  crowd.bodyIM.instanceMatrix.needsUpdate = true;
-  crowd.headIM.instanceMatrix.needsUpdate = true;
+  for (const k in crowd.parts) crowd.parts[k].instanceMatrix.needsUpdate = true;
 }
 
 function updateArtPolish(dt, time) {

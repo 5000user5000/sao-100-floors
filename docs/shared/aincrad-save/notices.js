@@ -14,3 +14,8 @@ export const TEMP_NOTICE = {
   zh: '目前是暫存進度：舊存檔暫時讀不到，所以這份進度不會保存，關閉或重新整理分頁後就會消失，也沒有動到舊存檔。請用匯出備份保存進度。',
   en: 'This is temporary progress: your older save cannot be read right now, so this progress is not saved and is lost when the tab is closed or reloaded. Your older save was not touched. Export a backup to keep it.',
 };
+// 別的分頁重新開始或匯入存檔後，舊分頁給玩家看的提示
+export const REPLACED_NOTICE = {
+  zh: '存檔已在另一個分頁重新開始或匯入。這個分頁的舊進度不會再寫入，請重新整理。',
+  en: 'The save was restarted or imported in another tab. This tab\'s older progress will not be saved. Please reload.',
+};

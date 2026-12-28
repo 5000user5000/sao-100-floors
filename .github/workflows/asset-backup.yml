@@ -1,0 +1,62 @@
+name: Back up external assets
+
+# 外置資產（#684）備份到 GitHub Releases。每天一次，只備份還沒備份過的內容。
+# 每月 2 日另外演練一次：先備份新內容，再把全部外置資產從備份還原到暫存資料夾並核對，確認備份真的能用。
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/asset_backup.mjs'
+      - '.github/workflows/asset-backup.yml'
+  schedule:
+    - cron: '41 19 * * *'
+    - cron: '11 21 2 * *'
+  workflow_dispatch:
+    inputs:
+      drill:
+        description: '備份後演練還原'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write # 建立 Release 與上傳備份檔
+
+concurrency:
+  group: asset-backup
+  cancel-in-progress: false
+
+env:
+  DRILL: ${{ github.event.schedule == '11 21 2 * *' || inputs.drill == true }}
+
+jobs:
+  backup:
+    if: github.repository == 'waterdolphinkiller/sao-100-floors'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      # 只需要清單與程式，不必下載整個 docs/
+      - uses: actions/checkout@v4
+        with:
+          filter: blob:none
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /scripts/
+            /docs/shared/assets/
+            asset-manifest.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Back up new content
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/asset_backup.mjs --publish | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash
+      - name: Check that the asset host still has every pinned file
+        if: always()
+        run: node scripts/asset_manifest.mjs --check
+      - name: Restore everything from the backups and verify it
+        if: always() && env.DRILL == 'true' # 資產倉連不上、無法備份時，更要確認現有的備份能用
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/asset_backup.mjs --restore --to "$RUNNER_TEMP/restored" | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash

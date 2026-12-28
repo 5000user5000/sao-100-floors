@@ -1,0 +1,22 @@
+{
+  "015": {
+    "theme": "潮汐鹽峽與懸索渡口（Brinehold）",
+    "content": "核心峽谷、角色、外圈模型與貼圖",
+    "author": "Lun8211、YiShan8787、waterdolphinkiller",
+    "status": "已上線（[主倉 PR #907](https://github.com/waterdolphinkiller/sao-100-floors/pull/907)），外圈原檔已從主倉移除（[PR #912](https://github.com/waterdolphinkiller/sao-100-floors/pull/912)）"
+  },
+  "043": {
+    "content": "守層三形態 Boss、五大野外首領與十大野怪 3D 模型與預覽圖",
+    "status": "已上傳並登記清單（[主倉 PR #921](https://github.com/waterdolphinkiller/sao-100-floors/pull/921)，鎖定 commit `9d80690d`）"
+  },
+  "069": {
+    "content": "建築與碰撞體、兵器冰柱、道具、霜鈴與冰原熊模型",
+    "pr": 967
+  },
+  "090": {
+    "content": "建築、道具、巨鐘與深淵模型、貼圖與音效",
+    "author": "tommykm；實拍貼圖來自 Poly Haven",
+    "license": "CC BY-SA 4.0；Poly Haven 貼圖為 CC0",
+    "status": "已上線（[主倉 PR #974](https://github.com/waterdolphinkiller/sao-100-floors/pull/974)），原檔已從主倉移除（[PR #976](https://github.com/waterdolphinkiller/sao-100-floors/pull/976)），第 68 層借用的 38 個檔案除外"
+  }
+}

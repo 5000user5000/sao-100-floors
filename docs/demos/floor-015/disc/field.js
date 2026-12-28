@@ -1,11 +1,12 @@
 // 8.6 km 圓盤的高度場：地形網格、水面、植被與角色站立共用同一份資料。無 THREE 依賴，可在 Node 測試。
 // 核心峽谷（半徑 338 m 內）仍由 world-assets.js 的公式負責，這裡只回答外圈。
 // ai_assisted: true
+import { readBytes } from './files.js';
 export const DISC_R = 4300, FIELD_N = 2048, CELL = (2 * DISC_R) / FIELD_N, CORE_R = 338;
 const N = FIELD_N, CS = 4;
 export const field = { ready: false, H: null, C: null, meta: null, tris: new Map(), cols: new Map(), triCount: 0, deck: null };
 async function inflate(buf) { return new Uint8Array(await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); }
-export async function gunzip(url) { const r = await fetch(url); if (!r.ok) throw new Error(`${r.status} ${url}`); return inflate(await r.arrayBuffer()); }
+export const gunzip = async (url) => inflate(await readBytes(url));
 /** 位元組平面＋二維差分還原 */
 export function decodeHeight(b) {
   const n = N * N, H = new Float32Array(n), prev = new Uint16Array(N), cur = new Uint16Array(N);
@@ -15,8 +16,8 @@ export function decodeHeight(b) {
 export function decodeControl(b) { const n = N * N, C = new Uint8Array(n * 4); for (let c = 0; c < 4; c++) { let k = c * n; for (let j = 0; j < N; j++) { let v = 0; for (let i = 0; i < N; i++, k++) { v = (v + b[k]) & 255; C[(j * N + i) * 4 + c] = v; } } } return C; }
 /** 只載入資料；整個外圈備妥後才由 DiscWorld 把 field.ready 設為 true */
 export async function loadField(base) {
-  const get = async (f, t) => { const r = await fetch(new URL(f, base)); if (!r.ok) throw new Error(`${f} ${r.status}`); return r[t](); };
-  const [h, c, meta] = await Promise.all([get('height.bin', 'arrayBuffer').then(inflate), get('control.bin', 'arrayBuffer').then(inflate), get('meta.json', 'json')]);
+  const json = async (f) => { const r = await fetch(new URL(f, base)); if (!r.ok) throw new Error(`${f} ${r.status}`); return r.json(); };
+  const [h, c, meta] = await Promise.all([gunzip(new URL('height.bin', base)), gunzip(new URL('control.bin', base)), json('meta.json')]);
   field.H = decodeHeight(h); field.C = decodeControl(c); field.meta = meta; for (const r of RIM_ROADS) stampRoad(...r); return field;
 }
 /** 核心區聯外道路跨過接縫的兩小段（對應 world-gorge.js 的 TOWN_ROADS） */
@@ -62,10 +63,19 @@ export function pushOut(x, z, y, rad, out, h = 1.6) {
     for (let n = 0; n < l.length; n++) { const c = l[n]; if (y + h < c.y0 || y + 0.45 > c.y1) continue; let px = c.x, pz = c.z; if (c.x2 !== undefined) { const ux = c.x2 - px, uz = c.z2 - pz, L = ux * ux + uz * uz, t = L ? Math.max(0, Math.min(1, ((x - px) * ux + (z - pz) * uz) / L)) : 0; px += ux * t; pz += uz * t; } const dx = x - px, dz = z - pz, r = c.r + rad, d2 = dx * dx + dz * dz; if (d2 >= r * r) continue; const d = Math.sqrt(d2) || 1e-4; x = px + (dx / d) * r; z = pz + (dz / d) * r; moved = hitAny = true; } if (!moved) break; }
   out[0] = x; out[1] = z; return hitAny;
 }
+/** 從高平台往外跳：前方 1～3 公尺都沒有落腳處就擋下，否則會掉進建物底下 */
+function leavesDeck(fx, fz, tx, tz, y) {
+  const base = deckAt(fx, fz, y); if (base < fieldHeight(fx, fz) + 0.4 || base < y - 1.6) return false; const l = Math.hypot(tx - fx, tz - fz), ux = (tx - fx) / l, uz = (tz - fz) / l;
+  for (let s = 1; s <= 3; s += 0.5) {
+    const ax = tx + ux * s, az = tz + uz * s, h = walkHeight(ax, az, y); if (base - h <= 2.2) return false;
+    if (base - h <= 3.6 && h > fieldHeight(ax, az) + 0.4 && Math.abs(walkHeight(ax + ux * 0.5, az + uz * 0.5, y) - h) < 0.3) return false; // 下一層平台
+  }
+  return true;
+}
 /** 外圈的行進阻擋：平台邊緣不掉落、陡坡不攀爬 */
 export function blocked(fx, fz, tx, tz, y, airborne) {
   if (tx * tx + tz * tz > (DISC_R - 26) ** 2) return true; const l = Math.hypot(tx - fx, tz - fz); if (l < 1e-4) return false; const g = fieldHeight(tx, tz), d = deckAt(tx, tz, y), to = Math.max(g, d), from = walkHeight(fx, fz, y);
-  if (d > g - 0.25 && d > y - 1.2) return to - y > 0.95 && !airborne; if (to > y + 1.1) return true; if (airborne) return false; if (from - to > 2.2 && deckAt(fx, fz, y) > fieldHeight(fx, fz) + 0.4) return true;
+  if (d > g - 0.25 && d > y - 1.2) return to - y > 0.95 && !airborne; if (to > y + 1.1) return true; if (airborne) return leavesDeck(fx, fz, tx, tz, y); if (from - to > 2.2 && deckAt(fx, fz, y) > fieldHeight(fx, fz) + 0.4) return true;
   const s1 = fieldSlope(tx, tz, 1.1); return s1 > 1.05 && s1 >= fieldSlope(fx, fz, 1.1) - 0.04;
 }
 const near = (s, x, z) => (x - s.x) ** 2 + (z - s.z) ** 2;

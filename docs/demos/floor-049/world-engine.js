@@ -36,7 +36,7 @@ export function spiderGrabs(phaseId, metres, lamp, moving, spec){
 
 /** 石柱編號：自東端 0 m 起算，每 400 m 一根，1 至 8。 */
 export function stoneAt(spec, metres){
-  return Math.min(spec.stones, Math.floor(metres / spec.stoneGapM) + 1);
+  return Math.max(1, Math.min(spec.stones, Math.floor(metres / spec.stoneGapM) + 1));   // 貨運坡道在石柱 1 以東（x < 0），仍算第 1 根
 }
 
 /** 石柱 1 → 最後一根的總長（m）。 */

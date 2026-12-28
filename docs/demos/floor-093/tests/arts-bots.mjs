@@ -1,7 +1,6 @@
 // 會應付批次 3 新劍技的模擬玩家：其他招式照正式 Demo 的 bots.mjs。反應、看錯、手速用同一組人物設定。不等於真人
 import { CFG, press, release, dist, pivot, nameOf } from '../boss/rules/combat.mjs';
-const wrap = a => Math.atan2(Math.sin(a), Math.cos(a)),
-  ang = (a, b) => Math.atan2(b.x - a.x, b.z - a.z),
+const ang = (a, b) => Math.atan2(b.x - a.x, b.z - a.z),
   seg = (p, { a, b }) => {
     const x = b.x - a.x,
       z = b.z - a.z,

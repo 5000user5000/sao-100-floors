@@ -1,0 +1,106 @@
+# 第 52 層全感官環境規格。全部為本計畫原創。標「遊戲」的數值取自製作中的 3D 版本，會另外送 PR
+floor: 52
+zone_id: "floor-052-hanging-granaries"
+zone_name: "懸穀城與逆秤糧廊"
+ai_assisted: true
+ai_role: "AI 依層主方向撰寫規格、製作遊戲，數值取自遊戲程式，層主已審閱"
+human_curator: "@dick12339-arch"
+human_reviewed: true
+
+physics:
+  gravity_m_s2: 9.81
+  atmospheric_pressure_kpa: 97.5
+  air_density_kg_m3: 1.24
+  note: "整座城靠配重吊著，重物落下時腳底會先感覺到一下"
+
+climate:
+  base_temp_c:
+    day: 1.0
+    night: -7.0
+  humidity_percent: 42
+  wind:
+    dominant_direction: "SSW"
+    speed_m_s_range: [3.0, 16.0]
+    gust_character: "麥田先低頭，風才到。穿過石拱時會變成低音"
+  weather_cycle:
+    - state: "cold_clear"
+      probability: 0.52
+      kind: "clear"
+    - state: "lead_cloud"
+      probability: 0.36
+      kind: "cloudy"
+    - state: "flour_haze"
+      probability: 0.12
+      kind: "fog"
+  weather_note: "遊戲裡三種天氣輪流，一段 210 秒，前 20 秒慢慢換。麥粉霧時怪物的察覺距離少四成"
+
+lighting:
+  sky_dome_ceiling_height_m: 330
+  sunlight_kelvin_noon: 5700
+  sunset_kelvin: 3000
+  night_ambient_source: "街燈、窗光、公灶的火和月光"
+  steel_castle_visibility: "約 50%。底盤的接縫橫過半個天空，城底的石拱裡看得到承重鋼樑"
+  day_length_s: 960
+
+sensory_details:
+  olfactory_scents:
+    - source: "大秤廣場"
+      intensity: 0.5
+      note: "黑麥粉、麻繩和黃銅油"
+    - source: "公灶"
+      intensity: 0.6
+      note: "柴煙和很稀的麥湯"
+    - source: "第 51 層樓梯口"
+      intensity: 0.4
+      note: "底下灌上來的鐵鏽味"
+    - source: "王房"
+      intensity: 0.6
+      note: "冷鐵、陳麥和大型動物的氣味"
+  # friction 已放進移動控制：越小起步越慢、放開方向後滑得越遠。夜裡室外再乘 0.9（結霜）
+  tactile_surfaces:
+    - material: "石板街"
+      friction: 0.64
+      temperature_feel: "乾冷，縫裡卡著麥粒"
+      footstep_feedback: "乾脆的石聲"
+    - material: "斷橋橋板"
+      friction: 0.52
+      temperature_feel: "木頭微微晃"
+      footstep_feedback: "空心，橋越斜聲音越悶"
+    - material: "麥田土路"
+      friction: 0.58
+      temperature_feel: "鬆軟"
+      footstep_feedback: "沙沙聲"
+    - material: "城底吊倉鐵地板"
+      friction: 0.48
+      temperature_feel: "冷從鞋底往上"
+      footstep_feedback: "金屬回音"
+  soundscape_layers:
+    ambient_bed: "風聲，陣風來時變大"
+    midground_events:
+      - "棘爪一格一格的聲音"
+      - "糧斗落座的木頭悶響"
+      - "鋼索振動的低音"
+      - "灰雀起飛"
+    spatial_acoustics: "峽谷空曠。王房是圓形石室，鏈子拖地的聲音聽得出方向"
+
+zones:
+  - {zone_id: "floor-052-hanging-city", name_zh: "懸穀城", zone_tag: "safe_zone", temp_c_range: [-4.0, 4.0]}
+  - {zone_id: "floor-052-ascent-gate", name_zh: "第 51 層樓梯口", zone_tag: "safe_zone", temp_c_range: [-2.0, 5.0]}
+  - {zone_id: "floor-052-winnowing-field", name_zh: "風篩場", zone_tag: "field", temp_c_range: [-7.0, 2.0]}
+  - {zone_id: "floor-052-broken-bridge", name_zh: "斷橋", zone_tag: "field", temp_c_range: [-9.0, 1.0]}
+  - {zone_id: "floor-052-under-hoppers", name_zh: "城底吊倉", zone_tag: "field", temp_c_range: [-11.0, -2.0]}
+  - {zone_id: "floor-052-old-scale-yard", name_zh: "舊秤場", zone_tag: "field", temp_c_range: [-8.0, 1.0]}
+  - {zone_id: "floor-052-double-hopper-gallery", name_zh: "雙斗糧廊", zone_tag: "labyrinth", temp_c_range: [-3.0, 3.0]}
+  - {zone_id: "floor-052-king-room", name_zh: "王房", zone_tag: "boss_room", temp_c_range: [-5.0, 1.0]}
+
+gameplay_modifiers:
+  gust:
+    source: "遊戲"
+    cycle_s: 13
+    warning_from_s: 8.2
+    full_from_s: 10
+    fades_from_s: 12.2
+    counterplay: "躲到風屏後面、舉盾、扛著糧袋，或穿防風斗篷"
+  carry_sack:
+    source: "遊戲"
+    effect: "走得慢、不能攻擊，陣風的推力變小"

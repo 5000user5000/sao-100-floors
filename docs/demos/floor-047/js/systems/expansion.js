@@ -24,8 +24,10 @@ state = L.mergeSave(raw);
 try { localStorage.setItem(L.SAVE_KEY, JSON.stringify(state)); } catch (e) {}
 } catch (e) { state = kernel.ExpansionLogic.defaultSave();}
 kernel.expansionState = state;
+if (Number.isFinite(state.col) && kernel.player) kernel.player.col = state.col; // 讀回持久化柯爾
 }
 function saveExpansion() {
+if (kernel.player) state.col = kernel.player.col; // 每次存檔同步柯爾，購買扣款不因重整回復
 try { localStorage.setItem(kernel.ExpansionLogic.SAVE_KEY, JSON.stringify(state));} catch (e) {}
 }
 
@@ -69,7 +71,7 @@ doorMesh.instanceMatrix.needsUpdate = true;
 function toggleDoor(b, forceOpen) {
 let any = false;
 for (const d of doors) if (d.b === b) {
-d.target = forceOpen? 1.85: (d.target > 0.5? 0: 1.85);
+d.target = forceOpen? 2.75: (d.target > 0.5? 0: 2.75); // 開至貼牆 158°，門扇不突出擋通道（2026-12-27 夜）
 d.holdT = 5; any = true;
 }
 if (any) { kernel.Snd.noise(0.02, 0.28, 0.16, 420, 180, 1); kernel.Snd.tone(196, 'triangle', 0.01, 0.22, 0.05, 130);}
@@ -147,6 +149,13 @@ r.tip? '芙蘿拉多給了你 ' + r.tip + ' Col 小費' + (r.grade === 'S' || r.
 : '材料費 80 Col。配色訣竅：主花配白色或互補色，包裝跟主花同色系最穩。',
 ]);
 }
+function flowershopCounter() {
+kernel.openChoices('花冠工坊櫃台', [
+['買花束', 'FLOWER', buyShopFlower],
+['工坊武器（琳達斯寄售）', 'WEAPONS', () => kernel.weaponShop?.openShop()],
+['插花小遊戲', 'BOUQUET', playBouquet],
+]);
+}
 function buyShopFlower() {
 const items = [['晨露波斯菊', 120], ['金盞花束', 90], ['風鈴草花束', 150]];
 kernel.openChoices('晨露花店', items.map(([name, price]) => [name, price + ' Col', () => {
@@ -188,7 +197,8 @@ kernel.player.hp = kernel.player.maxhp;
 const inn = kernel.buildings.find(b => b.id === 'inn');
 const out = inn? kernel.doorWorld(inn).out: { x: kernel.player.pos.x, z: kernel.player.pos.z};
 state.innSave = { x: out.x, z: out.z, yaw: kernel.player.yaw, hp: kernel.player.maxhp,
-col: kernel.player.col, stage: kernel.quest.stage,
+col: kernel.player.col, weapons: kernel.weaponShop?.snapshot?.() || null,
+stage: kernel.quest.stage,
 at: new Date().toLocaleString('zh-TW')};
 saveExpansion(); kernel.updateHUD(); kernel.Snd.ui();
 kernel.burst(kernel.player.pos.x, kernel.player.y + 1.5, kernel.player.pos.z, 36, 0xa8e8b8, 2, 1.3, 0.8, 1.5);
@@ -205,8 +215,9 @@ const s = state.innSave;
 kernel.player.pos.set(s.x, 0, s.z);
 kernel.player.y = kernel.groundH(s.x, s.z);
 kernel.player.hp = Math.max(1, s.hp || kernel.player.maxhp);
-kernel.player.col = s.col;
-kernel.updateHUD(); kernel.Snd.warp();
+// col 與武器必須一起還原，否則存檔後買武器再讀檔可白拿；舊存檔無武器快照時不還原 col
+if (s.weapons && kernel.weaponShop?.restore?.(s.weapons)) kernel.player.col = s.col;
+saveExpansion(); kernel.updateHUD(); kernel.Snd.warp();
 kernel.toast('已讀取存檔（' + (s.at || '') + '）', 'LOAD');
 }]);
 kernel.openChoices('庭園旅館櫃檯', items);
@@ -361,6 +372,60 @@ if (pond) kernel.burst(pond.feed.x, 0.4, pond.feed.z, 40, 0xffe6a8, 2.2, 1.4, -1
 kernel.toast('硬幣沉入池底，魚群繞著漣漪轉圈——祝福生效', 'BLESSING');
 }
 
+/* ---------- 家具互動動作（床/椅/櫃/物品） ---------- */
+const FURNITURE_TEXT = {
+shelf: ['櫃子裡整齊排著瓶罐與布包，標籤是手寫的花名。', '打開櫃門，花香混著木頭味飄出來——東西都收得好好的。'],
+crate: ['木箱裡是花材與種子包，墊著乾草防潮。'],
+table: ['桌上有茶具與一小束當季的花，桌面擦得很亮。'],
+counter: ['櫃台後是帳本與秤，邊角放著客人預訂的花束。'],
+plant: ['葉片油亮，花苞正要開。照顧它的人一定很用心。'],
+fireplace: ['爐火溫溫地燒著，火星偶爾輕輕跳一下。'],
+altar: ['祭壇上的花還新鮮，燭光在彩繪玻璃的光裡搖曳。'],
+organ: ['管風琴的金色音管排成扇形，按鍵邊緣被歲月磨得發亮。'],
+};
+function furnitureAction(s) {
+const p = kernel.player;
+const faceSpot = () => { p.yaw = Math.atan2(s.x - p.pos.x, s.z - p.pos.z); };
+if (s.kind === 'chair' || s.kind === 'sofa') {
+p.sitting = s; p.lying = null;
+p.pos.set(s.x, 0, s.z); p.y = s.y + (s.yOff || 0); p.yaw = s.ry; p.vel.set(0, 0, 0);
+kernel.cam.yaw = s.ry + Math.PI + .45; kernel.cam.pitch = .18; kernel.cam.dist = 3.4;
+kernel.Snd.ui();
+kernel.toast(s.kind === 'sofa' ? '沙發陷下去一點，剛剛好的柔軟' : '坐下來歇一會兒', '', 2000);
+return;
+}
+if (s.kind === 'bed') {
+if (s.restedAt && Date.now() - s.restedAt < 60000) {
+kernel.toast('剛休息過，還不睏（同一張床 60 秒後可再休息）', 'REST', 2400); return; }
+s.restedAt = Date.now();
+const dirX = Math.sin(s.ry), dirZ = Math.cos(s.ry);
+p.lying = { ...s, footX: s.x + dirX * .92, footZ: s.z + dirZ * .92, topY: s.y + .68 };
+p.sitting = null;
+p.pos.set(p.lying.footX, 0, p.lying.footZ); p.y = p.lying.topY; p.yaw = s.ry; p.vel.set(0, 0, 0);
+kernel.cam.yaw = s.ry + Math.PI + .6; kernel.cam.pitch = .32; kernel.cam.dist = 3.6;
+kernel.Snd.ui();
+if (s.bType === 'inn') { // 旅館床：全回復＋存檔提示（不自動覆寫 innSave，存檔走櫃檯/水晶）
+p.hp = p.maxhp; kernel.updateHUD();
+kernel.toast('在旅館床上休息，HP 完全回復（存檔請到櫃檯或存檔水晶）', 'REST', 3200);
+} else {
+p.hp = Math.min(p.maxhp, p.hp + Math.round(p.maxhp * .25)); kernel.updateHUD();
+kernel.toast('躺下來休息，HP 回復 25%', 'REST', 2600);
+}
+kernel.burst(s.x, s.y + 1.1, s.z, 18, 0xa8e8b8, 1.4, .9, -.4, 1.2);
+return;
+}
+// 查看/打開類：面向家具＋伸手動作＋對話/吐司
+faceSpot(); p.inspectT = 1.15; kernel.Snd.ui();
+if (s.kind === 'crate' && !s.looted) {
+s.looted = true; p.col += 20; kernel.updateHUD(); kernel.Snd.coin();
+kernel.toast('木箱角落有主人留下的 20 Col（已拾取）', 'ITEM GET', 2600);
+}
+const lines = FURNITURE_TEXT[s.kind] || ['仔細看了看，沒有特別的東西。'];
+kernel.openDialogue(s.label.replace(/^(查看|打開|在)/, '').replace(/查看$/, '') || '家具',
+(s.bName || '室內') + (s.floor > 1 ? '・' + s.floor + 'F' : ''), lines,
+null, null, { autoClose: { x: p.pos.x, z: p.pos.z } });
+}
+
 /* ---------- 互動候選（interaction.js 的 cand 注入） ---------- */
 function expansionInteract(cand) {
 const p = kernel.player.pos;
@@ -384,13 +449,16 @@ if (label) cand(at.x, at.z, L.DOOR_PROMPT_DIST, label,
 }
 // 特色室內點
 const actions = {
-'bouquet': playBouquet, 'flowershop-counter': buyShopFlower, 'tea': playTea,
+'bouquet': playBouquet, 'flowershop-counter': flowershopCounter, 'tea': playTea,
 'inn-rest': innMenu, 'inn-save': () => innRest(true),
 'chapel-wish': chapelWish, 'chapel-bell': ringChapelBell,
 'greenhouse-water': waterGreenhouse,
 };
 for (const s of kernel.featureSpots || [])
 if (actions[s.id]) cand(s.x, s.z, s.r, s.label, actions[s.id], s.y);
+// 家具互動（2026-12-27）：床躺/椅坐/櫃開/物品查看，含擴大後新樓層家具
+for (const s of kernel.furnitureSpots || [])
+cand(s.x, s.z, s.kind === 'bed' ? 2.3 : 1.9, s.label, () => furnitureAction(s), s.y);
 // 探索
 for (const c of kernel.explore.chests)
 cand(c.x, c.z, 2.0, state.chests.includes(c.id)? '打開過的寶箱': '開啟隱藏寶箱', () => openChest(c), c.y);
@@ -452,17 +520,27 @@ cand(pf.x + 1.2, pf.z + 1.4, 3.0, '投幣許願（10 Col）', pondWish);
 /* 玩家支撐高度：地形 / 一樓地面 / 樓梯斜面 / 上層樓板（refY=目前腳底高度） */
 function floorSupport(x, z, refY) {
 const gy = kernel.groundH(x, z);
+// 戶外平台（轉移門/花床階/石基台座/門口台階/噴泉邊等）與地形、樓板取最高（2026-12-27 修復 3/4/6）
+const plat = kernel.platformTop ? kernel.platformTop(x, z, refY) : -Infinity;
 const b = kernel.buildingAt(x, z);
-if (!b || (b.floors | 0) < 2) return gy;
+if (!b || (b.floors | 0) < 2) return Math.max(gy, plat);
 const { lx, lz } = kernel.worldToLocal(b, x, z);
 const local = kernel.ExpansionLogic.supportLocalY(b, lx, lz, refY - (b.gy || 0));
-return Math.max(gy, (b.gy || 0) + local);
+return Math.max(gy, plat, (b.gy || 0) + local);
 }
 /* 逐棟驗收探針用：建築清單（名稱/類型/樓層/門/特色玩法） */
 function buildingReport() {
 return kernel.buildings.map(b => ({ id: b.id, name: b.name, type: b.type,
 floors: b.floors, featured: !!b.featured, x: +b.x.toFixed(1), z: +b.z.toFixed(1),
+w: +b.w.toFixed(1), d: +b.d.toFixed(1),
 door: doors.filter(d => d.b === b).length }));
+}
+/* 家具互動數量（驗收探針）：依 kind 統計登記點 */
+function furnitureCounts() {
+const c = {};
+for (const s of kernel.furnitureSpots || []) c[s.kind] = (c[s.kind] || 0) + 1;
+c.total = (kernel.furnitureSpots || []).length;
+return c;
 }
 function updateExpansion(t, dt) {
 const A = kernel.anim, p = kernel.player.pos;
@@ -670,6 +748,7 @@ kernel.saveExpansion = saveExpansion;
 kernel.doorOpenAmount = doorOpenAmount;
 kernel.floorSupport = floorSupport;
 kernel.buildingReport = buildingReport;
+kernel.furnitureCounts = furnitureCounts;
 kernel.checkMilestones = checkMilestones;
 }
 export async function init(context) {

@@ -24,6 +24,7 @@ function save(){
     const st = kernel.expState, ex = kernel.explore;
     localStorage.setItem(SAVE_KEY, JSON.stringify({
       coins:st.coins, inventory:st.inventory, escortDone:st.escortDone,
+      ownedWeapons:st.ownedWeapons||["watch-sword"], equippedWeapon:st.equippedWeapon||"watch-sword",
       clueLullaby:st.clueLullaby, statueStage:st.statueStage,
       chests:ex.chests.filter(c=>c.opened).map(c=>c.id),
       stelae:ex.stelae.filter(s=>s.done).map(s=>s.id),
@@ -351,6 +352,10 @@ function visitViewpoint(v){
     save(); refresh();
   }
   kernel.subtitle(v.name, v.text, 4.8);
+  /* 觀景點望遠鏡：鏡頭拉近環視（view-watch/view-tree 無三腳架本體，
+     以觀景點座標為眼位同樣有效；巨樹台另有 combat 的專屬提示） */
+  if(kernel.startTelescope && v.id!=="view-tree")
+    kernel.startTelescope(v.x, v.y+1.55, v.z, Math.atan2(-v.x,-v.z), v.name+"望遠鏡");
 }
 
 /* ── 互動點註冊 ── */
@@ -543,11 +548,15 @@ function buildPoints(){
 
 function expansionPrompt(){
   if(!kernel.P || !kernel.P.started || rhythm) return null;
+  /* 家具互動（床/椅/櫃/物品/長凳）與既有互動點最近者優先 */
+  const furn = kernel.furniturePrompt ? kernel.furniturePrompt() : null;
+  if(kernel.furniturePose && furn) return furn;
   const picked = pickPoint(points, kernel.P.pos);
-  if(!picked) return null;
+  if(!picked) return furn;
   const best = picked.point;
-  return {txt:best.label(), dist:picked.dist,
+  const exp = {txt:best.label(), dist:picked.dist,
     target:new kernel.V3(best.x, (best.y||0)+1.5, best.z), fn:best.fn};
+  return (furn && furn.dist < exp.dist - .15) ? furn : exp;
 }
 
 function expansionKey(code){
@@ -560,6 +569,9 @@ function expansionKey(code){
   }
   if(code==="KeyM" && kernel.P && kernel.P.started){
     kernel.expUI.showMap(); return true;
+  }
+  if(code==="Escape" && kernel.telescopeActive){
+    kernel.stopTelescope(); return true;
   }
   if(code==="Escape" && kernel.expUI && kernel.expUI.panelOpen()){
     kernel.expUI.closePanel(); return true;
@@ -614,6 +626,7 @@ export function register(context) {
     return ch;
   };
   kernel.resetExpansionSave = resetExpansionSave;
+  kernel.saveExpansion = save;
 }
 
 export async function init(context) {
@@ -627,6 +640,8 @@ export async function init(context) {
     statueStage: (saved && saved.statueStage) || 0,
     carrying:false, crateActive:false, crateCount:0,
     questText:"自由探索帕尼村（M 開地圖）",
+    ownedWeapons:(saved && Array.isArray(saved.ownedWeapons)) ? saved.ownedWeapons : ["watch-sword"],
+    equippedWeapon:(saved && saved.equippedWeapon) || "watch-sword",
   };
   if(saved){
     kernel.explore.chests.forEach(c=>{ if((saved.chests||[]).includes(c.id)){ c.opened = true; c.open = 1; } });

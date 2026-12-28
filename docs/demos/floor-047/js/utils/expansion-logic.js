@@ -146,7 +146,7 @@ export function defaultSave() {
     wishes: 0, bouquetBest: 0, greenhouseBlooms: 0, rareFlowers: 0,
     milestones: [], petalTrail: false, flowerCrown: false, lampOn: true,
     windmillOn: true, waterwheelOn: true, campfireLit: false,
-    innSave: null };
+    innSave: null, col: null }; // col: 柯爾持久化（null=未存，用起始值）
 }
 export function mergeSave(raw) {
   const base = defaultSave();
@@ -157,9 +157,15 @@ export function mergeSave(raw) {
     if (Number.isFinite(raw[k])) base[k] = Math.max(0, Math.floor(raw[k]));
   for (const k of ['lampOn', 'windmillOn', 'waterwheelOn', 'campfireLit', 'petalTrail', 'flowerCrown'])
     if (typeof raw[k] === 'boolean') base[k] = raw[k];
+  if (Number.isFinite(raw.col)) base.col = Math.max(0, Math.floor(raw.col));
   if (raw.innSave && Number.isFinite(raw.innSave.x) && Number.isFinite(raw.innSave.z))
     base.innSave = { x: raw.innSave.x, z: raw.innSave.z, yaw: raw.innSave.yaw || 0,
       hp: raw.innSave.hp || 0, col: raw.innSave.col || 0, stage: raw.innSave.stage | 0,
+      weapons: (raw.innSave.weapons && Array.isArray(raw.innSave.weapons.owned))
+        ? { owned: raw.innSave.weapons.owned.filter(v => typeof v === 'string'),
+            equipped: typeof raw.innSave.weapons.equipped === 'string'
+              ? raw.innSave.weapons.equipped : '' }
+        : null,
       at: raw.innSave.at || '' };
   return base;
 }
@@ -169,7 +175,7 @@ export function addUnique(list, id) {
 }
 
 /* ---------- 室內相機 / 近相機淡出 / 互動高度 / 門提示（2026-12-16 修正） ---------- */
-export const SMALL_INTERIOR_CAM_DIST = 2.1; // 小室內（花坊等）相機距離固定 2.1m
+export const SMALL_INTERIOR_CAM_DIST = 2.9; // 小室內相機距離（2026-12-27 室內擴大後 2.1→2.9m，配合相機碰撞縮距）
 export const NEAR_FADE_DIST = 1.8;          // 斜樑/橫樑/吊燈距相機 <1.8m 淡出
 export const NEAR_FADE_OPACITY = 0.15;
 export const INTERACT_MAX_DY = 1.8;         // 互動點垂直容差 |Δy|<1.8（跨樓層不觸發）

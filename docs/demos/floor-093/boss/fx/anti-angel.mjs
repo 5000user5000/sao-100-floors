@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { MIST } from '../../core/aurora.mjs';
 import { CFG } from '../rules/config.mjs';
-import { sin, cos, PI, min, max, hypot, atan2, smooth, clamp, ease } from '../../core/math.mjs';
+import { sin, cos, PI, min, max, atan2, smooth, clamp, ease } from '../../core/math.mjs';
 import { createAscend } from './ascend.mjs';
 import { createRiver } from './aurora-river.mjs';
 const N = CFG.arena.pillars,
@@ -19,8 +19,6 @@ const PYLONS = Array.from({ length: N }, (_, i) => {
   const a = ((i + 0.5) / N) * PI * 2;
   return new THREE.Vector3(sin(a) * R, TOP, cos(a) * R);
 });
-export const lost = g =>
-  [g.player, g.ally, g.ally2].filter(Boolean).filter(a => a.state === 'sleep' || (a.state === 'gone' && !a.dead)).length;
 
 // gain(n)、lose(n, who)：第 n 根樁的光走到她身上、who 醒來所以樁熄了一根（畫面以外的反應由外面接：訊息、慢動作、震動）
 export function createAntiAngel({
@@ -292,7 +290,8 @@ export function createAntiAngel({
         f.y = 0;
         f.v = 0.4 + Math.random() * 0.8;
       }
-      flare(flares[0], crownAt, 2.4, 0.9);
+      // 小一點、短一點：鏡頭這時在她背後，太亮會蓋掉割斷的那一下
+      flare(flares[0], crownAt, 1.15, 0.55);
     },
     clear() {
       slots.fill(null);

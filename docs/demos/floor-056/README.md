@@ -109,6 +109,7 @@ js/ 下共 61 個 JS 檔，main.js 依序初始化 57 個模組。每個模組�
 | `loop.js` | 主迴圈：每幀更新順序與驗收掛鉤 window.__floor56 | 170 |
 | `boss.js` | 守門巨像 Boss 戰：多階段狀態機、前搖預警、格擋彈反/i-frame、機關、結算 | — |
 | `village-life.js` | NPC 作息：開門進建築、室內活動、夜間回家、鐘聲集合/警報、護送跟隨 | 325 |
+| `weapon-shop.js` | 武器選擇與購買：四把武器、雲帆櫃台寄售、選單切換、程序化模型 | — |
 | `minigames.js` | 小遊戲與經濟：鑿石/打水節奏、搬箱、護送、買賣、許願、收集與存檔 | 600 |
 
 ### js/characters/ — 人物（建模/NPC/怪物/動畫）
@@ -171,6 +172,19 @@ js/ 下共 61 個 JS 檔，main.js 依序初始化 57 個模組。每個模組�
 
 接入程式在 `js/core/shared-modules.js`，全部動態 import + 失敗降級：共用模組不在時場景照常運作。
 
+## 共用資產署名（CC BY-SA 4.0）
+
+- `docs/shared/models/` 共用模型（公會任務佈告欄、Boss 房青銅雙開巨門、迷宮鍛鐵寶箱、多面體結晶、藥水結晶商人、情報遊俠、鍛造師瑪拉）：SAO 100 Floors 社群共創資產，CC BY-SA 4.0，原作者與 AI 協作標註見 `docs/shared/models/README.md`；本層以相對路徑引用、不複製檔案，改作相同方式分享。
+- 第 1 層 env 中世紀套組（`../floor-001/models/env/env_market_cart.glb`、`env_blacksmith_stall.glb`、`env_bench_planter.glb`，經 `../floor-001/env-model-loader.js` 載入）：第 1 層資產庫明文開放第 1～75 層複用，CC BY-SA 4.0；本層引用不複製，程序 fallback 先行、GLB 非同步升級。
+- 人物外觀方法參考 anime-pilot（MIT）之 shader 眼睛/toon 兩階著色/spring 擺動方法自寫實作，未使用其角色造型、徽章與參考圖。
+
+## 精緻化紀錄（2026-12-27）
+
+- NPC/主角：shader 眼睛（眨眼＋視角高光）、toon 兩階著色＋冷色有色陰影、spring 頭髮/衣物擺動；市集群眾加雙眼/後髮/衣襬與 spring 擺動。
+- 植被：松樹/草/花/葉卡統一風場 vertex 擺動（陣風相位）、花叢 instance 色票、草花密度提升。
+- 迷宮塔入口：地面假光池＋封印門光柱＋漂浮水晶碎片（additive/emissive，無新增 PointLight）。
+- 合批：靜態 bucket 跨 flush 依材質合併、共用/env GLB 依材質合併，draw calls 量測（headless SwiftShader、960×600、市集視角）見 PR 說明；真機 FPS 未確認。
+
 ## 已知限制
 
 - 完整三幕主線抉擇、信任值後果尚未開放（下一階段）。守門巨像 Boss 戰已開放（Demo 原創，非原作 Boss），真機手感/FPS 未確認。
@@ -209,3 +223,23 @@ BGM 與 NPC 作息跟著同一時鐘走；跨層導航時刻由 sessionStorage �
 草叢排除建築 footprint+階梯外擴 1m；夜月光 Hemi(#3E5A8A,#1E1C28,.55)+平行 #6B8FCC .45、燈籠 #FFB95A 1.6、夜霧 #1D273B、井水 #1E4A63；
 岩壁 UV 依牆寬高、木 rough .75/岩 .92、室內 #7A4E2D/#C48F5E/#FF9E3D；
 井底水晶苔+古石刻（可互動，串搖籃曲/Geocrawler）；夜間石匠鋪熄爐、驛站圍茶、糧倉巡邏提燈。
+
+## 2026-12-27 實玩修復（12 項）與共用資產署名
+
+層主實玩回報修復：市集膠囊假人換正式外觀、全部建築室內擴大
+（岩屋深 4.9→6.4m、驛站 9.6×6.4→10.6×8.2m，含閣樓）、家具互動
+（床躺/椅凳坐/櫃開/物品查看拾取，含戶外長凳與瞭望台長凳）、
+村口巨石移開留通道、松樹與草皮美化、GEOCRAWLER 關節套筒遮縫、
+Boss 受擊判定擴大、望遠鏡 E 互動（鏡頭拉近環視、可退出）、
+迷宮塔入口巨石/木門/守衛像基座歸位、迷宮塔入場視覺
+（旗幟/火盆/地面紋章/霧氣）。效能：植被分區 InstancedMesh
+frustum culling、距離隱藏、粒子與櫃門池化、每幀零配置熱點修正、
+不新增 PointLight；手機 FPS 未實測（PENDING）。
+
+共用資產（引用不複製）：市集商人 NPC
+`docs/shared/models/npcs/npc_potion_crystal_merchant.glb`、
+`npc_intel_ranger.glb`、`npc_blacksmith_marla.glb` 與既有共用道具/
+地標 GLB，授權 **CC BY-SA 4.0**，原作者署名與 AI 協作標註
+（Tripo Studio AI 生成基礎網格 → 人工審校 → Blender 處理流程）
+見 `docs/shared/models/README.md`；改作以相同方式分享。
+GLB 載入失敗時市集人物退回程序化人物（非膠囊佔位）。

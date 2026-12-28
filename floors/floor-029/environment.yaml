@@ -1,0 +1,126 @@
+# 第 29 層全感官環境規格。全部為本計畫原創。標「遊戲」的數值取自 docs/demos/floor-029 的程式
+floor: 29
+zone_id: "floor-029-moorwick"
+zone_name: "繫舟鎮與薄冰湖"
+human_curator: "@dick12339-arch"
+ai_assisted: true
+human_reviewed: true
+ai_role: "AI 依層主方向撰寫，層主已審閱"
+
+physics:
+  gravity_m_s2: 9.81
+  atmospheric_pressure_kpa: 100.4
+  air_density_kg_m3: 1.31
+  note: "冷空氣密度高，聲音在冰裡走得比空氣中快，所以腳下先震，耳朵才聽見"
+
+climate:
+  base_temp_c:
+    day: -6.0
+    night: -14.0
+  humidity_percent: 68
+  wind:
+    dominant_direction: "WNW"
+    speed_m_s_range: [1.5, 7.0]
+    gust_character: "風貼著冰面走，把細雪吹成一條一條，從腳踝高度刮過去"
+  weather_cycle:
+    - state: "light_snow"
+      probability: 0.46
+      kind: "snow"
+    - state: "clear_cold"
+      probability: 0.34
+      kind: "clear"
+    - state: "lake_mist"
+      probability: 0.12
+      kind: "fog"
+    - state: "sudden_blizzard"
+      probability: 0.08
+      kind: "snow"
+  weather_note: "遊戲照這個比例輪流，一段 210 秒，前 20 秒慢慢換。湖霧時狼的察覺距離少 5 公尺"
+
+lighting:
+  sky_dome_ceiling_height_m: 380
+  sunlight_kelvin_noon: 5600
+  sunset_kelvin: 2900
+  night_ambient_source: "極光、月光映在冰上，鎮上的窗燈、碼頭街燈和霧燈塔轉動的光束"
+  steel_castle_visibility: "約 25%。升船塔的鋼柱和北邊的繫船柱頂到上層底盤，融刻時底盤的接縫會透出橘光"
+  day_length_s: 960
+
+sensory_details:
+  olfactory_scents:
+    - source: "碼頭"
+      intensity: 0.6
+      note: "松焦油、濕繩索和凍住的湖水"
+    - source: "鍛冶棚"
+      intensity: 0.55
+      note: "木炭、熱鐵和淬火的蒸氣"
+    - source: "霜針林"
+      intensity: 0.5
+      note: "斷枝的松脂，有狼的地方多一股濕毛皮味"
+    - source: "滿閘廳"
+      intensity: 0.65
+      note: "泡過水的船板、鐵鏽和牛隻的體溫"
+  tactile_surfaces:
+    - material: "拼花石廣場"
+      friction: 0.62
+      temperature_feel: "石縫塞著雪，隔著靴底發涼"
+      footstep_feedback: "乾脆，帶一點雪的沙聲"
+    - material: "踩實的雪"
+      friction: 0.45
+      temperature_feel: "表面軟，底下硬"
+      footstep_feedback: "悶響，留下鞋印"
+    - material: "碼頭棧板"
+      friction: 0.55
+      temperature_feel: "木頭不冰腳"
+      footstep_feedback: "空心的咚聲"
+    - material: "藍冰"
+      friction: 0.12
+      temperature_feel: "冷從腳底往上爬"
+      footstep_feedback: "清脆，沒有回彈"
+    - material: "白冰"
+      friction: 0.16
+      temperature_feel: "跟藍冰一樣冷，表面粗一點"
+      footstep_feedback: "快跑時有零星的吱聲"
+    - material: "灰冰"
+      friction: 0.08
+      temperature_feel: "表面有一層水"
+      footstep_feedback: "吱聲越來越密，腳下會沉"
+  soundscape_layers:
+    ambient_bed: "風聲，強弱隨時間起伏"
+    midground_events:
+      - "冰面鳴響：高音先到、低音後到"
+      - "荷妲打鐵，每 4.9 秒一輪三下"
+      - "絞盤和配重的金屬聲"
+      - "負舟霜犎的蹄聲和船板摩擦聲"
+    spatial_acoustics: "湖面空曠，聲音隨距離變小並分左右。滿閘廳是圓形石室，尾音約 2.4 秒"
+
+zones:
+  - {zone_id: "floor-029-moorwick-town", name_zh: "繫舟鎮", zone_tag: "safe_zone", temp_c_range: [-10.0, -3.0]}
+  - {zone_id: "floor-029-thin-ice-lake", name_zh: "薄冰湖", zone_tag: "field", temp_c_range: [-14.0, -6.0]}
+  - {zone_id: "floor-029-rimeneedle-wood", name_zh: "霜針林", zone_tag: "field", temp_c_range: [-15.0, -7.0]}
+  - {zone_id: "floor-029-wreck-bay", name_zh: "沉舟灣", zone_tag: "field", temp_c_range: [-13.0, -6.0]}
+  - {zone_id: "floor-029-mooring-column", name_zh: "繫船柱", zone_tag: "field", temp_c_range: [-16.0, -8.0]}
+  - {zone_id: "floor-029-counterweight-hall", name_zh: "配重大廳", zone_tag: "labyrinth", temp_c_range: [-4.0, 1.0]}
+  - {zone_id: "floor-029-flooded-lock", name_zh: "滿閘廳", zone_tag: "boss_room", temp_c_range: [-8.0, -2.0]}
+
+gameplay_modifiers:
+  ice_load:
+    source: "遊戲"
+    thickness_thresholds: {grey_below: 0.34, blue_from: 0.62}
+    load_per_second:
+      blue: {walk: -28, jog: -28, sprint: -28}
+      white: {walk: -9, jog: 2, sprint: 13}
+      grey: {walk: 17, jog: 27, sprint: 40}
+    break_at: 100
+    spiked_boots_mult: 0.7
+  melt_hour:
+    source: "遊戲"
+    cycle_s: 210
+    starts_at_s: 160
+    ends_at_s: 210
+    thickness_drop: 0.13
+    thickness_drop_with_banner: 0.065
+    cause: "上層底盤的鋼縫受熱張開，熱光直接照在湖面"
+  grip:
+    source: "遊戲"
+    turn_response: {ground: 13, ice: 5.2, ice_with_spikes: 9}
+    ground_note: "地面再乘上 (摩擦 ÷ 0.62) 的 1.4 次方。全速放開方向後的滑行距離：石板 0.5 公尺、雪地 1.1 公尺、冰面 1.4 公尺"

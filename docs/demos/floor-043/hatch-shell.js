@@ -182,7 +182,12 @@ export function makeShell(root) {
   const core = mesh(
     holder,
     new T.SphereGeometry(1, 36, 24),
-    new T.MeshBasicMaterial(),
+    // 中間最亮，往邊上暗下去，看起來是一團熱，不是一張紙片。
+    new T.ShaderMaterial({
+      uniforms: { color: { value: new T.Color() } },
+      vertexShader: 'varying vec3 n,v;void main(){vec4 p=modelViewMatrix*vec4(position,1.);n=normalMatrix*normal;v=-p.xyz;gl_Position=projectionMatrix*p;}',
+      fragmentShader: 'varying vec3 n,v;uniform vec3 color;void main(){float f=pow(abs(dot(normalize(n),normalize(v))),1.6);gl_FragColor=vec4(color*mix(.22,1.7,f)+vec3(.5,.34,.16)*pow(f,5.),1.);}',
+    }),
     0,
     height / 2,
     0,
@@ -241,8 +246,10 @@ export function makeShell(root) {
     u.split.value = split;
     u.burst.value = burst;
     dust.material.uniforms.age.value = age;
-    holder.scale.set(1 + 0.018 * beat, 1 + 0.009 * beat, 1 + 0.018 * beat);
-    core.material.color.set(dual ? 0xfff1ca : 0xff5109).multiplyScalar(1 + beat);
+    // 剛合攏時由小長到大。
+    const born = 1 - (1 - Math.min(1, age / 0.45)) ** 3;
+    holder.scale.set(1 + 0.018 * beat, 1 + 0.009 * beat, 1 + 0.018 * beat).multiplyScalar(Math.max(0.02, born));
+    core.material.uniforms.color.value.set(dual ? 0xfff1ca : 0xff5109).multiplyScalar(1 + beat);
     core.scale.set(1.56, 2.61, 1.56).multiplyScalar(1 - burst);
   };
 }

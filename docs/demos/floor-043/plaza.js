@@ -37,6 +37,7 @@ import {
   pipe,
 } from './artisan.js';
 import { tree, hall, arcade, stalls } from './market.js';
+import { plazaTrees, plazaBeds, avenueTrees } from './plaza-trees.js';
 
 weather(azur, 'copper');
 weather(bronze, 'copper');
@@ -224,6 +225,8 @@ function portal(root) {
     }),
   );
 }
+// 拱廊原高 7.1 公尺，旁邊的涼亭和路燈都只有 4.2 公尺。縮到 5.8 公尺才相稱，棚沿仍高過人頭。
+const booth = 0.82;
 export function workshops(scene) {
   const plaza = group(scene),
     street = group(scene, -step);
@@ -253,18 +256,19 @@ export function workshops(scene) {
       0,
       s < 0 ? -10.8 : -10.72,
     );
+    gallery.scale.setScalar(booth);
     const vault = new Batch();
     arcade(vault, 0, 0, s < 0 ? 13.5 : 13.6);
     vault.finish(gallery);
     if (s > 0) {
       const second = group(plaza, -0.68, 11.68, 0, -26.54);
+      second.scale.setScalar(booth);
       const stalls = new Batch();
       arcade(stalls, 0, 0, 9.52);
       stalls.finish(second);
     }
 
     hall(b, s * 14, -59, 14, 12.6, 3 - s);
-    tree(b, s * 21.96, -20.6, 9.46, s === 1);
     if (s === 1) {
       const lane = group(plaza, -2.025, 24.7, 0, -27);
       const shop = new Batch();
@@ -276,29 +280,19 @@ export function workshops(scene) {
       const alley = new Batch();
       for (let j = 0; j < 3; j++) hall(alley, j * 14.6, 0, 14.3, 9.76 + (j % 2) * 2.9, j + 1, false);
       alley.finish(far);
-      for (let j = 0; j < 6; j++) tree(b, 28.6 + j * 5.25, -38 - j * 10, 8.5 + j * 0.32, j === 2);
     }
     const side = group(plaza, -s * 1.43, s * 9.25, 0, -46.31);
     const extra = new Batch();
     hall(extra, 0, 0, 17, 8.84, 2 - s);
     hall(extra, -s * 17, 0, 16.5, 11.6, 4 + s, false);
     extra.finish(side);
-    tree(b, s * 9.54, -37.2, 10.41);
-    tree(b, s * 7.65, -74, 11.2);
-    tree(b, s * 6.3, -96, 11.8);
-    tree(b, s * 5.8, -114, s === 1 ? 15.8 : 13.42);
-    tree(b, s * 6.84, -68, 13.44, s > 0);
     hall(b, s * 13.7, -80, 15, 12.9, s + 2, false);
-    tree(b, s < 0 ? -16.61 : 16.77, s < 0 ? -20.1 : -12.77, 9.3, s === 1);
-    tree(b, s < 0 ? -10.98 : 10.8, 10.14, 8.56);
-    tree(b, s * 19.8, -10, 8.64, s === 1);
   }
-  tree(b, -13.54, 13.8, 9.65);
-  tree(b, -15.24, -9.81, 11.22);
-  planter(b, -15.24, -9.81, false);
-  tree(b, 14.8, -15.62, 9.73, true);
-  planter(b, 14.8, -15.62, true);
-  tree(b, -10.61, 11.59, 8.54);
+  for (const [x, z, h, bloom = false] of plazaTrees) tree(b, x, z, h, bloom);
+  for (const [x, z, h, bloom = false] of plazaBeds) {
+    tree(b, x, z, h, bloom);
+    planter(b, x, z, bloom);
+  }
   // 廣場北側拱廊，鏡頭從透明門面望向街心。
   for (const s of [-1, 1]) {
     const row = group(plaza, -s * 1.492, 6.7 * s, 0, -93);
@@ -323,7 +317,6 @@ export function workshops(scene) {
       detail.b(azur, 0x7aa497, 0, 4.7, 0, 8.26, 0.34, 2.62, 0, 0.22);
       for (const k of [-1, 1]) wrought(detail, k * 1.905, 2.49, 0.18, 3.76);
       detail.finish(inner);
-      if (i !== 1) tree(b, x - s * 1.32, z - 3.51, 5.07 + i * 0.69, i === 2 && s < 0);
     }
   }
   // 高處懸挑桁架，在市集上方留出天光。
@@ -403,6 +396,7 @@ export function workshops(scene) {
     shop.finish(near);
   }
   const avenue = new Batch();
+  for (const [x, z, h] of avenueTrees) tree(avenue, x, z, h);
   for (const s of [-1, 1]) {
     const row = group(street, (-s * pi) / 2, 24 * s, 0, 0);
     const shops = new Batch();
@@ -410,7 +404,6 @@ export function workshops(scene) {
       const d = 150 + j * 22.3;
       towerFront(shops, s, j, -s * d);
       if (j < 6) {
-        tree(avenue, s * 20.85, -d + 10.96, 9.2 + (j % 3) * 0.73);
         for (let k = 0; k < 3; k++)
           tub(
             avenue,
@@ -424,16 +417,6 @@ export function workshops(scene) {
     hall(shops, -s * 134.51, 0.37, 8.84, s < 0 ? 13.56 : 15.84, 4 + s, true);
     shops.finish(row);
     guild(avenue, s);
-    tree(avenue, s * 8.61, -129.7, s < 0 ? 8.36 : 8.94);
-    if (s < 0) {
-      tree(avenue, -5.06, -117.12, 7.28);
-      tree(avenue, -6.97, -127.04, 11.17);
-    }
-    tree(avenue, s * 20.65, -152.84, 8.46);
-    tree(avenue, s * 20.62, -134.3, 8.92);
-    if (s < 0) tree(avenue, -8.14, -123.86, 8.1);
-    tree(avenue, s * 11.8, -116.5, 8.65);
-    if (s < 0) tree(avenue, -8.12, -121.84, 6.96);
     for (let j = 0; j < 14; j++) {
       const d = 126 + j * 0.59;
       avenue.b(metal, 0x69533c, s * 3.419, 0.091, -d, 0.16, 0.017, 0.078);
@@ -465,7 +448,8 @@ export function workshops(scene) {
   }
   avenue.finish(beams, false);
   return (p, atlas, id, compressed) => {
-    beams.visible = p.x * sin(step) - p.z * cos(step) > 70;
+    // 五街漫步在露天下行走，不搭街頂。
+    beams.visible = !id.startsWith('A0') && p.x * sin(step) - p.z * cos(step) > 70;
     plaza.visible = !atlas && Math.hypot(p.x, p.z) < 195;
     transfer.visible = plaza.visible || id === 'S06' || id === 'M02';
     // 參考圖構圖只對遠端轉移台做透視壓縮。移近或切回實距時，使用廣場原點與原尺寸。

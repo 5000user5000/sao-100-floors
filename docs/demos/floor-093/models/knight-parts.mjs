@@ -2,17 +2,14 @@
 // 最底層的工具（甲片、樹根、花、環狀曲面、材質）在 armour-kit.mjs，雕花圖集在 art-atlas.mjs。
 import * as THREE from 'three';
 import {
-  cells, C, VOID, METAL, SOFT, SIDES, geo, orient, rnd, rr, grid, tube, plate, sheen, prim, T, RX, RY, RZ, SC, put, rivet, petal,
-  root, bundle, flower, twig, shell, bend, trunkW, neckW, skirtW, tassetW, limbs, waist, blade, lathe, V, clamp, mix, smooth,
-  step, lin, blend, dim,
+  cells, C, VOID, METAL, SOFT, SIDES, geo, rnd, rr, grid, tube, plate, sheen, prim, T, RX, RY, RZ, SC, put, rivet, petal, root,
+  bundle, shell, bend, neckW, tassetW, lathe, V, clamp, mix, smooth, step, lin, blend, dim,
 } from './armour-kit.mjs';
 import { art } from './art-atlas.mjs';
 const { sin, cos, PI, min, max, abs, pow, sqrt, atan2, round } = Math;
 export const SILVER = lin('#9AA5B3'),
   CLOTH = lin('#0E1016'),
-  NAVY = lin('#131624'),
   GREEN = lin('#1C7F66'),
-  PURPLE = lin('#4A2C86'),
   PALE = lin('#C9D0D8'),
   CHERRY = lin('#3A1420'),
   EDGE = { rim: 0.0055, edge: SILVER };
@@ -152,26 +149,6 @@ export function lames(
       ],
     );
 }
-// 尖塔：六角柱、兩圈收腰、尖頂
-export const pinnacle = (h, r) =>
-  lathe(
-    [
-      [-0.01, r * 0.8],
-      [0, r],
-      [h * 0.3, r * 0.9],
-      [h * 0.31, r * 1.3],
-      [h * 0.35, r * 1.3],
-      [h * 0.37, r * 0.72],
-      [h * 0.58, r * 0.56],
-      [h * 0.59, r * 0.86],
-      [h * 0.62, r * 0.86],
-      [h * 0.64, r * 0.42],
-      [h, 0.001],
-    ],
-    (u, v) => blend(dim(C.steel, 1.1), SILVER, 0.3 + 0.5 * abs(sin(v * 18))),
-    METAL,
-    6,
-  );
 // 一圈裙甲：每片 [方向, 寬, 長]，由上往下疊 rows 層
 export function faulds(A, list, { r = 0.16, rz = 0.88, y = 0.975, rows = 1, tilt = 0.2, cell = 'vine', point = 0.3 } = {}) {
   for (const [f, wid, len] of list)
@@ -305,14 +282,8 @@ export const kneeStar = (big, pane = 'sakura') => ({
     A.add(rivet([q, 0.495, 0.083], 0.011, SILVER), b);
   },
 });
-export const skull =
-    (cy, rx, ry, rz, up = 0) =>
-    (a, th) => {
-      const s = sin(th);
-      return [sin(a) * s * rx, cy + cos(th) * ry + up * pow(max(0, 1 - th / 1.2), 2), -0.004 + cos(a) * s * rz];
-    },
-  gap = (A, y, x, ry, z = 0.1) =>
-    A.add(put(prim(new THREE.SphereGeometry(1, 14, 10), VOID, SOFT), T(0, y, -0.004), SC(x, ry, z)), 'Head');
+export const gap = (A, y, x, ry, z = 0.1) =>
+  A.add(put(prim(new THREE.SphereGeometry(1, 14, 10), VOID, SOFT), T(0, y, -0.004), SC(x, ry, z)), 'Head');
 
 /* ---------- 兵器的共用件 ---------- */
 export const hilt = (S, L = 0.06, r = 0.0155) =>
@@ -342,39 +313,6 @@ export const engrave = (S, y0, L, w, z, cell = 'border') => {
           return (u, v) => m(v, u);
         })(),
       }),
-    );
-};
-export const shaft = (S, y0, y1, r = 0.0145) => {
-  S.add(
-    lathe(
-      [
-        [y0 - 0.1, 0.002],
-        [y0 - 0.02, 0.018],
-        [y0, 0.012],
-        [y0 + 0.3, r],
-        [0.4, r],
-        [y1 - 0.05, r * 0.95],
-        [y1, 0.023],
-      ],
-      (u, v) => (v > 0.42 && v < 0.68 ? dim(C.leather, 0.62 + 0.3 * abs(sin(v * 60))) : dim(C.steel, 0.95)),
-      [0.5, 0, 0],
-      9,
-    ),
-  );
-  for (const y of [-0.32, 0.22, 0.52, 0.84])
-    S.add(
-      lathe(
-        [
-          [y - 0.02, r],
-          [y - 0.014, 0.021],
-          [y, 0.017],
-          [y + 0.014, 0.021],
-          [y + 0.02, r],
-        ],
-        SILVER,
-        METAL,
-        9,
-      ),
     );
 };
 

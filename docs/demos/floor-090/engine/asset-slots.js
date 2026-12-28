@@ -11,7 +11,7 @@
 
 import * as THREE from 'three';
 import { PALETTE } from '../config/world-data.js';
-import { getSmartGltfLoader } from '../../floor-001/glb-rig-loader.js?v=17';
+import { loadGlb } from './files.js';
 
 /**
  * 注入支援普通 Mesh、InstancedMesh 與 BatchedMesh 的世界空間灰盒微風化與局部牆根 AO
@@ -306,8 +306,7 @@ export function createAssetSlotRegistry(materials) {
 
     // Tripo / Blender .glb 自動貼地縮放熱插拔路徑
     if (slot.glbUrl) {
-      const loader = getSmartGltfLoader();
-      loader.load(
+      loadGlb(
         slot.glbUrl,
         (gltf) => {
           const model = gltf.scene;

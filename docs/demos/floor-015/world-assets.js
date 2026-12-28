@@ -13,12 +13,13 @@ import { createGround, createPavingMaterial, createPropMaterial, ageForeign, dre
 import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { isFloorFile, readCoreModel } from './disc/files.js';
 import { MeshoptDecoder } from '../floor-010/vendor/libs/meshopt_decoder.module.js';
 import { loadEnvGlb } from '../floor-001/env-model-loader.js?v=2';
 import { getSharedGltfLoader } from './shared-rig-loader.js';
 import {
   gorgeProfile, deckHeightAt, noise2, gorgeWestX, gorgeEastX, causewayDistance, whiteWaterAt, openWaterAt,
-  measuredHeight, maskedSolid, CLIFF_STAIRS, stairY, cliffStairHeight, trackDistanceMap, CAUSEWAY, NICHES, NICHE_FLOOR_Y, HOLLOW, PILLARS, DECKS
+  measuredHeight, onDrawnGround, maskedSolid, CLIFF_STAIRS, stairY, cliffStairHeight, trackDistanceMap, CAUSEWAY, NICHES, NICHE_FLOOR_Y, HOLLOW, PILLARS, DECKS
 } from './world-gorge.js';
 import { getLayoutPlacements } from './world-scene.js';
 import { coreSwap, coreSwapInstances } from './disc/core-swap.js';
@@ -37,9 +38,17 @@ const _f15LocalModelCache = new Map();
 const _f15LocalInstancedCache = new Map();
 let _f15MeshoptLoader = null;
 
+/** This floor's own models come through the shared asset loader (#684); borrowed ones keep the normal request. */
+class Floor15ModelLoader extends GLTFLoader {
+  load(url, onLoad, onProgress, onError = (err) => console.error(err)) {
+    if (!isFloorFile(url)) return super.load(url, onLoad, onProgress, onError);
+    readCoreModel(url).then((bytes) => this.parse(bytes, '', onLoad, onError)).catch(onError);
+  }
+}
+
 export function getFloor15ModelLoader() {
   if (!_f15MeshoptLoader) {
-    _f15MeshoptLoader = new GLTFLoader();
+    _f15MeshoptLoader = new Floor15ModelLoader();
     _f15MeshoptLoader.setMeshoptDecoder(MeshoptDecoder);
   }
   return _f15MeshoptLoader;
@@ -1207,7 +1216,8 @@ export function getFloor15Height(x, z) {
   if (step > 3) return step;
   const m = measuredHeight(x, z);
   if (step === step) return m > step ? m : step; // the lowest treads run out under the shore
-  return m === m ? m : analyticFloor15Height(x, z);
+  if (m === m) return m;
+  return onDrawnGround(analyticFloor15Height(x, z), x, z);
 }
 
 /** 船塢水灣的範圍：灣內 1、岸上 0；東側在石砌碼頭牆前收住。 */

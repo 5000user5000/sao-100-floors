@@ -7,6 +7,7 @@
  *
  * Axes: +X east, -Z north, +Y up, 1 unit = 1 m.
  */
+import { readBytesNow } from './disc/files.js';
 
 /* ----------------------------------------------------------------------------
  * SMALL HELPERS
@@ -302,9 +303,8 @@ const MASK_GRID = { x0: -150, z0: -205, step: 0.25, w: 1200, h: 1560 };
 
 async function loadDeflated(file, bytes) {
   try {
-    const res = await fetch(new URL(`./models/scene/${file}`, import.meta.url));
-    if (!res.ok) return null;
-    const raw = new Uint8Array(await new Response(res.body.pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+    const packed = await readBytesNow(new URL(`./models/scene/${file}`, import.meta.url));
+    const raw = new Uint8Array(await new Response(new Blob([packed]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
     return raw.length === bytes ? raw : null;
   } catch {
     return null;
@@ -379,6 +379,26 @@ export function measuredHeight(x, z) {
   return ((a * (1 - fu) + b * fu) * (1 - fv) + (c * (1 - fu) + d * fu) * fv) * 0.01;
 }
 
+let drawnGround = null;
+/** The disc terrain mesh as it is drawn (after the gorge has been sunk): feet follow it where it bridges a hollow of the formula. */
+export function setDrawnGround(array) { drawnGround = array ? { a: array, n: Math.round(Math.sqrt(array.length / 3)) } : null; }
+/** Height of that mesh at (x, z), or NaN outside it. Inverse of the elliptical grid mapping in buildFloor15Terrain. */
+export function drawnGroundHeight(x, z) {
+  if (!drawnGround) return NaN;
+  const { a, n } = drawnGround, u = x / 340, v = z / 340, q = 2 * Math.SQRT2, m = u * u - v * v, root = (t) => Math.sqrt(Math.max(0, t));
+  if (u * u + v * v >= 1) return NaN;
+  const gx = ((root(2 + m + q * u) - root(2 + m - q * u)) / 4 + 0.5) * (n - 1), gz = ((root(2 - m + q * v) - root(2 - m - q * v)) / 4 + 0.5) * (n - 1);
+  const i = Math.min(n - 2, Math.floor(gx)), j = Math.min(n - 2, Math.floor(gz)), fx = gx - i, fz = gz - j, y = (k) => a[k * 3 + 1], k = j * n + i;
+  // the same two triangles as THREE.PlaneGeometry
+  return fx + fz <= 1 ? y(k) + (y(k + 1) - y(k)) * fx + (y(k + n) - y(k)) * fz : y(k + n + 1) + (y(k + n) - y(k + n + 1)) * (1 - fx) + (y(k + 1) - y(k + n + 1)) * (1 - fz);
+}
+
+/** Formula height h raised to the drawn mesh where that lies higher (0.9 m at most: more is a cliff edge, not a hollow). */
+export function onDrawnGround(h, x, z) {
+  const drawn = drawnGroundHeight(x, z);
+  return drawn > h ? h + Math.min(0.9, drawn - h) : h;
+}
+
 /** > 0 inside the band that the cliff and seabed meshes cover (used to sink the disc terrain below them). */
 export const GORGE_MESH_Z = [-332, 332];
 export const CLIFF_CAP_DEPTH = 9;
@@ -409,13 +429,19 @@ export function stairY(r, t) {
   if (t >= r.t1) return mix(r.landingY, r.endY, Math.min(1, (t - r.t1) / (1 - r.t1)));
   return r.landingY;
 }
+/** The modelled treads stand above the straight line of `stairY`; feet follow the treads. Landings and both ends are flush. */
+const TREAD_LIFT = 0.25;
+function treadLift(r, t) {
+  const edge = (t < r.t0 ? Math.min(t, r.t0 - t) : t > r.t1 ? Math.min(t - r.t1, 1 - t) : 0) * r.run;
+  return TREAD_LIFT * Math.max(0, Math.min(1, edge / 0.6));
+}
 /** Tread height at (x, z), or NaN beside the stairs. */
 export function cliffStairHeight(x, z) {
   for (const r of CLIFF_STAIRS) {
     const dx = r.bx - r.ax, dz = r.bz - r.az;
     const t = ((x - r.ax) * dx + (z - r.az) * dz) / (r.run * r.run);
     if (t < 0 || t > 1 + r.foot / r.run) continue;
-    if (Math.abs((x - r.ax) * dz - (z - r.az) * dx) <= r.halfW * r.run) return stairY(r, t);
+    if (Math.abs((x - r.ax) * dz - (z - r.az) * dx) <= r.halfW * r.run) return stairY(r, t) + treadLift(r, t);
   }
   return NaN;
 }

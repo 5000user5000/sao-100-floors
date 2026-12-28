@@ -15,7 +15,8 @@ weekly_cap_per_player: 3
 ritual_weekly_cap_per_player: 1
 version: "V0.3.0.22"
 ai_assisted: true
-ai_role: "人類層主定裝甲核心為不可替代產出與雙向物流；AI 協助落成素材規格與產出上限，經人工審校"
+human_reviewed: false
+ai_role: "人類層主定裝甲核心為不可替代產出與雙向物流；AI 協助落成素材規格與產出上限；尚未經層主逐字審校"
 human_curator: "SmileBear (@billcheng749)"
 ---
 

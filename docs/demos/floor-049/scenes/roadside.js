@@ -1,11 +1,12 @@
 // Owner: valley-floor builder. What is on the night road besides the player: caravans passing both ways, lamp stalls, lamp posts, shrines,
 // cargo heaps, overturned carts, the eight mile stones (stone n carries n lamps, so the count of lamps is how far you have come) and the
 // Whitelamp Hollow's lights far down the road. Everything is three.js geometry (no asset files) and everything repeated is an InstancedMesh:
-// the fixed props go through the shared batcher (chunked, no shadows), the caravans are four InstancedMeshes whose matrices are rewritten per frame.
+// the fixed props go through the shared batcher (chunked, no shadows), the caravans are shared InstancedMeshes whose matrices are rewritten per frame.
 // Pure part (no THREE, no DOM): roadsideSites, caravanLead, unitRects, stoneMarks, hollowLights. selftest.js checks them.
 // Setting facts used: road 11 m wide along the north wall, three passing bays, a stone every 400 m (README "暗夜交易道本身"), caravans lit amber / indigo /
 // teal / scarlet by cargo and a white lamp last in line (README 燈籍, 無燈挑夫), Whitelamp Hollow ~60 houses between the pillars, all white light.
 // Stage choices the setting does not give (counts, spacing, speeds, stall size) are the constants below.
+import {caravanModels} from './caravan-models.js';
 import {rng} from './pillars.js';
 import {hollowLots} from './hollow-layout.js';
 
@@ -90,7 +91,48 @@ export function hollowLights(T, spec){
 const HOT = 8, HALO_K = 4;
 const dim = (hex, k) => ((((hex >> 16) & 255) * k) << 16) | ((((hex >> 8) & 255) * k) << 8) | ((hex & 255) * k);
 const C = {wood: 0x4a3b2a, wood2: 0x2f251a, dark: 0x15181d, hide: 0x3b3a36, skin: 0x8a7a68, crate: 0x5a4630, crate2: 0x3f3224, stone: 0x6e6a62, stone2: 0x56524b,
-  paint: 0xd9dde2, black: 0x0b0d10, tarp: 0x2a3340, pack: 0x4d4436, roof: 0x232019, roof2: 0x2f2b22, wall: 0x3a342b, iron: 0x242a32};
+  paint: 0xd9dde2, black: 0x0b0d10, tarp: 0x2a3340, pack: 0x4d4436, roof: 0x232019, roof2: 0x2f2b22, wall: 0x3a342b, iron: 0x242a32, brass: 0xba8046};
+
+// An open cage around the existing light bead, so the glass can still be
+// seen from either approach. Only the shop lanterns get polished fittings.
+function lantern(B, x, y, z, trim){
+  for (const s of [-1, 1]){
+    B.box(trim, x, y + s * 0.165, z, 0.33, 0.045, 0.33);
+    B.box(C.iron, x + s * 0.13, y, z, 0.025, 0.31, 0.045);
+  }
+  B.box(C.iron, x, y + 0.22, z, 0.2, 0.075, 0.2);
+}
+
+function shopFront(B, x, y, z, tarp){
+  // Three cloth spans form a bowed awning. The front rail and hem run
+  // above the lanterns, leaving the five coloured samples unobstructed.
+  const seams = [[-0.5, 3.04], [0.56, 3.09], [2.24, 3.45], [3.42, 3.92]];
+  for (let i = 1; i < seams.length; i++){
+    const [za, ya] = seams[i - 1], [zb, yb] = seams[i];
+    const depth = Math.hypot(zb - za, yb - ya), tilt = -Math.atan2(yb - ya, zb - za);
+    const cy = y + (ya + yb) / 2, cz = z + (za + zb) / 2;
+    B.box(tarp, x, cy, cz, 6.16, 0.065, depth, tilt);
+    for (const dx of [-3, -1.32, 1.32, 3]) B.box(0xb39669, x + dx, cy, cz, 0.11, 0.09, depth, tilt);
+  }
+  for (let k = -3; k <= 3; k++){
+    const drop = k % 2 ? 0.23 : 0.31;
+    B.box(tarp, x + 0.88 * k, y + 3.04 - drop / 2, z - 0.5, 0.86, drop, 0.05);
+    B.box(0xb39669, x + 0.88 * k, y + 3.04 - drop, z - 0.5, 0.86, 0.04, 0.06);
+  }
+  B.box(0x93613e, x, y + 0.92, z + 0.5, 5.35, 0.1, 0.94);
+  for (let k = -2; k <= 2; k++){
+    B.box(C.wood2, x + k * 1.2, y + 0.44, z + 0.08, 0.11, 0.86, 0.1);
+    B.box(C.brass, x + k * 1.2, y + 0.75, z + 0.02, 0.07, 0.07, 0.03);
+  }
+  for (const s of [-1, 1]){
+    const px = x + s * 2.7;
+    B.box(C.wood, px, y + 1.51, z + 0.2, 0.17, 3.02, 0.17);
+    B.box(C.wood, px, y + 1.91, z + 3.2, 0.17, 3.82, 0.17);
+    B.box(C.wood2, px, y + 3.34, z + 1.7, 0.16, 0.16, 3.18, -0.25);
+    B.box(C.wood, px - s * 0.34, y + 2.62, z + 0.2, 0.95, 0.12, 0.12, 0, 0, -s * Math.PI / 4);
+    B.box(C.brass, px, y + 2.24, z + 0.2, 0.2, 0.12, 0.2);
+  }
+}
 
 // a halo cloud of additive points whose colour is >1 at the core (so only the core passes the bloom threshold), faded out by distance
 function haloMaterial(THREE, map, near, far){
@@ -160,21 +202,22 @@ export function buildRoadside(ctx, halo){
     const {x0, x1, z0, z1} = sp.rect, x = (x0 + x1) / 2, zc = (z0 + z1) / 2, y = Y(x, zc), tarp = dim(CARAVAN_COL[sp.kind % 4], 0.38);
     B.box(C.wood, x, y + 0.45, z0 + 0.5, 5.2, 0.9, 0.8);                        // counter, on the road side
     B.box(C.wall, x, y + 1.4, z1 - 0.2, 5.6, 2.8, 0.3);                         // back wall
-    for (const sx of [-1, 1]) for (const z of [z0 + 0.2, z1 - 0.2]) B.cyl(x + sx * 2.75, y + 1.7, z, 0.08, 3.4, C.wood2);
-    B.box(tarp, x, y + 3.3, zc - 0.2, 6.2, 0.1, 3.9, 0.16);                     // awning, tilted down to the road
+    shopFront(B, x, y, z0, tarp);
     B.box(C.wood2, x, y + 2.95, z0 + 0.1, 5.6, 0.1, 0.1);                       // the rail the sample lamps hang from
     for (let row = 0; row < 3; row++){
       const sy = y + 0.95 + row * 0.62;
       B.box(C.wood, x, sy, z1 - 0.6, 5.0, 0.06, 0.5);
       for (let k = 0; k < 6; k++){
         const lx = x - 2.15 + k * 0.86, col = (k + row + sp.kind) % 7 === 0 ? WHITE : CARAVAN_COL[(k + row + sp.kind) % 4];
-        B.box(C.dark, lx, sy + 0.14, z1 - 0.6, 0.24, 0.22, 0.24);
+        B.box(C.iron, lx, sy + 0.06, z1 - 0.6, 0.24, 0.06, 0.24);
+        B.box(C.brass, lx, sy + 0.25, z1 - 0.6, 0.19, 0.04, 0.19);
         beacons.add(lx, sy + 0.14, z1 - 0.6, col, 0.9, 0.09);
       }
     }
     for (let k = 0; k < 5; k++){
       const lx = x - 2.2 + k * 1.1, col = CARAVAN_COL[(k + sp.kind) % 4];
-      B.rod([lx, y + 2.95, z0 + 0.1], [lx, y + 2.55, z0 + 0.1], 0.015, C.iron);
+      B.rod([lx, y + 2.95, z0 + 0.1], [lx, y + 2.65, z0 + 0.1], 0.015, C.iron);
+      lantern(B, lx, y + 2.4, z0 + 0.1, C.brass);
       beacons.add(lx, y + 2.4, z0 + 0.1, col, 1.2, 0.12);
     }
     B.cyl(x0 - 0.2, y + 2.4, z0 + 0.4, 0.07, 4.8, C.iron);                      // the sign mast: a big lamp, so a stall reads from far away
@@ -185,9 +228,12 @@ export function buildRoadside(ctx, halo){
   /* ---- lamp posts ---- */
   for (const p of sites.posts){
     const y = Y(p.x, p.z);
-    B.cyl(p.x, y + 1.6, p.z, 0.07, 3.2, C.iron);
-    B.rod([p.x, y + 3.1, p.z], [p.x, y + 3.1, p.z - 0.5], 0.03, C.iron);
-    B.box(C.dark, p.x, y + 3.0, p.z - 0.5, 0.26, 0.3, 0.26);
+    B.cyl(p.x, y + 1.75, p.z, 0.07, 3.5, C.iron);
+    B.box(C.stone2, p.x, y + 0.22, p.z, 0.36, 0.44, 0.36);
+    B.box(C.brass, p.x, y + 0.48, p.z, 0.2, 0.08, 0.2);
+    B.box(C.iron, p.x, y + 3.31, p.z - 0.29, 0.09, 0.11, 0.72);
+    B.box(C.brass, p.x, y + 3.12, p.z - 0.15, 0.06, 0.06, 0.43, -Math.PI / 4);
+    lantern(B, p.x, y + 3, p.z - 0.5, C.wood);
     if (p.lit) near.add(p.x, y + 3.0, p.z - 0.5, 0xffc060, 1.6, 0.1);
   }
 
@@ -245,37 +291,36 @@ export function buildRoadside(ctx, halo){
   B.flush(group, material, {chunk: 160, castShadow: false});
   for (const s of sets.slice(0, 3)) s.done();
 
-  /* ---- the caravans: four InstancedMeshes (box / cylinder / ball / wheel disc), every part of every unit has a fixed slot ---- */
-  const geom = {box: new THREE.BoxGeometry(1, 1, 1), cyl: new THREE.CylinderGeometry(1, 1, 1, 10), ball: new THREE.SphereGeometry(1, 10, 7)};
-  const part = (g, col, x, y, z, sx, sy, sz, rx = 0) => ({g, col, m: new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, 0, 0)), new THREE.Vector3(sx, sy, sz))});
-  const wheels = (y, hx, hz) => [-1, 1].flatMap(a => [-1, 1].map(b => part('cyl', C.dark, a * hx, y, b * hz, 0.6, 0.15, 0.6, Math.PI / 2)));
-  const UNIT = tarp => [
-    [part('cyl', 0x2c3a46, 0, 0.85, 0, 0.22, 1.3, 0.22), part('ball', C.skin, 0, 1.7, 0, 0.15, 0.15, 0.15), part('cyl', C.wood2, 0.3, 1.1, 0.28, 0.025, 2.2, 0.025)],
-    [part('box', C.hide, 0, 1.1, 0, 2.6, 1.0, 1.3), part('ball', C.hide, -0.1, 1.7, 0, 1.4, 0.7, 0.8), part('ball', C.hide, 1.5, 1.0, 0, 0.4, 0.35, 0.35),
-      ...[-1, 1].flatMap(a => [-1, 1].map(b => part('cyl', C.dark, a * 0.8, 0.4, b * 0.5, 0.15, 0.8, 0.15)))],
-    [part('box', C.wood, 0, 0.95, 0, 3.8, 0.35, 2.1), part('box', tarp, 0, 1.9, 0, 3.4, 1.3, 1.9), part('box', C.wood2, 2.3, 0.7, 0, 1.2, 0.1, 0.12), ...wheels(0.6, 1.2, 1.1)],
-    [part('box', C.wood, 0, 0.95, 0, 3.8, 0.35, 2.1), part('box', tarp, 0, 1.9, 0, 3.4, 1.3, 1.9), part('box', C.wood2, 2.3, 0.7, 0, 1.2, 0.1, 0.12), ...wheels(0.6, 1.2, 1.1)],
-    [part('cyl', 0x46372c, 0, 0.8, 0, 0.22, 1.2, 0.22), part('ball', C.skin, 0, 1.55, 0, 0.15, 0.15, 0.15), part('box', C.pack, -0.28, 1.2, 0, 0.5, 0.8, 0.7)]
-  ];
-  const lampAt = [[0.3, 2.25, 0.28], [0, 0, 0], [0, 0, 0], [-2.0, 1.6, 1.0], [0.25, 1.5, 0.3]];   // where each unit's lantern hangs: lead, (beast none), (wagon A none), last wagon, porter
-  const slots = {box: [], cyl: [], ball: []}, caravans = [];
-  for (let i = 0; i < CARAVANS; i++){
-    const tarp = i % 3 === 0 ? dim(CARAVAN_COL[(i >> 1) % 4], 0.3) : C.tarp, units = UNIT(tarp).map(ps => ps.map(p => { slots[p.g].push(p); return {p, idx: slots[p.g].length - 1}; }));
-    caravans.push({i, units, col: CARAVAN_COL[(i >> 1) % 4]});
+  const models=caravanModels(ctx,CARAVANS);
+  // One shared draw for soft lantern spill. Match the local road slope at each lamp.
+  const spill=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2),
+    new THREE.MeshBasicMaterial({map:halo,transparent:true,depthWrite:false,
+      blending:THREE.AdditiveBlending,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}),CARAVANS*3);
+  spill.frustumCulled=false;
+  spill.material.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',
+      '#include <map_fragment>\n diffuseColor.a *= texture2D(map, vMapUv).a;');
+  };
+  spill.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  group.add(spill);
+  const basis=new THREE.Matrix4(), tint=new THREE.Color();
+  function pool(p,hex,diameter,pulse){
+    const {x,z}=p, d=ctx.camera.position.distanceTo(p);
+    if(d>=65 || diameter<=0 || !spill.material.opacity)return;
+    const h=diameter*.35;
+    const dx=(Y(x+h,z)-Y(x-h,z))/(2*h), dz=(Y(x,z+h)-Y(x,z-h))/(2*h);
+    basis.set(diameter,0,0,x, dx*diameter,1,dz*diameter,Y(x,z)+.085, 0,0,diameter,z, 0,0,0,1);
+    spill.setMatrixAt(spill.count,basis);
+    spill.setColorAt(spill.count++,tint.setHex(hex).lerp(tintWarm,.24).multiplyScalar(pulse*clamp01((65-d)/20)));
   }
-  const mesh = {};
-  for (const g of ['box', 'cyl', 'ball']){
-    mesh[g] = new THREE.InstancedMesh(geom[g], material, slots[g].length); mesh[g].frustumCulled = false; mesh[g].castShadow = mesh[g].receiveShadow = false;
-    slots[g].forEach((p, k) => mesh[g].setColorAt(k, new THREE.Color(p.col)));
-    for (let k = 0; k < slots[g].length; k++) mesh[g].setMatrixAt(k, new THREE.Matrix4().makeScale(0, 0, 0));
-    group.add(mesh[g]);
-  }
+  const tintWarm=new THREE.Color(0xffbc68);
+  const lampAt=[[.3,2.25,.28],null,null,[-2,1.6,1],[.37,1.48,.34]];
+  const caravans=Array.from({length:CARAVANS},(_,i)=>({i,col:CARAVAN_COL[(i>>1)%4]}));
   for (const c of caravans) mover.add(0, -999, 0, c.col, 0, 0.1), mover.add(0, -999, 0, c.col, 0, 0.1), mover.add(0, -999, 0, WHITE, 0, 0.1);
   mover.done();
   const rects = caravans.map(() => OFF.map(() => ({x0: FAR, x1: FAR, z0: FAR, z1: FAR})));
   const fixed = sites.rects.map(r => ({...r}));
   for (const c of caravans) c.rect = false;   // the boxes start out at FAR (above)
-  const base = new THREE.Matrix4(), out = new THREE.Matrix4(), q = new THREE.Quaternion(), P = new THREE.Vector3(), V = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
   const allRects = [...fixed, ...rects.flat(), ...hl.lots.houses.map(h => ({x0: h.x0, x1: h.x1, z0: h.z0, z1: h.z1}))];
 
   return {
@@ -288,26 +333,41 @@ export function buildRoadside(ctx, halo){
       for (const s of sets){ s.mat.uniforms.uK.value = lit; s.mat.uniforms.uScale.value = scale; s.beadMat.color.setScalar(0.3 + HOT * (1 - noon)); }
       const d = Math.hypot(px - mid.x, pz - mid.z), away = clamp01((d - 40) / 220);   // no wash across your face once you are inside it
       for (const g of glows) g.material.opacity = 0.55 * lit * away;
+      models.begin();
+      spill.count=0;
+      spill.material.opacity=.34*(1-noon)**2;
+      mover.beadMat.color.setScalar(.62+2.2*(1-noon));
+      mover.mat.uniforms.uK.value=.035+.39*(1-noon);
       for (const c of caravans){
         const lead = caravanLead(c.i, t, E);
-        c.units.forEach((parts, u) => {
-          const x = unitX(lead, u), z = T.roadZ(x) + lead.dir * LANE, f = routeFade(x, E), y = Y(x, z) + (u === 1 || u === 0 || u === 4 ? Math.abs(Math.sin(t * 3 + c.i + u)) * 0.04 : 0);
-          const dz = (T.roadZ(x + 1) - T.roadZ(x - 1)) / 2 * lead.dir, th = -Math.atan2(dz, lead.dir);
-          base.compose(P.set(x, y, z), q.setFromAxisAngle(UP, th), V.set(f, f, f));
-          for (const {p, idx} of parts) mesh[p.g].setMatrixAt(idx, out.multiplyMatrices(base, p.m));
-        });
+        const travel=SPEED[lead.dir]*t;
+        for(let u=0;u<OFF.length;u++){
+          const x=unitX(lead,u), z=T.roadZ(x)+lead.dir*LANE, f=routeFade(x,E);
+          const slope=(T.roadZ(x+1)-T.roadZ(x-1))/2;
+          const yaw=-Math.atan2(slope*lead.dir,lead.dir);
+          const lamp=models.unit(u,x,Y(x,z),z,yaw,f,travel,c.i,c.col,lampAt[u]);
+          if(lamp){
+            const slot=u===0?0:u===3?1:2;
+            const phase=c.i*2.39+slot*4.1, hex=u===4?WHITE:c.col;
+            const pulse=1+.045*Math.sin(t*5.7+phase)+.029*Math.sin(t*9.2+2*phase);
+            const strength=(u===4 ? .46 : .8)*pulse*f;
+            mover.set(c.i*3+slot,lamp.x,lamp.y,lamp.z,hex,
+              (u===0?1.6:1.14)*f,.116*f,strength);
+            pool(lamp,hex,(u===0?4.6:3.3)*f,strength);
+          }
+        }
+        models.link();
         const inReach = Math.abs(lead.x - px) < RECT_REACH + OFF[4];
         if (inReach){
           c.rect = true;
           unitRects(T, c.i, t, E).forEach((n, u) => Object.assign(rects[c.i][u], n || {x0: FAR, x1: FAR, z0: FAR, z1: FAR}));
         } else if (c.rect){ for (const r of rects[c.i]) r.x0 = r.x1 = r.z0 = r.z1 = FAR; c.rect = false; }
-        const k = c.i * 3, lampPos = (u, slot, hex, sz, bead) => {
-          const x = unitX(lead, u), z = T.roadZ(x) + lead.dir * LANE, f = routeFade(x, E), la = lampAt[u], sg = lead.dir;
-          mover.set(k + slot, x + sg * la[0], Y(x, z) + la[1], z + sg * la[2], hex, sz * f, bead * f);
-        };
-        lampPos(0, 0, c.col, 1.7, 0.13); lampPos(3, 1, c.col, 1.2, 0.1); lampPos(4, 2, WHITE, 1.3, 0.1);
       }
-      for (const g of ['box', 'cyl', 'ball']) mesh[g].instanceMatrix.needsUpdate = true;
+      models.end();
+      if(spill.count){
+        spill.instanceMatrix.needsUpdate=true;
+        spill.instanceColor.needsUpdate=true;
+      }
       mover.touch();
     }
   };

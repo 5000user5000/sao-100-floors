@@ -19,7 +19,7 @@ function updatePlayer(t,dt){
   if(p.grounded&&p.stamina<100){p.stamina=Math.min(100,p.stamina+38*dt);
     if((t*8|0)!==((t-dt)*8|0))kernel.updateHUD()}
   let ix=0,iz=0;
-  if(kernel.started&&!kernel.cineLock&&!kernel.dlgState&&!kernel.choiceEl&&!kernel.loreOpen&&!kernel.exploreOpen&&!p.sitting){ /* cineLock：Boss 演出中凍結移動輸入 */
+  if(kernel.started&&!kernel.cineLock&&!kernel.dlgState&&!kernel.choiceEl&&!kernel.loreOpen&&!kernel.exploreOpen&&!kernel.sharedMenuOpen&&!kernel.uiPanelOpen&&!p.sitting&&!p.lying){ /* cineLock：Boss 演出中凍結移動輸入；面板開啟凍結 */
     if(kernel.keys.KeyW||kernel.keys.ArrowUp)iz+=1;
     if(kernel.keys.KeyS||kernel.keys.ArrowDown)iz-=1;
     if(kernel.keys.KeyA||kernel.keys.ArrowLeft)ix-=1;
@@ -51,9 +51,15 @@ function updatePlayer(t,dt){
     const e=_dynPool[_di]||(_dynPool[_di]={x:0,z:0,r:.34});_di++;e.x=n.pos.x;e.z=n.pos.z;e.r=.34;_dyn.push(e)}
   for(const m of kernel.monsters){if(m.dead>0)continue;
     const e=_dynPool[_di]||(_dynPool[_di]={x:0,z:0,r:0});_di++;e.x=m.pos.x;e.z=m.pos.z;e.r=.8*m.scale;_dyn.push(e)}
-  if(!p.sitting)kernel.resolveCollisions(p.pos,.38,_dyn,p.y);
-  const gy=kernel.floorSupport?kernel.floorSupport(p.pos.x,p.pos.z,p.y):kernel.groundH(p.pos.x,p.pos.z); /* 樓梯/樓板支撐 */
-  if(p.grounded&&gy>=p.y-.55&&gy<=p.y+.62){p.y=gy;p.vy=0} /* 上下樓梯貼合斜面 */
+  // Boss 動態碰撞圓 r1.9（2026-12-27 修復 7）：衝刺不能穿身；近戰判定 5.0m 仍打得到核心
+  if(kernel.bossDynCollider){const bc=kernel.bossDynCollider();
+    if(bc){const e=_dynPool[_di]||(_dynPool[_di]={x:0,z:0,r:0});_di++;
+      e.x=bc.x;e.z=bc.z;e.r=bc.r;_dyn.push(e)}}
+  if(!p.sitting&&!p.lying)kernel.resolveCollisions(p.pos,.38,_dyn,p.y);
+  const gy=kernel.floorSupport?kernel.floorSupport(p.pos.x,p.pos.z,p.y):kernel.groundH(p.pos.x,p.pos.z); /* 樓梯/樓板/平台支撐 */
+  if(p.lying){p.y=p.lying.topY;p.vy=0;p.grounded=true;p.vel.x=p.vel.z=0} /* 躺床：固定床面高度 */
+  else if(p.sitting&&p.sitting.y!==undefined){p.y=p.sitting.y+(p.sitting.yOff||0);p.vy=0;p.grounded=true} /* 坐椅/坐墊高度 */
+  else if(p.grounded&&gy>=p.y-.55&&gy<=p.y+.62){p.y=gy;p.vy=0} /* 上下樓梯貼合斜面 */
   else if(!p.grounded||p.y>gy+.02){
     if(!(p.dashT>0))p.vy-=21*dt;p.y+=p.vy*dt;
     if(p.y<=gy){p.y=gy;p.vy=0;p.grounded=true;p.jumps=0;p.dashT=0;
@@ -71,23 +77,27 @@ function updatePlayer(t,dt){
   // 攻擊時間軸
   let strike=0;
   if(p.atk){
-    const dur=p.atk===3?.62:.44;
+    const dur=(p.atk===3?.62:.44)/(kernel.weaponShop?kernel.weaponShop.mods(p.atk).speed:1);
     p.atkT+=dt/dur;
     if(p.atkT>=.4&&!p.atkHit){p.atkHit=true;kernel.swordHit(p.atk);
       p.vel.x+=Math.sin(p.yaw)*(p.atk===3?4.4:2.6);
       p.vel.z+=Math.cos(p.yaw)*(p.atk===3?4.4:2.6);}
     if(p.atkT>=1){
-      if(p.atkQueue&&p.atk<3){p.atk++;p.atkT=0;p.atkHit=false;p.atkQueue=0;kernel.Snd.swing(p.atk-1);
-        kernel.anim.trail.m.material.uniforms.uCol.value.set([0x6fd4e8,0x8ae8c8,0xffc94d][p.atk-1]);}
-      else{p.atk=0;p.atkQueue=0}
+      if(p.atkQueue){p.atk=p.atkQueue;p.atkT=0;p.atkHit=false;p.atkQueue=0;kernel.Snd.swing(p.atk-1);
+        if(kernel.skillVfx)kernel.skillVfx.begin(p.atk,kernel.weaponShop?kernel.weaponShop.trailColors()[0]:0x6fd4e8);
+        kernel.anim.trail.m.material.uniforms.uCol.value.set((kernel.weaponShop?kernel.weaponShop.trailColors():[0x6fd4e8,0x8ae8c8,0xffc94d])[p.atk-1]);}
+      else{p.atk=0;p.atkQueue=0;if(kernel.skillVfx)kernel.skillVfx.end()}
     }
   }
+  p.inspectT=Math.max(0,(p.inspectT||0)-dt);
   p.ch.root.position.set(p.pos.x,p.y,p.pos.z);
-  p.ch.root.rotation.y=p.yaw;
-  kernel.poseChar(p.ch,t,dt,{speed:p.sitting?0:p.speed,
-    action:p.atk?null:(p.hasFlower&&p.speed<1?"carry":"swordIdle"),
-    sit:!!p.sitting,air:!p.grounded,
-    lookYaw:p.sitting?Math.sin(t*.3)*.5:0,lookPitch:p.sitting?-.08:0});
+  if(p.lying){p.ch.root.rotation.order="YXZ";
+    p.ch.root.rotation.set(-Math.PI/2+.07,p.yaw,0)} /* 躺臥：仰躺、頭朝床頭 */
+  else{p.ch.root.rotation.order="XYZ";p.ch.root.rotation.set(0,p.yaw,0)}
+  kernel.poseChar(p.ch,t,dt,{speed:(p.sitting||p.lying)?0:p.speed,
+    action:p.atk?null:(p.inspectT>0?"arrange":(p.hasFlower&&p.speed<1?"carry":"swordIdle")),
+    sit:!!p.sitting,lie:!!p.lying,air:!p.grounded&&!p.lying,
+    lookYaw:p.sitting?Math.sin(t*.3)*.5:0,lookPitch:p.sitting?-.08:(p.lying?.12:0)});
   if(p.atk)strike=kernel.attackPose(p.ch,p.atk,kernel.clamp(p.atkT,0,1));
   if(p.hurtT>.35){p.ch.torso.rotation.x-=.24;p.ch.torso.rotation.z+=.16;p.ch.head.rotation.x-=.2}
   // 劍光拖尾
@@ -95,22 +105,30 @@ function updatePlayer(t,dt){
   p.ch.root.updateMatrixWorld(true);
   const tip=_tip||(_tip=new kernel.V3()),base=_base||(_base=new kernel.V3());
   kernel.swordTip.getWorldPosition(tip);kernel.swordBase.getWorldPosition(base);
-  if(!_trailPool||_trailPool.length!==tr.N)_trailPool=Array.from({length:tr.N},()=>[new kernel.V3(),new kernel.V3()]);
-  const _pair=_trailPool[_trailI++%tr.N];_pair[0].copy(tip);_pair[1].copy(base); /* 環狀重用軌跡點，不每幀 new V3 */
-  tr.hist.push(_pair);
-  while(tr.hist.length>tr.N)tr.hist.shift();
-  const tp=tr.m.geometry.attributes.position;
-  for(let i=0;i<tr.N;i++){
-    const h=tr.hist[Math.min(i,tr.hist.length-1)]||[tip,base];
-    tp.setXYZ(i*2,h[1].x,h[1].y,h[1].z);
-    tp.setXYZ(i*2+1,h[0].x,h[0].y,h[0].z);
+  const sv=kernel.skillVfx;
+  if(sv&&sv.ready){ /* 共用劍光取代自製緞帶（淨增 phone+1/full+2 draw calls） */
+    tr.m.visible=false;
+    if(p.atk)sv.sample(base,tip);
+  }else{ /* 降級：自製緞帶，環狀重用軌跡點不每幀配置 */
+    tr.m.visible=true;
+    if(!_trailPool||_trailPool.length!==tr.N)_trailPool=Array.from({length:tr.N},()=>[new kernel.V3(),new kernel.V3()]);
+    const _pair=_trailPool[_trailI++%tr.N];_pair[0].copy(tip);_pair[1].copy(base);
+    tr.hist.push(_pair);
+    while(tr.hist.length>tr.N)tr.hist.shift();
+    const tp=tr.m.geometry.attributes.position;
+    for(let i=0;i<tr.N;i++){
+      const h=tr.hist[Math.min(i,tr.hist.length-1)]||[tip,base];
+      tp.setXYZ(i*2,h[1].x,h[1].y,h[1].z);
+      tp.setXYZ(i*2+1,h[0].x,h[0].y,h[0].z);
+    }
+    tp.needsUpdate=true;
+    tr.m.material.uniforms.uOn.value=kernel.damp(tr.m.material.uniforms.uOn.value,p.atk?1:0,p.atk?22:7,dt);
   }
-  tp.needsUpdate=true;
-  tr.m.material.uniforms.uOn.value=kernel.damp(tr.m.material.uniforms.uOn.value,p.atk?1:0,p.atk?22:7,dt);
+  if(sv)sv.update(dt); /* 劍光淡出＋feel，view 供下方相機套用 */
   kernel.anim.blade.material.emissiveIntensity=p.atk?1.5:.08;
-  if(p.atk&&Math.random()<.75)kernel.burst(tip.x,tip.y,tip.z,2,p.atk===3?0xffc94d:0x8ad4e8,.7,.55,0);
+  if(p.atk&&Math.random()<.75)kernel.burst(tip.x,tip.y,tip.z,2,sv?sv.segColors[p.atk-1]:0x8ad4e8,.7,.55,0);
   // 相機
-  const targetFov=p.dashT>0?68:p.sprint&&p.speed>6?63:p.atk===3?58:55;
+  const targetFov=(p.dashT>0?68:p.sprint&&p.speed>6?63:p.atk===3?58:55)-(sv?sv.view.fov:0); /* feel FOV收縮 */
   const _nf=kernel.damp(kernel.camera.fov,targetFov,5,dt);
   if(Math.abs(_nf-kernel.camera.fov)>1e-4){kernel.camera.fov=_nf;kernel.camera.updateProjectionMatrix()} /* fov 未變不重算投影 */
   kernel.cam.shake=Math.max(0,kernel.cam.shake-dt*1.5);
@@ -123,9 +141,9 @@ function updatePlayer(t,dt){
   }else{
     if(!kernel.started)kernel.cam.yaw=Math.sin(t*.11)*.55;
     const inside=kernel.playerInside;
-    const smallIn=inside&&(inside.w*inside.d<=85); // 花坊等小室內
-    const d=smallIn?kernel.ExpansionLogic.SMALL_INTERIOR_CAM_DIST /* 小室內相機 dist 固定 2.1m，斜樑近距淡出配合 */
-      :Math.min(kernel.cam.dist*(innerWidth<640?.86:1),inside?4.4:99);
+    const smallIn=inside&&(inside.w*inside.d<=110); // 擴大後一般住家/店屋
+    const d=smallIn?kernel.ExpansionLogic.SMALL_INTERIOR_CAM_DIST /* 小室內相機 2.9m（擴大後放寬）＋碰撞縮距 */
+      :Math.min(kernel.cam.dist*(innerWidth<640?.86:1),inside?5.2:99);
     const effPitch=inside?Math.max(kernel.cam.pitch,.12):kernel.cam.pitch; /* 室內俯仰下限 */
     const px=p.pos.x,py=p.y+1.72,pz=p.pos.z;
     cx=px+Math.sin(kernel.cam.yaw)*Math.cos(effPitch)*d;
@@ -150,11 +168,13 @@ function updatePlayer(t,dt){
     kernel.camera.position.x=kernel.damp(kernel.camera.position.x,cx,kernel.started?14:3,dt);
     kernel.camera.position.y=kernel.damp(kernel.camera.position.y,cy,kernel.started?11:3,dt);
     kernel.camera.position.z=kernel.damp(kernel.camera.position.z,cz,kernel.started?14:3,dt);
-    if(kernel.cam.shake>0&&!kernel.reduced){
+    if(kernel.cam.shake>0&&!kernel.reduced){ /* Boss/衝刺等自製shake保留，命中shake已由feel接手 */
       kernel.camera.position.x+=(Math.random()-.5)*kernel.cam.shake*.5;
       kernel.camera.position.y+=(Math.random()-.5)*kernel.cam.shake*.4;
     }
+    if(sv){kernel.camera.position.x+=sv.view.x;kernel.camera.position.y+=sv.view.y;kernel.camera.position.z+=sv.view.z}
     kernel.camera.lookAt(px+Math.sin(p.yaw)*.6,py+.25,pz+Math.cos(p.yaw)*.6);
+    if(sv&&sv.view.roll)kernel.camera.rotateZ(sv.view.roll);
   }
   // 太陽陰影跟隨
   const sd=kernel.skyUni.uSunDir.value;

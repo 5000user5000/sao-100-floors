@@ -2,8 +2,11 @@ import { T, cos, sin, leaf, ball, matte, metal, wood } from './kit.js';
 import { hash, key } from './field-plan.js';
 import { worlds, planting, region, local } from './realm-plan.js';
 import { clock } from './field-events.js';
+import { clearing } from './quarry-plan.js';
 import { realmFloor } from './wild.js';
 import { tower } from './layout.js';
+import { clearway } from './kiln-plan.js';
+import { clearway as railway } from './rail-plan.js';
 
 // 山谷和海域沿途的可破壞物不依賴固定機位。每格最多一個穩定錨點。
 const width = 7.8;
@@ -16,6 +19,10 @@ function anchor(i, u, v) {
   const x = (u + 0.16 + (0.68 * (n & 255)) / 255) * width,
     r = (v + 0.16 + (0.68 * ((n >>> 8) & 255)) / 255) * width;
   if (!region(i, x, r, 2)) return;
+  // 蒸汽峽道和窯口前要走人，不放岩堆。
+  if (i === 3 && clearway(x, r, 1.5)) return;
+  // 礦軌、碼頭和決戰的台地也一樣。
+  if (i === 0 && railway(x, r, 2.5)) return;
   const z = tower - r;
   if (Math.abs(x) < 27 && Math.abs(z - (i === 1 ? 127 : 0)) < 24) return;
   return { id: key(u, v), x, r, n };
@@ -66,12 +73,34 @@ export function clusterStream(parent) {
     });
     return total;
   }
+  // 浮木被人或冰面碰到就漂開，不會從身上穿過去。to 是要漂到離原位多遠的地方。
+  const adrift = new Map();
+  function shove(i, h) {
+    const [x, r] = local(i, h);
+    nearby(i, x, r, (p) => {
+      const o = adrift.get(p.id) ?? { x: 0, r: 0, to: { x: 0, r: 0 } },
+        dx = p.x + o.to.x - x,
+        dr = p.r + o.to.r - r,
+        far = Math.hypot(dx, dr),
+        need = h.radius + 1.75;
+      if (far >= need) return;
+      const a = far > 0.05 ? Math.atan2(dx, dr) : (p.n & 255) * 0.0246;
+      o.to = { x: x + need * sin(a) - p.x, r: r + need * cos(a) - p.r };
+      if (!adrift.has(p.id) && adrift.size >= 240) adrift.delete(adrift.keys().next().value);
+      adrift.set(p.id, o);
+      dirty = true;
+    });
+  }
+  let then = 0;
   function draw(i, x, r, reset) {
+    const span = Math.min(0.1, Math.max(0, clock.value - then));
+    then = clock.value;
     const changed =
       i !== last || seed !== planting[i].seed || Math.hypot(lastX - x, lastR - r) > 4 || reset;
     if (changed) {
       visible.length = 0;
       nearby(i, x, r, (p) => {
+        if (i === 4 && clearing(p.x, p.r)) return;
         p.y = realmFloor(i, p.x, p.r);
         visible.push(p);
       });
@@ -111,7 +140,17 @@ export function clusterStream(parent) {
       mesh.setColorAt(k, c.set(color));
     }
     for (const p of visible) {
-      const { id, x, r, y, n } = p,
+      const o = i === 1 && adrift.get(p.id);
+      if (o) {
+        // 剛碰到時漂得快，越來越慢。
+        const k = 1 - Math.exp(-3.4 * span);
+        o.x += (o.to.x - o.x) * k;
+        o.r += (o.to.r - o.r) * k;
+        if (Math.hypot(o.to.x - o.x, o.to.r - o.r) > 0.01) dirty = true;
+      }
+      const { id, y, n } = p,
+        x = p.x + (o ? o.x : 0),
+        r = p.r + (o ? o.r : 0),
         remaining = (marks.get(id) ?? 0) - now;
       const age = life[i] - remaining;
       const f =
@@ -204,8 +243,10 @@ export function clusterStream(parent) {
   return {
     draw,
     hit,
+    shove,
     reset(i) {
       wounds[i].clear();
+      if (i === 1) adrift.clear();
       dirty = true;
     },
     broken(i) {

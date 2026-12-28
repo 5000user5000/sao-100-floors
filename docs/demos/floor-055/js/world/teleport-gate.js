@@ -28,6 +28,9 @@ kernel.portalRings = [];
 (function(){
   var x=0,z=4;
   kernel.lathe("stone",x,0,z,[[3.4,0],[3.4,0.28],[2.9,0.34],[2.9,0.62],[2.3,0.68],[2.3,0.9],[0.001,0.9]],28);
+  /* 圓台三階支撐高度（與 lathe 剖面一致）：玩家/NPC 站上台階不穿透埋腿 */
+  if(kernel.discDeck){kernel.discDeck(x,z,3.4,0.28);kernel.discDeck(x,z,2.9,0.62);
+    kernel.discDeck(x,z,2.3,0.9);}
   kernel.torus("brass",x,0.95,z,2.05,0.07,{rx:Math.PI/2});
   for(var i=0;i<6;i++){var a=i/6*6.283+0.26,px=x+Math.cos(a)*2.75,pz=z+Math.sin(a)*2.75;
     kernel.box("steel",px,2.2,pz,0.5,4.4,0.5,{ry:-a});
@@ -35,7 +38,7 @@ kernel.portalRings = [];
     kernel.sph("crystal",px,5.35,pz,0.24);
     kernel.box("lampGlow",px,3.4,pz,0.14,1.5,0.14,{ry:-a,nouv:1});
     kernel.solid(px,pz,0.7,0.7,0,5);}
-  kernel.solid(x,z,3.6,3.6,0,1.2);
+  /* 中央圓台可站立（支撐見上）；柱體碰撞在上方迴圈逐柱登記，擋住不穿柱 */
   var ringMat=kernel.std({color:0x8fcbe8,emissive:0x2f7fb8,emissiveIntensity:1.5,roughness:.2,metalness:.6});
   var goldMat=kernel.std({color:0xc9a04e,emissive:0x6a4a12,emissiveIntensity:.5,roughness:.25,metalness:1});
   [[2.5,0.09,ringMat,0],[2.15,0.06,goldMat,0.5],[2.85,0.05,ringMat,-0.35]].forEach(function(r,i){

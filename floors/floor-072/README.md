@@ -105,6 +105,7 @@ human_curator: "@xela0227"
 | [`audio.md`](./audio.md) | 音樂規格 |
 | [`economy.md`](./economy.md) | 情報經濟規格 |
 | [`symbols.md`](./symbols.md) | 符號系統：12 基礎符號、三圈文法、假符號規則 |
+| [`images/concept-symbols.jpg`](./images/concept-symbols.jpg) | 十二基礎符號正式圖 |
 | [`items/`](./items/README.md) | 道具目錄（35 件）與 LA 規格 |
 | [`npcs/`](./npcs/) | NPC 人物卡（賽勒斯、薇拉、托瑪） |
 | [`quests/`](./quests/) | 主線與三條支線任務 |

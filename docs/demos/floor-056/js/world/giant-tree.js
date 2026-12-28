@@ -172,6 +172,12 @@ function buildTree(){
   kernel.put("fabric",kernel.PLANE(1.28,.72),.55,.88,2.15,{rx:-Math.PI/2,ry:.08,col:0xd8c9a4});
   kernel.put("wood",kernel.RB(1.7,.09,.42,.02),-1.65,.5,2.25);
   [-.7,.7].forEach(o=>kernel.put("log",kernel.RB(.12,.5,.38,.02),-1.65+o,.25,2.25));
+  {const bp=kernel.worldPt(-1.65,0,2.25); // 瞭望台長凳可坐
+   if(kernel.addFurniture)kernel.addFurniture("chair",bp.x,ly,bp.z,-la,
+     "瞭望台長凳",{seatY:.55});}
+  {const sp=kernel.worldPt(2.48,1.5,-.25); // 望遠鏡目鏡世界座標（combat 用）
+   kernel.lookoutSpyglass={x:sp.x,y:sp.y,z:sp.z,
+     yaw:Math.atan2(Math.cos(-la),-Math.sin(-la))};}
   kernel.lanternHead(2.55,2.15,2.45,1);kernel.lanternHead(2.55,2.15,-2.45,1);
   const tw=kernel.worldPt(.55,0,2.15);
   kernel.collideBox(tw.x,tw.z,.82,.5,-la,{y0:ly,y1:ly+.92,kind:"charttable",los:false});

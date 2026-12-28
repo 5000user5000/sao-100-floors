@@ -4,8 +4,9 @@
     python systems/cardinal/convert_floors.py --out DIR [--only floor-001 ...] [--floors floors] [--seed-sdk PATH]
 
 The converter reads the seed-era floor shape (README.md, environment.yaml, optional boss.md/audio.md) and the
-per-floor NPC and quest folders (npcs/*.md, quests/*.md). Extra files are copied unchanged and extra fields are
-kept in zones/<zone>/cardinal-extras.yaml as a nested tree, unless the source would hit a path the Seed loader
+per-floor NPC and quest folders (npcs/*.md, quests/*.md). A floor too large for one zone may split itself: every
+directory floors/<floor>/areas/<area>/ has the same shape and becomes a zone of its own, zones/<floor>-<area>.
+Extra files are copied unchanged and extra fields are kept in zones/<zone>/cardinal-extras.yaml as a nested tree, unless the source would hit a path the Seed loader
 reads (world-pack.yaml, environment.yaml, personas/, zones/). It never guesses missing knowledge limits, appearance
 conditions or mutually exclusive branches; missing Seed-required data is listed and the floor is refused.
 
@@ -115,6 +116,10 @@ def is_level_range(v) -> bool:           # "1-10" (ASCII digits only, bounded le
     return bool(m) and int(m.group(1)) <= int(m.group(2))
 
 
+def is_quest_level_range(v) -> bool:     # "17-21": both ends as a quest's one level is written, 1 to 999
+    return is_level_range(v) and all(re.fullmatch(r"[1-9][0-9]{0,2}", end) for end in v.split("-"))
+
+
 def is_seed_name(v) -> bool:
     return isinstance(v, str) and bool(SEED_NAME.match(v))
 
@@ -173,6 +178,8 @@ BODY_RECURSIVE_RESERVED_KEYS = frozenset({"flag_rules", "world_flags_set"}) | RU
 REQUIRED_FILES = ("README.md", "environment.yaml")
 PASSTHROUGH = ("boss.md", "audio.md")          # copied unchanged; the Seed runtime does not read them
 IGNORED_DIRS = ("images",)                     # reference art for humans; not copied
+AREAS_DIR = "areas"                            # further zones of one floor; read by read_floors(), not copied
+AREA_NAME = re.compile(r"[a-z][a-z0-9]*(?:-[a-z0-9]+)*\Z")
 
 # world-pack.yaml keys the Seed manifest accepts; everything else must be listed in DROPPED_MANIFEST_KEYS.
 SEED_MANIFEST = {
@@ -239,12 +246,15 @@ class Floor:
     passthrough: dict[str, bytes] = field(default_factory=dict)
     differences: list[str] = field(default_factory=list)
     extras: list[str] = field(default_factory=list)              # human-readable preserved-extras lines
+    notes: list[str] = field(default_factory=list)               # for the author to look at; printed, in no file
     extra_fields: dict[str, dict] = field(default_factory=dict)  # source relative path -> extra field values
     preserved: dict[str, bytes] = field(default_factory=dict)    # source extra files copied unchanged
     generated_npcs: dict[str, bytes] = field(default_factory=dict)
     generated_quests: dict[str, bytes] = field(default_factory=dict)
     source_paths: dict[str, str] = field(default_factory=dict)
     quest_declared_flags: dict[str, set[str]] = field(default_factory=dict)  # rel -> author-declared flags
+    parent: str | None = None                  # the floor's directory name when this is one of its areas
+    env_read: bool = False                     # environment.yaml is there and is a mapping
 
 
 # Same pattern and newline normalisation as the Seed loader (theseed.pack.loader): CRLF first, then a lone CR.
@@ -577,24 +587,27 @@ def parse_yaml_diag(text: str, first_line: int = 1):
     return data, None
 
 
-NPC_FENCE_OPEN = re.compile(r"^```yaml[ \t]*$")
-NPC_FENCE_CLOSE = re.compile(r"^```[ \t]*$")
+# A block opens with ```yaml or ~~~yaml and closes with the same three marks.
+NPC_FENCE_OPEN = re.compile(r"^(```|~~~)yaml[ \t]*$")
+NPC_FENCE_CLOSE = {mark: re.compile(rf"^{mark}[ \t]*$") for mark in ("```", "~~~")}
 ANY_FENCE = re.compile(r"`{3,}|~{3,}")
 
 
 def split_yaml_blocks(body: str):
-    """Read only column-0 ```yaml blocks; empty blocks are valid and consume only their own closing fence.
+    """Read only column-0 ```yaml (or ~~~yaml) blocks; empty blocks are valid and consume only their own closing fence.
 
     Used for generated cards/tests; NPC conversion additionally rejects comments, misplaced markers and nesting.
     """
     blocks = []
     buf = None
+    mark = ""
     for line in normalize_newlines(body).split("\n"):
         if buf is None:
-            if NPC_FENCE_OPEN.fullmatch(line):
-                buf = []
+            opened = NPC_FENCE_OPEN.fullmatch(line)
+            if opened:
+                buf, mark = [], opened.group(1)
             continue
-        if NPC_FENCE_CLOSE.fullmatch(line):
+        if NPC_FENCE_CLOSE[mark].fullmatch(line):
             blocks.append("\n".join(buf))
             buf = None
         else:
@@ -610,47 +623,50 @@ def _raw_body_yaml_blocks(body: str, rel: str, line_offset: int, errors: list[st
             line = line_offset + body[:match.start()].count("\n") + 1
             kind = "HTML comment" if body.startswith("<!--", match.start()) else "raw HTML tag"
             errors.append(f"{SOURCE_CONTRACT} {rel}:{line}: NPC body contains a {kind}; refusing the file "
-                          "(move settings to a column-0 ```yaml block)")
+                          "(move settings to a column-0 ```yaml block or ~~~yaml block)")
             return None
     elif "<!--" in body:
         line = line_offset + body[:body.index("<!--")].count("\n") + 1
         errors.append(f"{SOURCE_CONTRACT} {rel}:{line}: {subject} body contains an HTML comment; refusing the file "
-                      "(use structured frontmatter or a column-0 ```yaml block)")
+                      "(use structured frontmatter or a column-0 ```yaml block or ~~~yaml block)")
         return None
     blocks = []
     buf = None
+    mark = ""
     start_line = 0
     for index, line in enumerate(normalize_newlines(body).split("\n"), 1):
         if buf is None:
-            if NPC_FENCE_OPEN.fullmatch(line):
-                buf = []
+            opened = NPC_FENCE_OPEN.fullmatch(line)
+            if opened:
+                buf, mark = [], opened.group(1)
                 start_line = index
                 continue
             if ANY_FENCE.search(line):
                 errors.append(f"{SOURCE_CONTRACT} {rel}:{line_offset + index}: {subject} fence marker must be at "
-                              "column 0 as a ```yaml block opener; refusing the file")
+                              "column 0 as a ```yaml or ~~~yaml block opener; refusing the file")
                 return None
             continue
-        if NPC_FENCE_CLOSE.fullmatch(line):
+        if NPC_FENCE_CLOSE[mark].fullmatch(line):
             blocks.append((line_offset + start_line + 1, "\n".join(buf)))
             buf = None
             continue
         if ANY_FENCE.search(line):
             errors.append(f"{SOURCE_CONTRACT} {rel}:{line_offset + index}: nested or misplaced fence marker inside "
-                          f"a ```yaml block in {subject} body; refusing the file")
+                          f"a {mark}yaml block in {subject} body; refusing the file")
             return None
         buf.append(line)
     if buf is not None:
-        errors.append(f"{SOURCE_CONTRACT} {rel}:{line_offset + start_line}: unclosed ```yaml block in {subject} "
+        errors.append(f"{SOURCE_CONTRACT} {rel}:{line_offset + start_line}: unclosed {mark}yaml block in {subject} "
                       "body; refusing the file")
         return None
     return blocks
 
 
-def _first_reserved_quest_key(raw_block: str, block_line: int):
+def _first_reserved_quest_key(raw_block: str, block_line: int, quest_id=None):
     """Report a quest field key in a body YAML block within the normal depth/node limits.
 
     Top-level mapping keys use the full quest-field set; nested mappings/sequences only refuse flag-semantic keys.
+    A top-level `quest_id` that only repeats the frontmatter's says nothing new and is let through.
     """
     loader = StrictLoader(raw_block)
     nodes = 0
@@ -667,6 +683,10 @@ def _first_reserved_quest_key(raw_block: str, block_line: int):
             if isinstance(node, MappingNode):
                 reserved_keys = QUEST_BODY_RESERVED_KEYS if depth == 0 else BODY_RECURSIVE_RESERVED_KEYS
                 for key_node, value_node in node.value:
+                    if depth == 0 and isinstance(key_node, ScalarNode) and key_node.value == "quest_id" \
+                            and isinstance(value_node, ScalarNode) and is_text(quest_id) \
+                            and value_node.tag == YAML_TAG_PREFIX + "str" and value_node.value == quest_id:
+                        continue
                     if isinstance(key_node, ScalarNode) and key_node.value in reserved_keys:
                         marks = loader.mapping_key_marks.get((id(node), id(key_node)), [])
                         mark = marks[0] if marks else key_node.start_mark
@@ -730,7 +750,7 @@ def _first_misplaced_rule_subfield(raw_front: str, first_line: int = 2):
         loader.dispose()
 
 
-def _validate_quest_body(body: str, rel: str, line_offset: int, errors: list[str]) -> bool:
+def _validate_quest_body(body: str, rel: str, line_offset: int, errors: list[str], quest_id=None) -> bool:
     blocks = _raw_body_yaml_blocks(body, rel, line_offset, errors, "quest")
     if blocks is None:
         return False
@@ -742,7 +762,7 @@ def _validate_quest_body(body: str, rel: str, line_offset: int, errors: list[str
                           "refusing the file")
             return False
         if parsed is not None:
-            reserved = _first_reserved_quest_key(raw_block, block_line)
+            reserved = _first_reserved_quest_key(raw_block, block_line, quest_id)
             if reserved is not None:
                 key, line = reserved
                 if key in RULE_SUBFIELDS:
@@ -790,6 +810,35 @@ def check_readme_body(body: str, out: list[str]) -> None:
     if not places:
         out.append(f"{SOURCE_CONTRACT} README.md: no places (a `## ` heading with "
                    "空間／地圖／Map／Layout and `- **地點**` bullets under it)")
+
+
+# As the Seed's own `extract_places` reads them (theseed.world.state; a test holds the two together). It gives the first of a
+# name alone, so it cannot say which are written twice.
+SEED_PLACE = re.compile(r"^(\s*)[-*]\s+\*\*([^*]+)\*\*")
+SEED_MAP_HEADING = re.compile(MAP_HEADING.pattern, re.I)
+
+
+def seed_places(body: str) -> list[tuple[str, int]]:
+    """(name, line) of every bullet the Seed takes for a place, repeated ones too."""
+    found, in_map = [], False
+    for number, line in enumerate(body.splitlines(), 1):
+        if line.startswith("## "):
+            in_map = bool(SEED_MAP_HEADING.search(line))
+        elif in_map and (place := SEED_PLACE.match(line)):
+            name = re.split(r"[（(／/]", place[2].split("：")[-1].strip())[0].strip(" ）)")
+            if len(name) >= 2:
+                found.append((name, number))
+    return found
+
+
+def repeated_places(body: str) -> list[str]:
+    """A note for each place written more than once (`石橋鎮`, `石橋鎮（Stone Bridge）`): the Seed looks up the first of a name
+    alone, and its audit does not say so."""
+    lines: dict[str, list[int]] = {}
+    for name, number in seed_places(body):
+        lines.setdefault(name, []).append(number)
+    return [f"README.md: the place {name!r} is written {len(at)} times (lines {', '.join(map(str, at))} below the frontmatter): "
+            "the Seed keeps the first alone; give the others names of their own" for name, at in lines.items() if len(at) > 1]
 
 
 def _mapping(value, path: str, out: list[str]) -> dict:
@@ -1296,7 +1345,8 @@ def _first_symlink_ancestor(path: Path) -> str | None:
 def _scan_floor_fd(path: Path, floor: Floor, root: Path, rel_parts: list[str]) -> dict:
     """Read the floor tree from one opened floor descriptor; every nested open is descriptor-relative."""
     diff = floor.differences
-    scan = {"readme": None, "env": None, "npcs": [], "quests": [], "passthrough": {}, "present": set()}
+    scan = {"readme": None, "env": None, "npcs": [], "quests": [], "passthrough": {}, "present": set(),
+            "areas": False}
     try:
         root_fd = os.open(root, OPEN_DIR_FLAGS)
     except OSError as e:
@@ -1341,9 +1391,11 @@ def _scan_floor_fd(path: Path, floor: Floor, root: Path, rel_parts: list[str]) -
             if stat.S_ISLNK(st.st_mode):
                 diff.append(f"{CONVERTER_LIMIT} {rel}: a link (this converter reads no links)")
                 continue
-            if name in IGNORED_DIRS:
+            if name in IGNORED_DIRS or name == AREAS_DIR:
                 if not stat.S_ISDIR(st.st_mode):
                     diff.append(f"{SOURCE_CONTRACT} {rel}: must be a directory")
+                elif name == AREAS_DIR:
+                    scan["areas"] = True
                 continue
             if name in ("npcs", "quests"):
                 if not stat.S_ISDIR(st.st_mode):
@@ -1453,7 +1505,8 @@ def _scan_floor_fd(path: Path, floor: Floor, root: Path, rel_parts: list[str]) -
 def _scan_floor_path(path: Path, floor: Floor) -> dict:
     """Path-based fallback for platforms without descriptor-relative calls."""
     diff = floor.differences
-    scan = {"readme": None, "env": None, "npcs": [], "quests": [], "passthrough": {}, "present": set()}
+    scan = {"readme": None, "env": None, "npcs": [], "quests": [], "passthrough": {}, "present": set(),
+            "areas": False}
     bad_reparse = _first_reparse_point(path)
     if bad_reparse:
         diff.append(f"{CONVERTER_LIMIT} {path.name}: reparse point/junction in source path {bad_reparse}")
@@ -1475,9 +1528,11 @@ def _scan_floor_path(path: Path, floor: Floor) -> dict:
         if _is_reparse_point(entry):
             diff.append(f"{CONVERTER_LIMIT} {rel}: a reparse point/junction (this converter reads no links)")
             continue
-        if rel in IGNORED_DIRS:
+        if rel in IGNORED_DIRS or rel == AREAS_DIR:
             if not entry.is_dir():
                 diff.append(f"{SOURCE_CONTRACT} {rel}: must be a directory")
+            elif rel == AREAS_DIR:
+                scan["areas"] = True
             continue
         if rel in ("npcs", "quests"):
             if not entry.is_dir():
@@ -1544,11 +1599,93 @@ def _scan_floor_path(path: Path, floor: Floor) -> dict:
     return scan
 
 
-def read_floor(path: Path, root: Path | None = None) -> Floor:
-    """Read one floor; `differences` holds only blocking errors. Extra files/fields go to `extras`."""
-    floor = Floor(name=path.name, path=path)
+def read_floors(path: Path, root: Path) -> list[Floor]:
+    """A floor and its areas (floors/<floor>/areas/<area>/), each a zone of its own."""
+    floors = [read_floor(path, root=root)]
+    areas = path / AREAS_DIR
+    # What the floor's own reading refuses (a link on the way, a floor outside the root) is not looked into either. This is no
+    # guard against somebody who changes the directories while they are read (CONVERSION.md, section 5): each area's files are
+    # opened beneath the root, link by link refused, as a floor's are, but a name put here meanwhile may be listed.
+    try:
+        if ".." in areas.parts or not areas.is_relative_to(root) or _first_symlink_ancestor(areas) \
+                or _first_reparse_point(areas) or not areas.is_dir():
+            return floors
+        entries = sorted(areas.iterdir(), key=lambda p: p.name)
+    except OSError as e:
+        floors[0].differences.append(f"{CONVERTER_LIMIT} {AREAS_DIR}/: cannot be listed ({e.strerror or type(e).__name__})")
+        return floors
+    for entry in entries:
+        wrong = _area_problem(entry, path.name)
+        if wrong:
+            floors[0].differences.append(f"{wrong[0]} {AREAS_DIR}/{ascii(entry.name)}: {wrong[1]}")
+        else:
+            floors.append(read_floor(entry, root=root, parent=path.name))
+    if not any(floor.differences for floor in floors):
+        _note_area_order(floors)
+    return floors
+
+
+def _area_problem(entry: Path, parent: str) -> tuple[str, str] | None:
+    """(whose rule, what is wrong) of one name in areas/."""
+    try:
+        mode = entry.lstat().st_mode
+        if stat.S_ISLNK(mode):
+            return CONVERTER_LIMIT, "a link (this converter reads no links)"
+        if _is_reparse_point(entry):
+            return CONVERTER_LIMIT, "a reparse point/junction (this converter reads no links)"
+    except OSError as e:
+        return CONVERTER_LIMIT, f"cannot be inspected ({e.strerror or type(e).__name__})"
+    if not stat.S_ISDIR(mode):
+        return SOURCE_CONTRACT, "must be a directory"
+    if not AREA_NAME.match(entry.name):
+        return SOURCE_CONTRACT, ("an area's name begins with a lower-case letter and goes on with lower-case letters, digits "
+                                 "and single hyphens (w01-gate, not 01-gate)")
+    if not is_seed_name(f"{parent}-{entry.name}"):
+        return SEED_REQUIRED, (f"the zone id {parent}-<area> has at most 64 characters, so an area's name has at most "
+                               f"{63 - len(parent)}; this one has {len(entry.name)}")
+    return None
+
+
+def _note_area_order(floors: list[Floor]) -> None:
+    """The Seed lists zones by the letters of their directories: w10 comes before w2. Said only where numbers written
+    equally long would change the order (`a-gate` and `a1-gate` stay as they are)."""
+    width = max((len(digits) for floor in floors[1:] for digits in re.findall(r"[0-9]+", floor.path.name)), default=0)
+
+    def padded(floor: Floor) -> tuple[str, str]:
+        return re.sub(r"[0-9]+", lambda digits: digits[0].zfill(width), floor.path.name), floor.path.name
+
+    by_letters = sorted(floors[1:], key=lambda floor: floor.path.name)
+    if by_letters != sorted(floors[1:], key=padded):
+        floors[0].notes.append("areas: listed by their directories in this order: "
+                                + ", ".join(floor.path.name for floor in by_letters)
+                                + "; to have them by number, write the numbers equally long (w02, w10)")
+
+
+def refuse_shared_ids(floors: list[Floor]) -> None:
+    """A zone id is one zone's alone: a save goes by it, and zones that state none are all the same zone to it. An older
+    Seed's audit does not say so."""
+    first: dict[str | None, Floor] = {}
+    for floor in floors:
+        if not floor.env_read:
+            continue                                    # (refused already: there is no file to state one)
+        zone_id = floor.env.get("zone_id")
+        if zone_id is not None and not isinstance(zone_id, str) or first.setdefault(zone_id, floor) is floor:
+            continue                                    # (what is no text was refused where it was read)
+        if zone_id is not None:
+            floor.differences.append(f"{SOURCE_CONTRACT} environment.yaml: zone_id {ascii(zone_id)} is already that of "
+                                     f"{source_of(first[zone_id])}")
+        else:
+            floor.differences.append(f"{SEED_REQUIRED} environment.yaml: zone_id is missing, as it is in "
+                                     f"{source_of(first[None])}: a save could not tell the two apart; give each its own")
+
+
+def read_floor(path: Path, root: Path | None = None, parent: str | None = None) -> Floor:
+    """Read one floor; `differences` holds only blocking errors. Extra files/fields go to `extras`.
+
+    `parent` is the floor directory's name when `path` is one of its areas."""
+    floor = Floor(name=f"{parent}-{path.name}" if parent else path.name, path=path, parent=parent)
     diff = floor.differences
-    m = FLOOR_DIR.match(path.name)
+    m = FLOOR_DIR.match(parent or path.name)
     if not m:
         diff.append(f"{SOURCE_CONTRACT} {path.name}: the directory name must be floor-NNN")
     root = Path(root) if root is not None else path.parent
@@ -1601,6 +1738,7 @@ def read_floor(path: Path, root: Path | None = None) -> Floor:
                     extra = extra_tree(meta, REFERENCE_README) or {}
                     _add_extras(floor, "README.md", extra)
             check_readme_body(floor.body, diff)
+            floor.notes += repeated_places(floor.body)
 
     if scan["env"] is not None:
         env_data, parse_error = parse_yaml_diag(scan["env"])
@@ -1614,7 +1752,7 @@ def read_floor(path: Path, root: Path | None = None) -> Floor:
                 diff.append(f"{SOURCE_CONTRACT} environment.yaml: the file: must be a mapping")
             else:
                 env_data = normalize_environment(env_data)
-                floor.env = env_data
+                floor.env, floor.env_read = env_data, True
                 sub = []
                 validate_environment(env_data, sub)
                 diff.extend(sub)
@@ -1622,6 +1760,10 @@ def read_floor(path: Path, root: Path | None = None) -> Floor:
                 _add_extras(floor, "environment.yaml", extra)
 
     env_zone = floor.env.get("zone_id") if isinstance(floor.env, dict) else None
+    if parent and scan["areas"]:
+        diff.append(f"{SOURCE_CONTRACT} {AREAS_DIR}/: an area has no areas of its own; put them beside it")
+    if parent and floor.env_read and env_zone != floor.name:
+        diff.append(f"{SOURCE_CONTRACT} environment.yaml: zone_id must be {floor.name!r} (the floor and the area's name)")
     if "zone_id" in floor.meta:
         rz = floor.meta.get("zone_id")
         if not is_text(rz):
@@ -1691,8 +1833,112 @@ def _normalized_appears_when(raw) -> dict | None:
     return {"requires_flags": list(raw["requires_flags"])}
 
 
+# The keys convert_npc() reads: of the frontmatter, and of the persona.
+CARD_FRONTMATTER_KEYS = frozenset({"character_id", "npc_id", "name_zh", "name", "name_en", "role", "is_ai_npc", "height_m",
+                                   "aliases", "appears_when"})
+PERSONA_KEYS = frozenset({"speech_style", "knowledge_scope", "does_not_know", "knowledge_boundaries", "knowledge_boundary",
+                          "unknown_scope", "values", "daily_routine", "boundaries", "appears_when"})
+# What makes a file in npcs/ a card: any of them, at the top of its frontmatter or of a yaml block. Without one it is a
+# document about the residents (a common timetable, for example).
+CARD_TOP_KEYS = CARD_FRONTMATTER_KEYS | PERSONA_KEYS | {"persona", "knowledge_tiers", "deepening"}
+# What only a card says, however deep it is written: `appears_when` too, since a condition that is only kept would hold nobody back.
+CARD_KEYS = frozenset({"persona", "speech_style", "knowledge_scope", "appears_when"})
+
+
+def has_card_key(value) -> bool:
+    """Whether one of CARD_KEYS is written anywhere in a parsed value."""
+    left = [value]
+    while left:
+        value = left.pop()
+        if isinstance(value, dict):
+            if CARD_KEYS.intersection(value):
+                return True
+            left += value.values()
+        elif isinstance(value, list):
+            left += value
+    return False
+
+
+def is_npc_document(meta: dict, body: str) -> bool:
+    """Judged by the keys as they are parsed. What cannot be read for certain (a fence out of place, a block that does not
+    parse) is no document: it goes on as a card, and is refused with the reason."""
+    if not meta or CARD_TOP_KEYS.intersection(meta):
+        return False
+    blocks = _raw_body_yaml_blocks(body, "", 0, [], "NPC")
+    if blocks is None:
+        return False
+    if has_card_key(meta):
+        return False
+    for _, raw in blocks:
+        parsed, error = parse_yaml_diag(raw)
+        if error or isinstance(parsed, dict) and CARD_TOP_KEYS.intersection(parsed) or has_card_key(parsed):
+            return False
+    return True
+
+
+def document_hint(meta: dict | None, blocks: list | None = ()) -> str:
+    """What to add to a refusal when the file may be a document about the residents (nothing for what is surely a card).
+    `blocks`: its yaml blocks as they are parsed; None when the body could not be read."""
+    if not meta:
+        return ("; a document about the residents needs a frontmatter that is not empty, with its heading as `title` "
+                "and not `name` (CONVERSION.md, section 1)")
+    if CARD_TOP_KEYS.intersection(meta) - {"name"}:
+        return ""
+    tops = [block for block in blocks or () if isinstance(block, dict)]
+    advice = []
+    if "name" in meta or any("name" in block for block in tops):
+        advice.append("gives its heading as `title`, not `name`")
+    if blocks is None:
+        advice.append("is read by the same rules")
+    if has_card_key(meta):
+        advice.append("has no key of a card in its frontmatter, however deep")
+    if any(CARD_TOP_KEYS.intersection(block) - {"name"} for block in tops) or any(map(has_card_key, blocks or ())):
+        advice.append("has no key of a card in a block")
+    return f"; a document about the residents {', and '.join(advice)} (CONVERSION.md, section 1)" if advice else ""
+
+
+def same_value(a, b) -> bool:
+    """Equal, and of the same types all the way down (`true` is not 1)."""
+    if type(a) is not type(b):
+        return False
+    if isinstance(a, dict):
+        return a.keys() == b.keys() and all(same_value(a[key], b[key]) for key in a)
+    if isinstance(a, list):
+        return len(a) == len(b) and all(map(same_value, a, b))
+    return a == b
+
+
+def merge_blocks(first: dict, later: dict, where: tuple[str, ...] = ()) -> tuple[dict, list[str]]:
+    """`first` with what only `later` has, and the paths both give with different values (nothing is chosen there)."""
+    out, clashes = dict(first), []
+    for key, value in later.items():
+        if key not in out:
+            out[key] = value
+        elif isinstance(out[key], dict) and isinstance(value, dict):
+            out[key], inner = merge_blocks(out[key], value, where + (str(key),))
+            clashes += inner
+        elif not same_value(out[key], value):
+            clashes.append(".".join(where + (str(key),)))
+    return out, clashes
+
+
+def unaware_lists(persona: dict, blocks: list) -> list[tuple[str, object]]:
+    """(where, value) of every `unaware` list of a card: the third of the three tiers of knowledge (`knows_well`,
+    `heard_of`, `unaware`) that floors write in the persona, in a block of its own or under `deepening`."""
+    places = [("persona.knowledge_boundary", persona.get("knowledge_boundary"))]
+    for block in blocks:
+        if isinstance(block, dict):
+            deeper = block.get("deepening")
+            places += [("knowledge_boundary", block.get("knowledge_boundary")),
+                       ("knowledge_tiers", block.get("knowledge_tiers")),
+                       ("deepening.knowledge_boundary", deeper.get("knowledge_boundary") if isinstance(deeper, dict) else None)]
+    return [(f"{where}.unaware", tiers["unaware"]) for where, tiers in places
+            if isinstance(tiers, dict) and "unaware" in tiers]
+
+
 def convert_npc(floor: Floor, path: Path, errors: list[str], text: str | None = None) -> bytes | None:
-    """Turn a floor npcs/*.md dossier (frontmatter + one ```yaml persona block) into a Seed NPC card."""
+    """Turn a floor npcs/*.md dossier (frontmatter + ```yaml persona block) into a Seed NPC card. A document that is not
+    a card is kept in the extras and gives None without an error (the Seed reads every npcs/*.md as a card)."""
     rel = f"npcs/{path.name}"
     if text is None:
         try:
@@ -1705,7 +1951,7 @@ def convert_npc(floor: Floor, path: Path, errors: list[str], text: str | None = 
     front, body = split_frontmatter(normalized_text)
     if front is None:
         errors.append(f"{SOURCE_CONTRACT} {rel}: no frontmatter (--- lines); "
-                      "expected character_id/name_zh and a persona yaml block")
+                      "expected character_id/name_zh and a persona yaml block" + document_hint(None))
         return None
     body_line_offset = normalized_text[:len(normalized_text) - len(body)].count("\n")
     meta, parse_error = parse_yaml_diag(front, 2)
@@ -1718,12 +1964,18 @@ def convert_npc(floor: Floor, path: Path, errors: list[str], text: str | None = 
     if not isinstance(meta, dict):
         errors.append(f"{SOURCE_CONTRACT} {rel}: frontmatter must be a mapping")
         return None
+    if is_npc_document(meta, body):
+        floor.extras.append(f"{rel}: not an NPC card (no id, no name, no persona); kept as a document")
+        _add_extras(floor, rel, {"frontmatter": meta, "markdown_body": body})
+        return None
 
     raw_blocks = _raw_body_yaml_blocks(body, rel, body_line_offset, errors, "NPC")
     if raw_blocks is None:
+        errors[-1] += document_hint(meta, None)
         return None
     if not raw_blocks:
-        errors.append(f"{CONVERTER_LIMIT} {rel}: must contain a ```yaml block with persona (found 0 yaml blocks)")
+        errors.append(f"{CONVERTER_LIMIT} {rel}: must contain a ```yaml or ~~~yaml block with persona (found 0 yaml blocks)"
+                      + document_hint(meta))
         return None
     candidates = []
     other_blocks = []
@@ -1742,13 +1994,19 @@ def convert_npc(floor: Floor, path: Path, errors: list[str], text: str | None = 
             other_blocks.append({"block": block_no, "raw": raw_block})
     if not candidates:
         errors.append(f"{CONVERTER_LIMIT} {rel}: no yaml block holds a persona mapping "
-                      f"(found {len(raw_blocks)} yaml blocks)")
+                      f"(found {len(raw_blocks)} yaml blocks)"
+                      + document_hint(meta, list(parsed_blocks.values())))
         return None
-    if len(candidates) > 1:
-        errors.append(f"{CONVERTER_LIMIT} {rel}: more than one yaml block holds a persona mapping "
-                      f"(blocks {', '.join(str(c[0]) for c in candidates)})")
-        return None
-    persona_block_no, block, _ = candidates[0]
+    persona_blocks = {no for no, _, _ in candidates}
+    block = candidates[0][1]
+    for index, (block_no, later, _) in enumerate(candidates[1:], 1):
+        # a card written in parts: a later block adds what the earlier ones lack
+        block, clashes = merge_blocks(block, later)
+        if clashes:
+            against = [no for no, earlier, _ in candidates[:index] if merge_blocks(earlier, later)[1]]
+            errors.append(f"{SOURCE_CONTRACT} {rel}: yaml blocks {', '.join(map(str, against + [block_no]))} disagree "
+                          f"on {', '.join(clashes)}; refusing to choose one")
+            return None
     persona_src = block["persona"]
 
     if meta.get("character_id") is not None and meta.get("npc_id") is not None \
@@ -1806,10 +2064,17 @@ def convert_npc(floor: Floor, path: Path, errors: list[str], text: str | None = 
                       "(Seed requires it)")
 
     for key in ("does_not_know", "knowledge_boundaries", "knowledge_boundary", "unknown_scope"):
+        if key == "knowledge_boundary" and isinstance(persona_src.get(key), dict):
+            continue                            # tiers of knowledge, not a list: see unaware_lists
         if key in persona_src:
             values = _explicit_text_list(persona_src.get(key), rel, f"persona.{key}", errors)
             if values:
                 structured_does_not.append((f"persona.{key}", values))
+    # every `unaware` is checked, and used only where the author wrote no does_not_know
+    unaware = [(where, _explicit_text_list(raw, rel, where, errors))
+               for where, raw in unaware_lists(persona_src, list(parsed_blocks.values()))]
+    if not structured_does_not:
+        structured_does_not += [(where, values) for where, values in unaware if values]
     if structured_does_not:
         _, first_values = structured_does_not[0]
         if any(values != first_values for _, values in structured_does_not[1:]):
@@ -1879,14 +2144,14 @@ def convert_npc(floor: Floor, path: Path, errors: list[str], text: str | None = 
         if path != ("appears_when",):
             appears_invalid.append(("frontmatter", path))
     for no, parsed in parsed_blocks.items():
-        label = "yaml_block" if no == persona_block_no else f"yaml_block {no}"
+        label = "yaml_block" if persona_blocks == {no} else f"yaml_block {no}"
         if isinstance(parsed, dict) and "appears_when" in parsed:
             appears_entries.append((label, parsed["appears_when"]))
         allowed = {("appears_when",)}
-        if no == persona_block_no:
+        if no in persona_blocks:
             allowed.add(("persona", "appears_when"))
-            if "appears_when" in persona_src:
-                appears_entries.append(("persona", persona_src["appears_when"]))
+            if "appears_when" in parsed["persona"]:
+                appears_entries.append(("persona", parsed["persona"]["appears_when"]))
         for path in _appears_when_paths(parsed):
             if path not in allowed:
                 appears_invalid.append((label, path))
@@ -1910,18 +2175,15 @@ def convert_npc(floor: Floor, path: Path, errors: list[str], text: str | None = 
             appears_when = appears_sources[0][1]
 
     extra: dict = {}
-    used_fm = {"character_id", "npc_id", "name_zh", "name", "name_en", "role", "is_ai_npc", "height_m",
-               "aliases", "appears_when"}
-    fm_extra = {k: v for k, v in meta.items() if k not in used_fm}
+    fm_extra = {k: v for k, v in meta.items() if k not in CARD_FRONTMATTER_KEYS}
     if fm_extra:
         extra["frontmatter"] = fm_extra
     block_extra = {k: v for k, v in block.items() if k != "persona"}
     if block_extra:
         extra["yaml_block"] = block_extra
-    used_persona = {"speech_style", "knowledge_scope", "does_not_know", "knowledge_boundaries",
-                    "knowledge_boundary", "unknown_scope", "values", "daily_routine", "boundaries",
-                    "appears_when"}
-    persona_extra = {k: v for k, v in persona_src.items() if k not in used_persona}
+    persona_extra = {k: v for k, v in persona_src.items() if k not in PERSONA_KEYS}
+    if isinstance(persona_src.get("knowledge_boundary"), dict):
+        persona_extra["knowledge_boundary"] = persona_src["knowledge_boundary"]
     if isinstance(ks, dict):
         ks_extra = {k: v for k, v in ks.items() if k not in ("knows", "does_not_know")}
         if ks_extra:
@@ -1959,8 +2221,8 @@ def convert_npc(floor: Floor, path: Path, errors: list[str], text: str | None = 
     if boundaries:
         persona_out["boundaries"] = boundaries
     card["persona"] = persona_out
-    floor.source_paths[rel] = f"floors/{floor.name}/{rel}"
-    note = generated_note(f"floors/{floor.name}/{rel}")
+    floor.source_paths[rel] = f"{source_of(floor)}/{rel}"
+    note = generated_note(f"{source_of(floor)}/{rel}")
     return ("<!-- " + note + " -->\n```yaml\n" + dump_yaml(card) + "```\n").encode()
 
 
@@ -2069,7 +2331,7 @@ def convert_quest(floor: Floor, path: Path, errors: list[str], text: str | None 
         errors.append(f"{SOURCE_CONTRACT} {rel}:{line}: quest frontmatter defines rule field {key!r} outside "
                       f"flag_rules.<flag-name>; move it under flag_rules.<flag-name>.{key}")
         return None
-    if not _validate_quest_body(body, rel, body_line_offset, errors):
+    if not _validate_quest_body(body, rel, body_line_offset, errors, meta.get("quest_id")):
         return None
 
     out_meta: dict = {}
@@ -2129,8 +2391,9 @@ def convert_quest(floor: Floor, path: Path, errors: list[str], text: str | None 
             out_meta["recommended_level"] = raw_level
         elif isinstance(raw_level, str) and re.fullmatch(r"[1-9][0-9]{0,2}", raw_level.strip()):
             out_meta["recommended_level"] = int(raw_level.strip())
-        else:
-            errors.append(f"{SOURCE_CONTRACT} {rel}: recommended_level must be an ASCII integer between 1 and 999")
+        elif not is_quest_level_range(raw_level):     # "17-21": the Seed's quest has one level only; kept in the extras
+            errors.append(f"{SOURCE_CONTRACT} {rel}: recommended_level must be an ASCII integer between 1 and 999 "
+                          'or a range like "17-21"')
     if "repeatable" in meta:
         if isinstance(meta.get("repeatable"), bool):
             out_meta["repeatable"] = meta["repeatable"]
@@ -2206,11 +2469,13 @@ def convert_quest(floor: Floor, path: Path, errors: list[str], text: str | None 
         errors.append(f"{SEED_REQUIRED} {rel}: declares no world flags (Seed requires at least one; provide a "
                       "world_flags_set list or a flag_rules key)")
 
-    floor.source_paths[rel] = f"floors/{floor.name}/{rel}"
+    floor.source_paths[rel] = f"{source_of(floor)}/{rel}"
     extra: dict = {}
     used = {"quest_id", "title_zh", "title", "name_zh", "name", "quest_type", "type", "prerequisites",
             "world_flags_set", "recommended_level", "repeatable", "flag_rules", "zone_id"}
     fm_extra = {k: v for k, v in meta.items() if k not in used}
+    if "recommended_level" in meta and "recommended_level" not in out_meta:
+        fm_extra["recommended_level"] = meta["recommended_level"]
     if type_key and not mapped_type and type_raw is not None:
         fm_extra[type_key] = type_raw
     if "type" in type_texts and type_key == "quest_type":
@@ -2245,6 +2510,11 @@ def convert_quest(floor: Floor, path: Path, errors: list[str], text: str | None 
 # --------------------------------------------------------------------------------------------------------------------
 # The Seed files: one function per file produced.
 # --------------------------------------------------------------------------------------------------------------------
+
+def source_of(floor: Floor) -> str:
+    """Where a zone comes from, for the notes in the generated files."""
+    return f"floors/{floor.parent}/{AREAS_DIR}/{floor.path.name}" if floor.parent else f"floors/{floor.name}"
+
 
 def generated_note(source: str) -> str:
     return f"由 systems/cardinal/convert_floors.py 從 {source} 產生；要修改請改原檔，不要改這裡。"
@@ -2287,7 +2557,7 @@ def make_zone_readme(floor: Floor) -> str:
         meta["status"] = floor.meta["status"]
     if is_text(floor.meta.get("floor_keeper")):
         meta["maintainers"] = [floor.meta["floor_keeper"]]
-    return ("---\n" + dump_yaml(meta) + "---\n\n<!-- " + generated_note(f"floors/{floor.name}/README.md") + " -->\n"
+    return ("---\n" + dump_yaml(meta) + "---\n\n<!-- " + generated_note(f"{source_of(floor)}/README.md") + " -->\n"
             + floor.body)
 
 
@@ -2502,11 +2772,20 @@ def _marker_in_dir(root: Path) -> bool:
     return marker.is_file() and not marker.is_symlink()
 
 
+def _list_dir_fd(fd: int) -> list[str]:
+    """The names in an open directory as it is now.
+
+    Some file systems (btrfs) list only what was there when the descriptor was opened; going back to the start makes
+    them look again. The staging descriptor is opened while the directory is still empty."""
+    os.lseek(fd, 0, os.SEEK_SET)
+    return sorted(os.listdir(fd))
+
+
 def _fd_tree_fingerprint(root_fd: int) -> tuple:
     items = []
 
     def walk(fd: int, prefix: str) -> None:
-        for name in sorted(os.listdir(fd)):
+        for name in _list_dir_fd(fd):
             st = os.stat(name, dir_fd=fd, follow_symlinks=False)
             rel = f"{prefix}{name}"
             items.append((rel, stat.S_IFMT(st.st_mode), st.st_size, st.st_mtime_ns, st.st_ino))
@@ -2531,7 +2810,7 @@ def _fd_marker(root_fd: int) -> bool:
 
 
 def _delete_tree_fd(fd: int) -> None:
-    for name in sorted(os.listdir(fd)):
+    for name in _list_dir_fd(fd):
         st = os.stat(name, dir_fd=fd, follow_symlinks=False)
         if stat.S_ISDIR(st.st_mode):
             child_fd = os.open(name, OPEN_DIR_FLAGS, dir_fd=fd)
@@ -3175,7 +3454,7 @@ def build_files(manifest: dict, floors: list[Floor]) -> dict[str, bytes]:
     for floor in floors:
         zone = f"zones/{floor.name}"
         files[f"{zone}/README.md"] = make_zone_readme(floor).encode()
-        files[f"{zone}/environment.yaml"] = ("# " + generated_note(f"floors/{floor.name}/environment.yaml") + "\n"
+        files[f"{zone}/environment.yaml"] = ("# " + generated_note(f"{source_of(floor)}/environment.yaml") + "\n"
                                              + dump_yaml(make_environment(floor))).encode()
         for name, data in floor.passthrough.items():
             files[f"{zone}/{name}"] = data
@@ -3193,7 +3472,7 @@ def build_files(manifest: dict, floors: list[Floor]) -> dict[str, bytes]:
                 "extra_fields": {k: floor.extra_fields[k] for k in sorted(floor.extra_fields)},
             }
             files[f"{zone}/cardinal-extras.yaml"] = (
-                "# " + generated_note(f"floors/{floor.name}") + " 未被 Seed 讀取的檔案與欄位，原樣保留。\n"
+                "# " + generated_note(source_of(floor)) + " 未被 Seed 讀取的檔案與欄位，原樣保留。\n"
                 + dump_yaml(extra)).encode()
     return files
 
@@ -3319,7 +3598,8 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     print("SAO floor converter (The Seed zone format; extras preserved and listed)")
-    floors = [read_floor(floors_dir / name, root=floors_dir) for name in dict.fromkeys(args.only)]
+    floors = [zone for name in dict.fromkeys(args.only) for zone in read_floors(floors_dir / name, floors_dir)]
+    refuse_shared_ids(floors)
     good = [f for f in floors if not f.differences]
     for f in floors:
         if f.differences:
@@ -3336,6 +3616,10 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"  preserved extras ({len(f.extras)}; see zones/{f.name}/cardinal-extras.yaml):")
                 for extra in f.extras:
                     print(f"    - {extra}")
+        if f.notes:
+            print(f"  notes ({len(f.notes)}; only said here):")
+            for note in f.notes:
+                print(f"    - {note}")
     if len(good) != len(floors) or not good:
         print("\nNo output written: at least one requested floor was refused; existing output (if any) is unchanged.")
         return 1

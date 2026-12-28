@@ -4023,7 +4023,7 @@ window.createStudioAsset = function createRedSquirrelAsset(options) {
   var sdfRes = detail === 'low' ? [28, 40, 34] : (detail === 'high' ? [62, 86, 70] : [54, 76, 62]);
   var targetTris = detail === 'low' ? 3600 : (detail === 'high' ? 20000 : 15500);
 
-  var squirrelBodyMesh = K.buildOrganicSDFMesh({
+  var squirrelBodyMesh = (options.sculpt || K.buildOrganicSDFMesh)({
     name: 'squirrel_1to1_sculpted_body',
     bounds: [[-0.085, -0.008, -0.068], [0.085, 0.285, 0.112]],
     res: sdfRes,
@@ -4034,7 +4034,7 @@ window.createStudioAsset = function createRedSquirrelAsset(options) {
     reproject: true,
     primitives: prims,
     material: bodyFurMat
-  });
+  }, K.buildOrganicSDFMesh);
   squirrelBodyMesh.userData.isFoot = true;
   root.add(squirrelBodyMesh);
 

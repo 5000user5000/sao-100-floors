@@ -22,6 +22,8 @@ const run = (g, sec, each) => {
 function cast(move, { bar = 2, seed = 1, target = 'player', player = {}, ally = {} } = {}) {
   const g = newGame(seeded(seed)),
     b = g.boss;
+  // 第二條血起，血打到一定的比例會先停住、等她出完連擊（層主 2026-12-25）。這裡測的是別的規則，先當作都出完了
+  for (const d of CFG.due) g.arts[d.bar + d.k] = 2;
   while (b.bar < bar) nextBar(g);
   b.then = null;
   b.opening = false;

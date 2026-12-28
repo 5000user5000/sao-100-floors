@@ -55,6 +55,7 @@ const slash=(kind,color)=>`<svg class="slash ${kind}" viewBox="0 0 64 64" aria-h
  :`<path d="M36 6Q40 32 34 58Q30 32 28 10Z" fill="${color}"/><path d="M44 12Q46 34 42 54Q40 34 38 16Z" fill="${color}" opacity=".55"/>`}
  <path d="M46 14l2.2 6.8L55 23l-6.8 2.2L46 32l-2.2-6.8L37 23l6.8-2.2Z" fill="#fff"/></svg>`;
 const SKILLS=[['1','水平斬','h','#7fd4e8'],['2','斜斬','d','#f0a83e'],['3','垂直斬','v','#b18cff']];
+function curWeapon(){return kernel.weaponShop?.current()?.name||CFG.weapon;}
 function pages(id){
  const [cur,max]=hp(); const pct=Math.max(0,Math.min(100,cur/max*100));
  const [got,total]=exploration(); const xpct=total?Math.round(got/total*100):0;
@@ -64,14 +65,16 @@ function pages(id){
     <div class="meter xp"><b style="width:${xpct}%"></b></div>探索　${got} / ${total}
     <p>圈內　·　${CFG.name}</p>
     </div></div>`
-   +row('storage',esc(CFG.weapon),'目前裝備')
+   +row('storage',esc(curWeapon()),'目前裝備 · 點選切換已持有武器')
    +row('skills','技能快捷欄','1 水平斬　2 斜斬　3 垂直斬','skills')
    +row('journal','探索記錄',got>=total?'全區已發現':CFG.title+'　·　每發現一處收集提升進度');
  if(id==='storage')return caption('隨身物品')
-   +row('storage',esc(CFG.weapon),'已裝備','check',true)
+   +(kernel.weaponShop?kernel.weaponShop.list().filter(w=>w.owned).map(w=>
+     `<button type="button" class="row" data-action="weapon:${w.id}"${w.equipped?' aria-current="true"':''}><span>${esc(w.name)}<small>${esc(w.category)} · ${esc(w.desc)}${kernel.weaponShop.bossLocked()?' · Boss 戰中不可切換':''}</small></span>${icon(w.equipped?'check':'next')}</button>`).join('')
+     :row('storage',esc(CFG.weapon),'已裝備','check',true))
    +row('skills','回復結晶','快捷鍵依本層既有設定')
    +row('journal','柯爾',txt('colnum')||txt('invCol')||'—')
-   +'<p>裝備與數值沿用本層既有系統，共用介面只負責呈現。</p>';
+   +'<p>武器在鍛造鋪武器架購買；已持有武器點選即可切換，Boss 戰中鎖定。</p>';
  if(id==='skills')return caption('技能快捷欄　/　1 · 2 · 3')
    +SKILLS.map(([n,l,k,c])=>`<button type="button" class="row" data-action="skill-${n}"><span class="skill-name">${slash(k,c)}${n}　${l}</span><small>三段劍技第${'一二三'[n-1]}段</small></button>`).join('')
    +row('profile','二段跳＋空中衝刺','保留 Jimmy 既有操作，不受共用介面影響','seal');
@@ -96,23 +99,35 @@ export async function init(context){
  const bar=document.createElement('div');bar.id='ac-skills';bar.setAttribute('aria-label','技能快捷欄');
  bar.innerHTML=SKILLS.map(([n,l,k,c])=>`<button type="button" class="sk" data-skill="${n}" aria-label="${l}"><span class="ic"><span class="n">${n}</span>${slash(k,c)}</span><label>${l}</label></button>`).join('');
  document.body.appendChild(bar);
- const attack=()=>{const fn=kernel[CFG.attack];if(typeof fn==='function')fn();};
- bar.addEventListener('click',e=>{if(e.target.closest('[data-skill]')){attack();e.target.closest('button')?.blur();}});
+ /* 第3段冷卻顯示：200ms 輪詢、只在秒數變化時改 DOM（不每幀配置） */
+ const _sk3=bar.querySelector('[data-skill="3"]'),_sk3Label=_sk3?.querySelector('label');let _cdShown=-1;
+ if(_sk3&&_sk3Label)setInterval(()=>{const ms=kernel.skillVfx?kernel.skillVfx.cooldownMs():0,sec=Math.ceil(ms/1000);
+   if(sec===_cdShown)return;_cdShown=sec;
+   _sk3.style.opacity=sec>0?'.45':'';_sk3Label.textContent=sec>0?('垂直斬 '+sec+'s'):'垂直斬';},200);
+ const attack=n=>{const fn=kernel[CFG.attack];if(typeof fn==='function')fn(n);}; /* 技能分流：1/2/3 直接放對應段（第3段冷卻在各層 gate） */
+ bar.addEventListener('click',e=>{const b=e.target.closest('[data-skill]');if(b){attack(Number(b.dataset.skill));b.blur();}});
  addEventListener('keydown',e=>{
    const t=e.target; if(t&&(t.isContentEditable||t.closest?.('input,textarea,select')))return;
-   if(!e.repeat&&['Digit1','Digit2','Digit3'].includes(e.code)&&!document.getElementById('ac-sheet')?.open)attack(); // 三顆技能目前皆呼叫同一 attack，待各層技能分流後再拆
+   if(!e.repeat&&['Digit1','Digit2','Digit3'].includes(e.code)&&!document.getElementById('ac-sheet')?.open)attack(Number(e.code.slice(-1)));
  });
  let menu;
  try{
    const mod=await import('../../../../shared/aincrad-ui/menu.js');
    const sheet=document.getElementById('ac-sheet'); if(!sheet)return;
    menu=mod.createMenu(sheet,TABS,'055');
-   const open=(id='profile')=>{menu.render({id,info:'探索模式',html:pages(id)});if(!sheet.open)sheet.showModal();kernel.sharedMenuOpen=true;kernel.uiPanelOpen=true;};
+   const tagRail=()=>{/* 左圓形側欄按鈕標記，供 shared-menu.css 提升層級完整露出 */
+     sheet.querySelectorAll('button').forEach(b=>{
+       const a=b.dataset.action||b.dataset.tab||'';
+       const inBody=b.closest('#body-panel');
+       if(!inBody&&(TABS[a]||Object.values(TABS).some(([zh])=>b.textContent.includes(zh)))){
+         b.classList.add('ac-rail-btn');b.parentElement?.classList.add('ac-rail');}});};
+   const open=(id='profile')=>{menu.render({id,info:'探索模式',html:pages(id)});tagRail();if(!sheet.open)sheet.showModal();kernel.sharedMenuOpen=true;kernel.uiPanelOpen=true;};
    const close=()=>{if(sheet.open)sheet.close();kernel.sharedMenuOpen=false;if(!document.querySelector('#expPanel')||document.querySelector('#expPanel').style.display!=='block')kernel.uiPanelOpen=false;};
    kernel.openSharedMenu=open;kernel.closeSharedMenu=close;
    sheet.addEventListener('click',e=>{const a=e.target.closest('[data-action]')?.dataset.action;if(!a)return;
      if(a==='close'||a==='back')close();else if(TABS[a])open(a);
-     else if(a.startsWith('skill-')){close();attack();}});
+     else if(a.startsWith('weapon:')){kernel.weaponShop?.equip(a.slice(7));open('storage');}
+     else if(a.startsWith('skill-')){close();attack(Number(a.slice(6)));}});
    sheet.addEventListener('close',()=>{kernel.sharedMenuOpen=false;kernel.uiPanelOpen=false;});
    const btn=document.createElement('button');btn.id='ac-menu-btn';btn.type='button';
    btn.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span>選單</span>';

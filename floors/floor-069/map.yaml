@@ -1,0 +1,254 @@
+# 第 69 層空間拓撲與座標（Floor 69 Spatial Map）
+# 座標系：原點 = 爐心鎮熔爐塔中心，x 向東、y 向北、z 向上（單位：公尺）
+# Three.js 轉換：X = map.x、Y = map.floor_z、Z = -map.y（北為 -Z）
+# 座標取自試走版 docs/demos/floor-069/ 實際載入的資料；status 標示目前做到哪裡：
+#   approved = 層主已驗收　　rough = 地圖上有，待層主驗收　　planned = 設定有寫，地圖上還沒有
+floor: 69
+map_version: "0.2"
+name_zh: "第 69 層：敗兵殿"
+name_en: "Floor 69: Hall of Fallen Arms"
+human_curator: "@luckystar7810"
+ai_assisted: true
+ai_role: "Claude 從試走版匯出座標並整理說明；地點與配置由層主指定，已由層主審校（2026-12-27）"
+human_reviewed: true
+
+coordinate_system:
+  origin: "hearth_tower"
+  x_axis: "east"
+  y_axis: "north"
+  z_axis: "up"
+  unit: "m"
+  demo_scale: "1:1"
+
+dimensions:
+  diameter_km: 3.2
+  radius_m: 1600
+  terrain_z_range_m: [-17, 195]
+  safe_zone_radius_m: 121      # 爐心鎮圍牆；怪物走不進來
+
+landmarks:
+  - id: "hearth_tower"
+    name_zh: "熔爐塔"
+    kind: "town_core"
+    x: 0
+    y: 0
+    floor_z: 0
+    top_z: 81.2
+    diameter_m: 43
+    status: "approved"
+    note: "八角塔，底層大廳是第 68 層上來的階梯口，北側是熔爐，西側是鍛造區，二樓是裝備店；南面大門通往廣場"
+  - id: "hearthstone_core"
+    name_zh: "爐心石與鐵圈"
+    kind: "landmark"
+    x: 0
+    y: 0
+    floor_z: 156
+    top_z: 180.9
+    status: "approved"
+    note: "四條鐵鍊在這裡交會；菱形巨石上半是寶石、下半是熔岩，熔岩滴進正下方的熔爐塔。floor_z 是鐵圈中心高度"
+  - id: "transfer_gate"
+    name_zh: "轉移門"
+    kind: "gate"
+    x: 0
+    y: -29
+    floor_z: 0
+    status: "approved"
+    note: "廣場南側的圓形石台，平常只剩淡淡一圈藍光，有人抵達才亮"
+  - id: "pillar_blade"
+    name_zh: "刀柱"
+    kind: "boss_pillar"
+    x: 870
+    y: 870
+    floor_z: 2
+    top_z: 330
+    diameter_m: 60
+    status: "rough"
+    note: "永恆冰晶，整根封滿兵器，直通上層底盤；守護者：刀之遺響・魁（Boss 尚未放上地圖）"
+  - id: "pillar_spear"
+    name_zh: "槍柱"
+    kind: "boss_pillar"
+    x: 870
+    y: -870
+    floor_z: 2
+    top_z: 330
+    diameter_m: 60
+    status: "rough"
+    note: "永恆冰晶，整根封滿兵器，直通上層底盤；守護者：槍之遺響・梓（Boss 尚未放上地圖）"
+  - id: "pillar_sword"
+    name_zh: "劍柱"
+    kind: "boss_pillar"
+    x: -870
+    y: -870
+    floor_z: 2
+    top_z: 330
+    diameter_m: 60
+    status: "rough"
+    note: "永恆冰晶，整根封滿兵器，直通上層底盤；守護者：劍之遺響・凪（Boss 尚未放上地圖）"
+  - id: "pillar_axe"
+    name_zh: "斧柱"
+    kind: "boss_pillar"
+    x: -870
+    y: 870
+    floor_z: 2
+    top_z: 330
+    diameter_m: 60
+    status: "rough"
+    note: "永恆冰晶，整根封滿兵器，直通上層底盤；守護者：斧之遺響・宵（Boss 尚未放上地圖）"
+  - id: "white_pine_forest"
+    name_zh: "白松林"
+    kind: "forest"
+    x: 560
+    y: 600
+    floor_z: 30
+    top_z: 50
+    status: "rough"
+    note: "從北側一路鋪到東邊的樓層邊緣；座標是地圖標籤的位置"
+  - id: "pine_maze"
+    name_zh: "白松林迷宮"
+    kind: "maze"
+    x: 870
+    y: 870
+    floor_z: 2
+    inner_radius_m: 150
+    outer_radius_m: 345
+    status: "rough"
+    note: "刀柱外圍 150～345 m；73 個路口、8 條死路、12 個地標"
+  - id: "wolf_mountain"
+    name_zh: "狼山主峰"
+    kind: "mountain"
+    x: -1107
+    y: -473
+    floor_z: 195
+    status: "rough"
+    note: "四座岩峰的主峰，狼洞在半山腰"
+  - id: "wolf_den"
+    name_zh: "狼洞"
+    kind: "den"
+    x: -985
+    y: -560
+    floor_z: 72
+    status: "rough"
+    note: "只有一條約 370 m 的山徑能上來；最深處是狼窩，梓的擦槍布在這裡"
+  - id: "ice_gorge"
+    name_zh: "冰裂谷"
+    kind: "gorge"
+    x: 440
+    y: -470
+    floor_z: -1
+    status: "rough"
+    note: "通往槍柱唯一的路，長約 500 m，最窄約 9 m，冰壁最高約 39 m；座標是入口"
+  - id: "sleeping_lake"
+    name_zh: "沉睡湖"
+    kind: "lake"
+    x: -745
+    y: 745
+    floor_z: -6
+    diameter_m: 760
+    status: "rough"
+    note: "大半是清透的厚冰，約三成是沒結冰的水；斧柱在湖中的雪島上"
+  - id: "ice_dais"
+    name_zh: "冰晶座檯"
+    kind: "floor_exit"
+    x: -180
+    y: -1160
+    floor_z: 30
+    diameter_m: 35
+    stair_radius_m: 12
+    status: "approved"
+    note: "六角冰柱平台，高 1.5 m；中央凹槽放入四把冰鑰後，長出 1,055 階的螺旋冰梯通往第 70 層"
+  - id: "keeper_hut"
+    name_zh: "守墓人小屋"
+    kind: "house"
+    x: -870
+    y: -870
+    floor_z: 0
+    provisional: true
+    status: "planned"
+    note: "霜鈴的家，在劍柱腳下；確切位置待定，暫用劍柱座標"
+  - id: "chain_walkway"
+    name_zh: "鍊上棧道"
+    kind: "hidden_route"
+    x: 870
+    y: 870
+    floor_z: 330
+    provisional: true
+    status: "planned"
+    note: "從刀柱攀上柱頂後走鐵鍊；座標暫用刀柱柱頂"
+
+maze:
+  entrances:
+    - { name: "主入口（朝爐心鎮）", x: 602, y: 652, path_length_m: 598 }
+    - { name: "側入口", x: 1172, y: 703, path_length_m: 586 }
+  landmarks:   # path_left_m：走對的話離迷宮出口（離柱心 150 m）還有多遠
+    - { name: "石碑：一道刀痕", x: 1018, y: 723, floor_z: 43, path_left_m: 754 }
+    - { name: "石像：披斗篷的人", x: 544, y: 915, floor_z: 37, path_left_m: 745 }
+    - { name: "冰晶：獨柱", x: 808, y: 664, floor_z: 44, path_left_m: 686 }
+    - { name: "石碑：二道刀痕", x: 667, y: 726, floor_z: 49, path_left_m: 577 }
+    - { name: "石像：石鈴", x: 1140, y: 816, floor_z: 11, path_left_m: 460 }
+    - { name: "冰晶：雙生", x: 605, y: 824, floor_z: 41, path_left_m: 412 }
+    - { name: "石碑：三道刀痕", x: 598, y: 1015, floor_z: 37, path_left_m: 411 }
+    - { name: "石像：石燈", x: 746, y: 1074, floor_z: 18, path_left_m: 361 }
+    - { name: "冰晶：拱門", x: 1083, y: 914, floor_z: 3, path_left_m: 284 }
+    - { name: "石碑：四道刀痕", x: 719, y: 1021, floor_z: 22, path_left_m: 188 }
+    - { name: "石像：斷鍊", x: 909, y: 1135, floor_z: -2, path_left_m: 186 }
+    - { name: "冰晶：冰花", x: 955, y: 1020, floor_z: 1, path_left_m: 52 }
+
+town_buildings:   # 名稱、用途與內部見 town.md、objects.md；face_deg 是正門朝向，0 為東、逆時針
+  - { name: "旅館（兼食堂）", street: "廣場", x: 30, y: -45, width_m: 17, depth_m: 12, height_m: 9.5, face_deg: 126 }
+  - { name: "道具店（兼收購）", street: "廣場", x: -24, y: -45, width_m: 12, depth_m: 11, height_m: 7, face_deg: 66 }
+  - { name: "住家 13", street: "廣場", x: 50, y: -18, width_m: 14, depth_m: 11, height_m: 6.5, face_deg: 157 }
+  - { name: "裁縫鋪（斗篷）", street: "廣場", x: 37, y: 34, width_m: 12, depth_m: 12, height_m: 7.5, face_deg: 228 }
+  - { name: "攻略組會所（兼療養）", street: "廣場", x: 16, y: 51, width_m: 17, depth_m: 13, height_m: 9, face_deg: 250 }
+  - { name: "名牌堂", street: "廣場", x: -26, y: 43, width_m: 11, depth_m: 14, height_m: 8.5, face_deg: 303 }
+  - { name: "夜間酒館", street: "廣場", x: -47, y: 14, width_m: 15, depth_m: 12, height_m: 7.5, face_deg: 339 }
+  - { name: "遺物寄存所", street: "廣場", x: -39, y: -31, width_m: 14, depth_m: 11, height_m: 7, face_deg: 41 }
+  - { name: "住家 1", street: "主街南段", x: 19, y: -68, width_m: 10, depth_m: 9, height_m: 6, face_deg: 168 }
+  - { name: "住家 2", street: "主街南段", x: 14, y: -87, width_m: 9, depth_m: 11, height_m: 5.5, face_deg: 165 }
+  - { name: "住家 3", street: "主街南段", x: -2, y: -62, width_m: 9, depth_m: 8, height_m: 6, face_deg: 359 }
+  - { name: "住家 4", street: "主街南段", x: -11, y: -89, width_m: 10, depth_m: 9, height_m: 5.5, face_deg: 339 }
+  - { name: "空屋", street: "主街南段", x: 8, y: -108, width_m: 9, depth_m: 9, height_m: 5.5, face_deg: 153 }
+  - { name: "住家 5", street: "後巷", x: -46, y: -47, width_m: 9, depth_m: 9, height_m: 6, face_deg: 218 }
+  - { name: "住家 6", street: "後巷", x: -68, y: -52, width_m: 10, depth_m: 9, height_m: 5.5, face_deg: 26 }
+  - { name: "住家 7", street: "後巷", x: -54, y: -71, width_m: 9, depth_m: 10, height_m: 6, face_deg: 40 }
+  - { name: "住家 8", street: "後巷", x: -40, y: -84, width_m: 11, depth_m: 9, height_m: 5.5, face_deg: 62 }
+  - { name: "住家 9", street: "後巷", x: -33, y: -61, width_m: 9, depth_m: 8, height_m: 6, face_deg: 239 }
+  - { name: "住家 10", street: "西巷", x: -81, y: -59, width_m: 9, depth_m: 9, height_m: 6, face_deg: 149 }
+  - { name: "住家 11", street: "西巷", x: -73, y: -16, width_m: 10, depth_m: 10, height_m: 6, face_deg: 310 }
+  - { name: "空屋", street: "西巷", x: -100, y: -43, width_m: 9, depth_m: 9, height_m: 5.5, face_deg: 323 }
+  - { name: "住家 12", street: "東巷", x: 70, y: 10, width_m: 10, depth_m: 9, height_m: 6, face_deg: 128 }
+  - { name: "空屋", street: "東巷", x: 69, y: 40, width_m: 9, depth_m: 10, height_m: 5.5, face_deg: 307 }
+  - { name: "空屋", street: "主街北段", x: -19, y: 78, width_m: 9, depth_m: 9, height_m: 5.5, face_deg: 352 }
+
+town_gates:   # 圍牆的四座城門，出去就不是安全區
+  - { name: "南門（主街）", x: -11, y: -121 }
+  - { name: "北門（主街）", x: -2, y: 121 }
+  - { name: "西門（西巷）", x: -101, y: -67 }
+  - { name: "東門（東巷）", x: 105, y: 61 }
+
+routes:   # 雪地上踩出來的路，由鎮上往外
+  - { id: "to_blade", name_zh: "往刀柱", path: ["hearth_tower", "white_pine_forest", "pine_maze", "pillar_blade"] }
+  - { id: "to_spear", name_zh: "往槍柱", path: ["hearth_tower", "ice_gorge", "pillar_spear"] }
+  - { id: "to_sword", name_zh: "往劍柱", path: ["hearth_tower", "pillar_sword"] }
+  - { id: "to_den", name_zh: "往狼洞", path: ["hearth_tower", "wolf_den"] }
+  - { id: "to_axe", name_zh: "往斧柱", path: ["hearth_tower", "sleeping_lake", "pillar_axe"], note: "只能沿著厚冰走" }
+  - { id: "to_exit", name_zh: "往第 70 層", path: ["hearth_tower", "ice_dais"] }
+
+monster_spawns:   # 各群的中心與數量，行為見 monsters.md
+  - { monster: "霜鬃狼", count: 6, x: 331, y: -59 }
+  - { monster: "霜鬃狼", count: 7, x: -801, y: -576 }
+  - { monster: "霜鬃狼", count: 5, x: 42, y: -469 }
+  - { monster: "霜鬃狼", count: 6, x: -61, y: 560 }
+  - { monster: "霜鬃狼", count: 7, x: 860, y: -39 }
+  - { monster: "霜鬃狼", count: 5, x: -561, y: -381 }
+  - { monster: "霜鬃狼", count: 2, x: -1005, y: -551, place: "狼洞裡" }
+  - { monster: "冰原熊", count: 1, x: 859, y: 987, place: "刀柱背面" }
+  - { monster: "刀鎧", count: 5, x: 870, y: 870, place: "刀柱朝鎮的一側，離柱心約 100～135 m" }
+  - { monster: "冰原熊", count: 1, x: 978, y: -860, place: "槍柱背面" }
+  - { monster: "槍鎧", count: 5, x: 870, y: -870, place: "槍柱朝鎮的一側，離柱心約 100～135 m" }
+  - { monster: "冰原熊", count: 1, x: -859, y: -987, place: "劍柱背面" }
+  - { monster: "劍鎧", count: 5, x: -870, y: -870, place: "劍柱朝鎮的一側，離柱心約 100～135 m" }
+  - { monster: "冰原熊", count: 1, x: -987, y: 859, place: "斧柱背面" }
+  - { monster: "斧鎧", count: 5, x: -870, y: 870, place: "斧柱朝鎮的一側，離柱心約 100～135 m" }
+  - { monster: "刀鎧", count: 10, x: 870, y: 870, place: "白松林迷宮的死路與岔路口" }
+  - { monster: "槍鎧", count: 3, x: 634, y: -634, place: "冰裂谷裡" }
+  - { monster: "刀鎧、槍鎧、劍鎧、斧鎧各 2", count: 8, x: -180, y: -1160, place: "冰晶座檯外圍 52～66 m，走不上座檯" }

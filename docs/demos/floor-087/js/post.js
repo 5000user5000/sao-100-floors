@@ -45,8 +45,13 @@ export class Post {
         c += ( texture2D( t, u + vec2( px.x, 0. ) ).rgb + texture2D( t, u - vec2( px.x, 0. ) ).rgb + texture2D( t, u + vec2( 0., px.y ) ).rgb + texture2D( t, u - vec2( 0., px.y ) ).rgb ) * 2.;
         c += texture2D( t, u + px ).rgb + texture2D( t, u - px ).rgb + texture2D( t, u + vec2( px.x, - px.y ) ).rgb + texture2D( t, u + vec2( - px.x, px.y ) ).rgb;
         gl_FragColor = vec4( c / 16. * .82, 1. ); }`, { blending: THREE.AdditiveBlending, transparent: true });
-    this.out = mk({ t: { value: null }, b: { value: null }, k: { value: .30 }, dim: { value: 0 } }, `varying vec2 u; uniform sampler2D t, b; uniform float k, dim;
-      void main(){ vec3 c = texture2D( t, u ).rgb + texture2D( b, u ).rgb * k; vec2 v = u - .5; c *= 1. - dot( v, v ) * .34;
+    this.out = mk({ t: { value: null }, b: { value: null }, k: { value: .30 }, dim: { value: 0 }, z: { value: 0 } }, `varying vec2 u; uniform sampler2D t, b; uniform float k, dim, z;
+      void main(){ vec3 c = texture2D( t, u ).rgb + texture2D( b, u ).rgb * k; vec2 v = u - .5;
+        if ( z > .004 ) {                                          // 重擊與怒吼：邊緣往外拉開，紅藍略微分離
+          float w = z * smoothstep( .10, .62, length( v ) ); vec3 a = vec3( 0. );
+          for ( int i = 1; i < 7; i ++ ) { vec2 o = v * w * float( i ) * .022; a += vec3( texture2D( t, u - o * 1.25 ).r, texture2D( t, u - o ).g, texture2D( t, u - o * .75 ).b ); }
+          c = mix( c, a / 6. + texture2D( b, u ).rgb * k, min( 1., w * 3. ) );
+        } c *= 1. - dot( v, v ) * .34;
         gl_FragColor = vec4( c * ( 1. - dim ), 1. );
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -90,6 +95,9 @@ export class Post {
     this.pass(this.out, null);
     r.autoClear = auto;
   }
+
+  /** 0–1：重擊時畫面往外拉開；0 時完全不多花力氣 */
+  set zoom(x) { this.out.uniforms.z.value = x; }
 
   dispose() {
     [this.main, ...this.mips].forEach((t) => t.dispose());

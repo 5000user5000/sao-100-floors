@@ -18,10 +18,21 @@ import {
   recipes,
 } from './field-plan.js';
 import { clock, slots, patches, revision } from './field-events.js';
-import { breeze, flow, currentGLSL, currents } from './petal-drift.js';
+import {
+  breeze,
+  flow,
+  currentGLSL,
+  swellGLSL,
+  bands,
+  gusts,
+  vec,
+  tide,
+  currents,
+} from './petal-drift.js';
 export { fields };
 export const fieldEye = { value: new T.Vector3() };
-const palette = species.map((q) => q[1]);
+// 拔劍時緊貼鏡頭的花壓低，免得擋住對手。0 是原樣，1 是壓到最低。
+export const hush = { value: 0 };
 export function footing(id, p) {
   const i = fields.indexOf(id);
   if (i < 0) return null;
@@ -31,7 +42,7 @@ export function footing(id, p) {
     ? Math.max(soil(i, x, r), 3.33 - 0.62 * ((x - 85 * sin(1225 * 0.009)) / 6.08) ** 2)
     : soil(i, x, r);
 }
-import { profiles } from './realm-plan.js';
+import { profiles, stand } from './realm-plan.js';
 import { nectar } from './nectar.js';
 import { flower } from './corolla.js';
 export function material(i, shadow = false, realm = -1) {
@@ -45,6 +56,7 @@ export function material(i, shadow = false, realm = -1) {
       breeze,
       flow,
       fieldEye,
+      hush,
       baseHue: { value: new T.Color(species[i][1]) },
       hue: { value: new T.Color(realm < 0 ? species[i][1] : profiles[realm][3]) },
       paleHue: { value: new T.Color(realm < 0 ? species[i][2] : profiles[realm][4]) },
@@ -52,10 +64,13 @@ export function material(i, shadow = false, realm = -1) {
     });
     s.vertexShader =
       currentGLSL +
+      swellGLSL +
       `
+ float windAt(vec2 p){return current(p)${realm < 0 ? `+1.15*swell(p,${vec(gusts[i])})` : ''};}
  attribute vec4 plot,gene;
  attribute vec3 hurt,organ;
  uniform vec3 hue,fieldEye,baseHue,paleHue,deepHue;
+ uniform float hush;
  varying vec4 petal;
  varying vec2 crown;
  mat2 turn(float a){return mat2(cos(a),sin(a),-sin(a),cos(a));}
@@ -66,7 +81,8 @@ export function material(i, shadow = false, realm = -1) {
           `
  #include <beginnormal_vertex>
  objectNormal.xz=turn(gene.x*6.283185)*objectNormal.xz;
- vec2 deflection=vec2(.89,-.456)*current(plot.xz)*(.105+.118*gene.z)+vec2((gene.z-.5)*.39,(gene.x-.5)*.33);
+ float blowing=windAt(plot.xz);
+ vec2 deflection=vec2(.89,-.456)*blowing*(.105+.118*gene.z)+vec2((gene.z-.5)*.39,(gene.x-.5)*.33);
  objectNormal.xz+=objectNormal.y*deflection*clamp(position.y*1.5,0.,1.);
  objectNormal.y-=dot(objectNormal.xz,deflection)*.46;
  `,
@@ -78,11 +94,11 @@ export function material(i, shadow = false, realm = -1) {
  vec2 w=plot.xz;
  float d=length(plot.xyz-fieldEye);
  petal=vec4(organ,d);
- float scaleY=.37+gene.y*1.08;
+ float scaleY=(.37+gene.y*1.08)*(1.-.62*hush*(1.-smoothstep(2.4,4.4,d)));
  float h0=${species[i][5].toFixed(3)};
  float head=step(.9,organ.z);
  float f=clamp(position.y/h0,0.,1.);
- float pressure=current(w);
+ float pressure=${shadow ? 'windAt(w)' : 'blowing'};
  float age=gardenTime-hurt.x;
  float ratio=age/max(.001,abs(hurt.y));
  float crush=0.,loss=0.,spring=0.;
@@ -137,7 +153,7 @@ export function material(i, shadow = false, realm = -1) {
  float tissue=1.-step(.1,abs(organ.z-1.));
  vec3 foliage=vec3(.71+.51*gene.w,.78+.32*gene.z,.7+.34*gene.y);
  vColor.rgb*=mix(mix(foliage,vec3(1.),head),pigment/max(baseHue,vec3(.016)),tissue);
- vColor.rgb*=.91+.107*pressure*head;
+ vColor.rgb*=.91+.107*${realm < 0 ? 'min(pressure,1.5)' : 'pressure'}*head;
  vColor.rgb=mix(vColor.rgb,vec3(.11,.082,.019),crush*.56);
  crown=vec2(f,pressure);
  `
@@ -150,20 +166,35 @@ export function material(i, shadow = false, realm = -1) {
         s.fragmentShader.replace(
           '#include <opaque_fragment>',
           `
- float rim=pow(max(0.,1.-abs(normal.z)),2.);
+ float rim=1.-min(1.,abs(normal.z));
+ rim*=rim;
  float closeUp=1.-smoothstep(1.8,5.,petal.w);
  float u=petal.x,v=petal.y;
  float tissue=1.-step(.1,abs(petal.z-1.));
  float line=(u*(.88+.12*v)+.027*sin(v*7.+u*11.))*${i === 2 ? '14.' : '25.'};
  float resolve=1.-smoothstep(.65,3.15,fwidth(line));
  if(tissue>.5){
-  float stripe=pow(.5+.5*cos(line),6.);
-  float side=pow(.5+.5*cos(line*2.33+v*13.),4.);
-  float edges=smoothstep(.84,1.,v)+smoothstep(.85,1.,abs(u));
-  outgoingLight*=.91+closeUp*resolve*(.047*sin(line)-.19*stripe-.073*side+.11*edges);
+  // 脈紋只在五米內看得到，遠處的花瓣不必算。
+  float vein=0.;
+  if(closeUp*resolve>0.){
+   float stripe=pow(.5+.5*cos(line),6.);
+   float side=pow(.5+.5*cos(line*2.33+v*13.),4.);
+   float edges=smoothstep(.84,1.,v)+smoothstep(.85,1.,abs(u));
+   vein=closeUp*resolve*(.047*sin(line)-.19*stripe-.073*side+.11*edges);
+  }
+  outgoingLight*=.91+vein;
   outgoingLight+=diffuseColor.rgb*(${realm === 3 ? '1.08' : realm === 1 ? '.39' : '.147'}+.31*rim+.067*crown.y);
   outgoingLight+=vec3(.117,.081,.043)*closeUp*rim*rim;
   outgoingLight*=mix(vec3(${i === 3 ? '.54,.22,.09' : '.96,.81,.65'}),vec3(1.),smoothstep(.0,.55,v));
+  #if NUM_DIR_LIGHTS > 0
+  // 朝太陽看時，光從花瓣背面透過來，瓣尖比花心薄，透得更亮。
+  vec3 sunward=directionalLights[0].direction;
+  float behind=.35-dot(normal,sunward);
+  if(behind>0.){
+   float against=.5-.5*dot(normalize(vViewPosition),sunward);
+   outgoingLight+=diffuseColor.rgb*sqrt(max(diffuseColor.rgb,vec3(0.)))*directionalLights[0].color*((.05+.19*against*against*against)*min(behind,1.)*(.35+.65*v));
+  }
+  #endif
  }else if(petal.z<.2){
   float midrib=1.-smoothstep(.015,.102,abs(u));
   outgoingLight+=diffuseColor.rgb*(.15+.19*rim+.17*midrib*closeUp);
@@ -178,49 +209,78 @@ export function material(i, shadow = false, realm = -1) {
 function tuft(i) {
   const pos = [],
     colors = [],
+    petals = [],
     idx = [],
     rng = random(239 + i);
-  function pt(x, y, z, c, gain) {
+  const [hue, pale, deep] = species[i].slice(1, 4).map((c) => new T.Color(c)),
+    stalk = new T.Color(0x71863a),
+    tint = new T.Color();
+  function pt(x, y, z, c, gain, bloom = 1) {
     pos.push(x, y, z);
-    colors.push(...new T.Color(c).multiplyScalar(gain).toArray());
+    petals.push(bloom);
+    colors.push(c.r * gain, c.g * gain, c.b * gain);
     return pos.length / 3 - 1;
   }
-  for (let j = 0; j < 12; j++) {
-    const x = rng() * 1.51 - 0.74,
-      z = rng() * 1.48 - 0.74,
-      h = (i === 1 ? 0.72 : 0.49) + 0.22 * rng();
-    const v = pt(x - 0.068, -0.08, z, 0x475a1b, 0.43);
-    pt(x + 0.048, 0.05, z, 0x596f2a, 0.66);
-    pt(x + 0.16, h, z + 0.08, 0x88903b, 1);
+  // 一叢二十四朵，大小接近真花。每朵深淺不同，混色和近處的花一致。
+  const n = 24;
+  for (let j = 0; j < n; j++) {
+    // 分格撒點，叢與叢相接時不留縫，也不擠成一團。
+    const x = ((j % 5) + rng()) * 0.33 - 0.83,
+      z = (Math.floor(j / 5) + rng()) * 0.33 - 0.83,
+      h = (i === 1 ? 0.5 : 0.36) + 0.3 * rng(),
+      a = rng() * tau,
+      mood = rng() * 2 - 1;
+    tint.copy(hue).lerp(mood > 0 ? pale : deep, 0.8 * Math.abs(mood));
+    const v = pt(x - 0.022 * cos(a), -0.05, z + 0.022 * sin(a), stalk, 0.62, 0);
+    pt(x + 0.022 * cos(a), -0.05, z - 0.022 * sin(a), stalk, 0.62, 0);
+    pt(x, h, z, stalk, 1, 0);
     idx.push(v, v + 1, v + 2);
-    const w = 0.092 + rng() * 0.112,
-      c = palette[i],
-      y = h + (i === 1 ? 0.21 : 0.03);
-    const k = pt(x, y, z, c, 0.71);
-    for (let m = 0; m < 5; m++) {
-      const a = (tau * m) / 5 + j;
-      pt(
-        x + w * sin(a),
-        y + 0.054 * sin(m * 7 + j) + (i === 1 ? 0.19 * sin(a) : 0),
-        z + w * cos(a),
-        c,
-        0.82 + 0.38 * rng(),
-      );
-      idx.push(k, k + 1 + m, k + 1 + ((m + 1) % 5));
+    if (i === 1) {
+      // 花穗：兩片交叉的細長菱形，下寬上尖。
+      const tall = 0.3 + 0.16 * rng(),
+        w = 0.042 + 0.018 * rng();
+      for (const b of [a, a + pi / 2]) {
+        const k = pt(x, h - 0.03, z, tint, 0.8);
+        pt(x + w * sin(b), h + tall * 0.27, z + w * cos(b), tint, 1.06);
+        pt(x - w * sin(b), h + tall * 0.33, z - w * cos(b), tint, 0.94);
+        pt(x, h + tall, z, tint, 0.86);
+        idx.push(k, k + 1, k + 2, k + 2, k + 1, k + 3);
+      }
+    } else {
+      const w = 0.058 + 0.034 * rng(),
+        k = pt(x, h - 0.012, z, tint, 0.76);
+      for (let m = 0; m < 5; m++) {
+        const b = (tau * m) / 5 + a;
+        pt(x + w * sin(b), h + 0.026 * sin(m * 7 + j), z + w * cos(b), tint, 0.92 + 0.2 * rng());
+        idx.push(k, k + 1 + m, k + 1 + ((m + 1) % 5));
+      }
     }
   }
   const geo = new T.BufferGeometry();
   geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
   geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
+  geo.setAttribute('petal', new T.Float32BufferAttribute(petals, 1));
   geo.setIndex(idx);
   geo.computeVertexNormals();
   return geo;
 }
 
 const masses = fields.map((_, i) => tuft(i));
+const look = {
+  gustShape: { value: new T.Vector4() },
+  toPale: { value: new T.Color() },
+  toDeep: { value: new T.Color() },
+};
+function dress(i) {
+  const [hue, pale, deep] = species[i].slice(1, 4).map((c) => new T.Color(c));
+  const ratio = (c) => [c.r / hue.r, c.g / hue.g, c.b / hue.b];
+  look.gustShape.value.fromArray(gusts[i]);
+  look.toPale.value.fromArray(ratio(pale));
+  look.toDeep.value.fromArray(ratio(deep));
+}
 const stems = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
 stems.onBeforeCompile = (s) => {
-  Object.assign(s.uniforms, {
+  Object.assign(s.uniforms, look, {
     gardenTime: clock,
     breeze,
     flow,
@@ -229,21 +289,47 @@ stems.onBeforeCompile = (s) => {
   });
   s.vertexShader =
     currentGLSL +
+    swellGLSL +
     `uniform sampler2D soilMark;uniform vec2 scuffOrigin;
+ uniform vec4 gustShape;uniform vec3 toPale,toDeep;attribute float zone;
+ attribute float petal;varying float vPetal;
  ` +
-    s.vertexShader.replace(
+    // 中景花叢是細小的面片，按各自朝向受光會有一半發黑。改以地面朝上的方向受光。
+    s.vertexShader
+      .replace(
+        '#include <beginnormal_vertex>',
+        'vec3 objectNormal=normalize(vec3(normal.x*.3,1.,normal.z*.3));',
+      )
+      .replace(
       '#include <begin_vertex>',
       `
  #include <begin_vertex>
+ vPetal=petal;
  vec2 w=instanceMatrix[3].xz;
  float d=length((modelMatrix*instanceMatrix[3]).xyz-cameraPosition);
  float cover=smoothstep(10.,21.,d)*(1.-smoothstep(41.,80.,d));
  vec2 uv=(vec2(w.x,-w.y)-scuffOrigin)/64.+.5;
  if(d<35.&&max(abs(uv.x-.5),abs(uv.y-.5))<.5)cover*=1.-texture2D(soilMark,uv).r;
  transformed.y=position.y*cover-.19*(1.-cover);
- transformed.xz+=cover*position.y*vec2(.21,-.107)*current(w+position.xz);
+ float gust=swell(w,gustShape);
+ transformed.xz+=cover*position.y*vec2(.21,-.107)*(current(w+position.xz)+1.15*gust);
+ vColor.rgb*=mix(vec3(1.),mix(vec3(1.),zone>0.?toPale:toDeep,(zone>0.?.3:.55)*abs(zone)),petal)*(1.+.2*(gust-.31*gustShape.z*min(1.5,breeze)));
  `,
     );
+  s.fragmentShader =
+    'varying float vPetal;\n' +
+    s.fragmentShader
+      .replace(
+        '#include <normal_fragment_begin>',
+        'vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;',
+      )
+      .replace(
+        '#include <opaque_fragment>',
+        `
+ // 與近景花瓣相同的透光量，兩段交接處顏色才接得上。
+ outgoingLight+=diffuseColor.rgb*vPetal*.147;
+ #include <opaque_fragment>`,
+      );
 };
 const farLeaves = new T.PlaneGeometry(1, 1, 2, 2);
 function landmark(i, parent) {
@@ -308,6 +394,7 @@ function landmark(i, parent) {
       const s = new Batch();
       const h = (i === 1 ? 14 : 8.5) + forest() * 10;
       crown(s, 0, 0, h);
+      stand(i + 0.5, x, r, h * 0.045, y + h);
       spreadRoots(s, root, 0, 0, 0, h * 0.021, j);
       for (let m = 0; m < 12; m++) {
         const a = m * 2.4,
@@ -338,9 +425,7 @@ function landmark(i, parent) {
       const batch = groves[Math.floor(j / 3)];
       for (const { geo, mat, items } of s.data.values()) {
         const geometry = geo === spray && j >= 3 ? farLeaves : geo;
-        const key = geometry.id + '-' + mat.id;
-        if (!batch.data.has(key)) batch.data.set(key, { geo: geometry, mat, items: [] });
-        const target = batch.data.get(key).items;
+        const target = batch.rows(geometry, mat);
         for (const item of items) {
           const e = item[0].elements;
           e[12] += x;
@@ -498,6 +583,14 @@ export function layer(level, capacity) {
   };
   return batch;
 }
+// 近處的花是同一批網格，走進哪一區才換上哪一區的材質。先用一株替身把材質帶去編譯，跨過去才不會停住。
+// where 是那一區靠城的入口，備料時先備離人最近的。
+export function understudy(i, [m, depth], a, water = false) {
+  const g = new T.Group();
+  layer(2, 1).mount(g, i, m, depth, water);
+  g.children[0].userData.where = { x: 895 * sin(a), z: -895 * cos(a) };
+  return g;
+}
 export function setMark(b, j, v) {
   if (v) b.hurt.setXYZ(j, v.start, v.kind === 'step' ? -v.life : v.life, v.angle);
   else b.hurt.setXYZ(j, 0, 0, 0);
@@ -519,7 +612,8 @@ export function culled(view, x, r, dist, guard) {
   return view.angle > -1 && x * view.dx + r * view.dr + guard < view.angle * Math.sqrt(dist);
 }
 function fringe(parent) {
-  let mesh;
+  // 103×103 可見格放進 128² 環形快取。轉身時重用土高、色帶與矩陣。
+  let mesh, cells, keys, ready, recipe;
   const tmp = new T.Object3D(),
     color = new T.Color();
   return (i, x, r, budget, view) => {
@@ -528,17 +622,31 @@ function fringe(parent) {
         mesh.dispose();
         parent.remove(mesh);
       }
+      dress(i);
+      if (!masses[i].attributes.zone)
+        masses[i].setAttribute(
+          'zone',
+          new T.InstancedBufferAttribute(new Float32Array(8500), 1).setUsage(T.DynamicDrawUsage),
+        );
       mesh = new T.InstancedMesh(masses[i], stems, 8500);
       mesh.frustumCulled = false;
       mesh.receiveShadow = true;
       parent.add(mesh);
     }
+    const { density, height, seed } = recipes[i];
+    if (!recipe || recipe.i !== i || recipe.seed !== seed || recipe.height !== height || recipe.density !== density) {
+      cells ??= new Float32Array(128 * 128 * 20);
+      keys ??= new Int32Array(128 * 128);
+      ready ??= new Uint8Array(128 * 128);
+      ready.fill(0);
+      recipe = { i, seed, density, height };
+    }
     let n = 0;
     const a = Math.floor(x / spacing),
       d = Math.floor(r / spacing);
-    const range = budget < 0.75 ? 66 : 84;
-    for (let u = a - 52; u <= a + 52; u++)
-      for (let v = d - 52; v <= d + 52; v++) {
+    const range = budget < 0.75 ? 66 : 84, radius = Math.ceil(range / spacing);
+    for (let u = a - radius; u <= a + radius; u++)
+      for (let v = d - radius; v <= d + radius; v++) {
         const bits = hash(u, v, i + 64),
           px = (u + (bits & 255) / 256) * spacing,
           pr = (v + ((bits >> 8) & 255) / 256) * spacing;
@@ -546,25 +654,38 @@ function fringe(parent) {
         if (
           dist < 100 ||
           dist > range * range ||
-          culled(view, px - x, pr - r, dist, 8.2) ||
-          margin(i, px, pr) < 0.64
-        )
-          continue;
-        const mass = band(i, px, pr),
-          chance = (bits >>> 24) / 256;
-        if (chance > recipes[i].density * (0.79 + mass * 0.17) || n >= mesh.instanceMatrix.count)
-          continue;
-        const size = 1.04 + ((bits >>> 16) & 255) * 0.0015;
-        tmp.position.set(px, soil(i, px, pr), -pr);
-        tmp.rotation.set(0, bits * 0.002, 0);
-        tmp.scale.set(size, (0.91 + 0.18 * mass + 0.16 * chance) * recipes[i].height, size);
-        tmp.updateMatrix();
-        mesh.setMatrixAt(n, tmp.matrix);
-        mesh.setColorAt(n++, color.setRGB(0.94 + 0.21 * mass, 0.92 + 0.12 * mass, 0.92 - 0.16 * mass));
+          culled(view, px - x, pr - r, dist, 8.2)
+        ) continue;
+        const key = (u & 127) * 128 + (v & 127);
+        const tag = u * 8192 + v, offset = key * 20;
+        if (!ready[key] || keys[key] !== tag) {
+          keys[key] = tag;
+          ready[key] = 1;
+          if (margin(i, px, pr) < 0.64) continue;
+          const mass = band(i, px, pr), chance = (bits >>> 24) / 256;
+          if (chance > density * (0.79 + mass * 0.17)) continue;
+          const size = 1.04 + ((bits >>> 16) & 255) * 0.0015;
+          tmp.position.set(px, soil(i, px, pr), -pr);
+          tmp.rotation.set(0, bits * 0.002, 0);
+          tmp.scale.set(size, (0.91 + 0.18 * mass + 0.16 * chance) * height, size);
+          tmp.updateMatrix();
+          if (i === 1) color.setRGB(0.84 + 0.14 * mass, 0.94 + 0.1 * mass, 1.04);
+          else color.setRGB(0.94 + 0.21 * mass, 0.92 + 0.12 * mass, 0.92 - 0.16 * mass);
+          tmp.matrix.toArray(cells, offset);
+          color.toArray(cells, offset + 16);
+          cells[offset + 19] = tide(i, px, -pr);
+          ready[key] = 2;
+        }
+        if (ready[key] !== 2 || n >= mesh.instanceMatrix.count) continue;
+        if (!mesh.instanceColor) mesh.setColorAt(0, color);
+        const matrix = mesh.instanceMatrix.array, rgb = mesh.instanceColor.array;
+        for (let j = 0; j < 16; j++) matrix[16 * n + j] = cells[offset + j];
+        for (let j = 0; j < 3; j++) rgb[3 * n + j] = cells[offset + 16 + j];
+        mesh.geometry.attributes.zone.array[n++] = cells[offset + 19];
       }
     mesh.count = n;
     if (n)
-      for (const a of [mesh.instanceMatrix, mesh.instanceColor]) {
+      for (const a of [mesh.instanceMatrix, mesh.instanceColor, mesh.geometry.attributes.zone]) {
         a.clearUpdateRanges();
         a.addUpdateRange(0, n * a.itemSize);
         a.needsUpdate = true;
@@ -603,6 +724,7 @@ export function meadows(scene) {
         const p = {};
         if (!sample(i, a, d, p)) continue;
         p.h = soil(i, p.x, p.r);
+        p.tone = Math.max(0, Math.min(255, p.tone + 69 * tide(i, p.x, -p.r)));
         cells.push(p);
       }
     if (tiles.size >= 240) tiles.delete(tiles.keys().next().value);
@@ -668,6 +790,7 @@ export function meadows(scene) {
     stats.rebuilds = refresh;
   }
   let cone;
+  const wardrobe = (i) => (materialSets.has(i) || materialSets.set(i, [material(i), material(i, true)]), materialSets.get(i));
   return Object.assign(
     (p, id, budget = 1, night = false, camera) => {
       const i = id === 'E01' ? 4 : fields.indexOf(id);
@@ -676,8 +799,7 @@ export function meadows(scene) {
       const [x, r] = locate(i, p);
       fieldEye.value.set(x, p.y, -r);
       if (i !== current) {
-        if (!materialSets.has(i)) materialSets.set(i, [material(i), material(i, true)]);
-        for (const b of layers) b.mount(root, i, ...materialSets.get(i));
+        for (const b of layers) b.mount(root, i, ...wardrobe(i));
         root.rotation.y = -(i + 0.5) * step;
         if (!sites.has(i)) {
           const g = group(root);
@@ -689,6 +811,7 @@ export function meadows(scene) {
         current = i;
         quality = -1;
       }
+      if (stamp !== revision) tiles.clear();
       const view = windowOf(camera, i);
       const turned =
         quality < 0 || !cone || Math.abs(cone.a - view.a) > 0.31 || view.angle < cone.angle - 0.06;
@@ -699,7 +822,7 @@ export function meadows(scene) {
         stamp !== revision ||
         Math.hypot(x - anchorX, r - anchorR) > 1.12;
       const dirty = slots[i];
-      if (turned || quality !== budget || Math.hypot(x - oldX, r - oldR) > 6) {
+      if (turned || stamp !== revision || quality !== budget || Math.hypot(x - oldX, r - oldR) > 6) {
         swaths = middle(i, x, r, budget, cone);
         oldX = x;
         oldR = r;
@@ -733,7 +856,7 @@ export function meadows(scene) {
       dirty.clear();
       stamp = revision;
       quality = budget;
-      Object.assign(stats, sprayWind(i, x, p.y, r, budget, night), {
+      Object.assign(stats, sprayWind(i, x, p.y, r, budget, night, view), {
         swaths,
         budget,
         field: fields[i],
@@ -742,6 +865,7 @@ export function meadows(scene) {
     },
     {
       stats,
+      understudies: () => fields.map((_, i) => understudy(i, wardrobe(i), (i + 0.5) * step)),
       invite() {
         return root.visible && stats.butterfly?.available ? butterfly.invite() : 0;
       },

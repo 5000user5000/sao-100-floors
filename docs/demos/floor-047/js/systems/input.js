@@ -22,7 +22,7 @@ function toggleScenic(){
 
 function tryJump(){
   if(kernel.cineLock)return; /* Boss 演出中 */
-  if(!kernel.started||kernel.dlgState||kernel.choiceEl||kernel.loreOpen||kernel.exploreOpen)return; /* 傳送選單/考據面板開啟禁跳 */
+  if(!kernel.started||kernel.dlgState||kernel.choiceEl||kernel.loreOpen||kernel.exploreOpen||kernel.sharedMenuOpen||kernel.uiPanelOpen)return; /* 面板開啟禁跳 */
   if(kernel.player.sitting){kernel.player.sitting=null;return}
   if((kernel.player.rooted||0)>0)return; /* 束縛中跳躍改掙脫（boss.js 處理） */
   if(kernel.player.grounded){kernel.player.vy=7.6;kernel.player.grounded=false;kernel.player.jumps=1;kernel.Snd.noise(.01,.14,.07,500,200,.8)}
@@ -42,21 +42,29 @@ function tryJump(){
 
 function doInteract(){
   if(kernel.cineLock)return; /* Boss演出中暫停互動：跳過鍵只跳過，不同時觸發撤退等互動 */
-  if(!kernel.started||kernel.loreOpen||kernel.exploreOpen)return;
+  if(!kernel.started||kernel.loreOpen||kernel.exploreOpen||kernel.sharedMenuOpen||kernel.uiPanelOpen)return;
   kernel.Snd.init();
   if(kernel.dlgState){kernel.advanceDialogue();return}
   const it=kernel.nearestInteract();
   if(it)it.fn();
 }
 
-function tryAttack(){
+function tryAttack(n){
   if(kernel.cineLock)return; /* Boss 演出中 */
   if((kernel.player.rooted||0)>0){if(kernel.bossSwordHit)kernel.bossSwordHit(1);return}
-  if(!kernel.started||kernel.dlgState||kernel.choiceEl||kernel.loreOpen||kernel.exploreOpen||kernel.player.sitting||kernel.player.guarding)return;
+  if(!kernel.started||kernel.dlgState||kernel.choiceEl||kernel.loreOpen||kernel.exploreOpen||kernel.sharedMenuOpen||kernel.uiPanelOpen||kernel.player.sitting||kernel.player.guarding)return;
   kernel.Snd.init();
-  if(kernel.player.atk===0){kernel.player.atk=1;kernel.player.atkT=0;kernel.player.atkHit=false;kernel.Snd.swing(0);
+  /* 技能分流 A：1/2/3 直接放對應段（揮劍中排入下一段），第3段冷卻5秒；
+     一般攻擊（無編號）維持依序連段，下一段是第3段但冷卻中則回第1段不卡手 */
+  const sv=kernel.skillVfx;let seg;
+  if(n===1||n===2||n===3){seg=n;
+    if(sv&&!sv.gate.tryUse(seg)){kernel.toast("垂直斬冷卻中","還需 "+Math.ceil(sv.cooldownMs()/1000)+" 秒",1200);return}}
+  else{seg=kernel.player.atk?(kernel.player.atk<3?kernel.player.atk+1:1):1;
+    if(seg===3&&sv&&!sv.gate.tryUse(3))seg=1}
+  if(kernel.player.atk===0){kernel.player.atk=seg;kernel.player.atkT=0;kernel.player.atkHit=false;kernel.Snd.swing(seg-1);
+    if(sv)sv.begin(seg,kernel.weaponShop?kernel.weaponShop.trailColors()[0]:0x6fd4e8);
     // 自動面向最近怪物
-    let best=null,bd=5;
+    let best=null,bd=5*(kernel.weaponShop?kernel.weaponShop.mods(1).range:1);
     for(const m of kernel.monsters){if(m.dead>0)continue;
       const d=Math.hypot(m.pos.x-kernel.player.pos.x,m.pos.z-kernel.player.pos.z);
       if(d<bd){bd=d;best=m}}
@@ -64,30 +72,35 @@ function tryAttack(){
       const bd2=Math.hypot(kernel.bossState.pos.x-kernel.player.pos.x,kernel.bossState.pos.z-kernel.player.pos.z);
       if(bd2<6.5&&bd2<bd+2.5)best={pos:kernel.bossState.pos};}
     if(best)kernel.player.yaw=Math.atan2(best.pos.x-kernel.player.pos.x,best.pos.z-kernel.player.pos.z);
-  }else kernel.player.atkQueue=1;
+  }else kernel.player.atkQueue=seg; /* 佇列存段數，段末直接放該段 */
 }
 
 function swordHit(combo){
-  let hitAny=kernel.bossSwordHit?kernel.bossSwordHit(combo):false;
+  const wm=kernel.weaponShop?kernel.weaponShop.mods(combo):{dmg:1,range:1,arc:1.15,plantMul:1};
+  let hitAny=kernel.bossSwordHit?kernel.bossSwordHit(combo):false;let monsterHit=false;
   for(const m of kernel.monsters){
     if(m.dead>0)continue;
     const dx=m.pos.x-kernel.player.pos.x,dz=m.pos.z-kernel.player.pos.z,d=Math.hypot(dx,dz);
-    if(d>3.4)continue;
-    if(Math.abs(kernel.angDiff(kernel.player.yaw,Math.atan2(dx,dz)))>1.15)continue;
-    hitAny=true;
+    if(d>3.4*wm.range)continue;
+    if(Math.abs(kernel.angDiff(kernel.player.yaw,Math.atan2(dx,dz)))>wm.arc)continue;
+    hitAny=true;monsterHit=true;
     const crit=Math.random()<.2;
     const base=[260,300,430][combo-1]||300;
-    const dmg=Math.round(base*kernel.rr(.88,1.14)*(crit?1.65:1)*(kernel.player.buff>0?1.25:1));
+    const plantMul=(m.kind==="flytrap"||m.kind==="gerbera")?wm.plantMul:1; // 植物系加成只對植物怪（海葵非植物）
+    const dmg=Math.round(base*wm.dmg*plantMul*kernel.rr(.88,1.14)*(crit?1.65:1)*(kernel.player.buff>0?1.25:1));
     m.hp-=dmg;m.hurtT=.42;
     if(m.state==="patrol"||m.state==="alert"){m.state="chase";m.alert=1}
     if(m.state==="windup"&&combo===3){m.state="recover";m.timer=1.3}
     const gy=kernel.groundH(m.pos.x,m.pos.z);
     kernel.spawnDmg(m.pos.x,gy+2.4*m.scale,m.pos.z,dmg+(crit?"!":""),crit?"crit":"");
+    const segCol=kernel.skillVfx?kernel.skillVfx.segColors[combo-1]:0xa8e8c8; /* 命中粒子段數色 */
     kernel.burst(m.pos.x-Math.sin(kernel.player.yaw)*.4,gy+1.7*m.scale,m.pos.z-Math.cos(kernel.player.yaw)*.4,
-      crit?34:20,crit?0xffd23e:0xa8e8c8,4.2,.7,-5,1.5);
-    kernel.shatterAt(m.pos.x,gy+1.6*m.scale,m.pos.z,crit?14:7,[0xc4e8a8,0x9fe0ff,0xffffff],3.4);
+      crit?34:20,crit?0xffd23e:segCol,4.2,.7,-5,1.5);
+    kernel.shatterAt(m.pos.x,gy+1.6*m.scale,m.pos.z,crit?14:7,[segCol,0x9fe0ff,0xffffff],3.4);
     kernel.Snd.hit(crit);
-    kernel.cam.shake=Math.min(.45,kernel.cam.shake+(crit?.22:.11));
+    /* 共用斬痕＋feel頓幀/震屏/FOV；feel未就緒才走自製shake（不疊加） */
+    if(!(kernel.skillVfx&&kernel.skillVfx.hit(m.pos.x,gy+1.6*m.scale,m.pos.z,kernel.player.yaw,combo,{crit})))
+      kernel.cam.shake=Math.min(.45,kernel.cam.shake+(crit?.22:.11));
     m.pos.x+=Math.sin(kernel.player.yaw)*.34;m.pos.z+=Math.cos(kernel.player.yaw)*.34;
     if(m.hp<=0){
       m.dead=26;m.root.visible=false;m.label&&(m.label.style.display="none");
@@ -100,6 +113,9 @@ function swordHit(combo){
       if(Math.random()<.65)setTimeout(()=>kernel.toast("獲得素材「"+kernel.pick(["花粉水晶","捕蠅草蜜腺","海葵觸手","非洲菊花瓣","晨露精華"])+"」","ITEM GET"),700);
     }
   }
+  if(hitAny&&!monsterHit&&kernel.skillVfx) /* Boss本體命中：斬痕落在身前（Boss自有shake/hitstop不重複） */
+    kernel.skillVfx.hit(kernel.player.pos.x+Math.sin(kernel.player.yaw)*2.2,kernel.player.y+1.6,
+      kernel.player.pos.z+Math.cos(kernel.player.yaw)*2.2,kernel.player.yaw,combo,{});
   return hitAny;
 }
 
@@ -166,9 +182,14 @@ addEventListener("keydown",e=>{
   if(_t&&(_t.tagName==="INPUT"||_t.tagName==="TEXTAREA"||_t.isContentEditable))return;
   if(e.repeat)return;
   kernel.keys[e.code]=true;
+  if(!kernel.started){ /* 開始前任意鍵開始（修飾鍵除外）；登入遮罩期間由 shared-modules 橋接先攔 */
+    if(document.querySelector(".sao-ls-overlay.active"))return; /* 橋接失效時也不在遮罩後先開始 */
+    if(!/^(Shift|Control|Alt|Meta)/.test(e.code)){e.preventDefault();kernel.startGame()}return}
   if(e.code==="KeyL"&&kernel.toggleLore){kernel.toggleLore();return}
   if(kernel.loreOpen&&e.code!=="Escape")return; /* 考據面板開啟時鎖遊戲輸入 */
-  if(!kernel.started&&(e.code==="Enter"||e.code==="Space")){kernel.startGame();return}
+  if((e.code==="Space"||e.code==="Enter")&&_t&&_t.tagName==="BUTTON"&&
+     !kernel.sharedMenuOpen&&!kernel.exploreOpen&&!kernel.loreOpen)
+    e.preventDefault(); /* 殘留焦點按鈕不吃 Space/Enter，Space 專心跳躍 */
   if(e.code==="KeyE")kernel.doInteract();
   if(e.code==="KeyJ")kernel.tryAttack();
   if(e.code==="KeyN")kernel.toggleNight();

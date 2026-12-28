@@ -745,6 +745,9 @@ export function buildSky(THREE, scene) {
   });
   const sky = new THREE.Mesh(new THREE.SphereGeometry(380, 32, 16), skyMat);
   sky.renderOrder = -1; sky.castShadow = false; sky.receiveShadow = false;
+  // 天空斜切修復（P0）：天空球原置原點，相機到 Lectio（x255）偏心近球面，
+  // 漸層地平帶斜切畫面。天空球跟隨相機位置，漸層方向恒以相機為中心。
+  sky.onBeforeRender = (renderer, scene2, camera) => { sky.position.copy(camera.position); };
   scene.add(sky);
   let target = 0;
   return {

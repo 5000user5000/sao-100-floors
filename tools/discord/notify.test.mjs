@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {claims, reviews, published, engine, weekly, reconcile, send, payload} from './notify.mjs'
+import {claims, reviews, published, hfIndexAlerts, engine, weekly, reconcile, send, payload} from './notify.mjs'
 
 const issue = {number:467, title:'[Floor Claim] 第 046 層', state:'open', user:{login:'A'}, labels:[{name:'floor-claim'}]}
 const pr = {number:470, title:'第 046 層', author:{login:'A'}, headRefOid:'sha',
@@ -42,6 +42,25 @@ test('上線資料辨識首次登碑、樓層升級、實機與共用模型，�
   assert.equal(published(floors,[],[]).demo.length,0)
   assert.equal(published([{...floors[0],has_demo:false}],[],tree).demo.length,0)
   assert.equal(published(floors,[],tree.slice(2)).assets.length,0)
+})
+
+test('HF 資產倉索引缺漏告警：排除 floor-000 與 shared，僅對缺漏樓層發出提醒', () => {
+  const tree = [
+    {type:'directory', path:'floor-000', oid:'0000000000000000000000000000000000000000'},
+    {type:'directory', path:'shared', oid:'1111111111111111111111111111111111111111'},
+    {type:'directory', path:'floor-015', oid:'2222222222222222222222222222222222222222'},
+    {type:'directory', path:'floor-069', oid:'abcdef0123456789abcdef0123456789abcdef01'},
+    {type:'file', path:'README.md', oid:'3333333333333333333333333333333333333333'},
+  ]
+  const readmeWithMarkers = '## 樓層索引\n<!-- FLOOR_INDEX:START -->\n| 樓層 | 主題 |\n|---|---|\n| 015 | 鹽峽 |\n<!-- FLOOR_INDEX:END -->\n'
+  const alerts = hfIndexAlerts(tree, readmeWithMarkers)
+  assert.equal(alerts.length, 1)
+  assert.equal(alerts[0].id, 'hf-index-missing:069:abcdef012345')
+  assert.match(alerts[0].embed.title, /第 069 層/)
+  assert.match(alerts[0].embed.url, /tree\/main\/floor-069$/)
+
+  const readmeWithoutMarkers = '## 樓層索引\n| 015 | 鹽峽 |\n| 069 | 敗兵殿 |\n## 維護注意\n'
+  assert.deepEqual(hfIndexAlerts(tree, readmeWithoutMarkers), [])
 })
 
 test('引擎只推送正式版本與重要提交', () => {

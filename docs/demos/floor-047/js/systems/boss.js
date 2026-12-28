@@ -265,12 +265,9 @@ function buildArena() {
       kernel.M(), 0x557f42]);
   }
   grp.add(kernel.partMesh(archItems, petalMat));
-  if (kernel.signCanvas) {
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 1.72),
-      new THREE.MeshStandardMaterial({ map: kernel.tex(kernel.signCanvas("巨花競技場", "GIANT BLOOM ARENA", "#4a2a3e", "#ffe9c4"), false),
-        roughness: .8, side: THREE.DoubleSide }));
-    sign.position.set(0, Y + 7.1, gateZ + .45); grp.add(sign);
-  }
+  // 告示牌雙平面背對背（同 addSign），背面文字不鏡像（2026-12-27 修復 8）
+  if (kernel.addSign) kernel.addSign(0, Y + 7.1, gateZ + .45, 0, 4.6, 1.72,
+    "巨花競技場", "GIANT BLOOM ARENA", "#4a2a3e", "#ffe9c4");
   /* 封門藤蔓：scale.y 演出 */
   const sealItems = [];
   for (let i = 0; i < 9; i++) {
@@ -526,36 +523,45 @@ function buildProps() {
 function buildPools() {
   const THREE = kernel.THREE, a = A(), Y = a.y;
   arena.telegraphs = [];
+  // 施法範圍高對比（2026-12-27 修復 9）：斜紋填充與花瓣地面區隔＋深色描邊＋亮色邊緣
+  const hatchTex = kernel.tex(kernel.cnv(128, 128, (g) => {
+    g.clearRect(0, 0, 128, 128);
+    g.fillStyle = "rgba(255,255,255,.34)"; g.fillRect(0, 0, 128, 128);
+    g.strokeStyle = "rgba(255,255,255,.95)"; g.lineWidth = 13;
+    for (let i = -2; i < 5; i++) { g.beginPath(); g.moveTo(i * 42 - 20, 138); g.lineTo(i * 42 + 62, -10); g.stroke(); }
+    g.strokeStyle = "rgba(20,2,16,.55)"; g.lineWidth = 4;
+    for (let i = -2; i < 5; i++) { g.beginPath(); g.moveTo(i * 42 + 2, 138); g.lineTo(i * 42 + 84, -10); g.stroke(); }
+  }));
+  hatchTex.wrapS = hatchTex.wrapT = THREE.RepeatWrapping; hatchTex.repeat.set(5, 5);
+  const teleMat = (color, opacity, map) => new THREE.MeshBasicMaterial({
+    color, transparent: true, opacity, depthWrite: false, side: THREE.DoubleSide,
+    map: map || null, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
   for (let i = 0; i < 8; i++) {
     const grp = new THREE.Group();
-    const fill = new THREE.Mesh(new THREE.CircleGeometry(1, 40),
-      new THREE.MeshBasicMaterial({ color: 0xff4d5e, transparent: true, opacity: .3,
-        depthWrite: false, side: THREE.DoubleSide }));
-    const edge = new THREE.Mesh(new THREE.RingGeometry(.93, 1, 48),
-      new THREE.MeshBasicMaterial({ color: 0xffd23e, transparent: true, opacity: .95,
-        depthWrite: false, side: THREE.DoubleSide }));
-    const prog = new THREE.Mesh(new THREE.CircleGeometry(1, 40),
-      new THREE.MeshBasicMaterial({ color: 0xff8a5e, transparent: true, opacity: .45,
-        depthWrite: false, side: THREE.DoubleSide }));
+    const fill = new THREE.Mesh(new THREE.CircleGeometry(1, 40), teleMat(0xff4d5e, .62, hatchTex));
+    const outline = new THREE.Mesh(new THREE.RingGeometry(.9, 1.03, 48), teleMat(0x16020e, .92));
+    const edge = new THREE.Mesh(new THREE.RingGeometry(.955, 1, 48), teleMat(0xfff3c8, .98));
+    const prog = new THREE.Mesh(new THREE.CircleGeometry(1, 40), teleMat(0xff2a3c, .5));
     const sector = new THREE.Mesh(new THREE.CircleGeometry(1, 30, Math.PI / 2 - 1.05, 2.1),
-      new THREE.MeshBasicMaterial({ color: 0xff4d5e, transparent: true, opacity: .3,
-        depthWrite: false, side: THREE.DoubleSide }));
+      teleMat(0xff4d5e, .62, hatchTex));
+    const sectorOutline = new THREE.Mesh(
+      new THREE.RingGeometry(.9, 1.03, 30, 1, Math.PI / 2 - 1.05, 2.1), teleMat(0x16020e, .92));
     const sectorProg = new THREE.Mesh(new THREE.CircleGeometry(1, 30, Math.PI / 2 - 1.05, 2.1),
-      new THREE.MeshBasicMaterial({ color: 0xff8a5e, transparent: true, opacity: .55,
-        depthWrite: false, side: THREE.DoubleSide }));
-    const sectorEdge = new THREE.Mesh(new THREE.RingGeometry(.93, 1, 30, 1, Math.PI / 2 - 1.05, 2.1),
-      new THREE.MeshBasicMaterial({ color: 0xffd23e, transparent: true, opacity: .95,
-        depthWrite: false, side: THREE.DoubleSide }));
-    const inner = new THREE.Mesh(new THREE.RingGeometry(.5, .545, 48),
-      new THREE.MeshBasicMaterial({ color: 0xffe9a8, transparent: true, opacity: .8,
-        depthWrite: false, side: THREE.DoubleSide }));
-    for (const m of [fill, edge, prog, sector, sectorProg, sectorEdge, inner]) {
-      m.rotation.x = -Math.PI / 2; grp.add(m);
+      teleMat(0xff2a3c, .58));
+    const sectorEdge = new THREE.Mesh(new THREE.RingGeometry(.955, 1, 30, 1, Math.PI / 2 - 1.05, 2.1),
+      teleMat(0xfff3c8, .98));
+    const inner = new THREE.Mesh(new THREE.RingGeometry(.5, .56, 48), teleMat(0xffffff, .9));
+    for (const m of [fill, outline, edge, prog, sector, sectorOutline, sectorProg, sectorEdge, inner]) {
+      m.rotation.x = -Math.PI / 2; m.renderOrder = 5; grp.add(m);
     }
-    prog.position.y = .012; edge.position.y = .02; inner.position.y = .016;
-    sectorProg.position.y = .012; sectorEdge.position.y = .02;
+    // 微浮高分層避 z-fighting：填充 .03 / 進度 .045 / 描邊 .06 / 亮邊 .075（相對 grp，grp 本身在地面+.1）
+    fill.position.y = sector.position.y = .03;
+    prog.position.y = sectorProg.position.y = .045;
+    outline.position.y = sectorOutline.position.y = .06;
+    edge.position.y = sectorEdge.position.y = .075; inner.position.y = .065;
     grp.visible = false; arena.grp.add(grp);
-    arena.telegraphs.push({ grp, fill, edge, prog, sector, sectorProg, sectorEdge, inner });
+    arena.telegraphs.push({ grp, fill, outline, edge, prog, sector, sectorOutline,
+      sectorProg, sectorEdge, inner, baseColor: 0xff4d5e });
   }
   arena.pools = [];
   for (let i = 0; i < 6; i++) {
@@ -824,6 +830,7 @@ function startFight() {
       onReveal: () => { ui.bar.classList.add("on"); ui.hints.classList.add("on"); },
       onDone: () => {
         S.introDone = true;
+        P().iframes = Math.min(P().iframes || 0, .6); // 跳過演出清剩餘無敵，只留開戰緩衝
         if (S.state === "intro") { S.state = "idle"; S.t = 0; S.cool = 1.1; }
       },
     });
@@ -883,6 +890,7 @@ function finishVictory() {
     if (!records.best || S.fightT < records.best) records.best = S.fightT;
     saveRecords();
     P().col += kernel.BOSS.col;
+    if (kernel.weaponShop) kernel.weaponShop.grant('flora-crown'); // Boss 掉落：繁花女王之冠（也可商店購買）
     P().hp = Math.min(P().maxhp, P().hp + P().maxhp * .5);
     kernel.updateHUD();
   }
@@ -1128,12 +1136,14 @@ function bossSwordHit(combo) {
     return hit;
   }
   const d = distP();
-  if (d > 5.0) return hit;
-  if (d > 3.0 && Math.abs(kernel.angDiff(p.yaw, Math.atan2(S.pos.x - p.pos.x, S.pos.z - p.pos.z))) > 1.3) return hit;
+  const wm = kernel.weaponShop ? kernel.weaponShop.mods(combo) : { dmg: 1, range: 1, arc: 1.3 };
+  if (d > 5.0 * wm.range) return hit;
+  if (d > 3.0 * wm.range && Math.abs(kernel.angDiff(p.yaw, Math.atan2(S.pos.x - p.pos.x, S.pos.z - p.pos.z))) > wm.arc) return hit;
   const crit = Math.random() < .2;
   const core = S.coreT > 0;
   const base = [300, 350, 500][combo - 1] || 350;
-  const dmg = Math.round(base * kernel.rr(.88, 1.14) * (crit ? 1.65 : 1) *
+  const dmg = Math.round(base * wm.dmg * (kernel.weaponShop ? kernel.weaponShop.bossMul() : 1) *
+    kernel.rr(.88, 1.14) * (crit ? 1.65 : 1) *
     (p.buff > 0 ? 1.25 : 1) * (core ? kernel.BOSS.coreMul : 1));
   S.hp = Math.max(0, S.hp - dmg); S.hurtT = .5;
   kernel.spawnDmg(S.pos.x, A().y + 5.4, S.pos.z,
@@ -1248,23 +1258,55 @@ function showTele(x, z, r, color, sectorYaw, opts) {
   tele.grp.position.set(x, A().y + .1, z);
   tele.grp.scale.setScalar(r);
   tele.grp.rotation.y = sectorYaw !== undefined ? sectorYaw + Math.PI : 0;
+  tele.baseColor = color;
   tele.fill.material.color.setHex(color);
-  tele.fill.material.opacity = opts.fillOpacity ?? .3;
-  tele.prog.material.opacity = opts.progOpacity ?? .45;
-  tele.edge.material.color.setHex(0xffd23e);
-  tele.edge.material.opacity = .95;
+  tele.fill.material.opacity = opts.fillOpacity ?? .62;
+  tele.sector.material.opacity = opts.fillOpacity ?? .62;
+  tele.prog.material.opacity = opts.progOpacity ?? .5;
+  tele.sectorProg.material.opacity = .58;
+  tele.edge.material.color.setHex(0xfff3c8);
+  tele.sectorEdge.material.color.setHex(0xfff3c8);
+  tele.edge.material.opacity = .98; tele.sectorEdge.material.opacity = .98;
+  tele.outline.material.opacity = .92; tele.sectorOutline.material.opacity = .92;
   tele.inner.visible = !!opts.innerRing;   // 雙圈：內圈標示衝擊波前段到達區
   if (sectorYaw !== undefined) {
     tele.sector.visible = true; tele.sectorProg.visible = true; tele.sectorEdge.visible = true;
+    tele.sectorOutline.visible = true;
     tele.sector.material.color.setHex(color);
     tele.sectorProg.scale.setScalar(.01);  // 扇形進度填充（半徑生長）
     tele.fill.visible = false; tele.prog.visible = false; tele.edge.visible = false;
+    tele.outline.visible = false;
   } else {
     tele.sector.visible = false; tele.sectorProg.visible = false; tele.sectorEdge.visible = false;
+    tele.sectorOutline.visible = false;
     tele.fill.visible = true; tele.prog.visible = true; tele.edge.visible = true;
+    tele.outline.visible = true;
     tele.prog.scale.setScalar(.01);
   }
   return tele;
+}
+/* 施法範圍脈動：邊緣呼吸、爆發前（進度>75%）轉紅並加速脈動（修復 9） */
+const _teleRed = () => new kernel.THREE.Color(0xff1020);
+function updateTelegraphs(t) {
+  if (!arena || !arena.telegraphs) return;
+  for (const tele of arena.telegraphs) {
+    if (!tele.grp.visible) continue;
+    const k = tele.prog.visible ? tele.prog.scale.x : tele.sectorProg.scale.x;
+    const urgent = k > .75;
+    const pulse = .72 + Math.sin(t * (urgent ? 22 : 9)) * .28;
+    tele.edge.material.opacity = pulse; tele.sectorEdge.material.opacity = pulse;
+    tele.outline.material.opacity = .75 + pulse * .25;
+    tele.sectorOutline.material.opacity = .75 + pulse * .25;
+    const edgeCol = urgent ? 0xff2038 : 0xfff3c8;
+    tele.edge.material.color.setHex(edgeCol); tele.sectorEdge.material.color.setHex(edgeCol);
+    if (urgent) {
+      tele.fill.material.color.copy(_teleRed());
+      tele.sector.material.color.copy(_teleRed());
+    } else {
+      tele.fill.material.color.setHex(tele.baseColor);
+      tele.sector.material.color.setHex(tele.baseColor);
+    }
+  }
 }
 function hintOnce(key, text) {
   if (S.seen[key]) return; S.seen[key] = 1; reiLine(text);
@@ -1526,6 +1568,7 @@ function updateBoss(t, dt) {
   });
   updateProps(t, dt);
   updateHazards(t, dt);
+  updateTelegraphs(t);
 
   if (S.active) {
     if (S.state !== "intro") S.fightT += dt;   // 進場演出不計時
@@ -1535,10 +1578,10 @@ function updateBoss(t, dt) {
       p.pos.x = a.x + (p.pos.x - a.x) / dc * (a.r - .6);
       p.pos.z = a.z + (p.pos.z - a.z) / dc * (a.r - .6);
     }
-    const db = distP();
-    if (db < 2.75 && db > 1e-4) {
-      p.pos.x = S.pos.x + (p.pos.x - S.pos.x) / db * 2.75;
-      p.pos.z = S.pos.z + (p.pos.z - S.pos.z) / db * 2.75;
+    const db = distP(); // 後備推擠（與 _dyn 碰撞圓 r1.9+玩家 .38 一致）
+    if (db < 2.28 && db > 1e-4) {
+      p.pos.x = S.pos.x + (p.pos.x - S.pos.x) / db * 2.28;
+      p.pos.z = S.pos.z + (p.pos.z - S.pos.z) / db * 2.28;
     }
     if ((p.rooted || 0) > 0 && S.bind) {
       p.rooted -= dt; p.pos.x = S.bind.x; p.pos.z = S.bind.z; p.vel.x = p.vel.z = 0;
@@ -1565,7 +1608,9 @@ function updateBoss(t, dt) {
   S.t += dt;
   const pose = { bloom: .55, coreOpen: S.coreT > 0 ? 1 : .15, enrage: S.enrage,
     phase: S.phase, auraBurst: S.auraBurst,
-    hurt: S.hurtT > 0 ? S.hurtT * 1.6 : 0, lookPitch: .2 };
+    hurt: S.hurtT > 0 ? S.hurtT * 1.6 : 0,
+    // 臉露出（修復 7）：lookPitch 依玩家距離調整，近距離不過度低頭遮臉
+    lookPitch: kernel.clamp(Math.atan2(3.6, Math.max(2.5, distP())) * .62, .06, .42) };
   let hoverY = a.y + .38 + Math.sin(t * 1.5) * .14;
   if (S.state === "dormant") {
     pose.bloom = .02 + Math.sin(t * .8) * .015; pose.coreOpen = 0;
@@ -1953,6 +1998,8 @@ function updateProps(t, dt) {
 export function register(context) {
   kernel = context;
   kernel.bossState = S;
+  kernel.bossDynCollider = () => (S.pos && S.state !== "dead" && S.state !== "dying")
+    ? { x: S.pos.x, z: S.pos.z, r: 1.9 } : null; // _dyn 碰撞圓（movement 讀取）
   if (!S.pos && kernel.V3 && kernel.BOSS) S.pos = new kernel.V3(kernel.BOSS.arena.x, kernel.BOSS.arena.y, kernel.BOSS.arena.z - 4);
   kernel.updateBoss = updateBoss;
   kernel.bossSwordHit = bossSwordHit;

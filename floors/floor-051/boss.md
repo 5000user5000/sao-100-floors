@@ -57,7 +57,8 @@ calibration_memory:
   layers: ["global_public", "party_private"]
   world_flags: ["flag_f051_boss_memory_global", "flag_f051_boss_memory_party"]
 ai_assisted: true
-ai_role: "人類層主定 Boss 定位（75 層骸骨收割者的早期原型輪廓、裝甲與結陣雙階段）；AI 協助設計階段機制與技能前搖，經人工審校"
+human_reviewed: false
+ai_role: "人類層主定 Boss 定位（75 層骸骨收割者的早期原型輪廓、裝甲與結陣雙階段）；AI 協助設計階段機制與技能前搖；尚未經層主逐字審校"
 human_curator: "SmileBear (@billcheng749)"
 ---
 

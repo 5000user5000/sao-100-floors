@@ -1,0 +1,27 @@
+第 29 層「薄冰湖與繫舟鎮」動作出處（assets/motion.glb）
+
+motion.glb 是把下列素材轉到本作 17 骨骨架、剪輯、改成循環、去除位移並壓縮後的結果。
+Changes: retargeted to a 17-bone skeleton, trimmed, looped, root motion separated, quantized.
+
+1. ACCAD Open Motion Project, The Ohio State University
+   片段：walk, run, jog, stop
+   License: CC BY 3.0  https://creativecommons.org/licenses/by/3.0/
+   Source: https://accad.osu.edu/research/motion-lab/mocap-system-and-data
+
+2. The 100STYLE Dataset - Ian Mason
+   Mason, Starke, Komura, "Real-Time Style Modelling of Human Locomotion via Feature-Wise
+   Transformations and Local Motion Phases", 2022, doi:10.1145/3522618
+   片段：idle, staff, walkF, back, left, right（Neutral、WalkingStickRight）
+   License: CC BY 4.0  https://creativecommons.org/licenses/by/4.0/
+   Source: https://www.ianxmason.com/100style/
+
+3. Universal Animation Library 1 & 2 (Standard), Quaternius
+   片段：stand, cidle, fold, talk, rail, sprint, swA, swB, swC, slam, dash, block, hit, hitH,
+   death, getup, roll, chop, drink, act, yes, no
+   License: CC0 1.0  https://creativecommons.org/publicdomain/zero/1.0/
+   Source: https://quaternius.com
+
+4. Mesh2Motion assets, motion-capture/raw captures/help.bvh
+   片段：wave
+   License: CC0 1.0
+   Source: https://github.com/mesh2motion/mesh2motion-assets

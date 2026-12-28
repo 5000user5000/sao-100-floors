@@ -18,7 +18,8 @@ world_flags_set:
   - "flag_f051_boss_gate_open"
 version: "V0.3.0.6"
 ai_assisted: true
-ai_workflow: "人類層主定五次造訪五堂課、撤退重整與唯一 NPC；AI 協助把課表落成任務目標、失敗結算與旗標規格，經人工審校"
+human_reviewed: false
+ai_workflow: "人類層主定五次造訪五堂課、撤退重整與唯一 NPC；AI 協助把課表落成任務目標、失敗結算與旗標規格；尚未經層主逐字審校"
 human_curator: "SmileBear (@billcheng749)"
 ---
 

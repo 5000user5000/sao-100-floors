@@ -6,7 +6,7 @@
       "file": "js/utils/math.js",
       "title": "數學工具",
       "desc": "clamp/lerp/噪聲等純函數工具",
-      "lines": 66,
+      "lines": 65,
       "from": 181,
       "to": 196
     },
@@ -14,7 +14,7 @@
       "file": "js/config.js",
       "title": "世界佈局常數",
       "desc": "地標座標與佈局常數（公尺，北 = -Z）",
-      "lines": 81,
+      "lines": 93,
       "from": 199,
       "to": 241
     },
@@ -22,7 +22,7 @@
       "file": "js/core/renderer.js",
       "title": "渲染器與場景",
       "desc": "WebGLRenderer、scene、camera、軟體渲染降級",
-      "lines": 87,
+      "lines": 86,
       "from": 243,
       "to": 277
     },
@@ -30,7 +30,7 @@
       "file": "js/world/textures.js",
       "title": "程序化紋理",
       "desc": "Canvas 繪製的 PBR 紋理",
-      "lines": 332,
+      "lines": 348,
       "from": 279,
       "to": 555
     },
@@ -38,7 +38,7 @@
       "file": "js/world/materials.js",
       "title": "材質庫",
       "desc": "全場共用材質定義",
-      "lines": 48,
+      "lines": 52,
       "from": 557,
       "to": 578
     },
@@ -46,7 +46,7 @@
       "file": "js/world/geometry.js",
       "title": "幾何批次",
       "desc": "幾何合併批次（壓 Draw Calls）",
-      "lines": 151,
+      "lines": 162,
       "from": 582,
       "to": 656
     },
@@ -54,7 +54,7 @@
       "file": "js/systems/collision.js",
       "title": "碰撞系統",
       "desc": "全場碰撞與滑移解算",
-      "lines": 63,
+      "lines": 88,
       "from": 674,
       "to": 705
     },
@@ -62,7 +62,7 @@
       "file": "js/world/sky.js",
       "title": "天空與遠景",
       "desc": "天空、雲、遠景山巒",
-      "lines": 78,
+      "lines": 77,
       "from": 707,
       "to": 751
     },
@@ -70,7 +70,7 @@
       "file": "js/world/flower-fields.js",
       "title": "花田色塊定義",
       "desc": "地形染色與花朵散佈共用的色塊表",
-      "lines": 46,
+      "lines": 58,
       "from": 753,
       "to": 771
     },
@@ -78,7 +78,7 @@
       "file": "js/world/terrain.js",
       "title": "地形與道路",
       "desc": "地形網格、道路與廣場",
-      "lines": 117,
+      "lines": 123,
       "from": 773,
       "to": 860
     },
@@ -86,7 +86,7 @@
       "file": "js/world/buildings.js",
       "title": "建築與街道家具",
       "desc": "建築零件、攤位、燈柱等",
-      "lines": 365,
+      "lines": 580,
       "from": 862,
       "to": 1162
     },
@@ -94,7 +94,7 @@
       "file": "js/world/landmarks.js",
       "title": "地標建築",
       "desc": "噴泉、轉移門、教堂、旅館、回憶之丘花床",
-      "lines": 557,
+      "lines": 694,
       "from": 1178,
       "to": 1609
     },
@@ -102,7 +102,7 @@
       "file": "js/world/vegetation.js",
       "title": "樹木",
       "desc": "櫻花、綠樹、丘頂大樹、巨大花森林",
-      "lines": 143,
+      "lines": 162,
       "from": 1704,
       "to": 1705
     },
@@ -110,7 +110,7 @@
       "file": "js/world/flower-sea.js",
       "title": "花海",
       "desc": "多花種 InstancedMesh 與風吹波浪",
-      "lines": 254,
+      "lines": 321,
       "from": 1823,
       "to": 1888
     },
@@ -118,7 +118,7 @@
       "file": "js/systems/particles.js",
       "title": "粒子系統",
       "desc": "花瓣、花粉、螢火蟲、蝴蝶、蜜蜂、鳥",
-      "lines": 101,
+      "lines": 103,
       "from": 2045,
       "to": 2045
     },
@@ -126,7 +126,7 @@
       "file": "js/characters/figure-core.js",
       "title": "人物核心",
       "desc": "7.5 頭身人物骨架與髮束/布條工具",
-      "lines": 168,
+      "lines": 176,
       "from": 2127,
       "to": 2238
     },
@@ -134,7 +134,7 @@
       "file": "js/characters/face.js",
       "title": "頭模與臉部",
       "desc": "雕塑頭模與貼合曲面的臉部繪製（含眨眼幀）",
-      "lines": 313,
+      "lines": 322,
       "from": 2243,
       "to": 2504
     },
@@ -142,7 +142,7 @@
       "file": "js/characters/hair.js",
       "title": "髮型",
       "desc": "髮蓋、冠部髮束、瀏海、動態長髮/雙馬尾",
-      "lines": 333,
+      "lines": 340,
       "from": 2521,
       "to": 2580
     },
@@ -150,7 +150,7 @@
       "file": "js/characters/garments.js",
       "title": "服裝紋理",
       "desc": "布料、領口、馬甲、外套、裙褶、蕾絲",
-      "lines": 408,
+      "lines": 407,
       "from": 2824,
       "to": 3121
     },
@@ -158,7 +158,7 @@
       "file": "js/characters/figure-builder.js",
       "title": "人物組裝與姿勢",
       "desc": "身體零件、組裝、程序化姿勢與次級擺動",
-      "lines": 624,
+      "lines": 635,
       "from": 3201,
       "to": 3664
     },
@@ -166,7 +166,7 @@
       "file": "js/characters/familiar.js",
       "title": "使魔羽龍",
       "desc": "使魔建模與動畫",
-      "lines": 86,
+      "lines": 85,
       "from": 3797,
       "to": 3847
     },
@@ -174,7 +174,7 @@
       "file": "js/characters/npcs.js",
       "title": "NPC 群像",
       "desc": "12 位原創 NPC 的建立",
-      "lines": 163,
+      "lines": 209,
       "from": 3858,
       "to": 3868
     },
@@ -190,7 +190,7 @@
       "file": "js/characters/player.js",
       "title": "玩家本體",
       "desc": "玩家狀態與本體",
-      "lines": 101,
+      "lines": 100,
       "from": 4153,
       "to": 4160
     },
@@ -198,7 +198,7 @@
       "file": "js/systems/audio.js",
       "title": "程序化音效",
       "desc": "合成音效與環境聲",
-      "lines": 95,
+      "lines": 476,
       "from": 4230,
       "to": 4230
     },
@@ -206,7 +206,7 @@
       "file": "js/ui/hud.js",
       "title": "HUD 與對話介面",
       "desc": "名牌、泡泡、傷害數字、對話",
-      "lines": 122,
+      "lines": 181,
       "from": 4303,
       "to": 4369
     },
@@ -214,7 +214,7 @@
       "file": "js/systems/effects.js",
       "title": "特效池",
       "desc": "碎裂多邊形、火花、花粉彈",
-      "lines": 142,
+      "lines": 155,
       "from": 4375,
       "to": 4472
     },
@@ -222,7 +222,7 @@
       "file": "js/ui/menu.js",
       "title": "選擇選單",
       "desc": "SAO 風選擇選單",
-      "lines": 57,
+      "lines": 56,
       "from": 4483,
       "to": 4511
     },
@@ -230,7 +230,7 @@
       "file": "js/systems/interaction.js",
       "title": "互動系統",
       "desc": "互動點、護送任務、靈魂之花事件",
-      "lines": 173,
+      "lines": 191,
       "from": 4514,
       "to": 4643
     },
@@ -238,7 +238,7 @@
       "file": "js/characters/npc-ai.js",
       "title": "NPC 智能",
       "desc": "NPC 作息、移動與對話智能",
-      "lines": 215,
+      "lines": 253,
       "from": 4649,
       "to": 4669
     },
@@ -246,7 +246,7 @@
       "file": "js/characters/monster-ai.js",
       "title": "怪物智能",
       "desc": "植物怪物感知狀態機",
-      "lines": 157,
+      "lines": 162,
       "from": 4836,
       "to": 4836
     },
@@ -254,7 +254,7 @@
       "file": "js/systems/input.js",
       "title": "輸入與相機",
       "desc": "鍵盤、滑鼠、手機搖桿（修復版）與相機",
-      "lines": 261,
+      "lines": 307,
       "from": 4970,
       "to": 5148
     },
@@ -262,7 +262,7 @@
       "file": "js/systems/daynight.js",
       "title": "晝夜",
       "desc": "天色與夜間螢火蟲氛圍",
-      "lines": 80,
+      "lines": 62,
       "from": 5183,
       "to": 5199
     },
@@ -270,7 +270,7 @@
       "file": "js/systems/movement.js",
       "title": "玩家更新",
       "desc": "移動、跳躍、空中衝刺、戰鬥",
-      "lines": 168,
+      "lines": 199,
       "from": 5231,
       "to": 5232
     },
@@ -278,7 +278,7 @@
       "file": "js/world/ambient-animation.js",
       "title": "環境動畫",
       "desc": "噴泉、旗幟、花海波浪等環境動態",
-      "lines": 183,
+      "lines": 188,
       "from": 5374,
       "to": 5374
     },
@@ -286,7 +286,7 @@
       "file": "js/ui/minimap.js",
       "title": "小地圖與標記",
       "desc": "小地圖、區域與目標標記",
-      "lines": 146,
+      "lines": 157,
       "from": 5534,
       "to": 5634
     },
@@ -294,7 +294,7 @@
       "file": "js/systems/loop.js",
       "title": "主迴圈",
       "desc": "每幀更新與驗收掛鉤 window.__state 等",
-      "lines": 167,
+      "lines": 196,
       "from": 5645,
       "to": 5752
     },
@@ -302,9 +302,33 @@
       "file": "js/world/assemble.js",
       "title": "世界建置",
       "desc": "分步建置流程與載入進度",
-      "lines": 46,
+      "lines": 47,
       "from": 5755,
       "to": 5756
+    },
+    {
+      "file": "js/systems/weapon-shop.js",
+      "title": "花冠工坊武器櫃",
+      "desc": "本層武器目錄/購買/裝備切換/程序化外觀/戰鬥倍率",
+      "lines": 429
+    },
+    {
+      "file": "js/systems/skill-vfx.js",
+      "title": "技能共用攻擊特效",
+      "desc": "1/2/3分流第3段冷卻5秒；動態import shared/sword-trail+feel，失敗降級自製劍光/震屏；手機phone模式",
+      "lines": 137
+    },
+    {
+      "file": "js/characters/npc-toon.js",
+      "title": "NPC 動畫風著色",
+      "desc": "anime-pilot 方法 shader 眼睛+三階 toon+骨骼節點合併（不碰 Boss）",
+      "lines": 216
+    },
+    {
+      "file": "js/world/beautify-047.js",
+      "title": "精緻化接線",
+      "desc": "合批接線 + env_tudor 遠景/env_fountain 粉白引用（CC BY-SA 署名見 README）",
+      "lines": 133
     }
   ],
   "css": [
@@ -316,12 +340,12 @@
     {
       "file": "css/hud.css",
       "desc": "SAO 風 HUD",
-      "lines": 31
+      "lines": 52
     },
     {
       "file": "css/dialogue.css",
       "desc": "提示、吐司、對話",
-      "lines": 22
+      "lines": 24
     },
     {
       "file": "css/touch.css",
@@ -331,7 +355,7 @@
     {
       "file": "css/intro.css",
       "desc": "開始畫面",
-      "lines": 34
+      "lines": 38
     }
   ]
 }

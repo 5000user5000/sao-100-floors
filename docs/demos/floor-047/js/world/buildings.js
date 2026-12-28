@@ -7,7 +7,7 @@
  */
 
 let kernel;
-let HOUSE_COLS, ROOF_COLS, signs;
+let HOUSE_COLS, ROOF_COLS, signs, signAtlasMesh, leafPool, leafFlushed;
 
  // 夜間光源候選
 function windowUnit(base,x,y,z,ry,s,flowerCol){
@@ -29,18 +29,20 @@ function windowUnit(base,x,y,z,ry,s,flowerCol){
   }
 }
 
-function doorUnit(base,x,y,z,ry,s,col){
+function doorUnit(base,x,y,z,ry,s,col,lampSide){ // lampSide: 門燈避開門口淨空區的一側（2026-12-27）
   const m=kernel.MM(base,kernel.M(x,y,z,ry));
   // 門框兩柱 + 楣（中間留真門洞；門板由 expansion 的 InstancedMesh 統一開關）
   for(const sd of [-1,1])kernel.put("stone",kernel.BOX(.22*s,2.62*s,.2),kernel.MM(m,kernel.M(sd*.79*s,1.28*s,.02)),0xe2d8c2);
   kernel.put("stone",kernel.BOX(1.8*s,.26*s,.2),kernel.MM(m,kernel.M(0,2.66*s,.02)),0xe2d8c2);
   kernel.put("gold",kernel.SPH(.07*s,8,6),kernel.MM(m,kernel.M(0,2.86*s,.06)),0xe8b84d);
-  kernel.put("stone",kernel.BOX(1.8*s,.16,.7),kernel.MM(m,kernel.M(0,.08,.3)),0xd8cdb4);
-  kernel.put("stone",kernel.BOX(1.5*s,.15,.44),kernel.MM(m,kernel.M(0,.2,.18)),0xe2d8c2);
-  // 門燈
-  kernel.put("metal",kernel.tube([[0,0,0],[0,.16,.22],[0,.1,.4]],.025,8),kernel.MM(m,kernel.M(.95*s,2.5*s,.1)),0x3a3230);
-  kernel.put("lamp",kernel.lathe([[.001,-.17],[.1,-.13],[.13,0],[.1,.13],[.001,.17]],10),kernel.MM(m,kernel.M(.95*s,2.34*s,.5)),0xffd9a0);
-  kernel.put("metal",kernel.CONE(.17,.14,10),kernel.MM(m,kernel.M(.95*s,2.56*s,.5)),0x3a3230);
+  // 門口兩階（頂面相對地面 .18/.30，與 house() 登記的平台支撐一致；舊版高 .71/.83 會埋腿）
+  kernel.put("stone",kernel.BOX(1.8*s,.18,.72),kernel.MM(m,kernel.M(0,-.46,.34)),0xd8cdb4);
+  kernel.put("stone",kernel.BOX(1.5*s,.3,.46),kernel.MM(m,kernel.M(0,-.4,.16)),0xe2d8c2);
+  // 門燈（移至淨空區外 1.28m）
+  const ls=(lampSide||1)*1.28*s;
+  kernel.put("metal",kernel.tube([[0,0,0],[0,.16,.22],[0,.1,.4]],.025,8),kernel.MM(m,kernel.M(ls,2.5*s,.1)),0x3a3230);
+  kernel.put("lamp",kernel.lathe([[.001,-.17],[.1,-.13],[.13,0],[.1,.13],[.001,.17]],10),kernel.MM(m,kernel.M(ls,2.34*s,.5)),0xffd9a0);
+  kernel.put("metal",kernel.CONE(.17,.14,10),kernel.MM(m,kernel.M(ls,2.56*s,.5)),0x3a3230);
 }
 
 function chimney(base,x,y,z,s){
@@ -53,7 +55,7 @@ function chimney(base,x,y,z,s){
 
 function house(x,z,ry,o){
   o=o||{};
-  const w=o.w||kernel.rr(6.4,8.6), d=o.d||kernel.rr(6,8), floors=o.floors||(kernel.rng()>.35?2:1);
+  const w=o.w||kernel.rr(8.0,10.2), d=o.d||kernel.rr(7.6,9.6), floors=o.floors||(kernel.rng()>.35?2:2); // 2026-12-27 室內擴大：w/d 各+1.6m、一層住家升兩層（rng 呼叫數不變）
   const fh=2.95, h=floors*fh+.5, col=o.col||kernel.pick(HOUSE_COLS), roof=o.roof||kernel.pick(ROOF_COLS);
   const base=kernel.M(x,kernel.groundH(x,z),z,ry);
   const doorX=o.noDoor?0:(o.doorX!==undefined?o.doorX:kernel.rr(-w/5,w/5));
@@ -63,13 +65,14 @@ function house(x,z,ry,o){
   const wallY=h/2+.55, gap=1.36;
   const seg=(mat,geo,lx,ly,lz,c)=>kernel.put(mat,geo,kernel.MM(base,kernel.M(lx,ly,lz)),c);
   // 石基周邊（門口留缺口當門檻）
-  seg("stone",kernel.scaleUV(kernel.BOX(w+.3,.85,.34),w*.22,.5),0,.36,-d/2-.02,0xcfc2a8);
+  // 石基加寬為凸出牆面 .47m 的台座（頂面 .785，平台支撐可站、不半身埋牆；2026-12-27 修復 4）
+  seg("stone",kernel.scaleUV(kernel.BOX(w+.62,.85,.62),w*.22,.5),0,.36,-d/2-.16,0xcfc2a8);
   for(const sd of [-1,1]){
-    seg("stone",kernel.scaleUV(kernel.BOX(.34,.85,d+.3),.5,.5),sd*(w/2+.02),.36,0,0xcfc2a8);
+    seg("stone",kernel.scaleUV(kernel.BOX(.62,.85,d+.62),.5,.5),sd*(w/2+.16),.36,0,0xcfc2a8);
     const fl=(w/2)-(doorX+sd*gap/2), cx=doorX+sd*gap/2+sd*Math.abs(fl)/2;
-    if(Math.abs(fl)>.05)seg("stone",kernel.scaleUV(kernel.BOX(Math.abs(fl),.85,.34),Math.abs(fl)*.22,.5),cx,.36,d/2+.02,0xcfc2a8);
+    if(Math.abs(fl)>.05)seg("stone",kernel.scaleUV(kernel.BOX(Math.abs(fl),.85,.62),Math.abs(fl)*.22,.5),cx,.36,d/2+.16,0xcfc2a8);
   }
-  seg("stone",kernel.BOX(gap,.16,.5),doorX,.08,d/2+.05,0xd8cdb4); // 門檻
+  seg("stone",kernel.BOX(gap,.13,.5),doorX,.05,d/2+.05,0xd8cdb4); // 門檻（頂 .115，與台階 .18 差 .065 防閃爍）
   // 牆面：後牆 / 側牆 / 前牆兩段 + 門楣上牆
   seg("plaster",kernel.scaleUV(kernel.BOX(w,h,.3),w*.2,h*.2),0,wallY,-d/2+.15,col);
   for(const sd of [-1,1])seg("plaster",kernel.scaleUV(kernel.BOX(.3,h,d-.6),d*.2,h*.2),sd*(w/2-.15),wallY,0,col);
@@ -82,9 +85,9 @@ function house(x,z,ry,o){
   // 室內：木地板、地毯、天花+樑、踢腳、內窗（發光面）、掛畫、吊燈
   // 室內地板抬高 +0.04（頂面約 .09）＋門檻條，防室外石板穿入 / z-fight
   seg("wood",kernel.scaleUV(kernel.BOX(w-.4,.1,d-.4),w*.3,d*.3),0,.04,0,0xa87e52);
-  if(!o.noDoor)seg("stone",kernel.BOX(gap+.24,.09,.62),doorX,.045,d/2-.18,0xd8cdb4); // 門檻條
+  if(!o.noDoor)seg("stone",kernel.BOX(gap+.24,.09,.62),doorX,.075,d/2-.18,0xd8cdb4); // 門檻條頂 .12（地板頂 .09 差 .03 防閃爍）
   const isInn=o.type==="inn";
-  seg(isInn?"carpetInn":"cloth",kernel.BOX(Math.min(w-2.2,4.6),.035,Math.min(d-2.4,3.4)),0,.115,-.3,
+  seg(isInn?"carpetInn":"cloth",kernel.BOX(Math.min(w-2.2,4.6),.035,Math.min(d-2.4,3.4)),0,.145,-.3, // 地毯底 .1275（地板頂 .09 差 .0375）
     isInn?0x7e5e82:kernel.pick([0xc44f5e,0x2e6e66,0x7a4fa3,0xb85a42,0x3f6e8a]));
   if(isInn){ // 旅館腰板 y0–0.95m #5A3D2B（內牆周邊，門洞留缺口）+ 上緣壓條
     seg("wainscot",kernel.BOX(w-.62,.95,.06),0,.475,-d/2+.33,0x5a3d2b);
@@ -100,7 +103,12 @@ function house(x,z,ry,o){
   const nearFade=o.featured||o.type==="flowershop"||o.type==="teahouse"||o.type==="inn";
   if(!nearFade)for(let i=0;i<3;i++)seg("beam",kernel.BOX(w-.6,.16,.18),0,ceilY-.14,-d/4+i*d/4,0x5a4026);
   for(const sd of [-1,1]){
-    seg("beam",kernel.BOX(w-.7,.34,.06),0,.32,sd*(d/2-.34),0x6a4c2c);
+    if(sd>0&&!o.noDoor){ // 室內踢腳板正面在門洞分段，不橫跨通道（2026-12-27 夜）
+      for(const s2 of [-1,1]){
+        const edge=doorX+s2*.78, len=Math.abs(s2*(w/2-.35)-edge);
+        if(len>.08)seg("beam",kernel.BOX(len,.34,.06),edge+s2*len/2,.32,sd*(d/2-.34),0x6a4c2c);
+      }
+    }else seg("beam",kernel.BOX(w-.7,.34,.06),0,.32,sd*(d/2-.34),0x6a4c2c);
     seg("beam",kernel.BOX(.06,.34,d-.7),sd*(w/2-.34),.32,0,0x6a4c2c);
     // 內窗發光面（夜間跟 win 材質一起亮）
     kernel.put("win",new kernel.THREE.PlaneGeometry(1.0,1.4),
@@ -134,13 +142,32 @@ function house(x,z,ry,o){
   kernel.lanternPts.push(new kernel.V3(x,gy+lampY-.85,z));
   // 木構架（半木構造）
   const beam=0x6a4c2c;
+  /* 門洞結構淨空（2026-12-27 夜實玩回報）：正面半木構架立柱/斜撐/低橫樑
+     不得穿過門洞（門心 ±1.02m、門頂 3.45m 以下全淨空，含門框外緣）。 */
+  const doorClear=1.02, doorTop=3.45;
   for(const fz of [d/2+.045,-d/2-.045]){
-    for(let f=0;f<=floors;f++)kernel.put("beam",kernel.BOX(w+.12,.2,.09),kernel.MM(base,kernel.M(0,.72+f*fh,fz)),beam);
+    const front=fz>0&&!o.noDoor;
+    for(let f=0;f<=floors;f++){
+      const hy=.72+f*fh;
+      if(front&&hy<doorTop){ // 低橫樑在門洞處分段，左右各留淨空
+        for(const sd of [-1,1]){
+          const edge=doorX+sd*doorClear, len=Math.abs(sd*(w/2+.06)-edge);
+          if(len>.08)kernel.put("beam",kernel.BOX(len,.2,.09),
+            kernel.MM(base,kernel.M(edge+sd*len/2,hy,fz)),beam);
+        }
+      }else kernel.put("beam",kernel.BOX(w+.12,.2,.09),kernel.MM(base,kernel.M(0,hy,fz)),beam);
+    }
     const n=Math.max(3,Math.round(w/1.7));
     for(let i=0;i<=n;i++){const bx=-w/2+i*w/n;
-      kernel.put("beam",kernel.BOX(.17,h-.1,.09),kernel.MM(base,kernel.M(bx,h/2+.55,fz)),beam);
+      if(front&&Math.abs(bx-doorX)<doorClear){ // 立柱落入門洞：只保留門頂以上段
+        const topY=h+.5, len=topY-doorTop;
+        if(len>.1)kernel.put("beam",kernel.BOX(.17,len,.09),
+          kernel.MM(base,kernel.M(bx,doorTop+len/2,fz)),beam);
+      }else kernel.put("beam",kernel.BOX(.17,h-.1,.09),kernel.MM(base,kernel.M(bx,h/2+.55,fz)),beam);
       if(i<n&&floors>1)for(let f=0;f<floors;f++){
         const seg=w/n;
+        // 一樓斜撐區間與門洞淨空相交就整根跳過（不穿門洞）
+        if(front&&f===0&&bx+seg>doorX-doorClear&&bx<doorX+doorClear)continue;
         kernel.put("beam",kernel.BOX(.13,Math.hypot(seg,fh)*.92,.07),
           kernel.MM(base,kernel.M(bx+seg/2,.82+f*fh+fh/2,fz,0,0,(i+f)%2?Math.atan2(seg,fh):-Math.atan2(seg,fh))),beam);
       }}
@@ -172,7 +199,7 @@ function house(x,z,ry,o){
   }
   // 正面門窗
   const fz=d/2;
-  if(!o.noDoor)doorUnit(base,doorX,.55,fz,0,1);
+  if(!o.noDoor)doorUnit(base,doorX,.55,fz,0,1,doorX>0.4?-1:1);
   const shutter=kernel.pick([0x5d7d6a,0x7a9ab0,0xa86a5e,0x6a7d9a,0x8a9a5d]);
   for(let f=0;f<floors;f++){
     const wy=1.15+f*fh+1.05, n=Math.max(2,Math.round(w/2.5));
@@ -185,49 +212,98 @@ function house(x,z,ry,o){
   }
   // 藤蔓爬牆
   if(kernel.rng()>.3){ // 爬牆藤蔓：主藤 Tube .06 + 扁葉片 InstancedMesh（取代圓球串）
-    const vx=(kernel.rng()>.5?1:-1)*(w/2-.7), vinePts=[], leafItems=[];
+    // 藤蔓避門側＋擺幅鉗制在門口淨空區外（門心左右 1.25m；2026-12-27 修復 1）
+    const vRoll=kernel.rng()>.5?1:-1;
+    const vx=(Math.abs(doorX)>.4?(doorX>0?-1:1):vRoll)*(w/2-.7), vinePts=[], leafItems=[];
+    const clearX=(px,mg)=>o.noDoor?px:(vx>=doorX?Math.max(px,doorX+mg):Math.min(px,doorX-mg));
     for(let i=0;i<=26;i++){const t=i/26;
-      vinePts.push([vx+Math.sin(t*9+vx)*.85*(1-t*.4),.5+t*(h-.4),fz+.16]);}
+      vinePts.push([clearX(vx+Math.sin(t*9+vx)*.85*(1-t*.4),1.25),.82+t*(h-.7),fz+.3]);}
     kernel.put("canopy",kernel.tube(vinePts,.06,36),base,0x4a6a3a);
-    for(let i=0;i<42;i++){const t=i/42, vy=.5+t*(h-.4), vxx=vx+Math.sin(t*9+vx)*.85*(1-t*.4);
-      leafItems.push({x:vxx+kernel.rr(-.28,.28),y:vy+kernel.rr(-.18,.18),z:fz+kernel.rr(.14,.34),
+    for(let i=0;i<42;i++){const t=i/42, vy=.82+t*(h-.7), vxx=vx+Math.sin(t*9+vx)*.85*(1-t*.4);
+      leafItems.push({x:clearX(vxx+kernel.rr(-.28,.28),1.18),y:vy+kernel.rr(-.18,.18),z:fz+kernel.rr(.28,.48),
         ry:kernel.rr(0,3.14),rx:kernel.rr(-.7,.7),rz:kernel.rr(-.7,.7),s:kernel.rr(.9,1.4),
         col:kernel.rng()>.78?kernel.pick([0xff8fb8,0xf2a0c0,0xc44f7a,0xffffff])
           :kernel.pick([0x4f7040,0x5d7d46,0x6d8f52])});}
     vineLeaves(base,leafItems);
   }
   // 門前花盆
+  // 門前花盆移至門側 1.85m 外（淨空區左右 1.1m＋前方 1.6m 不放；2026-12-27 修復 1）
   for(const s of [-1,1])if(kernel.rng()>.2){
-    const px=doorX+s*1.25;
-    kernel.put("solid",kernel.lathe([[.2,0],[.3,.06],[.34,.42],[.38,.5],[.34,.56]],12),kernel.MM(base,kernel.M(px,.02,fz+.75)),0xa86448);
-    kernel.put("canopy",kernel.hedgeGeo(),kernel.MM(base,kernel.M(px,.78,fz+.75,0,0,0,.36,.34,.36)),0x527242);
+    const px=kernel.clamp(doorX+s*1.85,-w/2+.6,w/2-.6);
+    if(!o.noDoor&&Math.abs(px-doorX)<1.7)continue; // 立面太窄擠不下就跳過該側
+    kernel.put("solid",kernel.lathe([[.2,0],[.3,.06],[.34,.42],[.38,.5],[.34,.56]],12),kernel.MM(base,kernel.M(px,.02,fz+1.05)),0xa86448);
+    kernel.put("canopy",kernel.hedgeGeo(),kernel.MM(base,kernel.M(px,.78,fz+1.05,0,0,0,.36,.34,.36)),0x527242);
     for(let i=0;i<9;i++){const a=kernel.rr(0,kernel.TAU),e=kernel.rr(.1,1.1);
-      kernel.put("solid",kernel.SPH(.075,7,5),kernel.MM(base,kernel.M(px+Math.cos(a)*.32*Math.sin(e),.78+Math.cos(e)*.3,fz+.75+Math.sin(a)*.32*Math.sin(e))),kernel.pick([0xff8fb8,0xffd23e,0xe86a5e,0xffffff,0x9a7fc9]));}
+      kernel.put("solid",kernel.SPH(.075,7,5),kernel.MM(base,kernel.M(px+Math.cos(a)*.32*Math.sin(e),.78+Math.cos(e)*.3,fz+1.05+Math.sin(a)*.32*Math.sin(e))),kernel.pick([0xff8fb8,0xffd23e,0xe86a5e,0xffffff,0x9a7fc9]));}
   }
   // 牆碰撞分段（門洞可通行）；家具碰撞由 interiors.js 另外加
-  const colLocal=(lx,lz,hw,hd)=>{
+  // 牆碰撞分上下段帶 y 範圍：下段（石基，y1=台座頂 .78）站上台座後不再水平推出；
+  // 上段貼牆面（hd .15）全高阻擋，跳躍不能穿牆（2026-12-27 修復 4）
+  const colLocal=(lx,lz,hw,hd,y0,y1)=>{
     const wx=x+lx*Math.cos(ry)+lz*Math.sin(ry), wz=z-lx*Math.sin(ry)+lz*Math.cos(ry);
-    kernel.colBox(wx,wz,hw,hd,ry);
+    kernel.colBox(wx,wz,hw,hd,ry,y0,y1);
   };
-  colLocal(0,-d/2+.15,w/2+.12,.26);
+  const platLocal=(lx,lz,hw,hd,top)=>{
+    const wx=x+lx*Math.cos(ry)+lz*Math.sin(ry), wz=z-lx*Math.sin(ry)+lz*Math.cos(ry);
+    if(kernel.addPlatform)kernel.addPlatform({x:wx,z:wz,hw,hd,ry,top:gy+top});
+  };
+  colLocal(0,-d/2+.15,w/2+.12,.26,gy-.1,gy+.78);
+  colLocal(0,-d/2+.15,w/2+.05,.15,gy+.78,gy+h+.55);
+  platLocal(0,-d/2-.16,w/2+.31,.31,.785); // 後台座頂
   for(const sd of [-1,1]){
-    colLocal(sd*(w/2-.15),0,.26,d/2+.05);
+    colLocal(sd*(w/2-.15),0,.26,d/2+.05,gy-.1,gy+.78);
+    colLocal(sd*(w/2-.15),0,.15,d/2-.05,gy+.78,gy+h+.55);
+    platLocal(sd*(w/2+.16),0,.31,d/2+.31,.785); // 側台座頂
     const edge=doorX+sd*gap/2, len=Math.abs(sd*w/2-edge);
-    if(len>.05)colLocal(edge+sd*len/2,d/2-.15,len/2+.06,.26);
+    if(len>.05){colLocal(edge+sd*len/2,d/2-.15,len/2+.06,.26,gy-.1,gy+.78);
+      colLocal(edge+sd*len/2,d/2-.15,len/2,.15,gy+.78,gy+h+.55);
+      platLocal(edge+sd*len/2,d/2+.16,len/2,.31,.785);} // 前台座頂（門側）
   }
   if(o.noDoor)colLocal(doorX,d/2-.15,gap/2,.26);
+  else platLocal(doorX,d/2+.3,.88,.42,.30); // 門口台階頂（兩階取高階，步上 .3 再進室內）
   const bld={id:'b'+(kernel.buildings.length),x,z,ry,w,d,h,base,doorX,floors,gy,
     type:o.type||'house',name:o.name||'',featured:!!o.featured,ceilY};
   kernel.buildings.push(bld);
   return bld;
 }
 
-function addSign(x,y,z,ry,w,h,text,sub){
-  const mat=new kernel.THREE.MeshStandardMaterial({map:kernel.tex(kernel.signCanvas(text,sub),false),roughness:.8});
-  const m=new kernel.THREE.Group();
-  for(const sd of [0,Math.PI]){const pl=new kernel.THREE.Mesh(new kernel.THREE.PlaneGeometry(w,h),mat);
-    pl.rotation.y=sd;pl.position.z=sd?-.035:.035;pl.castShadow=true;m.add(pl)}
-  m.position.set(x,y,z);m.rotation.y=ry;kernel.scene.add(m);signs.push(m);return m;
+function addSign(x,y,z,ry,w,h,text,sub,bg,fg){ // 雙平面背對背，背面文字不鏡像（競技場牌共用）
+  /* 2026-12-27 合批：招牌先登記，flushSigns 把全部招牌 canvas 拼成一張圖集、
+     全部雙面平面合併成 1 個 mesh（舊版每招牌 2 個 draw call，約 19 牌=38）。
+     圖集已建後再加的牌（Boss 門牌）會觸發重建圖集，仍維持 1 個 mesh。 */
+  signs.push({x,y,z,ry,w,h,canvas:kernel.signCanvas(text,sub,bg,fg)});
+  if(signAtlasMesh)flushSigns();
+  return null;
+}
+function flushSigns(){
+  if(!signs.length)return;
+  const COLS=4,TW=512,TH=256,PAD=8;
+  const rows=Math.ceil(signs.length/COLS), AH=rows*TH;
+  const atlas=kernel.cnv?kernel.cnv(COLS*TW,AH,()=>{}):document.createElement("canvas");
+  if(!kernel.cnv){atlas.width=COLS*TW;atlas.height=AH;}
+  const g=atlas.getContext("2d");
+  g.fillStyle="#4c3620";g.fillRect(0,0,atlas.width,AH);
+  signs.forEach((sg,i)=>{
+    g.drawImage(sg.canvas,(i%COLS)*TW+PAD,Math.floor(i/COLS)*TH+PAD,TW-PAD*2,TH-PAD*2);});
+  const items=[];
+  signs.forEach((sg,i)=>{
+    const col=i%COLS,row=Math.floor(i/COLS);
+    for(const sd of [0,Math.PI]){
+      const geo=new kernel.THREE.PlaneGeometry(sg.w,sg.h);
+      const uv=geo.attributes.uv;
+      for(let k=0;k<uv.count;k++){
+        uv.setXY(k,(col*TW+PAD+uv.getX(k)*(TW-PAD*2))/(COLS*TW),
+          1-(row*TH+PAD+(1-uv.getY(k))*(TH-PAD*2))/AH);}
+      const m=kernel.MM(kernel.M(sg.x,sg.y,sg.z,sg.ry),kernel.M(0,0,sd?-.035:.035,sd));
+      items.push([geo,m,0xffffff]);
+    }});
+  const mesh=kernel.partMesh(items,new kernel.THREE.MeshStandardMaterial({
+    map:kernel.tex(atlas,false),roughness:.8}));
+  mesh.name="sign-atlas";
+  if(signAtlasMesh){kernel.scene.remove(signAtlasMesh);
+    signAtlasMesh.geometry.dispose();signAtlasMesh.material.map.dispose();signAtlasMesh.material.dispose();}
+  signAtlasMesh=mesh;kernel.scene.add(mesh);
+  kernel.signCount=signs.length;
 }
 
 function lampPost(x,z,h){
@@ -261,7 +337,8 @@ function bench(x,z,ry){
   }
   for(let i=0;i<4;i++)kernel.put("wood",kernel.RBOX(1.95,.07,.13,.03),kernel.MM(base,kernel.M(0,.47,.28-i*.17)),0x9a7450);
   for(let i=0;i<3;i++)kernel.put("wood",kernel.RBOX(1.95,.14,.06,.025),kernel.MM(base,kernel.M(0,.68+i*.19,-.3-i*.045,0,-.16)),0x9a7450);
-  kernel.colBox(x,z,1.02,.36,ry);
+  kernel.colBox(x,z,1.02,.36,ry,y-.1,y+.5);
+  if(kernel.addPlatform)kernel.addPlatform({x,z,hw:.98,hd:.3,ry,top:y+.51}); // 椅面可站
   return {x,z,ry,y};
 }
 
@@ -343,21 +420,37 @@ function stall(x,z,ry,awn,name){
     const sp=new kernel.V3(0,2.42,1.34).applyMatrix4(base);
     kernel.addSign(sp.x,sp.y,sp.z,ry,1.7,.62,name,"");
   }
-  kernel.colBox(x,z,1.85,1.05,ry);
+  kernel.colBox(x,z,1.85,1.05,ry,y-.1,y+1.07);
+  if(kernel.addPlatform)kernel.addPlatform({x,z,hw:1.6,hd:.75,ry,top:y+1.08}); // 櫃台頂可站
   return {x,z,ry,base,cols};
 }
 
 /** 扁葉片 InstancedMesh（0.18x0.04x0.12）取代圓球串：items=[{x,y,z,ry,rx,rz,col}]（本地座標），base 為世界矩陣。 */
 function vineLeaves(base,items){
   if(!items.length)return null;
+  /* 2026-12-27 合批：全部藤蔓葉片先進全域池，flushVineLeaves 合成單一
+     InstancedMesh（舊版每座拱門/祭壇各 1 個，約 7 個 draw call）。 */
+  const recs=items.map(it=>({m:kernel.MM(base,kernel.M(it.x,it.y,it.z,it.ry||0,it.rx||0,it.rz||0,it.s||1)),col:it.col}));
+  if(leafFlushed){ // flush 後才加的葉片直接成批（罕見路徑）
+    const geo=kernel.prepGeo(kernel.BOX(.18,.04,.12),kernel.M(),0xffffff);
+    const mesh=new kernel.THREE.InstancedMesh(geo,
+      new kernel.THREE.MeshStandardMaterial({vertexColors:true,roughness:.85}),recs.length);
+    const c=new kernel.THREE.Color();
+    recs.forEach((r,i)=>{mesh.setMatrixAt(i,r.m);mesh.setColorAt(i,c.set(r.col));});
+    mesh.castShadow=true;mesh.frustumCulled=false;kernel.scene.add(mesh);return mesh;
+  }
+  (leafPool=leafPool||[]).push(...recs);return null;
+}
+function flushVineLeaves(){
+  if(leafFlushed||!leafPool||!leafPool.length)return;
+  leafFlushed=true;
   const geo=kernel.prepGeo(kernel.BOX(.18,.04,.12),kernel.M(),0xffffff);
   const mesh=new kernel.THREE.InstancedMesh(geo,
-    new kernel.THREE.MeshStandardMaterial({vertexColors:true,roughness:.85}),items.length);
+    new kernel.THREE.MeshStandardMaterial({vertexColors:true,roughness:.85}),leafPool.length);
   const c=new kernel.THREE.Color();
-  items.forEach((it,i)=>{
-    mesh.setMatrixAt(i,kernel.MM(base,kernel.M(it.x,it.y,it.z,it.ry||0,it.rx||0,it.rz||0,it.s||1)));
-    mesh.setColorAt(i,c.set(it.col));});
-  mesh.castShadow=true;mesh.frustumCulled=false;kernel.scene.add(mesh);return mesh;
+  leafPool.forEach((r,i)=>{mesh.setMatrixAt(i,r.m);mesh.setColorAt(i,c.set(r.col));});
+  mesh.castShadow=true;mesh.frustumCulled=false;mesh.name="vine-leaves-all";
+  kernel.scene.add(mesh);kernel.vineLeafCount=leafPool.length;leafPool=[];
 }
 function vineArch(x,z,ry,w,h,opts){
   opts=opts||{};const y=kernel.groundH(x,z),base=kernel.M(x,y,z,ry);
@@ -444,7 +537,8 @@ function flowerBed(x,z,ry,w,d,col){
     for(let k=0;k<6;k++){const a=k/6*kernel.TAU+i;
       kernel.put("solid",kernel.SPH(.075,7,5),kernel.MM(base,kernel.M(px+Math.cos(a)*.085,hh,pz+Math.sin(a)*.085,0,0,0,1,.5,1)),col);}
     kernel.put("solid",kernel.SPH(.05,7,5),kernel.MM(base,kernel.M(px,hh+.035,pz)),0xffd23e);}
-  kernel.colBox(x,z,w/2+.1,d/2+.1,ry);
+  kernel.colBox(x,z,w/2+.1,d/2+.1,ry,y-.1,y+.56);
+  if(kernel.addPlatform)kernel.addPlatform({x,z,hw:w/2,hd:d/2,ry,top:y+.565}); // 花壇石緣頂可站
 }
 
 /** 先註冊函數（等同原單檔閉包的函數提升），main 組裝時最先呼叫。 */
@@ -459,6 +553,8 @@ export function register(context) {
   kernel.stall = stall;
   kernel.vineArch = vineArch;
   kernel.vineLeaves = vineLeaves;
+  kernel.flushSigns = flushSigns;
+  kernel.flushVineLeaves = flushVineLeaves;
   kernel.fenceRun = fenceRun;
   kernel.flowerBed = flowerBed;
 }

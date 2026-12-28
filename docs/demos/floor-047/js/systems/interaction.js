@@ -10,7 +10,7 @@ let kernel;
 
 
 function nearestInteract(){
-  if(kernel.dlgState||kernel.choiceEl||kernel.loreOpen||kernel.exploreOpen)return null;
+  if(kernel.dlgState||kernel.choiceEl||kernel.loreOpen||kernel.exploreOpen||kernel.sharedMenuOpen||kernel.uiPanelOpen)return null;
   const p=kernel.player.pos;let best=null;
   // cand 第 6 參數 y＝互動點高度（室內/樓層點必傳）；未傳以該點地面高度計。
   // 垂直容差 |Δy|<1.8：旅館 2F 不再觸發 1F 門/櫃檯等跨樓層互動。
@@ -21,6 +21,10 @@ function nearestInteract(){
     if(d<=r&&(!best||d<best.d))best={d,label,fn};
   }
   if(kernel.player.sitting)return {d:0,label:"站起來",fn:()=>{kernel.player.sitting=null;kernel.Snd.ui()}};
+  if(kernel.player.lying)return {d:0,label:"起身",fn:()=>{const L=kernel.player.lying;
+    kernel.player.lying=null; // 移到床邊站起，避免卡在床體碰撞內
+    kernel.player.pos.set(L.x+Math.cos(L.ry)*1.05,0,L.z-Math.sin(L.ry)*1.05);
+    kernel.player.y=L.y;kernel.Snd.ui()}};
   for(const n of kernel.npcs){
     if(n.id==="rei"&&kernel.quest.stage===1&&Math.hypot(p.x-kernel.SHRINE.x,p.z-kernel.SHRINE.z)<9)continue;
     cand(n.pos.x,n.pos.z,2.7,"與 "+n.name+" 交談",()=>talkTo(n));
@@ -58,6 +62,11 @@ function talkTo(n){
       kernel.setQuest("靈魂之花","護送玲音前往北邊回憶之丘丘頂");
       kernel.toast("玲音加入了隊伍","PARTY");
       kernel.Snd.ui();
+    }else if(kernel.quest.stage===0){
+      /* 與岳等居民聊完也要推進目標文字（實玩回報：聊兩次目標不變），指向主線玲音 */
+      kernel.setQuest("花之庭園","噴泉邊望著北邊的少女玲音，好像有話想說");
+      if(!kernel._questHinted){kernel._questHinted=true;
+        kernel.toast("主線目標更新：與玲音交談","QUEST");}
     }
   },n);
 }

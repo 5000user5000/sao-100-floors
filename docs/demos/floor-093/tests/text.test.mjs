@@ -82,3 +82,35 @@ test('團長每一招都有名稱、看法、應對與一句提示，兩種語�
       if (!['finale', 'wild'].includes(k)) assert.ok(LANGS[l]['tip.' + k], `${l} tip.${k}`);
     }
 });
+
+test('手機與電腦同步：每一種能做的事，兩邊的操作說明都寫到', async () => {
+  const { readFileSync } = await import('node:fs'),
+    phone = readFileSync(new URL('../ui/phone.mjs', import.meta.url), 'utf8'),
+    pc = readFileSync(new URL('../ui/text.mjs', import.meta.url), 'utf8'),
+    said = (src, n) => [...src.matchAll(/'help\.otherKeys':\s*'([^']*)'/g)][n][1];
+  // [電腦的鍵, 手機上的字, 英文]
+  for (const [key, zh, en] of [
+    ['R', '救人', 'Free'],
+    ['E', '藥水', 'potion'],
+    ['F', '立誓', 'oath'],
+    ['T', '小地圖', 'map'],
+    ['V', '朝北', 'North'],
+    ['M', '靜音', 'mute'],
+    ['Esc', '選單', 'menu'],
+  ]) {
+    for (const n of [0, 1]) assert.match(said(pc, n), new RegExp(`(^|　)${key} `), `電腦說明少了 ${key}`);
+    assert.ok(said(phone, 0).includes(zh), '手機說明少了 ' + zh);
+    assert.ok(said(phone, 1).includes(en), '手機英文說明少了 ' + en);
+  }
+});
+
+// 正式 Demo 的 tests/i18n.test.mjs 也查這些，但搬過去才會跑到。2026-12-24 試搬時才發現英文副標是空的，所以這裡先查
+test('兩種語言的鍵完全一致，沒有空字串，插值變數相同', () => {
+  const [z, e] = [LANGS['zh-Hant'], LANGS.en],
+    vars = s => [...s.matchAll(/\{(\w+)\}/g)].map(m => m[1]).sort();
+  assert.deepEqual(Object.keys(e).sort(), Object.keys(z).sort());
+  for (const k in z) {
+    assert.ok(z[k].trim() && e[k].trim(), k + ' 是空的');
+    assert.deepEqual(vars(e[k]), vars(z[k]), k + ' 的插值變數不同');
+  }
+});

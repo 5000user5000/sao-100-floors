@@ -1,0 +1,906 @@
+{
+  "schema_version": 1,
+  "prefix": "floor-043/",
+  "files": {
+    "models/boss/realm-earth-targon.glb": {
+      "revision": "9d80690d7904f0795ba75c3da65cb3d99ce6a7fe",
+      "bytes": 2084248,
+      "sha256": "76fbbcfa02213132b15e4a355a3b697a527650bac6762ff3bfd1f299376342e1",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層土世界（階硯臺）野外首領：縛岩重刑官・塔爾貢（Targon, the Bound Earth Executioner）3D 模型"
+    },
+    "models/boss/realm-fire-kaelthas.glb": {
+      "revision": "9d80690d7904f0795ba75c3da65cb3d99ce6a7fe",
+      "bytes": 1640904,
+      "sha256": "f270beafac7409282f26713f402ba8862840423a6dfcbf21606e2432d30448cf",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層火世界（鳴汽谷）野外首領：熾骸骨翼・燼炎裁決者 凱爾薩斯（Kael'thas, the Cinder Adjudicator）3D 模型"
+    },
+    "models/boss/realm-metal-geng-jun.glb": {
+      "revision": "9d80690d7904f0795ba75c3da65cb3d99ce6a7fe",
+      "bytes": 1679156,
+      "sha256": "7708bf026575986b7bfd9a6c36b06d6550e050f1201fd7c412467c3367a01fd9",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層金世界（鳴鉚嶺）野外首領：鎏金重鎧龍・庚鈞（Geng Jun）3D 模型"
+    },
+    "models/boss/realm-water-serentis.glb": {
+      "revision": "9d80690d7904f0795ba75c3da65cb3d99ce6a7fe",
+      "bytes": 1577984,
+      "sha256": "789eb8ac304c37f4580111702c8c34e735d14567abb386b0c902c55dba97c51a",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層水世界（鏡堤）野外首領：潮汐裁決者・塞壬提斯（Tide-Arbiter Serentis）3D 模型"
+    },
+    "models/boss/realm-wood-canggu.glb": {
+      "revision": "9d80690d7904f0795ba75c3da65cb3d99ce6a7fe",
+      "bytes": 1773464,
+      "sha256": "44712fe22c9a7f6d0e3f002eb12fe2174245a156fd2bc751369cea69e9116812",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層木世界（軸木林）野外首領：朽林武尊・蒼骨（Canggu, Warlord of the Withered Grove）3D 模型"
+    },
+    "models/boss/tower-phase1-gorgon.glb": {
+      "revision": "9d80690d7904f0795ba75c3da65cb3d99ce6a7fe",
+      "bytes": 1919640,
+      "sha256": "ec19bbbfa50b859c4bbe64efa8942b843284ca0f1708419e0cbd09995425fd18",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層孤塔守層 Boss 第一形態（惡魔）：重枷惡魔・戈爾貢（Gorgon, the Chained Juggernaut）3D 模型"
+    },
+    "models/boss/tower-phase2-seraphina.glb": {
+      "revision": "9d80690d7904f0795ba75c3da65cb3d99ce6a7fe",
+      "bytes": 2329916,
+      "sha256": "46b33cc2090254fbc7d766b67d20afa243b0735ca4fbdcdc1697c29f7d5f3b11",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層孤塔守層 Boss 第二形態（天使）：折光雙刃・瑟拉菲娜（Seraphina, the Refracted Twin-Blades）3D 模型"
+    },
+    "models/boss/tower-phase3-azrael.glb": {
+      "revision": "9d80690d7904f0795ba75c3da65cb3d99ce6a7fe",
+      "bytes": 2395552,
+      "sha256": "d6dd1bb5c5af12b0da2a39ebf74db1fba14dae6c15516aa045900b3f67a2234d",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層孤塔守層 Boss 第三形態（終極雙翼）：五行墮神・阿茲拉爾（Azrael, Sovereign of the Fivefold Abyss）3D 模型"
+    },
+    "models/monsters/blue-caged-chick.glb": {
+      "revision": "9d80690d7904f0795ba75c3da65cb3d99ce6a7fe",
+      "bytes": 765624,
+      "sha256": "ac4bcd21a5cc1cdc7f773eea43482b2cb2f68bd858c22dffa71ce2638d9c0ce7",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層淺藍色花海小野怪：囚羽雛怪（Caged Chick）3D 模型"
+    },
+    "models/monsters/blue-gallows-feather.glb": {
+      "revision": "9d80690d7904f0795ba75c3da65cb3d99ce6a7fe",
+      "bytes": 1228532,
+      "sha256": "ad4a8ba31feb7f69c98e4c3816d3b1a72a7423997d421e2136d8ef74790bea46",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層淺藍色花海精英大野怪：判罪鴉羽（Gallows Feather）3D 模型"
+    },
+    "models/monsters/orange-porcelain-hound.glb": {
+      "revision": "9d80690d7904f0795ba75c3da65cb3d99ce6a7fe",
+      "bytes": 748952,
+      "sha256": "8f202486e001f2efddd33eecb62326bbed568994731176b1b651fdce9dd221a2",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層淺橙色花海小野怪：白瓷獵犬（Porcelain Hound）3D 模型"
+    },
+    "models/monsters/orange-porcelain-lancer.glb": {
+      "revision": "9d80690d7904f0795ba75c3da65cb3d99ce6a7fe",
+      "bytes": 1241404,
+      "sha256": "31f7f3abe440a470495921f62a84af518105b1a7722fe2ff1c09273d4312cc2c",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層淺橙色花海精英大野怪：白瓷王庭槍騎（Porcelain Royal Lancer）3D 模型"
+    },
+    "models/monsters/pink-gilded-hornet-scorpion.glb": {
+      "revision": "9d80690d7904f0795ba75c3da65cb3d99ce6a7fe",
+      "bytes": 1221360,
+      "sha256": "829551a157039232d2786f774028200129ec943e2b78e6b9e9f542947d99d055",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層淺粉色花海精英大野怪：鎏金蜂蠍督軍（Gilded Hornet-Scorpion Commander）3D 模型"
+    },
+    "models/monsters/pink-twin-needle-vialbug.glb": {
+      "revision": "9d80690d7904f0795ba75c3da65cb3d99ce6a7fe",
+      "bytes": 751632,
+      "sha256": "c5620b7fa11cff483a90f66168b42c2d2683f2897a237f9aa6dd884abe6e7b3f",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層淺粉色花海小野怪：雙針藥罐蟲（Twin-Needle Vialbug）3D 模型"
+    },
+    "models/monsters/purple-crimson-shears.glb": {
+      "revision": "9d80690d7904f0795ba75c3da65cb3d99ce6a7fe",
+      "bytes": 1239136,
+      "sha256": "db0bf51e62327bcc9d91e4ed8105499b34d86635ff7660870da724ad9c3b866e",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層淺紫色花海精英大野怪：紅綢剪娘（Crimson Shears）3D 模型"
+    },
+    "models/monsters/purple-spool-puppet.glb": {
+      "revision": "9d80690d7904f0795ba75c3da65cb3d99ce6a7fe",
+      "bytes": 837084,
+      "sha256": "57ef60b896c112933b7b46f40d8bfbc928dd9f7f9211b23d0da9199204a6bfc2",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層淺紫色花海小野怪：線軸木傀（Spool Puppet）3D 模型"
+    },
+    "models/monsters/white-astrolabe-fawn.glb": {
+      "revision": "9d80690d7904f0795ba75c3da65cb3d99ce6a7fe",
+      "bytes": 780716,
+      "sha256": "d640b1867581f4600cc9261a2efb578f800fac4c311003377e0f7463d1921b15",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層淺白色花海小野怪：星盤幼鹿（Astrolabe Fawn）3D 模型"
+    },
+    "models/monsters/white-eclipse-stag.glb": {
+      "revision": "9d80690d7904f0795ba75c3da65cb3d99ce6a7fe",
+      "bytes": 1194708,
+      "sha256": "1930be15a35a2a38088f1512d7ebfeacefb7d4da2c038e223f9c9a3103309143",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層淺白色花海精英大野怪：蝕星重甲鹿神（Eclipse Armoured Stag）3D 模型"
+    },
+    "ui/boss/realm-earth-targon.webp": {
+      "revision": "9d80690d7904f0795ba75c3da65cb3d99ce6a7fe",
+      "bytes": 118198,
+      "sha256": "423921040f4eaa291475b9f875f78590c34851469b1ee81b541b6e5a2f73851d",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層土世界（階硯臺）野外首領：縛岩重刑官・塔爾貢（Targon, the Bound Earth Executioner）預覽圖"
+    },
+    "ui/boss/realm-fire-kaelthas.webp": {
+      "revision": "9d80690d7904f0795ba75c3da65cb3d99ce6a7fe",
+      "bytes": 111464,
+      "sha256": "299eba25ad5c607fd2aee3e89750c28ce62f7b1a575aec84e3d0718e3f395b0a",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層火世界（鳴汽谷）野外首領：熾骸骨翼・燼炎裁決者 凱爾薩斯（Kael'thas, the Cinder Adjudicator）預覽圖"
+    },
+    "ui/boss/realm-metal-geng-jun.webp": {
+      "revision": "9d80690d7904f0795ba75c3da65cb3d99ce6a7fe",
+      "bytes": 106010,
+      "sha256": "ccd810406762ff957ecd3abbdd33abc8bcceb7072bc05c8aa4aac5b5449ae9ca",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層金世界（鳴鉚嶺）野外首領：鎏金重鎧龍・庚鈞（Geng Jun）預覽圖"
+    },
+    "ui/boss/realm-water-serentis.webp": {
+      "revision": "9d80690d7904f0795ba75c3da65cb3d99ce6a7fe",
+      "bytes": 102170,
+      "sha256": "9ec96a741791ad01d86204d4cb95effa58f796da710cbeaef60cd990cb157520",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層水世界（鏡堤）野外首領：潮汐裁決者・塞壬提斯（Tide-Arbiter Serentis）預覽圖"
+    },
+    "ui/boss/realm-wood-canggu.webp": {
+      "revision": "9d80690d7904f0795ba75c3da65cb3d99ce6a7fe",
+      "bytes": 93462,
+      "sha256": "af68a3fc05803667947acc08d2b5fbc2c198ad36d20dfaf9cec2bb43dfde5dd7",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層木世界（軸木林）野外首領：朽林武尊・蒼骨（Canggu, Warlord of the Withered Grove）預覽圖"
+    },
+    "ui/boss/tower-phase1-gorgon.webp": {
+      "revision": "9d80690d7904f0795ba75c3da65cb3d99ce6a7fe",
+      "bytes": 129364,
+      "sha256": "78400599eb0c70798cc10fbb9ec6be0e6ef548e64fe5919c369b2209b2ab1d04",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層孤塔守層 Boss 第一形態（惡魔）：重枷惡魔・戈爾貢（Gorgon, the Chained Juggernaut）預覽圖"
+    },
+    "ui/boss/tower-phase2-seraphina.webp": {
+      "revision": "9d80690d7904f0795ba75c3da65cb3d99ce6a7fe",
+      "bytes": 94642,
+      "sha256": "b8d8df4cb653aa32040a4a886dac8958fc6eb9385a1c653af877cbbe7a306230",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層孤塔守層 Boss 第二形態（天使）：折光雙刃・瑟拉菲娜（Seraphina, the Refracted Twin-Blades）預覽圖"
+    },
+    "ui/boss/tower-phase3-azrael.webp": {
+      "revision": "9d80690d7904f0795ba75c3da65cb3d99ce6a7fe",
+      "bytes": 121752,
+      "sha256": "2a4fe02eb249b1e02390a2d876ecdc19d2e95b4c9e441515451dec29d675a9df",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層孤塔守層 Boss 第三形態（終極雙翼）：五行墮神・阿茲拉爾（Azrael, Sovereign of the Fivefold Abyss）預覽圖"
+    },
+    "ui/monsters/blue-caged-chick.webp": {
+      "revision": "9d80690d7904f0795ba75c3da65cb3d99ce6a7fe",
+      "bytes": 63956,
+      "sha256": "22b42badef219cb0873381b4a2794777846d00712aea0bf4a1ed112af12408aa",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層淺藍色花海小野怪：囚羽雛怪（Caged Chick）預覽圖"
+    },
+    "ui/monsters/blue-gallows-feather.webp": {
+      "revision": "9d80690d7904f0795ba75c3da65cb3d99ce6a7fe",
+      "bytes": 90328,
+      "sha256": "de44ec18dbe1e60b8cf7489793d6f83b8c9e37b0c9f914f360a6343e6d2eca88",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層淺藍色花海精英大野怪：判罪鴉羽（Gallows Feather）預覽圖"
+    },
+    "ui/monsters/orange-porcelain-hound.webp": {
+      "revision": "9d80690d7904f0795ba75c3da65cb3d99ce6a7fe",
+      "bytes": 62334,
+      "sha256": "54f89a0539127e3293097fc1c0b175e47774ee89dbaad29d82a8de9c7fa22436",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層淺橙色花海小野怪：白瓷獵犬（Porcelain Hound）預覽圖"
+    },
+    "ui/monsters/orange-porcelain-lancer.webp": {
+      "revision": "9d80690d7904f0795ba75c3da65cb3d99ce6a7fe",
+      "bytes": 69158,
+      "sha256": "da683d0b18244addd7a33ce875567dabad012adc975a847a5e72847e13e81e06",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層淺橙色花海精英大野怪：白瓷王庭槍騎（Porcelain Royal Lancer）預覽圖"
+    },
+    "ui/monsters/pink-gilded-hornet-scorpion.webp": {
+      "revision": "9d80690d7904f0795ba75c3da65cb3d99ce6a7fe",
+      "bytes": 92786,
+      "sha256": "7032bc66457db5161ff7b66c282258350fbba43336bb89f2615ff99d6251e47c",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層淺粉色花海精英大野怪：鎏金蜂蠍督軍（Gilded Hornet-Scorpion Commander）預覽圖"
+    },
+    "ui/monsters/pink-twin-needle-vialbug.webp": {
+      "revision": "9d80690d7904f0795ba75c3da65cb3d99ce6a7fe",
+      "bytes": 68448,
+      "sha256": "572c6036d3bf595f183b5dff34917997c354b262435f7b6440d5e1c8112241a1",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層淺粉色花海小野怪：雙針藥罐蟲（Twin-Needle Vialbug）預覽圖"
+    },
+    "ui/monsters/purple-crimson-shears.webp": {
+      "revision": "9d80690d7904f0795ba75c3da65cb3d99ce6a7fe",
+      "bytes": 91636,
+      "sha256": "feed0f00183e29e40e88d2679a001378c9f162e04464b271fe477a2a4c6c7fec",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層淺紫色花海精英大野怪：紅綢剪娘（Crimson Shears）預覽圖"
+    },
+    "ui/monsters/purple-spool-puppet.webp": {
+      "revision": "9d80690d7904f0795ba75c3da65cb3d99ce6a7fe",
+      "bytes": 58892,
+      "sha256": "a2e32ebfb33943c70b4bce17021deaae9fca5b98b332e42a7227abc380ba9656",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層淺紫色花海小野怪：線軸木傀（Spool Puppet）預覽圖"
+    },
+    "ui/monsters/white-astrolabe-fawn.webp": {
+      "revision": "9d80690d7904f0795ba75c3da65cb3d99ce6a7fe",
+      "bytes": 67774,
+      "sha256": "88b94e3ee04e1caa5441d9c8bf7d32f64293b336a4422d4070f68912c57f8386",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層淺白色花海小野怪：星盤幼鹿（Astrolabe Fawn）預覽圖"
+    },
+    "ui/monsters/white-eclipse-stag.webp": {
+      "revision": "9d80690d7904f0795ba75c3da65cb3d99ce6a7fe",
+      "bytes": 84924,
+      "sha256": "b7aca05d444a9b74c5ce8aab8405ad540a23d43ec921818a0e76ee87ac5fa3b5",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層淺白色花海精英大野怪：蝕星重甲鹿神（Eclipse Armoured Stag）預覽圖"
+    },
+    "video/moves/azrael-duplex.mp4": {
+      "revision": "d6cbfca1c5d6e83f65d35d716643272399255fe9",
+      "bytes": 2412483,
+      "sha256": "be2e745b8c8776ad7dcf5a804e1bc60cf6be7ac91d0e96b9b2188fe64c693d6b",
+      "blob": "c34e3cb2a7d114260799ace2eef7c23497b082dd",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層五行墮神・阿茲拉爾的招式影片：瞬影・雙極十字斬"
+    },
+    "video/moves/azrael-fivefold.mp4": {
+      "revision": "d6cbfca1c5d6e83f65d35d716643272399255fe9",
+      "bytes": 2775432,
+      "sha256": "50d3f3a0575c264c8c7aad6f6d3e8089d37776bff3e83a094aecfab77f5bddd6",
+      "blob": "396306b04ac0a1cde7e188babb876d187aa3fd87",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層五行墮神・阿茲拉爾的招式影片：輪轉・五行裂空劍氣"
+    },
+    "video/moves/azrael-myriad.mp4": {
+      "revision": "d6cbfca1c5d6e83f65d35d716643272399255fe9",
+      "bytes": 3864514,
+      "sha256": "59e1c916ba3b134f08cc398afc109c17ab93b83961897f28fbf21c5b31afa98a",
+      "blob": "8a358619e3f17626b8d8f894d842bce9bca35f0c",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層五行墮神・阿茲拉爾的招式影片：終焉・神魔萬劍歸宗"
+    },
+    "video/moves/azrael-verdict.mp4": {
+      "revision": "d6cbfca1c5d6e83f65d35d716643272399255fe9",
+      "bytes": 2349686,
+      "sha256": "57b683627c9b1d84f5fb484bc528b5d953c7fcccec2c3dd0c012dcfef946d8a8",
+      "blob": "e02dadb03d2a91abac0c4f7a186ea05b0aa1c2fc",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層五行墮神・阿茲拉爾的招式影片：聖魔・天墜斷罪劍"
+    },
+    "video/moves/canggu-cleave.mp4": {
+      "revision": "d6cbfca1c5d6e83f65d35d716643272399255fe9",
+      "bytes": 1817750,
+      "sha256": "3bdf7e8a8b5dbf7b88f6c880a2904366e61570291410c7ad7e45e28cbd87bd7c",
+      "blob": "cdc4e5a0c04c711b680e20d6eeac0ab0579e7030",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層朽林武尊・蒼骨的招式影片：裂瓷重劈"
+    },
+    "video/moves/canggu-impale.mp4": {
+      "revision": "d6cbfca1c5d6e83f65d35d716643272399255fe9",
+      "bytes": 2097223,
+      "sha256": "ad87b9c4ea9cdcce4d07846d25d52c023d27b6a2a9cd97fe9c0eaaec907ed92d",
+      "blob": "470a2b50bfe9234efcb278f479ed0fa3733f9482",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層朽林武尊・蒼骨的招式影片：根須噬劍突"
+    },
+    "video/moves/canggu-maelstrom.mp4": {
+      "revision": "d6cbfca1c5d6e83f65d35d716643272399255fe9",
+      "bytes": 1990933,
+      "sha256": "46b4449b2b565643c9f7bbc8613e3da0b169095bcf06a6983efa05cfea6ac3a8",
+      "blob": "6c5b47adc1fbab82d564f009cd6caf7e478846a1",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層朽林武尊・蒼骨的招式影片：鋸齒旋風斬"
+    },
+    "video/moves/canggu-sepulcher.mp4": {
+      "revision": "d6cbfca1c5d6e83f65d35d716643272399255fe9",
+      "bytes": 3222808,
+      "sha256": "c45c1af3cd745509f7e8290badb4a5fd8a8632c13bfb01a18639819dc7a555bb",
+      "blob": "731ac7adebdd3a2d4680e4fb3f7ed9c56a8db156",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層朽林武尊・蒼骨的招式影片：終焉劍技：萬木荒冢"
+    },
+    "video/moves/chick-flurry.mp4": {
+      "revision": "d6cbfca1c5d6e83f65d35d716643272399255fe9",
+      "bytes": 1204099,
+      "sha256": "eb96ba795355a18fce312a4df2fc9fdf1de10a8bf603c744db54fb43e1e4c4ee",
+      "blob": "6d70f100dc73ef53f78ec1c4bcc70883d42ef701",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層囚羽雛怪的招式影片：雙刃亂擊"
+    },
+    "video/moves/chick-peck.mp4": {
+      "revision": "d6cbfca1c5d6e83f65d35d716643272399255fe9",
+      "bytes": 1893186,
+      "sha256": "997e806abf7d41a019383b0c95b75e3a5b7f5bdfb87f3853adbc7de6e9097bf1",
+      "blob": "31b0e9432113bff01d4ebb4f1d8195230e9ccb83",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層囚羽雛怪的招式影片：突刺喙擊"
+    },
+    "video/moves/chick-rupture.mp4": {
+      "revision": "d6cbfca1c5d6e83f65d35d716643272399255fe9",
+      "bytes": 1754997,
+      "sha256": "500b22b4e4ce38db24e3c697760cfd44b59a9a50b1f9f430aaad49787df51a52",
+      "blob": "a78cae7f665c02d7de31dc8f29b7bd07fa5792a1",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層囚羽雛怪的招式影片：囚籠破裂"
+    },
+    "video/moves/fawn-gore.mp4": {
+      "revision": "d6cbfca1c5d6e83f65d35d716643272399255fe9",
+      "bytes": 1256498,
+      "sha256": "cf64c883fbe083e1a9c88964b335ff78679eef5ccc86d729ec40cb0ec6127991",
+      "blob": "e0f287600f2ef4e3c2b3dd34edfc7e247c49b2dc",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層星盤幼鹿的招式影片：黑角突刺"
+    },
+    "video/moves/fawn-resonance.mp4": {
+      "revision": "d6cbfca1c5d6e83f65d35d716643272399255fe9",
+      "bytes": 1854485,
+      "sha256": "79ecd14a3a701050e396d96b2bd55c5d1896f6f8843a82dd4bef96e11d80fb2c",
+      "blob": "3351f3805baab04c51121ec07e14e99018962f1d",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層星盤幼鹿的招式影片：共鳴報信"
+    },
+    "video/moves/fawn-rush.mp4": {
+      "revision": "d6cbfca1c5d6e83f65d35d716643272399255fe9",
+      "bytes": 2525959,
+      "sha256": "e262be9986ef3550d5ace39c0dc2cc312f623a135cb765d57c80541275230b99",
+      "blob": "d9527e2bf8cb0de091cd50ef2d609258bddb3159",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層星盤幼鹿的招式影片：過載衝鋒"
+    },
+    "video/moves/fawn-stomp.mp4": {
+      "revision": "d6cbfca1c5d6e83f65d35d716643272399255fe9",
+      "bytes": 1389922,
+      "sha256": "6193a79028731e1ca446d96a32c54885600a30c701d25ca8f28db5519426723e",
+      "blob": "91066e4023f45d06cf2c9cb6dc007d4600f5b65e",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層星盤幼鹿的招式影片：銅蹄重踏"
+    },
+    "video/moves/gallows-dirge.mp4": {
+      "revision": "d6cbfca1c5d6e83f65d35d716643272399255fe9",
+      "bytes": 3614581,
+      "sha256": "3ed99a57c859e00f84a999860271ad6d6b1b2f3f323204938c04e01012bd91f9",
+      "blob": "b2487f2ac1a8123bf31c54847483dd2047ec63a9",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層判罪鴉羽的招式影片：黑羽葬歌・骨籠禁錮"
+    },
+    "video/moves/gallows-draught.mp4": {
+      "revision": "d6cbfca1c5d6e83f65d35d716643272399255fe9",
+      "bytes": 2529143,
+      "sha256": "af0ad0b384c1012a9e5eb4c38967a00af9a4f389a9b706d474466c34fafdce28",
+      "blob": "d081cc32faee03299f54ad1d9d099996959cc004",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層判罪鴉羽的招式影片：冷晶過載抽吸"
+    },
+    "video/moves/gallows-incense.mp4": {
+      "revision": "d6cbfca1c5d6e83f65d35d716643272399255fe9",
+      "bytes": 2398501,
+      "sha256": "b3e3d8202c27499a713b8f54eeb605c4b7aec765ac4d6270d7fc261be7b06145",
+      "blob": "2ca5bd0c095bb752b4922dbe79a2713553d56009",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層判罪鴉羽的招式影片：暗影香薰"
+    },
+    "video/moves/gallows-lash.mp4": {
+      "revision": "d6cbfca1c5d6e83f65d35d716643272399255fe9",
+      "bytes": 1955583,
+      "sha256": "27226b94d795864beff68741da4a481ea33943696b384d7efbdfc73728d61b28",
+      "blob": "a5cdcd69e53766462bdaceda0a980769c49cc2ef",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層判罪鴉羽的招式影片：無常鎖擊"
+    },
+    "video/moves/gengjun-claw.mp4": {
+      "revision": "d6cbfca1c5d6e83f65d35d716643272399255fe9",
+      "bytes": 1427326,
+      "sha256": "11b5b8947c6303cb2ea227b9c9ef28853edd6a862ffb0b54526e79be6ecbcff9",
+      "blob": "c78dca3313c38ce71834f787b706ffab47f0f572",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層鎏金重鎧龍・庚鈞的招式影片：千鈞碎地爪"
+    },
+    "video/moves/gengjun-rain.mp4": {
+      "revision": "d6cbfca1c5d6e83f65d35d716643272399255fe9",
+      "bytes": 1878610,
+      "sha256": "17ca6e64c549ce7be52632bbaa6f671da2a8940b934351ee8f56e0dfa90e14b8",
+      "blob": "1a7aeaa59ce5823326d9cd5a8f4fd5cc13b4587a",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層鎏金重鎧龍・庚鈞的招式影片：百煉棘輪雨"
+    },
+    "video/moves/gengjun-verdict.mp4": {
+      "revision": "d6cbfca1c5d6e83f65d35d716643272399255fe9",
+      "bytes": 3074289,
+      "sha256": "bbe997a2d2947992c5271cddc452252463ace705e880ab317dfbb76707a545f5",
+      "blob": "f6d28ba88fe474ca89bad0fefddb210011d3aeaf",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層鎏金重鎧龍・庚鈞的招式影片：庚金神罰・熔金重域"
+    },
+    "video/moves/gengjun-wings.mp4": {
+      "revision": "d6cbfca1c5d6e83f65d35d716643272399255fe9",
+      "bytes": 1686329,
+      "sha256": "2161af2c769282ee8fda495ccbdf861e464855c886945acf1c882b5fd8811a60",
+      "blob": "42ac10b205b77af4ba2cef1f70dba3d33d6f3521",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層鎏金重鎧龍・庚鈞的招式影片：鎏金鐵翼震"
+    },
+    "video/moves/gorgon-fetter.mp4": {
+      "revision": "d6cbfca1c5d6e83f65d35d716643272399255fe9",
+      "bytes": 2171422,
+      "sha256": "f9284003f4f38b22c947af330818a90cd44934405fc05e01c9461613426f5e61",
+      "blob": "19d72c55543b94a03bb7069ccf4994b60a615a8a",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層重枷惡魔・戈爾貢的招式影片：枷鎖拖劍回旋"
+    },
+    "video/moves/gorgon-guillotine.mp4": {
+      "revision": "d6cbfca1c5d6e83f65d35d716643272399255fe9",
+      "bytes": 1833501,
+      "sha256": "fb64d65934ea04a368e502114f647acdd7e929abcd6bf4bced1831434ce76058",
+      "blob": "7f224d83558ff1a01b983a3706f347ac993d9a53",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層重枷惡魔・戈爾貢的招式影片：斷頭台裂地斬"
+    },
+    "video/moves/gorgon-plunge.mp4": {
+      "revision": "d6cbfca1c5d6e83f65d35d716643272399255fe9",
+      "bytes": 2104130,
+      "sha256": "5f45741199a23902186acd921e5bf52770674f2450545b74fd8f50b005d3b21e",
+      "blob": "849590dcc971ffa61486e6e30ef0177a27720a47",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層重枷惡魔・戈爾貢的招式影片：煉獄墜劍轟擊"
+    },
+    "video/moves/gorgon-unchain.mp4": {
+      "revision": "d6cbfca1c5d6e83f65d35d716643272399255fe9",
+      "bytes": 3055544,
+      "sha256": "00f5127607d1f5aba3001dd69c400f2c7bf83fc6bd67e0dcd7f722f382665073",
+      "blob": "55664d211269c0e1fe8cadf310000e95cef6683a",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層重枷惡魔・戈爾貢的招式影片：破枷深淵處決"
+    },
+    "video/moves/hornet-overdose.mp4": {
+      "revision": "d6cbfca1c5d6e83f65d35d716643272399255fe9",
+      "bytes": 2494541,
+      "sha256": "41c6402ec3b5ce88c10203708500facdaedecb0e54a61f3572158488a0b66cb3",
+      "blob": "b15020c13e6e861f875728f0a501c5167ca15082",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層鎏金蜂蠍督軍的招式影片：雙瓶超載注入"
+    },
+    "video/moves/hornet-royal.mp4": {
+      "revision": "d6cbfca1c5d6e83f65d35d716643272399255fe9",
+      "bytes": 2095535,
+      "sha256": "796f8fffb0238622ffb2c5e6b283535a472c1328ee5542976f30a9a9d93678cf",
+      "blob": "55877db6107782badd6cfc5479ccab79d987be89",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層鎏金蜂蠍督軍的招式影片：皇室雙劍連刺"
+    },
+    "video/moves/hornet-skim.mp4": {
+      "revision": "d6cbfca1c5d6e83f65d35d716643272399255fe9",
+      "bytes": 2236942,
+      "sha256": "b441255d5ce7c9ef5999d63f19de3f259158c74fe15b17bd82fbdd3bf863b1d0",
+      "blob": "2611c17781eeaf44c5125fa83fa675b7680093b6",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層鎏金蜂蠍督軍的招式影片：琥珀掠影突襲"
+    },
+    "video/moves/hornet-sting.mp4": {
+      "revision": "d6cbfca1c5d6e83f65d35d716643272399255fe9",
+      "bytes": 2104483,
+      "sha256": "973f0b54c055909a42af0d741d54e1bfd2517858243989215b1df2118d1835af",
+      "blob": "706d3101b8018a0a89cd65043d76224cdd7c89de",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層鎏金蜂蠍督軍的招式影片：蠍尾致命蟄擊"
+    },
+    "video/moves/hound-claws.mp4": {
+      "revision": "d6cbfca1c5d6e83f65d35d716643272399255fe9",
+      "bytes": 1069797,
+      "sha256": "c46fda67a4a0e1d5f9ddcbe5754e9d9bca53ef13ca5bf17865518f5705d99557",
+      "blob": "78b21cceb01c135aaa09ed8d2422d04c40cb0586",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層白瓷獵犬的招式影片：鋼爪連撓"
+    },
+    "video/moves/hound-hunt.mp4": {
+      "revision": "d6cbfca1c5d6e83f65d35d716643272399255fe9",
+      "bytes": 2435490,
+      "sha256": "78fe593b120bd2e4da45ac68287df8775a656d4cf7fb4556ae14c3a1516149b8",
+      "blob": "b069ec38e69bb09b7024277c0b823c517c9c699a",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層白瓷獵犬的招式影片：狩獵協同"
+    },
+    "video/moves/hound-pounce.mp4": {
+      "revision": "d6cbfca1c5d6e83f65d35d716643272399255fe9",
+      "bytes": 1755097,
+      "sha256": "fba69ce919a22a66fecf053307b05cb499d13c8e3e6d06ede66dd2e9ba1cb0a7",
+      "blob": "fd883d86a962a659d57a78b4eca298abe9aa53db",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層白瓷獵犬的招式影片：蓄力撲咬"
+    },
+    "video/moves/kael-cinder.mp4": {
+      "revision": "d6cbfca1c5d6e83f65d35d716643272399255fe9",
+      "bytes": 1566990,
+      "sha256": "fa9da5d3739b9617df667d518c3edb207f0c51c3cb6372eb8a9070ebb218df72",
+      "blob": "f7a048551153fcd63dbd9841d77797301397a1b4",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層熾骸骨翼・凱爾薩斯的招式影片：灰燼十字・斷罪炎刃"
+    },
+    "video/moves/kael-flash.mp4": {
+      "revision": "d6cbfca1c5d6e83f65d35d716643272399255fe9",
+      "bytes": 1666685,
+      "sha256": "68525cdc9b23fd17e2ada12e13d21fee516b23b65217630f0540b6a6e245672b",
+      "blob": "caa14997da9ced7bb311449492bbf961346fb0f6",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層熾骸骨翼・凱爾薩斯的招式影片：瞬燼・赤閃一文字"
+    },
+    "video/moves/kael-flurry.mp4": {
+      "revision": "d6cbfca1c5d6e83f65d35d716643272399255fe9",
+      "bytes": 2963147,
+      "sha256": "4ee4e21074b0163e67cf19c478903ee5997feb96e313f10f782b5d30020f305a",
+      "blob": "59a3e7e35d26059b6f22ca1a049641559f39bf6a",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層熾骸骨翼・凱爾薩斯的招式影片：骨翼・繚亂劫火連斬"
+    },
+    "video/moves/kael-zenith.mp4": {
+      "revision": "d6cbfca1c5d6e83f65d35d716643272399255fe9",
+      "bytes": 3593771,
+      "sha256": "be49ff44bd04bc8a157b2dcfe714a5ccc26e89401d3e32cafd11f69c722b8891",
+      "blob": "03239dda47a4d7c69fe3f06123a4eb933d8aa844",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層熾骸骨翼・凱爾薩斯的招式影片：終焉・白骨焚天絕劍"
+    },
+    "video/moves/lancer-court.mp4": {
+      "revision": "d6cbfca1c5d6e83f65d35d716643272399255fe9",
+      "bytes": 2436855,
+      "sha256": "c661ae949e81c0f4fb0aec8d2b76f54aabc20c49463a5cc2c5de6919e37c094e",
+      "blob": "8b66ed9df9c951c235bf63e499e61f6bbe7a2d80",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層白瓷王庭槍騎的招式影片：王庭槍術三段"
+    },
+    "video/moves/lancer-ribs.mp4": {
+      "revision": "d6cbfca1c5d6e83f65d35d716643272399255fe9",
+      "bytes": 2078396,
+      "sha256": "19a7acf19a507fa8e7576d7e263cc350f560d53bd60bca49f92db10e915168b9",
+      "blob": "35f9ebd8712e922bd9c5ffa5417d7a7178a94eed",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層白瓷王庭槍騎的招式影片：王冠威儀・肋甲格擋"
+    },
+    "video/moves/lancer-star.mp4": {
+      "revision": "d6cbfca1c5d6e83f65d35d716643272399255fe9",
+      "bytes": 2390615,
+      "sha256": "953983cb9487ab2bfdc40c950b6a68e6c65b41657f08ad3a9d0e4473f7a61b51",
+      "blob": "dfc3989518ba5b32e6f5e1ca480672c57efcb6e3",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層白瓷王庭槍騎的招式影片：貫星突刺"
+    },
+    "video/moves/puppet-needles.mp4": {
+      "revision": "d6cbfca1c5d6e83f65d35d716643272399255fe9",
+      "bytes": 1018230,
+      "sha256": "ae49501da7effc83861a839daaa4259ff016d30c239df0dc4ffec5931c88c1de",
+      "blob": "65d1a85ef63f2389070e3a0b5867ca0cc9494c86",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層線軸木傀的招式影片：雙針突刺"
+    },
+    "video/moves/puppet-thimble.mp4": {
+      "revision": "d6cbfca1c5d6e83f65d35d716643272399255fe9",
+      "bytes": 1831371,
+      "sha256": "3e9f9b56384b676391472ea8dc0d5300033c81513d1e9df752c2241f9a57bc86",
+      "blob": "0012691145b37781aadceec25b9b6eecb08bbf51",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層線軸木傀的招式影片：頂針鐵頭功"
+    },
+    "video/moves/puppet-threads.mp4": {
+      "revision": "d6cbfca1c5d6e83f65d35d716643272399255fe9",
+      "bytes": 1369136,
+      "sha256": "d1feeb755cf9d8718979f85178c5cb3e12efaa7eef6247926ebece28c4df4b90",
+      "blob": "7beae61012513588b44a26df2bdab1d0a414ab8e",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層線軸木傀的招式影片：紅線纏繞"
+    },
+    "video/moves/seraphina-cage.mp4": {
+      "revision": "d6cbfca1c5d6e83f65d35d716643272399255fe9",
+      "bytes": 1719734,
+      "sha256": "11bb956dbf5a7a05408effbd4af1dfd3e832ec1f2cfeafe5aeff9377f5a0d606",
+      "blob": "8c431dfb3fc5baad5b20ee0ce9a9b6a1546aafb0",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層折光雙刃・瑟拉菲娜的招式影片：盲目審判・十字劍牢"
+    },
+    "video/moves/seraphina-chorale.mp4": {
+      "revision": "d6cbfca1c5d6e83f65d35d716643272399255fe9",
+      "bytes": 3197737,
+      "sha256": "51c5bf8d1215287ac3e2af3589a74d83812c79a543f92910776e65ffbc739ee2",
+      "blob": "4da96412a84f073c18cd22cadfac5180c40c98ca",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層折光雙刃・瑟拉菲娜的招式影片：終焉聖詠・千羽亂舞"
+    },
+    "video/moves/seraphina-pirouette.mp4": {
+      "revision": "d6cbfca1c5d6e83f65d35d716643272399255fe9",
+      "bytes": 1671759,
+      "sha256": "f5666725f9e77e7a89e8cefd756613e635c9f5378eaa35af2d31a24cb67dc584",
+      "blob": "a0e7eacc9e36aec388f4bb18245ab4bf3be4baa9",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層折光雙刃・瑟拉菲娜的招式影片：銀翼回旋斬"
+    },
+    "video/moves/seraphina-stigmata.mp4": {
+      "revision": "d6cbfca1c5d6e83f65d35d716643272399255fe9",
+      "bytes": 1274064,
+      "sha256": "78c13726689f6593801212e71750ee54323e45257183d7b9ea3c53187cf5a877",
+      "blob": "e1cff3e15e1bc46eb178aee5b05f6381ae13000f",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層折光雙刃・瑟拉菲娜的招式影片：聖痕疾影刺"
+    },
+    "video/moves/serentis-crescent.mp4": {
+      "revision": "d6cbfca1c5d6e83f65d35d716643272399255fe9",
+      "bytes": 1258314,
+      "sha256": "e6fdf49becafada3a6a97cff84e69eb7b04ff4cab7d350d313964e36b631c38a",
+      "blob": "21172ac268615d24c4f04742c70394743fbd534e",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層潮汐裁決者・塞壬提斯的招式影片：弦月掠影斬"
+    },
+    "video/moves/serentis-maelstrom.mp4": {
+      "revision": "d6cbfca1c5d6e83f65d35d716643272399255fe9",
+      "bytes": 1539700,
+      "sha256": "0e4e03374cb75bfc1e93619350fe7d6575baf5c313c2f5a4b68ab7684d03ed79",
+      "blob": "08bcf75a7e85790fe15fc65340322301ceec10ae",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層潮汐裁決者・塞壬提斯的招式影片：漩流絞殺輪"
+    },
+    "video/moves/serentis-moonfall.mp4": {
+      "revision": "d6cbfca1c5d6e83f65d35d716643272399255fe9",
+      "bytes": 2738374,
+      "sha256": "7f66319ed56792c8837445a2d57a681c08d02a33a51935fd5e2d09462de49cb2",
+      "blob": "a44eba41aedfa20e279c110b875d6bf442605a0d",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層潮汐裁決者・塞壬提斯的招式影片：朔月裁決墜"
+    },
+    "video/moves/serentis-riptide.mp4": {
+      "revision": "d6cbfca1c5d6e83f65d35d716643272399255fe9",
+      "bytes": 1223583,
+      "sha256": "178f556a39f882ad2285a6c00104716cdebe5d6a337a5a93cf156108253f87a6",
+      "blob": "da98a283e7e66ad6470a1ebee823b80edde40eac",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層潮汐裁決者・塞壬提斯的招式影片：逆潮貫刺"
+    },
+    "video/moves/shears-cross.mp4": {
+      "revision": "d6cbfca1c5d6e83f65d35d716643272399255fe9",
+      "bytes": 1483898,
+      "sha256": "f3ebae489c781b873f80f5139e590f80a83ed386c91d3ee05fd3a36a2f200996",
+      "blob": "f21d339312e27e5379adbac6c6b32e1b14b057bb",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層紅綢剪娘的招式影片：交錯雙剪"
+    },
+    "video/moves/shears-decoy.mp4": {
+      "revision": "d6cbfca1c5d6e83f65d35d716643272399255fe9",
+      "bytes": 2110173,
+      "sha256": "78c2f188a48cd965d9c87a9d35be4d9121e9b5faac648d657ec023c6c115fbd7",
+      "blob": "1fb2fb0e0c6bdf66b230cdc35b70fb787397aa29",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層紅綢剪娘的招式影片：金蟬脫殼"
+    },
+    "video/moves/shears-execution.mp4": {
+      "revision": "d6cbfca1c5d6e83f65d35d716643272399255fe9",
+      "bytes": 2672498,
+      "sha256": "780adc2c477fb337f86d3a9edef5a5ca15d48d50f15e7101d633dc2d00e762e8",
+      "blob": "66fd0e877320267e928b94219cfe294a0c9a0878",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層紅綢剪娘的招式影片：織命絞殺"
+    },
+    "video/moves/shears-needles.mp4": {
+      "revision": "d6cbfca1c5d6e83f65d35d716643272399255fe9",
+      "bytes": 1973368,
+      "sha256": "9d491c04e6d25686c4c935899c3ab0d9a925d33b4af460c42c56307130e0fb85",
+      "blob": "ef38427efce12013a3a3d93c7b1fb20fc13efa52",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層紅綢剪娘的招式影片：飛針亂舞"
+    },
+    "video/moves/stag-compass.mp4": {
+      "revision": "d6cbfca1c5d6e83f65d35d716643272399255fe9",
+      "bytes": 2997537,
+      "sha256": "1137bfbf4bf5514805713037d29c8eaab45249e928b800895d534e486ba7a1ad",
+      "blob": "d8c927c46fd4cfa07d70b98bd5d400ad380a6024",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層蝕星重甲鹿神的招式影片：羅盤回旋斬"
+    },
+    "video/moves/stag-moon.mp4": {
+      "revision": "d6cbfca1c5d6e83f65d35d716643272399255fe9",
+      "bytes": 2323024,
+      "sha256": "267025aee0772e3b458c804db4b902096944a2332dc100bb27ce1ccf401d27c4",
+      "blob": "b43669e2b73c58c863c94b9113ef39f7f6b19383",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層蝕星重甲鹿神的招式影片：弦月橫掃・極星貫刺"
+    },
+    "video/moves/stag-orbit.mp4": {
+      "revision": "d6cbfca1c5d6e83f65d35d716643272399255fe9",
+      "bytes": 4282971,
+      "sha256": "da55fbdbbf9538407fe33fe4acd1e3e0ba5628eb67b2f2a8350a7feb1885b392",
+      "blob": "9c077377cd0ecb6e3520d7e967d33c33179bd9fe",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層蝕星重甲鹿神的招式影片：星軌引力場"
+    },
+    "video/moves/stag-ratchet.mp4": {
+      "revision": "d6cbfca1c5d6e83f65d35d716643272399255fe9",
+      "bytes": 2290912,
+      "sha256": "e337b4354c1defd5f64082a8aeda1c92c32c69059244a7babe7c3067360b28fd",
+      "blob": "8c9d8184b91c0c8536a777628f624abb9d99d37e",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層蝕星重甲鹿神的招式影片：時序格擋"
+    },
+    "video/moves/stag-starlight.mp4": {
+      "revision": "d6cbfca1c5d6e83f65d35d716643272399255fe9",
+      "bytes": 2769694,
+      "sha256": "23bdb872cd94114582997c26c489fc83bff30bab175902372e158919c467f1c5",
+      "blob": "c5c3ca5505d7113a529db0aa6051d2283008ca33",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層蝕星重甲鹿神的招式影片：星芒射線"
+    },
+    "video/moves/targon-butt.mp4": {
+      "revision": "d6cbfca1c5d6e83f65d35d716643272399255fe9",
+      "bytes": 1465237,
+      "sha256": "8e13c762247cb841632425ccd89b60de0e5d7ffb21003df4eae4eefed0e04c8d",
+      "blob": "7a876f3f8255912818dcb2e7c3b4aacf6d227de0",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層縛岩重刑官・塔爾貢的招式影片：鎮魂柄刺"
+    },
+    "video/moves/targon-cleave.mp4": {
+      "revision": "d6cbfca1c5d6e83f65d35d716643272399255fe9",
+      "bytes": 1879758,
+      "sha256": "f113fb1f52b73554e5ebfd643d35c8274373481b190088be79a4712b45da8aa8",
+      "blob": "a6b8bcd723c9953f294b357265e478f7eb7ae23d",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層縛岩重刑官・塔爾貢的招式影片：裂地重劈"
+    },
+    "video/moves/targon-drag.mp4": {
+      "revision": "d6cbfca1c5d6e83f65d35d716643272399255fe9",
+      "bytes": 1589400,
+      "sha256": "a98adb646ee3e231a67f71916bb0cfcad1b883cca0b18b207888d2ccc3f7ccb8",
+      "blob": "d3285400ad5b04ea35f7c6bbff9b6d6a348722e1",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層縛岩重刑官・塔爾貢的招式影片：斷岳拖行斬"
+    },
+    "video/moves/targon-tomb.mp4": {
+      "revision": "d6cbfca1c5d6e83f65d35d716643272399255fe9",
+      "bytes": 2939159,
+      "sha256": "09066fd1255f4421a7ad8fa365ebd1a82649454dbdd1cdc2a1e51d30cb8cbb1a",
+      "blob": "2650beb87f4db57e77b25aa6860de3a008bd2021",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層縛岩重刑官・塔爾貢的招式影片：荒冢勾魂・崩山絕刑"
+    },
+    "video/moves/vialbug-jab.mp4": {
+      "revision": "d6cbfca1c5d6e83f65d35d716643272399255fe9",
+      "bytes": 1008744,
+      "sha256": "bb8115f1dbad20410613d6c1f1227b122b686a613311dff0379bffa3207bb52e",
+      "blob": "42a577905b8bd3b9cb358566bf990a5677b62f56",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層雙針藥罐蟲的招式影片：雙針穿刺"
+    },
+    "video/moves/vialbug-mist.mp4": {
+      "revision": "d6cbfca1c5d6e83f65d35d716643272399255fe9",
+      "bytes": 1465098,
+      "sha256": "e12d15f5ff08f607467394eb56dd8495aadce61c00d1d92b87095c964eb8f56c",
+      "blob": "579f6774a1641c03776e99b206af460527bb36c2",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層雙針藥罐蟲的招式影片：琥珀毒霧"
+    },
+    "video/moves/vialbug-rupture.mp4": {
+      "revision": "d6cbfca1c5d6e83f65d35d716643272399255fe9",
+      "bytes": 1790397,
+      "sha256": "1a1ab4b15f9309a068ddb864f1d15598adb89b39fad09e4c7392acb8438ec2f9",
+      "blob": "188d4ec0f0f8fa50baacf7240f293b2c4b6f4f56",
+      "license": "CC-BY-SA-4.0",
+      "author": "waterdolphinkiller",
+      "note": "第 43 層雙針藥罐蟲的招式影片：藥罐破裂"
+    }
+  }
+}

@@ -131,7 +131,7 @@ CJK_FONT = "'Noto Sans TC','PingFang TC','Microsoft JhengHei UI','Microsoft Jhen
 
 
 def est_text_w(text: str, size: float, weight: int = 600) -> float:
-    """Conservative width estimate: CJK full-width, latin ~0.56em (0.60 bold)."""
+    """Conservative width estimate: CJK full-width, latin ~0.56em (bold 0.60, capitals 0.72)."""
     w = 0.0
     for ch in text:
         if ord(ch) >= 0x2E80:
@@ -139,8 +139,15 @@ def est_text_w(text: str, size: float, weight: int = 600) -> float:
         elif ch == " ":
             w += size * 0.30
         else:
-            w += size * (0.60 if weight >= 700 else 0.56)
+            bold_w = 0.72 if ch.isupper() else 0.60
+            w += size * (bold_w if weight >= 700 else 0.56)
     return w
+
+
+def fit_handle(text: str, size: float = 21) -> float:
+    """Font size that keeps a long @handle inside the left column (GitHub allows 39 characters)."""
+    width = est_text_w(text, size, weight=700)
+    return size if width <= LEFT_COL_W else round(size * LEFT_COL_W / width, 1)
 
 
 def fit_titles(titles_list: list[str]) -> tuple[list[str], float]:
@@ -224,6 +231,7 @@ def generate_card(builder: dict) -> str:
     tier = detect_tier(builder)
     theme = THEMES[tier]
     handle = html.escape(str(builder["handle"]))
+    handle_size = fit_handle(f"@{builder['handle']}")
     level = int(builder.get("level", 1))
     exp_pct = max(0, min(100, int(builder.get("exp_percent", 20))))
     title_lines, title_size = fit_titles([str(t) for t in builder.get("titles", ["Pioneer"])])
@@ -282,7 +290,7 @@ def generate_card(builder: dict) -> str:
   <line x1="24" y1="42" x2="516" y2="42" stroke="{theme['border']}" stroke-opacity="0.28" stroke-width="1"/>
 
   <!-- Left Identity Column -->
-  <text x="24" y="72" fill="#F6F2EA" font-family="Segoe UI, Arial, sans-serif" font-size="21" font-weight="700">@{handle}</text>
+  <text x="24" y="72" fill="#F6F2EA" font-family="Segoe UI, Arial, sans-serif" font-size="{handle_size}" font-weight="700">@{handle}</text>
 
   <rect x="24" y="83" width="64" height="20" rx="4" fill="{theme['lv_bg']}" stroke="{theme['lv_stroke']}" stroke-width="0.9"/>
   <text x="56" y="97" text-anchor="middle" fill="{theme['lv_fg']}" font-family="Consolas, monospace" font-size="11" font-weight="700">Lv. {level:02d}</text>

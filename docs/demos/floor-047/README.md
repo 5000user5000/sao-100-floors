@@ -188,3 +188,37 @@ BGM 與 NPC 作息跟著同一時鐘走；跨層導航時刻由 sessionStorage �
 
 ## Gemini 第二包審查修復（2026-12-16）
 教堂小吊燈（環+小燭、無巨球）＋高窗暖金光束錐（opacity .12 #FFE8B3）＋白牆 roughness .85、教堂配色 #F2EDE4/#A8324A/#D4AF5A/#BCE6FF；花坊等小室內相機距離 2.4–2.8m、俯仰下限 .12、橫樑/吊燈距相機 <1.2m 半透明淡出；旅館休息對話距離 >4.5m 或 4 秒自動淡出關閉；樓梯斜樑 stringer＋整高踢板＋每 3 階欄杆柱，室內地板 +0.04m＋門檻條；對話/探索手冊開啟時隱藏 BGM 音量/語音列；存檔鍵版本前綴 `sao_f47_v2_save`（舊鍵遷移、try/catch，audio/boss 同前綴）；花拱/花門/教堂聖壇拱/爬牆藤蔓改主藤 TubeGeometry 半徑 .06＋InstancedMesh 扁葉片 0.18×0.04×0.12；旅館腰板 y0–0.95m #5A3D2B rough .78、地毯 #7E5E82 rough .92、牆 #EFE7D8、室內點光 #FFD6A1 強度基準 1.4 decay 1.6；池塘香蒲縮小外移不擋水面；探索里程碑 25% 花瓣拖尾／50% 花冠頭飾／100% 教堂敲鐘全城花瓣雨（UI 提示＋手冊顯示）；溫室澆水得稀有花材、串花冠工坊插花評分上限 100→110；說明頁補「建築室內與生活小遊戲為同人原創擴充」；名牌室內過濾只顯示同室內（NPC/怪物）。截圖/真機未確認（統籌另做）。
+
+## 精緻化（2026-12-27，Jimmy 核准全面優化）
+
+- 花海：圖集升 2048×1536（6 花種 × 明/暗兩階色票、每格 512px 向量重繪）、
+  花瓣地面層（合併 1 mesh、跟隨色帶）、陣風波（距離相位 + 偽噪聲波前掃過）、
+  實例色向色帶輕染；飄瓣池（art-polish InstancedMesh）與陣風同步加速。
+- Draw calls 合批：靜態批次城鎮核心區每材質合併為 1 mesh（區外 110m 象限）、
+  招牌全部拼圖集合併為 1 mesh、藤蔓葉片全域池合成單一 InstancedMesh、
+  薄片/發光類批次不投陰影、一般 NPC 同骨骼節點同材質零件合併。
+- 一般 NPC：anime-pilot 方法（shader 眼睛高光 + 三階 toon 著色 + 有色陰影）
+  套用於一般 NPC（`js/characters/npc-toon.js`）；不碰 Boss 臉/眼睛與玩家，
+  不改共用 bodyMat/hairMat 本體。遠距（>18m）切低模代理（1 mesh、約 600 面，
+  顏色取 look 參數表），近距切回完整模型；完整模型本身 17k–34k 面/人，
+  群眾 3–6k 面目標靠 LOD 達成、近距主角級面數未降（未驗證真機）。方法參考 andrewtdiz/anime-pilot（MIT，
+  只取方法、不用其角色造型/參考圖/徽章）。
+- 遠景 env 引用（相對路徑、不複製檔案、延遲載入、失敗略過、`?noenv` 關閉）：
+  `../floor-001/models/env/env_tudor_shop_red.glb`、
+  `env_tudor_tavern_blue.glb` 作不可進入的遠景半木構街景（6 棟），
+  `env_fountain.glb` 粉白 preset 小噴泉置南門花園（不取代廣場主噴泉）。
+  載入器沿用 `../floor-001/env-model-loader.js`（`loadEnvGlb`）。
+
+### 共用資產署名（CC BY-SA 4.0）
+
+- env 套組（env_tudor_shop_red / env_tudor_tavern_blue / env_fountain）：
+  第 1 層中世紀主城建築套組，`docs/demos/floor-001/models/env/`，
+  assets README 明文第 1～75 層可直接複用，授權 CC BY-SA 4.0
+  （保留署名 + AI 協作標註 + 相同方式分享；AI 生成基礎網格經人工審校流程，
+  詳見 floor-001 資產說明）。本層僅以相對路徑引用、未複製 .glb 進本目錄，
+  粉白噴泉為材質色調改作，同依 CC BY-SA 4.0 分享。
+- 程式模組（env-model-loader / rig-loader）：MIT，保留原授權標頭。
+- anime-pilot 方法：MIT（andrewtdiz/anime-pilot），僅方法移植。
+
+已知限制：env GLB 為引用下載（約 +5.5 MB 下載量，不計入本層目錄 15 MiB 預算），
+真機幀率/手感未確認；human_reviewed: false（未經真人逐字審校）。

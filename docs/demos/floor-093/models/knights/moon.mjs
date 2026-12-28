@@ -8,7 +8,6 @@ import {
 import {
   steel, cusp, leaf, spray, drape, trim, folds, onShell, lattice, arms, legs, aim, capeW, moon, chain, tassel, tile,
 } from '../knight-parts.mjs';
-import { art } from '../art-atlas.mjs';
 const { sin, cos, PI, min, max, abs, pow } = Math;
 const INDIGO = lin('#2A2446'),
   NIGHT = lin('#110E1C'),
