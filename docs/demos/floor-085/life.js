@@ -2,7 +2,8 @@
 // 開關：data.js 的 FLOOR.minigames（或網址 ?minigames=1）。關閉時不發出任何 /shared/minigames/ 請求、不放採集點。
 import * as T from '../floor-041/three.module.min.js';
 import { LIFE_DATA } from './life-data.js';
-import { heightAt, FLOOR } from './data.js';
+import { FLOOR } from './data.js';
+import { groundAt } from './ground.js';
 import { TOOLS, toolForMethod } from './tools.js';
 /** 生活技能是否啟用：樓層資料開關，或網址 ?minigames=1 */
 export const minigamesEnabled = (search = globalThis.location?.search || '') => FLOOR.minigames === true || new URLSearchParams(search).get('minigames') === '1';
@@ -67,7 +68,7 @@ export class Life {
     const m = new T.InstancedMesh(new T.OctahedronGeometry(0.35, 0), new T.MeshBasicMaterial({ color: '#ffffff' }), spots.length);
     m.name = 'life-spots'; this.mesh = m;
     const c = new T.Color(), o = new T.Object3D();
-    spots.forEach((s, i) => { o.position.set(s.x, heightAt(s.x, s.y) + 1.6, -s.y); o.updateMatrix(); m.setMatrixAt(i, o.matrix); m.setColorAt(i, c.set(colors[s.kind]).multiplyScalar(1.4)); });
+    spots.forEach((s, i) => { o.position.set(s.x, groundAt(s.x, s.y) + 1.6, -s.y); o.updateMatrix(); m.setMatrixAt(i, o.matrix); m.setColorAt(i, c.set(colors[s.kind]).multiplyScalar(1.4)); });
     this.scene.add(m);
     return true;
   }

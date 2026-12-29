@@ -111,7 +111,7 @@ body.touch:has(#dialog.on) :is(#joy,#runbtn,#actpad,#prompt){visibility:hidden}
 #subtitle{position:fixed;left:0;top:70%;box-sizing:border-box;padding:8px 16px;border-radius:8px;background:rgba(8,16,22,.62);color:#f4f1e6;font-size:15px;text-align:center;opacity:0;transition:opacity .25s;pointer-events:none;z-index:25}
 #subtitle.on{opacity:1}#subtitle b{color:#ffd27a;margin-right:8px}
 #dportrait{display:none;position:absolute;left:8px;bottom:100%;width:128px;height:128px;margin-bottom:-12px;filter:drop-shadow(0 2px 4px rgba(0,0,0,.5));pointer-events:none}#dportrait.on{display:block}
-#journal .jtabs{display:flex;gap:6px;margin-bottom:8px}#journal ul.codex{list-style:none;margin:0;padding:0}#journal ul.codex li{margin:6px 0;font-size:13px}#journal ul.codex li p{margin:2px 0}#journal ul.codex li.locked{opacity:.5}#journal ul.codex img{width:28px;height:28px;float:left;margin-right:6px}#journal ul.codex img.cxart{float:none;display:block;width:100%;max-width:256px;height:auto;margin:6px 0 0}#journal h3 small{opacity:.7;margin-left:6px}
+#journal .save textarea{width:100%;box-sizing:border-box;font:12px monospace}#journal .save p{margin:6px 0;font-size:13px}#journal .jtabs{display:flex;gap:6px;margin-bottom:8px}#journal ul.codex{list-style:none;margin:0;padding:0}#journal ul.codex li{margin:6px 0;font-size:13px}#journal ul.codex li p{margin:2px 0}#journal ul.codex li.locked{opacity:.5}#journal ul.codex img{width:28px;height:28px;float:left;margin-right:6px}#journal ul.codex img.cxart{float:none;display:block;width:100%;max-width:256px;height:auto;margin:6px 0 0}#journal h3 small{opacity:.7;margin-left:6px}
 #fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:20;transition:opacity .4s ease-out}#fade.cut{opacity:1;transition:none}
 /* 觸控時拿掉本層面板按鈕上的鍵盤提示字 */
 .btns kbd,#mapview kbd,#life kbd,#shop kbd,#journal kbd{font:inherit}
@@ -164,7 +164,7 @@ html.gp-busy body>*:not(#stage):not(.gp-preview):not(.gp-flash){visibility:hidde
 <button id="herobtn" aria-label="切換主角">主角 桐人<kbd> Tab</kbd></button>
 <a href="../../#atlas"><button tabindex="-1">百層塔圖</button></a>
 </div>
-<div id="help" class="panel">WASD 移動・Shift 奔跑・J 攻擊・K/L 劍技・Space 閃避・Tab 切換主角・Q 格擋（按住）・E 互動・M 地圖・O 日誌・N 日夜</div>
+<div id="help" class="panel">WASD 移動・Shift 奔跑・J 攻擊・K/L 劍技・Space 翻滾・Tab 切換主角・Q 格擋（按住）・E 互動・M 地圖・O 日誌・N 日夜</div>
 <div id="joy"><i></i></div>
 <button id="runbtn" aria-pressed="false">奔跑</button>
 <div id="toast" class="panel"></div>
@@ -184,7 +184,7 @@ html.gp-busy body>*:not(#stage):not(.gp-preview):not(.gp-flash){visibility:hidde
 <div id="dmg"></div><div id="headtags"></div>
 <button id="prompt"></button>
 <div id="dialog" class="panel" role="dialog" aria-label="對話"><img id="dportrait" alt=""><div id="dwho"></div><div id="dtext"></div><div id="dchoices"></div><div class="acts"><button id="dskip">跳過</button><button id="dnext">下一句 ▶</button></div></div>
-<div id="actpad"><button id="b-arc">水平迴旋<small id="cd-arc"></small></button><button id="b-leap">音速衝擊<small id="cd-leap"></small></button><button id="b-dodge">閃避</button><button id="b-guard">格擋</button><button id="b-attack">攻擊</button><button id="b-use">互動</button><button id="b-potion">藥<small id="potion-n"></small></button></div>
+<div id="actpad"><button id="b-arc">水平迴旋<small id="cd-arc"></small></button><button id="b-leap">音速衝擊<small id="cd-leap"></small></button><button id="b-dodge">翻滾</button><button id="b-guard">格擋</button><button id="b-attack">攻擊</button><button id="b-use">互動</button><button id="b-potion">藥<small id="potion-n"></small></button></div>
 <div id="deadview"><div class="panel" style="position:static;padding:16px 24px">HP 歸零……回到最近的節點</div></div>
 <div id="result" role="dialog" aria-label="戰鬥結算"><div class="panel"><h2>CONGRATULATIONS</h2><div id="result-body"></div><button id="result-close">繼續</button></div></div>
 <dialog id="menu" aria-label="選單"></dialog>

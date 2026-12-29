@@ -1,8 +1,10 @@
 // 第二階段：載入第 85 層 glb（建築、野外魔物、Boss），擺放、碰撞與簡易遊走 AI。
 // 模型皆由 scripts/build_floor_085_*.py 以 Blender 產生；手機使用 _low 版本。
 import * as T from '../floor-041/three.module.min.js';
-import { GLTFLoader } from '../floor-010/vendor/loaders/GLTFLoader.js';
+import { glb } from './glb.js';
+import { shareTextures } from '../../shared/models/texture-budget.js';
 import { blobShadow } from './kit.js';
+import { addShell, groundAt, layDeck, layTreads } from './ground.js';
 import { NODES, heightAt, rng, routeDist, signedDist, LAKE, walkable , WATER_LEVEL } from './data.js';
 
 const node = (id) => NODES.find((n) => n.id === id);
@@ -14,7 +16,7 @@ export const FOES = ['treefolk', 'mushroom', 'crab'];
 export const FOE_MODEL = { freshcrab: 'crab' }; // R28：鮮蟹借毒蟹模型，另上色
 
 export async function loadModels(lowSpec, onProgress) {
-  const loader = new GLTFLoader(), suf = lowSpec ? '_low' : '';
+  const loader = glb, suf = lowSpec ? '_low' : '';
   const files = [...BUILDINGS.map((b) => `bld_${b}`), ...FOES.map((f) => `foe_${f}`), 'boss_trihead'];
   const out = {};
   let done = 0;
@@ -22,6 +24,7 @@ export async function loadModels(lowSpec, onProgress) {
     out[f] = await loader.loadAsync(`./models/${f}${suf}.glb`);
     onProgress?.(++done, files.length);
   }));
+  shareTextures(BUILDINGS.map((b) => out[`bld_${b}`].scene), (m, slot) => slot); // 八種建築是同一張貼圖
   return out;
 }
 
@@ -106,7 +109,7 @@ export function placeBuildings(scene, gl, collider) {
   // 石窟入口石門：在 7 號節點往迴廊方向 8 公尺，正面朝來路
   const g7 = node('grotto'), pa = node('passage');
   const L = Math.hypot(pa.x - g7.x, pa.y - g7.y), ux = (pa.x - g7.x) / L, uy = (pa.y - g7.y) / L;
-  put('grotto', g7.x + ux * 8, g7.y + uy * 8, yawTo(ux, uy));
+  { const g = put('grotto', g7.x + ux * 8, g7.y + uy * 8, yawTo(ux, uy)); g.updateMatrixWorld(true); g.traverse((o) => { if (o.isMesh && o.visible) layTreads(o.geometry, o.matrixWorld); }); g.traverse((o) => { if (o.isMesh && o.visible) addShell(collider, o.geometry, o.matrixWorld, 'grotto'); }); } // 門前石階與門檻
   // 目標卡 12-grotto-gate R5：拱門內改成深暗隧道，深處一點藍光（取代平板褐色內壁的觀感）
   {
     const c = document.createElement('canvas'); c.width = 64; c.height = 128; const x = c.getContext('2d');
@@ -115,7 +118,7 @@ export function placeBuildings(scene, gl, collider) {
     x.fillStyle = g; x.fillRect(0, 0, 64, 128);
     const gx = g7.x + ux * 8 - ux * 1.6, gy = g7.y + uy * 8 - uy * 1.6;
     const tun = new T.Mesh(new T.PlaneGeometry(7, 10), new T.MeshBasicMaterial({ map: new T.CanvasTexture(c) }));
-    tun.position.set(gx, heightAt(gx, gy) + 5, -gy); tun.rotation.y = Math.atan2(ux, -uy) ; tun.name = 'grotto-tunnel'; scene.add(tun);
+    tun.position.set(gx, heightAt(gx, gy) + 5, -gy); tun.rotation.y = Math.atan2(ux, -uy) ; tun.name = 'grotto-tunnel'; tun.material.transparent = true; scene.add(tun); placed.dark = tun;
   }
   // grotto-gate-kit 以兩座 CrystalLamp 取代石門自帶晶燈
   placed[placed.length - 1].g.traverse((o) => { if (/Grotto_Main_Crystal/.test(o.name)) o.visible = false; });
@@ -124,7 +127,7 @@ export function placeBuildings(scene, gl, collider) {
   for (let y = pa.y - 76; y <= pa.y + 4; y += 8) {
     const x = lk.x + (pa.x - lk.x) * (y - lk.y) / (pa.y - lk.y);
     bridges.push({ x, y, h: heightAt(x, y) - 0.1 });
-    put('bridge', x, y, yawTo(pa.x - lk.x, pa.y - lk.y), { h: heightAt(x, y) - 0.1 });
+    const ry = yawTo(pa.x - lk.x, pa.y - lk.y); put('bridge', x, y, ry, { h: heightAt(x, y) - 0.1 }); layDeck(x, y, heightAt(x, y) + 0.8, 2.6, 4.05, ry);
   }
   // 目標卡 corridor P0：兩側水槽的亮青色壓到石沿以下（只改橋的水材質一份）
   // 目標卡 corridor P1：橋面疊拱形陰影帶（每節重複）、水槽靠牆暗帶；只改橋自己的材質副本
@@ -139,7 +142,7 @@ export function placeBuildings(scene, gl, collider) {
   let portal = null;
   gate.traverse((o) => { if (o.isMesh && /Portal/.test(o.name)) portal = o; });
   if (portal) { portal.material = portal.material.clone(); portal.material.transparent = true; portal.material.depthWrite = false; portal.material.color.set('#7fd6ff'); } // 目標卡 plaza P0 R8：門心偏青、不刷白
-  return { placed, portal, bridges, houses: spots.length };
+  return { placed, portal, bridges, dark: placed.dark, houses: spots.length };
 }
 
 // ── 野外魔物 ──
@@ -226,7 +229,7 @@ export class Foes {
       }
       let dyaw = f.yaw - f.g.rotation.y; dyaw = Math.atan2(Math.sin(dyaw), Math.cos(dyaw));
       f.g.rotation.y += dyaw * Math.min(1, dt * 5);
-      f.g.position.set(f.x, f.trough ? heightAt(f.x, f.y) - 0.1 : Math.max(heightAt(f.x, f.y), WATER_LEVEL - 0.6), -f.y); // 淺灘涉水：不沉到湖底
+      f.g.position.set(f.x, f.trough ? heightAt(f.x, f.y) - 0.1 : groundAt(f.x, f.y), -f.y); // 淺灘涉水：不沉到湖底
       if (!(f.hs > 0)) f.mixer.update(dt); // R26：hit-stop 期間動畫也停
     }
     return active;

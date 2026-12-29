@@ -9,7 +9,7 @@ const BUY_PRICE = Object.fromEntries(SHOP_DATA.buy.map((e) => [e.id, e.price]));
 // 每日 00:00（玩家本地時間）補貨並重置收購額
 export const localDay = (ms) => { const d = new Date(ms); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; };
 
-// Col 錢包：存 localStorage，損壞時回到起始金額
+// Col 錢包：存在本層存檔，損壞時回到起始金額
 export function createWallet(store = null) {
   let col = START_COL;
   try { const v = Number(store?.getItem(COL_KEY)); if (store?.getItem(COL_KEY) != null && Number.isSafeInteger(v) && v >= 0) col = v; } catch {}

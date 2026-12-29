@@ -1,11 +1,12 @@
 // 第四階段美術：環境套件（models/env/env*.glb＋共用圖集）、地表貼圖混合、樹木 LOD、近景草花、城鎮道具、湖水、石窟頂蓋、天空與遠山。
 // 套件由 scripts/build_floor_085_env.py 產生、scripts/pack_floor_085_env.py 打包；圖集只下載一次，依材質名稱套上。
 import * as T from '../floor-041/three.module.min.js';
-import { GLTFLoader } from '../floor-010/vendor/loaders/GLTFLoader.js';
+import { glb } from './glb.js';
 import { NODES, LAKE, RIDGE, ROUTE, WATER_LEVEL, heightAt, signedDist, routeDist, nearestNode, rng, caveDist, walkable, inDisc } from './data.js';
 import { SPOTS } from './quest.js';
 import { blobField } from './kit.js';
 import { surfaceAt } from './nature.js';
+import { thinProp, thinWall } from './sight.js';
 import { createWaterMaterial } from '../../shared/water/water-material.js';
 
 const node = (id) => NODES.find((n) => n.id === id);
@@ -22,7 +23,7 @@ export async function loadEnv(lowSpec) {
     return t;
   });
   const [gltf, atlas, cards, ...grounds] = await Promise.all([
-    new GLTFLoader().loadAsync(dir + (lowSpec ? 'env_low.glb' : 'env.glb')),
+    glb.loadAsync(dir + (lowSpec ? 'env_low.glb' : 'env.glb')),
     tex(lowSpec ? 'env_512.jpg' : 'env_1024.jpg'), tex(lowSpec ? 'cards_512.png' : 'cards_1024.png'),
     ...['grass', 'dirt', 'flagstone', 'sand', 'rockface'].map((g) => tex(`ground_${g}.jpg`, true, true)),
   ]);
@@ -232,33 +233,6 @@ diffuseColor.rgb *= mix(vec3(0.9, 0.88, 0.84), vec3(1.06, 1.04, 1.0), smoothstep
   return m;
 }
 
-// 鏡頭與角色之間的牆柱：抖動鏤空（石窟、石廳）
-export const cutUniforms = { uCam: { value: new T.Vector3() }, uPly: { value: new T.Vector3() }, uCut: { value: 0 } };
-export function addCameraCut(m) {
-  const prev = m.onBeforeCompile;
-  m.onBeforeCompile = (sh, r) => {
-    prev?.call(m, sh, r);
-    Object.assign(sh.uniforms, cutUniforms);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWc;')
-      .replace('#include <begin_vertex>', `#include <begin_vertex>
-#ifdef USE_INSTANCING
-vWc = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;
-#else
-vWc = (modelMatrix * vec4(transformed, 1.0)).xyz;
-#endif`);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uCam, uPly; uniform float uCut; varying vec3 vWc;')
-      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
-if (uCut > 0.5) {
-  vec3 ab = uPly - uCam; float t = clamp(dot(vWc - uCam, ab) / dot(ab, ab), 0.0, 1.0);
-  float d = length(vWc - (uCam + ab * t));
-  float dith = fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898, 78.233))) * 43758.5453);
-  if (t < 0.9 && d < 2.2 + dith * 0.15 && vWc.y > uPly.y - 0.8) discard;
-}`);
-  };
-  m.customProgramCacheKey = () => 'cut' + (m.uuid);
-  return m;
-}
-
 // ── 分材質的實例集合 ──
 const EAVE_KINDS = /shrub|flower|bush|hedge|barrel|crate/, EAVE_C = new T.Color();
 function eaveW(x, y) { const dx = -200 / 297, dy = 220 / 297, t = x * dx + y * dy, o = Math.abs(x * dy - y * dx);
@@ -363,7 +337,7 @@ export class Trees {
       this.total += arr.length;
       for (const t of arr) collider.addCircle(t.x, t.y, 0.45 * t.s, 'tree');
       const lv = (name, nearLv) => Object.entries(env.assets[name].parts).map(([k, g]) => {
-        const im = new T.InstancedMesh(g, treeFade(env.mats[k], nearLv), arr.length); im.count = 0; im.frustumCulled = false; im.name = `${name}:${k}`; scene.add(im); return im;
+        const im = new T.InstancedMesh(g, nearLv ? thinProp(treeFade(env.mats[k], true)) : treeFade(env.mats[k], false), arr.length); im.count = 0; im.frustumCulled = false; im.name = `${name}:${k}`; scene.add(im); return im;
       });
       this.kinds.push({ arr, near: lv(kind, true), far: lv(`${kind}_card`, false) });
     }
@@ -540,6 +514,7 @@ vGW = transformed.xz;`);
     for (const m of this.cache.values()) if (m) m.visible = vis.has(m);
     if (this.cache.size > 160) for (const [k, m] of this.cache) if (!m || !vis.has(m)) { if (m) { this.scene.remove(m); m.geometry.dispose(); } this.cache.delete(k); }
   }
+  hide() { for (const m of this.cache.values()) if (m) m.visible = false; }
   warm(x, y) { this.update(new T.Vector3(x, 0, -y), 0); for (let k = 0; k < 8; k++) this.update(new T.Vector3(x, 0, -y), 0); }
 }
 
@@ -624,7 +599,9 @@ export function buildProps(scene, env, collider, lowSpec) {
     if (routeDist(x, y) < 5 || !ok(x, y, 1)) continue;
     I.add(i % 3 ? 'rock_cluster' : 'rock_spire', x, y, r2() * 6.28, 1.2 + r2() * 1.4);
   }
-  const res = I.build(scene, collider, { solid: ['street_lamp', 'stall', 'barrel', 'crate', 'bench', 'fence_wood', 'wall', 'rock_boulder', 'rock_spire', 'shrub_lake'], shadow: lowSpec ? false : ['street_lamp', 'stall', 'barrel', 'crate', 'rock_boulder', 'rock_spire', 'rock_cluster'], tag: 'prop', cell: lowSpec ? 60 : 160, whole: lowSpec ? [] : ['street_lamp', 'barrel', 'crate', 'bench', 'shrub_flower', 'shrub_round'] }); // 桌機：這幾種不分格，一次畫完
+  // 燈柱、攤位、木桶等擋住主角時變透；材質另存一份，別處的地面與圍邊不受影響
+  const thin = Object.fromEntries(Object.entries(env.mats).map(([k, m]) => { const c = m.clone(); c.onBeforeCompile = m.onBeforeCompile; return [k, thinProp(c)]; }));
+  const res = I.build(scene, collider, { mat: thin, solid: ['street_lamp', 'stall', 'barrel', 'crate', 'bench', 'fence_wood', 'wall', 'rock_boulder', 'rock_spire', 'shrub_lake'], shadow: lowSpec ? false : ['street_lamp', 'stall', 'barrel', 'crate', 'rock_boulder', 'rock_spire', 'rock_cluster'], tag: 'prop', cell: lowSpec ? 24 : 160, whole: lowSpec ? [] : ['street_lamp', 'barrel', 'crate', 'bench', 'shrub_flower', 'shrub_round'] }); // 桌機：這幾種不分格，一次畫完
   return res;
 }
 
@@ -636,7 +613,7 @@ export function buildTunnel(scene, env, collider) {
     const L = Math.hypot(b.x - a.x, b.y - a.y), ux = (b.x - a.x) / L, uy = (b.y - a.y) / L;
     for (let s = s0; s < L - s1; s += 4) segs.push({ x: a.x + ux * s, y: a.y + uy * s, ry: yawTo(ux, uy) });
   }
-  const mats = { main: addCameraCut(env.mats.main.clone()) };
+  const mats = { main: thinWall(env.mats.main.clone()) };
   const out = [], lights = [];
   // 每 6 節一組（各自視錐剔除）
   // pass 9：石窟→機關房→大廳的暗色岩洞拱圈在移動時擋鏡頭，不再生成網格，只保留 inside() 判定

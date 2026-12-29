@@ -12,6 +12,12 @@ export class Sfx {
     let seed = 7; for (let i = 0; i < n; i++) { seed = (seed * 16807) % 2147483647; d[i] = seed / 1073741823.5 - 1; }
     this.noise = b; return this.ctx;
   }
+  // 由 phone.js 的 startSound 呼叫。iOS 只在點擊當下允許啟用，不能等到第一個音效才建立
+  unlock() { if (!this.music?.muted) this.wake(this.ensure()); }
+  wake(c) { if (c && c.state !== 'running' && c.state !== 'closed') c.resume().catch(() => {}); }
+  pause() { this.ctx?.suspend().catch(() => {}); }
+  resume() { this.wake(this.ctx); }
+  close() { this.ctx?.close().catch(() => {}); }
   burst(t, dur, type, freq, q, gain, sweep = 1) {
     const c = this.ctx, s = c.createBufferSource(); s.buffer = this.noise;
     const f = c.createBiquadFilter(); f.type = type; f.frequency.setValueAtTime(freq, t); f.frequency.exponentialRampToValueAtTime(freq * sweep, t + dur); f.Q.value = q;
@@ -24,9 +30,9 @@ export class Sfx {
     o.connect(g).connect(this.out); o.start(t); o.stop(t + dur + 0.02);
   }
   play(kind) {
-    if (this.music?.muted || !SFX_KINDS.includes(kind)) return false;
+    if (this.music?.muted || this.music?.away || !SFX_KINDS.includes(kind)) return false;
     const c = this.ensure(); if (!c || c.state === 'closed') return false;
-    if (c.state === 'suspended') c.resume().catch(() => {});
+    this.wake(c);
     const t = c.currentTime + 0.005, v = 0.85 + Math.random() * 0.3;
     switch (kind) {
       case 'step-grass': this.burst(t, 0.09, 'bandpass', 2600 * v, 0.8, 0.25, 0.6); break;

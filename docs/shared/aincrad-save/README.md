@@ -363,6 +363,28 @@ const worn = await save.patch((w) => {
 - `save.replace(null, { confirmed: true })`：玩家明確選擇「重新開始」時使用，舊內容同樣移到隔離區。**會清掉所有樓層的進度**；只重來本層請用 `setWorld`、`clearFlag`，再用 `enterFloor({ scene: null, safePoint: null })` 清掉續玩位置；一次性獎勵的領獎紀錄要留著，寫法見 [MIGRATION.md](MIGRATION.md)。重新開始會在新存檔記下 `save_meta.restarted_at`，還沒搬過舊存檔的樓層會先問玩家才搬（見 `w.once`）。匯入和重新開始都會把 `saved_at_iso` 換成現在的時間。
 - `await save.backupStatus()`：回傳 `{ rev, exported_rev, exported_at, exported_restorable, exported_reason, changed_since_export, persistent }`。`exported_restorable` 是 `true`、`false`，或 `null`（沒有匯出紀錄，或舊版紀錄沒有記錄，視為未知）。`changed_since_export` 比對的是內容本身，不只是 `rev`（匯入另一份同 `rev` 的存檔、重新開始後都會變回 `true`）；上次匯出的檔案不能匯回或未知時也算沒有備份，讓樓層在打倒 Boss、拿到關鍵物品之後決定要不要問玩家「要不要匯出一份備份？」。不要自動跳出，也不要常常問。備份提醒只針對能正常載入的進度；救援檔能否匯回看 `restorable`，壞檔或新版存檔先照 `load()` 的狀態處理。
 
+## 層內存檔（floor-save.js）
+
+樓層還沒改用上面的共用存檔時，用這個檔案把本層進度存在 localStorage 的一個鍵裡（`floor-NNN:save`）。它和共用存檔互不讀寫。
+
+```js
+import { createFloorSave, bufferSave } from '../../shared/aincrad-save/floor-save.js';
+const file = createFloorSave({ floor: 85, prefix: 'f085.', keep: ['f085.mute'], oneTab: true, adoptOnce: true });
+const store = bufferSave(await file.openSave(), { hold: () => bossFight, onProblem: (code) => notice(code) });
+```
+
+- `openSave()` 不會失敗。存檔毀損或來自較新版本時，原文不動並另留一份 `floor-NNN:save.damaged`，遊戲在記憶體裡繼續，直到玩家匯入或重新開始。
+- 帶有 `prefix` 的散落舊鍵會搬進存檔，**讀回確認後就把舊鍵刪除**；第一次寫不進去，或舊鍵一時讀不到、刪不掉時，之後每次存成功都再試。`adoptOnce` 表示只在還沒有存檔時搬。
+- 沒有開 `adoptOnce` 時（第 24 層），散落的舊鍵會取代存檔裡的同名項目。還沒刪掉的舊鍵，存檔會在 `taken` 記下搬過的是哪一份內容（長度加短摘要）：內容相同就只是殘留，不會蓋回來，只再試著刪除；內容不同才當成新的收進來。
+- 別層也在讀的鍵要用 `except` 排除，否則會被搬走。例如 `prefix: 'f001.'` 會帶走第 32 層也在讀的 `f001.palette.v1`，要寫 `except: ['f001.palette.v1']`。排除的鍵不搬、不刪，也不能寫進存檔。
+- 舊鍵要全部讀到才會建立存檔。有一個讀不到，或存檔本身讀不到，這次遊玩就只放在記憶體，什麼都不寫，也不接受匯入與重新開始；請玩家重新整理再試。`info().lost` 會是 `unread`（舊鍵）或 `blocked`（存檔本身），這時匯出的內容可能不完整，請在畫面上說明。
+- 名稱不以 `prefix` 開頭時，寫入當下就丟出 `code: 'name'` 的錯誤（`bufferSave` 也會），不會等到下次開啟才被判成毀損。
+- `oneTab`：別的分頁存過之後，這個分頁停止寫入，不會蓋掉較新的進度。寫入前讀不到存檔、無法比對時也不寫，原檔保留，稍後自動再試。沒有開啟時（第 24 層），最後寫入的分頁為準。
+- `oneTab` 的限制：它是寫入前先比對，不是鎖。兩個分頁幾乎同時寫入時，可能都回報成功，只留下較晚的一份。匯入與重新開始是玩家的選擇，不受 `oneTab` 阻擋；請先看 `elsewhere()`：`'tab'` 是另一個分頁較新，`'unsure'` 是暫時讀不到、無法確認，兩種都要再問玩家一次；空字串才可以直接執行。
+- `bufferSave` 的介面同 `getItem`／`setItem`，只有名稱錯誤才丟例外；同時變動的項目一次寫入。`hold()` 為真時（例如 Boss 戰）先不寫。離開頁面時請呼叫 `flush()`。
+- `onProblem` 的代碼：`blocked` 瀏覽器不允許或存檔讀不到、`unread` 舊鍵讀不到、`full` 空間不足（會自動再試）、`damaged` 存檔毀損、`tab` 另一個分頁較新、`unsure` 暫時無法比對（會自動再試）。
+- 存檔讀不到時的做法與上面的暫存模式相同：這次遊玩只放在記憶體，不寫入、不動原檔，玩家可以匯出帶走。這些情況下 `exportText()` 都包含還沒存進去的最新進度，只有 `hold()` 期間的變動不算。提示文字共用 `notices.js` 的 `TEMP_NOTICE`、`STORAGE_NOTICE`。
+
 ## 測試
 
 在 repo 根目錄執行：

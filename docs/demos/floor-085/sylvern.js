@@ -2,7 +2,7 @@
 // 石脊開通後首次走近石脊 → 不傷人的低空俯衝掠過 → 停棲岩台 → 一次對話 → 回高洞口；之後偶爾巡飛。
 // 不進 foes 清單：打不到、鎖不到、不擋路。模型延後載入（開石脊且在機關房 80 m 內）。
 import * as T from '../floor-041/three.module.min.js';
-import { GLTFLoader } from '../floor-010/vendor/loaders/GLTFLoader.js';
+import { glb } from './glb.js';
 import { heightAt, NODES } from './data.js';
 import { SLUICE, SYLVERN_LINES } from './quest.js';
 import { blobShadow } from './kit.js';
@@ -24,7 +24,7 @@ export class Sylvern {
   async load() {
     if (this.loading) return; this.loading = true;
     let gl;
-    try { gl = await new GLTFLoader().loadAsync(`./models/sylvern${this.lowSpec ? '_low' : ''}.glb`); } catch (err) { this.loading = false; console.warn('sylvern load failed', err); return; }
+    try { gl = await glb.loadAsync(`./models/sylvern${this.lowSpec ? '_low' : ''}.glb`); } catch (err) { this.loading = false; console.warn('sylvern load failed', err); return; }
     const g = gl.scene; g.name = 'sylvern';
     g.traverse((o) => { if (o.isMesh) { o.castShadow = !this.lowSpec; o.frustumCulled = false; } });
     this.g = g; this.scene.add(g);
@@ -41,7 +41,7 @@ export class Sylvern {
   }
   unload() {
     if (!this.g) return;
-    this.scene.remove(this.g, this.shadow); this.g.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); [].concat(o.material).forEach((m) => { m.map?.dispose(); m.dispose(); }); } });
+    this.scene.remove(this.g, this.shadow); this.g.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.skeleton?.dispose(); [].concat(o.material).forEach((m) => { m.map?.dispose(); m.dispose(); }); } });
     clearTimeout(this.callT); clearTimeout(this.perchT); this.callT = this.perchT = 0;
     this.mixer?.stopAllAction(); this.mixer?.uncacheRoot(this.g); this.mixer = null;
     this.shadow.geometry.dispose(); this.shadow.material.dispose(); this.g = null; this.loading = false; this.mode = 'off';

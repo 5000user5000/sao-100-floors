@@ -3,8 +3,9 @@
 import * as T from '../floor-041/three.module.min.js';
 import { NODES, ROUTE, heightAt, rng, routeDist, nearestNode, caveDist } from './data.js';
 import { mergeGeometries } from '../floor-010/vendor/utils/BufferGeometryUtils.js';
-import { Instancer, nearSpot, mergeGeos, worldMaterial, addCameraCut } from './dress.js';
-import { Kit, G, glowTexture, blobField } from './kit.js';
+import { Instancer, nearSpot, mergeGeos, worldMaterial } from './dress.js';
+import { Kit, G, LIFT, glowTexture, blobField, hallDisc, onFloor } from './kit.js';
+import { HALL } from './ground.js';
 
 const node = (id) => NODES.find((n) => n.id === id);
 const yawTo = (fx, fy) => Math.atan2(fx, -fy);
@@ -124,7 +125,7 @@ export function buildPlazaDress(scene, env, lowSpec) {
     }
   }
   const soil = new T.Mesh(mergeGeos(soilG.map((g) => g.toNonIndexed())), new T.MeshLambertMaterial({ color: '#5b4330' }));
-  soil.receiveShadow = true; scene.add(soil); out.push(soil);
+  soil.name = 'plaza-soil'; soil.receiveShadow = true; scene.add(soil); out.push(soil);
   // 目標卡 plaza P1：台階外分簇的白花與黃花（併入同一批花卡，不加繪製呼叫）
   for (const a of [0.18, 0.36, 0.62, 0.8, 1.05, 1.95, 0.95, 1.5 + 0.14, 1.5 - 0.14].map((v) => v * Math.PI)) {
     const cx = Math.cos(a) * 25.6, cy = Math.sin(a) * 25.6, n = 5 + Math.floor(r() * 5), kind = r() < 0.6 ? 'card_flowers_white' : 'card_flowers_yellow';
@@ -174,7 +175,7 @@ export function buildStreetDress(scene, env, lowSpec) {
       }
     }
   }
-  const curbs = I.build(scene, null, { tag: 'curb', cell: 1000 }).meshes;
+  const curbs = I.build(scene, null, { tag: 'curb', cell: lowSpec ? 24 : 1000 }).meshes;
   // 籬笆內側花帶（門前缺口不種）
   const d = { x: -200 / 297, y: 220 / 297 }, n = { x: d.y, y: -d.x }, doors = [48, 66, 84, 102], pts = [];
   const kinds = ['card_flowers_red', 'card_flowers_white', 'card_flowers_yellow', 'card_bellflower', 'card_flowers_red'];
@@ -260,7 +261,7 @@ export function buildHallDress(scene, env, lowSpec, collider) {
     for (let i = 0; i < 24; i++) { x.save(); x.rotate((i / 24) * 6.283); x.translate(0, -300); x.lineWidth = 3; x.beginPath(); x.moveTo(-12, 14); x.lineTo(0, -16); x.lineTo(12, 14); x.moveTo(-8, 2); x.lineTo(8, 2); x.stroke(); x.restore(); }
     for (let i = 0; i < 3; i++) { const a = (i / 3) * 6.283 - Math.PI / 2; x.lineWidth = 4; x.beginPath(); x.moveTo(Math.cos(a) * 150, Math.sin(a) * 150); x.lineTo(Math.cos(a) * 500, Math.sin(a) * 500); x.stroke(); }
   }, false);
-  const ring = new T.Mesh(new T.PlaneGeometry(44, 44).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: glyph, color: new T.Color('#3fe6ff').multiplyScalar(2.2), transparent: true, opacity: 0.75, depthWrite: false, blending: T.AdditiveBlending, toneMapped: false }));
+  const ring = new T.Mesh(hallDisc(22), onFloor(new T.MeshBasicMaterial({ map: glyph, color: new T.Color('#3fe6ff').multiplyScalar(2.2), transparent: true, opacity: 0.75, blending: T.AdditiveBlending, toneMapped: false })));
   // 外圈兩階低台（向外下降）與金色嵌環
   const tk = new Kit();
   tk.add(new T.CylinderGeometry(33.6, 33.6, 0.5, 72), '#d9d4c8', h9.x, hh + 0.15, -h9.y);
@@ -268,13 +269,13 @@ export function buildHallDress(scene, env, lowSpec, collider) {
   const tiers = tk.mesh(worldMaterial(env.ground.flagstone, 2.2, '#8a959a', { vertexColors: true }));
   tiers.name = 'hall-tiers'; tiers.receiveShadow = true;
   const gk = new Kit();
-  for (const [r0, w] of [[30.2, 0.14], [24.2, 0.1], [17.2, 0.09]]) gk.add(new T.RingGeometry(r0, r0 + w, 96).rotateX(-Math.PI / 2), '#8c7a52', h9.x, hh + 0.45, -h9.y);
-  for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2 + Math.PI / 8; gk.add(new T.PlaneGeometry(0.08, 13).rotateX(-Math.PI / 2).rotateY(-a + Math.PI / 2), '#7d6c48', h9.x + Math.cos(a) * 23.7, hh + 0.45, -(h9.y + Math.sin(a) * 23.7)); }
+  for (const [r0, w] of [[30.2, 0.14], [24.2, 0.1], [17.2, 0.09]]) gk.add(new T.RingGeometry(r0, r0 + w, 96).rotateX(-Math.PI / 2), '#8c7a52', h9.x, hh + 0.43, -h9.y);
+  for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2 + Math.PI / 8; gk.add(new T.PlaneGeometry(0.08, 13).rotateX(-Math.PI / 2).rotateY(-a + Math.PI / 2), '#7d6c48', h9.x + Math.cos(a) * 23.7, hh + 0.43, -(h9.y + Math.sin(a) * 23.7)); }
   const inlay = gk.mesh(new T.MeshPhongMaterial({ vertexColors: true, shininess: 60, specular: '#c8b890', emissive: '#000000', polygonOffset: true, polygonOffsetFactor: -2 }));
   inlay.name = 'hall-inlay'; scene.add(tiers, inlay); out.push(tiers, inlay);
-  ring.position.set(h9.x, hh + 0.7, -h9.y); ring.name = 'hall-glyph'; ring.renderOrder = 2;
+  ring.position.set(h9.x, hh, -h9.y); ring.name = 'hall-glyph'; ring.renderOrder = 2;
   { const st = canvasTex(128, 128, (x, w, h) => { const g = x.createRadialGradient(64, 64, 2, 64, 64, 64); g.addColorStop(0, '#1c1c1c'); g.addColorStop(0.55, '#3a3a3a'); g.addColorStop(0.8, '#9a9a9a'); g.addColorStop(1, '#ffffff'); x.fillStyle = g; x.fillRect(0, 0, w, h); }); // R19：盤身陰影改乘法混合（光照後壓暗），衰減收緊在身下
-    const sh = new T.Mesh(new T.CircleGeometry(12, 40).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: st, transparent: true, blending: T.MultiplyBlending, premultipliedAlpha: true, depthWrite: false, fog: false })); sh.position.set(h9.x + 1.5, hh + 0.72, -(h9.y - 3)); sh.renderOrder = 3; sh.name = 'hall-coil-shadow'; scene.add(sh); out.push(sh); }
+    const sh = new T.Mesh(new T.CircleGeometry(12, 40).rotateX(-Math.PI / 2), onFloor(new T.MeshBasicMaterial({ map: st, transparent: true, blending: T.MultiplyBlending, premultipliedAlpha: true, fog: false }))); sh.position.set(h9.x + 1.5, hh + HALL.inner + LIFT, -(h9.y - 3)); sh.renderOrder = 3; sh.name = 'hall-coil-shadow'; scene.add(sh); out.push(sh); }
   // 旗幟：深藍底、金邊、水晶紋
   const bt = canvasTex(128, 320, (x, w, h) => {
     const g = x.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#1b2c4e'); g.addColorStop(1, '#0f1a30'); x.fillStyle = g;
@@ -303,13 +304,14 @@ export function buildHallDress(scene, env, lowSpec, collider) {
     // 壁柱在跨邊
     const pa = (i / NB) * Math.PI * 2, PP = (d, y) => [h9.x + Math.cos(pa) * d, y, -(h9.y + Math.sin(pa) * d)];
     wk.add(G.box, '#a39d8c', ...PP(RW - 0.2, hh + Math.min(top, 12) / 2), 0, pa + Math.PI / 2, 0, 1.3, Math.min(top, 12), 1.4);
+    collider.addBox(h9.x + Math.cos(a) * (RW + 0.45), h9.y + Math.sin(a) * (RW + 0.45), bw / 2, 0.75, ry, 'ruin'); collider.addBox(h9.x + Math.cos(pa) * (RW - 0.2), h9.y + Math.sin(pa) * (RW - 0.2), 0.65, 0.7, pa + Math.PI / 2, 'ruin');
     // 拱龕（暗）與拱圈
     wk.add(G.box, '#272a2a', ...P(RW - 0.05, hh + 3.6), 0, ry, 0, bw * 0.55, 6.2, 0.2);
     wk.add(new T.TorusGeometry(bw * 0.3, 0.32, 4, 8, Math.PI), '#b4ae9c', ...P(RW - 0.15, hh + 6.7), 0, ry, 0);
     // 簷帶
     if (top > 10) wk.add(G.box, '#9c9685', ...P(RW - 0.3, hh + 9.6), 0, ry, 0, bw, 0.55, 1.0);
     // 斷垣碎塊
-    if (top < 12) wk.add(G.dodec, '#7f7a6c', ...P(RW - 1.6, hh + 0.5), wr(), wr(), 0, 1.2 + wr());
+    if (top < 12) { const s = 1.2 + wr(); wk.add(G.dodec, '#7f7a6c', ...P(RW - 1.6, hh + 0.5), wr(), wr(), 0, s); collider.addCircle(h9.x + Math.cos(a) * (RW - 1.6), h9.y + Math.sin(a) * (RW - 1.6), s, 'rock'); }
   }
   const ruins = wk.mesh(worldMaterial(env.ground.flagstone, 3.2, '#c8c2b4', { vertexColors: true }));
   ruins.name = 'hall-ruin-walls'; ruins.receiveShadow = true; scene.add(ruins); out.push(ruins);
@@ -606,7 +608,7 @@ export function buildPass12Dress(scene, env, lowSpec, terrain) {
     const c = hyd[(r() * hyd.length) | 0];
     for (let i = 0; i < 5; i++) { const a = i * 1.26 + r(), rr = 0.45 + r() * 0.3; k.add(G.ico, c, x + Math.cos(a) * rr, h + 1.0 + r() * 0.3, -(y + Math.sin(a) * rr), 0, 0, 0, 0.4 + r() * 0.1); }
   }
-  const bushes = k.mesh(new T.MeshLambertMaterial({ vertexColors: true, color: '#b4bccb' })); // 目標卡 street R9：籬邊繡球／玫瑰壓暗偏冷（pick.py 確認此網格） bushes.name = 'street-hydrangea-roses'; bushes.castShadow = true; bushes.receiveShadow = true;
+  const bushes = k.mesh(new T.MeshLambertMaterial({ vertexColors: true, color: '#b4bccb' })); bushes.name = 'street-bushes'; // 目標卡 street R9：籬邊繡球／玫瑰壓暗偏冷（pick.py 確認此網格） bushes.name = 'street-hydrangea-roses'; bushes.castShadow = true; bushes.receiveShadow = true;
   scene.add(bushes); out.push(bushes);
   return { bounty: [trail], town: out };
 }

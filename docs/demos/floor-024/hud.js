@@ -4,6 +4,7 @@ import { createIntent } from './pointer-intent.js';
 import { iconFile, rarityOf, rarities } from './icon-data.js';
 import { portraitOf } from './portraits.js';
 import { createMenu as createSheet, symbol } from '../../shared/aincrad-ui/menu.js';
+import { unlockOnTap } from '../../shared/phone/sound.js';
 
 const moves = {KeyW:'move.forward',KeyA:'move.left',KeyS:'move.back',KeyD:'move.right',ArrowUp:'move.forward',ArrowDown:'move.back'};
 const fires = {KeyF:{id:'world.interact'},KeyM:{id:'ui.map'},KeyC:{id:'ui.character'},KeyB:{id:'ui.inventory'},
@@ -34,7 +35,7 @@ function stamp(node, id) {
 function controls(canvas, send, reset) {
   // iOS Safari only starts audio inside touchend or click, not the pointerdown the buttons use, so every tap also asks
   // main.js to enable the sound; without it a phone heard neither the town music nor the blows in the yard.
-  for (const kind of ['touchend','click','keydown']) document.addEventListener(kind,() => send({id:'audio.unlock'}),{capture:true,passive:true});
+  unlockOnTap(() => send({id:'audio.unlock'}));
   const turning = new Set(), down = new Set();
   let drag, attacking = false, dodging = false;
   const look = (dx, dy = 0) => send({id:'camera.look',dx,dy});
