@@ -22,7 +22,7 @@
 
 本企画は **データ駆動型（Data-Driven）ゲーム設計** を採用しており、各層の YAML/JSON データと連動する **41 のブラウザ実機プレイ可能階層**（**40 の 3D WebGL／WebGPU ワールド・ボス戦スライス・マップ閲覧・原型**＋**1 つの純 2D インタラクティブ原型**；第 20・31・34 層は 2D 入口も併設）、**6 つの全層共用開発者ハブ／ラボ**、そして **テキスト潜行エンジン** がすでに稼働しています：
 
-| 実機 3D ビルド（39の 3D WebGL／WebGPU ワールド・スライス・原型） | 内容 | 今すぐプレイ / ソース |
+| 実機 3D ビルド（40の 3D WebGL／WebGPU ワールド・スライス・原型） | 内容 | 今すぐプレイ / ソース |
 | :--- | :--- | :--- |
 | **🏰 第1層《はじまりの街》3Dワールド＆ボス戦** | 黒鉄宮ローズウィンドウ、石造街並み刷新＆季節限定クリスマスマーケット、13種のPBR建築・NPC、4× MSAA Contact AO＋HDRI、8万本の翡翠草原、共用アバター動作庫 v2.0.0（71モーション）＆イルファング戦 | **[▶️ 今すぐプレイ](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-001/)** · [ボス戦](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-001/boss.html) · [`docs/demos/floor-001/`](./docs/demos/floor-001/) |
 | **🌲 第3層《迷霧の森》3D散策プロトタイプ** | 層主 `@BearTechnician` 制作：記憶する霧、銅鈴と消音鈴、南縁の霧瀑探索 | **[▶️ 今すぐプレイ](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-003/)** · [`docs/demos/floor-003/`](./docs/demos/floor-003/) |
@@ -156,16 +156,6 @@ PR がマージされると、アインクラッド独自のシステム報酬�
 <p align="center">
   <a href="./docs/REWARDS.md">
     <img src="./docs/cards/waterdolphinkiller.svg" alt="SAO 100 Floors Player Card Example" width="520" />
-  </a>
-</p>
-
-### 🛡️ カーディナル評議会・コアメンテナー＆領域代表（Cardinal Council）
-
-> [`MAINTAINERS.md`](./MAINTAINERS.md)・[`rfcs/`](./rfcs/)・`floors/` 先駆署名・[`tools/ledger/`](./tools/ledger/) 貢献台帳から自動同期（クリックで [`MONUMENT_OF_BUILDERS.md`](./MONUMENT_OF_BUILDERS.md) へ）。
-
-<p align="center">
-  <a href="./MONUMENT_OF_BUILDERS.md">
-    <img src="https://waterdolphinkiller.github.io/sao-100-floors/cards/core-council.svg" alt="SAO 100 Floors Cardinal Council" width="900" />
   </a>
 </p>
 

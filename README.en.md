@@ -151,16 +151,6 @@ Every player who helps build receives Aincrad-flavoured ceremony and visual feed
   </a>
 </p>
 
-### 🛡️ Cardinal Council — Core Maintainers & Domain Stewards
-
-> Auto-synced from [`MAINTAINERS.md`](./MAINTAINERS.md), [`rfcs/`](./rfcs/), `floors/` pioneer credits, and the [`tools/ledger/`](./tools/ledger/) contribution ledger. Click to explore the full [`MONUMENT_OF_BUILDERS.md`](./MONUMENT_OF_BUILDERS.md).
-
-<p align="center">
-  <a href="./MONUMENT_OF_BUILDERS.md">
-    <img src="https://waterdolphinkiller.github.io/sao-100-floors/cards/core-council.svg" alt="SAO 100 Floors Cardinal Council" width="900" />
-  </a>
-</p>
-
 ---
 
 ## 📂 Repository Structure (full breakdown in [`ARCHITECTURE.md`](./ARCHITECTURE.md))

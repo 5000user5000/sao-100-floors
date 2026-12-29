@@ -23,7 +23,7 @@
 
 本計畫採用 **Data-Driven（資料驅動遊戲）** 架構：倉庫內的樓層檔案是引擎可直接解析的結構化關卡資料庫（`environment.yaml` / `map.yaml` / `frame-data.json` / NPC 作息與任務旗標），目前已上線 **41 座免安裝瀏覽器實機可玩樓層**（**40 座含 3D WebGL／WebGPU 實機世界、Boss 切片、地圖瀏覽與原型**＋**1 座純 2D 互動機制原型**；其中第 20、31、34 層另附 2D 雙入口）、**6 座全塔共用開發者入口／試驗場** 與 **1 套文字潛行引擎**：
 
-| 實機入口（39 座 3D WebGL／WebGPU 世界、切片與原型） | 亮點特色 | 立刻體驗 / 原始碼 |
+| 實機入口（40 座 3D WebGL／WebGPU 世界、切片與原型） | 亮點特色 | 立刻體驗 / 原始碼 |
 | :--- | :--- | :--- |
 | **🏰 第 1 層《起點之鎮與翡翠草原》3D 世界＋Boss 戰** | 旗艦實機展示：黑鐵宮彩繪玫瑰窗、翻新石造街區與季節聖誕市集、13 座 PBR 建築與 NPC、4× MSAA Contact AO＋HDRI、8 萬株翡翠草海、跨層角色動作庫 v2.0.0（71 動作）與 `Switch!` 對戰伊爾方 | **[▶️ 立即遊玩](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-001/)** · [Boss 戰](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-001/boss.html) · [`docs/demos/floor-001/`](./docs/demos/floor-001/) |
 | **🌲 第 3 層《迷霧森林與巨樹之城》3D 漫遊原型** | 社群樓主 `@BearTechnician` 打造：霧會記仇機制、銅鈴與消音鈴互動、南緣霧瀑探索 | **[▶️ 立即遊玩](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-003/)** · [`docs/demos/floor-003/`](./docs/demos/floor-003/) |
@@ -161,16 +161,6 @@
 <p align="center">
   <a href="./docs/REWARDS.md">
     <img src="./docs/cards/waterdolphinkiller.svg" alt="SAO 100 Floors Player Card Example" width="520" />
-  </a>
-</p>
-
-### 🛡️ 卡迪納爾議會・核心維護者與領域代表（Cardinal Council）
-
-> 名單與狀態卡由 [`MAINTAINERS.md`](./MAINTAINERS.md)、[`rfcs/`](./rfcs/)、`floors/` 先驅署名與 [`tools/ledger/`](./tools/ledger/) 貢獻帳本自動同步（點圖前往 [`MONUMENT_OF_BUILDERS.md`](./MONUMENT_OF_BUILDERS.md) 檢視完整徽章與個人主頁連結）。
-
-<p align="center">
-  <a href="./MONUMENT_OF_BUILDERS.md">
-    <img src="https://waterdolphinkiller.github.io/sao-100-floors/cards/core-council.svg" alt="SAO 100 Floors Cardinal Council" width="900" />
   </a>
 </p>
 
