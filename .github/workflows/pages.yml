@@ -153,6 +153,14 @@ jobs:
             }
             core.setOutput('list', authors.join(','));
 
+      - name: Restore previous builders snapshot (for Rank-Up detection)
+        uses: actions/cache/restore@v4
+        with:
+          path: builders-prev
+          key: builders-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            builders-
+
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
@@ -162,11 +170,17 @@ jobs:
         env:
           MERGED_PR_AUTHOR: ${{ steps.merged-pr.outputs.pr_author }}
           MERGED_PR_AUTHORS: ${{ steps.authors.outputs.list }}
+          LEDGER_SUMMARY_PATH: ledger-report/summary.json
         run: |
+          if [ -s builders-prev/builders.json ]; then
+            cp builders-prev/builders.json docs/builders.json
+          fi
           python scripts/build_site_data.py
           python scripts/build_sky_dome_heights.py
-          python scripts/sync_builders.py
+          python scripts/sync_builders.py --ledger ledger-report/summary.json --emit-upgrades /tmp/tier-upgrades.json
           python scripts/generate_player_cards.py
+          mkdir -p builders-prev
+          cp docs/builders.json builders-prev/builders.json
           python scripts/enrich_demos_seo.py
           python scripts/build_encyclopedia_and_weekly.py
           python scripts/build_seo_files.py
@@ -211,6 +225,13 @@ jobs:
         id: deployment
         uses: actions/deploy-pages@v4
 
+      - name: Save builders snapshot (for next Rank-Up detection)
+        if: steps.deployment.outcome == 'success'
+        uses: actions/cache/save@v4
+        with:
+          path: builders-prev
+          key: builders-${{ github.run_id }}-${{ github.run_attempt }}
+
       - name: Notify IndexNow for recently updated URLs
         if: github.event_name == 'push' || github.event_name == 'schedule'
         continue-on-error: true
@@ -218,21 +239,47 @@ jobs:
 
       - name: Auto-deliver live SAO Player Card to merged PR
         if: github.event_name == 'push' && steps.merged-pr.outputs.pr_number != ''
+        env:
+          PR_NUMBER: ${{ steps.merged-pr.outputs.pr_number }}
+          PR_AUTHOR: ${{ steps.merged-pr.outputs.pr_author }}
         uses: actions/github-script@v7
         with:
           script: |
-            const prNumber = Number('${{ steps.merged-pr.outputs.pr_number }}');
-            const user = '${{ steps.merged-pr.outputs.pr_author }}';
+            const fs = require('node:fs');
+            const prNumber = Number(process.env.PR_NUMBER);
+            const user = process.env.PR_AUTHOR;
             const cardUrl = `https://waterdolphinkiller.github.io/sao-100-floors/cards/${user}.svg`;
+            let upgradeNote = '';
+            try {
+              const upgrades = JSON.parse(fs.readFileSync('/tmp/tier-upgrades.json', 'utf8'));
+              const hit = upgrades.find(u => String(u.handle || '').toLowerCase() === user.toLowerCase());
+              if (hit) {
+                const labels = {
+                  pioneer: 'PIONEER（鍛鐵）',
+                  keeper: 'FLOOR KEEPER（銀青）',
+                  last_attack: 'LAST ATTACK（鎏金）',
+                  council: 'CARDINAL COUNCIL（鈦灰×冰藍金）',
+                  founder: 'FOUNDER（香檳金紅玉）'
+                };
+                upgradeNote = [
+                  ``,
+                  `> ⚔️ **[RANK UP!] 恭喜卡面稀有度晉升！**`,
+                  `> \`${labels[hit.old_tier] || hit.old_tier}\` → **\`${labels[hit.new_tier] || hit.new_tier}\`**（\`Lv. ${hit.old_level}\` → **\`Lv. ${hit.new_level}\`**）`,
+                  ``
+                ].join('\n');
+              }
+            } catch (err) {
+              core.info(`Rank-Up check skipped: ${err.message || err}`);
+            }
             const body = [
               `### 🏆 [SYSTEM NOTICE] CONGRATULATIONS, \`@${user}\`!`,
-              ``,
+              upgradeNote,
               `**你的建造已正式寫入艾恩葛朗特鋼鐵之城，100 層互動塔圖與專屬 SAO 玩家狀態卡已全自動點亮上線！**`,
               ``,
               `[![@${user} SAO Player Card](${cardUrl})](https://waterdolphinkiller.github.io/sao-100-floors/)`,
               ``,
               `- 🏰 立即查看點亮後的 [**3D 百層互動觀測站**](https://waterdolphinkiller.github.io/sao-100-floors/)（點擊你的樓層還可一鍵複製 **🎮 Link Start AI 試玩提示詞**！）`,
-              `- 🪪 複製下方 Markdown，把這張狀態卡貼到你自己的 **GitHub Profile README**：`,
+              `- 🪪 複製下方 Markdown，把這張狀態卡貼到你自己的 **GitHub Profile README**（日後晉升會自動更新，無需重貼）：`,
               '```markdown',
               `[![SAO 100 Floors Player Card](${cardUrl})](https://waterdolphinkiller.github.io/sao-100-floors/)`,
               '```',

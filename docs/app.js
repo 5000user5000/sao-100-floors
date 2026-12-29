@@ -37,11 +37,17 @@ const COPY = {
     statusText: (s, raw) => raw,
     cardAlt: (label) => `SAO 100 Floors 建造者 ${label} 狀態卡`,
     tierFounder: 'FOUNDER EDITION // 創始建築師',
+    tierCouncil: 'CARDINAL COUNCIL // 核心維護者',
+    tierSteward: 'CARDINAL COUNCIL // 領域代表',
+    tierEmeritus: 'CARDINAL COUNCIL // 榮譽維護者',
     tierLA: (n) => `LAST ATTACK BONUS × ${n} // 終結者`,
     tierKeeper: 'FLOOR KEEPER // 樓層守護者',
+    tierPioneerFloor: 'FLOOR PIONEER // 初稿先驅',
     tierContrib: 'AINCRAD BUILDER // 貢獻者',
     noBuilders: '找不到符合條件的建造者',
     noFloorsTag: '跨層架構 / 規格貢獻',
+    pioneerTag: (txt) => `先驅 ${txt}`,
+    rfcTag: (n) => `RFC × ${n}`,
     btnCopyCard: '📋 複製 GitHub 貼卡碼',
     btnCopiedCard: '✓ 已複製 Markdown！可直接貼到 Profile',
     playPrompt: (f, pad) => [
@@ -76,11 +82,17 @@ const COPY = {
     statusText: (s) => ({ complete: 'Aincrad Gold', beta3d: '3D Playable Beta', review: 'Spec Complete', draft: 'In Progress', open: 'Open' }[s] || 'Open'),
     cardAlt: (label) => `SAO 100 Floors Builder Card for ${label}`,
     tierFounder: 'FOUNDER EDITION // ARCHITECT',
+    tierCouncil: 'CARDINAL COUNCIL // CORE MAINTAINER',
+    tierSteward: 'CARDINAL COUNCIL // DOMAIN STEWARD',
+    tierEmeritus: 'CARDINAL COUNCIL // EMERITUS MAINTAINER',
     tierLA: (n) => `LAST ATTACK BONUS × ${n}`,
     tierKeeper: 'FLOOR KEEPER // TERRITORY CUSTODIAN',
+    tierPioneerFloor: 'FLOOR PIONEER // DRAFT PIONEER',
     tierContrib: 'AINCRAD BUILDER // CONTRIBUTOR',
     noBuilders: 'No matching builders found',
     noFloorsTag: 'Cross-Floor Architecture / Specs',
+    pioneerTag: (txt) => `Pioneer ${txt}`,
+    rfcTag: (n) => `RFC × ${n}`,
     btnCopyCard: '📋 Copy Card Markdown',
     btnCopiedCard: '✓ Markdown Copied! Paste into Profile',
     playPrompt: (f, pad) => [
@@ -115,11 +127,17 @@ const COPY = {
     statusText: (s) => ({ complete: '🟢 攻略級完成', beta3d: '🟣 3D 実機公開中', review: '🔵 仕様完了・審査中', draft: '🟡 開発中', open: '⬜ 募集中' }[s] || '⬜ 募集中'),
     cardAlt: (label) => `SAO 100 Floors ビルダー ${label} ステータスカード`,
     tierFounder: 'FOUNDER EDITION // 創設アーキテクト',
+    tierCouncil: 'CARDINAL COUNCIL // コアメンテナー',
+    tierSteward: 'CARDINAL COUNCIL // 領域代表',
+    tierEmeritus: 'CARDINAL COUNCIL // 名誉メンテナー',
     tierLA: (n) => `LAST ATTACK BONUS × ${n} // LA 称号`,
     tierKeeper: 'FLOOR KEEPER // 階層守護者',
+    tierPioneerFloor: 'FLOOR PIONEER // 初稿パイオニア',
     tierContrib: 'AINCRAD BUILDER // 貢献者',
     noBuilders: '該当するビルダーが見つかりません',
     noFloorsTag: '横断アーキテクチャ / 共通仕様',
+    pioneerTag: (txt) => `先駆 ${txt}`,
+    rfcTag: (n) => `RFC × ${n}`,
     btnCopyCard: '📋 GitHub カード用 Markdown をコピー',
     btnCopiedCard: '✓ コピー完了！Profile README に貼れます',
     playPrompt: (f, pad) => [
@@ -524,36 +542,92 @@ function builderDisplayName(b) {
   return dn && dn.toLowerCase() !== String(b?.handle || '').toLowerCase() ? dn : '';
 }
 
+const BADGE_ICON_MAP = {
+  founder: '👑',
+  maintainer: '🛡️',
+  emeritus: '🕊️',
+  steward: '🧭',
+  la: '🏆',
+  rfc: '📜',
+  maintain: '🔧',
+  review: '👀',
+  help: '🤝',
+  code: '💻',
+  audio: '🎵',
+  keeper: '🏰',
+  pioneer: '🌱',
+};
+
 function getBuilderTier(b) {
-  if (b.handle.toLowerCase() === 'waterdolphinkiller') return 'founder';
+  if (String(b.handle || '').toLowerCase() === 'waterdolphinkiller') return 'founder';
+  const mStatus = String(b.maintainer_status || '').toLowerCase();
+  if (mStatus === 'active' || mStatus === 'emeritus') return 'council';
+  if (b.steward_confirmed && Array.isArray(b.steward_domains) && b.steward_domains.length > 0) return 'council';
   if (Array.isArray(b.la_bonuses) && b.la_bonuses.length > 0) return 'la';
-  if (Array.isArray(b.floors) && b.floors.length > 0) return 'keeper';
+  if ((Array.isArray(b.floors) && b.floors.length > 0) || (Array.isArray(b.pioneer_floors) && b.pioneer_floors.length > 0)) return 'keeper';
   return 'contrib';
 }
 
-function getBuilderEmblem(tier) {
+function getBuilderEmblem(tier, b = null) {
   if (tier === 'founder') return '👑';
+  if (tier === 'council') {
+    if (String(b?.maintainer_status || '').toLowerCase() === 'emeritus') return '🕊️';
+    if (!b?.maintainer_status && b?.steward_confirmed) return '🧭';
+    return '🛡️';
+  }
   if (tier === 'la') return '🏆';
-  if (tier === 'keeper') return '🏰';
+  if (tier === 'keeper') return (Array.isArray(b?.floors) && b.floors.length > 0) ? '🏰' : '🌱';
   return '⚔️';
 }
 
-function formatFloorsBrief(floors) {
-  if (!Array.isArray(floors) || !floors.length) return T.noFloorsTag;
-  const tags = floors.map(n => `F${String(n).padStart(3, '0')}`);
-  return tags.length <= 3 ? tags.join(' · ') : `${tags.slice(0, 3).join(' · ')} +${tags.length - 3}`;
+function formatBuilderBadgeIcons(b) {
+  const badges = Array.isArray(b?.badges) ? b.badges : [];
+  const icons = badges.map(k => BADGE_ICON_MAP[k]).filter(Boolean);
+  return icons.slice(0, 5).join('');
+}
+
+function formatFloorsBrief(b) {
+  const floors = Array.isArray(b?.floors) ? b.floors : [];
+  if (floors.length) {
+    const tags = floors.map(n => `F${String(n).padStart(3, '0')}`);
+    return tags.length <= 3 ? tags.join(' · ') : `${tags.slice(0, 3).join(' · ')} +${tags.length - 3}`;
+  }
+  const pfls = Array.isArray(b?.pioneer_floors) ? b.pioneer_floors : [];
+  if (pfls.length) {
+    const tags = pfls.map(n => `F${String(n).padStart(3, '0')}`);
+    const brief = tags.length <= 2 ? tags.join(' · ') : `${tags.slice(0, 2).join(' · ')} +${tags.length - 2}`;
+    return T.pioneerTag(brief);
+  }
+  const rfcs = Array.isArray(b?.rfcs) ? b.rfcs : [];
+  if (rfcs.length) return T.rfcTag(rfcs.length);
+  return T.noFloorsTag;
+}
+
+function getBuilderTierLabel(b, tier) {
+  if (tier === 'founder') return T.tierFounder;
+  if (tier === 'council') {
+    const mStatus = String(b.maintainer_status || '').toLowerCase();
+    const base = mStatus === 'emeritus' ? T.tierEmeritus : (mStatus === 'active' ? T.tierCouncil : T.tierSteward);
+    return (Array.isArray(b.la_bonuses) && b.la_bonuses.length > 0) ? `${base} · LA×${b.la_bonuses.length}` : base;
+  }
+  if (tier === 'la') return T.tierLA(b.la_bonuses.length);
+  if (tier === 'keeper') {
+    return (Array.isArray(b.floors) && b.floors.length > 0) ? T.tierKeeper : T.tierPioneerFloor;
+  }
+  return T.tierContrib;
 }
 
 function sortBuilders(list) {
-  const rank = { founder: 0, la: 1, keeper: 2, contrib: 3 };
+  const rank = { founder: 0, council: 1, la: 2, keeper: 3, contrib: 4 };
   return [...list].sort((a, b) => {
     const ta = rank[getBuilderTier(a)];
     const tb = rank[getBuilderTier(b)];
     if (ta !== tb) return ta - tb;
+    if ((b.level || 1) !== (a.level || 1)) return (b.level || 1) - (a.level || 1);
     const fa = (a.floors || []).length;
     const fb = (b.floors || []).length;
     if (fb !== fa) return fb - fa;
-    return (b.level || 1) - (a.level || 1);
+    return String(a.handle || '').toLowerCase().localeCompare(String(b.handle || '').toLowerCase());
   });
 }
 
@@ -571,9 +645,9 @@ function renderBuilderStage(b, idx, total, animate = true) {
   const copyBtn = document.getElementById('btn-copy-card');
 
   if (tierEl) {
-    tierEl.textContent = tier === 'founder'
-      ? T.tierFounder
-      : (tier === 'la' ? T.tierLA(b.la_bonuses.length) : (tier === 'keeper' ? T.tierKeeper : T.tierContrib));
+    tierEl.textContent = getBuilderTierLabel(b, tier);
+    tierEl.classList.toggle('council', tier === 'council');
+    tierEl.classList.toggle('founder', tier === 'founder');
   }
   if (idxEl) {
     idxEl.textContent = `${String(idx + 1).padStart(2, '0')} / ${String(total).padStart(2, '0')}`;
@@ -593,13 +667,26 @@ function renderBuilderStage(b, idx, total, animate = true) {
 
   if (chipsEl) {
     const floors = Array.isArray(b.floors) ? b.floors : [];
-    if (!floors.length) {
-      chipsEl.innerHTML = `<span class="builder-floor-chip" style="cursor:inherit;opacity:0.75;">${T.noFloorsTag}</span>`;
-    } else {
-      chipsEl.innerHTML = floors.map(num => {
+    const pioneerFloors = Array.isArray(b.pioneer_floors) ? b.pioneer_floors : [];
+    const rfcs = Array.isArray(b.rfcs) ? b.rfcs : [];
+    const chipParts = [];
+    floors.forEach(num => {
+      const pad = String(num).padStart(3, '0');
+      chipParts.push(`<button type="button" class="builder-floor-chip" data-jump-floor="${num}">F${pad} ↗</button>`);
+    });
+    if (!floors.length && pioneerFloors.length) {
+      pioneerFloors.slice(0, 4).forEach(num => {
         const pad = String(num).padStart(3, '0');
-        return `<button type="button" class="builder-floor-chip" data-jump-floor="${num}">F${pad} ↗</button>`;
-      }).join('');
+        chipParts.push(`<button type="button" class="builder-floor-chip pioneer" data-jump-floor="${num}">🌱 F${pad} ↗</button>`);
+      });
+    }
+    if (rfcs.length) {
+      chipParts.push(`<span class="builder-floor-chip rfc" style="cursor:inherit;">📜 ${escapeHtml(rfcs.slice(0, 3).join(' · '))}</span>`);
+    }
+    if (!chipParts.length) {
+      chipsEl.innerHTML = `<span class="builder-floor-chip" style="cursor:inherit;opacity:0.75;">${escapeHtml(T.noFloorsTag)}</span>`;
+    } else {
+      chipsEl.innerHTML = chipParts.join('');
       chipsEl.querySelectorAll('[data-jump-floor]').forEach(btn => {
         btn.addEventListener('click', () => {
           playSaoChime('confirm');
@@ -616,10 +703,14 @@ function renderBuilderStage(b, idx, total, animate = true) {
     copyBtn.dataset.handle = b.handle;
   }
 
-  if (animate && card3d) {
-    card3d.classList.remove('switching');
-    void card3d.offsetWidth; // trigger reflow for silky glass sweep
-    card3d.classList.add('switching');
+  if (card3d) {
+    card3d.classList.toggle('council', tier === 'council');
+    card3d.classList.toggle('founder', tier === 'founder');
+    if (animate) {
+      card3d.classList.remove('switching');
+      void card3d.offsetWidth; // trigger reflow for silky glass sweep
+      card3d.classList.add('switching');
+    }
   }
 }
 
@@ -656,15 +747,19 @@ function renderBuilderRoster() {
     const matchTab =
       activeBuilderFilter === 'all' ||
       (activeBuilderFilter === 'founder' && tier === 'founder') ||
-      (activeBuilderFilter === 'la' && tier === 'la') ||
-      (activeBuilderFilter === 'keeper' && (tier === 'keeper' || tier === 'la' || tier === 'founder'));
-    const floorsStr = (b.floors || []).map(n => `f${String(n).padStart(3, '0')} ${n}`).join(' ');
+      (activeBuilderFilter === 'council' && (tier === 'council' || tier === 'founder')) ||
+      (activeBuilderFilter === 'la' && (tier === 'la' || (Array.isArray(b.la_bonuses) && b.la_bonuses.length > 0))) ||
+      (activeBuilderFilter === 'keeper' && (tier === 'keeper' || tier === 'la' || tier === 'founder' || (Array.isArray(b.floors) && b.floors.length > 0) || (Array.isArray(b.pioneer_floors) && b.pioneer_floors.length > 0)));
+    const allFloorNums = [...(b.floors || []), ...(b.pioneer_floors || [])];
+    const floorsStr = allFloorNums.map(n => `f${String(n).padStart(3, '0')} ${n}`).join(' ');
     const displayName = builderDisplayName(b);
     const handleLower = String(b.handle || '').toLowerCase();
+    const roleStr = `${b.maintainer_status || ''} ${(b.steward_domains || []).join(' ')} ${(b.rfcs || []).join(' ')}`.toLowerCase();
     const matchQ = !searchTerm
       || handleLower.includes(searchTerm)
       || (displayName && displayName.toLowerCase().includes(searchTerm))
-      || floorsStr.includes(searchTerm);
+      || floorsStr.includes(searchTerm)
+      || roleStr.includes(searchTerm);
     return matchTab && matchQ;
   });
 
@@ -675,13 +770,15 @@ function renderBuilderRoster() {
 
   roster.innerHTML = filteredBuilders.map((b, i) => {
     const tier = getBuilderTier(b);
-    const emblem = getBuilderEmblem(tier);
-    const brief = formatFloorsBrief(b.floors);
+    const emblem = getBuilderEmblem(tier, b);
+    const brief = formatFloorsBrief(b);
+    const badgeIcons = formatBuilderBadgeIcons(b);
     const displayName = builderDisplayName(b);
     const primaryLabel = displayName ? escapeHtml(displayName) : `@${escapeHtml(b.handle)}`;
-    const subLabel = displayName ? `@${escapeHtml(b.handle)} · ${escapeHtml(brief)}` : escapeHtml(brief);
+    const baseSub = displayName ? `@${escapeHtml(b.handle)} · ${escapeHtml(brief)}` : escapeHtml(brief);
+    const subLabel = badgeIcons ? `${badgeIcons} · ${baseSub}` : baseSub;
     return `
-      <button type="button" class="builder-row ${i === 0 ? 'active' : ''}" role="option" aria-selected="${i === 0 ? 'true' : 'false'}" data-bidx="${i}">
+      <button type="button" class="builder-row ${tier} ${i === 0 ? 'active' : ''}" role="option" aria-selected="${i === 0 ? 'true' : 'false'}" data-bidx="${i}">
         <div class="builder-row-main">
           <span class="builder-emblem ${tier}" aria-hidden="true">${emblem}</span>
           <div class="builder-row-text">

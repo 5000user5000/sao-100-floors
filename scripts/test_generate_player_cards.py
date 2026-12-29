@@ -2,6 +2,7 @@
 """Offline unit tests for scripts/generate_player_cards.py (no files are written)."""
 
 import json
+import re
 import sys
 import unittest
 import xml.etree.ElementTree as ET
@@ -14,9 +15,75 @@ import generate_player_cards as gpc  # noqa: E402
 class PlayerCardTests(unittest.TestCase):
     def test_detect_tier(self):
         self.assertEqual(gpc.detect_tier({"handle": "WaterDolphinKiller"}), "founder")
+        self.assertEqual(gpc.detect_tier({"handle": "mod", "maintainer_status": "active", "floors": []}), "council")
+        self.assertEqual(gpc.detect_tier({"handle": "ret", "maintainer_status": "emeritus", "floors": []}), "council")
+        self.assertEqual(gpc.detect_tier({"handle": "st", "steward_confirmed": True, "steward_domains": ["HCS"]}), "council")
+        self.assertEqual(gpc.detect_tier({"handle": "st2", "steward_confirmed": False, "steward_domains": ["HCS"]}), "pioneer")
         self.assertEqual(gpc.detect_tier({"handle": "alice", "la_bonuses": [1], "floors": [1]}), "last_attack")
         self.assertEqual(gpc.detect_tier({"handle": "alice", "la_bonuses": [], "floors": [51]}), "keeper")
+        self.assertEqual(gpc.detect_tier({"handle": "alice", "la_bonuses": [], "floors": [], "pioneer_floors": [21, 80]}), "keeper")
         self.assertEqual(gpc.detect_tier({"handle": "alice", "la_bonuses": [], "floors": []}), "pioneer")
+
+    def test_council_card_titanium_ice_blue_gold_and_la_overlay(self):
+        builder = {
+            "handle": "Lun8211",
+            "level": 22,
+            "exp_percent": 70,
+            "maintainer_status": "active",
+            "titles": ["Beater", "Floor 015 Keeper", "Core Maintainer", "Release Steward"],
+            "floors": [15],
+            "la_bonuses": [15],
+            "rfcs": ["RFC-0002"],
+            "stats": {"lore": 82, "boss": 85, "map_env": 90, "audio": 76, "code": 95},
+            "quote": "第 15 層開拓層主 — 共同築起鋼鐵之城。",
+        }
+        svg = gpc.generate_card(builder)
+        self.assertIn("CARDINAL COUNCIL  //  CORE MAINTAINER", svg)
+        self.assertIn("#E6D5A8", svg)  # ice-gold accent
+        self.assertIn("#7DD3FC", svg)  # ice-blue accent
+        self.assertIn("#CBD5E1", svg)  # brushed titanium border
+        self.assertIn("#FDE68A", svg)  # LA gold star overlay
+        self.assertIn("CORE MAINTAINER · LA×1", svg)
+        self.assertIn("RFC×1", svg)
+        root = ET.fromstring(svg)
+        self.assertTrue(root.tag.endswith("svg"))
+
+    def test_pioneer_only_floor_card_renders_clean_badge(self):
+        builder = {
+            "handle": "pioneerdev",
+            "level": 10,
+            "exp_percent": 60,
+            "titles": ["Beater", "Floor Pioneer"],
+            "floors": [],
+            "pioneer_floors": [21, 80, 94],
+            "la_bonuses": [],
+            "stats": {"lore": 78, "boss": 70, "map_env": 80, "audio": 60, "code": 82},
+        }
+        svg = gpc.generate_card(builder)
+        self.assertIn("F021+2 PIONEER", svg)
+        self.assertIn("PIONEER: ", svg)
+        self.assertIn("F021, F080, F094", svg)
+        root = ET.fromstring(svg)
+        self.assertTrue(root.tag.endswith("svg"))
+
+    def test_council_mosaic_has_unique_gradient_ids(self):
+        builders = [
+            {"handle": "waterdolphinkiller", "level": 18, "titles": ["World Architect"], "floors": [1], "stats": {}},
+            {"handle": "HentaiP", "display_name": "へんたい", "level": 14, "maintainer_status": "active", "titles": ["Core Maintainer"], "floors": [], "stats": {}},
+            {"handle": "Lun8211", "level": 20, "maintainer_status": "active", "titles": ["Core Maintainer"], "floors": [15], "stats": {}},
+            {"handle": "casual", "level": 3, "titles": ["Aincrad Pioneer"], "floors": [], "stats": {}},
+        ]
+        mosaic = gpc.generate_council_mosaic(builders)
+        self.assertIsNotNone(mosaic)
+        assert mosaic is not None
+        self.assertIn("waterdolphinkiller", mosaic)
+        self.assertIn("HentaiP", mosaic)
+        self.assertIn("Lun8211", mosaic)
+        self.assertNotIn("casual", mosaic)
+        ids = re.findall(r'\bid="([^"]+)"', mosaic)
+        self.assertEqual(len(ids), len(set(ids)), f"Duplicate SVG IDs found in mosaic: {ids}")
+        root = ET.fromstring(mosaic)
+        self.assertTrue(root.tag.endswith("svg"))
 
     def test_fit_handle_keeps_short_names_and_shrinks_long_names(self):
         self.assertEqual(gpc.fit_handle("@alice"), 21)
