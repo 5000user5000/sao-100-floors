@@ -52,28 +52,50 @@ const ITEM_NAMES = {
  */
 export async function mountFloor95Ui(host) {
   const prefs = loadPrefs();
-  const bag = { water_ration: 1, rope: 0, flare: 0 };
+  const START_BAG = { water_ration: 1, rope: 0, flare: 0 };
+  const bag = { ...START_BAG };
+  // 餘額只來自 player.col。floor095_world.col 與 flag_f095_col 是舊值，不再讀寫。
   let col = 200;
-  const wallet = {
-    col: () => col,
-    add(n) { col = Math.max(0, col + n); return true; },
-  };
-  const inventory = {
-    count: (id) => bag[id] ?? 0,
-    canAdd: (id, n) => (bag[id] ?? 0) + n <= 99,
-    add(id, n) {
-      if (!this.canAdd(id, n)) return false;
-      bag[id] = (bag[id] ?? 0) + n;
-      return true;
-    },
-    remove(id, n) {
-      if ((bag[id] ?? 0) < n) return false;
-      bag[id] -= n;
-      if (!bag[id]) delete bag[id];
-      return true;
-    },
+  const SHOP_ID = 'f095-dock';
+  const SHOP_SHELF = {
+    water_ration: { price: 20, stock: 20 },
+    rope: { price: 45, stock: 8 },
+    flare: { price: 60, stock: 5 },
   };
 
+  function copyBag(src) {
+    const out = {};
+    if (!src || typeof src !== 'object') return out;
+    for (const [id, n] of Object.entries(src)) {
+      if (Number.isFinite(n)) out[id] = n;
+    }
+    return out;
+  }
+
+  function bagInventory(target) {
+    return {
+      count: (id) => target[id] ?? 0,
+      canAdd: (id, n) => (target[id] ?? 0) + n <= 99,
+      add(id, n) {
+        if (!this.canAdd(id, n)) return false;
+        target[id] = (target[id] ?? 0) + n;
+        return true;
+      },
+      remove(id, n) {
+        if ((target[id] ?? 0) < n) return false;
+        target[id] -= n;
+        if (!target[id]) delete target[id];
+        return true;
+      },
+    };
+  }
+
+  function replaceBag(next) {
+    for (const k of Object.keys(bag)) delete bag[k];
+    Object.assign(bag, next);
+  }
+
+  let loadedShop = null;
   let saveApi = null;
   let saveStatus = 'empty';
   let player = { handle: 'Kirito', level: 1, hp: hpMax(1), hp_max: hpMax(1), col: 200 };
@@ -92,45 +114,59 @@ export async function mountFloor95Ui(host) {
         host.setPosition(world.position[0], world.position[2]);
       }
       if (typeof world.heading === 'number') host.setHeading?.(world.heading);
-      if (world.bag && typeof world.bag === 'object') Object.assign(bag, world.bag);
-      if (typeof world.col === 'number') col = world.col;
+      if (world.bag && typeof world.bag === 'object') replaceBag(copyBag(world.bag));
+      if (world.shop) loadedShop = world.shop;
     }
-    const flagCol = loaded.doc?.world_flags?.flag_f095_col;
-    if (typeof flagCol === 'number') col = flagCol;
   } catch (err) {
     console.warn('Floor 95: shared save unavailable', err);
     saveStatus = 'unavailable';
   }
 
+  function latestWorld(w) {
+    const prev = w.world();
+    return prev && typeof prev === 'object' && !Array.isArray(prev) ? { ...prev } : {};
+  }
+
+  // 用存檔內容更新畫面：餘額只讀 player.col，行囊與商店庫存讀本層 floor095_world。
+  function applySavedDoc(doc) {
+    if (!doc || typeof doc !== 'object') return;
+    if (doc.player && typeof doc.player === 'object') {
+      player = { ...player, ...doc.player };
+      col = Number.isFinite(player.col) ? player.col : 0;
+    }
+    const world = doc.floor095_world;
+    if (world && typeof world === 'object') {
+      if (world.bag && typeof world.bag === 'object') replaceBag(copyBag(world.bag));
+      if (world.shop) shop.load(world.shop);
+    }
+  }
+
+  // 手動存檔與 pagehide：只把本層的位置、朝向合併進最新的本層狀態。
+  // 不回寫記憶體裡的舊行囊，也不用差額調整 player.col。
   async function persist(reason = 'manual') {
-    if (!saveApi) return { ok: false, reason: 'no-save' };
+    if (!saveApi) return { ok: false, persistent: false, reason: 'no-save' };
     const pos = host.getPosition();
     const heading = host.getHeading?.() ?? 0;
     try {
       const result = await saveApi.patch((w) => {
         w.enterFloor({ scene: 'water-map', safePoint: 'spawn' });
+        const world = latestWorld(w);
         w.setWorld({
+          ...world,
           position: pos,
           heading,
-          bag: { ...bag },
-          col,
           savedReason: reason,
           at: Date.now(),
         });
         w.setFlag('flag_f095_visited', true);
-        w.setFlag('flag_f095_col', col);
-        const cur = w.get().player.col ?? 0;
-        const delta = col - cur;
-        if (delta) w.addCol(delta);
       });
-      if (result?.ok) {
-        saveStatus = 'ok';
-        player.col = col;
-      }
-      return result ?? { ok: false, reason: 'no-result' };
+      if (result?.ok && result.doc) applySavedDoc(result.doc);
+      if (result?.ok && result.persistent === true) saveStatus = 'ok';
+      else if (result?.ok) saveStatus = 'not-persistent';
+      return result ?? { ok: false, persistent: false, reason: 'no-result' };
     } catch (err) {
       console.warn('Floor 95: save failed', err);
-      return { ok: false, reason: String(err && err.message ? err.message : err) };
+      return { ok: false, persistent: false, reason: String(err && err.message ? err.message : err) };
     }
   }
 
@@ -148,18 +184,58 @@ export async function mountFloor95Ui(host) {
     else if (next?.id === 'report' && openPanel === 'journal') await questLog.advance(FLOOR, 'walk-the-rim', 'report');
   }
 
+  // 畫面用的商店只負責顯示庫存。真正的購買在 purchase() 裡，用最新存檔建立暫用商店。
   const shop = createShop({
-    id: 'f095-dock',
-    shelf: {
-      water_ration: { price: 20, stock: 20 },
-      rope: { price: 45, stock: 8 },
-      flare: { price: 60, stock: 5 },
-    },
+    id: SHOP_ID,
+    shelf: SHOP_SHELF,
     now: () => Date.now(),
-    wallet,
-    inventory,
+    wallet: { col: () => col, add: () => true },
+    inventory: bagInventory(bag),
     persist: () => true,
   });
+  if (loadedShop) shop.load(loadedShop);
+
+  // 購買：扣款與拿到物品在同一次同步 patch 裡完成，失敗就整筆取消。
+  async function purchase(id) {
+    if (!saveApi) return { ok: false, reason: 'no-save' };
+    try {
+      const result = await saveApi.patch((w) => {
+        const world = latestWorld(w);
+        const latestBag = world.bag && typeof world.bag === 'object' ? copyBag(world.bag) : { ...START_BAG };
+        const wallet = {
+          col: () => w.get().player.col ?? 0,
+          add(n) {
+            if (w.addCol(n) !== true) throw new Error('addCol failed');
+            return true;
+          },
+        };
+        const tmpShop = createShop({
+          id: SHOP_ID,
+          shelf: SHOP_SHELF,
+          now: () => Date.now(),
+          wallet,
+          inventory: bagInventory(latestBag),
+          // 商店的 persist 只接受同步結果；存檔由外層的 patch 負責，這裡不接非同步 patch。
+          persist: () => true,
+        });
+        if (world.shop) tmpShop.load(world.shop);
+        // buy() 自己扣一次款；這裡不再另外扣。
+        const bought = tmpShop.buy(id, 1, { txId: 'buy-' + id + '-' + Date.now() });
+        if (!bought?.ok) throw new Error(bought?.reason || 'purchase failed');
+        w.setWorld({
+          ...world,
+          bag: { ...latestBag },
+          shop: tmpShop.toJSON(),
+        });
+        return bought;
+      });
+      if (result?.ok && result.doc) applySavedDoc(result.doc);
+      return result ?? { ok: false, reason: 'no-result' };
+    } catch (err) {
+      console.warn('Floor 95: purchase failed', err);
+      return { ok: false, reason: String(err && err.message ? err.message : err) };
+    }
+  }
 
   const status = createStatusHud({
     name: '95F',
@@ -281,14 +357,19 @@ export async function mountFloor95Ui(host) {
     }
     if (action === 'buy') {
       const id = btn.dataset.item;
-      const r = shop.buy(id, 1, { txId: `buy-${id}-${Date.now()}` });
-      if (r.ok) persist('shop-buy');
-      show('shop');
-      paintStatus();
+      purchase(id).then(() => {
+        show('shop');
+        paintStatus();
+      });
       return;
     }
     if (action === 'save-now') {
-      persist('manual').then(() => { show('profile'); paintStatus({ message: '已存檔' }); });
+      persist('manual').then((r) => {
+        show('profile');
+        // 只有寫入成功且確實保存時才說已存檔。
+        if (r?.ok === true && r?.persistent === true) paintStatus({ message: '已存檔' });
+        else paintStatus({ message: '未存檔' });
+      });
     }
   });
   sheet.addEventListener('input', (e) => {
@@ -304,8 +385,17 @@ export async function mountFloor95Ui(host) {
 
   // 選單、任務、商店與存檔的操作說明集中在 #controls-common。
 
+  function typingInField(e) {
+    if (e.isComposing) return true;
+    const target = e.target;
+    if (!(target instanceof Element)) return false;
+    return target.isContentEditable || !!target.closest('input, textarea, select, [contenteditable]');
+  }
+
   function onKey(e) {
     if (e.repeat) return;
+    // 登入框等輸入中：M、J、B、Esc 不攔截，讓字打得進去。
+    if (typingInField(e)) return;
     if (e.code === 'Escape') {
       if (sheet.open) { closeMenu(); e.preventDefault(); }
       else { show('profile'); e.preventDefault(); }

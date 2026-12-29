@@ -1155,7 +1155,16 @@ function bindControls(state, canvas) {
     return "back";
   }
 
+  // 輸入框與輸入法組字時不攔截按鍵，登入名稱才能輸入 W、A、S、D、空白與 Shift。
+  function typingInField(e) {
+    if (e.isComposing) return true;
+    const target = e.target;
+    if (!(target instanceof Element)) return false;
+    return target.isContentEditable || !!target.closest("input, textarea, select, [contenteditable]");
+  }
+
   window.addEventListener("keydown", (e) => {
+    if (typingInField(e)) return;
     if (window.__floor95Ui?.menu.open && MOVE_KEYS.has(e.code)) {
       e.preventDefault();
       return;
