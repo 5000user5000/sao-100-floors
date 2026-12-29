@@ -163,6 +163,16 @@
   </a>
 </p>
 
+### 🛡️ 卡迪納爾議會・核心維護者與領域代表（Cardinal Council）
+
+> 名單與狀態卡由 [`MAINTAINERS.md`](./MAINTAINERS.md)、[`rfcs/`](./rfcs/)、`floors/` 先驅署名與 [`tools/ledger/`](./tools/ledger/) 貢獻帳本自動同步（點圖前往 [`MONUMENT_OF_BUILDERS.md`](./MONUMENT_OF_BUILDERS.md) 檢視完整徽章與個人主頁連結）。
+
+<p align="center">
+  <a href="./MONUMENT_OF_BUILDERS.md">
+    <img src="https://waterdolphinkiller.github.io/sao-100-floors/cards/core-council.svg" alt="SAO 100 Floors Cardinal Council" width="900" />
+  </a>
+</p>
+
 ---
 
 ## 📂 倉庫結構（完整分類詳見 [`ARCHITECTURE.md`](./ARCHITECTURE.md)）
