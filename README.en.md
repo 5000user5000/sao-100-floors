@@ -15,11 +15,11 @@
 
 ---
 
-## 🎮 Not Just Docs — Play Live Right Now! (40 Playable Floors: 39 3D Builds + 1 Pure 2D Prototype & Developer Hub)
+## 🎮 Not Just Docs — Play Live Right Now! (41 Playable Floors: 40 3D Builds + 1 Pure 2D Prototype & Developer Hub)
 
-This project is a **Data-Driven Game Architecture**: floor files (`environment.yaml`, `map.yaml`, `frame-data.json`, NPC schedules, world flags) are machine-readable level databases powering **40 live browser-playable floors** (**39 WebGL/WebGPU 3D worlds, Boss slices, map viewers & prototypes** + **1 pure 2D interactive mechanic prototype**; Floors 20, 31, and 34 also include 2D dual entries), **6 shared tower-wide developer hubs/labs**, and a **deterministic text-dive engine**:
+This project is a **Data-Driven Game Architecture**: floor files (`environment.yaml`, `map.yaml`, `frame-data.json`, NPC schedules, world flags) are machine-readable level databases powering **41 live browser-playable floors** (**40 WebGL/WebGPU 3D worlds, Boss slices, map viewers & prototypes** + **1 pure 2D interactive mechanic prototype**; Floors 20, 31, and 34 also include 2D dual entries), **6 shared tower-wide developer hubs/labs**, and a **deterministic text-dive engine**:
 
-| Live 3D Build (39 WebGL/WebGPU Worlds, Slices & Prototypes) | Highlights | Play / Source |
+| Live 3D Build (40 WebGL/WebGPU Worlds, Slices & Prototypes) | Highlights | Play / Source |
 | :--- | :--- | :--- |
 | **🏰 Floor 001: Town of Beginnings 3D & Boss Battle** | Flagship showcase: Black Iron Palace rose window, weathered masonry town & seasonal Christmas Market, 13 PBR buildings & NPCs, 4× MSAA Contact AO + HDRI, 80k grass blades, shared 71-clip rig v2.0.0 & `Switch!` vs. Illfang | **[▶️ Play Now](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-001/)** · [Boss Fight](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-001/boss.html) · [`docs/demos/floor-001/`](./docs/demos/floor-001/) |
 | **🌲 Floor 003: Forest of Wavering Mists 3D Prototype** | Interactive mist-memory forest, bronze & silencing bells, and mist waterfall exploration by `@BearTechnician` | **[▶️ Play Now](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-003/)** · [`docs/demos/floor-003/`](./docs/demos/floor-003/) |
@@ -60,6 +60,7 @@ This project is a **Data-Driven Game Architecture**: floor files (`environment.y
 | **🏛️ Floor 087: Silverscour & Folded-Steel Sanctuary 3D Showcase** | By `@momo4091`: first/third-person walkable showcase from Silvernest Town across the stone bridge & plains to the sanctuary & Garden of Purity; mobile & gamepad support (exploration only, no combat) | **[▶️ Walk Showcase](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-087/?lang=en)** · [`docs/demos/floor-087/`](./docs/demos/floor-087/) |
 | **🕰️ Floor 090: Celestial Corridor 1:1 3D World (v5.8)** | Final-ten outpost by `@tommykm`: towering eccentric cold-steel megaclock & 12s pendulum, terraced Lamplight Corridor mountain town, Starspark Tavern, cantilevered marble gallery overlooking 89 floors, roofless sword mound & 224 local SFX/BGM files | **[▶️ Play Now](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-090/)** · [`docs/demos/floor-090/`](./docs/demos/floor-090/) |
 | **🌸 Floor 093: Undawned Sakura Court & Oathkeep City 3D 4-Map Build** | By `@NatsusakaCalice`: Three.js r187 4 interconnected maps (Oathkeep City, Cherry Avenue, Sakura Mountain & Undawned Sakura Court Boss fight), 2 AI party members & oath system, bilingual EN/ZH, desktop + mobile touch controls | **[▶️ Play Now](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-093/?lang=en)** · [`docs/demos/floor-093/`](./docs/demos/floor-093/) |
+| **🌙 Floor 095: Beneath the Starry Sea and Bright Moon 3D Prototype** | By `@ABSDEATH`: 1.30 km prototype with a shared water ground, a stone Colosseum wall, anime Kirito, flight / third-person / first-person views, and shared login, menu, quest, shop and save. The designed desert, snow mountain, forest, city, monsters and bosses are not placed yet | **[▶️ Play Now](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-095/)** · [`docs/demos/floor-095/`](./docs/demos/floor-095/) |
 
 <details>
 <summary>🧪 Expand 1 Pure 2D Data-Driven Mechanic Prototype (F011 Bridge Load Physics)</summary>

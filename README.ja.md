@@ -18,11 +18,11 @@
 
 ---
 
-## 🎮 設定資料だけじゃない！今すぐ遊べる 40 の実機階層（39の3D＋1つの純2D原型）＆開発者ハブ
+## 🎮 設定資料だけじゃない！今すぐ遊べる 41 の実機階層（40の3D＋1つの純2D原型）＆開発者ハブ
 
-本企画は **データ駆動型（Data-Driven）ゲーム設計** を採用しており、各層の YAML/JSON データと連動する **40 のブラウザ実機プレイ可能階層**（**39 の 3D WebGL／WebGPU ワールド・ボス戦スライス・マップ閲覧・原型**＋**1 つの純 2D インタラクティブ原型**；第 20・31・34 層は 2D 入口も併設）、**6 つの全層共用開発者ハブ／ラボ**、そして **テキスト潜行エンジン** がすでに稼働しています：
+本企画は **データ駆動型（Data-Driven）ゲーム設計** を採用しており、各層の YAML/JSON データと連動する **41 のブラウザ実機プレイ可能階層**（**40 の 3D WebGL／WebGPU ワールド・ボス戦スライス・マップ閲覧・原型**＋**1 つの純 2D インタラクティブ原型**；第 20・31・34 層は 2D 入口も併設）、**6 つの全層共用開発者ハブ／ラボ**、そして **テキスト潜行エンジン** がすでに稼働しています：
 
-| 実機 3D ビルド（39の 3D WebGL／WebGPU ワールド・スライス・原型） | 内容 | 今すぐプレイ / ソース |
+| 実機 3D ビルド（40の 3D WebGL／WebGPU ワールド・スライス・原型） | 内容 | 今すぐプレイ / ソース |
 | :--- | :--- | :--- |
 | **🏰 第1層《はじまりの街》3Dワールド＆ボス戦** | 黒鉄宮ローズウィンドウ、石造街並み刷新＆季節限定クリスマスマーケット、13種のPBR建築・NPC、4× MSAA Contact AO＋HDRI、8万本の翡翠草原、共用アバター動作庫 v2.0.0（71モーション）＆イルファング戦 | **[▶️ 今すぐプレイ](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-001/)** · [ボス戦](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-001/boss.html) · [`docs/demos/floor-001/`](./docs/demos/floor-001/) |
 | **🌲 第3層《迷霧の森》3D散策プロトタイプ** | 層主 `@BearTechnician` 制作：記憶する霧、銅鈴と消音鈴、南縁の霧瀑探索 | **[▶️ 今すぐプレイ](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-003/)** · [`docs/demos/floor-003/`](./docs/demos/floor-003/) |
@@ -63,6 +63,7 @@
 | **🏛️ 第87層《銀蝕大地と摺鋼聖殿》3Dシーン展示（機構原型）** | 層主 `@momo4091` 制作：銀棲鎮から石橋・銀蝕平原を経て摺鋼聖殿と無垢の庭まで一／三人称で散策。モバイル＆ゲームパッド対応（散策のみ・戦闘なし） | **[▶️ シーン散策](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-087/)** · [`docs/demos/floor-087/`](./docs/demos/floor-087/) |
 | **🕰️ 第90層《蒼穹回廊》1:1 3D実機ワールド（v5.8）** | 層主 `@tommykm` 制作（最終10層前哨）：頭上を覆う冷白鋼の巨大時計＆12秒振子、守灯廊の立体山城、星火大酒場、下層89層の灯火を望む白大理石展望回廊、星海の剣塚＆224音源 | **[▶️ 今すぐプレイ](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-090/)** · [`docs/demos/floor-090/`](./docs/demos/floor-090/) |
 | **🌸 第93層《未暁桜庭と守誓騎士城》3D 4マップ試遊版** | 層主 `@NatsusakaCalice` 制作：Three.js r187 で 4 マップを接続（守誓騎士城・桜並木道・桜花山・眠桜庭ボス戦）、AI 仲間 2 名と誓約システム、中英対応、PC キーボード＆モバイルタッチ両対応 | **[▶️ 今すぐプレイ](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-093/)** · [`docs/demos/floor-093/`](./docs/demos/floor-093/) |
+| **🌙 第95層《星海皓月之下》3D原型** | 層主 `@ABSDEATH` 制作：直径 1.30 km の原型。地面は共用の水面、外周は石造りのコロッセオ壁、操作キャラクターはアニメ調のキリト。飛行・三人称・一人称を切り替えられ、共用のログイン、メニュー、クエスト、ショップ、セーブを接続。設計上の砂漠、雪山、森林、都市、モンスター、ボスはまだ配置していない | **[▶️ 今すぐプレイ](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-095/)** · [`docs/demos/floor-095/`](./docs/demos/floor-095/) |
 
 <details>
 <summary>🧪 純 2D データ駆動インタラクティブ原型を展開（1階層：第11層荷重吊橋）</summary>
