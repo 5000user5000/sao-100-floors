@@ -16,6 +16,7 @@ import { DiscStory } from './quests.js';
 import { airUniforms } from './air.js';
 import { sight } from '../sight.js';
 import { LITE, createCrashGuard } from '../phone-lite.js';
+import { onSouthQuay } from './south-quay.js';
 import { PLACE_TEXT, SCENE_PLACES, HERO, FRONT, DECKED } from './places.js';
 import { LANDMARKS } from '../world-data.js';
 import { isEn, say, OUTER_PLACE_NAMES_EN, OUTER_PLACE_NOTES_EN, trFrozen } from '../i18n-en.js';
@@ -161,7 +162,7 @@ export class DiscWorld {
     for (const s of this.placer.place.spots) if (s[0] === 'niche') near({ x: s[1], y: NICHE_Y, z: s[3] }, say('避潮石龕', 'Shelter Niche')); for (const p of this.places.values()) if (p.y > 19.5) near(p, isEn() ? (OUTER_PLACE_NAMES_EN[p.id] || p.name) : p.name); return best;
   }
 
-  siteAt(x, z) { for (const k of SCENE_KEYS) { const p = this.places.get(k); if (p && (x - p.cx) ** 2 + (z - p.cz) ** 2 < p.r * p.r) return p; } const k = siteAt(x, z); return k ? this.places.get(k) : null; }
+  siteAt(x, z) { if (onSouthQuay(x, z)) return this.places.get('market'); for (const k of SCENE_KEYS) { const p = this.places.get(k); if (p && (x - p.cx) ** 2 + (z - p.cz) ** 2 < p.r * p.r) return p; } const k = siteAt(x, z); return k ? this.places.get(k) : null; }
 
   /** 地表、摩擦與所在區域，格式與 getFloor15Surface 相同 */
   surface(x, z, y, waterY, out) {
