@@ -1,4 +1,4 @@
-// AI-assisted · human_reviewed: true
+// ai_assisted: true · human_reviewed: false
 // Node 22.7+ · node --test floors/floor-054/tests/check-journey.mjs
 // 直接呼叫遊戲的任務事件。模擬瀏覽器儲存，未測實機 IndexedDB、對話操作或戰鬥平衡。
 import assert from 'node:assert/strict';
@@ -598,3 +598,63 @@ for(const size of [6,36])for(const playerLast of [true,false]){
    assert.equal(db.read().player.exp,after.player.exp);
  });
 }
+
+for (const [step,before,amount] of [['pocket','lining',180],['sheet','folded',160]]) {
+  test(step+' · 存檔失敗不換景，重試只觸發一次，重讀仍有紀錄', async t => {
+    const db=storage(t),j=await start(t);
+    await advance(j,before);
+    const previous=db.raw;
+    db.failCommit=true;
+    await assert.rejects(j.record(step));
+    assert.equal(j.has(step),false);
+    assert.equal(db.raw,previous);
+    db.failCommit=false;
+    assert.equal(await j.record(step),true);
+    assert.equal(await j.record(step),false);
+    const again=await start(t);
+    assert.equal(again.has(step),true);
+    assert.equal(await again.record(step),false);
+    assert.equal(again.col,amount);
+  });
+}
+
+for(const firstDance of ['rain','boat']){
+  for(const [route,other] of decisions){
+    test(firstDance+' × '+route+' 雙月可插在花冠門前後，重讀、跨頁重送都不改報酬',async t=>{
+      const db=storage(t);
+      let j=await start(t);
+      await j.record('brief',{invitation:true});
+      await assert.rejects(j.record('sketch'),/Missing first dance/);
+      await j.record('dance',{firstDance});
+      await advance(j,route);
+      await assert.rejects(j.record('glint'),/Missing prerequisite/);
+      await assert.rejects(j.record('moons'),/Missing prerequisite/);
+      const old=db.raw;
+      j=await start(t);assert.equal(db.raw,old);
+      assert.equal(j.has('sketch'),false);
+      if(firstDance==='boat')await advance(j,'sample','cleared');
+      const col=j.col;
+      for(const key of ['sketch','glint','moons']){
+        const second=await start(t);
+        assert.equal(await j.record(key),true);
+        assert.equal(await second.record(key),false);
+        j=await start(t);
+        assert.equal(j.has(key),true);assert.equal(j.has(other),false);
+        assert.equal(j.world.firstDance,firstDance);
+        assert.equal(j.col,col);
+        if(key==='sketch')await assert.rejects(j.record('moons'),/Missing prerequisite/);
+      }
+      if(!j.complete)await advance(j,'sample','cleared');
+      assert.equal(j.col,1200);
+    });
+  }
+}
+test('沒有首舞紀錄的通關舊檔不補寫雙月或捏造舞伴',async t=>{
+  const doc=createDefault(54);
+  doc.world_flags.flag_f054_cleared=true;
+  const db=storage(t,JSON.stringify(doc)),before=db.raw;
+  const old=await start(t);
+  assert.equal(old.complete,true);
+  for(const k of ['sketch','glint','moons'])await assert.rejects(old.record(k),/Missing first dance/);
+  assert.equal(db.raw,before);assert.equal(old.world.firstDance,undefined);
+});

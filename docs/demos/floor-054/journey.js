@@ -1,4 +1,4 @@
-// AI-assisted · human_reviewed: true
+// ai_assisted: true · human_reviewed: false
 import { openSave, getFlag, memoryAdapter, devFromURL } from '../../shared/aincrad-save/save.js';
 
 const flag = key => 'flag_f054_' + key;
@@ -9,7 +9,8 @@ const endings = ['shared','split'];
 const needs = {
   cleared:['sample'],
   short:['receipt'], long:['receipt'], shared:fittings, split:fittings,
-  pocket:['lining'], sheet:['folded']
+  pocket:['lining'], sheet:['folded'],
+  sketch:['brief'], glint:['sketch'], moons:['glint']
 };
 const awards = {cleared:1200, shared:850, split:850, pocket:180, sheet:160};
 // Older saves can already be in the party, inside the gallery or past the fight.
@@ -67,6 +68,8 @@ export async function journey() {
         }
         if (Object.hasOwn(changes,'firstDance') || (key!=='brief'&&Object.hasOwn(changes,'invitation')))
           throw Error('Invalid dance state');
+        if (['sketch','glint','moons'].includes(key) && !['rain','boat'].includes(world.firstDance))
+          throw Error('Missing first dance');
         if (routes.includes(key)) {
           if(world.invitation&&!world.firstDance)throw Error('Attend the Starfin Ball first');
           if (routes.some(known) || known('cleared')) return false;

@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: true · MIT
+// ai_assisted: true · human_reviewed: false · MIT
 import {trailLabel} from './terrain.js';
 import {L,$} from './hud.js';
 
@@ -29,13 +29,18 @@ export function routeMap(g,journal,ui,objective,walk){
   }).join('');
   const stops=Object.entries(nodes).map(([id,[x,y,label]])=>{
     const now=id===current,lit=seen.has(id),left=['shop','inn','lake','ball'].includes(id);
-    const mark=objectiveNode===id?'<path d="M11 0l6 -6 6 6 -6 6Z" fill="#ffc349" stroke="#fff4bf"/><text x="28" y="4" fill="#ffde94">'+(id==='north'&&objective.id==='rain'?L('小雨','Rain'):'')+'</text>':'';
-    return '<g transform="translate('+x+' '+y+')">'+mark+'<circle r="'+(now?7:4)+'" stroke="'+(now?'white':'#e7ca90')+'" fill="'+(now?'#22cfc3':lit?'#f9ca7e':'#192f45')+'"/><text x="'+(left?0:-13)+'" y="'+(left?-12:4)+'" text-anchor="'+(left?'middle':'end')+'" fill="'+(now?'#91fff3':lit?'#ffd694':'#cee1e7')+'">'+label+'</text></g>';
+    // Move the two junction labels and the recruit off the east-west paths.
+    const dy=id==='inn'?17:left||id==='town'||id==='north'?-10:4;
+    const mark=objectiveNode===id?'<path d="M11 0l6 -6 6 6 -6 6Z" fill="#ffc349" stroke="#fff4bf"/><text x="28" y="-9" fill="#ffde94">'+(id==='north'&&objective.id==='rain'?L('小雨','Rain'):'')+'</text>':'';
+    return '<g transform="translate('+x+' '+y+')">'+mark+'<circle r="'+(now?7:4)+'" stroke="'+(now?'white':'#e7ca90')+'" fill="'+(now?'#22cfc3':lit?'#f9ca7e':'#192f45')+'"/><text x="'+(left?0:-13)+'" y="'+dy+'" text-anchor="'+(left?'middle':'end')+'" fill="'+(now?'#91fff3':lit?'#ffd694':'#cee1e7')+'">'+label+'</text></g>';
   }).join('');
   const tasks=[objective.text];
-  if(!journal.coatComplete)tasks.push(L('長衣　','Coat · ')+(objective.side?.text||(!has('receipt')?L('在花冠鋪找朔姨','Shuo at the florist'):!has('short')?L('桂花攤找禾沫','Hemo'):!has('long')?L('掛燈亭找柏岑','Baicen'):L('交票給朔姨','Return tickets'))));
+  if(!journal.coatComplete)tasks.push(L('長衣　','Coat · ')+(g.zone==='outside'&&objective.side?.text||(!has('receipt')?L('在花冠鋪找朔姨','Shuo at the florist'):!has('short')?L('桂花攤找禾沫','Hemo'):!has('long')?L('掛燈亭找柏岑','Baicen'):L('交票給朔姨','Return tickets'))));
   if(!has('pocket'))tasks.push(L('手套　','Glove · ')+(has('lining')?L('把樣片交給朔姨','Show Shuo the sample'):L('野外東側的湖畔花庭','East of the cliff path')));
   if(!has('sheet'))tasks.push(L('床單　','Sheet · ')+(has('folded')?L('交木栓給禾沫','Return the latch to Hemo'):w.laundry?L('到旅店外側南窗','Outside the inn’s south window'):L('出北門後靠左','West past the gate')));
+  if(w.firstDance)tasks.push(L('雙月　','Moons · ')+(has('moons')?L('畫上多了一雙小腳印','Little prints on the drawing'):
+    has('glint')?L('在釣台按 C 往身後看','Press C at the pier to look back'):
+    has('sketch')?L('到星降湖釣台看倒影','Follow the reflection from the pier'):L('看看花冠鋪的編花檯','Check the florist’s workbench')));
   if(seen.has('lake'))tasks.push(L('星降湖　空鉤觀鯨／拋竿釣魚','Lake · Whale watch / Cast a line'));
   if(has('receipt')||journal.coatComplete)tasks.push(L('守燈小徑　','Lantern path · ')+(has('split')?L('改衣後走大路','Main road after tailoring'):!has('shared')?L('需選輪穿','Share the coat first'):!has('sample')?L('先開花冠門','Open the arch first'):L('掛燈亭可通迴廊','Lanterns → Gallery')));
   ui.say(L('月桂城與星降湖','Laurel City & Starfall Lake'),tasks.join('\n'),[[L('收起地圖　M','Close map  M')],...(walk?[[trailLabel(g,journal),walk]]:[])],L('行跡　／　青色所在區　金點已造訪　◆ 目標','ATLAS   /   CYAN · HERE     GOLD · VISITED   ◆ GOAL'));

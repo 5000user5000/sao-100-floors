@@ -1,8 +1,9 @@
-// ai_assisted: true · human_reviewed: true
+// ai_assisted: true · human_reviewed: false
 // 月桂城、星降湖、雲崖花徑與王冠迴廊入口。單位為公尺，向北為 -Z。使用 F001 的 Poly Haven CC0 貼圖。
 import * as T from 'three';
 import {LAKE_TURN,lanternPavilion} from './lake-landmarks.js';
 import {innFront} from './inn-front.js';
+import {petalHeight,flowerSlope} from './petal-run.js';
 import {meadow,windAt} from './flowers.js';
 import {flowerCart,flowerSign} from './flower-cart.js';
 import {lakeApproach} from './signpost.js';
@@ -1510,6 +1511,7 @@ export function createOutside(group) {
     box('iron',bronze,-5.16,1.18,-32+.24*d,.32,.067,.086,0,.11*d);
   }
   groundShadow(-5.26,-32,2.17,3.39);
+  flowerSlope({face,box,drum,solid});
   const wind=finish(),blossoms=meadow(group);
   const lake=new T.PlaneGeometry(91,129,91,4).rotateX(-Math.PI/2);
   lake.setAttribute('depth',new T.BufferAttribute(fillDepth(lake.attributes.position.array,0,x=>12.91-(x+45.5)),1));
@@ -1570,7 +1572,7 @@ export function createOutside(group) {
     calf?.(t*1.65+.74,12.66+reach-1.18,1.35+.36*Math.cos(progress*4.93),
       mid+crossing-lead,.72,.13*Math.cos(progress*4.6),turn-.094,led?.06:.29);
   }
-  return {update,colliders,overlook};
+  return {update,colliders,overlook,height:petalHeight};
 }
 
 export { bake, atmosphere };

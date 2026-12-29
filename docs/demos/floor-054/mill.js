@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: true
+// ai_assisted: true · human_reviewed: false
 // 月桂王街、月桂宮正殿、花庭甲。座標為公尺，生物面向 +Z。
 import * as T from 'three'
 
@@ -168,13 +168,118 @@ function footprint(parent,w,d) {
   return m
 }
 
-export function createBeetle() {
+// A folded elytron, from its dark hinge to its ivory tip. Both silhouettes
+// reuse one indexed shape and one instanced draw, hidden between attacks.
+function petalMesh(root,count){
+  const g=new T.BufferGeometry(),points=[],colors=[],index=[]
+  const rim=new T.Color(0xffecad),rose=new T.Color(0xe73d79),tip=new T.Color(0xffcedb)
+  const ribs=[-1,-.87,-.08,0,.08,.87,1]
+  for(let j=0;j<=10;j++){
+    const v=j/10,w=.028+.285*sin(PI*v)**.7
+    for(const [i,u] of ribs.entries()){
+      const k=points.length/3
+      points.push(u*w,.145*sin(PI*v)+.075*v**3-.27*w*Math.abs(u),v)
+      const c=Math.abs(u)===1||!u?rim:rose.clone().lerp(tip,v*v)
+      const light=(.45+.64*v)*(u<0?.85:1)
+      colors.push(c.r*light,c.g*light,c.b*light)
+      if(i&&j)index.push(k-8,k-1,k,k-8,k,k-7)
+    }
+  }
+  g.setAttribute('position',new T.Float32BufferAttribute(points,3))
+  g.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+  g.setIndex(index);g.computeVertexNormals()
+  const mat=enamel(.43,.16);mat.side=T.DoubleSide
+  const petals=new T.InstancedMesh(g,mat,count)
+  petals.frustumCulled=false;root.add(petals)
+  return petals
+}
+function shellFan(root){
+  const petals=petalMesh(root,8),arm=new T.Object3D()
+  petals.visible=false
+  return (bloom,impact,fold,lunge)=>{
+    petals.visible=bloom>0||impact>0||fold>0
+    if(!petals.visible)return
+    petals.count=fold?4:8
+    for(let i=0;i<petals.count;i++){
+      const s=i%2?1:-1
+      if(fold){
+        const high=i<2
+        arm.position.set(s*(high?.235:.34),high?.59:.45,-.51-.07*fold)
+        arm.rotation.set(high?.045:-.028,s*(high?-.14:-.19),s*(high?.48:1.24),'YXZ')
+        arm.scale.set(.91*fold,1,(high?1.56:1.38)*Math.sqrt(fold))
+      }else{
+        const a=i*TAU/8+PI/8,out=impact?1-impact:0
+        const radius=.19+(impact?out*1.61:0)
+        arm.position.set(radius*sin(a),.6+.13*bloom*(1-lunge)+.44*sin(PI*out)-.39*out,radius*cos(a)-.10)
+        arm.rotation.set((-.86+.27*bloom)*(1-lunge)*(1-out),a,s*(.13+out*.72),'YXZ')
+        const size=impact?impact**1.55:bloom
+        arm.scale.set(1.13*size,size,(1.21+.16*lunge)*size)
+      }
+      arm.updateMatrix();petals.setMatrixAt(i,arm.matrix)
+    }
+    petals.instanceMatrix.needsUpdate=true
+  }
+}
+
+// The same ribbed petals tile the bundle. Their centres spin one radian
+// per radius travelled, then scatter from the point of contact.
+export function createPetalBall(){
+  const root=new T.Group(),core=new Part(),count=34
+  core.oval(0xb42758,0,0,0,.51,.51,.51)
+  const seed=core.bake(root,enamel(.71,.12)),petals=petalMesh(root,count)
+  const arm=new T.Object3D(),axis=vec(1,0,0),turn=new T.Quaternion()
+  const tiles=Array.from({length:count},(_,i)=>{
+    const az=i*2.399963,lat=Math.acos(1-2*(i+.5)/count)
+    const n=vec(sin(az)*sin(lat),cos(lat),cos(az)*sin(lat))
+    arm.quaternion.setFromUnitVectors(up,n)
+    arm.rotateY(az+.72);arm.rotateX(.31)
+    const base=vec(0,0,-.27).applyQuaternion(arm.quaternion).addScaledVector(n,.53)
+    return {az,base,q:arm.quaternion.clone()}
+  })
+  return {root,update(roll,scatter,size){
+    root.visible=size>.01&&scatter<1
+    if(!root.visible)return
+    turn.setFromAxisAngle(axis,roll)
+    root.scale.setScalar(size)
+    seed.visible=scatter<.3
+    seed.scale.setScalar(Math.max(.01,1-3*scatter))
+    for(let i=0;i<count;i++){
+      const {az,base,q}=tiles[i],d=scatter*(.73+.33*(i%4))
+      arm.position.copy(base).applyQuaternion(turn)
+      arm.quaternion.multiplyQuaternions(turn,q)
+      if(scatter){
+        arm.position.x+=sin(az)*d
+        arm.position.y+=sin(scatter*PI)*(.53+.25*(i%4))-.65*scatter
+        arm.position.z+=cos(az)*d
+        arm.rotateZ(scatter*az*.22)
+      }
+      arm.scale.set(.92,.74,.62).multiplyScalar(1-scatter)
+      arm.updateMatrix();petals.setMatrixAt(i,arm.matrix)
+    }
+    petals.instanceMatrix.needsUpdate=true
+  }}
+}
+
+export function createBeetle(pusher=false) {
   const root=new T.Group(), carapace=joint(root), shell=new Part(), eyes=new Part()
-  const coat=enamel(.3,.28), legMat=enamel(.45,.15), legs=[]
+  const coat=enamel(.3,.28), legMat=enamel(.45,.15), legs=[],fan=pusher?null:shellFan(root)
   footprint(root,1.85,1.96)
   shell.oval(black,0,.34,-.09,.45,.34,.59)
   shell.oval(blue,0,.38,.34,.37,.28,.3)
   for(const s of [-1,1]){
+    if(pusher){
+      // Broad, forked scoops cradle the petals on either side of the head.
+      const a=[s*.31,.28,.43],b=[s*.6,.43,.81],c=[s*.56,1,.89],d=[s*.37,.7,.56]
+      shell.panel(0x276570,a,b,c,d)
+      shell.panel(0x22414d,d,c,b,a)
+      shell.bar(gold,...a,...b,.053,.046)
+      shell.bar(gold,...b,...c,.049,.014)
+      shell.bar(cream,...c,...d,.019,.04)
+      shell.bar(ember,...a,...c,.031,.015)
+      shell.oval(0xffb547,s*.36,.51,-.2,.181,.286,.51,[.24,0,-s*.46])
+      shell.oval(0x2f5657,s*.434,.61,-.24,.109,.158,.39,[.24,0,-s*.46])
+      shell.bar(gold,s*.38,.67,-.16,s*.51,1.04,-.81,.082,.01)
+    }
     shell.oval(0x218a84,.2*s,.43,-.16,.253,.31,.5,[0,0,-s*.12])
     for(let i=0;i<3;i++){
       shell.oval(i===1?cream:gold,.33*s,.662-.03*i,.06-i*.22,.055,.025,.07)
@@ -219,26 +324,36 @@ export function createBeetle() {
     }
     legs.push(limbs.bake(root,legMat))
   }
-  return {root,update(t,dt,{speed=0,attack=0,hit=0,charge=0,stun=0}={}){
-    const lunge=sin(PI*attack),fold=charge*charge*(3-2*charge)
+  return {root,update(t,dt,{speed=0,attack=0,impact=0,hit=0,charge=0,stun=0,push=0,tilt=0}={}){
+    const fold=T.MathUtils.smoothstep(charge,.14,.88)
+    const bloom=T.MathUtils.smoothstep(attack,0,.61)
+    const lunge=impact||T.MathUtils.smoothstep(attack,.72,1)
+    fan?.(bloom,impact,fold,lunge)
     const stagger=Math.min(1,stun*3)
-    carapace.scale.y=1-.32*fold-.09*stagger
-    carapace.rotation.x=.22*lunge-.28*hit+.24*fold-.12*stagger
+    carapace.scale.y=1-.36*fold-.09*stagger-.15*lunge
+    carapace.rotation.x=.19*lunge-.28*hit+.18*fold-.12*stagger-.075*bloom*(1-lunge)
     carapace.rotation.z=.215*stagger*sin(t*17)
     carapace.position.x=.06*stagger*cos(t*17)
-    carapace.position.y=.02*sin(5*t)+.08*lunge+.028*speed+.027*stagger+.18*fold
-    carapace.position.z=.2*lunge-.17*fold-.055*stagger
+    carapace.position.y=.02*sin(5*t)+.05*lunge+.028*speed+.027*stagger+.073*fold+.084*bloom*(1-lunge)
+    carapace.position.z=.22*lunge-.17*fold-.055*stagger
+    if(pusher){
+      carapace.rotation.x+=.18*push-.33*Math.abs(tilt)
+      carapace.rotation.z+=tilt*.91
+      carapace.position.y+=.046*push+.055*Math.abs(tilt)
+      carapace.position.z+=push*(.088+.034*sin(t*18))
+      carapace.scale.y-=.19*push
+    }
     for(const [i,leg] of legs.entries()){
       // Pull the knees in first, then lock both tripods against the ground.
       const tuck=1-(1-charge)**3
-      leg.scale.set(1-.39*tuck+.16*stagger,1-.35*fold-.16*stagger,1-.39*tuck)
+      leg.scale.set(1-.39*tuck+.16*stagger+.21*bloom,1-.35*fold-.16*stagger,1-.39*tuck)
       leg.rotation.y=.09*stagger*sin(t*13+i*PI)
       leg.position.z=speed*.12*cos(19*t+i*PI)-.092*fold
       leg.position.y=speed*.088*max(0,sin(19*t+i*PI))
     }
     gaze.material.color.set(stun>0?0x87d9ff:charge>.5?0xff5624:0xffffff)
     coat.emissive.set(stun>0?0x49c4af:0xff8726)
-      .multiplyScalar(.81*hit+.28*lunge+(.18+.1*sin(t*26))*fold+.13*stagger)
+      .multiplyScalar(.81*hit+.22*bloom+.28*lunge+(.18+.1*sin(t*26))*fold+.13*stagger)
   }}
 }
 

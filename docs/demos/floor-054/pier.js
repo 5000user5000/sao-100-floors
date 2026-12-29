@@ -1,9 +1,8 @@
-// MIT · ai_assisted: true · human_reviewed: true
+// MIT · ai_assisted: true · human_reviewed: false
 import {cast,lakeFish,creel} from './angling.js';
 import {L,$} from './hud.js';
 
-export function fishingPier(practice,climate,seed){
-  const bag=creel(practice);
+export function fishingPier(practice,climate,seed,bag=creel(practice)){
   return function fish(close){
     const box=document.createElement('dialog'),hud=$('#hud'),prev=hud.hidden;
     hud.hidden=true;box.id='casting';

@@ -1,6 +1,7 @@
-// ai_assisted: true · human_reviewed: true · MIT
+// ai_assisted: true · human_reviewed: false · MIT
 // 星降湖・觀潮廊。岸邊、廊橋和倒影與街上共用材質，時段由玩家存檔決定。
 import * as T from 'three';
+import {moonlight,lakeLight} from './moonlight.js';
 import {lanternPavilion} from './lake-landmarks.js';
 import {bake,atmosphere} from './outside.js';
 import {skin,sail,makeWhale} from './ball-sky.js';
@@ -308,7 +309,7 @@ export function createLakeshore(group){
     }
     box('stone',slate,x,base+.995,z,.22,.139,10.74);
     for(let i=0;i<3;i++){
-      const y=base+5.53+.75*i;
+      const y=base+5.46+.52*i;
       drum('iron',gilt,line+.898,y,z,2.38-i*.68,.128);
       for(let j=0;j<10;j++){
         const a=j*tau/10;
@@ -436,7 +437,7 @@ export function createLakeshore(group){
 
   const wind=finish(),sun=new T.Vector3(.4,.7,-.2).normalize();
   const breeze=atmosphere(group,lights,rand,sun);
-  const water=reflection(group,sun);
+  const moons=moonlight(group),water=reflection(group,sun,moons.clock);
   const maps=[skin(rand),sail(rand)];
   const adult=makeWhale(group,...maps,false,false,rand);
   const calf=makeWhale(group,...maps,true,false,rand);
@@ -450,7 +451,7 @@ export function createLakeshore(group){
     waiting=dialog;
     localT=8.3;
   }
-  return {height,bounds:[10,-23,20],colliders,observe,update(t,dt,p,world={}){
+  return {height,bounds:[10,-23,20],colliders,observe,update(t,dt,p,world={},has,vista=0){
     // Start with the shadow crossing the steps, then the broader tail and
     // white calf in front of the pavilion. The same pair trades places.
     if(!waiting?.open){waiting=null;localT+=dt}
@@ -469,13 +470,14 @@ export function createLakeshore(group){
     fly(adult,1.081,-lead,8.03+.41*Number(led),1.25*t);
     fly(calf,.653,lead,5.873,1.61*t+.7);
     pass();
+    return moons.update(led,vista,dt,t);
   }};
 }
 
 // A small, clipped planar reflection keeps whales, the opposite bank and
 // the lanterns in the shared water's ripples. Only selected lake geometry
 // and the existing lights are visible to the reflected camera.
-function reflection(group,sun){
+function reflection(group,sun,passTime){
   const water=createWaterMaterial(T,{preset:'harbor',waveScale:.337,waveHeight:.047,
     deep:[.006,.097,.171],shallow:[.052,.38,.422],waveSpeed:.71,ripple:.074,
     fresnel:.71,glint:232,alpha:[.89,.981]});
@@ -490,9 +492,10 @@ function reflection(group,sun){
   const plane=new T.Plane(),up=new T.Vector3(0,1,0),clip=new T.Vector4(),q=new T.Vector4();
   water.material.customProgramCacheKey=()=>'054-water-mirror';
   water.material.onBeforeCompile=shader=>{
+    shader.uniforms.uPass=passTime;
     shader.uniforms.reflectedView={value:vp};
     shader.uniforms.lagoon={value:target.texture};
-    shader.fragmentShader='uniform sampler2D lagoon; uniform mat4 reflectedView;\n'+shader.fragmentShader
+    shader.fragmentShader='uniform float uPass; uniform sampler2D lagoon; uniform mat4 reflectedView;\n'+shader.fragmentShader
       .replace('float t = uTime;',`
         p += vec2(noiseW(p*.24+uTime*.47),noiseW(p.yx*.21-uTime*.26))*4.2;
         float t = uTime;
@@ -503,6 +506,7 @@ function reflection(group,sun){
         vec2 warp=n.xz*vec2(.074,.129);
         vec3 reflection=texture2D(lagoon,clamp(mirrorUV+warp,.004,.996)).rgb;
         c=mix(c,reflection*vec3(.86,.93,.99),.37+.41*fr);
+        ${lakeLight}
         float scum =`);
   };
   const foreground=new Set(['054-outside-stone','054-outside-paint','054-outside-wall',

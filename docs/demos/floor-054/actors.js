@@ -1,7 +1,9 @@
-// ai_assisted: true · human_reviewed: true · MIT
+// ai_assisted: true · human_reviewed: false · MIT
 // Original F054 characters. Garment patterns and the skeleton share bind-space
 // coordinates (metres, forward +Z). Bind-space grain follows the skin.
 import * as T from 'three';
+import {weave} from './actor-laurel.js';
+import {features,gestures} from './actor-gesture.js';
 
 const {sin, cos, PI, pow} = Math;
 const TAU = 2 * PI;
@@ -49,7 +51,7 @@ function tailor(bones, surface) {
       const [y,rx,rz,z=0,x=0,bind=bone] = rows[j];
       const p = v(x+rx*sin(angle),y,z+rz*cos(angle));
       const brightness = drape?.(p,angle,j,i) ?? 1;
-      point(p,color,p.bind ?? bind,brightness);
+      point(p,p.tint??color,p.bind ?? bind,brightness);
     });
   }
   function oval(bone, color, x,y,z,w,h,d,n=9,r=5) {
@@ -134,7 +136,7 @@ function tailor(bones, surface) {
     skin.boundingSphere = new T.Sphere(v(0,1,0),metallic ? 2.65 : 1.65);
     return skin;
   }
-  return {dress,oval,ribbon,finish};
+  return {dress,oval,ribbon,finish,vertexCount:()=>positions.length/3};
 }
 
 export function createActor(kind='hero',guest=null) {
@@ -161,7 +163,7 @@ export function createActor(kind='hero',guest=null) {
   const root = new T.Group();
   root.name='f054-'+(guest?'guest':kind);
   const bones = [];
-  const {dress,oval,ribbon,finish}=tailor(bones,surface);
+  const {dress,oval,ribbon,finish,vertexCount}=tailor(bones,surface);
   const rings=hero ? 20 : 12;
   function bone(parent,name,x,y,z) {
     const b = new T.Bone();
@@ -177,7 +179,11 @@ export function createActor(kind='hero',guest=null) {
   const head = bone(neck,'Head',0,.092,0);
   const locks=rain?bone(head,'Ponytail',-.06,.117,-.157):null;
   const eyes = bone(head,'Eyes',0,.055,.128);
+  const wink=bone(eyes,'Wink',-.045,0,0);
   const mouth = bone(head,'Mouth',0,-.007,.126);
+  const brows=[-1,1].map(s=>bone(head,'Brow'+s,s*.047,.091,.121));
+  const corners=[-1,1].map(s=>bone(mouth,'Lip'+s,s*.019,.003,0));
+  const expression=features({eyes,wink,mouth,brows,corners,kind});
   const cape = bone(chest,'socket_cape_root',0,.125,-.1);
   const scarf = bone(cape,'Scarf',.045,.067,-.065);
   const tassel = bone(scarf,'Fringe',.077,-.23,-.135);
@@ -480,11 +486,18 @@ export function createActor(kind='hero',guest=null) {
       // Gold clasps and a braided closure at the collar.
       ribbon(cape,gold,[[s*.152,1.362,.157,.012],[s*.107,1.324,.193,.008],
         [s*.054,1.309,.202,.007],[0,1.303,.208,.007]],6);
+      ribbon(cape,ivory,[[s*.135,1.363,.17,.001],[s*.071,1.342,.194,.004],
+        [s*.045,1.341,.198,.004],[0,1.335,.201,.002]],6);
+      ribbon(cape,brass,[[s*.078,1.315,.204,.002],[s*.05,1.294,.206,.009,.004],
+        [s*.056,1.274,.212,.0001]],6);
       oval(cape,brass,s*.152,1.356,.157,.027,.027,.023,9,5);
       oval(cape,'#a5dfe2',s*.154,1.357,.174,.018,.018,.013,9,5);
     }
   }
   if(hero) {
+    oval(cape,gold,0,1.3,.21,.024,.028,.01,8,4);
+    oval(cape,enamel,0,1.3,.219,.016,.021,.008,8,4);
+    ribbon(cape,brass,[[0,1.278,.212,.004],[0,1.246,.212,.013,.005],[0,1.208,.211,.0001]],6);
     // Split whale fluke over a falling star, stitched to the moving scarf.
     // Every stitch shares its support bone with the cloth underneath.
     for(const s of [-1,1]){
@@ -567,8 +580,8 @@ export function createActor(kind='hero',guest=null) {
   if(kind==='zhou'){
     // A short crimson band just above the shield-side brow.
     const band=(p,a)=>{p.y+=.014*sin(a)-.012*cos(a)};
-    dress(head,cloth,[[1.645,.175,.164],[1.684,.162,.164]],32,band);
-    dress(head,gold,[[1.646,.177,.166],[1.652,.176,.166]],32,band);
+    dress(head,cloth,[[1.645,.18,.175],[1.684,.173,.176]],32,band);
+    dress(head,gold,[[1.646,.182,.177],[1.652,.182,.177]],32,band);
     for(const s of [-1,1]){
       ribbon(head,gold,[[.127,1.658,.122,.002],[.134,1.677,.125,.012,.006],
         [.147+s*.018,1.702,.13,.001]],6);
@@ -598,35 +611,47 @@ export function createActor(kind='hero',guest=null) {
     ribbon(scarf,kind==='hero'?'#b52129':'#be7232',[[.038,1.425,-.161,.034,.019],[.012,1.291,-.246,.043,.021],
       [.052,1.159,-.286,.044,.018,[scarf,tassel,.4]],[.081,1.017,-.341,.052,.012,tassel],
       [.059,.939,-.327,.004,.006,tassel]],8);
+    // Inlaid twin seams follow the same weighted path as the trailing silk.
+    for(const d of [-1,1]){
+      ribbon(scarf,ivory,scarfPath.slice(1).map(([x,y,z,w,h,b])=>
+        [x+d*w*.72,y,z-h*.89,.0035,.0025,b]),5);
+    }
     ribbon(tassel,brass,[[.301,.942,-.37,.058,.014],[.313,.925,-.377,.059,.014]],10);
   }
 
   // Face, jaw and deliberately uneven locks. The skin shade is baked more
   // warmly into the tip of the nose, cheeks and ears.
+  const flush=new T.Color(skin).lerp(new T.Color('#d84c48'),.37);
   dress(head,skin,[[1.476,0,0,.047],[1.489,.047,.059,.05],
-    [1.516,.083,.081,.038],[1.551,.103,.102,.027],[1.596,.114,.112,.018],
+    [1.516,.083,.081,.038],[1.54,.10,.096,.03],[1.555,.106,.103,.026],
+    [1.57,.111,.108,.022],[1.596,.114,.112,.018],
     [1.627,.116,.117,.01],[1.684,.107,.108,.003],[1.725,.069,.08],[1.741,0,0]],hero?32:24,
-    (_,a)=> .93+.07*cos(a));
-  ribbon(head,skin,[[0,1.599,.125,.006,.004],[0,1.566,.131,.009,.011],
-    [0,1.551,.135,.014,.012],[0,1.547,.131,.006,.004]],8);
-  if(!guest)for(const s of [-1,1]){
-    ribbon(head,'#b36559',[[.002*s,1.549,.14,.001],[.009*s,1.55,.139,.002]],4);
-    ribbon(head,hair,[[.076*s,1.586,.114,.001],[.063*s,1.58,.126,.0015],
-      [.048*s,1.579,.13,.0002]],5);
-  }
-  const lash='#352134', eyeY=1.592;
+    (p,a,j)=>{if(j===4&&Math.abs(sin(a))>.39&&cos(a)>.59)p.tint=flush; return .93+.07*cos(a);});
+  ribbon(head,skin,[[0,1.599,.125,.004,.003],[0,1.566,.131,.007,.008],
+    [0,1.551,.132,.009,.01],[0,1.547,.13,.006,.004]],8);
+  const lash='#271a31', eyeY=1.592;
   for(const s of [-1,1]){
     oval(head,skin,s*.108,1.554,.007,.018,.033,.018);
     if(!porter)oval(head,brass,s*.116,1.516,.018,.008,.016,.009,7,4);
     const x=s*.045;
-    oval(eyes,'#f7e9df',x,eyeY,.121,.028,.019,.009,12,6);
-    oval(eyes,lash,x,eyeY,.129,.017,.020,.006,10,6);
-    oval(eyes,iris,x,eyeY-.003,.133,.015,.016,.004,10,5);
-    oval(eyes,lash,x,eyeY+.004,.136,.008,.011,.003,8,5);
-    oval(eyes,'#fff5da',x-.005,eyeY+.009,.139,.0048,.0048,.002,7,4);
-    ribbon(eyes,lash,[[s*.016,1.6,.13,.001],[s*.043,1.611,.135,.004],
-      [s*.063,1.609,.129,.004],[s*.079,1.606,.114,.0002]],6);
-    ribbon(head,hair,[[s*.021,1.623,.127,.002],[s*.053,1.636,.119,.005],[s*.078,1.626,.102,.001]],6);
+    const lid=s<0?wink:eyes;
+    // Follow the convex cheek toward the temple; the pale lower iris and
+    // matched catchlights remain visible under the warm hall lighting.
+    dress(lid,'#fff4e6',[[1.572,.007,.003,.123,x],[1.577,.022,.006,.124,x],
+      [1.592,.031,.008,.124,x],[1.606,.027,.007,.124,x],[1.611,0,0,.124,x]],12,
+      p=>{p.z-=(p.x-x)*s*.33;});
+    const ix=s*.043;
+    oval(lid,lash,ix,eyeY,.13,.019,.021,.005,12,6);
+    oval(lid,iris,ix,eyeY-.002,.134,.016,.017,.004,12,6);
+    oval(lid,lash,ix,eyeY+.005,.137,.010,.012,.003,9,5);
+    oval(lid,hero&&kind==='zhou'?'#ffc453':'#8be1d6',ix,eyeY-.013,.137,.008,.003,.001,7,4);
+    oval(lid,'#fffef6',ix-.007,eyeY+.008,.141,.005,.005,.002,7,4);
+    oval(lid,ivory,ix+.008,eyeY-.007,.14,.0025,.0025,.001,6,3);
+    ribbon(lid,lash,[[s*.015,1.598,.135,.001],[s*.031,1.61,.136,.003],
+      [s*.05,1.612,.137,.004],[s*.069,1.606,.128,.004],[s*.084,1.613,.113,.0002]],6);
+    ribbon(lid,lash,[[s*.055,1.576,.132,.001],[s*.065,1.578,.126,.0015],[s*.074,1.586,.117,.0003]],5);
+    ribbon(brows[(s+1)/2],hair,[[s*.018,1.623,.131,.001],[s*.042,1.63,.128,.004],
+      [s*.062,1.632,.117,.004],[s*.078,1.626,.102,.001]],6);
     if(shuo) {
       const path=[];
       for(let j=0;j<=16;j++) path.push([s*.049+.04*sin(TAU*j/16),1.585+.031*cos(TAU*j/16),.14,.0028]);
@@ -634,8 +659,8 @@ export function createActor(kind='hero',guest=null) {
     }
   }
   if(shuo) ribbon(head,brass,[[-.009,1.585,.14,.0025],[.009,1.585,.14,.0025]]);
-  ribbon(mouth,'#813849',[[-.019,1.53,.124,.0006],[.002,1.527,.127,.0024],
-    [.016,1.531,.124,.0007]],6);
+  ribbon(mouth,'#823445',[[-.021,1.533,.126,.0008,.001,corners[0]],[-.011,1.53,.127,.002],
+    [0,1.529,.128,.0027],[.011,1.53,.127,.002],[.021,1.533,.126,.0008,.001,corners[1]]],7);
   dress(head,hair,[[1.492,.089,.095,-.031],[1.574,.128,.133,-.015],
     [1.65,.139,.145,-.002],[1.714,.119,.121],[1.753,.079,.074],[1.769,0,0]],22,
     (p,a,j)=>{ p.y+=Math.max(0,cos(a))**2*Math.max(0,1-j/3)*.179;});
@@ -759,6 +784,36 @@ export function createActor(kind='hero',guest=null) {
     }
   }
 
+  // An asymmetric trail of light in the fringe, combed away from the eyes.
+  if(hero){
+    for(let j=-4;j<=4;j++) {
+      const x=j*.024, side=j<0?-1:1, bend=rain?.032:kind==='oak'?-.067:.012;
+      const tip=1.635-.019*cos(j*2.41)-.073*(Math.abs(j)/4)**5;
+      ribbon(head,j%2?hair2:hair,[[x*.22+bend,1.757,.047,.013,.005],
+        [x*.51+bend*.9,1.746,.094-2*x*x,.019,.008],
+        [x*.69+bend*.73,1.718,.126-2*x*x,.023,.009],
+        [x*.88+bend*.41,1.701,.15-3*x*x,.022,.008],
+        [x,1.681,.163-3*x*x,.017,.007],
+        [x-.014+side*.004,1.655,.165-3*x*x,.011,.005],
+        [x-.022+side*.012,tip,.157-3*x*x,.0003,.001]],7);
+      ribbon(head,hair3,[[x+.007,1.691,.171-3*x*x,.0001],
+        [x+.002,1.677+.002*j,.174-3*x*x,.004],
+        [x-.006,1.667,.173-3*x*x,.0001]],5);
+    }
+    if(rain||kind==='oak'){
+      for(let i=0;i<5;i++){
+        const a=i*TAU/5;
+        const x=.128+.022*sin(a), y=1.645+.022*cos(a);
+        ribbon(head,rain?(i%2?ivory:'#fbebd4'):brass,
+          [[.128,1.645,.111,.005],[x,y,.118,.011,.006],
+          [.128+.035*sin(a),1.645+.035*cos(a),.114,.001]],6);
+      }
+      oval(head,rain?gold:enamel,.128,1.645,.126,.012,.012,.008);
+    }
+  }
+  const chooseCrown=lead?weave({band:bone(head,'FloralWreath',0,.147,0),
+    dress,oval,ribbon,gold,ivory,vertexCount}):null;
+
   // Zhou's riveted heater shield. Bind the crest to the arm with the rim.
   if (kind==='zhou') {
     const anchor=limbs[1].hand;
@@ -873,13 +928,14 @@ export function createActor(kind='hero',guest=null) {
     upper.setFromEuler(target.set(pitch,.071*s,0));
     foot.quaternion.slerp(q.copy(lower).invert().multiply(upper),amount);
   }
+  const social=hero?gestures({limbs,chest,head}):null;
   let gait=0, movement=0, wave=0, parry=0;
   function update(t,dt,state={}) {
     const {speed=0,attack=0,heavy=false,dodge=0,guard=false,hit=0,talk=false}=state;
-    if(hilt){
+    if(hero){
       const stowed=!!state.sheathed && !attack && !guard;
       blade.visible=!stowed;
-      hilt.scale.setScalar(stowed?1:.00001);
+      if(hilt)hilt.scale.setScalar(stowed?1:.00001);
     }
     movement=mix(movement,speed,1-Math.exp(-dt*17));
     wave=talk&&!dt?1:mix(wave,talk?1:0,1-Math.exp(-dt*10));
@@ -921,8 +977,13 @@ export function createActor(kind='hero',guest=null) {
     head.rotation.y+=glance*(rain?.34:kind==='zhou'?-.39:guest?.32:-.13);
     head.rotation.z+=(rain?.118:.053)*glance;
     chest.rotation.z+=.021*rest*sin(t*1.61);
-    eyes.scale.y=.09+.64*smooth(Math.abs(t%3.71-1.88),.012,.096);
-    mouth.scale.y=1+wave*(.93+.9*sin(t*21));
+    expression.update(t,{talk,hit,wave});
+    if(hero){
+      const settle=rest*sin(1.64*t);
+      chest.rotation.y+=.043*settle;
+      head.rotation.z+=.033*settle;
+      head.rotation.x+=.038*rest*sin(t*2.86);
+    }
     apron.rotation.x=(guest?.045:.18)*walk;
     if(guest)apron.rotation.z=.052*stride;
     cape.rotation.x=-.12*walk-.05*wind-.05*breath;
@@ -1006,10 +1067,12 @@ export function createActor(kind='hero',guest=null) {
         elbow.rotation.x-=1.05*parry;
       }
     }
+    if(hero&&wave>.001&&rest>.001&&state.sheathed) social.greet(limbs[0],t,rest*wave);
     const lowest=Math.min(soleHeight(limbs[0].foot),soleHeight(limbs[1].foot));
     hips.position.y+=.002-lowest+(lead?0:.03*walk*stride*stride);
     if(kind==='zhou'){
       const hand=limbs[1].hand;
+      hand.userData.shield.scale.setScalar(1);
       q.identity();
       for(let b=hand;b!==root;b=b.parent)q.premultiply(b.quaternion);
       hand.userData.shield.quaternion.setFromEuler(target.set(.08,-.28*parry+1.34*(state.pack||0),-.08*walk-.14*(state.pack||0))).premultiply(q.invert());
@@ -1032,11 +1095,12 @@ export function createActor(kind='hero',guest=null) {
   }
   // Gear collapses at its own attachment in bind space. This does not
   // spawn another draw call or change bounds and quest state owns the flags.
-  function equip({cuffs:laurel,shawl:half}={}) {
+  function equip({cuffs:laurel,shawl:half,crown}={}) {
+    if(crown!==undefined)chooseCrown?.(crown,body.geometry.attributes.color);
     if(laurel!==undefined) for(const b of cuffs) b.scale.setScalar(laurel?1:.00001);
     if(half!==undefined && shawl) shawl.scale.setScalar(half?1:.00001);
   }
-  equip({cuffs:false,shawl:false});
+  equip({cuffs:false,shawl:false,crown:''});
   function dispose() {
     for (const mesh of [body,blade]) if(mesh) {
       mesh.geometry.dispose();
@@ -1046,5 +1110,10 @@ export function createActor(kind='hero',guest=null) {
     root.removeFromParent();
   }
   update(0,0);
-  return {root,equip,update,blade,base,tip,dispose};
+  function pose(p,frame) {
+    if(blade)blade.visible=false;
+    limbs[1].hand.userData.shield?.scale.setScalar(.00001);
+    social?.pose(p,frame);
+  }
+  return {root,equip,update,blade,base,tip,dispose,pose,face:expression.face};
 }
