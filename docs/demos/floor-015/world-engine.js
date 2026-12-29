@@ -66,6 +66,7 @@ import { NICHES, NICHE_FLOOR_Y, HOLLOW, nicheById, deckHeightAt, deckBlocksAt, G
 import { buildFloor15MapFill } from './world-fill.js';
 import { DiscWorld, WALK_R } from './disc/index.js';
 import { closeFiles, withFileUrl } from './disc/files.js';
+import { PlaceTitles, placeAt } from './place-titles.js';
 import { outside, deckAt } from './disc/field.js';
 import { buildCircularDiscVista, buildExpandedWorldDistricts } from './world-expansion.js';
 import {
@@ -435,6 +436,7 @@ export class Floor015WorldEngine {
     this._surfaceScratch = { zone: 'brinehold', zoneZh: '主城：索橋鎮・布萊恩港（+32m 安全圈）', safe: true, surface: 'basalt', surfaceZh: '防滑玄武岩板', friction: 0.76, effFriction: 0.76 };
     this.currentSurface = this._surfaceScratch;
     this.lastZoneId = 'brinehold';
+    this.placeTitles = new PlaceTitles();
     this._rafId = 0;
     this._disposed = false;
     this._hasEnvIBL = false;
@@ -1991,6 +1993,7 @@ export class Floor015WorldEngine {
   }
 
   startWorld() {
+    this.placeTitles.arrive(); // the world was already stepped behind the title screen
     this.started = true;
     this.travel.resume(this.state.safePoint);
     this.audio.ensure();
@@ -2508,7 +2511,7 @@ export class Floor015WorldEngine {
     this.cb.onCameraMode?.(this.camMode);
     if (!this.audio.shared('gate')) this.audio.playUiPing(740);
     this.menuDirty = true;
-    this.cb.onZoneBanner?.(lmName, lmNote);
+    this.placeTitles.arrive({ title: lmName, line: lmNote });
   }
 
   equipWeapon(weaponId, { quiet = false } = {}) {
@@ -4763,7 +4766,7 @@ export class Floor015WorldEngine {
       if (!seen[l.id] && Math.hypot(l.x - this.playerPos.x, l.z - this.playerPos.z) < 25) seen[l.id] = true;
     }
 
-    // Zone Banner on Zone Change + S13 Exploration Visit/Walk Recording
+    // S13 Exploration Visit/Walk Recording
     if (surf.zone !== this.lastZoneId) {
       this.exploration?.walkRoute?.(this.lastZoneId, surf.zone);
       this.exploration?.visitLocal?.(surf.zone);
@@ -4771,13 +4774,12 @@ export class Floor015WorldEngine {
         seen[surf.zone.slice(5)] = true;
       }
       this.lastZoneId = surf.zone;
-      const zLabel = trFrozen(surf.zoneZh);
-      const sLabel = trFrozen(surf.surfaceZh);
-      this.cb.onZoneBanner?.(zLabel, say(
-        `地表：${surf.surfaceZh} · 摩擦係數 ${effFriction.toFixed(2)}`,
-        `Surface: ${sLabel} · Friction μ=${effFriction.toFixed(2)}`
-      ));
     }
+    // The name of the place, as you set foot in it (ground and friction stay in the surface pill)
+    const arrived = this.placeTitles.step(placeAt(surf, this.playerPos.x, this.playerPos.z, {
+      places: this.disc?.places, names: OUTER_PLACE_NAMES_EN, landmarks: LANDMARKS, isEn: isEn()
+    }), this.elapsed);
+    if (arrived) this.cb.onPlaceTitle?.(arrived.title, arrived.line);
 
     // Water depth drag (-25% unarmored/plate vs -6% Brine-Mist Coat!)
     const waterDepth = Math.max(0, this.waterY - this.playerPos.y);

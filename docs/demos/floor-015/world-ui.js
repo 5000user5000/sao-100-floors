@@ -152,6 +152,7 @@ let npcHandlers = [];
 let afterYes = null;
 let lastFocus = null;
 let bannerTimer = null;
+let placeTimer = null;
 let latestHud = null;
 const stack = [];
 
@@ -600,6 +601,22 @@ try {
       $('zone-banner').classList.add('show');
       clearTimeout(bannerTimer);
       bannerTimer = setTimeout(() => $('zone-banner').classList.remove('show'), 3200);
+    },
+    /** Arriving somewhere: the name rises over the view. Held back while a panel covers it. */
+    onPlaceTitle(title, line) {
+      const box = $('place-title');
+      let waits = 0;
+      const rise = () => {
+        if (document.querySelector('dialog[open]') && waits++ < 60) { placeTimer = setTimeout(rise, 250); return; }
+        $('pt-name').textContent = title;
+        $('pt-line').textContent = line || '';
+        box.classList.add('show');
+        placeTimer = setTimeout(() => box.classList.remove('show'), 4200);
+      };
+      clearTimeout(placeTimer);
+      if (!box.classList.contains('show')) { rise(); return; }
+      box.classList.remove('show'); // let the last name go before the next one comes
+      placeTimer = setTimeout(rise, 700);
     },
     onInteractPrompt(txt, picked) {
       const near = txt ? talkTarget() : null;
