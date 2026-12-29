@@ -1047,7 +1047,9 @@ export function loadPersistedState() {
       }
     }
     // Authoritative cross-floor sync from save.player (falls back to floor015_world or defaults when absent)
-    const sharedPlayer = (save.player && typeof save.player === 'object') ? save.player : null;
+    // A character no floor has levelled or paid yet is only a stand-in: this floor's own starting values hold,
+    // whether another floor made the save or the player started over. The first write then settles the character.
+    const sharedPlayer = (save.player && typeof save.player === 'object' && !unpaid(save)) ? save.player : null;
     if (sharedPlayer) {
       if (typeof sharedPlayer.level === 'number' && Number.isFinite(sharedPlayer.level)) {
         st.lv = Math.min(150, Math.max(1, Math.round(sharedPlayer.level)));
@@ -1059,7 +1061,9 @@ export function loadPersistedState() {
         st.exp = Math.max(0, Math.round(sharedPlayer.exp));
       }
     }
-    st.safePoint = save.progression?.resume?.floor === 15 ? (save.progression.resume.safe_point ?? null) : null;
+    // The shared save holds one resume point for the whole tower; after a visit elsewhere this floor uses its own note
+    const ownPoint = typeof worldSnap?.safePoint === 'string' ? worldSnap.safePoint : null;
+    st.safePoint = (save.progression?.resume?.floor === 15 ? save.progression.resume.safe_point : null) ?? ownPoint;
     if (st.world_flags.flag_f015_boss_cleared) {
       st.quests.before_the_bell.status = 'completed';
     }
@@ -1174,7 +1178,8 @@ export function persistState(st) {
       shops: st.shops || {},
       forge: st.forge || null,
       equippedSkills: st.equippedSkills || { ...DEFAULT_EQUIPPED_SKILLS },
-      tideEvents: st.tideEvents || null
+      tideEvents: st.tideEvents || null,
+      safePoint: st.safePoint ?? null
     },
     safePoint: st.safePoint ?? null
   });
