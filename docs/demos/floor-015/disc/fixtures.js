@@ -1,6 +1,6 @@
 // 跟著零件走的小效果：水井的水面、營火與火籃的火焰。零件批次建立時登記位置，同一處只算一次。
 // 原本模型裡的火焰是幾個發光錐體，由 snuffCones 收掉，改由這裡畫會跳動的火舌、火星與光暈。
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 import * as THREE from 'three';
 import { createPoolMaterial } from './fluids.js';
 /** 零件名稱 → 火源（局部座標、寬、高） */

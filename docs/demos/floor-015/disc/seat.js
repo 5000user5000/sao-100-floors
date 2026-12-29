@@ -1,7 +1,7 @@
 // 野外道具貼地：place.json 只記中心點高度，放在斜坡上時下坡那側會懸空。載入時依腳下地面修正矩陣。
 // 圍欄與矮牆沿長邊斜切（柱子仍垂直，相鄰兩片接得起來）；車、船、草堆等跟著坡面傾斜；柱狀物往下埋到低側貼地。
 // 無 THREE 依賴，可在 Node 測試。
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 import { fieldHeight } from './field.js';
 const set = (s) => new Set(s.split(' '));
 const SHEAR = { fence: 1.55, fence_wattle: 1.5, stone_wall: 1.9, stone_wall_broken: 1.9, s_palisade: 5.4 };

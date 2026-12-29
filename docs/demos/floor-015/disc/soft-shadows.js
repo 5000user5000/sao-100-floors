@@ -1,6 +1,6 @@
 // 會動的角色與牲畜的腳下影。日光陰影圖每走 5.5 公尺才重烤一次，角色若烤進去，跑跳時影子會留在原地像殘影；
 // 所以會動的東西一律不進快取，改在這裡每格畫一片沿日光方向拉長、越遠越淡的柔影。
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 import * as THREE from 'three';
 const CAP = 96;
 /** 影子往背光方向拉多長：依日照仰角，最長不超過身高的 1.3 倍，日出日落時不會拖成長條 */

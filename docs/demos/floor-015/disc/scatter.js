@@ -1,6 +1,6 @@
 // 野外樹木與石塊的位置：與 flora.js 著色器同一套整數雜湊，CPU 端只在需要碰撞時重算，不存清單。
 // 無 THREE 依賴，可在 Node 測試。
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 import { field, fieldHeight, fieldControl, FIELD_N as N, CELL, DISC_R, CORE_R } from './field.js';
 export const TREE_CELL = 8;
 const fr = (x) => x - Math.floor(x);

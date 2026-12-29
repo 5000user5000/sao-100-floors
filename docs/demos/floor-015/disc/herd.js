@@ -1,6 +1,6 @@
 // 活的牛、綿羊、山羊：網格由 data/herd.bin 讀入，四肢、頸、尾的擺動在頂點著色器計算，同一種動物一次繪製。
 // 綿羊與山羊沿用 place.json 原本的站位（改由這裡畫，不再是定格擺飾），牛與擠奶位置在 data/livestock.json。
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 import * as THREE from 'three';
 import { applyAir } from './air.js';
 import { gunzip, fieldHeight, fieldSlope, walkHeight, pushOut } from './field.js';

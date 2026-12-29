@@ -1,5 +1,5 @@
 // 小木桶與小木箱可以打壞：命中時收起模型與碰撞、噴出木片，離開後過一陣子復原。
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 import * as THREE from 'three';
 import { field } from './field.js';
 /** 名稱 → [半徑, 高]（未縮放） */

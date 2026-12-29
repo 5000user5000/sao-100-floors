@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 // 野外與場景修整：步道與田地、貼地、可破壞箱桶、入水水花、柔影、野外石塊、牛羊與擠奶、鹽池階梯、礦口與鹽窟。
 // 執行：node --test docs/demos/floor-015/wilds.test.mjs（資料與規則檢查；沒有畫面，也不代表實機手感）
 import test from 'node:test';

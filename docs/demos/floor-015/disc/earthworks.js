@@ -1,6 +1,6 @@
 // 地形整理：在高度場解碼之後挖步道、墊平建築地基、柔化離線切地形留下的方形坑。
 // 只改 field.H／field.C，之後的地形網格、碰撞、植被與水深都讀同一份結果。無 THREE 依賴，可在 Node 測試。
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 import { FIELD_N as N, CELL, DISC_R } from './field.js';
 
 const ss = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };

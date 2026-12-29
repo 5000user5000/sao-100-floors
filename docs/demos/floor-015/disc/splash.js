@@ -1,6 +1,6 @@
 // 入水水花與漣漪：腳底穿過水面時噴起水冠與水滴，水面留下向外擴散的漣漪；涉水走動時每步也有小漣漪。
 // 水滴與漣漪都只記出生時間，運動由頂點著色器推算，CPU 不逐顆更新。
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 import * as THREE from 'three';
 const DROPS = 420, RINGS = 28;
 /** 本格是否剛落入水中；回傳入水強度 0～1，沒有入水回傳 0 */
