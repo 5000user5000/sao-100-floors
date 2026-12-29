@@ -107,9 +107,26 @@ await startFloor();
 ### 容易漏掉的地方
 
 - **`save` 的方法除了 `onChange()` 和 `close()`，都回傳 Promise，要 `await`。** 例如 `if (!(await save.isUnlocked(80)))`；少了 `await`，條件永遠不成立。`patch` 回呼裡的 `w` 則全部是同步的。
-- **有進度就存，不要等玩家離開頁面。** 寫入是非同步的，在 `pagehide`、`visibilitychange` 裡才 `patch`，多半來不及寫完。換頁前先 `await save.patch(…)`，看過 `ok` 再換頁。
+- **有進度就存，不要等玩家離開頁面。** 寫入是非同步的，在 `pagehide`、`visibilitychange` 裡才 `patch`，多半來不及寫完。換頁前先等 `save.patch(…)` 完成。確認 `ok` 和 `persistent` 都是 `true` 再換頁。若只存到記憶體，請先保留本頁並提醒玩家匯出。
 - **建議加上 `onReplaced` 並在提示時重新載入頁面。** 未啟用的舊分頁仍可能把舊旗標、樓層狀態和通關紀錄寫進新存檔。範圍及限制見「[其他](#其他)」。
 - **每次 `patch` 都要看 `ok`。** 有一個欄位不合格（例如 HP 是小數、寫了別層的旗標），整筆都不會寫入，也不會丟錯；原因在 `reason`。
+- **顯示「已存檔」之前，也要看 `persistent`。** `ok` 是 `true`、`persistent` 是 `false`，表示只存在記憶體，關掉或重新整理分頁就沒了。這時告訴玩家進度沒有存下來，請先匯出備份。匯入和重新開始也一樣：`persistent` 是 `false` 時不要重新載入頁面，否則剛換好的進度會不見。
+- **先等本層的存檔排完再匯出。** `exportFile()` 會等同一個 `save` 已收到的操作。匯出後先看 `ok`，再看 `restorable`。若已觸發下載但目前匯不回來，請提醒玩家保留原存檔。
+- **第一次進場的補給也用 `w.claimReward`。** 檢查、發放和記錄要在同一次寫入。先看旗標、再另外發東西的話，兩個分頁同時進場會各拿一份。以前用自己的旗標記過的，先補記，寫法見 [MIGRATION.md](MIGRATION.md)「同一份獎勵不要給兩次」。
+- **同一層也可能開著兩個分頁，`setWorld` 只改這一頁真的動過的那幾項。** 把開頁時讀到的整份進度寫回去，另一頁剛完成的任務、開過的寶箱和旗標會倒退，`onReplaced` 擋不到這種情況。每次都從 `w.world()` 的最新內容逐項合併；只展開最外層，仍會把整批任務蓋掉。旗標也只寫這一頁有變的。
+- **完成過的別被舊狀態蓋掉。** 主檔裡已經完成的任務，不要被這一頁還在進行中的舊狀態蓋掉。寶箱、一次性事件也一樣：
+
+  ```js
+  // changes 只放本頁修改的欄位。巢狀欄位還要各自合併。
+  function updateQuest(w, id, changes) {
+    const now = w.world() ?? {}, quests = now.quests ?? {};
+    if (quests[id]?.status === 'completed') return false;
+    const next = { ...quests[id], ...changes };
+    w.setWorld({ ...now, quests: { ...quests, [id]: next } });
+    return true;
+  }
+  ```
+
 - 網址帶 `?dev=1` 或用 `readOnly: true` 時，`patch` 一律回 `{ ok: false, status: 'readonly', reason: 'session' }`，畫面不會有進度。要在這種模式試玩，樓層要自己留一份畫面用的狀態。
 - 在 Node 裡用完要 `close()`，否則頻道開著，程式不會結束。Node 沒有 IndexedDB，測試時用 `openSave({ floor, adapter: memoryAdapter(), legacy: null })`（`memoryAdapter` 也從 `save.js` 匯入）；兩個 session 共用同一個 `memoryAdapter()`，就等於兩個分頁。`exportFile()` 要下載檔案，只能在瀏覽器裡用。
 
@@ -138,6 +155,25 @@ await startFloor();
 ### 角色欄位怎麼寫
 
 - Col、經驗值請用 `addCol`、`addExp` 在 `patch` 交易裡加減差額，**不要讀出來再用 `setPlayer` 覆寫**，不然兩層各自讀到舊值再覆寫，會互相蓋掉。
+- 升級也在 `patch` 裡算。先用 `addExp` 加這次實得的經驗，再依主檔最新的等級和經驗判斷是否升級。如果兩頁都先在畫面上升級，再把各自的剩餘經驗減去原本的經驗寫回去，就可能重複扣掉升級所需的經驗。
+
+  ```js
+  // 示範用門檻（正整數），請換成本層的公式。
+  const need = level => level <= 27 ? 600 : 768;
+  function gainExp(w, amount) {
+    if (!w.addExp(amount)) throw new Error('EXP limit');
+    for (;;) {
+      const { level, exp } = w.get().player;
+      if (level >= 150 || exp < need(level)) return; // 升級後的 HP 上限另外用 setPlayer 寫
+      if (!w.addExp(-need(level))) throw new Error('EXP limit');
+      w.raiseLevel(level + 1);
+    }
+  }
+  ```
+
+  如果門檻還取決於其他進度，請在同一筆 `patch` 裡從 `w.world()` 讀取門檻，升級後把新門檻合併寫回 `w.setWorld()`。重新開頁時也要讀回來。
+- `addCol`、`addExp` 回 `false` 表示沒有寫入（加完會是負數或超過上限）。發獎時建議丟錯讓整筆取消：只略過的話，獎勵已經記成領過，數量卻沒有進去，玩家也不能再領。改用 `setPlayer` 寫成 0，會把別層賺的也一起清掉。
+- `w.get()` 給的是副本，改它不會存回去。
 - 等級用 `raiseLevel`（只升不降，避免被別層寫低）；技能槽用 `mergeSkillSlots`（合併，不整份替換）。
 - 槽數上限由技能規則判斷（`systems/skills`），存檔只負責合併，不檢查。
 - `raiseLevel` 只寫等級。`docs/shared/stats/stats-core.js` 有等級換算 HP 上限的 `hpMax(level)`，沒有經驗值換算等級的函式；經驗值換算等級由樓層或主程式自己算。HP 上限算好後用 `setPlayer` 寫。
