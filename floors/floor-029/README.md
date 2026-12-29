@@ -9,7 +9,7 @@ diameter_km: 7.2
 recommended_level: "43-46"
 biome: "凍湖、針葉雪林、沉船灣、湖心升船塔迷宮"
 ai_assisted: true
-ai_role: "AI 依層主方向撰寫規格、製作遊戲，數值取自遊戲程式，層主已審閱"
+ai_role: "AI 依層主方向撰寫規格、製作遊戲，數值取自遊戲程式，本次新增內容已由層主逐字審閱"
 human_curator: "@dick12339-arch"
 human_reviewed: true
 ---
@@ -77,6 +77,9 @@ human_reviewed: true
 - 主線：[未完的渡線](./quests/quest-unfinished-crossing.md)
 - 支線：[八塊船牌](./quests/quest-eight-nameplates.md)、[沉舟灣的老鑿冰蟹](./quests/quest-old-ice-crab.md)、[三盞沒點的燈](./quests/quest-three-unlit-lamps.md)
 
+- 渡誌委託　[寄給明天的信](./quests/quest-tomorrow.md)、[一壺分兩岸](./quests/quest-two-shores.md)、[秤上少了一人](./quests/quest-missing-weight.md)、[回聲的第三拍](./quests/quest-third-beat.md)
+- 收藏圖鑑收錄 12 枚船郵戳，地圖顯示未拓印的郵戳和可採集的材料。
+
 **銜接第 30 層**
 
 | 玩家的選擇 | `flag_f029_unfinished_route_to_f030` | 信物 | 第 30 層 |
@@ -121,10 +124,13 @@ human_reviewed: true
 | 旅店一晚 | 480 Col（遊戲還沒有旅店） | 350–650 |
 | 血量 Lv.43／46 | 7,434／8,007 | `CORE_MECHANICS_SPEC` 第 2 節公式 |
 | 回復藥水／釘鞋 | 300／900 Col | 本層定價 |
-| 支線獎勵 | 最多 900 Col 加藥水 ×2 | 不給越階裝備 |
-| 長劍強化 +1／+2／+3 | 600／1,100／1,800 Col 加素材 | 黑岩鋼，不越階 |
+| 支線獎勵 | 四條新委託各 650 至 1,500 Col 加材料 | 不給越階裝備 |
+| 長劍強化 +1 至 +5 | 600／1,100／1,800／2,100／2,600 Col 加素材 | 後兩級另須郵戳與委託 |
+| 外套、護腕與鞋底 | 各三階，300 至 1,200 Col 加材料 | [完整配方](./items.yaml) |
 
 ## 7. 可玩版本
+
+v0.19.1 新內容已由層主逐字審閱。
 
 [3D 可玩版](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-029/)可以從頭玩到守層 Boss，兩種結局。本頁標「遊戲」的數值以那裡的程式為準。完工標準的對照在 [`gold-checklist.md`](./gold-checklist.md)。
 
