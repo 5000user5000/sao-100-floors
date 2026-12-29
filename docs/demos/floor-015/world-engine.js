@@ -69,6 +69,8 @@ import { closeFiles, withFileUrl } from './disc/files.js';
 import { PlaceTitles, placeAt } from './place-titles.js';
 import { outside, deckAt } from './disc/field.js';
 import { castCliff } from './disc/cliff.js';
+import { SoftShadows, calmCasters } from './disc/soft-shadows.js';
+import { WaterSplash } from './disc/splash.js';
 import { buildCircularDiscVista, buildExpandedWorldDistricts } from './world-expansion.js';
 import {
   SWORD_SKILLS, SWORD_SKILL_MAP, DEFAULT_EQUIPPED_SKILLS,
@@ -1499,6 +1501,8 @@ export class Floor015WorldEngine {
       onUpdate: assetReady
     });
     this.flames = createFlames(this.scene, this.mats.noiseField, BLOOM_LAYER);
+    this.softShadows = new SoftShadows(this.scene);
+    this.waterSplash = new WaterSplash(this.scene);
     this.animRefs = buildWorldArchitecture(this.scene, this.mats, assetReady, { town: this.town, flames: this.flames });
     this.colliders = this.animRefs.colliders || [];
     // Continuous gorge cliffs, sea gate, ferry towers, decks and cables from scene_layout.json
@@ -2128,6 +2132,7 @@ export class Floor015WorldEngine {
     if (id === 'squall_showers') { type = 'rain'; intensity = 0.68; }
     else if (id === 'brine_valley_fog') { type = 'fog'; intensity = 0.72; }
     else if (id === 'gale_overcast') { type = 'rain'; intensity = 0.25; }
+    if (type === 'rain' && this.disc?.inHollow?.(this.playerPos)) { type = 'clear'; intensity = 0; } // 墓室與礦坑裡不下雨
     const firstPerson = this.camMode === 'first';
     const reduceMotion = document.body.classList.contains('still');
     const windSpeed = w?.wind ?? 6;
@@ -2912,7 +2917,27 @@ export class Floor015WorldEngine {
     return false;
   }
 
+  /** Entry splash and ripples, then a soft shadow under everyone who moves. */
+  _updateFeet(dt) {
+    const p = this.playerPos, sky = this._feetSun ??= new THREE.Vector3(), bright = Math.min(1, this.sun.intensity / 1.6);
+    sky.copy(this.sun.position).sub(this.sun.target.position);
+    const ground = this.waterSplash.ground = getFloor15WalkableHeight(p.x, p.z, p.y);
+    if (this.waterSplash.update(dt, p, this.playerVel, this.waterY, bright)) this.audio.jump?.(true, 'salt_mud', true);
+    const S = this.softShadows, G = getFloor15WalkableHeight, k = 0.35 + 0.65 * bright;
+    S.begin(sky);
+    if (this.playerGroup.visible && this.camMode !== 'first' && this.waterY < ground + 0.3) {
+      const up = Math.max(0, p.y - ground);
+      S.add(p.x, ground, p.z, 0.36 + up * 0.05, 1.72, k / (1 + up * 0.45), G);
+    }
+    const near = (x, z, R) => (x - p.x) ** 2 + (z - p.z) ** 2 < R * R;
+    for (const m of this.monsters) if (m.alive && m.mesh?.visible && near(m.pos.x, m.pos.z, 45)) S.add(m.pos.x, m.pos.y, m.pos.z, 0.75, 1.3, k, G);
+    for (const q of this.disc?.crowd?.active || []) if (near(q.wx ?? q.x, q.wz ?? q.z, 42)) S.add(q.wx ?? q.x, q.wy ?? q.y0, q.wz ?? q.z, 0.33, q.milk ? 0.9 : 1.65, k);
+    for (const q of this.disc?.herd?.live || []) if (near(q.x, q.z, 50)) S.add(q.x, q.y, q.z, q.K.r * q.s, q.K.h * q.s * 0.8, k, G);
+    S.end();
+  }
+
   _evaluateDummyHits(reach, mult, { isSkill = false, heavy = false, skillColor = '#fde047', glyph = 'lens', glyphParam = 0, glyphScale = 2.6, bonusShell = 1.0 } = {}) {
+    this.disc?.breakables?.strike(this.playerPos, this.playerYaw, reach);
     if (!this.trainingDummies?.dummies) return 0;
     const wep = WEAPONS[this.state.weaponId] || WEAPONS.hammer;
     const fwdX = Math.sin(this.playerYaw), fwdZ = Math.cos(this.playerYaw);
@@ -4527,13 +4552,14 @@ export class Floor015WorldEngine {
     this.rainLines.visible = w.rain;
     if (w.rain) {
       const posArr = this.rainLines.geometry.attributes.position.array;
+      const hollows = this.disc?.ready ? this.disc._hollowsNear(this.playerPos) : null;
       for (let i = 0; i < this._rainPts.length; i++) {
         const pt = this._rainPts[i];
         pt.y -= dt * 36;
         if (pt.y < -4) pt.y = 36;
         const bx = this.playerPos.x + pt.x;
-        const by = this.playerPos.y + pt.y - 6;
         const bz = this.playerPos.z + pt.z;
+        const by = hollows?.length && this.disc.sheltered(hollows, bx, bz) ? -500 : this.playerPos.y + pt.y - 6;
         posArr[i * 6] = bx; posArr[i * 6 + 1] = by; posArr[i * 6 + 2] = bz;
         posArr[i * 6 + 3] = bx + 0.55; posArr[i * 6 + 4] = by - 2.2; posArr[i * 6 + 5] = bz;
       }
@@ -4901,6 +4927,14 @@ export class Floor015WorldEngine {
       }
       const gndY = getFloor15WalkableHeight(nx, nz, this.playerPos.y);
       this.playerVel.y -= 20.0 * dt;
+      // Over deep water the body plunges, comes back up and floats chest-deep instead of dropping to the bed.
+      const deep = this.waterY - gndY > 2.2 && this.playerPos.y < this.waterY + 0.3, floatY = this.waterY - 1.3 + 0.04 * Math.sin(this.elapsed * 2.1);
+      if (deep && this.playerPos.y < floatY) {
+        this.playerVel.y += 20.0 * dt;
+        this.playerVel.y += (Math.min(2.4, (floatY - this.playerPos.y) * 4) - this.playerVel.y) * Math.min(1, dt * 11);
+        if (Math.abs(this.playerVel.y) < 0.8) this.onGround = true;
+      }
+      this._swimT = deep ? (this._swimT || 0) + dt : this.onGround ? 0 : this._swimT || 0;
       let ny = this.playerPos.y + this.playerVel.y * dt;
       if (ny <= gndY) {
         ny = gndY;
@@ -4911,7 +4945,10 @@ export class Floor015WorldEngine {
     }
 
     // Deep High-Tide Flood Safety Rescue (canon: never unfairly softlock, emergency hoist to +20m Niche!)
-    if (!this.onNiche && this.waterY > this.playerPos.y + 2.2 && outside(this.playerPos.x, this.playerPos.z)) {
+    // A few seconds afloat, then the wardens' line; also straight away if anything still holds the body far under.
+    const swept = !this.onNiche && (this._swimT > 4 || this.waterY > this.playerPos.y + 4.5);
+    if (swept) this._swimT = 0;
+    if (swept && outside(this.playerPos.x, this.playerPos.z)) {
       this.state.hp = Math.max(120, this.state.hp - 95);
       const refuge = this.disc.refuge(this.playerPos.x, this.playerPos.z);
       this.playerPos.set(refuge.x, refuge.y, refuge.z);
@@ -4921,7 +4958,7 @@ export class Floor015WorldEngine {
         `🌊 怒潮淹頂！你被巡潮人拉上「${refuge.name}」避險（-95 HP）。`,
         `🌊 Swept by the surge! Tide wardens hauled you up to ${refuge.name} (-95 HP).`
       ), 'warn');
-    } else if (!this.onNiche && this.waterY > this.playerPos.y + 2.2) {
+    } else if (swept) {
       this.state.hp = Math.max(120, this.state.hp - 95);
       const refuge = nicheById('central');
       this.onNiche = { id: refuge.id, x: refuge.x, y: NICHE_FLOOR_Y, z: refuge.z };
@@ -5768,9 +5805,13 @@ export class Floor015WorldEngine {
         this._lastShadowX = this.playerPos.x;
         this._lastShadowZ = this.playerPos.z;
         this._shadowDirty = false;
+        // Anything that walks keeps out of the cached map, or its shadow stays behind as a ghost until the next bake.
+        calmCasters([this.playerGroup, this.disc?.crowd?.group, ...this.monsters.map((m) => m.mesh)]);
         this.renderer.shadowMap.needsUpdate = true;
       }
     }
+
+    this._updateFeet(simDt);
 
     // Throttle Web Audio environment param scheduling to ~10Hz (zero audible diff, 6x lower CPU)
     const audioTick = Math.floor(this.elapsed * 10);

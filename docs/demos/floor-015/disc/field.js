@@ -2,6 +2,7 @@
 // 核心峽谷（半徑 338 m 內）仍由 world-assets.js 的公式負責，這裡只回答外圈。
 // ai_assisted: true · human_reviewed: false
 import { readBytes } from './files.js';
+import { shapeLand } from './earthworks.js';
 export const DISC_R = 4300, FIELD_N = 2048, CELL = (2 * DISC_R) / FIELD_N, CORE_R = 338;
 const N = FIELD_N, CS = 4;
 export const field = { ready: false, H: null, C: null, meta: null, tris: new Map(), cols: new Map(), triCount: 0, deck: null };
@@ -17,10 +18,11 @@ export function decodeControl(b) { const n = N * N, C = new Uint8Array(n * 4); f
 /** 只載入資料；整個外圈備妥後才由 DiscWorld 把 field.ready 設為 true */
 export async function loadField(base) {
   const json = async (f) => { const r = await fetch(new URL(f, base)); if (!r.ok) throw new Error(`${f} ${r.status}`); return r.json(); };
-  const [h, c, meta] = await Promise.all([gunzip(new URL('height.bin', base)), gunzip(new URL('control.bin', base)), json('meta.json')]);
+  const [h, c, meta, plan] = await Promise.all([gunzip(new URL('height.bin', base)), gunzip(new URL('control.bin', base)), json('meta.json'), json('earthworks.json')]);
   field.H = decodeHeight(h); field.C = decodeControl(c); field.meta = meta;
   supportPaving(field.H, meta.scenes);
-  for (const r of RIM_ROADS) stampRoad(...r); return field;
+  for (const r of RIM_ROADS) stampRoad(...r);
+  return shapeLand(field, plan); // 步道、地基與海岸坡道
 }
 
 // 岩壁底面在離線切地形時也會挖掉鋪面下的土。只補實地石鋪面的地基，

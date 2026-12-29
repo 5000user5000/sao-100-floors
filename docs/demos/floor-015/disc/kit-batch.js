@@ -5,6 +5,7 @@ import { LITE } from '../phone-lite.js';
 import * as THREE from 'three';
 import { loadPacks } from './pack.js';
 import { THIN_PROPS } from '../sight.js';
+import { snuffCones } from './fixtures.js';
 const MAXD = 8192;
 /** 幾何庫：多個 pack 併成一份 BufferGeometry。models：label → { cls: { off, sc, lods:[{start,count}|null], c:[x,y,z], r } } */
 export class KitLibrary {
@@ -26,7 +27,7 @@ export class KitLibrary {
       P.set(p.views[0], v * 4); N.set(p.views[1], v * 4); U.set(p.views[2], v * 2); C.set(p.views[3], v * 4); K.set(p.views[4], v * 4);
       for (const m of p.items) {
         const a = v + m.v0, s = q, src = p.views[5], see = THIN_PROPS.has(m.label);
-        for (let k = 0; k < m.ni; k++) { const w = I[q++] = src[m.i0 + k] + a; if (see) thin[w] = 1; }
+        for (let k = 0; k < m.ni; k++) { const w = I[q++] = src[m.i0 + k] + a; if (see) thin[w] = 1; } snuffCones(m.label, I, s, q, K);
         const part = details.get(m);
         if (part) {
           for (const i of part.indices) I[q++] = tail + i;
@@ -87,6 +88,8 @@ export class KitBatch extends THREE.Mesh {
   _pre(G, i) { if (this.pre) this.pre[i] = G; }
   _put(i, G, m) { const o = G.off, s = G.sc, M = this._matricesTexture.image.data; _q.makeScale(s, s, s).setPosition(o[0], o[1], o[2]).premultiply(m).toArray(M, i * 16); _v.set(G.c[0], G.c[1], G.c[2]).applyMatrix4(m); this.cx[i] = _v.x; this.cy[i] = _v.y; this.cz[i] = _v.z; this.cr[i] = G.r * m.getMaxScaleOnAxis(); }
   setMatrixAt(i, m) { this._put(i, this.pre[i], m); this._matricesTexture.needsUpdate = true; }
+  /** 單件收起或放回（被打壞的箱桶） */
+  hide(i, on) { this.gone ??= new Uint8Array(this.count); if (this.gone[i] === Number(on)) return; this.gone[i] = Number(on); this.lastPx = -1; }
   _list() { const S = Math.ceil(Math.sqrt(Math.min(MAXD, Math.max(1, this.count * 1)))), t = new THREE.DataTexture(new Uint32Array(S * S), S, S, THREE.RedIntegerFormat, THREE.UnsignedIntType); return { starts: new Int32Array(S * S), counts: new Int32Array(S * S), n: 0, cap: S * S, ids: t, tris: 0 }; }
   _bind(l) { this._multiDrawStarts = l.starts; this._multiDrawCounts = l.counts; this._multiDrawCount = l.n; this._indirectTexture = l.ids; }
   /** 每幀一次：依相機重建可見清單 */
@@ -112,6 +115,7 @@ export class KitBatch extends THREE.Mesh {
     for (const c of this.cells) { const d = Math.max(0, c.s.center.distanceTo(p) - c.s.radius); c.d = d; c.in = c.big * px > d * this.minPx && fr.intersectsSphere(c.s); if (c.in || d < shr) vis.push(c); }
     vis.sort((a, b) => a.d - b.d);
     for (const c of vis) for (const i of c.ids) {
+      if (this.gone?.[i]) continue;
       const dx = this.cx[i] - p.x, dy = this.cy[i] - p.y, dz = this.cz[i] - p.z, r = this.cr[i], d = Math.sqrt(dx * dx + dy * dy + dz * dz), s = r * px / Math.max(0.5, d - r * 0.8);
       if (s < this.minPx && !this.dynamic) { if (d > c.s.radius * 2 + r) break; continue; } const l = s > k0 * 4 ? 0 : s > k1 * 3 ? 1 : 2;
       if (d - r < shr && s > 9 && S.n < S.cap) { const q = Math.min(2, l + 1); S.starts[S.n] = this.st[i * 3 + q]; S.counts[S.n] = this.ct[i * 3 + q]; if (shadowIds[S.n] !== i) { shadowIds[S.n] = i; shadowChanged = true; } S.n++; }

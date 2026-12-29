@@ -3,6 +3,9 @@
 import { abutments } from './harbor-fittings.js';
 import { southQuay, rockWalls } from './south-quay.js';
 import { castCliff } from './cliff.js';
+import { seat } from './seat.js';
+import { Fixtures } from './fixtures.js';
+import { LIVE } from './herd.js';
 import * as THREE from 'three';
 import { loadPacks } from './pack.js';
 import { KitLibrary, KitBatch } from './kit-batch.js';
@@ -24,15 +27,16 @@ const autoSolid = (n, lib) => {
 const thin = (e) => (e.length === 5 ? { k: 'cyl', c: [e[0], e[1]], r: e[2], y: [e[3], e[4]] } : { k: 'seg', a: [e[0], e[1]], b: [e[2], e[3]], t: e[4], y: [e[5], e[6]] });
 export class DiscPlacer {
   /** thin：零件庫用的材質，細物件會讓出視線。會挖洞的材質讓顯示卡少做遮擋剔除，所以主場景的建築與會動的物件用一般的 material。 */
-  constructor({ data, models, kitU, material, thin = material }) { this.thin = thin; this.data = data; this.models = models; this.kitU = kitU; this.material = material; this.group = new THREE.Group(); this.group.name = 'disc-placed'; this.batches = []; this.lights = []; this.npcs = []; this.boats = []; this.spots = []; this.scenes = {}; this.mats = { pool: createPoolMaterial(kitU), clear: createPoolMaterial(kitU, { salt: 0 }), fall: createFallMaterial(kitU) }; }
+  constructor({ data, models, kitU, material, thin = material, breakables = null }) { this.breakables = breakables; this.fixtures = new Fixtures(kitU); this.thin = thin; this.data = data; this.models = models; this.kitU = kitU; this.material = material; this.group = new THREE.Group(); this.group.name = 'disc-placed'; this.group.add(this.fixtures.group); this.batches = []; this.lights = []; this.npcs = []; this.boats = []; this.spots = []; this.scenes = {}; this.mats = { pool: createPoolMaterial(kitU), clear: createPoolMaterial(kitU, { salt: 0 }), fall: createFallMaterial(kitU) }; }
   _fluid(cls, prop) { return /fall/.test(cls) ? 'fall' : /water/.test(cls) ? (prop ? 'clear' : 'pool') : 'kit'; }
   async load() {
-    const [index, props, place, solid] = await Promise.all([json(new URL('packs.json', this.models)), json(new URL('props.json', this.data)), json(new URL('place.json', this.data)), json(new URL('solid.json', this.data))]); this.index = index; this.props = props; this.place = place;
+    const [index, props, place, solid, farm] = await Promise.all([json(new URL('packs.json', this.models)), json(new URL('props.json', this.data)), json(new URL('place.json', this.data)), json(new URL('solid.json', this.data)), json(new URL('livestock.json', this.data))]); this.farm = farm; this.index = index; this.props = props; this.place = place;
     this.lib = new KitLibrary(await loadPacks(index.props.map((f) => new URL(f, this.models).href))); const out = [], N = place.names; for (const n in props) if (!props[n].c) { const c = autoSolid(n, this.lib); if (c) props[n].c = c; }
     // solid.json：貼著實際模型補上的障礙（props 為道具局部座標，at 為世界座標）
     for (const n in solid.props) if (props[n]) props[n].c = [...(props[n].c || []), ...solid.props[n].map(thin)];
     this._solid({ c: solid.at.filter(e => !isPlazaRiser(index.scenes.plaza.at, e)).map(thin) }, IDENT);
-    for (const [k, x, y, z, ry, s] of place.inst) { matOf(x, y, z, ry, s, M); this._expand(N[k], M, 1, 0, out); this._solid(props[N[k]], M); }
+    for (const [k, x, y, z, ry, s] of place.inst) { if (LIVE.has(N[k])) continue; /* 牛羊由 herd.js 畫成會動的 */ matOf(x, y, z, ry, s, M); const G = Object.values(this.lib.models.get(N[k]) || {})[0]; seat(N[k], M.elements, G ? Math.max(G.ext[0], G.ext[2]) / 2 : 0.6); this._expand(N[k], M, 1, 0, out); this._solid(props[N[k]], M); }
+    for (const [n, x, z, ry, s] of farm.props) { matOf(x, fieldHeight(x, z), z, ry, s, M); const G = Object.values(this.lib.models.get(n) || {})[0]; seat(n, M.elements, G ? Math.max(G.ext[0], G.ext[2]) / 2 : 0.6); this._expand(n, M, 1, 0, out); this._solid(props[n], M); }
     for (const [n, a, ao, lamp] of southQuay.inst) { m12(a, M); this._expand(n, M, ao, lamp, out); this._solid(props[n], M); }
     this._solid({ c: [...southQuay.solid, ...rockWalls(castCliff, fieldHeight)], w: southQuay.walk }, IDENT);
     this._batch(this.lib, out, true, 'disc-world'); this.npcs = place.npc.map(([role, x, y, z, ry, site]) => ({ role, x, y, z, ry, site })); this._dynamics(); return this;
@@ -53,7 +57,7 @@ export class DiscPlacer {
   }
   _batch(lib, items, prop, name, opt = {}) {
     const by = { kit: [], pool: [], clear: [], fall: [] }; for (const i of items) by[this._fluid(i.cls, prop)].push(i); const made = [];
-    for (const k in by) if (by[k].length) { const b = new KitBatch(lib, k === 'kit' ? (prop ? this.thin : this.material) : this.mats[k], by[k], { cast: k === 'kit', name: `${name}-${k}`, ...opt }); if (k !== 'kit') b.renderOrder = 3; this.batches.push(b); this.group.add(b); made.push(b); } return made;
+    for (const k in by) if (by[k].length) { const b = new KitBatch(lib, k === 'kit' ? (prop ? this.thin : this.material) : this.mats[k], by[k], { cast: k === 'kit', name: `${name}-${k}`, ...opt }); if (k !== 'kit') b.renderOrder = 3; this.batches.push(b); this.group.add(b); made.push(b); if (prop) { this.breakables?.collect(by[k], b); this.fixtures?.collect(by[k]); } } return made;
   }
   async loadScene(key) {
     if (this.scenes[key]) return this.scenes[key].ready; const S = this.scenes[key] = { key }; S.ready = (async () => {
@@ -70,6 +74,8 @@ export class DiscPlacer {
     for (const key of SCENE_KEYS) { const d = await json(new URL(`scene_${key}.json`, this.data)), [x, , z, ry] = this.index.scenes[key].at; matOf(x, 0, z, ry, 1, M); const base = M.clone(); this._solid({ c: d.c, w: d.w }, base); for (const [n, a] of d.i) this._solid(this.props[n], new THREE.Matrix4().multiplyMatrices(base, T.fromArray(a)), 4);
       d.s.forEach((s, i) => { v.fromArray(s.p).applyMatrix4(base); const q = { ...s, x: v.x, y: v.y, z: v.z, ry: ry + (s.ry || 0), scene: key, id: `${key}-${i}` }; if (s.kind === 'npc') this.npcs.push({ role: s.role, x: q.x, y: q.y, z: q.z, ry: q.ry, site: key, id: q.id }); else this.spots.push(q); }); }
     this.npcs.push(...southQuay.people.map((p) => ({ ...p })));
+    this.npcs.push(...this.farm.folk.map(([role, x, y, z, ry, site]) => ({ role, x, y, z, ry, site })));
+    this.npcs.push(...this.farm.milkers.map(([look, x, z, ry, site]) => ({ role: 'farmer', look, milk: true, x, y: fieldHeight(x, z), z, ry, site }))); // 放最後，前面的居民編號不變
   }
   _dynamics() {
     const it = [], add = (n, o) => { const G = this.lib.models.get(n); if (!G) return; const ids = []; for (const cls in G) { if (this._fluid(cls, true) !== 'kit') continue; ids.push(it.length); it.push({ n, cls, m: IDENT.toArray() }); } const kids = (this.props[n].i || []).flatMap(([c, a]) => { const g = this.lib.models.get(c); return g ? Object.keys(g).filter((cls) => this._fluid(cls, true) === 'kit').map((cls) => { const id = it.length; it.push({ n: c, cls, m: IDENT.toArray() }); return { id, m: m12(a) }; }) : []; }); return { ...o, n, ids, kids, m: new THREE.Matrix4() }; };
