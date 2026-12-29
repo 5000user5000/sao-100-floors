@@ -1778,7 +1778,7 @@ function applySkyTime(mode, opts = {}) {
   state.skyTime = mode; state.night = p.night; state.skySunFactor = p.sunFactor;
   scene.background.set(p.bg); scene.fog.color.set(p.fog); if (clipBase) clipBase.material.color.copy(scene.fog.color); distant.setHaze(scene.fog.color); // 遠景霾色跟天空時間
   // V1 ?fog=uni：海面往霧色靠，地平線單一色源；無旗標不變。共用天空 preset 與烘焙霾色未收斂（記錄）。
-  if (new URLSearchParams(location.search).get('fog') === 'uni' && seaFx?.sea?.material?.color) seaFx.sea.material.color.lerp(scene.fog.color, .35);
+  if (new URLSearchParams(location.search).get('fog') === 'uni' && seaFx?.sea?.material?.color) { const m = seaFx.sea.material; m.userData.seaBaseColor ??= m.color.clone(); m.color.copy(m.userData.seaBaseColor).lerp(scene.fog.color, .35); } // 絕對計算：原色存一次，live 每分鐘重套不累積
   state.skySunOffset = p.sunPos; sun.position.set(sun.target.position.x + p.sunPos[0], sun.target.position.y + p.sunPos[1], sun.target.position.z + p.sunPos[2]); sun.color.set(p.sunColor);
   applySunIntensity();
   spot.intensity = p.spot;
