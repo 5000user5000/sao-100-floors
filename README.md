@@ -19,9 +19,9 @@
 
 ---
 
-## 🎮 不只文檔，現在就能玩！40 座實機可玩樓層（39 座 3D＋1 座純 2D 原型）& 開發者入口
+## 🎮 不只文檔，現在就能玩！41 座實機可玩樓層（40 座 3D＋1 座純 2D 原型）& 開發者入口
 
-本計畫採用 **Data-Driven（資料驅動遊戲）** 架構：倉庫內的樓層檔案是引擎可直接解析的結構化關卡資料庫（`environment.yaml` / `map.yaml` / `frame-data.json` / NPC 作息與任務旗標），目前已上線 **40 座免安裝瀏覽器實機可玩樓層**（**39 座含 3D WebGL／WebGPU 實機世界、Boss 切片、地圖瀏覽與原型**＋**1 座純 2D 互動機制原型**；其中第 20、31、34 層另附 2D 雙入口）、**6 座全塔共用開發者入口／試驗場** 與 **1 套文字潛行引擎**：
+本計畫採用 **Data-Driven（資料驅動遊戲）** 架構：倉庫內的樓層檔案是引擎可直接解析的結構化關卡資料庫（`environment.yaml` / `map.yaml` / `frame-data.json` / NPC 作息與任務旗標），目前已上線 **41 座免安裝瀏覽器實機可玩樓層**（**40 座含 3D WebGL／WebGPU 實機世界、Boss 切片、地圖瀏覽與原型**＋**1 座純 2D 互動機制原型**；其中第 20、31、34 層另附 2D 雙入口）、**6 座全塔共用開發者入口／試驗場** 與 **1 套文字潛行引擎**：
 
 | 實機入口（39 座 3D WebGL／WebGPU 世界、切片與原型） | 亮點特色 | 立刻體驗 / 原始碼 |
 | :--- | :--- | :--- |
@@ -64,6 +64,7 @@
 | **🏛️ 第 87 層《銀蝕大地與摺鋼聖殿》3D 場景展示（機制原型）** | 社群樓主 `@momo4091` 打造：第一／第三人稱走訪銀棲鎮、石橋、銀蝕平原至摺鋼聖殿與無垢之庭，支援手機觸控與手把（註明：僅場景與移動、無戰鬥） | **[▶️ 場景漫遊](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-087/)** · [`docs/demos/floor-087/`](./docs/demos/floor-087/) |
 | **🕰️ 第 90 層《蒼穹迴廊》1:1 3D 實機世界（v5.8）** | 社群樓主 `@tommykm` 打造最終十層前哨：頭頂遮天偏心冷白鋼巨鐘與 12 秒巨擺、守燈廊立體山城、星火大酒館、正南外懸白大理石燈火觀景長廊俯瞰八十九層萬家燈火、無頂星海圓形劍塚與 224 檔本地音效／BGM | **[▶️ 立即遊玩](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-090/)** · [`docs/demos/floor-090/`](./docs/demos/floor-090/) |
 | **🌸 第 93 層《未曉櫻庭與守誓騎士城》3D 四圖試玩版** | 社群樓主 `@NatsusakaCalice` 打造：Three.js r187 四張地圖串聯（守誓騎士城、櫻並木道、櫻花山與眠櫻庭守層戰）、2 名 AI 隊友與誓約系統、中英雙語，桌機鍵鼠與手機觸控同網址遊玩 | **[▶️ 立即遊玩](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-093/)** · [`docs/demos/floor-093/`](./docs/demos/floor-093/) |
+| **🌙 第 95 層《星海皓月之下》3D 原型** | 層主 `@ABSDEATH` 打造：直徑 1.30 km 的原型，地面是共用水面，外圍是石材競技場牆，角色是動漫風桐人，可切換飛行、第三人稱和第一人稱，並接入共用登入、選單、任務、商店和存檔。設計中的沙漠、雪山、森林、城市、怪物和 Boss 尚未放入 | **[▶️ 立即遊玩](https://waterdolphinkiller.github.io/sao-100-floors/demos/floor-095/)** · [`docs/demos/floor-095/`](./docs/demos/floor-095/) |
 
 <details>
 <summary>🧪 展開 1 座純 2D 資料驅動互動機制原型（第 11 層載重吊橋）</summary>
@@ -160,6 +161,16 @@
 <p align="center">
   <a href="./docs/REWARDS.md">
     <img src="./docs/cards/waterdolphinkiller.svg" alt="SAO 100 Floors Player Card Example" width="520" />
+  </a>
+</p>
+
+### 🛡️ 卡迪納爾議會・核心維護者與領域代表（Cardinal Council）
+
+> 名單與狀態卡由 [`MAINTAINERS.md`](./MAINTAINERS.md)、[`rfcs/`](./rfcs/)、`floors/` 先驅署名與 [`tools/ledger/`](./tools/ledger/) 貢獻帳本自動同步（點圖前往 [`MONUMENT_OF_BUILDERS.md`](./MONUMENT_OF_BUILDERS.md) 檢視完整徽章與個人主頁連結）。
+
+<p align="center">
+  <a href="./MONUMENT_OF_BUILDERS.md">
+    <img src="https://waterdolphinkiller.github.io/sao-100-floors/cards/core-council.svg" alt="SAO 100 Floors Cardinal Council" width="900" />
   </a>
 </p>
 
