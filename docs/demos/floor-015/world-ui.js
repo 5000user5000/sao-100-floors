@@ -3443,7 +3443,7 @@ bridge = createActionBridge({
       return 'accepted';
     }
     if (e.id === 'move.sprint') {
-      if (e.phase === 'tap') return engine.triggerDodge() ? 'accepted' : 'rejected'; // on the press; held on, it becomes a run
+      if (e.phase === 'tap') return engine.triggerDodge() ? 'accepted' : 'rejected';
       if (e.phase === 'hold') { engine.bridgeSprint = true; return 'accepted'; }
       if (e.phase === 'stop') { engine.bridgeSprint = false; return 'accepted'; }
       return 'rejected';
@@ -3482,7 +3482,7 @@ bridge = createActionBridge({
   reset() {
     engine.resetInput();
   }
-}, { scheme: 'b', deadzone: 0.18 });
+}, { scheme: 'a', deadzone: 0.18 }); // a short press dodges on release; held, it goes straight into the run
 
 touchHud = createTouchHud({
   bridge,
