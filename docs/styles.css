@@ -1232,8 +1232,44 @@ section.band {
   border: 1px solid rgba(255, 255, 255, 0.14);
 }
 .builder-emblem.founder { border-color: var(--ruby-bright); background: rgba(179, 40, 59, 0.22); }
+.builder-emblem.council { border-color: #E6D5A8; background: linear-gradient(135deg, rgba(125, 211, 252, 0.20), rgba(230, 213, 168, 0.16)); }
 .builder-emblem.la { border-color: var(--sao-amber); background: rgba(245, 166, 35, 0.20); }
 .builder-emblem.keeper { border-color: rgba(125, 211, 252, 0.45); background: rgba(56, 189, 248, 0.12); }
+
+/* Elevated Titanium × Ice-Blue-Gold visual cue for pinned Cardinal Council members */
+.builder-row.council {
+  background: linear-gradient(90deg, rgba(203, 213, 225, 0.06), rgba(125, 211, 252, 0.03));
+  border-color: rgba(230, 213, 168, 0.26);
+  border-left: 3px solid rgba(125, 211, 252, 0.65);
+}
+.builder-row.council:hover {
+  background: linear-gradient(90deg, rgba(125, 211, 252, 0.14), rgba(230, 213, 168, 0.08));
+  border-color: rgba(230, 213, 168, 0.56);
+}
+.builder-row.council.active {
+  background: linear-gradient(90deg, rgba(125, 211, 252, 0.20), rgba(230, 213, 168, 0.09));
+  border-color: rgba(230, 213, 168, 0.72);
+  border-left: 3px solid #E6D5A8;
+  box-shadow: 0 4px 20px rgba(125, 211, 252, 0.14);
+}
+.builder-row.council.active::after { border-left-color: #E6D5A8; }
+.builder-tier-badge.council {
+  color: #E6F4FE;
+  border-color: rgba(230, 213, 168, 0.62);
+  background: linear-gradient(90deg, rgba(22, 36, 54, 0.92), rgba(28, 40, 56, 0.92));
+}
+.builder-card-3d.council {
+  border-color: rgba(230, 213, 168, 0.55);
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.55), 0 0 28px rgba(125, 211, 252, 0.10);
+}
+.builder-floor-chip.pioneer {
+  border-color: rgba(134, 239, 172, 0.35);
+  color: #BBF7D0;
+}
+.builder-floor-chip.rfc {
+  border-color: rgba(230, 213, 168, 0.42);
+  color: #E6D5A8;
+}
 
 .builder-row-text { min-width: 0; }
 .builder-handle {

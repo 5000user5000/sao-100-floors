@@ -34,7 +34,7 @@ import {
   loadEclipseTable, loadFloorHeights, eclipseCircumstances, floorStack, obliquityDeg, fogFade,
   windAt, windDisplacementM, floorWindLayer, WIND_LAYERS, POLE_STAR, CLOUD_LAYER, cloudVisibilityM,
   GALACTIC_POLE, GALACTIC_CENTER, refractionScale, fogDensityAt, fogVisibilityM, FOG_DENSITY_MAX,
-  planetsState, PLANETS, PLANET_FACTS, bvToKelvin, kelvinToLinearRGB, apparentBody, hasStarCatalog, hasFloorHeights, isSleighDay, isFireworksTime
+  planetsState, PLANETS, PLANET_FACTS, bvToKelvin, kelvinToLinearRGB, apparentBody, hasStarCatalog, hasFloorHeights, isSleighDay, isFireworksTime, fireworksNear
 } from './sky-core.js';
 
 const D2R = Math.PI / 180;
@@ -1365,10 +1365,31 @@ function slerpDir(a, b, t) {
 
 // The seasonal extras: each has a file of its own, imported only while it is due by the real time.
 // `due` may change only on a whole minute (see _updateSeasonal).
+let fireworksShowRetry = 0, fireworksWordsRetry = 0;
+// A full uninterrupted outage from 23:55 gives 8 tries before midnight and 11 from midnight. Bound clock jumps too.
+const FIREWORKS_MAX_FAILURES = 19;
+function fireworksDelay(failures) {
+  return [2000, 10000, 30000][Math.max(0, failures - 1)] ?? 60000;
+}
+function fireworksRetryAt(t, failures, midnight) {
+  const at = t + fireworksDelay(failures);
+  return midnight > t ? Math.min(midnight, at) : at;
+}
 const SEASONAL = {
   sleigh: { what: 'the Christmas sleigh is', due: isSleighDay, load: async () => (await import('./sky-sleigh.js')).createSleigh },
-  // both of its files at once: left to the first one, the second would be asked for only when that has come, perhaps no longer in time
-  fireworks: { what: 'the New Year fireworks are', due: isFireworksTime, load: async () => (await Promise.all([import('./sky-fireworks.js'), import('./sky-fireworks-words.js')]))[0].createFireworks }
+  // Load both files together. Only a failed URL gets a new retry number.
+  fireworks: { what: 'the New Year fireworks are', due: isFireworksTime, load: async () => {
+    const showRetry = fireworksShowRetry, wordsRetry = fireworksWordsRetry;
+    const [show, words] = await Promise.allSettled([
+      import(showRetry ? `./sky-fireworks.js?retry=${showRetry}#paired` : './sky-fireworks.js#paired'),
+      import(wordsRetry ? `./sky-fireworks-words.js?retry=${wordsRetry}` : './sky-fireworks-words.js')
+    ]);
+    if (show.status === 'rejected' && fireworksShowRetry === showRetry) fireworksShowRetry++;
+    if (words.status === 'rejected' && fireworksWordsRetry === wordsRetry) fireworksWordsRetry++;
+    if (show.status === 'rejected') throw show.reason;
+    if (words.status === 'rejected') throw words.reason;
+    return (THREE, sky) => show.value.createFireworks(THREE, sky, { dotsOf: words.value.dotsOf });
+  } }
 };
 
 /**
@@ -2877,6 +2898,11 @@ export class AincradSky {
 
   _setSeasonal(kind, on, now) {
     const x = this._seasonal[kind];
+    if (kind === 'fireworks') {
+      if (x.on === !!on) { x.now = now; return; }
+      x.generation = (x.generation || 0) + 1;
+      x.failures ??= 0;
+    }
     x.on = !!on; x.now = now; x.minute = null;
     if (!on) this._dropSeasonal(x);
   }
@@ -2885,18 +2911,37 @@ export class AincradSky {
   // sleep or a clock set back), at the date: so `due` always holds for this very moment
   _updateSeasonal(kind) {
     const x = this._seasonal[kind], { due, load } = SEASONAL[kind];
+    if (kind === 'fireworks' && this._disposed) return;
     try {
       const now = x.now(), minute = Math.floor(now / 60000);
       if (minute !== x.minute) {
+        const wasDue = x.due;
         x.minute = minute;
         x.due = due(now);
-        if (!x.due) this._dropSeasonal(x);
+        if (kind === 'fireworks' && x.due && x.retryAt != null && fireworksNear(now)?.at !== x.retryNight) {
+          x.retryAt = null; x.failures = 0; x.retryNight = null;
+        }
+        if (!x.due) {
+          this._dropSeasonal(x);
+          if (kind === 'fireworks' && wasDue) x.generation = (x.generation || 0) + 1;
+        }
       }
       if (this._comfort.reduceFlicker || (this._frozenElapsed != null && x.now === Date.now)) { x.shown?.hide(); return; }
       if (x.due && !x.shown && !x.loading) {
-        const over = () => this._disposed || !x.on || !due(x.now());   // turned off, or past, meanwhile
+        if (kind === 'fireworks' && x.retryAt != null) {
+          if (x.failures >= FIREWORKS_MAX_FAILURES) return;
+          if (now < x.failedAt) {
+            x.failedAt = now;
+            x.retryAt = Math.min(x.retryAt, now + fireworksDelay(x.failures));
+          }
+          if (now < x.retryAt) return;
+        }
+        const generation = x.generation, night = kind === 'fireworks' ? fireworksNear(now)?.at : null;
+        const over = () => this._disposed || !x.on || !due(x.now()) || (kind === 'fireworks' &&
+          (generation !== x.generation || this._comfort.reduceFlicker || (this._frozenElapsed != null && x.now === Date.now)));
         x.loading = load().then(async (create) => {
           if (over()) return;
+          if (kind === 'fireworks') { x.retryAt = null; x.failures = 0; x.retryNight = null; }
           const made = create(THREE, this);
           try {
             await this._compileExtra(made.mesh);
@@ -2904,7 +2949,19 @@ export class AincradSky {
             this.lateGroup.add(made.mesh);
             x.shown = made;
           } finally { if (x.shown !== made) made.dispose(); }
-        }).catch((err) => this._seasonalFailed(kind, err)).finally(() => { x.loading = null; });
+        }, (err) => {
+          if (kind !== 'fireworks') throw err;
+          if (over()) return;
+          const t = x.now();
+          if (fireworksNear(t)?.at !== night) return;
+          x.failedAt = t; x.retryNight = night;
+          x.failures++;
+          x.retryAt = fireworksRetryAt(t, x.failures, night);
+          if (x.failures === 1) console.warn('[sky] fireworks unavailable, will retry:', err);
+          if (x.failures === FIREWORKS_MAX_FAILURES) console.warn('[sky] fireworks unavailable for this show:', err);
+        }).catch((err) => {
+          if (kind !== 'fireworks' || (!this._disposed && generation === x.generation)) this._seasonalFailed(kind, err);
+        }).finally(() => { x.loading = null; });
       }
       x.shown?.update(now);
     } catch (err) { this._seasonalFailed(kind, err); }

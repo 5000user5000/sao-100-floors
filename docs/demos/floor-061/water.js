@@ -1,4 +1,4 @@
-// 海（2026-12-24 整个重做；用户「海要重做 这个是抄41层的 现在我要做的比他好看」）
+// 海（2026-12-24 整个重做的第二版）
 //   做法（给以后的人）：
 //   ① 真的浪：三组浪（长浪 50～8 米、中浪 8～1.5 米、细浪 1.5～0.2 米），一共一百多道，每一道照自己的长短走自己的速度。
 //      显卡每一格画面把它们加起来，画成三对可以无缝拼接的贴图：一张是「水面往上、往旁边推多少」（tD），一张是「斜多少」（tS）。只算一次绘制。
@@ -279,9 +279,9 @@ void main() {
   float FH = 0.02 + 0.98 * pow(1.0 - max(dot(V, H), 0.0), 5.0), sp = gl * FH / (4.0 * max(cv, 0.09) * H.y * H.y * H.y * H.y); sp = sp / (1.0 + sp / 1.5) * lit;
   float wide = exp(-h2 / 0.075) * FH / (4.0 * max(cv, 0.12)) * lit, occ = 1.0;
   if (sp > 0.004 || wide > 0.004) {   // 山、岛、城墙、迷宫区大柱子挡住太阳（月亮）的地方不闪：往太阳那边走十二步，越远边缘越柔
-    float up = uSunW.y / max(length(uSunW.xz), 1e-3), t = 20.0; vec2 l2 = normalize(uSunW.xz + 1e-5), pq = vec2(2120.0, -560.0) - a;
+    float up = uSunW.y / max(length(uSunW.xz), 1e-3), t = 20.0; vec2 l2 = normalize(uSunW.xz + 1e-5), pq = vec2(1919.0, -560.0) - a;
     for (int i = 0; i < 12; i++) { if (up * t > 340.0) break; float g = ground(a + l2 * t).x; if (g > 0.5) occ *= 1.0 - smoothstep(-2.0, 12.0 + 0.05 * t, g + 12.0 * smoothstep(3.0, 7.0, g) - up * t); t *= 1.5; }
-    occ *= 1.0 - step(0.0, dot(pq, l2)) * (1.0 - smoothstep(44.0, 70.0, abs(pq.x * l2.y - pq.y * l2.x)));
+    occ *= 1.0 - step(0.0, dot(pq, l2)) * (1.0 - smoothstep(156.0, 186.0, abs(pq.x * l2.y - pq.y * l2.x)));
   }
   sp *= occ; wide *= occ; float sk = uGlint * spark(b0 + s * 0.6, px) * (1.0 - smoothstep(500.0, 1500.0, d));
   col += uSunC * (sp * (1.0 + 2.4 * sk) + sk * min(wide * 34.0, 1.6));
@@ -339,7 +339,7 @@ void main() {
 }`;
 
 // 一次准备好全部：half＝手机（贴图减半、少取几次样、不画真倒影）
-//   rects＝[整层, 主岛, 广场]，每个 [左, 上, 宽, 长]（米）；terrain(v)＝迷宫区用哪一套时的地形网格；solids()＝站在水里的石头东西；disc＝整片湖的圆盘网格（从很高看、拍俯视照片时用）
+//   rects＝[整层, 主岛, 广场]，每个 [左, 上, 宽, 长]（米）；terrain()＝全部地形网格；solids()＝站在水里的石头东西；disc＝整片湖的圆盘网格（从很高看、拍俯视照片时用）
 // 提早编译的清单
 export const earlyWater = (renderer, half) => { const B = Math.min(3, Math.floor(renderer.getContext().getParameter(0x8824) / 2)); return [[FULL, simFS(makeWaves(half ? 0.7 : 1).slice(0, B).map((w) => w.length)), { glslVersion: THREE.GLSL3 }], ...[FOAM_FS, BED_FS, NOISE_FS, HAS_FS, FILL_FS, SEED_FS, JUMP_FS, DIST_FS].map((q) => [FULL, q]), [TOP_VS, TOP_FS, { side: THREE.DoubleSide }]]; };
 export function buildWater({ renderer, half = false, rects, terrain, solids, tRefl, disc }) {
@@ -377,13 +377,13 @@ export function buildWater({ renderer, half = false, rects, terrain, solids, tRe
     bake(SEED_FS, a, { tH: v(h.texture), uPx: v(px) }); jump(); J.done();
     const o = HT(size, { format: THREE.RGBAFormat }); bake(DIST_FS, o, { tH: v(h.texture), tSol: v(s ? s.texture : h.texture), tS: v(a.texture), uPx: v(px), uTx: v(rect[2] / size[0]), uHasS: v(s ? 1 : 0) }); a.dispose(); b.dispose(); h.dispose(); if (s) s.dispose(); return o.texture;
   };
-  const wide = {}; let fineDone = false;
-  function shore(v) {   // 换到这一套迷宫区的水深图（第一次用到才拍）
-    if (!wide[v]) {
-      const L = terrain(v); wide[v] = distOf(stamp(L, rects[0], SZ[0], false), null, SZ[0], rects[0]);
-      if (!fineDone) { fineDone = true; const S = solids ? solids() : []; for (const i of [1, 2]) U['tH' + i].value = distOf(stamp(L, rects[i], SZ[i], false), stamp(S, rects[i], SZ[i], true), SZ[i], rects[i]); }
+  let wide = null;
+  function shore() {   // 水深图（第一次用到才拍）
+    if (!wide) {
+      const L = terrain(), S = solids ? solids() : []; wide = distOf(stamp(L, rects[0], SZ[0], false), null, SZ[0], rects[0]);
+      for (const i of [1, 2]) U['tH' + i].value = distOf(stamp(L, rects[i], SZ[i], false), stamp(S, rects[i], SZ[i], true), SZ[i], rects[i]);
     }
-    U.tH0.value = wide[v];
+    U.tH0.value = wide;
   }
   // ---- 水面的网格：以镜头为中心一圈圈往外、近密远疏；只画镜头看得到的那几条（转头时格子不跟着转，浪才不会抖）----
   const fan = (nc, nr) => {

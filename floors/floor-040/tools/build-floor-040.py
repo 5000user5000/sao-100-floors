@@ -35,8 +35,8 @@ def build(target, vendor):
         raise ValueError('Unexpected Three.js r170 checksum')
     license_text = dependency(vendor, 'LICENSE').decode()
     license_text += '\n' + dependency(vendor, 'LICENSE.md', MESHOPT).decode()
-    files = ['roam.js', 'hud.js', 'hunt.mjs', 'hunting.js', 'humanoid.js', '../floor-001/glb-rig-loader.js', 'world.js', 'meadow.js', 'figures.js', 'jaileum.mjs',
-             'encounter.mjs', 'vault.js', 'interior.js', 'entry.js',
+    files = ['../floor-001/frame-budget.js', '../floor-001/aincrad-lighting.js', 'roam.js', 'hud.js', 'hunt.mjs', 'hunting.js', 'humanoid.js', '../floor-001/glb-rig-loader.js', 'world.js', 'meadow.js', 'figures.js', 'jaileum.mjs',
+             'encounter.mjs', 'vault.js', 'interior.js', 'entry.js', 'shop.mjs', 'shop-ui.js',
              'weather.mjs', 'flight.mjs', 'score.mjs', 'practice.mjs', 'gallery.js', 'plaza.mjs',
              '../floor-001/town-assets.js', '../floor-001/town-audio.js',
              '../floor-001/audio-engine.js']
@@ -48,7 +48,7 @@ def build(target, vendor):
         if shared_parent in files and './' + child in (DEMO / shared_parent).read_text(encoding='utf-8'):
             files.append('../floor-001/' + child)
     # Floor 001 also imports versioned audio modules on newer revisions.
-    for child in ('../floor-001/sfx-bank.js', '../../shared/audio/bgm-player.js'):
+    for child in ('../../shared/models/rig-loader.js', '../floor-001/sfx-bank.js', '../../shared/audio/bgm-player.js'):
         if (DEMO / child).is_file():
             files.append(child)
     aliases = {name: 'demo/' + Path(name).name for name in files}
@@ -76,6 +76,9 @@ def build(target, vendor):
             for quote in ("'", '"'):
                 source = re.sub(re.escape(quote + original) + r'''(?:\?v=[\w.-]+)?''' + quote,
                                 quote + specifier + quote, source)
+        unresolved = re.findall(r"""(?:from\s*|import\s*\(?\s*)["'](\.[^"']+)["']""", source)
+        if unresolved:
+            raise ValueError(f"Offline dependency missing in {name}: {unresolved}")
         modules[aliases[name]] = source.encode()
     imports = {key: 'data:text/javascript;base64,' + base64.b64encode(data).decode()
                for key, data in modules.items()}

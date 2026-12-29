@@ -1,6 +1,8 @@
 // 把 place.json（聚落、道路、峽谷壁、野外小景）與四個主場景展開成批次繪製清單，並把碰撞與平台交給 field。
 // ai_assisted: true · human_reviewed: false
 import { abutments } from './harbor-fittings.js';
+import { southQuay, rockWalls } from './south-quay.js';
+import { castCliff } from './cliff.js';
 import * as THREE from 'three';
 import { loadPacks } from './pack.js';
 import { KitLibrary, KitBatch } from './kit-batch.js';
@@ -31,6 +33,8 @@ export class DiscPlacer {
     for (const n in solid.props) if (props[n]) props[n].c = [...(props[n].c || []), ...solid.props[n].map(thin)];
     this._solid({ c: solid.at.filter(e => !isPlazaRiser(index.scenes.plaza.at, e)).map(thin) }, IDENT);
     for (const [k, x, y, z, ry, s] of place.inst) { matOf(x, y, z, ry, s, M); this._expand(N[k], M, 1, 0, out); this._solid(props[N[k]], M); }
+    for (const [n, a, ao, lamp] of southQuay.inst) { m12(a, M); this._expand(n, M, ao, lamp, out); this._solid(props[n], M); }
+    this._solid({ c: [...southQuay.solid, ...rockWalls(castCliff, fieldHeight)], w: southQuay.walk }, IDENT);
     this._batch(this.lib, out, true, 'disc-world'); this.npcs = place.npc.map(([role, x, y, z, ry, site]) => ({ role, x, y, z, ry, site })); this._dynamics(); return this;
   }
   /** 巢狀道具展開；人物與船的停靠點一併收集 */
@@ -65,6 +69,7 @@ export class DiscPlacer {
     this._solid({ c: abutments }, matOf(px, 0, pz, yaw));
     for (const key of SCENE_KEYS) { const d = await json(new URL(`scene_${key}.json`, this.data)), [x, , z, ry] = this.index.scenes[key].at; matOf(x, 0, z, ry, 1, M); const base = M.clone(); this._solid({ c: d.c, w: d.w }, base); for (const [n, a] of d.i) this._solid(this.props[n], new THREE.Matrix4().multiplyMatrices(base, T.fromArray(a)), 4);
       d.s.forEach((s, i) => { v.fromArray(s.p).applyMatrix4(base); const q = { ...s, x: v.x, y: v.y, z: v.z, ry: ry + (s.ry || 0), scene: key, id: `${key}-${i}` }; if (s.kind === 'npc') this.npcs.push({ role: s.role, x: q.x, y: q.y, z: q.z, ry: q.ry, site: key, id: q.id }); else this.spots.push(q); }); }
+    this.npcs.push(...southQuay.people.map((p) => ({ ...p })));
   }
   _dynamics() {
     const it = [], add = (n, o) => { const G = this.lib.models.get(n); if (!G) return; const ids = []; for (const cls in G) { if (this._fluid(cls, true) !== 'kit') continue; ids.push(it.length); it.push({ n, cls, m: IDENT.toArray() }); } const kids = (this.props[n].i || []).flatMap(([c, a]) => { const g = this.lib.models.get(c); return g ? Object.keys(g).filter((cls) => this._fluid(cls, true) === 'kit').map((cls) => { const id = it.length; it.push({ n: c, cls, m: IDENT.toArray() }); return { id, m: m12(a) }; }) : []; }); return { ...o, n, ids, kids, m: new THREE.Matrix4() }; };

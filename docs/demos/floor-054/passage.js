@@ -1,9 +1,9 @@
-// MIT · ai_assisted: true · human_reviewed: true
+// MIT · ai_assisted: true · human_reviewed: false
 // The hall owns the visible document while the expedition is paused. The
 // caller keeps the original save session, including its in-memory adapter.
 import {start as ballroom} from './ball.js';
 
-export async function visitHall({lang,muted,low,replay,encore}){
+export async function visitHall({lang,muted,low,replay,encore,onKeep,crown,cuffs}){
   const main=document.getElementById('expedition-skin'), ball=document.getElementById('ball-skin');
   const oldClass=document.body.className,oldTitle=document.title;
   const parked=document.createDocumentFragment();
@@ -19,7 +19,7 @@ export async function visitHall({lang,muted,low,replay,encore}){
   try{
     let leave;
     const result=new Promise(resolve=>{leave=resolve});
-    hall=await ballroom({lang,muted,low,leave,replay,encore});
+    hall=await ballroom({lang,muted,low,leave,replay,encore,onKeep,crown,cuffs});
     return await result;
   }finally{
     hall?.dispose();

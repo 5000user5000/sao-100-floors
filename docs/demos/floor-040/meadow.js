@@ -1,5 +1,6 @@
+// F040 co-creation | AI assisted
 import * as T from 'three';
-import {city,prison,cliffs,fieldY,trails,walkable,door} from './jaileum.mjs';
+import {city,prison,cliffs,fieldY,terrainBounds,trails,walkable,door} from './jaileum.mjs';
 
 // All scenery is original geometry. Local +s goes through the west gate.
 export function precinct(scene,m,h){
@@ -16,7 +17,7 @@ export function precinct(scene,m,h){
   const plaza=masonry(m.plazaCobbleMat,19,26,0x949eac);
   const black=paint(0x0e1720),rim=paint(0x384457),linen=paint(0xe2cea5);
   const banner=paint(0x822c39),green=paint(0x126366),wood=paint(0x654534);
-  const hot=lit(0xffd38a),cold=lit(0x86efff),brass=paint(0xad7e4d);
+  const hot=lit(0xffd38a,true),cold=lit(0x86efff),brass=paint(0xad7e4d);
   const disc=new T.CylinderGeometry(1,1,1,24);
   const ring=new T.TorusGeometry(1,.14,6,24);
   const round=(g,mat,x,y,z,r,height)=>shape(g,disc,mat,x,y,z).scale.set(r,height,r);
@@ -32,6 +33,7 @@ export function precinct(scene,m,h){
   };
   function lamp(g,x,y,z){
     box(g,iron,x,y+.4,z-.23,.12,.1,.64);
+    g=group(g,x,y+.4,z);g.userData.swayWeight=.037;x=z=0;y=-.4;
     box(g,hot,x,y,z,.26,.57,.26);
     for(const k of [-1,1]){
       box(g,black,x,y+k*.32,z,.43,.09,.42);
@@ -51,6 +53,7 @@ export function precinct(scene,m,h){
   }
   function standard(g,x,y,z,mat){
     box(g,brass,x,y+3.22,z,2.55,.14,.2);
+    g=group(g,x,y+3.2,z);g.userData.swayWeight=.016;x=z=0;y=-3.2;
     box(g,mat,x,y,z,2.18,6.4,.08);
     for(const u of [-1,1])box(g,brass,x+u*.96,y,z+.07,.035,6.4,.04);
     hoop(g,gold,x,y+1.1,z+.1,.54);
@@ -128,10 +131,11 @@ export function precinct(scene,m,h){
   panel(root,'J A I L E U M',0,6.2,-19.62,5.36);
   for(const k of [-1,1])standard(root,k*5.97,8.78,-19.08,banner);
   // Terrace tables and striped umbrellas by the west gate.
+  const stripePanel=new T.CylinderGeometry(.16,1.79,.62,1,1,true,0,pi/6);
   for(const s of [48.5,54.5]){
     round(root,wood,-13,.86,-s,1.06,.1);round(root,iron,-13,.43,-s,.14,.87);
     round(root,brass,-13,1.88,-s,.047,2.2);
-    for(let i=0;i<12;i++)shape(root,new T.CylinderGeometry(.16,1.79,.62,1,1,true,i*pi/6,pi/6),i%2?linen:green,-13,2.98,-s);
+    for(let i=0;i<12;i++)shape(root,stripePanel,i%2?linen:green,-13,2.98,-s).rotation.y=i*pi/6;
     for(const k of [-1,1]){
       round(root,wood,-13+1.38*k,.52,-s,.37,.12);
       round(root,iron,-13+1.38*k,.25,-s,.12,.51);
@@ -181,7 +185,11 @@ export function precinct(scene,m,h){
   const basalt=[0xa4a0a3,0x9e9a9c,0x888497,0xb1a6a0].map(c=>masonry(m.boulderMat,2,3,c));
   for(const b of basalt)b.normalScale?.set(.44,.44);
   const ridge=new T.DodecahedronGeometry(1,0);
+  const far=ridge.clone(),smallStone=new T.OctahedronGeometry(1),grass=new T.BoxGeometry();
+  ridge.userData.cluster='wall';far.userData.cluster='far';
+  smallStone.userData.cluster='scree';grass.userData.cluster='grass';
   const pillar=new T.CylinderGeometry(.82,1,1,7);
+  pillar.userData.cluster='wall';
   const sand=masonry(m.boulderMat,58,112,0xb0a490);
   sand.vertexColors=true;
   // Fine-grained dust rather than a repeated boulder normal on the footpath.
@@ -213,7 +221,32 @@ export function precinct(scene,m,h){
     tint.push(n+.76*k,n+.49*k,n+.24*k);
   }
   terrain.setAttribute('color',new T.Float32BufferAttribute(tint,3));terrain.computeVertexNormals();
-  shape(root,terrain,sand,0,0,0).castShadow=false;
+  // Reuse the surveyed vertices. Distant tiles retain every perimeter sample.
+  const tiles=[],width=331;
+  function tileGeometry(x,z,step){
+    const geo=new T.BufferGeometry(),ids=[];
+    for(const [k,attr] of Object.entries(terrain.attributes))geo.setAttribute(k,attr);
+    for(let i=x;i<x+55;i+=step)for(let j=z;j<z+56;j+=step){
+      const u=Math.min(i+step,x+55),v=Math.min(j+step,z+56);
+      const a=i+j*width,b=i+v*width,c=u+v*width,d=u+j*width;
+      if(step===1||u-i<2||v-j<2){ids.push(a,b,d,b,c,d);continue}
+      const boundary=[];
+      for(let k=j;k<v;k+=i===x?1:step)boundary.push(i+k*width);
+      for(let k=i;k<u;k+=v===z+56?1:step)boundary.push(k+v*width);
+      for(let k=v;k>j;k-=u===x+55?1:step)boundary.push(u+k*width);
+      for(let k=u;k>i;k-=j===z?1:step)boundary.push(k+j*width);
+      const centre=Math.floor((i+u)/2)+Math.floor((j+v)/2)*width;
+      boundary.forEach((id,n)=>ids.push(centre,id,boundary[(n+1)%boundary.length]));
+    }
+    geo.setIndex(ids);return geo;
+  }
+  for(let x=0;x<330;x+=55)for(let z=0;z<504;z+=56){
+    const {cx,cy,cs,radius}=terrainBounds(v,width,x,z,55,56);
+    const levels=[tileGeometry(x,z,1),tileGeometry(x,z,4)];
+    for(const geo of levels)geo.boundingSphere=new T.Sphere(new T.Vector3(cx,cy,-cs),radius);
+    const patch=shape(root,levels[0],sand,0,0,0);patch.castShadow=false;
+    tiles.push({cx,cs,levels,patch});
+  }
   for(const [a,b,c,d] of cliffs){
     const w=b-a,l=d-c,x=(a+b)/2,s=(c+d)/2;
     const h=8+rng()*10;
@@ -260,7 +293,7 @@ export function precinct(scene,m,h){
   // Distant silhouette and small scree deposits.
   for(let i=0;i<270;i++){
     const s=rng()*600-30,k=i%2?1:-1;
-    const r=shape(root,ridge,basalt[i%4],k*(124+rng()*74),-5,-s);
+    const r=shape(root,far,basalt[1],k*(124+rng()*74),-5,-s);
     r.scale.set(13+rng()*13,26+rng()*46,18+rng()*22);
     r.rotation.z=k*rng()*.47;
   }
@@ -268,9 +301,11 @@ export function precinct(scene,m,h){
     const x=rng()*182-91,s=70+rng()*408;
     if(!walkable(x,s,0)||Math.abs(x+62)<14&&s>194&&s<256)continue;
     const y=fieldY(x,s),r=.05+rng()**4*.49;
-    shape(root,ridge,basalt[i%4],x,y-.035,-s).scale.set(r,r*.6,r*.86);
+    const pebble=shape(root,smallStone,basalt[2],x,y-.035,-s);pebble.scale.set(r,r*.6,r*.86);
+    if(r<.12)pebble.userData.swayWeight=.09;
     if(i%4===1)for(let j=-2;j<=2;j++){
-      const o=box(root,j%2?wood:brass,x+j*.054,y+.08,-s+j*.047,.015,.17+rng()*.3,.015);
+      const o=shape(root,grass,wood,x+j*.054,y+.08,-s+j*.047);o.scale.set(.015,.17+rng()*.3,.015);
+      o.userData.swayWeight=.047;
       o.rotation.z=-j*.37;o.rotation.x=(rng()-.5)*.8;
     }
   }
@@ -286,6 +321,20 @@ export function precinct(scene,m,h){
     box(root,wall,(a+b)/2,h/2,-(c+d)/2,b-a,h,d-c);
     for(let x=a+.6;x<b;x+=1.3)for(let s=c+.6;s<d;s+=1.3)
       if(rng()<.58)box(root,brick,x,h,-s,1.32,.25+rng()*2.1,1.32).rotation.z=rng()*.23;
+  }
+  // Abandoned workbench, tally marks and prison tunics beside the walkway.
+  for(const [x,s] of [[-65.6,201],[-71.6,239],[-52.4,227]]){
+    const k=x<-62?1:-1;
+    const props=group(root,x,0,-s,k*pi/2);
+    for(let i=0;i<5;i++)box(props,linen,i*.11,1.65,.1,.021,i===4?.54:.34,.025).rotation.z=i===4?1.32:.12;
+    for(let i=0;i<9;i++){
+      const link=shape(props,ring,iron,-.85,2.4-i*.16,.19);link.scale.set(.073,.115,.073);link.rotation.y=(i%2)*1.2;
+    }
+    box(props,wood,1.8,.61,.47,1.5,.12,.83).rotation.z=-.24;
+    for(const z of [.17,.77])box(props,wood,1.21,.38,z,.09,.75,.09);
+    box(props,linen,1.65,1.82,.18,.65,1.08,.08);
+    box(props,linen,1.65,2.18,.18,1.18,.34,.08);
+    for(let i=0;i<4;i++)box(props,rim,1.65,1.48+i*.22,.24,.64,.082,.02);
   }
   const jail=group(root,-62,0,-196);
   arch(jail,0,4,0,4.18,2.2);
@@ -323,6 +372,7 @@ export function precinct(scene,m,h){
   hoop(jail,cold,0,2.96,-55.17,.42);
   const lampLight=put(scene,new T.PointLight(0xffbc71,54,11),-62,4,-214);
   // Stacked cell rings and suspended braces carry the labyrinth tower up to the next floor.
+  const portcullis=grille(0,door-2.8,8,8);
   const tower=group(root,0,0,-(door+22));
   const drum=masonry(m.labyrinthStoneMat,32,5,0x8c96a5);
   for(let j=0;j<10;j++){
@@ -340,11 +390,39 @@ export function precinct(scene,m,h){
     }
   }
   round(tower,wall,0,101,0,98,3);
+  // Approximately three steel bays per ten open spans, not a literal pixel quota.
+  const silhouettes=paint(0x283742),pine=paint(0x253f3c),vent=lit(0xfb8242);
+  for(let i=0;i<20;i++){
+    if(i%10>=3)continue;
+    const truss=group(tower,0,0,0,i*pi/10);
+    for(const y of [90,98])box(truss,iron,0,y,52,1.4,1.6,89);
+    for(let j=0;j<10;j++){
+      box(truss,iron,0,94,13+8.7*j,1,1,12).rotation.x=(j%2?1:-1)*.76;
+      box(truss,brass,0,89,13+8.7*j,1.7,.47,1.7);
+    }
+  }
+  const conifer=new T.ConeGeometry(1,1,6);
+  for(const k of [-1,1])for(let i=0;i<5;i++){
+    const frame=group(root,72*k,0,-92-83*i);
+    box(frame,silhouettes,0,34,0,5,74,5);
+    for(let j=0;j<7;j++){
+      box(frame,iron,0,j*10,0,6,1,6);
+      for(const u of [-1,1])sphere(frame,brass,-k*3,j*10,u*2,.27,.27,.27);
+    }
+    for(let j=0;j<10;j++){
+      const bay=group(frame,0,68,-j*8);
+      box(bay,silhouettes,0,0,0,4,.9,8.4);
+      box(bay,iron,0,-3,0,.9,.84,10).rotation.x=(j%2?1:-1)*.65;
+      shape(frame,conifer,pine,k*(18+j%3*5),12,-j*8).scale.set(4,19+j%5,4);
+      box(frame,vent,-k*5,4,-j*8,.5,1,5).rotation.y=.23*j;
+    }
+  }
   for(const k of [-1,1]){
     box(tower,brick,7*k,10,22,5.5,20,6);
     standard(tower,7*k,12,25.14,banner);
+    const chain=group(tower,k*8,17,24);chain.userData.swayWeight=.007;
     for(let j=0;j<24;j++){
-      const link=shape(tower,ring,iron,k*(8+j*.88),17+(.028*j*j),24-j*.08);
+      const link=shape(chain,ring,iron,k*j*.88,.028*j*j,-j*.08);
       link.scale.set(.81,.5,.51);link.rotation.z=k*.052*j;link.rotation.x=(j%2)*1.05;
     }
   }
@@ -353,12 +431,44 @@ export function precinct(scene,m,h){
   panel(tower,'LABYRINTH',0,11.36,23.7,7.5);
   const plazaGlow=put(scene,new T.PointLight(0xffba73,68,13),-10,4,-51);
   put(scene,new T.PointLight(0xffbc7c,64,11),0,4,-20);
+  const dry=[plaza.roughness,sand.roughness];
+  const wet=paint(0x7699aa,{roughness:.055,metalness:.67,transparent:true,opacity:0,depthWrite:false});
+  const puddles=group(scene,0,0,0);
+  for(const [x,s] of [[2,12],[-2,32],[0,50],[-62,233],[0,71]]){
+    const o=shape(puddles,disc,wet,x,fieldY(x,s)+.023,-s);
+    o.scale.set(1.45,.004,.82);o.castShadow=false;
+  }
+  const drip=new T.InstancedMesh(new T.SphereGeometry(1,5,4),cold,48);
+  puddles.add(drip);const drop=new T.Object3D();
   batch(root);
-  return (time,p,locked)=>{
+  const distantRock=new T.OctahedronGeometry(1);
+  for(const block of root.userData.clusters||[])block.full=block.mesh.geometry;
+  return (time,p,locked,wind,rain,flags={},eye=p)=>{
+    portcullis.position.y=flags.tower?8:0;
+    lampLight.color.set(flags.key?0x58ffff:0xffbc71);
+    wet.opacity=rain*.7;puddles.visible=rain>.025;
+    plaza.roughness=dry[0]*(1-.72*rain);sand.roughness=dry[1]*(1-.38*rain);
+    if(puddles.visible)for(let i=0;i<48;i++){
+      drop.position.set(i%2?3.72:-3.72,(i*1.7-time*6%5+5)%5,-21-i*.4);
+      drop.scale.set(.014,.092,.014);drop.updateMatrix();drip.setMatrixAt(i,drop.matrix);
+    }
+    drip.instanceMatrix.needsUpdate=puddles.visible;
+    for(const {cx,cs,levels,patch} of tiles){
+      const dist=Math.hypot(eye.x-cx,eye.s-cs);
+      patch.visible=dist<280;patch.geometry=levels[dist>99?1:0];
+    }
+    for(const {mesh,kind,full} of root.userData.clusters||[]){
+      const sphere=mesh.boundingSphere;
+      const dist=Math.hypot(eye.x-sphere.center.x,eye.s+sphere.center.z)-sphere.radius;
+      mesh.visible=dist<({far:238,wall:150,scree:46,grass:38})[kind];
+      if(kind==='far'||full===ridge)mesh.geometry=dist>82?distantRock:full;
+      mesh.castShadow=kind==='wall'&&dist<47;
+    }
+    h.swayInstances(root,time,wind);
     west.position.y=1+7*(1-T.MathUtils.smoothstep(Math.abs(p.s-64),4,16));
     trap.position.y=locked?0:6.19;
     arm.rotation.x=locked?.78:2.34;
     plazaGlow.intensity=64+4*Math.cos(time*2);
-    lampLight.intensity=48+6*Math.sin(time*4);
+    lampLight.intensity=(flags.key?120:48)+6*Math.sin(time*4);
   };
 }

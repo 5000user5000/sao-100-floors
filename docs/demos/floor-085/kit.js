@@ -1,6 +1,7 @@
 // 程序幾何工具：把多個帶頂點色的幾何合併成單一網格，減少繪製呼叫。
 import * as T from '../floor-041/three.module.min.js';
 import { mergeGeometries } from '../floor-010/vendor/utils/BufferGeometryUtils.js';
+import { HALL } from './ground.js';
 
 const tmpC = new T.Color();
 
@@ -92,6 +93,16 @@ export function glowTexture() {
   const t = new T.CanvasTexture(c);
   t.colorSpace = T.SRGBColorSpace;
   return t;
+}
+
+// 貼地的光紋、陰影與預兆：離地 3 公分，深度測試照常，才會在鞋底下而不是蓋在鞋子上
+export const LIFT = 0.03;
+export const onFloor = (material) => Object.assign(material, { depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+// 圓廳用的平面圓片：中央池比外圈高一階，分兩片鋪；size 為貼圖涵蓋的邊長，原點在廳心地形高度
+export function hallDisc(radius, size = radius * 2) {
+  const g = mergeGeometries([new T.RingGeometry(0.01, HALL.step, 40).translate(0, 0, HALL.inner + LIFT), new T.RingGeometry(HALL.step, radius, 40).translate(0, 0, HALL.outer + LIFT)]), { position: p, uv } = g.attributes;
+  for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / size + 0.5, p.getY(i) / size + 0.5);
+  return g.rotateX(-Math.PI / 2);
 }
 
 // 接觸軟陰影：共用徑向漸層材質；blobShadow 掛在會動的物件下，blobField 把靜物腳下的陰影合成一個網格

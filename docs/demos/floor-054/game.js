@@ -1,12 +1,20 @@
+// MIT · ai_assisted: true · human_reviewed: false
+import {starlight} from './starlight.js';
+import {streetLightStudy} from './light-study.js';
 import {firstStep} from './tribute.js';
 import {homecoming} from './homecoming.js';
 import {seasons} from './seasons.js';
 import {walkFloor} from './terrain.js';
+import {createPortrait} from './photo.js';
+import {createAlbum} from './album.js';
+import {onBluff,BLUFF} from './lake-landmarks.js';
+import {createLife} from './life.js';
+import {windowLift,atPier,toWindow} from './moonlight.js';
 import {fishingPier} from './pier.js';
 import {forecast} from './weather.js';
 import {streetCamera,streetPivot} from './street-camera.js';
 import {wayfinder} from './signpost.js';
-// ai_assisted: true · human_reviewed: true · vertical slice, F054
+// ai_assisted: true · human_reviewed: false · vertical slice, F054
 import * as T from 'three';
 import {createSeeThrough} from '../../shared/camera/see-through.js';
 import {createFollowCamera} from '../../shared/camera/follow-camera.js';
@@ -22,6 +30,7 @@ import {createOutside} from './outside.js';
 import {routeMap} from './atlas.js';
 import {createLakeshore} from './lakeshore.js';
 import {createVenue} from './venues.js';
+import {createSouthReply} from './south-window.js';
 import {createInterior} from './mill.js';
 import {createActor} from './actors.js';
 import {machineRoom} from './machinery.js';
@@ -51,8 +60,10 @@ async function start(){
   const warm=[-12,12].map(x=>{
     const l=new T.PointLight(0xff9654,84,24);l.position.set(x,7,0);scene.add(l);return l;
   });
+  let redraw=true;
   let pipeline=null,quality=params.get('quality')==='low'?0:1;
   function resize(){
+    redraw=true;
     renderer.setPixelRatio(quality===0?.72:Math.min(devicePixelRatio,innerWidth<800?1.25:1.55));
     renderer.setSize(innerWidth,innerHeight,false);
     camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
@@ -64,7 +75,8 @@ async function start(){
   function lights(){
     const outside=g.zone==='outside'||g.zone==='lake',phase=journal.world.phase||(journal.complete?'evening':'morning');
     const c=g.climate;
-    const stamp=g.zone+phase+c.weather+c.season+Math.floor(c.ms/60000);
+    const look=study.select(g,photo.busy||life.busy||album.busy||ui.open);
+    const stamp=look+g.zone+!!g.site.site.preview+phase+c.weather+c.season+Math.floor(c.ms/60000);
     if(mood!==stamp){
       mood=stamp;
       const dir=sunState(c.ms).dir,night=outside&&dir[1]<0;
@@ -87,6 +99,9 @@ async function start(){
       }else hemi.color.set(0xd3eeff);
       sun.target.position.z=0;
       sun.position.set(outside?dir[0]*25:10,outside?Math.max(16,dir[1]*32):19,outside?dir[2]*20:8);
+      if(g.zone==='lake')g.site.site.illuminate(c,sun,hemi,scene.fog);
+      else if(look!=='A')study.light();
+      glow.light(g,c,sun,hemi,scene.fog,study.state);
       warm.forEach(l=>l.visible=g.zone==='boss');
       pipeline?.setMood(dusk?'dusk':'afternoon');renderer.shadowMap.needsUpdate=true;
     }
@@ -102,10 +117,10 @@ async function start(){
   for(const zone of ['outside','tower','boss','shop','inn','lake']){
     const group=new T.Group();scene.add(group);
     const indoor=zone==='shop'||zone==='inn';
-    const site=zone==='lake'?createLakeshore(group):indoor?createVenue(group,zone):zone==='outside'?createOutside(group):createInterior(group,zone);
+    const site=zone==='lake'?createLakeshore(group):indoor?createVenue(group,zone):zone==='outside'?createOutside(group,journal):createInterior(group,zone);
     const machines=indoor||zone==='lake'?{frames:[],walls:[],update:()=>[]}:machineRoom(group,zone);
     group.traverse(o=>{
-      if(o.isInstancedMesh||['054-outside-stone','054-outside-glow','054-outside-iron','054-outside-paint','054-outside-linen','054-outside-leaf','054-outside-wood','054-outside-canopy','054-outside-banner'].includes(o.name))sight.patch(o.material);
+      if(o.isInstancedMesh||['054-outside-stone','054-outside-glow','054-outside-iron','054-outside-paint','054-outside-linen','054-drying-sheet','054-outside-leaf','054-outside-wood','054-outside-canopy','054-outside-banner'].includes(o.name))sight.patch(o.material);
     });
     if(zone==="outside")sign=wayfinder(group);
     const solids=site.colliders||[];
@@ -116,6 +131,8 @@ async function start(){
     sites[zone]={group,site,machines,solids,boxes,host,
       ecology:['lake','outside'].includes(zone)?seasons(group,zone==='lake'):null};
   }
+  const glow=starlight(sites);
+  const study=streetLightStudy({renderer,scene,camera,canvas,group:sites.outside.group,sun,hemi,params});
   const tribute=firstStep(sites.boss.group);
   const promenade=createPromenade(sites.outside.group,sight);
   const hero=createActor('hero'),npcs={};
@@ -131,27 +148,62 @@ async function start(){
     yaw:0,pitch:.155,hp:stats.hp_max,hit:0,cool:0};
   const trail=createSwordTrail({THREE:T,scene,camera});
   const feel=createFeel({reducedMotion:matchMedia('(prefers-reduced-motion: reduce)').matches});
-  let pan=0;
+  let pan=0, greeting=0, speechOffset=0;
+  let listener=null;
+  // A greeting never displaces a quest action. Choose a listener once,
+  // then stop the exchange when movement or a modal takes priority.
+  function wave(){
+    if(!safe()||attack||guard||dodge||greeting>0)return;
+    const locals=g.site.host?[g.site.host]:g.zone==='outside'?Object.values(npcs):[];
+    listener=locals.filter(a=>a.root.visible&&a.root.position.distanceTo(p)<4.6)
+      .sort((a,b)=>a.root.position.distanceToSquared(p)-b.root.position.distanceToSquared(p))[0];
+    if(listener){
+      const at=listener.root.position;
+      hero.root.rotation.y=Math.atan2(at.x-p.x,at.z-p.z);
+    }
+    greeting=2.25;
+  }
   let visiting=false,disposed=false,busy=false,input,t=0,lock=false,attack=0,heavy=false,dodge=0,guard=false,step=0,direction=0,speed=0;
   const ui=createHud(journal,audio,()=>input?.reset());
+  const album=createAlbum(journal.practice);
+  function meters(data){
+    if(params.has('diagnostics'))canvas.dataset.photo=JSON.stringify({...data,error:renderer.getContext().getError()});
+  }
+  const photo=createPortrait({camera,scene,hero,renderer,onMetrics:meters,
+    onKeep:album.keep,english:()=>document.documentElement.lang==='en'});
+  const cameraButton=document.createElement('button');
+  cameraButton.id='portrait';cameraButton.hidden=true;
+  cameraButton.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6h5l2-3h6l2 3h5v14H2Z"/><circle cx="12" cy="13" r="4.5"/><path d="M18 9h2"/></svg>';
+  $('#sound').before(cameraButton);
   const climate=()=>forecast(Date.now(),globalThis.services);
-  const fish=fishingPier(journal.practice,climate,params.has('diagnostics')?54:undefined);
+  const life=createLife({
+    practice:journal.practice,
+    onCrown:crown=>{if(!disposed)hero.equip({crown})},
+    onMeal(){
+      if(disposed)return;
+      g.hp=stats.hp_max;
+      Object.assign(g.energy,{sp:stats.sp_max,delay:0,exhausted:false,exhausted_t:0});
+      audio.play('gain');
+    }
+  });
+  const fish=fishingPier(journal.practice,climate,params.has('diagnostics')?54:undefined,life.bag);
   g.cast=()=>{
     if(visiting||busy||g.fishing||g.zone!=='lake')return;
     input.reset();pick.clear();g.vista=0;g.fishing=true;
     fish(()=>{g.fishing=false;input.reset();arm.reset();canvas.focus()});
   };
-  // Remember a held direction across the welcome checkpoint. World time
-  // still pauses during the write. Scene changes, blur and dialogs reset it.
-  const blocked=kind=>g.fishing||visiting||(busy&&kind!=='direction')||ui.open||document.hidden||input?.inactive;
+  // Foreground writes pause the world. A key release must still reach the bridge.
+  const blocked=kind=>photo.busy||album.busy||life.busy||g.fishing||visiting||(busy&&kind!=='direction')||ui.open||document.hidden||input?.inactive;
   const pick=createInteractTargets({blocked,margin:.22});
+  const south=createSouthReply(audio,L,sites.inn.site.bowl);
+  g.south=south.start;
   const main=story(g,journal,ui,audio,save,visit,attend);
   async function attend(onReturn,replay=false,encore=null){
     if(visiting||busy||!safe()||disposed)return;
     visiting=true;
     cancelAnimationFrame(raf);
     input.reset();input.dispose();pick.clear();audio.pause(true);
-    const options={lang:document.documentElement.lang,muted:audio.muted,low:quality===0,replay,encore};
+    const options={lang:document.documentElement.lang,muted:audio.muted,low:quality===0,replay,encore,onKeep:album.keep,crown:life.crown,cuffs:journal.equipped};
     let result;
     try{
       result=await visitHall(options);
@@ -188,6 +240,62 @@ async function start(){
   const clamp=T.MathUtils.clamp;
   const field=()=>g.zone==='outside'&&p.z<-21;
   const safe=()=>g.zone==='lake'||!!g.site.host||g.zone==='outside'&&p.z>=-21;
+  // Keep the side activity separate from the F target, even when a
+  // tailor and the handcart share the same stretch of pavement.
+  const pastime=$('#pastime'), activityName=$('#pastime span');
+  const activities={
+    garden:['採花','Pick'],shop:['編花冠','Weave'],market:['桂花攤','Trade'],
+    inn:['下廚','Cook'],guide:['散步','Stroll']
+  };
+  function nearby(){
+    if(g.site.host)return g.zone;
+    if(g.zone==='lake'){
+      if(Math.min(Math.abs(p.x-4.22),Math.abs(p.x+5.36))<3.3&&
+        [4.9,-3.5,-7.74].some(z=>Math.abs(z-p.z)<3.2))return 'garden';
+    }else if(g.zone==='outside'){
+      if(Math.hypot(p.x+5.08,p.z-6.22)<3.6)return 'garden';
+      if(Math.hypot(p.x-3,p.z+5)<3.85)return 'market';
+    }
+    return 'guide';
+  }
+  function openActivity(place=nearby()){
+    if(blocked()||!safe()||reunion.active||g.vista)return;
+    if(place==='guide'){
+      ui.say(L('沿花香散步','A walk in bloom'),L(
+        '靠近以下地點按 B，或點右上角花朵。\n\n花冠鋪前的花車、湖邊花圃　／　採花\n花冠鋪內　／　編花冠、試戴\n主街東側桂花攤　／　買鮮魚、換花票\n餘溫旅店內　／　熬花羹、煮魚湯\n\n站定按 G 向附近的人揮手。花籃和魚簍存於此瀏覽器。',
+        'Press B near each stop or click the flower.\n\nCart by the florist or lake planters · Pick blooms\nInside the florist · Weave or wear a crown\nFlower stall on the east · Trade or buy fish\nAfterglow Inn · Cook nectar or chowder\n\nStand still and press G to wave. Basket and fish are local to this browser.'
+      ),[],'LAUREL   /   054');return;
+    }
+    input.reset();pick.clear();audio.play('ui');
+    life.open(place,()=>{input.reset();canvas.focus({preventScroll:true})});
+  }
+  g.pastime=openActivity;
+  pastime.onclick=()=>{canvas.focus();openActivity()};
+  // The camera cuts to a level patch in the current scene. Never
+  // teleport the actual party or freeze a battle outside a safe zone.
+  function canPose(){
+    return !g.vista&&!g.fishing&&!reunion.active&&(g.zone==='lake'||g.zone==='inn'||
+      (g.zone==='outside'&&(safe()||onBluff(p))));
+  }
+  function openAlbum(){
+    if(blocked()||g.zone!=='inn')return;
+    input.reset();pick.clear();album.show(L,()=>{input.reset();canvas.focus({preventScroll:true})});
+  }
+  g.album=openAlbum;
+  function portrait(){
+    if(blocked())return;
+    if(!canPose())return ui.note(L('到月桂城主街、星降湖或白尾崖木台合照。','Visit the main street, lake or bluff deck to take a photo.'));
+    if(g.zone==='inn')return openAlbum();
+    input.reset();pick.clear();greeting=0;
+    const shore=g.zone==='lake', cliff=!shore&&onBluff(p);
+    const at=shore?{x:6.18,z:1,heading:-Math.PI/2,title:L('星降湖','Starfall Lake')}:
+      cliff?{x:BLUFF.x,y:.032,z:BLUFF.z,heading:-Math.PI/2,title:L('白尾崖','Whitetail Bluff')}:
+      {x:0,z:9.8,title:L('月桂城','Laurel City')};
+    if(cliff)g.site.site.overlook(camera,t,3.5,journal.world.firstDance);
+    photo.open({...at,crown:life.crown,cuffs:journal.equipped,victory:journal.complete,
+      hide:[...Object.values(npcs).map(n=>n.root),reunion.recruit.root,sites.outside.group.getObjectByName('f054-coat-17')]});
+  }
+  cameraButton.onclick=()=>{canvas.focus();portrait()};
   const hudAction=()=>pick.dispatch({id:'world.interact',target:pick.getInteractTarget()});
   function arrange(){
     hero.equip({cuffs:journal.equipped});
@@ -200,7 +308,8 @@ async function start(){
     if(journal.complete)reunion.stage(t,0);
   }
   function arrive(zone,checkpoint){
-    g.vista=0;g.site=sites[zone];g.zone=zone;
+    south.cancel();
+    greeting=0;listener=null;g.vista=0;g.site=sites[zone];g.zone=zone;
     for(const site of Object.values(sites))site.group.visible=site===g.site;
     const [x,z]=zone==='outside'?({pier:[6,-7],shop:[-4.55,4],inn:[4.35,7],north:[0,-16.7],rail:[0,-44],gate:[0,-59],home:[0,7]}[checkpoint]||[0,10]):
       zone==='lake'?[0,checkpoint==='north'?-20.4:17.5]:g.site.host?[0,3.5]:zone==='tower'?[0,checkpoint==='door'?-31:9]:[0,11];
@@ -212,11 +321,30 @@ async function start(){
     arrange();main.reset();battle.reset();
     if(g.hp<=0){g.hp=stats.hp_max;g.energy.sp=stats.sp_max}
   }
+  // The parade is scenery. Its checkpoint can land between a door prompt
+  // and F. Keep the target live, but serialize any subsequent player save
+  // behind this write, including the existing recovery path on failure.
+  let welcomeWrite=null, retryWelcome=false;
+  function rememberParade(){
+    if(welcomeWrite||journal.world.welcomeSeen)return;
+    welcomeWrite=journal.record(null,{welcomeSeen:true,discovered:[...g.explored]})
+      .catch(()=>{
+        retryWelcome=true;
+        if(!disposed)ui.note(L('迎鯨紀錄待下次存檔時重試。','The procession will be saved at your next checkpoint.'));
+      })
+      .finally(()=>{welcomeWrite=null});
+  }
   async function save(key,changes,done){
     if(busy)return;
     busy=true;pick.clear();
     let first;
-    try{first=await journal.record(key,{...changes,discovered:[...g.explored]})}
+    try{
+      if(welcomeWrite)await welcomeWrite;
+      if(disposed)return;
+      if(retryWelcome)changes={...changes,welcomeSeen:true};
+      first=await journal.record(key,{...changes,discovered:[...g.explored]});
+      if(journal.world.welcomeSeen)retryWelcome=false;
+    }
     catch(e){
       busy=false;
       ui.say(L('進度尚未寫入','Progress not saved'),L('保留現場，請重試。','Your action is pending. Retry to save.')+'\n'+e.message,
@@ -224,7 +352,8 @@ async function start(){
     }
     busy=false;
     arrange();
-    if(key&&key!=='drink'&&key!=='rest')audio.play('quest');
+    if(key==='pocket'){if(first)audio.play('change')}
+    else if(key&&key!=='sheet'&&key!=='glint'&&key!=='drink'&&key!=='rest')audio.play('quest');
     if(!first){
       if(key==='dance'&&!journal.has('raid')&&!journal.has('teach')&&!journal.complete){done?.();return}
       if(key==='brief'||key==='raid'||key==='teach')arrive('outside',journal.has('cleared')?'home':'entry');
@@ -294,8 +423,8 @@ async function start(){
   function menu(){
     const qp=[L('省電','Low'),L('標準','Standard'),L('電影','Cinema')];
     ui.say(L('第 054 層　月桂城','Floor 054 · Laurel City'),
-      L('WASD 移動，拖曳轉視角，R 朝北，Tab 或 C 鎖定。\nF 或 E 互動，方向鍵選答，Enter 確認。\n點左鍵輕斬、按住半秒蓄力、J 連斬、L 重斬、K 格擋、空白鍵閃避，長按 Shift 跑步。Q 叫同伴換手，H 喝藥。\n觸控用左搖桿移動，右側按住劍鍵可重斬。\n',
-        'WASD Move · Drag to look · R North · Tab / C Lock on\nF or E Interact · Arrows select · Enter confirm\nClick / hold to charge · J Slash · L Heavy · K Guard · Space Dodge · Hold Shift to run · Q Switch · H Potion\nTouch: move with the stick, hold the sword to strike hard.\n')+
+      L('WASD 移動，拖曳轉視角，R 朝北，Tab 或 C 鎖定。\nV 合照或翻旅店相簿，B 生活，G 揮手，F 或 E 互動，方向鍵選答，Enter 確認。\n點左鍵輕斬、按住半秒蓄力、J 連斬、L 重斬、K 格擋、空白鍵閃避，長按 Shift 跑步。Q 叫同伴換手，H 喝藥。\n觸控用左搖桿移動，右側按住劍鍵可重斬。\n',
+        'WASD Move · Drag to look · R North · Tab / C Lock on\nV Photo / inn album · B Activities · G Wave · F or E Interact · Arrows select · Enter confirm\nClick / hold to charge · J Slash · L Heavy · K Guard · Space Dodge · Hold Shift to run · Q Switch · H Potion\nTouch: move with the stick, hold the sword to strike hard.\n')+
       (journal.practice?L('練習模式，關閉後進度不保留','Practice · Progress is temporary'):L('共用存檔 · 自動記錄任務與入口','Shared save · Quest and zone checkpoints'))+'    '+journal.col+' Col',
       [[L('繼續','Resume')],[L('畫質 · ','Quality · ')+qp[quality],()=>{quality=(quality+1)%3;resize();mood='';menu()}],
        ...gearButton(),
@@ -351,17 +480,23 @@ async function start(){
       return;
     }
     if(g.zone==='boss'&&!journal.has('cleared')&&!battle.alive())return;
-    g.vista=0;
+    if(id!=='portrait')g.vista=0;
     if(id==='photo'){$('#hud').hidden=!$('#hud').hidden;return}
     if(id!=='look')$('#hud').hidden=false;
     switch(id){
       case 'look':pan=0;g.yaw-=e.dx*.005;g.pitch=clamp(g.pitch+e.dy*.004,-.08,1.05);lock=false;break;
       case 'lock':{
+        if(g.zone==='lake'&&(g.heardPane||journal.has('glint'))&&atPier(p)){
+          ui.note('',0);lock=false;pan=0;g.pitch=.14;g.yaw=hero.root.rotation.y=toWindow(p);break;
+        }
         const target=battle.closest();
         lock=!!target&&!lock;
         ui.note(!target?L('附近沒有敵人','No enemy nearby'):lock?L('目標鎖定','Target locked'):L('解除鎖定','Lock released'),1.2);break;
       }
       case 'north':lock=false;g.yaw=0;g.pitch=g.zone==='boss'?.24:.16;break;
+      case 'portrait':portrait();break;
+      case 'pastime':openActivity();break;
+      case 'greet':wave();break;
       case 'menu':menu();break;
       case 'map':showMap();break;
       case 'use':hudAction();break;
@@ -403,7 +538,7 @@ async function start(){
       streetTime+=dt;
       if(!journal.complete&&!journal.briefed&&prev<5.2&&streetTime>=5.2){
         audio.play('gain');
-        if(!journal.world.welcomeSeen)save(null,{welcomeSeen:true});
+        rememberParade();
       }
     }
     main.update(dt);
@@ -447,8 +582,31 @@ async function start(){
   else arrive(zone,loaded.checkpoint);
   const v1=new T.Vector3(),v2=new T.Vector3();
   let last=performance.now(),raf,frames=0,meetingClock=0;
+  function renderView(){
+    if(study.active)study.render(t);
+    else if(pipeline)pipeline.render(scene,camera);else renderer.render(scene,camera);
+  }
+  function drawScene(){
+    renderer.info.reset();
+    if(study.framing)study.preview(hero.root,renderView);
+    else renderView();
+    redraw=false;
+  }
   function frame(now){
     if(visiting||disposed)return;
+    if(photo.busy||life.busy||album.busy)south.cancel();
+    if(photo.busy){
+      const elapsed=clamp((now-last)*.001,0,.16);last=now;
+      if(!document.hidden&&!input.inactive){
+        photo.update(elapsed);
+        if(redraw||!photo.staticView){renderer.info.reset();renderer.render(scene,camera);redraw=false}
+      }
+      raf=requestAnimationFrame(frame);return;
+    }
+    if(life.busy||album.busy){
+      if(redraw){drawScene();redraw=false}
+      last=now;raf=requestAnimationFrame(frame);return;
+    }
     const previousFrame=last;
     const dt=blocked()?0:clamp((now-last)*.001,0,.15);last=now;
     input.tick();
@@ -456,14 +614,37 @@ async function start(){
     for(let d=dt;d>.000001&&!blocked();d-=1/60)simulate(Math.min(1/60,d));
     if(inspect&&!ui.open){inspect=false;hero.equip({cuffs:journal.equipped})}
     const host=g.site.host;
+    const conversation=ui.open&&document.hasFocus()&&safe();
+    const speechStep=conversation?clamp((now-previousFrame)/1000,0,.1):0;
+    const listening=g.zone==='inn'&&ui.open&&$('#speaker').textContent===L('南窗','South window');
+    south.tick(g.zone,dt+speechStep,listening,g.zone==='outside'&&p.distanceToSquared(npcs.hemo.root.position)>25);
+    speechOffset+=speechStep;
+    const localTime=t+speechOffset;
+    greeting=blocked()||speed>.12||attack||dodge||guard||!safe()?0:Math.max(0,greeting-dt);
+    if(!greeting)listener=null;
+    const reply=a=>listener===a&&greeting<1.77&&greeting>.19;
     g.climate=climate();
     g.site.ecology?.(t,p,g.climate);
-    const skyPhase=g.climate.hour<6||g.climate.hour>=17?'evening':g.climate.hour>=13?'afternoon':'morning';
-    if(g.zone==='lake')g.site.site.update(t,dt,p,{...journal.world,phase:skyPhase},journal.has);
+    const skyPhase=study.enabled(g)?'evening':g.climate.hour<6||g.climate.hour>=17?'evening':g.climate.hour>=13?'afternoon':'morning';
+    if(g.zone==='lake'){
+      const chime=g.site.site.update(t,dt,p,{...journal.world,phase:skyPhase},journal.has,g.vista,g.climate);
+      if(chime){
+        audio.chimePane();
+        g.heardPane=true;
+        g.paneDelay=1.42;
+        ui.note(L('叮。身後傳來一聲輕響。','A glass chime rings behind you.'),1.28);
+        if(journal.has('sketch')&&!journal.has('glint'))save('glint',{});
+      }
+      if(g.paneDelay>0){
+        if(!atPier(p)||!g.vista)g.paneDelay=0;
+        else if(!blocked()&&(g.paneDelay-=dt)<=0)
+          ui.note(L('↶ 按 C 回頭，或按住 ← 或 →','Tap C or hold ← or → to turn.'),3.2);
+      }
+    }
     else if(host){
       g.site.site.update(t,dt,p,journal.world,journal.has);
       host.root.rotation.y=Math.atan2(p.x-.84,p.z+2.8);
-      host.update(t,dt,{talk:ui.open});
+      host.update(localTime,dt+speechStep,{talk:ui.open||reply(host),sheathed:true});
     }else g.site.site.update(t,dt,p,g.zone==='outside'?skyPhase:journal.world.phase||'morning',!!journal.world.firstDance,battle.chargeAge,battle.chargePath);
     if(journal.complete&&!tribute.root.visible){
       tribute.root.visible=true;
@@ -479,7 +660,7 @@ async function start(){
       if(g.festival?.phase==='welcome'&&phase==='welcome'&&elapsed<11&&
          Math.floor(elapsed/.74)!==Math.floor(g.festival.elapsed/.74)&&elapsed>2&&Math.abs(p.z+6)<14)audio.play('stone');
       g.festival={phase,elapsed};
-      promenade.update(t,dt,p,[hero,...Object.values(npcs),reunion.recruit],phase,elapsed,g.climate.season);
+      promenade.update(t,dt,p,[hero,...Object.values(npcs),reunion.recruit],phase,elapsed,g.climate.season,reunion.shift,!ui.open&&!greeting&&!reunion.active);
     }
     else if(battle.alive())promenade.contact(p,battle.ally,{...battle.closest(),size:3.3});
     else promenade.contact(p,host?.root.position);
@@ -487,27 +668,29 @@ async function start(){
     if(!ui.open||g.zone!=='outside'||journal.briefed)g.introduction=false;
     const meeting=!!g.introduction;
     if(!meeting)meetingClock=0;
-    const talkStep=meeting&&document.hasFocus()?Math.min(.1,Math.max(0,(now-previousFrame)/1000)):0;
+    const talkStep=meeting?speechStep:0;
     meetingClock+=talkStep;
     if(g.zone==='outside')for(const n of Object.values(npcs)){
+      if(reunion.shift?.performing(n))continue;
       if(meeting&&(n===npcs.partner||n===npcs.zhou)){
         const look=T.MathUtils.smoothstep(meetingClock,.04,.74),zhou=n===npcs.zhou;
         n.root.rotation.y=zhou?-.54+.24*look:.09+.65*look;
-        n.update(t+meetingClock,talkStep,{guard:zhou&&meetingClock<.58,talk:zhou&&meetingClock>.48,sheathed:true});
+        n.update(localTime,talkStep,{guard:zhou&&meetingClock<.58,
+          talk:zhou?meetingClock>.48&&meetingClock<2.5:meetingClock>2.35&&meetingClock<5.6,sheathed:true});
         continue;
       }
-      if(journal.complete&&(n===npcs.partner||n===npcs.zhou))continue;
+      if(journal.complete&&(n===npcs.partner||n===npcs.zhou)&&!reply(n))continue;
       const q=n.root.position,near=q.distanceTo(p)<3.8;
       const gift=n===npcs.shuo&&promenade.offering&&!near;
       if(gift)n.root.rotation.y=-1.68;
-      else if(near)n.root.rotation.y=Math.atan2(p.x-q.x,p.z-q.z);
-      n.update(t,dt,{talk:gift||near&&ui.open});
+      else if(near||reply(n))n.root.rotation.y=Math.atan2(p.x-q.x,p.z-q.z);
+      n.update(localTime,dt+speechStep,{talk:gift||reply(n)||near&&ui.open,sheathed:true});
     }
-    hero.update(t,dt,{speed,attack,heavy,dodge,guard,hit:g.hit,sheathed:safe()&&!guard&&!dodge&&!attack});
+    hero.update(t,dt,{talk:greeting>.62,speed,attack,heavy,dodge,guard,hit:g.hit,sheathed:safe()&&!guard&&!dodge&&!attack});
     const boss= battle.alive()?battle.closest():null;
     arm.setOptions({capsules:boss?[{a:[boss.x,.7,boss.z],b:[boss.x,3.5,boss.z],radius:2.17}]:[]});
     const pitch=g.zone==='outside'?streetCamera(arm,p.z,camera.aspect,g.pitch):g.pitch;
-    const pivot=g.zone==='outside'?streetPivot(p,g.yaw,camera.aspect):p;
+    const pivot=g.zone==='outside'?streetPivot(p,g.yaw,camera.aspect,battle.garden):p;
     if(g.zone==='outside'&&['draw','dash','cut'].includes(main.rehearsal)){
       arm.setOptions({distance:7.7,height:2.36});arm.update(pivot,g.yaw,Math.max(pitch,.36),dt);
     }else arm.update(pivot,g.yaw,pitch,dt);arm.apply(camera,hero.root);
@@ -524,6 +707,7 @@ async function start(){
     }
     pan=clamp(pan+(lead-pan)*(1-Math.exp(-6*dt)),-.41,.41);
     if(Math.abs(pan)>.001)camera.rotateY(pan);
+    if(g.zone==='lake'&&journal.world.firstDance&&!g.vista&&!g.fishing)camera.rotateX(windowLift(p,g.yaw,pitch));
     if(g.vista>0||g.fishing){
       g.vista=Math.max(0,g.vista-dt);
       if(g.zone==='lake'){
@@ -542,13 +726,37 @@ async function start(){
       camera.lookAt(1.39,.45,-16.65);
     }
     const dialog=$('#dialog');
-    dialog.classList.toggle('meeting',meeting);
+    if(!ui.open||g.zone!=='outside')g.linenView=null;
+    dialog.classList.toggle('linen',!!g.linenView);
+    if(!ui.open||g.zone!=='shop')g.workbench=false;
+    const counter=host&&ui.open&&$('#speaker').textContent===(g.zone==='shop'?L('朔姨','Shuo'):L('餘溫旅店','Afterglow Inn'));
+    dialog.classList.toggle('meeting',!!(meeting||counter||listening));
     if(meeting){
       const w=canvas.clientWidth,h=canvas.clientHeight;
       const back=clamp(5.3/(w/h),2.92,4.8);
       camera.position.set(3.18,1.43,-17.04+back);
       camera.lookAt(2.76,1.05,-17.28);
       camera.setViewOffset(w,h,w*.239,0,w,h);
+      hero.root.visible=false;
+    }else if(g.linenView){
+      g.site.site.linen.focus(camera,canvas,g.linenView);
+      hero.root.visible=false;
+    }else if(listening){
+      const w=canvas.clientWidth,h=canvas.clientHeight;
+      camera.position.set(3.86,1.93,5.78-Math.max(1.69,2.2*h/w));
+      camera.lookAt(3.39,1.73,5.78);
+      camera.setViewOffset(w,h,w*.196,0,w,h);
+      hero.root.visible=false;
+    }else if(g.workbench){
+      camera.position.set(-3.14,1.97,.44);
+      camera.lookAt(-3.21,.83,-1.01);
+      hero.root.visible=false;
+    }else if(counter){
+      const w=canvas.clientWidth,h=canvas.clientHeight;
+      const at=host.root.position;
+      camera.position.set(at.x-.41,1.51,at.z+Math.max(1.64,2.06*h/w));
+      camera.lookAt(at.x,1.31,at.z);
+      camera.setViewOffset(w,h,w*.246,0,w,h);
       hero.root.visible=false;
     }else if(camera.view?.enabled){
       camera.clearViewOffset();hero.root.visible=true;
@@ -559,7 +767,7 @@ async function start(){
     if(attack>.17&&attack<.81)trail.sample(hero.base.getWorldPosition(v1),hero.tip.getWorldPosition(v2),'blue');
     else trail.end();
     // Hide the gate only when it blocks the camera. Keep collision active.
-    sight.update(p,dt);
+    sight.update(p,g.linenView ? .36 : dt,!g.linenView);
     for(const f of g.site.machines.frames){
       const cam=camera.position;
       const u=(f.z-cam.z)/(p.z-cam.z);
@@ -567,17 +775,29 @@ async function start(){
       const above=!f.wet&&Math.abs(p.z-f.z)<3.5&&Math.abs(p.x-f.x)<f.w/2+.6;
       f.lift.visible=!between&&!above;
     }
-    trail.update(dt);lights();
+    trail.update(dt);lights();glow.update(g,t,document.body.classList.contains('still'));
     const points=main.points().concat(battle.points()),q=main.objective();
     const current=blocked()?null:pick.update(points);
     const info=battle.hud;
     ui.update(g,camera,dt,points,q,current,info,main.area());
+    cameraButton.hidden=!canPose();
+    const label=g.zone==='inn'?L('旅店相簿','Inn album'):L('紀念合照','Group photo');
+    if(cameraButton.title!==label+'  V'){
+      cameraButton.title=label+'  V';cameraButton.setAttribute('aria-label',label);
+    }
+    pastime.hidden=!safe()||!!g.vista||!!g.fishing||reunion.active;
+    if(!pastime.hidden){
+      const title=L(...activities[nearby()]);
+      if(activityName.textContent!==title){
+        activityName.textContent=title;
+        pastime.title=title+'  B';pastime.setAttribute('aria-label',title);
+      }
+    }
     const track=safe()?'town':field()?'field':battle.alive()?'boss':'tower';
     audio.update(track,dt);
-    renderer.info.reset();
-    if(pipeline)pipeline.render(scene,camera);else renderer.render(scene,camera);
+    drawScene();
     if(params.has('diagnostics')){
-      const data={vista:g.vista,reunion:reunion.active,festival:g.festival,climate:g.climate,error:renderer.getContext().getError(),muted:audio.muted,practice:journal.practice,rehearsal:main.rehearsal,stopped:main.stopped,meeting,lock,attack,frame:++frames,t,x:p.x,y:p.y,z:p.z,shakeOn,zone:g.zone,goal:q.id,side:q.side?.id,clear:journal.complete,coat:journal.coatComplete,brief:journal.briefed,action:current?.id,hp:g.hp,sp:g.energy.sp,
+      const data={lake:g.site.site.lake,light:study.state,vista:g.vista,reunion:reunion.active,festival:g.festival,climate:g.climate,error:renderer.getContext().getError(),muted:audio.muted,practice:journal.practice,rehearsal:main.rehearsal,stopped:main.stopped,meeting,greeting,crown:life.crown,lock,attack,frame:++frames,t,x:p.x,y:p.y,z:p.z,shakeOn,zone:g.zone,goal:q.id,side:q.side?.id,clear:journal.complete,coat:journal.coatComplete,brief:journal.briefed,action:current?.id,hp:g.hp,sp:g.energy.sp,
         bugs:battle.garden,boss:info,rescue:battle.stage,route:journal.has('raid')?'raid':journal.has('teach')?'teach':'',track:audio.playing,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,
         music:track,equipped:journal.equipped,save:journal.world,col:journal.col,yaw:g.yaw};
       canvas.dataset.metrics=JSON.stringify(data);
@@ -589,7 +809,7 @@ async function start(){
   window.addEventListener('pagehide',e=>{
     if(e.persisted)return;
     disposed=true;cancelAnimationFrame(raf);removeEventListener('resize',resize);input.dispose();
-    audio.close();journal.close();reunion.dispose();promenade.dispose();main.dispose();battle.dispose();trail.dispose();pipeline?.dispose();
+    study.dispose();south.dispose();photo.dispose();album.dispose();life.destroy();audio.close();journal.close();reunion.dispose();promenade.dispose();main.dispose();battle.dispose();trail.dispose();pipeline?.dispose();
     const used=new Set();
     scene.traverse(o=>{
       if(o.geometry)used.add(o.geometry);

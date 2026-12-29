@@ -1,6 +1,8 @@
 // 第 85 層戰鬥規則（純邏輯，不依賴 three.js，供 scripts/test_floor_085.mjs 直接測試）。
 // 數值為試玩用原創補完；Boss 規則依 floors/floor-085/boss.md。
 
+import { dodge as ROLL } from '../floor-024/mover.js';
+
 export const PLAYER = { hp: 1500, sp: 100, spRegen: 9, spOnHit: 3, atk: 40, reach: 3.2, frontArc: 1.25 };
 // 等級與經驗值：公式同第 24 層 docs/demos/floor-024/growth-data.js（expToNext、monsterExp 的 1.6 倍、Boss 20 倍）。
 // 等級取第八幕（76–85 層）Lv.94–108 的前段上緣，略低於 boss.md 建議的 Lv.105–108。
@@ -23,7 +25,10 @@ export const SKILLS = {
   arc: { name: '水平迴旋', sp: 25, cd: 3, hits: [1.4, 1.4], dur: 0.7, reach: 3.8, all: true },
   leap: { name: '音速衝擊', sp: 35, cd: 6, hits: [3.2], dur: 0.55, reach: 3.6, dash: 7 },
 };
-export const DODGE = { cd: 0.8, dur: 0.35, dist: 6 };
+// 翻滾：直接取用第 24 層的數值（每秒 60 步換算成秒），全程無敵；結束後約 0.35 秒才能再滾
+export const DODGE = { cd: ROLL.cooldown / 60, dur: ROLL.steps / 60, dist: ROLL.length };
+// 走完 0–1 的時間時，走了全程的多少：開頭最快，曲線與第 24 層 dodgeStep 相同（測試會比對）
+export const rollShare = (k) => k * (1.7 - 0.7 * k);
 // 格擋：正面左右各 110 度，起防 0.35 秒內為彈開；出刀彈開另計，維持較窄的 75 度與 0.2 秒
 export const GUARD = { arc: (110 * Math.PI) / 180, chip: 0.3, parry: 0.35, attackArc: (75 * Math.PI) / 180, attackParry: 0.2 };
 export const STATUS = {
@@ -100,6 +105,28 @@ export class PlayerCombat {
     this.hurt(dmg);
     if (status && !this.dead) this.status[status] = Math.max(this.status[status] || 0, STATUS[status].dur);
     return { dmg, status };
+  }
+}
+
+// 早按一點的出招：前一招或閃避冷卻剩不到 EARLY 秒時先記住最後一次，能動就出；其餘情況回傳要告訴玩家的原因。
+export const EARLY = 0.3;
+export class EarlyTap {
+  constructor(pc) { this.pc = pc; this.drop(); }
+  drop() { this.act = this.run = null; }
+  left(act) { return act === 'dodge' ? this.pc.cd.dodge : this.pc.busy; }
+  // 被拒絕的按鍵。run：之後要補做的動作
+  press(act, run) {
+    this.drop();
+    if (this.pc.dead) return '';
+    if (this.pc.status.stun) return '暈眩中，無法行動';
+    if (this.left(act) <= EARLY) { this.act = act; this.run = run; return ''; }
+    return act === 'dodge' ? '閃避冷卻中' : ''; // 揮劍途中看得到動作，不另外提示
+  }
+  tick() {
+    if (!this.act) return;
+    if (this.pc.dead || this.pc.status.stun) return this.drop();
+    if (this.left(this.act) > 0) return;
+    const run = this.run; this.drop(); run();
   }
 }
 

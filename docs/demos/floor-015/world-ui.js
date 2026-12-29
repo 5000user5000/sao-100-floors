@@ -152,6 +152,7 @@ let npcHandlers = [];
 let afterYes = null;
 let lastFocus = null;
 let bannerTimer = null;
+let placeTimer = null;
 let latestHud = null;
 const stack = [];
 
@@ -600,6 +601,22 @@ try {
       $('zone-banner').classList.add('show');
       clearTimeout(bannerTimer);
       bannerTimer = setTimeout(() => $('zone-banner').classList.remove('show'), 3200);
+    },
+    /** Arriving somewhere: the name rises over the view. Held back while a panel covers it. */
+    onPlaceTitle(title, line) {
+      const box = $('place-title');
+      let waits = 0;
+      const rise = () => {
+        if (document.querySelector('dialog[open]') && waits++ < 60) { placeTimer = setTimeout(rise, 250); return; }
+        $('pt-name').textContent = title;
+        $('pt-line').textContent = line || '';
+        box.classList.add('show');
+        placeTimer = setTimeout(() => box.classList.remove('show'), 4200);
+      };
+      clearTimeout(placeTimer);
+      if (!box.classList.contains('show')) { rise(); return; }
+      box.classList.remove('show'); // let the last name go before the next one comes
+      placeTimer = setTimeout(rise, 700);
     },
     onInteractPrompt(txt, picked) {
       const near = txt ? talkTarget() : null;
@@ -3426,7 +3443,7 @@ bridge = createActionBridge({
       return 'accepted';
     }
     if (e.id === 'move.sprint') {
-      if (e.phase === 'tap') return engine.triggerDodge() ? 'accepted' : 'rejected'; // on the press; held on, it becomes a run
+      if (e.phase === 'tap') return engine.triggerDodge() ? 'accepted' : 'rejected';
       if (e.phase === 'hold') { engine.bridgeSprint = true; return 'accepted'; }
       if (e.phase === 'stop') { engine.bridgeSprint = false; return 'accepted'; }
       return 'rejected';
@@ -3465,7 +3482,7 @@ bridge = createActionBridge({
   reset() {
     engine.resetInput();
   }
-}, { scheme: 'b', deadzone: 0.18 });
+}, { scheme: 'a', deadzone: 0.18 }); // a short press dodges on release; held, it goes straight into the run
 
 touchHud = createTouchHud({
   bridge,

@@ -15,7 +15,7 @@ test('injured players carry their level-based HP through both rooms and crystal 
   assert.equal(health.hp,110);
   const boss=encounter(false,'',350,health);
   assert.deepEqual([boss.hero.hp,boss.hero.max],[110,130]);
-  assert.equal(boss.enemy.max,500);
+  assert.equal(boss.enemy.max,7500);
   assert.ok(input(boss,'heal'));
   assert.equal(health.hp,130);
   assert.equal(boss.hero.hp,130);
@@ -75,18 +75,18 @@ test('a combo lands three times, then only switch can interrupt recovery',()=>{
   const f=windup();
   assert.ok(input(f,'combo'));
   step(f,.93);
-  assert.equal(f.enemy.hp,434);
+  assert.equal(f.enemy.hp,7434);
   for(const key of ['slash','combo','roll'])assert.equal(input(f,key),false);
   assert.ok(input(f,'swap'));
   assert.equal(input(f,'swap'),false);
   step(f,.6);
   assert.equal(f.hero.hp,100);
-  assert.equal(f.enemy.hp,418);
+  assert.equal(f.enemy.hp,7418);
   assert.equal(f.enemy.mode,'rest');
   step(f,.2);
   assert.ok(input(f,'slash'));
   step(f,.3);
-  assert.equal(f.enemy.hp,397);
+  assert.equal(f.enemy.hp,7397);
 });
 
 test('the sweep respects its locked angle and a timed roll',()=>{
@@ -118,7 +118,7 @@ test('a pillar blocks the swing and the boss can walk around it',()=>{
 });
 
 test('phase two follows a sweep, phase three alternates',()=>{
-  for(const [hp,phase] of [[310,2],[160,3]]){
+  for(const [hp,phase] of [[4510,2],[2260,3]]){
     const f=encounter();
     f.hero.z=-1;f.enemy.hp=hp;
     input(f,'slash');step(f,.3);
@@ -166,7 +166,7 @@ test('both encounters stop on victory or loss and retry is a fresh fight',()=>{
     assert.equal(f.result,'loss');
     assert.equal(input(f,'heal'),false);
     const retry=encounter(guard);
-    assert.equal(retry.enemy.hp,guard?100:500);
+    assert.equal(retry.enemy.hp,guard?100:7500);
     assert.equal(retry.hero.hp,100);
     retry.enemy.hp=10;
     retry.hero.z=retry.enemy.z+2.5;
@@ -224,4 +224,86 @@ test('a pillar catches the strike, cancels its follow-up and exposes the core',(
   assert.ok(f.enemy.left>2);
   assert.equal(f.hero.hp,100);
   assert.ok(f.events.some(e=>e.type==='stagger'));
+});
+
+test('win event credits the killing blow exactly once',()=>{
+  for(const owner of ['player','ally']){
+    const f=windup();f.enemy.hp=1;
+    input(f,owner==='player'?'slash':'swap');step(f,2);
+    assert.deepEqual(f.events.filter(x=>x.type==='win').map(x=>x.lastAttack),[owner]);
+  }
+});
+
+test('120 degree sword arc samples each contact, even with assistance on',()=>{
+  for(const [degrees,hit] of [[180,false],[91,false],[61,false],[52,true],[0,true]]){
+    const f=windup();f.hero.z=-1;f.hero.yaw=Math.PI+degrees*Math.PI/180;
+    input(f,'slash');step(f,.3);assert.equal(f.enemy.hp<f.enemy.max,hit);
+  }
+  const f=windup();f.hero.aimAssist=false;input(f,'slash');step(f,.3);
+  assert.equal(f.enemy.hp,f.enemy.max);
+});
+
+test('hitstop leaves the encounter clock and input timers running',()=>{
+  const f=windup();input(f,'combo');step(f,.27);assert.ok(f.hitstop>0&&f.shake>0);
+  step(f,.13);assert.ok(Math.abs(f.clock-.42)<1e-7);assert.equal(f.hitstop,0);
+});
+
+test('stamina spending, exhaustion, stationary and defensive recovery',()=>{
+  for(const [key,cost] of [['combo',36],['roll',28],['parry',20]]){
+    const f=encounter();f.hero.stamina=cost-1;assert.ok(!input(f,key));
+    f.hero.stamina=cost;input(f,key);assert.equal(f.hero.stamina,0);assert.equal(f.hero.fatigue,.55);
+  }
+  const f=encounter();f.hero.stamina=0;step(f,.5);assert.ok(Math.abs(f.hero.stamina-9)<1e-6);
+  input(f,'swap');step(f,.5);assert.ok(Math.abs(f.hero.stamina-21)<1e-6);
+});
+
+test('two parries open a three second window with one execution',()=>{
+  const f=windup();f.hero.z=-1;
+  for(let i=0;i<2;i++){
+    Object.assign(f.enemy,{mode:'wind',left:.1});input(f,'parry');step(f,.26);
+  }
+  assert.equal(f.enemy.mode,'down');assert.equal(f.enemy.duration,3);
+  input(f,'slash');step(f,.6);input(f,'slash');step(f,.6);
+  assert.equal(f.events.filter(x=>x.type==='execute').length,1);
+  assert.equal(f.enemy.max-f.enemy.hp,165);
+});
+
+import {attacks} from '../../../docs/demos/floor-040/encounter.mjs';
+for(const [mode,skill] of Object.entries(attacks)){
+  for(const response of ['hit','roll','parry','swap'])test(mode+' / '+response,()=>{
+    const f=windup();assert.equal(pillars.length,12);assert.ok(skill.wind>=.6);
+    Object.assign(f.enemy,{mode,left:.19,duration:skill.wind,cells:[{x:0,z:0}]});
+    if(response==='swap')Object.assign(f.ally,{x:0,z:-2});
+    if(response!=='hit')assert.ok(input(f,response));
+    step(f,.25);assert.equal(f.hero.hp,response==='hit'?100-skill.power:100);
+    assert.ok(f.events.some(x=>x.type===({hit:'hurt',parry:'deflect',roll:'avoid',swap:'counter'})[response]));
+  });
+}
+test('a chain caught by a column exposes the boss',()=>{
+  const f=windup();Object.assign(f.enemy,{x:11,z:-4,mode:'chain',left:.01});
+  step(f,.02);assert.equal(f.enemy.duration,2.6);
+});
+
+test('ally can draw aggro, fall and be rescued nearby',()=>{
+  const f=windup();f.ally.hp=5;input(f,'swap');step(f,.2);assert.equal(f.enemy.target,'ally');
+  step(f,1.3);assert.equal(f.ally.hp,0);f.hero.z=8;assert.ok(!input(f,'swap'));
+  f.hero.z=f.ally.z;assert.ok(input(f,'swap'));assert.equal(f.ally.hp,45);
+});
+test('autonomous ally damage is capped to eight per three seconds',()=>{
+  const f=windup();step(f,5.8);assert.equal(f.events.filter(x=>x.type==='assist').length,1);
+});
+
+import {simulate} from './simulate-battle.mjs';
+test('timed play succeeds within three to six minutes, rushing fails',()=>{
+  const win=simulate(true);
+  assert.equal(win.result,'win');assert.ok(win.time>=180&&win.time<=360);
+  assert.equal(simulate(false).result,'loss');
+});
+
+test('each phase mixes its own special attacks after two opening sweeps',()=>{
+  for(const [phase,round,expected] of [[1,3,'stomp'],[2,4,'chain'],[3,3,'cave']]){
+    const f=encounter();f.hero.z=-1;Object.assign(f.enemy,{phase,round:round-1});
+    step(f,.02);assert.equal(f.enemy.mode,expected);assert.ok(f.enemy.left>.6);
+    if(phase===3)assert.equal(f.enemy.cells.length,5);
+  }
 });

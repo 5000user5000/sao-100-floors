@@ -1,3 +1,4 @@
+import { recordRelief } from './relief.js';
 // 升船塔：湖心的鋼骨高塔（外觀）、配重大廳、滿閘廳（Boss 房）
 import * as THREE from 'three';
 import { Kit, mat4, hullGeo, snowSlab, icicles, snowCapGeo } from './build.js';
@@ -32,7 +33,7 @@ export function buildTower(W, A) {
   W.decks.push({ x: T.x, z: T.z + R + 2.6, w: 7.3, d: 3.2, s: 0, c: 1, y: y0 + .24 }, { x: T.x, z: T.z + R + 7.7, w: 8.4, d: 2.1, s: 0, c: 1, ramp: true, y0: y0 + .12, y1: .62 });
   // 石島邊的繫船樁
   for (let i = 0; i < 10; i++) { const a = .45 + i / 10 * (TAU - .7), x = Math.sin(a) * 32.5, z = Math.cos(a) * 32.5; k.cyl('stone', .5, .42, 1.3, mat4(x, 1.6, z), ST2, 9); k.add('snow', snowCapGeo(.45, .25), mat4(x, 2.23, z)); W.col.circle(T.x + x, T.z + z, .55, 1.4); }
-  k.pop(); W.props.build(W.g); W.g.add(flames(W.fires.slice(f0), W.noise, W.su.uT)); const g = k.build(W.mats, { still: true }); W.g.add(g); return g;
+  k.pop(); W.props.build(W.g); W.g.add(flames(W.fires.slice(f0), W.noise, W.su.uT)); const g = k.build(W.mats, { still: true }); W.g.add(g); recordRelief(W,g,true); return g;
 }
 // 室內共用
 class Hall { constructor(W, name) { this.W = W; this.name = name; this.g = new THREE.Group(); this.g.visible = false; W.scene.add(this.g); this.col = new Colliders(6); this.decks = []; this.lights = []; }

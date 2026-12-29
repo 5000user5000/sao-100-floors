@@ -52,7 +52,7 @@ human_curator: "@roblox01011"
 
 - 計畫 INDEX 舊標題為「賽爾姆堡與美食之街（Selmburg）」。
 - 所查原作資料不支持賽爾姆堡為美食之街：料理是亞絲娜個人的技能與住處事件；本層原作主題是巨湖、湖心城堡城市與昆蟲型怪物。
-- 本次建議修正 INDEX 標題為「湖心城堡賽爾姆堡與昆蟲之湖（Selmburg）」。此為計畫標題修正，不是原作改名；共用廚房等「食物」元素在正文中皆標。
+- 本次建議修正 INDEX 標題為「湖心城堡賽爾姆堡與昆蟲之湖（Selmburg）」。此為計畫標題修正，不是原作改名；共用廚房等「食物」元素在正文中皆標註【本計畫原創】。
 
 ### 3.3 賽爾姆堡譯名
 
@@ -71,6 +71,7 @@ human_curator: "@roblox01011"
 - 《Sword Art Online: Integral Factor》的 61F 於 2021 年 8 月 25 日加入，描述為湖畔城鎮、岩岸海灘與大型開放洞窟，區域含 Evening Shore 與 Roaring Rocks（洞窟）。
 - 該作 61F 迷宮 Boss 為 Nasya the Nine-Life Snake，洞窟 Boss 為 Margaret the Naughty Mermaid；敵人弱突刺／風屬性；並引入 Rosso 系列終盤武器。
 - 以上地名、Boss、弱點與裝備全屬該作系統，不代表原作設定；本層 Boss「漣漪蜻王」為獨立原創，不採用 Nasya 或 Margaret。
+- 3D 試玩版的「夕暮沙灘」只借了「湖邊有一片看夕陽的沙灘」這個地點概念；島的位置、沙丘、岩拱和配色都是本計畫自己做的，沒有使用遊戲的畫面、模型或貼圖，也不當成正典。
 - 搜尋中另見粉絲角色扮演 Wiki 將 61 層 Boss 列為「Herrick Slasher」，屬粉絲創作而非官方資料，本層不採用，僅在此註記已排除。
 - 《Hollow Fragment》系列的 Aincrad 篇自第 76 層起，未涵蓋第 61 層，故無該作的 61 層 Boss 資料可對照。
 

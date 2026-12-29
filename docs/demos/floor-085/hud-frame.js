@@ -21,7 +21,7 @@ const icons = {
 export const frame = {
   name: '85F', hero: '桐人', place: '尼德拉特', title: '85F　／　清流石窟', loading: '連線至第 85 層…',
   before: '#toast', keys, interactKey: 'E', guardZoom: true, minimapEvent: { id: 'ui.map', open: true },
-  labels: { attack: '攻擊', dodge: '閃避' },
+  labels: { attack: '攻擊', dodge: '翻滾' },
   buttons: [
     { id: 'sound', label: '音樂', icon: icons.sound, toggle: ['音樂開', '音樂關'], event: { id: 'sound.toggle' } },
     { id: 'openMap', label: '開啟全層地圖（M）', icon: icons.map, event: { id: 'ui.map' }, solo: true },
@@ -81,7 +81,7 @@ export function attachFrame(act, { fight, story, hud, state, hero, journal, bag,
   const prompt = document.getElementById('prompt');
   const hints = (names) => [
     'WASD 或搖桿行走 · 按住 Shift 跑步 · 拖曳轉向 · Tab 切換主角 · E 互動 · 1、2 喝藥 · M 地圖 · O 日誌 · N 日夜 · H 說明',
-    `J 攻擊 · K ${names.arc} · L ${names.leap} · 按住 Q 格擋 · Space 閃避`,
+    `J 攻擊 · K ${names.arc} · L ${names.leap} · 按住 Q 格擋 · Space 翻滾`,
   ];
   return {
     ui,

@@ -223,14 +223,14 @@ export function createPoser(body, hero, {sole}) {
     return {knee,u,l,normal};
   }
   // The blade lies in the plane of forearm and hand. The wrist bends up to 30 degrees, the grip slants in the fist for the rest.
-  function hold(f, blade, s, bare) {
+  function hold(f, blade, s, bare, before) {
     const cross = blade.clone().addScaledVector(f,-blade.dot(f)), open = Math.atan2(cross.length(),blade.dot(f));
-    const up = V(.25*s,.9,.1), {side:palmSide} = arm[s];
+    const up = V(.25*s,.9,.1);
     cross.addScaledVector(up.addScaledVector(f,-up.dot(f)),.22).normalize();
     // With the blade in line with the forearm the palm has no side of its own, so it turns over a few steps.
-    if (palmSide) {
-      const before = palmSide.clone().addScaledVector(f,-palmSide.dot(f)).normalize(), angle = before.angleTo(cross);
-      if (angle > turnOver) cross.copy(before.applyAxisAngle(f,turnOver*(Math.sign(V().crossVectors(before,cross).dot(f)) || 1)));
+    if (before) {
+      const last = before.clone().addScaledVector(f,-before.dot(f)).normalize(), angle = last.angleTo(cross);
+      if (angle > turnOver) cross.copy(last.applyAxisAngle(f,turnOver*(Math.sign(V().crossVectors(last,cross).dot(f)) || 1)));
     }
     const bend = bare ? 0 : clamp(open-65*rad,-30*rad,30*rad);
     const side = cross.clone(), main = f.clone().multiplyScalar(Math.cos(bend)).addScaledVector(cross,Math.sin(bend));
@@ -342,12 +342,18 @@ export function createPoser(body, hero, {sole}) {
     const from = point(bones[a]), raised = (target.y-from.y)/(upper+size), by = twist*rad;
     const pole = V(0,lift-.7,.9*raised-.2).applyAxisAngle(V(0,1,0),by).add(V(-.5*s,0,0).applyAxisAngle(V(0,1,0),by));
     let f = target.clone().sub(from).normalize(), grasp, wrist;
-    for (let i = 0; i < 4; i++) {
+    const reach = () => { wrist = target.clone().addScaledVector(grasp.main,-rig.palm[0]).addScaledVector(grasp.palm,-rig.palm[1]); };
+    // The forearm and the hand follow from each other. Each round goes half of the way, or with the blade nearly along the forearm they
+    // would swing to and fro and the blade would show its flat and its edge in turn. How fast the palm may turn counts only at the end.
+    for (let i = 0; i < 8; i++) {
       grasp = hold(f,blade,s,bare);
-      wrist = target.clone().addScaledVector(grasp.main,-rig.palm[0]).addScaledVector(grasp.palm,-rig.palm[1]);
+      reach();
       const {joint:mid} = elbow(space(from),space(wrist),upper,size,space(pole));
-      f = wrist.clone().sub(model(mid)).normalize();
+      const next = wrist.clone().sub(model(mid)).normalize();
+      f = i ? f.lerp(next,.5).normalize() : next;
     }
+    grasp = hold(f,blade,s,bare,arm[s].side);
+    reach();
     arm[s].side = grasp.side;
     const {l,normal} = limb(a,b,from,wrist,[upper,size],pole,.6);
     const full = turn(frame(along,side),frame(grasp.main,grasp.across));

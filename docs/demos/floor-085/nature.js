@@ -3,6 +3,7 @@ import * as T from '../floor-041/three.module.min.js';
 import { NODES, LAKE, RIDGE, ROUTE, WATER_LEVEL, FLOOR, heightAt, signedDist, routeDist, nearestNode, lanternSpots, rng, caveDist } from './data.js';
 import { merge, painted, glowTexture } from './kit.js';
 import { tiled } from './static-batch.js';
+import { CAVE_BOX, CAVE_STEP, TERRAIN_STEP, terrainAt, vertexH } from './ground.js';
 
 const W = (x, y) => new T.Vector3(x, heightAt(x, y), -y);
 
@@ -10,28 +11,16 @@ const ZONE_TINT = {
   nidrat: '#7fb25a', shroud: '#4f7466', bounty: '#9a9c58', maze: '#6a8a52', lake: '#6fa86a', passage: '#7aa070', grotto: '#8a8a80', sluice: '#8a8a80', hall: '#8a8a80',
 };
 
-// 石窟谷道用細網格補丁，避免粗網格把谷底「蓋住」
 const smooth01 = (v) => { const t = Math.min(1, Math.max(0, v)); return t * t * (3 - 2 * t); };
-export const CAVE_BOX = { x0: -238, x1: 126, y0: 1176, y1: 1512 };
 const inBox = (x, y, b) => x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1;
 
-// 手機地形較粗：道具改貼網格實際表面（與 gridMesh 同原點、同對角線），避免坡上浮空或陷地
-const vH = (x, y) => (signedDist(x, y, LAKE) < 0 ? Math.min(heightAt(x, y), WATER_LEVEL - 0.9) : heightAt(x, y));
-function gridSurface(ox, oy, step, x, y) {
-  const i = Math.floor((x - ox) / step), j = Math.floor((y - oy) / step), x0 = ox + i * step, y0 = oy + j * step, u = (x - x0) / step, v = (y - y0) / step;
-  const ha = vH(x0, y0), hb = vH(x0 + step, y0), hd = vH(x0, y0 + step), he = vH(x0 + step, y0 + step);
-  return u + v <= 1 ? ha + u * (hb - ha) + v * (hd - ha) : he + (1 - u) * (hd - he) + (1 - v) * (hb - he);
-}
-export function surfaceAt(x, y) {
-  if (!globalThis.__f085LowSpec) return heightAt(x, y);
-  const B = CAVE_BOX; if (inBox(x, y, B)) return gridSurface(B.x0, B.y0, 8, x, y);
-  const R = FLOOR.radius + 20; return gridSurface(FLOOR.center.x - R, FLOOR.center.y - R, 24, x, y);
-}
+// 手機地形較粗：道具改貼網格實際表面（ground.js 的 terrainAt），避免坡上浮空或陷地
+export const surfaceAt = (x, y) => (globalThis.__f085LowSpec ? terrainAt(x, y) : heightAt(x, y));
 export function buildTerrain(lowSpec, mat) {
-  const step = lowSpec ? 24 : 14; // budget-by-scene R8：手機地形格距 20→24，流水迴廊壓到 42k 以下
+  const step = TERRAIN_STEP[lowSpec ? 'low' : 'high'];
   const R = FLOOR.radius + 20, cx = FLOOR.center.x, cy = FLOOR.center.y;
   const main = gridMesh(cx - R, cy - R, step, Math.ceil((2 * R) / step), Math.ceil((2 * R) / step), (x, y) => Math.hypot(x - cx, y - cy) <= R + step, CAVE_BOX);
-  const fs = lowSpec ? 8 : 4, B = CAVE_BOX;
+  const fs = CAVE_STEP[lowSpec ? 'low' : 'high'], B = CAVE_BOX;
   const patch = gridMesh(B.x0, B.y0, fs, Math.round((B.x1 - B.x0) / fs), Math.round((B.y1 - B.y0) / fs), () => true, null);
   // 手機：分塊讓鏡頭外的地形不畫；各塊共用頂點與法線，接縫與整片相同
   const m = lowSpec ? tiled(new T.Mesh(main, mat), 336, 'terrain-tile') : new T.Mesh(main, mat), pm = lowSpec ? tiled(new T.Mesh(patch, mat), 340, 'terrain-tile') : new T.Mesh(patch, mat);
@@ -51,8 +40,7 @@ function gridMesh(ox, oy, step, nx, ny, keep, hole) {
   for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) {
     const x = ox + i * step, y = oy + j * step;
     if (!keep(x, y)) continue;
-    // 湖內頂點壓到水面下：粗網格內插會把淺灘抬出水面（白天看到一片沙地蓋住湖水）
-    const h = signedDist(x, y, LAKE) < 0 ? Math.min(heightAt(x, y), WATER_LEVEL - 0.9) : heightAt(x, y);
+    const h = vertexH(x, y);
     vid[j * (n + 1) + i] = pos.length / 3;
     pos.push(x, h, -y);
     const { node, dist } = nearestNode(x, y);
@@ -118,7 +106,7 @@ export function buildRoute(ground, lowSpec) {
       const w = cave ? 3.4 : 2.4 + Math.sin(i * 0.37) * 0.3;
       for (const [o2, al] of (cave ? [[-w - 1.4, 0], [-w, 1], [w, 1], [w + 1.4, 0]] : [[-w - 2.2, 0], [-w + 0.4, 1], [w - 0.4, 1], [w + 2.2, 0]])) {
         const x = p.x - dy * o2, y = p.y + dx * o2;
-        pos.push(x, heightAt(x, y) + 0.08, -y);
+        pos.push(x, terrainAt(x, y) + 0.08, -y); // 貼著畫出來的地形
         uv.push(x / (cave ? 2.6 : 5), y / (cave ? 2.6 : 5));
         col.push(1, cave ? 1 : 0.5 + o2 / 10, 1, al * (cave ? 1 : 0.95)); // R15：G 存橫向位移（-5..5 m），shader 用來畫車轍後還原
       }

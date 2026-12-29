@@ -1,8 +1,9 @@
-// ai_assisted: true · human_reviewed: true · MIT
+// ai_assisted: true · human_reviewed: false · MIT
 // Floor 054. Formal wear for the three local player roles from actors.js.
 // Metres, +Z forward. The ballroom uses the same named joints and sockets,
 // with separate cloth bones for a waltz rather than the game's attack poses.
 import * as THREE from 'three';
+import {createExpression} from '../../shared/avatar/expression.js';
 
 const {sin, cos, PI, hypot, max, min, abs} = Math;
 const turn = 2 * PI;
@@ -647,7 +648,7 @@ function dancer(role, scene, shadow, style=null) {
     joint(hand,'socket_weapon_'+(s===-1?'r':'l'),0,-.087,0);
     limbs.push({s,thigh,knee,foot,arm,elbow,hand,shadow:shadow(root,.185,.264,.46)});
   }
-  const actor={root,role,rain,boat,limbs,hips,spine,chest,neck,head,eyes,mouth,
+  const actor={expression:createExpression(),root,role,rain,boat,limbs,hips,spine,chest,neck,head,eyes,mouth,
     locks,crown,coat,shoulder,style,colors:style?.colors??palette[role],scale:style?.scale??(rain ? .96 : boat ? 1.052 : role==='squire' ? .744 : 1)};
   const kit=pattern(bones,!!style);
   costume(actor,kit);
@@ -913,10 +914,15 @@ function poseDancer(actor,t,mode,age,guest) {
   if(p.finish)head.rotation.y+=side*.28*p.finish;
   head.rotation.x+=atEase*((boat ? .24 : .129)*(1-regard)-.023*regard);
   head.rotation.z+=atEase*(.079*fidget+.056*side);
-  const blinkPeriod=3.55+side*.43+(actor.style?.index||0)*.13;
-  eyes.scale.y=.085+.915*ease(abs((t+side*.71)%blinkPeriod-1.9),.014,.098);
-  mouth.scale.y=1+join*(.51+.3*cos(2*phase));
-  mouth.scale.x=1+.119*join+.031*inhale;
+  // Distinct glances on the same beat. A bow or the invitation ending
+  // cues a smile once, without resetting the dancer's blink clock.
+  const smile=join>.6 || mode==='end' || (mode===role&&age<1.5);
+  if(smile&&!actor.smiling)actor.expression.smile();
+  actor.smiling=smile;
+  const face=actor.expression.weights(t);
+  eyes.scale.y=1-.92*face.blink*(1-face.smile)-.22*face.smile;
+  mouth.scale.y=1+join*(.51+.3*cos(2*phase))+.22*face.smile;
+  mouth.scale.x=1+.119*join+.031*inhale+.33*face.smile;
 
   coat.rotation.set(.024*inhale+.056*spin+.039*roll*waltz,
     .052*sin(t*2.4)-.213*sin(phase-.68)*waltz-.26*spin,.067*roll*waltz+.013*bob);

@@ -1,7 +1,9 @@
+// F040 co-creation | AI assisted
 // Local, offline HUD. Layout follows the Floor 001 town and shared Aincrad menu.
 const paths={
   seal:'M12 2 20 12 12 22 4 12Z M12 7 16 12 12 17 8 12Z',
   menu:'M4 6h16M4 12h16M4 18h16',
+  shop:'M4 7h16l1 14H3L4 7ZM8 10V6a4 4 0 0 1 8 0v4M9 15l3-3 3 3-3 3Z',
   audio:'M3 9h4l5-5v16l-5-5H3z M16 8q4 4 0 8 M19 5q7 7 0 14',
   muted:'M3 9h4l5-5v16l-5-5H3z M16 9l6 6m0-6-6 6',
   pause:'M8 5v14M16 5v14',
@@ -57,9 +59,9 @@ export function skillButtons(){
     line.append(icon(b.dataset.move),desc,keycap.cloneNode(true));$('skillList').append(line);
   });
 }
-export function mountHud({onOpen,openMap,book,partyNames}){
+export function mountHud({onOpen,openMap,openShop,book,partyNames}){
   const sheet=$('mapSheet'),tabs=[...sheet.querySelectorAll('[data-page]')];
-  const pages=['profile','skillPage','mapPage','settings'];
+  const pages=['profile','skillPage','mapPage','shop','settings'];
   document.querySelectorAll('[data-glyph]').forEach(el=>el.replaceChildren(icon(el.dataset.glyph)));
   $('profileName').textContent=partyNames.player;$('partner').textContent=partyNames.ally;
   $('audioSwitch').onclick=()=>$('sound').click();
@@ -79,10 +81,11 @@ export function mountHud({onOpen,openMap,book,partyNames}){
     $('emblem').replaceChildren(icon(tab.dataset.page));
     const en=document.createElement('small');en.textContent=tab.dataset.en;
     $('pageTitle').replaceChildren(i===2?'樓層地圖':tab.textContent.trim(),en);
-    $('pageNote').textContent=['監獄都市傑伊雷烏姆','迷宮練習','↑ 西　／　橘點為野怪　／　選擇地點直達','設定在本次試玩期間有效'][i];
+    $('pageNote').textContent=['監獄都市傑伊雷烏姆','迷宮練習','↑ 西　／　橘點為野怪　／　選擇地點直達','B 關閉商城　·　野外專用','設定在本次試玩期間有效'][i];
     $('currentZone').textContent=$('zone').textContent;
     $('stock').textContent=book.crystals+' 枚';
     if(i===2)openMap();
+    if(tab.dataset.page==='shop')openShop();
     sheet.querySelector('.pageBody').scrollTop=0;
     if(!sheet.open)sheet.showModal();
     tab.focus({preventScroll:true});
@@ -90,6 +93,7 @@ export function mountHud({onOpen,openMap,book,partyNames}){
   tabs.forEach((tab,i)=>tab.onclick=()=>select(i));
   $('system').onclick=()=>select(0);
   $('places').onclick=()=>select(2);
+  $('wallet').onclick=()=>select(3);
   $('closeMap').onclick=()=>sheet.close();
   $('train').onclick=()=>$('quick').click();
   $('launch').onclick=()=>{sheet.close();$('flight').click()};
@@ -98,14 +102,21 @@ export function mountHud({onOpen,openMap,book,partyNames}){
     else if(e.target.closest('#quick,#models,#sky,#home'))sheet.close();
   },true);
   sheet.addEventListener('keydown',e=>{
-    if(e.code==='KeyM'){
+    if(e.ctrlKey||e.metaKey||e.altKey)return;
+    if(e.code==='KeyF'&&sheet.dataset.current==='shop'){
       e.stopPropagation();e.preventDefault();
-      if(!e.repeat)sheet.dataset.current==='map'?sheet.close():select(2);
+      if(!e.repeat)$('useDose').click();
+      return;
+    }
+    if(e.code==='KeyM'||e.code==='KeyB'){
+      e.stopPropagation();e.preventDefault();
+      const index=e.code==='KeyM'?2:3;
+      if(!e.repeat)sheet.dataset.current===tabs[index].dataset.page?sheet.close():select(index);
       return;
     }
     if(!e.target.closest('nav'))return;
     if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.code)){
-      e.preventDefault();select((tabs.indexOf(e.target)+(e.code==='ArrowRight'||e.code==='ArrowDown'?1:3))%4);
+      e.preventDefault();select((tabs.indexOf(e.target)+(e.code==='ArrowRight'||e.code==='ArrowDown'?1:tabs.length-1))%tabs.length);
     }
   });
 }

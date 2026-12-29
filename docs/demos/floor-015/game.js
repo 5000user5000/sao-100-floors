@@ -1963,6 +1963,7 @@ export class Floor015BossGame {
 
   setWeapon(key) {
     if (!WEAPONS[key]) return;
+    if (this.weaponKey !== key && this.state === 'playing') this.audio.draw(key);
     this.weaponKey = key;
     const spec = WEAPONS[key];
     this.attackFx?.clear();
@@ -1970,7 +1971,6 @@ export class Floor015BossGame {
     this.playerRig.bladeMat.color.setHex(spec.bladeCol);
     this._attachPlayerWeaponToGlb();
   }
-
   setArmor(key) {
     if (!ARMORS[key]) return;
     this.armorKey = key;
@@ -2160,7 +2160,7 @@ export class Floor015BossGame {
     } else if (act === 'jump') {
       p.action = 'idle';
       p.air = 0.001;
-      p.airV = JUMP.up;
+      p.airV = JUMP.up; this.audio.jump(false, this.waterLevel > p.y + .05);
       this.playerAvatar?.playAction?.('Jump', { fadeIn: 0.08, duration: 2 * JUMP.up / JUMP.fall, loop: false });
     } else if (act === 'attack') {
       if (p.riposteLeft > 0) this._startMove(HERO_MOVES.riposte, 'riposte');
@@ -2201,7 +2201,7 @@ export class Floor015BossGame {
     Object.assign(p, { action: 'move', move, kind, moveK: 0, part: 0, timer: move.dur });
     p.counterLeft = p.riposteLeft = 0;
     this._faceBoss(p);
-    this.audio.playSlash(kind !== 'light', this.weaponKey);
+    this.audio.beginStroke(kind, this.weaponKey, move);
     if (move.name) this.hud.showCallout(this._say(move.name, move.en), WEAPONS[this.weaponKey].trailCss);
     if (move.step >= 1.4) {
       this.attackFx?.onFootworkDust({
@@ -2233,7 +2233,7 @@ export class Floor015BossGame {
     p.action = 'dodge';
     p.timer = 0.34;
     p.invuln = 0.38;
-    this.audio.playDodge();
+    this.audio.playDodge(way === 'forward' && this.waterLevel > p.y + .05);
     p.dodgeWay = way;
     this.attackFx?.onFootworkDust({
       x: p.x, y: p.y, z: p.z,
@@ -2274,7 +2274,7 @@ export class Floor015BossGame {
       p.y = this.platformElevation;
       p.onPlatform = true;
       p.invuln = 0.65;
-      this.audio.playSwitchCall();
+      this.audio.ladder();
       this.hud.showCallout(this._say('CLIMBED ROPE LADDER → +5.5m 鐵索懸台！', 'CLIMBED ROPE LADDER → +5.5m Cable Platform!'), '#fde68a');
       return true;
     }
@@ -2596,7 +2596,7 @@ export class Floor015BossGame {
     this.bossRig.root.visible = false;
     this.bossMotion?.show(false);
     this.audio.playPolygonShatter();
-    setTimeout(() => this.audio.playVictoryChord(), 420);
+    this.audio.finishFight();
     this._spawnPolygonShatter(this.boss.x, this.boss.y, this.boss.z);
     this.portalGroup.visible = true;
     this.playerAvatar?.smile?.(3);
@@ -2658,7 +2658,7 @@ export class Floor015BossGame {
     }
 
     if (this.player.hp <= 0) {
-      this.state = 'defeat';
+      this.state = 'defeat'; this.audio.boss.reset();
       this.audio.stopBgm();
       this.audio.playPolygonShatter();
       this._spawnPolygonShatter(this.player.x, this.player.y, this.player.z);
@@ -2851,8 +2851,8 @@ export class Floor015BossGame {
     if (p.air > 0) {
       p.airV -= JUMP.fall * dt;
       p.air = Math.max(0, p.air + p.airV * dt);
+      if (!p.air) this.audio.jump(true, this.waterLevel > p.y + .05);
     }
-
     // Gentle buoyancy float if player falls into 4.2m deep water
     const renderY = (p.y < this.waterLevel - 0.9 && this.waterLevel > 2.0)
       ? this.waterLevel - 1.05 + Math.sin(this.elapsedFight * 3.8) * 0.12
@@ -2865,7 +2865,7 @@ export class Floor015BossGame {
     this.playerRig.cape.rotation.x = 0.18 + (mag > 0 ? 0.35 : 0.05) + Math.sin(this.elapsedFight * 5.2) * 0.06;
 
     // Drive shared 11-bone Kirito GLB skeleton!
-    if (mag > 0.01 && p.action === 'idle') {
+    if (mag > 0.01 && p.action === 'idle' && !p.air) {
       const foot = Math.floor(p.walkPhase / Math.PI);
       p.walkPhase += dt * (11.5 * speedMult);
       if (Math.floor(p.walkPhase / Math.PI) !== foot) this.audio.playStep(this.waterLevel > p.y + 0.05);
@@ -2918,12 +2918,12 @@ export class Floor015BossGame {
     }
 
     const part = clipAt(m, k)[4];
-    if (part !== p.part) { p.part = part; this.audio.playSlash(false, this.weaponKey); if (!m.through) this._faceBoss(p); }
+    if (part !== p.part) { p.part = part; if (!m.through) this._faceBoss(p); }
 
     const strong = p.kind !== 'light';
     for (const hit of hitsBetween(m, from, k)) {
       const hitIdx = m.hits.indexOf(hit);
-      const last = hit === m.hits.at(-1);
+      const last = hit === m.hits.at(-1); this.audio.followStroke(this.weaponKey, hitIdx, last, m);
       if (m.quake) {
         const x = p.x + Math.sin(p.yaw) * 1.5, z = p.z + Math.cos(p.yaw) * 1.5;
         const quakeScale = m.id === 'anchor_drop' ? ([0.72, 0.96, 1.48][hitIdx] || 1.0) : (last ? 1.25 : 0.85);
@@ -3331,7 +3331,7 @@ export class Floor015BossGame {
       b.yaw = Math.atan2(b.targetPillar.x - b.x, b.targetPillar.z - b.z);
       this.audio.duckForTelegraph(m.windup);
     }
-    if (!this.audio.boss.tell(id) && (id === 'wave_wall' || id === 'dying_tidal' || id === 'dive_burst')) this.audio.playWaterWave(true);
+    this.audio.warn(id, m.windup); if (!this.audio.boss.tell(id) && (id === 'wave_wall' || id === 'dying_tidal' || id === 'dive_burst')) this.audio.playWaterWave(true);
     if (!this.bossMotion) this._playBossAnim({ slam: 'attack_slam', slam_left: 'attack_slam', pillar_smash: 'attack_slam', slide_charge: 'attack_slide_charge', wave_wall: 'attack_wave_wall', dying_tidal: 'attack_wave_wall', chain_spin: 'attack_chain_spin', chain_back: 'attack_chain_spin', cable_cut: 'attack_cable_cut' }[id] || 'attack_saw_sweep', { loop: false, fade: 0.14, forceRestart: true });
     this.hud.showCallout(this._say(m.zh, m.en), m.tint);
   }
@@ -3512,7 +3512,7 @@ export class Floor015BossGame {
     // Moving physical wave walls (Phase 2)
     for (let i = this.waveWalls.length - 1; i >= 0; i--) {
       const ww = this.waveWalls[i];
-      ww.life -= dt;
+      ww.life -= dt; this.audio.mix?.wave(ww, this.player, this.camera);
       ww.x += ww.vx * dt;
       ww.z += ww.vz * dt;
       ww.look.set(ww.x, this.waterLevel, ww.z, 2.3 - ww.life, ww.life);
@@ -3713,7 +3713,7 @@ export class Floor015BossGame {
     }
 
     if (this.state === 'playing') {
-      this.elapsedFight += rawDt;
+      this.elapsedFight += rawDt; this.audio.spatial(this.player, this.boss, this.camera, this.pillars, this.hero);
       this._updatePlayer(rawDt);
       this._updateAlly(rawDt);
       this._updateBoss(rawDt);

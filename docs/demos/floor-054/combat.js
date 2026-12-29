@@ -1,15 +1,17 @@
-// ai_assisted: true · human_reviewed: true
+// MIT · ai_assisted: true · human_reviewed: false
 import * as T from 'three';
 import {createGroundWarn} from '../../shared/ground-warn/ground-warn.js';
 import {onBluff} from './lake-landmarks.js';
 import {rushLine,charge} from './charge.js';
+import {createPetalRun} from './petal-run.js';
+import {archBeetle,bloomRadius} from './garden-verge.js';
 import {createBeetle} from './mill.js';
 import {postStrike} from './post.js';
 import {createLancer} from './lancer.js';
 import {createActor} from './actors.js';
 import {L} from './hud.js';
 import {createRaid} from './raid.js';
-import {yielded,createFootwork,laneBlocked,crossing} from './rescue.js';
+import {yielded,createFootwork,laneBlocked,crossing,PASS_TIME} from './rescue.js';
 
 const dist=(p,q)=>Math.hypot(q.x-p.x,q.z-p.z);
 const clamp=k=>Math.max(0,Math.min(1,k));
@@ -53,6 +55,7 @@ function warn(scene){
     dispose(){w.dispose();edge.removeFromParent();edge.geometry.dispose();material.dispose()}
   };
 }
+const blossomTime=.85,blossomRest=1.55;
 const center={x:0,z:.35},maxHP=25200;
 const attacks={
   thrust:{duration:2.4,damage:3250,area:{length:8,width:2.6}},
@@ -70,10 +73,11 @@ export function createBattle(g,sites,journal,fx){
   const lane=crossing(pit.group,-1.76,'Aster · sword lane');
   fx.soften?.(king.root);
   pit.group.add(king.root,...partners.map(a=>a.root));
-  const bugs=[[-.9,-30],[2.6,-39],[-1.2,-56]].map(([x,z])=>{
-    const b=createBeetle();sites.outside.group.add(b.root);b.root.position.set(x,0,z);
-    return {b,x,z,pos:b.root.position,hp:2250,hit:0,t:0,cd:0,w:warn(sites.outside.group)};
+  const bugs=[{x:-.9,z:-30},{x:2.6,z:-39},archBeetle].map(({x,z},index)=>{
+    const b=createBeetle(false,index===0);sites.outside.group.add(b.root);b.root.position.set(x,0,z);
+    return {b,x,z,index,pos:b.root.position,hp:2250,hit:0,t:0,cd:0,w:warn(sites.outside.group)};
   });
+  const roller=createPetalRun(sites.outside,g.p,fx);
   let hp,phase,move,time,duration,hit,partner,ally,origin,order,landed,misses,passes;
   let lured,caught,bonus,aim=0,brakePose=0;
   const pillar=()=>({x:phase===2?-4.65:4.65,z:-1.08});
@@ -86,7 +90,9 @@ export function createBattle(g,sites,journal,fx){
     move=next;time=0;duration=seconds;landed=false;
     steps.hide();
     aim=raid.begin(next,phase,pillar())??0;
-    if(next==='yield'||next==='dash')lane.show(next==='dash',origin.z+1.75);
+    if(next==='yield')lane.show(origin.z+1.75);
+    else if(next==='dash')lane.through(0);
+    else if(next==='stun')lane.clear();
     else if(next==='cancel')lane.brake();
     else lane.hide();
     if(next==='ready')steps.show(center.x,center.z,false);
@@ -99,9 +105,12 @@ export function createBattle(g,sites,journal,fx){
     }
   }
   function reset(){
+    roller.reset(g.hp<=0);
     signal.hide();chips(pillar(),null,0,king);
     for(const m of bugs){
       m.w.hide();m.t=m.cd=0;m.rush=null;m.brush=0;m.pos.set(m.x,0,m.z);
+      m.b.root.rotation.y=m.index===2?-1.15:0;
+      m.hit=0;
       if(g.hp<=0){m.hp=2250;m.b.root.visible=true}
     }
     hp=journal.has('cleared')?0:maxHP;
@@ -123,7 +132,10 @@ export function createBattle(g,sites,journal,fx){
     misses++;
     brakePose=move==='dash'?.23+.19*clamp(time/duration):.23;
     play('cut');
-    note(who()+L('收劍了。讓出正面，再試一次。',' lowers the blade. Clear the lane next time.'),2);
+    const hint=move==='dash'?L('「別急著回來！等我出劍。」',' “Wait for the cut before returning!”'):
+      g.p.z-origin.z<.95?L('「再往後一步，斜著退！」',' “A step farther back, diagonally!”'):
+      L('「還在劍路上，再往旁邊一步！」',' “Still in my path. Step farther sideways!”');
+    note(who()+hint,2);
     enter('cancel',1.45);
   }
   function swap(){
@@ -160,7 +172,8 @@ export function createBattle(g,sites,journal,fx){
     // Ready the sword on the open shoulder. Cross the lane only after the
     // player steps out. If they cut back in, plant both feet before retreating.
     const braking=move==='cancel'&&time<.23;
-    if(move==='cancel'&&time>=.48)lane.hide();
+    if(dash)lane.through(time/duration);
+    if(move==='cancel'&&time>=.48||move==='stun'&&time>.83)lane.hide();
     const x=braking?ally.x:assist?.x??(dash||swing?0:draw?Math.min(-1,origin.x-1):-1.66);
     const z=braking?ally.z:assist?.z??(dash||swing?-1.76:draw?origin.z+1.75:3.45);
     const distance=Math.hypot(x-ally.x,z-ally.z);
@@ -195,7 +208,7 @@ export function createBattle(g,sites,journal,fx){
       }
       if(time>=duration)nextAttack();
     }else if(move==='yield'){
-      if(yielded(origin,g.p))enter('dash',.65);
+      if(yielded(origin,g.p))enter('dash',PASS_TIME);
       else if(time>=duration)cancel();
     }else if(move==='dash'){
       // Closing the lane before the swing also interrupts the partner.
@@ -230,10 +243,11 @@ export function createBattle(g,sites,journal,fx){
         L('短鉤收回 · 站進金圈','Hook stowed · Enter the gold ring'):
         who()+L('「換我！」 F 或 Q 回應',' “Switch!” F or Q');
       case 'yield':return L('斜退 ↙ 或 ↘ 讓出劍路　','Step back ↙ or ↘   ')+seconds+' s';
-      case 'dash':return L('留在側面 · 等同伴出劍','Stay clear of the blade');
+      case 'dash':return L('留在側面 · 箭頭向內再攻','Wait for inward arrows');
       case 'cancel':return L('劍路受阻 · 攻勢取消','Blocked · Attack cancelled');
       case 'thrust':return L('貫街直刺 · 避開紅線','Long thrust · Sidestep');
       case 'hook':return lured?L('退到紅區外！','Leave the red zone!'):
+        nearPost()?(phase===2?L('Q 誘左鉤 · 延長破甲','Q · Left hook extends break'):L('Q 誘右鉤 · 截斷連刺','Q · Right hook stops thrusts')):
         phase===2?L('左鉤 · 退開，或在左柱喊退','Hook · Dodge or bait at left post'):
           L('右鉤 · 退開，或在右柱喊退','Hook · Dodge or bait at right post');
       case 'caught':return bonus?L('鉤住左柱 · 下次破甲多 1 秒','Left post · Next break +1 s'):L('鉤住右柱 · 連刺中斷','Right post · Twin thrusts stopped');
@@ -271,26 +285,36 @@ export function createBattle(g,sites,journal,fx){
       m.b.update(t,dt,{speed,charge:Math.max(0,(m.brush-.33)*.40),hit:m.hit});return;
     }
     if(m.t>0){
-      m.t+=dt;m.w.progress(m.t/.85);
-      if(m.t>=.85){
+      m.t+=dt;m.w.progress(m.t/blossomTime);
+      if(m.t>=blossomTime){
         if(m.w.covers(p.x,p.z)&&active)hurt(950);
-        m.w.land();m.cd=1.55;m.t=0;
+        m.w.land();m.cd=blossomRest;m.t=0;
       }
     } else if(active&&r<1.85&&m.cd<=0){
-      m.w.show({x:m.pos.x,z:m.pos.z,radius:2.15});m.t=.001;
+      m.w.show({x:m.pos.x,z:m.pos.z,radius:bloomRadius});m.t=.001;play('tell');
     }else{
       const q=active?p:m;
       if(dist(m.pos,q)>(active?1.35:.1)){
         const a=Math.atan2(q.x-m.pos.x,q.z-m.pos.z);
-        m.b.root.rotation.y=a;
+        if(m.index!==2)m.b.root.rotation.y=a;
         m.pos.x+=Math.sin(a)*dt*2.1;m.pos.z+=Math.cos(a)*dt*2.1;speed=.85;
       }
     }
-    m.b.update(t,dt,{speed,attack:clamp(m.t/.94),hit:m.hit});
+    // Start the recoil on the same tick that lands the existing warning.
+    const impact=clamp(1-(blossomRest-m.cd)/.38);
+    // On the north bend the beetle braces across the road, facing the
+    // western flowerbed through recoil. The whole circle still lands.
+    if(m.index===2){
+      const turn=m.t||impact||!active?-1.15:Math.atan2(p.x-m.pos.x,p.z-m.pos.z);
+      const d=turn-m.b.root.rotation.y;
+      m.b.root.rotation.y+=Math.atan2(Math.sin(d),Math.cos(d))*(1-Math.exp(-10*dt));
+    }
+    m.b.update(t,dt,{speed,attack:clamp(m.t/blossomTime),impact,hit:m.hit});
   }
   function closest(){
     if(alive())return pos;
     if(g.zone!=='outside'||g.p.z>=-21||onBluff(g.p))return null;
+    if(roller.target)return roller.target;
     const m=bugs.filter(m=>m.hp>0).sort((a,b)=>dist(a.pos,g.p)-dist(b.pos,g.p))[0];
     return m&&dist(g.p,m.pos)<7?m.pos:null;
   }
@@ -300,6 +324,7 @@ export function createBattle(g,sites,journal,fx){
       if(dist(pos,g.p)>4.95)return;
       hitBoss(power,heavy);
     }else if(g.zone==='outside'&&g.p.z<-21&&!onBluff(g.p)){
+      roller.strike(power,heavy);
       for(const m of bugs){
         if(m.hp<=0||dist(m.pos,g.p)>3.1)continue;
         m.hp-=power;m.hit=1;mark(m.pos,heavy,m.hp<=0);number(m.pos,power);
@@ -325,16 +350,24 @@ export function createBattle(g,sites,journal,fx){
     get stage(){return alive()?move:''},
     update(t,dt){
       if(g.zone==='boss')bossTick(t,dt);
-      if(g.zone==='outside')for(const m of bugs)beetleTick(m,t,dt);
+      if(g.zone==='outside'){
+        for(const m of bugs)beetleTick(m,t,dt);
+        roller.update(t,dt);
+      }
     },
     points(){
       if(alive()&&nearPost())return [{...pillar(),id:'bait',distance:dist(g.p,pillar()),range:2.4,
         y:1.9,tag:'',prompt:L('喊退，誘鉤入柱','Call retreat'),use:swap,available:true}];
       if(alive()&&move==='ready')return [{...center,id:'answer',distance:dist(center,g.p),range:1.43,
         y:.42,tag:L('劍路','Front'),prompt:L('回應換手','Answer'),use:swap,available:true}];
-      return g.zone==='outside'?bugs.filter(m=>m.hp>0).map((m,i)=>({
-        x:m.pos.x,z:m.pos.z,id:'bug'+i,distance:dist(g.p,m.pos),rangeTag:7,y:1.44,style:'enemy',
-        tag:(m.rush?.impact?L('撞暈','Dazed'):m.rush?L('直撲 · 橫移','Charge · Sidestep'):L('花庭甲','Garden beetle'))+'  '+Math.ceil(m.hp/22.5)+'%',available:false})): [];
+      if(g.zone!=='outside')return [];
+      return bugs.filter(m=>m.hp>0).map(m=>{
+        const cue=m.rush?.impact?L('撞暈','Dazed'):m.rush?L('直撲 · 橫移','Charge · Sidestep'):
+          !m.t?L('花庭甲','Garden beetle'):m.index===2?L('退開或出圈繞背','Retreat or flank outside'):
+          L('展殼 · 退開','Bloom · Back away');
+        return {x:m.pos.x,z:m.pos.z,id:'bug'+m.index,distance:dist(g.p,m.pos),rangeTag:7,
+          y:m.t?1.95:1.44,style:'enemy',available:false,tag:cue+'　│ HP '+Math.ceil(m.hp/22.5)+'%'};
+      }).concat(roller.points());
     },
     get hud(){
       if(!alive())return null;
