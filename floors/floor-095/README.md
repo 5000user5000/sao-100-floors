@@ -1,3 +1,17 @@
+---
+floor: 95
+name_zh: "第 95 層：星海皓月之下"
+name_en: "Floor 95: Mirror-Steel Reflection Trial Temple Beneath the Starry Sea and Bright Moon"
+status: "draft"
+floor_keeper: "@ABSDEATH"
+canon_anchor: false # true 代表原著已有核心設定，false 代表社群自由原創
+diameter_km: 1.30
+recommended_level: "117-119"
+biome: "沙漠 / 雪山 / 森林 / 南方城市（探索區地面為鏡面鋼）"
+ai_assisted: true
+ai_role: "AI 依層主貼來的 README 與目前第 95 層地圖設定改寫；由層主 @ABSDEATH 審校"
+---
+
 # 第 95 層：星海皓月之下 Version v0.2
 
 這份 README 分成兩部分：
