@@ -1,10 +1,12 @@
-// AI-assisted · One Step Back. Town errands and the raid can proceed in either order.
+// ai_assisted: true · human_reviewed: false · One Step Back. Town errands and the raid can proceed in either order.
 import {LAKE_TURN,BLUFF} from './lake-landmarks.js';
 import {createActor} from './actors.js';
-import {yielded,createFootwork,laneBlocked,crossing} from './rescue.js';
+import {yielded,createFootwork,laneBlocked,crossing,PASS_TIME} from './rescue.js';
 import {galleryRelay} from './relay.js';
 import {team} from './team.js';
 import {L} from './hud.js';
+import {showDrawing} from './sketch.js';
+import {seeingWindow} from './moonlight.js';
 export function story(g,journal,ui,sfx,save,visit,attend){
   const {has}=journal;
   const party=team(journal,ui,save,attend);
@@ -31,7 +33,24 @@ export function story(g,journal,ui,sfx,save,visit,attend){
       q.visible=false;retreat=null;
     }
   }
+  let looking=0;
+  const reveal=()=>L('水裡有兩輪月亮。白尾巴掠過的時候，一輪碎成了光點，另一輪還掛在舞廳的窗裡。','Two moons rest on the water. The calf breaks one into stars. The other still hangs in the ballroom window.');
+  function sketch(){
+    const done=has('moons'),took=has('sketch');
+    const heading=L('哪一輪會碎？','Which Moon Breaks?');
+    const title=done?L('棧橋上的小腳印','Little prints on the pier'):L('孩子的畫','A child’s drawing');
+    const note=has('glint')?L('魚竿的銅環裡有花紋。再到釣台，按 C 往身後看。','There was a pattern in the brass guide. Press C at the pier to look back.'):
+      L('星降湖的釣台上有一根空鉤。','An empty hook waits on the pier at Starfall Lake.');
+    ui.say(title,done?reveal()+L('\n孩子把腳印添在棧橋上，腳尖朝著我們。','\nThe child added two little shoes on the pier. Their toes point our way.'):
+      L('「今晚怎麼有兩個月亮？」','“Why are there two moons tonight?”')+(took?'\n'+note:''),
+      done||took?[[L('收好畫','Put the picture away')]]:[
+        [L('到釣台找找看','Investigate at the pier'),()=>save('sketch',{},()=>ui.note(note,4))],
+        [L('先放回原處','Leave it for now')]],
+      L('探索　／　','DISCOVERY   /   ')+heading);
+    showDrawing(done);
+  }
   function reset(){
+    looking=0;
     if(g.zone==='outside'){
       const gate=state().frames[0];retreat=null;
       gate.reset(!has('sample'));
@@ -70,17 +89,23 @@ export function story(g,journal,ui,sfx,save,visit,attend){
     runner.root.position.set(origin.x,0,origin.z+1.86);
     runner.root.rotation.y=Math.PI;
     runner.root.visible=true;
-    rehearsal='draw';t=0;sfx.play('call');rails.show(false);
-    ui.note(L('斜退到金線外，等同伴出劍','Step past the gold line. Wait for the cut.'),2.3);
+    rehearsal='draw';t=0;sfx.play('call');rails.show(origin.z+1.86);
+    ui.note(L('斜退讓位，青箭頭向內再回身','Step back diagonally. Return on inward arrows.'),2.3);
   }
   function update(dt){
     if(state().frames.some(f=>f.waiting))ui.note(L('門下有人，退開才能降下金扉','Step clear of the gate'),.4);
     if(g.zone==='tower')relay?.update(dt);
+    if(g.zone==='lake'){
+      const found=has('glint')&&!has('moons')&&!g.vista&&seeingWindow(g.p,g.yaw,g.pitch);
+      looking=found?looking+dt:0;
+      // C centres the window. Turning manually through it works as well.
+      if(looking>=.24){looking=0;save('moons',{},sketch)}
+    }
     if(g.zone!=='outside'||!runner?.root.visible)return;
     t+=dt;
     if(retreat)return stepAside(dt);
     if(rehearsal==='draw'&&yielded(origin,g.p)){
-      steps.hide();rails.show(true);rehearsal='dash';t=0;
+      steps.hide();rails.through(0);rehearsal='dash';t=0;
     }
     const loc=runner.root.position;
     if(rehearsal==='dash'){
@@ -91,19 +116,21 @@ export function story(g,journal,ui,sfx,save,visit,attend){
         ui.note(L('擋住劍路了。回門前按 F，再沿青色箭頭斜退。','Blocked. Press F at the gate, then step back along either arrow.'),3);
         return;
       }
-      const u=Math.min(1,t/.65);
+      const u=Math.min(1,t/PASS_TIME);rails.through(u);
       loc.z=origin.z+1.86+(-47.08-origin.z-1.86)*u*u*(3-2*u);
-      if(u>=1){rehearsal='cut';t=0;rails.hide()}
+      if(u>=1){rehearsal='cut';t=0;rails.clear()}
     }
     runner.update(t,dt,{speed:rehearsal==='dash'||rehearsal==='done'?1:0,
-      attack:rehearsal==='cut'||rehearsal==='open'?Math.min(1,.23+t):rehearsal==='done'?0:.23,
+      attack:rehearsal==='cut'||rehearsal==='open'?Math.min(1,.42+t):rehearsal==='done'?0:
+        rehearsal==='dash'?.23+.19*t/PASS_TIME:.23,
       heavy:true});
-    if(rehearsal==='cut'&&t>=.19){
+    if(rehearsal==='cut'){
       rehearsal='open';sfx.play('parry');ui.note(L('門扣彈開了，現在回身！','The latch has sprung. Step back in!'),1.6);
       crank(state().frames[0],false,()=>save('sample',{scene:'field',checkpoint:'rail'},()=>{
         rehearsal='done';ui.note(L('花冠門開了。沿山脊向北！','Gate open. Follow the ridge north!'));
       }));
     }
+    if(t>.83&&(rehearsal==='open'||rehearsal==='done'))rails.hide();
     if(rehearsal==='done'){
       loc.z-=5*dt;
       if(loc.z<-62)runner.root.visible=false;
@@ -141,8 +168,18 @@ export function story(g,journal,ui,sfx,save,visit,attend){
         [L('擱下剪刀','Put down the shears')]],L('只能選一次','A permanent decision'));
   }
   function handOverLatch(){
-    return ui.say(hemo(),L('「娘不想拿床單把窗塞死？好，我留一掌寬。」她仰起頭喊了聲收工了，樓上敲了兩下碗。','“Mother wants to hear me? I’ll leave it a palm wide.” She calls up to the window. A bowl rings twice.'),
-      [[L('等到傍晚，交還木栓','Wait until dusk and hand it over'),()=>save('sheet',{},()=>ui.note('+160 Col'))]],L('南窗 · 傍晚','South window · Dusk'));
+    return ui.say(hemo(),L('「娘不想拿床單把窗塞死？好，我留一掌寬。你聽，平常這時候……」','“Mother wants the window open? I’ll leave it a palm wide. Listen. Every evening around this time…”'),
+      [[L('等到傍晚，交還木栓','Wait until dusk and hand it over'),()=>save('sheet',{},()=>{
+        ui.note('+160 Col');g.south?.('outside');
+      })]],L('南窗 · 傍晚','South window · Dusk'));
+  }
+  function listen(){
+    const open=has('sheet');
+    ui.say(L('南窗','South window'),open?
+      L('隔著一掌寬的風，傳來一聲「收工了」。','Through a hand-wide gap you hear “I’m off work!”'):
+      L('木框在響。街上的歌聲隔了一層。','The frame rattles. The street songs fade.'),
+      open?[[L('離開','Leave')],[L('再聽一次','Listen again'),listen]]:[],inn());
+    if(open)g.south?.('inn');
   }
   function fit(low){
     if(!low||!has('folded')||has('sheet'))return tryCoat(low);
@@ -152,7 +189,8 @@ export function story(g,journal,ui,sfx,save,visit,attend){
   }
   function tryCoat(low){
     const key=low?'short':'long',name=low?hemo():bai();
-    if(!has('receipt')||has(key))return ui.say(name,low?L('「站在掛燈亭頂喝湯，湯裡就多了一朵雲。」','“Up on the lantern stand my soup comes with a cloud.”'):L('「左邊口袋裡的餅？給早班的。」','“The biscuit in the left pocket? For the morning shift.”'));
+    if(!has('receipt')||has(key))return ui.say(name,low?L('「站在掛燈亭頂喝湯，湯裡就多了一朵雲。」','“Up on the lantern stand my soup comes with a cloud.”'):L('「左邊口袋裡的餅？給早班的。」','“The biscuit in the left pocket? For the morning shift.”'),
+      low?[[L('繼續','Continue')],[L('看看桂花攤','Browse stall'),()=>g.pastime('market')]]:[]);
     function test(correct){
       if(!correct)return ui.say(name,low?L('才一摺就壓著拇指了。還有一道桂花染痕。','Her thumb is trapped. There is another pollen line.'):L('「等等，油會沾到裡襯。讓它垂下來。」','“Wait. The oil will stain the lining. Let it hang.”'),[[L('再試一次','Try again'),()=>fit(low)]]);
       const both=has(low?'long':'short');
@@ -183,10 +221,11 @@ export function story(g,journal,ui,sfx,save,visit,attend){
     if(g.zone==='lake'){
       add('toPlaza',0,19.5,L('宮苑石階','Garden steps'),L('回到花冠鋪旁','Back to the plaza'),()=>visit('outside','pier'),2.5);
       add('toGate',0,-22.5,L('斷拱','Broken arch'),L('穿過斷拱，到北門','Take the arch to the gate'),()=>visit('outside','north'),2.9);
+      if(g.vista>0)return pts;
       add('line',9,1,L('釣台','Pier'),L('觀鯨或下竿','Whale watching or fishing'),()=>{
         const after=!!journal.world.firstDance;
-        ui.say(L('一根空鉤','An empty hook'),after?
-          L('水裡有兩輪月亮。白尾巴掠過的時候，一輪碎成了光點，另一輪還掛在舞廳的窗裡。','Two moons rest on the water. The calf breaks one into stars. The other still hangs in the ballroom window.'):
+        ui.say(L('一根空鉤','An empty hook'),has('moons')?reveal():after?
+          L('魚沒咬鉤，銅環裡卻多了一輪小小的月亮。','No bite. A tiny moon has caught in the brass guide.'):
           L('魚線下方先亮起一道白尾。抬頭一看，鯨還藏在雲後。','A white tail glimmers beneath the line. You look up. The whale is still hidden in the clouds.'),
           [[L('沿著倒影望去','Look out over the water'),()=>{g.yaw=-Math.PI/2;g.pitch=.14;g.vista=7}],[L('下竿釣魚','Go fishing'),g.cast],[L('放下釣線','Lower the line')]]);
         g.site.site.observe?.();
@@ -200,11 +239,13 @@ export function story(g,journal,ui,sfx,save,visit,attend){
         add('florist',.84,-2.8,shuo(),L('問朔姨花冠的事','Ask Shuo about the crown'),()=>{
           ui.say(shuo(),danced?L('「舞散了，有人回來補花。你看，原來那一半她捨不得拆，新的葉子都編在另一邊。」','“Someone came back for flowers. See how she left the first half intact? All the new leaves are on the other side.”'):
             L('「北門那孩子訂了一半花冠。我問另一半的花色，她說得等舞伴來挑。」','“The girl at the north gate ordered half a crown. She said the other half was her partner’s choice.”'),
-            [[L('看看委託','Ask about errands'),talkShuo],[L('再逛逛','Look around')]]);
+            [[L('看看委託','Ask about errands'),talkShuo],[L('編織或試戴花冠','Make or try on a crown'),()=>g.pastime('shop')],[L('再逛逛','Look around')]]);
         },3.4);
         add('wreath',-2.9,-1.15,L('半張取票','Claim ticket'),L('細看編花檯','Inspect the workbench'),()=>{
+          g.workbench=true;
           ui.say(L('取票背面','Back of the ticket'),danced?L('原來折起來的地方，兩個名字之間畫了一對相反的腳印。','Under the fold, two footprints turn away from each other between two names.'):
-            L('紙上寫著「右手要留給劍」。半圈新葉的結，全打在左邊。','“Keep the sword hand free.” Every knot on the half crown sits on the left.'));
+            L('紙上寫著「右手要留給劍」。半圈新葉的結，全打在左邊。','“Keep the sword hand free.” Every knot on the half crown sits on the left.'),
+            danced?[[L('翻看票旁的畫','Study the drawing beside it'),sketch],[L('收好取票','Put the ticket away')]]:[]);
         },2.42,1.6,'door',4);
       }else{
         const cost=has('split')?2100:2400;
@@ -212,9 +253,9 @@ export function story(g,journal,ui,sfx,save,visit,attend){
           ui.say(inn(),L('住宿一晚 ','One night ')+cost+' Col　／　'+journal.col+' Col'+(has('sheet')?L('　南窗留了一掌寬。','   The south window is open.'):''),
             [[L('住宿回復生命與體力','Stay and recover'),()=>journal.col>=cost?save('rest',{},()=>{
               g.hp=g.stats.hp_max;g.energy.sp=g.stats.sp_max;ui.note('−'+cost+' Col');
-            }):ui.note(L('Col 不足','Insufficient Col'))],[L('改天再來','Later')]]);
+            }):ui.note(L('Col 不足','Insufficient Col'))],[L('借廚房做菜','Use the kitchen'),()=>g.pastime('inn')],[L('翻閱旅店相簿','Guest album'),g.album],[L('改天再來','Later')]]);
         },3.4);
-        add('shutters',3.2,5.8,L('南窗','South window'),L('聽聽窗外','Listen'),()=>ui.say(inn(),has('sheet')?L('隔著一掌寬的風，傳來一聲「收工了」。','Through a hand-wide gap you hear “Time to go home!”'):L('木框在響。街上的歌聲隔了一層。','The frame rattles. The street songs fade.')),2.2,2,'door',4);
+        add('shutters',3.2,5.8,L('南窗','South window'),L('聽聽窗外','Listen'),listen,2.2,2,'door',4);
       }
       return pts;
     }
@@ -246,7 +287,7 @@ export function story(g,journal,ui,sfx,save,visit,attend){
       add('shop',-6,4,L('花冠鋪','Florist'),L('推開花冠鋪的綠門','Enter the flower shop'),()=>visit('shop','entry'),2.5,2.4,'door',8.75);
       add('inn',6,7,inn(),L('進入餘溫旅店','Enter the inn'),()=>visit('inn','entry'),2.65,2.85,'door',5.8);
       if(journal.world.laundry&&!has('folded'))add('window',4.7,4,L('南窗','Window'),L('送床單到南窗','Deliver the sheet'),()=>ui.say(L('禾沫的母親','Hemo’s mother'),
-        L('「十八張床全鋪好了，這張是要塞死窗縫的。可她喊我收工了，我還聽得見嗎？」她掀起布角，露出一根鬆動的木栓。',
+        L('「十八張床全鋪好了，這張是要塞死窗縫的。」她掀起布角，露出一根鬆動的木栓。「那她叫我的時候呢？」',
           '“All eighteen beds are made. They want to seal my window with this one. How will I hear her call when her shift ends?” She lifts the sheet to reveal a loose latch.'),
         [[L('只墊會響的木框','Pad only the rattling frame'),()=>save('folded',{},()=>ui.note(L('木栓交給禾沫','Take the latch to Hemo')))]]),2.6,2,'side');
       add('vista',BLUFF.x,BLUFF.z,L('白尾崖','Whitetail Bluff'),L('從斷拱望向鯨群','Watch the passing pod'),()=>{
@@ -323,7 +364,7 @@ export function story(g,journal,ui,sfx,save,visit,attend){
     if(!party.decided()&&journal.world.invitation&&!journal.world.firstDance)return q('rain','帶花冠找小雨 · 候鯨舞會','Return to Rain · Starfin Ball');
     if(!party.decided())return journal.briefed?q('rain','回北門，和小雨試劍','Rehearse with Rain'):q('rain','北門缺一名前衛 · 找小雨','Meet Rain at the north gate');
     if(has('sample'))return q('gallery','沿山脊向北，進入王冠迴廊','Follow the ridge into the Crown Gallery');
-    if(rehearsal==='dash')return q(null,'留在側邊，等同伴出劍','Stay aside until the sword swings');
+    if(rehearsal==='dash')return q(null,'金線未退，留在側邊','Stay out until the gold lines fade');
     if(rehearsal==='draw')return q(null,'朝斜後方退 ↙ 或 ↘ 讓出劍路','Step diagonally back ↙ or ↘');
     return rehearsal==='meet'?q('arch','出北門，和同伴在花冠門試劍','Practise at the Laurel Arch'):q(null,'同伴出劍，等金扉升起','Wait for the gate to rise');
   }
@@ -333,6 +374,11 @@ export function story(g,journal,ui,sfx,save,visit,attend){
       quest.side=!has('short')?{id:'hemo',text:L('桂花攤找禾沫','Find Hemo')}:
         !has('long')?{id:'baicen',text:L('掛燈亭找柏岑','Find Baicen')}:
           {id:'shuo',text:L('回花冠鋪交票','Return to Shuo')};
+    }
+    if(g.zone==='lake'&&has('sketch')&&!has('moons')){
+      const heard=has('glint'),here=heard&&Math.hypot(g.p.x-9,g.p.z-1)<3.2;
+      quest.side={id:heard?null:'line',text:here?L('釣台 · 按 C 回頭','Pier · C to look back'):
+        heard?L('回釣台，按 C 回頭','C to look back at the pier'):L('在釣台沿著倒影望去','Follow the reflection at the pier')};
     }
     return quest;
   }
