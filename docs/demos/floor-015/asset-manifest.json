@@ -2,6 +2,60 @@
   "schema_version": 1,
   "prefix": "floor-015/",
   "files": {
+    "assets/textures/pbr/floor15_basalt_cliff_albedo.webp": {
+      "revision": "9b39ea6960734cb4dd65d4622ecdd485ba398d73",
+      "bytes": 417856,
+      "sha256": "1de1d87ec8eb266e1714a626bbef4e5c5a7fe41094e3ef7edb44430db3d55427",
+      "blob": "f4c725ff4e912a3b0bd1ee9a0d46bf795bf47289",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "玄武岩崖壁與樹脂木紋貼圖，Lun8211 製作；第 68 層也在使用"
+    },
+    "assets/textures/pbr/floor15_basalt_cliff_normal.webp": {
+      "revision": "9b39ea6960734cb4dd65d4622ecdd485ba398d73",
+      "bytes": 431718,
+      "sha256": "e868ff900e71a8907b0a077ac89130156c6ab70e4616aa1f956188c09147ab11",
+      "blob": "81d527e10739dd617231dc43844417a01aaf468c",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "玄武岩崖壁與樹脂木紋貼圖，Lun8211 製作；第 68 層也在使用"
+    },
+    "assets/textures/pbr/floor15_basalt_cliff_roughness.webp": {
+      "revision": "9b39ea6960734cb4dd65d4622ecdd485ba398d73",
+      "bytes": 439564,
+      "sha256": "68855aab4adc8fea25db336045dda51e4fd03ca61780a7d08d8393c933b1f66e",
+      "blob": "d3de9ea954ef947437bf858b296847afaf731274",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "玄武岩崖壁與樹脂木紋貼圖，Lun8211 製作；第 68 層也在使用"
+    },
+    "assets/textures/pbr/floor15_resin_timber_albedo.webp": {
+      "revision": "9b39ea6960734cb4dd65d4622ecdd485ba398d73",
+      "bytes": 385962,
+      "sha256": "223a43d3c3537ec2f3e8c233c13304ca1eb0a9f897cae5e1c1180927459bd47c",
+      "blob": "b3157b04974686deb4ff1a0fe83e7301dd33f102",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "玄武岩崖壁與樹脂木紋貼圖，Lun8211 製作；第 68 層也在使用"
+    },
+    "assets/textures/pbr/floor15_resin_timber_normal.webp": {
+      "revision": "9b39ea6960734cb4dd65d4622ecdd485ba398d73",
+      "bytes": 430836,
+      "sha256": "7babb6ab031982b17730a6748253f87f8d442cbc3f1db0f9010bf03278048534",
+      "blob": "9879e8646f014903d4c09196d9972ed04667d63f",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "玄武岩崖壁與樹脂木紋貼圖，Lun8211 製作；第 68 層也在使用"
+    },
+    "assets/textures/pbr/floor15_resin_timber_roughness.webp": {
+      "revision": "9b39ea6960734cb4dd65d4622ecdd485ba398d73",
+      "bytes": 468270,
+      "sha256": "e1b9754ada839cd3354834e45c9d42a366927575ea669b9cf35632f943553e89",
+      "blob": "eedf4580a611b926b8318519460790c5f4d02c12",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "玄武岩崖壁與樹脂木紋貼圖，Lun8211 製作；第 68 層也在使用"
+    },
     "disc/data/control.bin": {
       "revision": "3950d943315b48166bd767a2f14960eb6e0b607a",
       "bytes": 674150,
