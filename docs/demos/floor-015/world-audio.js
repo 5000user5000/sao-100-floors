@@ -1,6 +1,8 @@
 // ai_assisted: true · human_reviewed: false
 // Salt canyon mix. Retain the floor's procedural instruments for offline fallback.
 import { TidalFoley, locate } from './tidal-foley.js';
+import { blocked } from './acoustics.js';
+import { jumpContact, contact } from './action-sounds.js';
 import { sceneFor } from './tide-score.js';
 import { connectSharedSfx } from './shared-sfx.js';
 
@@ -155,7 +157,7 @@ export class Floor015WorldAudio {
   }
 
   /** Update real-time environmental acoustics based on zone, water height, wind & flags */
-  updateEnvironment({ zone, waterY, windSpeed, pillarHz, nearHollow, calibrated, elapsed, safe, fighting, rain }) {
+  updateEnvironment({ world, landmarks, zone, waterY, windSpeed, pillarHz, nearHollow, calibrated, elapsed, safe, fighting, rain }) {
     if (!this.ctx || this.ctx.state !== 'running') return;
     const now = this.ctx.currentTime;
 
@@ -182,6 +184,7 @@ export class Floor015WorldAudio {
 
     const desired = sceneFor({zone, safe, waterY, fighting, previous:this.mode});
     const inside = zone === 'labyrinth' || zone === 'disc_cave' || zone === 'quench_vault' || nearHollow;
+    if (world) this.mix.space.world(world,landmarks,windSpeed,rain,inside);
     this.mix.environment(inside, inside ? 1.35 : safe ? .81 : Math.min(1,.35+waterY*.12));
     this.rain.gain.setTargetAtTime(rain && !inside ? .074 : 0,now,.48);
     this.fifth.gain.setTargetAtTime(calibrated && nearHollow && waterY<.8 ? .064 : 0,now,.37);
@@ -193,11 +196,30 @@ export class Floor015WorldAudio {
   }
 
   warn(player, target, camera) {
-    this.mix?.cue('warning',locate(player,target,camera));
+    this.mix?.cue('warning',{...locate(player,target,camera,blocked(player,target,this.mix.space.grid)),group:'tell'});
     this.mix?.focus(.46,.65);
   }
 
-  playDodge() { this.shared('dodge'); }
+  playDodge(evaded=false,wet=false) {
+    this.mix?.space.motion('roll');
+    const key=evaded ? 'evade' : wet ? 'wetRoll' : 'dodge';
+    if (!this.shared(key) && key!=='dodge') this.shared('dodge');
+  }
+
+  jump(landing,surface,wet) { jumpContact(this,landing,surface,wet); }
+  block() { if (!this.shared('block')) this.playHit(true); }
+  draw(key) { if (!this.shared(key)) this.playUiPing(960); }
+  ladder(down) {
+    if (!this.shared('rungs',{pitch:down ? .82 : 1.08})) this.playFootstep('wood');
+  }
+  mine() { if (!this.shared('mine')) this.playHit(true); }
+  chest(paid) {
+    if (this.shared('unlock')) {
+      if (paid) this.shared('coins');
+    } else if (paid) this.playQuestComplete();
+    else this.playUiPing(550);
+  }
+
   playCharge() { this.shared('hero_charge'); }
 
   playDeepGearPulse() {
@@ -273,7 +295,7 @@ export class Floor015WorldAudio {
 
   playFootstep(surface = 'basalt') {
     if (!this.ctx || this.ctx.state !== 'running') return;
-    const step = { salt_crust: 'step_salt', salt_mud: 'step_mud', slime: 'step_mud', water: 'step_water', wood: 'step_wood', grass: 'step_grass' }[surface] || 'step_stone';
+    const step = contact(surface);
     if (this.shared(step, { pitch: 0.93 + Math.random() * 0.14 })) return;
     const now = this.ctx.currentTime;
     const src = this.ctx.createBufferSource();

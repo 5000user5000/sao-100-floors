@@ -89,7 +89,7 @@ export class Channel {
     trim.gain.value = 0;
     const now = ctx.currentTime;
     this.fadeOut(fade);
-    this.active = { id, source, trim, gain };
+    const track = this.active = { id, source, trim, gain, cancel: job.cancel };
     source.onended = () => {
       source.disconnect();
       trim.disconnect();
@@ -97,7 +97,67 @@ export class Channel {
     };
     ramp(trim.gain, now, gain * this.level, fade);
     source.start(now);
+    if (ctx.createChannelSplitter && ['duel','leviathan','breach','last'].includes(file)) {
+      // Never delay the full score or stop it on a missing optional part.
+      this.addParts(track, file, now).catch(() => {});
+    }
     return true;
+  }
+
+  async addParts(track, file, epoch) {
+    const ctx = this.ctx;
+    const buffer = await this.read(ctx, file+'-parts', track.cancel.signal);
+    if (this.active !== track || buffer.numberOfChannels !== 2) return;
+    const main = track.source, length = main.buffer.duration;
+    if (Math.abs(buffer.duration-length) > .08) return;
+    const rate = buffer.duration / length;
+    const src = ctx.createBufferSource(), split = ctx.createChannelSplitter(2);
+    src.buffer = buffer;
+    src.playbackRate.value = rate;
+    src.loop = true;
+    seam(buffer, main.loopStart * rate);
+    src.loopStart = main.loopStart * rate;
+    src.connect(split);
+    const low = ctx.createBiquadFilter();
+    low.type = 'lowpass';
+    low.frequency.value = 165;
+    const voices = [0,1,1].map((channel,i) => {
+      const voice = ctx.createGain();
+      voice.gain.value = 0;
+      if (i === 2) split.connect(low,channel).connect(voice);
+      else split.connect(voice,channel);
+      voice.connect(track.trim);
+      return voice;
+    });
+    // Decode may finish on any lap. Skip the intro only on later laps.
+    const start = ctx.currentTime + .04, t = start-epoch;
+    const offset = t < length ? t : main.loopStart + (t-length) % (length-main.loopStart);
+    src.onended = () => {
+      src.disconnect(); split.disconnect(); low.disconnect();
+      for (const voice of voices) voice.disconnect();
+    };
+    src.start(start,offset*rate);
+    track.parts = {src,voices};
+    this.balance();
+  }
+
+  intensity(hits, hp, opening) {
+    const rhythm = hits >= 6 ? .46 : hits >= 4 ? .32 : hits >= 2 ? .19 : 0;
+    const danger = hp <= .18 ? .4 : hp <= .32 ? .23 : 0;
+    const sustain = opening ? .35 : 0;
+    if (this.levels && rhythm===this.levels[0] && sustain===this.levels[1] && danger===this.levels[2]) return;
+    this.levels = [rhythm,sustain,danger];
+    this.balance();
+  }
+
+  balance() {
+    const parts = this.active?.parts;
+    if (!parts || !this.levels) return;
+    this.levels.forEach((v,i) => {
+      if (v === parts.last?.[i]) return;
+      parts.voices[i].gain.setTargetAtTime(v,this.ctx.currentTime,v ? .075 : .26);
+    });
+    parts.last = this.levels;
   }
 
   fadeOut(sec) {
@@ -105,6 +165,8 @@ export class Channel {
     if (!old) return;
     this.active = null;
     ramp(old.trim.gain, this.ctx.currentTime, 0, sec);
+    old.cancel.abort();
+    old.parts?.src.stop(this.ctx.currentTime + sec + .01);
     old.source.stop(this.ctx.currentTime + sec + .01);
   }
 

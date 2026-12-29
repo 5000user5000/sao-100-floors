@@ -1963,6 +1963,7 @@ export class Floor015BossGame {
 
   setWeapon(key) {
     if (!WEAPONS[key]) return;
+    if (this.weaponKey !== key && this.state === 'playing') this.audio.draw(key);
     this.weaponKey = key;
     const spec = WEAPONS[key];
     this.attackFx?.clear();
@@ -1970,7 +1971,6 @@ export class Floor015BossGame {
     this.playerRig.bladeMat.color.setHex(spec.bladeCol);
     this._attachPlayerWeaponToGlb();
   }
-
   setArmor(key) {
     if (!ARMORS[key]) return;
     this.armorKey = key;
@@ -2160,7 +2160,7 @@ export class Floor015BossGame {
     } else if (act === 'jump') {
       p.action = 'idle';
       p.air = 0.001;
-      p.airV = JUMP.up;
+      p.airV = JUMP.up; this.audio.jump(false, this.waterLevel > p.y + .05);
       this.playerAvatar?.playAction?.('Jump', { fadeIn: 0.08, duration: 2 * JUMP.up / JUMP.fall, loop: false });
     } else if (act === 'attack') {
       if (p.riposteLeft > 0) this._startMove(HERO_MOVES.riposte, 'riposte');
@@ -2233,7 +2233,7 @@ export class Floor015BossGame {
     p.action = 'dodge';
     p.timer = 0.34;
     p.invuln = 0.38;
-    this.audio.playDodge();
+    this.audio.playDodge(way === 'forward' && this.waterLevel > p.y + .05);
     p.dodgeWay = way;
     this.attackFx?.onFootworkDust({
       x: p.x, y: p.y, z: p.z,
@@ -2274,7 +2274,7 @@ export class Floor015BossGame {
       p.y = this.platformElevation;
       p.onPlatform = true;
       p.invuln = 0.65;
-      this.audio.playSwitchCall();
+      this.audio.ladder();
       this.hud.showCallout(this._say('CLIMBED ROPE LADDER → +5.5m 鐵索懸台！', 'CLIMBED ROPE LADDER → +5.5m Cable Platform!'), '#fde68a');
       return true;
     }
@@ -2851,8 +2851,8 @@ export class Floor015BossGame {
     if (p.air > 0) {
       p.airV -= JUMP.fall * dt;
       p.air = Math.max(0, p.air + p.airV * dt);
+      if (!p.air) this.audio.jump(true, this.waterLevel > p.y + .05);
     }
-
     // Gentle buoyancy float if player falls into 4.2m deep water
     const renderY = (p.y < this.waterLevel - 0.9 && this.waterLevel > 2.0)
       ? this.waterLevel - 1.05 + Math.sin(this.elapsedFight * 3.8) * 0.12
@@ -2865,7 +2865,7 @@ export class Floor015BossGame {
     this.playerRig.cape.rotation.x = 0.18 + (mag > 0 ? 0.35 : 0.05) + Math.sin(this.elapsedFight * 5.2) * 0.06;
 
     // Drive shared 11-bone Kirito GLB skeleton!
-    if (mag > 0.01 && p.action === 'idle') {
+    if (mag > 0.01 && p.action === 'idle' && !p.air) {
       const foot = Math.floor(p.walkPhase / Math.PI);
       p.walkPhase += dt * (11.5 * speedMult);
       if (Math.floor(p.walkPhase / Math.PI) !== foot) this.audio.playStep(this.waterLevel > p.y + 0.05);
@@ -3713,7 +3713,7 @@ export class Floor015BossGame {
     }
 
     if (this.state === 'playing') {
-      this.elapsedFight += rawDt; this.audio.spatial(this.player, this.boss, this.camera);
+      this.elapsedFight += rawDt; this.audio.spatial(this.player, this.boss, this.camera, this.pillars, this.hero);
       this._updatePlayer(rawDt);
       this._updateAlly(rawDt);
       this._updateBoss(rawDt);

@@ -37,6 +37,7 @@ export function connectSharedSfx(engine, more = {}) {
   const play = (name, options) => {
     if (!engine.ctx || engine.closed) return false;
     if (name.startsWith('step_')) {
+      if (engine.ctx.currentTime < engine.mix?.nextFoot) return true;
       const played = steps.play(name, options);
       engine.mix?.foot(name, options?.pitch, played);
       return played || !!engine.mix?.bank;
@@ -45,5 +46,5 @@ export function connectSharedSfx(engine, more = {}) {
     if (!engine.mix?.bank) load();
     return sfx.play(name, options);
   };
-  return Object.assign(play, { load, steps: steps.preload, stats: sfx.stats });
+  return Object.assign(play, { load, contact: steps.play, steps: steps.preload, stats: sfx.stats });
 }

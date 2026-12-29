@@ -2271,7 +2271,7 @@ export class Floor015WorldEngine {
   triggerJump() {
     if (!this._canStep() || this._dodgeDashTimer > 0 || !this._spendFootwork('jump')) return false;
     this.playerVel.y = 7.4;
-    this.onGround = false;
+    this.onGround = false; this.audio.jump?.(false, this.currentSurface.surface, this.waterY > this.playerPos.y + .05);
     this.playerAvatar?.playAction?.('Jump', { fadeIn: 0.08, duration: 0.74, loop: false }); // as long as the flight: 2 × 7.4 / 20
     return true;
   }
@@ -2286,7 +2286,7 @@ export class Floor015WorldEngine {
       this.playerYaw = Math.atan2(c * ix - s * iz, -s * ix - c * iz);
     }
     this._dodgeDashDir.set(Math.sin(this.playerYaw), 0, Math.cos(this.playerYaw));
-    this.dodgeTimer = DODGE_TIME; this.audio.playDodge();
+    this.dodgeTimer = DODGE_TIME;
     this._dodgeDashTimer = DODGE_TIME;
     this.worldAttackFx?.onFootwork({
       x: this.playerPos.x, y: this.playerPos.y, z: this.playerPos.z,
@@ -2310,18 +2310,18 @@ export class Floor015WorldEngine {
         this.counterBuffTimer = 3.0;
         this._land({ crit: true });
         this.vfxPool?.spawnSparks(this.playerPos.x, this.playerPos.y + 1.1, this.playerPos.z, 42, 0x7deaff, 1.2);
-        this.audio.playParryClash?.();
+        this.audio.playDodge(true);
         this._spawnFloatingText(this.playerPos.x, this.playerPos.y + 2.35, this.playerPos.z, 'JUST EVADE! +35%', '#7deaff');
         this.cb.onToast?.(say(
           '⚡ 完美側閃（Just Evade）！觸發 3 秒反擊增傷 +35%！',
           '⚡ JUST EVADE! +35% counter damage for 3 seconds!'
         ), 'skill');
-        break;
+        return true;
       }
     }
+    this.audio.playDodge(false, this.waterY > this.playerPos.y + .05);
     return true;
   }
-
   toggleFirstPerson(forceMode = null) {
     const target = (forceMode === 'first' || forceMode === 'third')
       ? forceMode
@@ -2516,7 +2516,7 @@ export class Floor015WorldEngine {
     if (!this.started) return;
     if (!WEAPONS[weaponId]) return;
     if (weaponId === 'falchion' && !this.state.hasFalchion) return;
-    this.state.weaponId = weaponId;
+    const changed = this.state.weaponId !== weaponId; this.state.weaponId = weaponId;
     this.state._weaponEquipped = true;
     for (const [id, mesh] of Object.entries(this.weaponMeshes)) {
       if (mesh) mesh.visible = id === weaponId;
@@ -2526,7 +2526,7 @@ export class Floor015WorldEngine {
     this.menuDirty = true;
     if (quiet) return void this._emitHud();
     persistState(this.state);
-    this.audio.playUiPing(960);
+    if (changed) this.audio.draw?.(weaponId);
     const own = weaponId === 'sword' && this.playerAvatar?.ownWeapon ? HEROES[this.state.character]?.weapon : null;
     const wEn = own ? { ...WEAPON_EN[weaponId], name: own.en } : WEAPON_EN[weaponId];
     this.cb.onToast?.(say(
@@ -3760,7 +3760,7 @@ export class Floor015WorldEngine {
     }
     ore.cooldown = 30;
     this._syncOreVeinScale(ore.oreIdx, 0.45);
-    this.audio.playHit(true);
+    this.audio.mine();
     this.cb.onToast?.(say(
       `⛏️ 採得「風蝕精鋼碎塊 ×${n}」！採集熟練度 Lv.${this.lifeSkills.proficiency.level('gather')}`,
       `⛏️ Mined Weathered Steel Ore ×${n}! Gathering Lv.${this.lifeSkills.proficiency.level('gather')}`
@@ -3783,8 +3783,8 @@ export class Floor015WorldEngine {
 
   _executeInteractable(it) {
     if (!it || this.paused) return;
-    this.audio.playUiPing(840);
-
+    const iron = it.type === 'fill_node' && ['sunken_iron', 'iron_ore'].includes(it.nodeDef?.kind);
+    if (!iron && !['ore', 'loot_chest', 'ladder_up', 'ladder_dn'].includes(it.type)) this.audio.playUiPing(840);
     if (it.type === 'disc') {
       it.run();
       return;
@@ -3886,7 +3886,7 @@ export class Floor015WorldEngine {
       this.onNiche = { id: n.id, x: n.topX, y: NICHE_FLOOR_Y, z: n.z };
       this.playerPos.set(n.topX, NICHE_FLOOR_Y, n.z);
       this.playerVel.set(0, 0, 0);
-      this.audio.playFootstep('wood');
+      this.audio.ladder(false);
       this.playerAvatar?.playAction?.('ClimbUp', { fadeIn: 0.1, duration: 0.65, loop: false });
       this.cb.onToast?.(say(
         `🪜 已登上 ${n.name}！此處高於滿潮 +18m，完全安全。`,
@@ -3941,7 +3941,7 @@ export class Floor015WorldEngine {
         return;
       }
       this.onNiche = null;
-      this.playerPos.set(n.x, baseY, n.z);
+      this.playerPos.set(n.x, baseY, n.z); this.audio.ladder(true);
       this.cb.onToast?.(say('🪜 已沿鐵梯返回白殼鹽灘底谷。', '🪜 Climbed down to White Crustflat.'), 'info');
       return;
     }
@@ -4089,7 +4089,7 @@ export class Floor015WorldEngine {
       const nv = this.mapFill?.nodeVisuals?.get(nd.id);
       if (nv) nv.holder.scale.setScalar(0.55);
       this.playerAvatar?.playAction?.('KneelInspect', { fadeIn: 0.1, duration: 1.4, loop: false });
-      this.audio.playHit(nd.kind === 'sunken_iron' || nd.kind === 'iron_ore');
+      if (iron) this.audio.mine(); else this.audio.playHit(false);
       if (nd.kind === 'sunken_iron') {
         this.state.materials.weathered_steel_ore = (this.state.materials.weathered_steel_ore || 0) + 1;
         const q = this.state.quests.quench_seal;
@@ -4155,7 +4155,7 @@ export class Floor015WorldEngine {
         if (ch.mat) this.state.materials[ch.mat] = (this.state.materials[ch.mat] || 0) + (ch.matQty || 1);
         if (ch.item) this.state.items[ch.item] = (this.state.items[ch.item] || 0) + (ch.itemQty || 1);
       });
-      this.celebrate();
+      this.audio.chest(paid); if (paid) this.playerAvatar?.smile?.(2.2);
       const matLabel = isEn() ? (MATERIAL_EN[ch.mat]?.name || 'Material') : (MATERIALS[ch.mat]?.name || '素材');
       if (!paid) this.cb.onRewardRepeat();
       else this.cb.onToast?.(say(
@@ -4899,8 +4899,8 @@ export class Floor015WorldEngine {
       let ny = this.playerPos.y + this.playerVel.y * dt;
       if (ny <= gndY) {
         ny = gndY;
-        this.playerVel.y = 0;
-        this.onGround = true;
+        if (!this.onGround) this.audio.jump?.(true, getFloor15Surface(nx, nz, ny, this.waterY).surface, this.waterY > ny + .05);
+        this.playerVel.y = 0; this.onGround = true;
       }
       this.playerPos.set(nx, ny, nz);
     }
@@ -5085,7 +5085,7 @@ export class Floor015WorldEngine {
               const rawDmg = Math.max(18, Math.round(m.def.atk * (this.state.hasCoat ? 0.84 : 1.0)));
               const dmg = guarded ? Math.max(5, Math.round(rawDmg * 0.30)) : rawDmg;
               this.state.hp = Math.max(0, this.state.hp - dmg);
-              this.audio.playHit(guarded);
+              if (guarded) this.audio.block(); else this.audio.playHit(false);
               this.feel.emit(guarded ? 'guard' : 'hurt');
               if (!guarded) this.playerAvatar?.hurt?.();
               this.vfxPool?.spawnSparks(this.playerPos.x, this.playerPos.y + 1.0, this.playerPos.z, guarded ? 16 : 20, guarded ? 0xffd27a : 0xff4d6d, 0.9);
@@ -5772,7 +5772,7 @@ export class Floor015WorldEngine {
     if (audioTick !== this._lastAudioTick) {
       this._lastAudioTick = audioTick;
       const w = WEATHERS[this.weatherIdx];
-      this.audio.updateEnvironment({
+      this.audio.updateEnvironment({ world: this, landmarks: LANDMARKS,
         zone: this.currentSurface.zone,
         waterY: this.waterY,
         windSpeed: w.wind, rain: w.rain, safe: this.currentSurface.safe, fighting: this.elapsed - this.lastFoeAt < 5,

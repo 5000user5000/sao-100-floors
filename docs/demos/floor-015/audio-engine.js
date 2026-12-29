@@ -1,6 +1,7 @@
 // ai_assisted: true · human_reviewed: false
 // Salt canyon mix. Retain the floor's procedural instruments for offline fallback.
-import { TidalFoley, locate } from './tidal-foley.js';
+import { jumpContact } from './action-sounds.js';
+import { TidalFoley } from './tidal-foley.js';
 import { connectSharedSfx } from './shared-sfx.js';
 import { BOSS_SOUND_MAP, createBossSounds } from './boss-sounds.js';
 
@@ -11,7 +12,9 @@ export class Floor015AudioEngine {
     this.boss = createBossSounds((name, how) => {
       if (name === 'toll') { this.playBronzeBell(); return true; }
       const pos = this.mix?.pos || {pan:0,gain:1};
-      return this.shared(name,{...how,pan:pos.pan,gain:pos.gain*how.gain});
+      const torn = this.mix?.bank && this.mix.space.broken;
+      const key = torn && name==='groan' ? 'torn' : torn && name==='reel' ? 'recoil' : name;
+      return this.shared(key,{...how,...pos,gain:pos.gain*how.gain});
     }, {
       silence: () => this.mix?.hush('tell'),
       now: () => this.ctx?.currentTime ?? 0
@@ -359,9 +362,16 @@ export class Floor015AudioEngine {
     if (this.ctx) this.shared(wet ? 'step_water' : 'step_stone', { pitch: 0.95 + Math.random() * 0.1 });
   }
 
-  playDodge() {
-    if (this.ensure() && !this.shared('dodge', { gain: 1.3 })) this.playSlash(false);
+  playDodge(wet=false) {
+    if (!this.ensure()) return;
+    this.mix.space.motion('roll');
+    if (wet && this.shared('wetRoll')) return;
+    if (!this.shared('dodge', { gain: 1.3 })) this.playSlash(false);
   }
+
+  jump(landing,wet) { jumpContact(this,landing,'basalt',wet); }
+  ladder() { if (!this.shared('ladder')) this.playStep(false); }
+  draw(key) { if (!this.shared(key)) this.playSlash(false,key); }
 
   playHit(heavy = false, armored = false, opening = false) {
     if (armored) {
@@ -370,6 +380,8 @@ export class Floor015AudioEngine {
     }
     const ctx = this.ensure();
     if (!ctx) return;
+    this.hits = ctx.currentTime-this.lastHit < 2.25 ? this.hits+1 : 1;
+    this.lastHit = ctx.currentTime;
     if (this.shared(heavy ? 'shell_heavy' : 'shell', { pitch: 0.94 + Math.random() * 0.12 })) { if (opening) this.shared('crit'); return; }
     if (this.shared(heavy ? 'blunt' : 'hit', { pitch: 0.94 + Math.random() * 0.12 })) return;
     const now = ctx.currentTime;
@@ -501,8 +513,10 @@ export class Floor015AudioEngine {
   }
 
   /* Adaptive 3-Phase Boss BGM: Phase 1 (126 BPM D minor), Phase 2 (134 BPM water LPF), Phase 3 (146 BPM E minor) */
-  spatial(player,boss,camera) {
-    if (this.mix) this.mix.pos = locate(player,boss,camera);
+  spatial(player,boss,camera,pillars,hero) {
+    if (!this.mix || this.closed) return;
+    const hits = this.ctx.currentTime-this.lastHit < 2.25 ? this.hits : 0;
+    this.mix.space.boss(player,boss,camera,pillars,hero,hits);
   }
 
   async startBgm(phase = 1) {
@@ -511,6 +525,8 @@ export class Floor015AudioEngine {
     clearTimeout(this.finishTimer);
     this.boss.reset();
     this.mix.hush();
+    this.hits = 0;
+    this.mix.space.reset();
     this.mix.lastCue.clear();
     this.mix.until = 0;
     this.mix.focus(0,1);
@@ -632,6 +648,8 @@ export class Floor015AudioEngine {
     this._stopSynthBgm();
     this.mix?.music.stop(.23);
     this.mix?.hush('wave');
+    this.mix?.hush('rasp');
+    this.mix?.space.reset();
     this.boss.hush();
   }
 

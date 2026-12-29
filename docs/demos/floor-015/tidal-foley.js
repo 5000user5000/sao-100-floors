@@ -1,10 +1,17 @@
 // ai_assisted: true · human_reviewed: false
+import { ACTIONS } from './action-sounds.js';
+import { Acoustics, locate } from './acoustics.js';
 import { CUTS } from './sound-cuts.js';
 import { decode, Channel } from './tide-score.js';
+export { locate };
 
 // Layer = sample, linear amplitude, playback ratio, onset in seconds.
 // Leave the very bottom octave to the shell, a hammer or a breaking pillar.
 export const FX = {
+  ...ACTIONS,
+  rasp: [['suck',.33,1.13],['snarl',.27,.57,.34],['grit',.29,.64,.47]],
+  torn: [['snarl',.47,1.08],['bellow',.28,1.21,.058],['grit',.25,.79,.17]],
+  recoil: [['bellow',.4,.81],['bite',.26,.78,.09],['snarl',.25,1.21,.2]],
   plate: [['clop',.47,1.26],['nick',.16,1.1,.025]],
   metal: [['steel',.34,1.3],['ring',.09,.65]],
   glint: [['draw',.36,1.52],['chime',.12,1.27,.1]],
@@ -46,25 +53,22 @@ export const FX = {
 
 export function bladeStroke(weapon, skill, index, final) {
   const right = index % 2 === 0;
+  const accent = [1,1.08,.91,1.15,.96,1.04][index%6];
   const layers = {
     hammer: [['wide',.7,.85],['rush',.32,.77,.11],['thud',.18,.86,.25]],
-    rapier: [['jab',.59,right?1.35:1.22],['draw',.17,1.63]],
+    rapier: [['jab',.54,(right?1.35:1.15)*accent],right?['draw',.17,1.63]:['nick',.15,1.35,.04]],
     falchion: [['arc',.62,.84],['wide',.38,1.22],['ring',.065,.7,.13]],
     sword: [[right?'cut':'arc',.64,right?1:1.18],['jab',.18,.87,.034]]
   };
   const stroke = layers[weapon] || layers.sword;
+  if (skill && index>0 && !final) {
+    stroke[0][1] *= right ? .82 : .74;
+    stroke[0][2] *= accent;
+    if (weapon==='sword' && index%3===2) stroke[0]=['wide',.46,1.34];
+  }
   if (skill) stroke.push(['draw',.2,1.15 + Math.min(index,5)*.074]);
   if (final) stroke.push(['rush',.46,1.2],['ring',.14,.9,.12]);
   return stroke;
-}
-
-// Pan relative to the camera's horizontal right vector. A dangerous enemy
-// remains audible even across the arena or directly behind the camera.
-export function locate(listener, source, camera) {
-  const dx = source.x-listener.x, dz = source.z-listener.z;
-  const d = Math.hypot(dx,dz), m = camera.matrixWorld.elements;
-  const dot = (dx*m[0]+dz*m[2]) / Math.max(1,d);
-  return { pan: Math.max(-.83,Math.min(.83,dot)), gain: Math.max(.47,1/(1+.035*Math.max(0,d-5))) };
 }
 
 function bus(ctx, destination, level) {
@@ -90,7 +94,16 @@ function room(ctx, output, hall) {
   }
   fx.buffer = impulse;
   fx.connect(output);
-  return bus(ctx, fx, hall ? .46 : .15);
+  // A second, darker reflection off the far wall for interiors. Crossfade
+  // the return instead of rebuilding a convolver at a zone boundary.
+  const echo = bus(ctx, fx, hall ? .46 : .15);
+  const delay = ctx.createDelay(.25), damping = ctx.createBiquadFilter();
+  delay.delayTime.value = hall ? .139 : .091;
+  damping.type = 'lowpass';
+  damping.frequency.value = hall ? 2600 : 3800;
+  const tail = bus(ctx,output,hall ? .32 : 0);
+  fx.connect(delay).connect(damping).connect(tail);
+  return {echo,tail};
 }
 
 export class TidalFoley {
@@ -107,8 +120,11 @@ export class TidalFoley {
     this.music = new Channel(this.ctx,this.duck);
     this.air = bus(this.ctx, engine.ambBus, hall ? .77 : 1);
     this.bed = new Channel(this.ctx, this.air);
-    this.echo = room(this.ctx, this.out, hall);
+    const reflections = room(this.ctx, this.out, hall);
+    this.echo = reflections.echo;
+    this.tail = reflections.tail;
 
+    this.space = new Acoustics(this,engine.ambBus);
     engine.shared.steps();
     this.ready = decode(this.ctx,'foley',this.abort.signal).then(b => {
       if (!this.closed) this.bank = b;
@@ -120,6 +136,7 @@ export class TidalFoley {
     if (this.inside !== inside) {
       this.inside = inside;
       this.bed.play(inside?'cavern':'coast',1.8);
+      this.tail.gain.setTargetAtTime(inside ? .41 : 0,this.ctx.currentTime,.28);
       this.echo.gain.setTargetAtTime(inside ? .45 : .15,this.ctx.currentTime,.35);
     }
     this.air.gain.setTargetAtTime(gain,this.ctx.currentTime,.45);
@@ -168,6 +185,7 @@ export class TidalFoley {
   }
 
   foot(surface, pitch=1, recorded=false) {
+    this.space.motion('step');
     this.side = this.side > 0 ? -.11 : .11;
     const toe = {
       step_wood:['clop',.16,1.34], step_water:['puddle',.25,1.1],
@@ -178,6 +196,7 @@ export class TidalFoley {
   }
 
   stroke(weapon,skill,index,final) {
+    if (!index) this.space.motion('slash');
     const i = index ?? this.serial++;
     const pan = (i%2 ? -.22 : .22);
     return this.layers(bladeStroke(weapon,skill,i,final),{pan:-pan,endPan:pan});
@@ -186,21 +205,21 @@ export class TidalFoley {
   cue(name, options = {}) {
     // Several enemies can share a single contact frame. Keep one attack
     // transient rather than multiplying its amplitude by the number of targets.
-    if (this.bank && ['hit','blunt','crit','shell_heavy','reel','deflect'].includes(name)) {
+    if (this.bank && ['hit','blunt','crit','shell_heavy','reel','recoil','deflect'].includes(name)) {
       const now = this.ctx.currentTime;
-      if (now-(this.lastCue.get(name) ?? -1) < (name==='reel' ? .46 : .06)) return true;
+      if (now-(this.lastCue.get(name) ?? -1) < (name==='reel' || name==='recoil' ? .46 : .06)) return true;
       this.lastCue.set(name,now);
     }
     return this.layers(FX[name],{...options,dry:name==='ui'});
   }
 
-  layers(layers, {gain=1,pitch=1,pan=0,endPan=pan,group='',dry=false}={}) {
+  layers(layers, {gain=1,pitch=1,pan=0,endPan=pan,group='',dry=false,cutoff=0}={}) {
     if (!this.bank || !layers || this.closed || this.ctx.state !== 'running') return false;
     const ctx = this.ctx, start = ctx.currentTime;
     // Keep the warning lane available through six-hit thrusts and crowds.
     if (this.voices.size + layers.length > (group==='tell' ? 44 : 36)) return true;
     const variation = dry ? 1 : .965+Math.random()*.07;
-    for (const [name,amp,ratio=1,delay=0] of layers) {
+    for (const [name,amp,ratio=1,delay=0,from=pan,to=endPan,cap] of layers) {
       const [offset,length] = CUTS[name];
       const src = ctx.createBufferSource(), g = ctx.createGain();
       const t = start+delay;
@@ -208,12 +227,23 @@ export class TidalFoley {
       src.playbackRate.value = ratio*pitch*variation;
       src.connect(g);
       g.gain.value = gain*amp;
-      let last = g;
-      if ((pan || endPan) && ctx.createStereoPanner) {
-        last = ctx.createStereoPanner();
-        last.pan.setValueAtTime(pan,t);
-        if (pan !== endPan) last.pan.linearRampToValueAtTime(endPan,t+.16);
-        g.connect(last);
+      const duration = Math.min(cap ?? Infinity,length/src.playbackRate.value);
+      if (cap && duration===cap) {
+        g.gain.setValueAtTime(gain*amp,t+cap-.035);
+        g.gain.linearRampToValueAtTime(0,t+cap);
+      }
+      let last = g, filter;
+      if (cutoff) {
+        filter = ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.value = cutoff;
+        filter.Q.value = -3;
+        last = g.connect(filter);
+      }
+      if ((from || to) && ctx.createStereoPanner) {
+        last = last.connect(ctx.createStereoPanner());
+        last.pan.setValueAtTime(from,t);
+        if (from !== to) last.pan.linearRampToValueAtTime(to,t+duration);
       }
       last.connect(this.out);
       if (!dry) last.connect(this.echo);
@@ -223,9 +253,11 @@ export class TidalFoley {
         this.voices.delete(voice);
         src.disconnect();
         g.disconnect();
-        if (last !== g) last.disconnect();
+        filter?.disconnect();
+        if (last !== g && last !== filter) last.disconnect();
       };
       src.start(t,offset,length);
+      if (cap) src.stop(t+duration);
     }
     return true;
   }
@@ -234,6 +266,7 @@ export class TidalFoley {
     const now = this.ctx.currentTime;
     for (const v of this.voices) {
       if (group && group !== v.group) continue;
+      v.g.gain.cancelScheduledValues(now);
       v.g.gain.setTargetAtTime(0,now,.006);
       v.src.stop(now+.03);
     }
@@ -245,6 +278,8 @@ export class TidalFoley {
     this.music.dispose();
     this.bed.dispose();
     this.hush();
+    this.space.active.clear();
+    this.space.bank = null;
     this.voices.clear();
     this.bank = null;
   }
