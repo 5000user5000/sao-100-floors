@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 // 從別層來到第 15 層的起始值與安全點（#958，AI 協助撰寫）。執行：node --test docs/demos/floor-015/shared-start.test.mjs
 import test from 'node:test';
 import assert from 'node:assert/strict';
