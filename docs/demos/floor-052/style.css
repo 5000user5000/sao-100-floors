@@ -149,3 +149,32 @@ a{color:var(--ice)}.src{display:grid;gap:9px;padding:0;margin:0;list-style:none}
 @media (orientation:landscape){body:has(.fps-meter) #hud #bossbar{top:28px}}
 .res .la{display:grid;gap:5px;width:min(420px,88%);margin:4px auto 26px;padding:16px 26px 17px;border:1px solid var(--lamp);clip-path:polygon(16px 0,100% 0,100% calc(100% - 16px),calc(100% - 16px) 100%,0 100%,0 16px);background:linear-gradient(135deg,rgba(255,196,110,.22),rgba(255,196,110,.05))}.res .la b{font:700 14px/1 var(--num);letter-spacing:.2em;color:var(--lamp)}.res .la strong{font-size:25px;line-height:1.3}.res .la span{font-size:14px;color:var(--mu)}
 @media (prefers-reduced-motion:no-preference){.res .la{animation:la .7s .5s both cubic-bezier(.2,.8,.2,1)}@keyframes la{from{opacity:0;transform:scaleX(.4)}}}
+.waycards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(310px,100%),1fr));gap:12px}
+.waycards section,.control52,.waybar{background:#18222cf5;border:1px solid #d4b07250;padding:12px}
+.waycards section{display:grid;gap:9px;align-content:start;border-top:2px solid #c49353}
+.waycards strong,.waybar b{color:#ffdaa1;font-size:17px}
+.waycards section small,.waycards section p{color:#e1dccf;line-height:1.6;font-size:15px;margin:0}
+.waybar{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.waycards button,.waybar button,.waybar select{min-height:44px;padding:6px 12px;font:bold 15px system-ui;background:#31404c;border:1px solid #87949a;color:#fff2dd}
+.waycards button,.waybar .chosen,.lens52 button:first-of-type{background:#e9bc79;color:#21232a;border-color:#e9bc79}
+.waybar button:disabled,.waycards button:disabled{opacity:.55}
+.survey52{display:grid;grid-template-columns:minmax(0,1fr) min(38%,320px);gap:10px;align-items:start}
+#panel #big{touch-action:none;max-width:none;cursor:grab}
+.control52{display:grid;gap:8px;padding:8px}
+.control52 .waybar{padding:0;border:0;gap:5px}
+.control52 button,.control52 select{flex:1;min-width:0;padding:5px;font-size:14px}
+.lens52 select{flex:1.45}.control52 .waybar span{flex:2.5;font-size:14px;padding:5px}
+@media(max-width:730px) and (orientation:portrait){.survey52{grid-template-columns:1fr}}
+@media(orientation:landscape) and (max-height:540px){
+ #panel:has(.survey52){padding:6px 12px}.pn:has(.survey52){display:grid;grid-template-columns:1fr 48px;gap:6px}
+ .pn:has(.survey52)>header{grid-area:1/2;margin:0}.pn:has(.survey52) h2{display:none}
+ .pn:has(.survey52) .tabs{grid-area:1/1;margin:0}
+ .survey52{grid-column:1/3;grid-template-columns:min(48%,calc(100dvh - 72px)) 1fr;justify-content:center}
+ .control52{gap:5px}
+}
+#panel:has(.survey52.wide){overflow:hidden}
+.survey52.wide{display:block;position:fixed;inset:0;overflow:hidden;z-index:4;background:#201b1b}
+#panel .wide #big{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:max(100dvh,100vw)}
+.wide .control52{display:contents}.wide .control52>.waybar{display:none}
+.wide .control52 .lens52,.wide .control52 .scale52{display:flex;position:absolute;left:50%;width:min(395px,95%);transform:translateX(-50%);padding:5px}
+.wide .lens52{top:max(8px,env(safe-area-inset-top))}.wide .scale52{bottom:max(8px,env(safe-area-inset-bottom))}

@@ -110,16 +110,23 @@ function innWindow(wall,mats){
   const b=batch(lip,mats);
   b.block('wood',oak,0,-.116,.07,2.26,.127,.707);
   b.block('metal',brass,0,-.128,-.287,2.26,.02,.015);
+  // Only show the pad once Hemo’s mother has received the sheet.
+  const pad=new T.Group();pad.name='南窗 · 雙摺床單';lip.add(pad);pad.visible=false;
+  const folds=batch(pad,mats);
   for(let i=0;i<3;i++){
-    b.block('mat',i===2?0xfff0d1:ivory,-.18,-.045+.017*i,.077,1.707-i*.038,.019,.543);
-    b.block('mat',0x43878c,.464,-.044+.017*i,.076,.037,.02,.546);
-    b.block('mat',0x43878c,.52,-.044+.017*i,.076,.014,.02,.546);
+    folds.block('mat',i===2?0xfff0d1:ivory,-.18,-.045+.017*i,.077,1.707-i*.038,.019,.543);
+  }
+  for(const side of [-1,1]){
+    for(const [u,w,col] of [[.702,.044,0x1b7681],[.765,.024,0x174657]]){
+      folds.block('mat',col,-.18+side*u,-.027,.076,w,.055,.552);
+    }
   }
   for(let i=-4;i<=4;i++){
     const x=.131*i-.16;
-    b.orb('mat',0xe4a440,x,.002,-.164,.021,.004,.015);
-    b.orb('mat',0x628453,x-.022,.002,-.145,.025,.004,.009,[0,.72,0]);
+    folds.orb('mat',0xe4a440,x,.002,-.164,.021,.004,.015);
+    folds.orb('mat',0x628453,x-.022,.002,-.145,.025,.004,.009,[0,.72,0]);
   }
+  folds.finish();
   // Lathe profile runs under the foot, around the rolled rim and down the
   // glazed interior. Vertex colour bands make the enamel a single draw.
   const profile=[[0,0,0x103646],[.108,0,0x153045],[.11,.021,0xd1ab65],[.093,.033,0x20444f],
@@ -170,14 +177,16 @@ function innWindow(wall,mats){
     c.orb('metal',brass,x,-v,z,.025,.043,.025);
   }
   c.finish();
-  return (t,strength)=>{
+  function reply(t,strength){
     cloth.rotation.x=.045*sin(t*4.7)*Math.min(1,t);
     cloth.rotation.z=-.034*(1-cos(t*3.42));
     rim.material.emissiveIntensity=.17+strength*3;
     spoon.rotation.z=-.32*strength;
     glint.visible=strength>.005;
     glint.scale.setScalar(Math.sqrt(strength));
-  };
+  }
+  reply.folded=value=>{pad.visible=value;lip.position.y=value?1.426:1.374};
+  return reply;
 }
 
 // The follow camera is free to pass behind the entrance. Hide only this
@@ -550,6 +559,7 @@ export function createVenue(group,zone){
       b.finish();
     }
     updates.push((t,world,has)=>{
+      bowl.folded(has('folded'));
       shutter.position.set(has('sheet')?-.217:0,0,-.063);
       key.intensity=16+sin(11*t)+1.44*cos(13*t-.52);
       flames.forEach((f,i)=>{

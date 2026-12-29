@@ -38,7 +38,7 @@ export function petalRun(fx,solids=curbs){
   function reset(dead=false){
     if(dead)m.hp=2250
     phase(m.hp>0?'idle':'down')
-    Object.assign(m,{aimed:false,hit:0,progress:0,spent:false})
+    Object.assign(m,{aimed:false,hit:0,progress:0,spent:false,sinceRelease:0})
     Object.assign(bug,{x:mid,z:home})
     Object.assign(ball,{x:mid,z:home+1.4})
   }
@@ -55,6 +55,7 @@ export function petalRun(fx,solids=curbs){
     if(m.state==='idle'){phase('push');fx.start()}
     m.hit=Math.max(0,m.hit-dt*4)
     m.age+=dt
+    if(m.state==='roll'||m.state==='open')m.sinceRelease+=dt
     if(m.state==='push'){
       const f=m.progress=Math.min(1,(m.age+1e-9)/release)
       const shoulder=cap(p.x-mid,-1.13,1.13)
@@ -152,7 +153,7 @@ export function createPetalRun(site,p,fx){
   site.group.add(enemy.root,bundle.root)
   const pos=enemy.root.position
   const run=petalRun({
-    start(){fx.play('tell');fx.note(L('花團還跟著你！快躲到任一塊金紋石後。','It tracks you! Get behind either gilded stone.'),1.6)},
+    start(){fx.play('tell');fx.note(L('牠抬爪了！躲到左邊或右邊的金紋石後。','Claws up! Lure it behind either gilded stone.'),release)},
     release(){fx.play('wood')},
     break(){fx.play('parry');fx.note(L('花團散了！繞過石緣，趁側腹露出時攻擊。','Petals scattered! Round the stone and strike its flank.'),2.2)},
     block(){fx.play('parry');fx.number(pos,L('硬殼','Armored'),'#b7e5ff')},
@@ -170,22 +171,29 @@ export function createPetalRun(site,p,fx){
     if(!enemy.root.visible){bundle.root.visible=false;return}
     pos.set(bug.x,petalHeight(bug.x,bug.z),bug.z)
     const lean=open?Math.min(1,m.age*6,(exposed-m.age)*3):0
-    enemy.root.rotation.set(.105,(ball.x-bug.x)*(retreat?0:.68)+lean*1.23*Math.sign(mid-bug.x),0,'YXZ')
-    enemy.update(t,dt,{hit:m.hit,speed:pushing?.73:retreat?.5:0,push:pushing?.52+.48*m.progress:0,
-      tilt:lean,stun:lean*.19})
-    const scatter=retreat&&m.aimed?1:open||retreat?Math.min(1,m.age/.54):0
-    const size=.54+.46*m.progress
+    const tilt=lean*(bug.x<mid?-1:1)
+    enemy.root.rotation.set(.105,(ball.x-bug.x)*(retreat?0:.68)-tilt*1.23,0,'YXZ')
+    // At a stone the roll lasts just over a tenth of a second. Let the
+    // claws follow through during the first petals of the impact.
+    const slip=m.state==='roll'||open?Math.max(0,1-m.sinceRelease/.33):0
+    enemy.update(t,dt,{hit:m.hit,speed:pushing?.73:retreat?.5:0,
+      push:pushing?T.MathUtils.smoothstep(m.progress,0,.6):slip*slip,
+      release:Math.sin(Math.PI*slip),tilt,stun:lean*.19})
+    // An unbroken bundle rolls out whole. Only contact with a solid
+    // scatters the petals or exposes the pale underside.
+    const scatter=open?Math.min(1,m.age/.54):retreat&&m.aimed?1:0
+    const size=retreat?1-T.MathUtils.smoothstep(m.age,0,.32):.54+.46*m.progress
     bundle.root.position.set(ball.x,petalHeight(ball.x,ball.z)+radius*size,ball.z)
     bundle.update((ball.z-home-1.4)/radius,scatter,size)
   }
   function reset(dead){run.reset(dead);draw(0,0)}
   function points(){
     if(!visible()||p.x> -3.7)return []
-    const cue=m.state==='open'?L('側腹 · 反擊','Flank · Strike'):
-      m.state==='push'?m.aimed?L('對準石緣 · 穩住','Hold at the stone'):L('推花 · 引到石緣','Lure to stone'):
-      m.state==='roll'?L('花團 · 讓開','Roll · Move'):L('捲瓣甲','Petal roller')
-    return [{id:'roller',x:pos.x,z:pos.z,y:pos.y+1.71,rangeTag:9,style:'enemy',available:false,
-      distance:Math.hypot(p.x-pos.x,p.z-pos.z),tag:cue+'  '+Math.ceil(m.hp/22.5)+'%'}]
+    const cue=m.state==='open'?L('露腹 · 反擊','Flank · Strike'):
+      m.state==='push'?m.aimed?L('對準石緣 · 穩住','Hold at the stone'):L('抬爪 · 引到石後','Lure to stone'):
+      m.state==='roll'?L('鬆爪 · 避開','Released · Dodge'):L('捲瓣甲','Petal roller')
+    return [{id:'roller',x:pos.x,z:pos.z,y:pos.y+1.92,rangeTag:9,style:'enemy',available:false,
+      distance:Math.hypot(p.x-pos.x,p.z-pos.z),tag:cue+'　│ HP '+Math.ceil(m.hp/22.5)+'%'}]
   }
   reset(false)
   return {reset,points,

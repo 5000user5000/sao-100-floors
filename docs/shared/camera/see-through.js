@@ -13,12 +13,14 @@ export const DEFAULTS = {
   alongEnd: 0.93,   // stop the tube just before the hero
   fadeIn: 0.15,     // seconds to turn the effect on
   fadeOut: 0.35,    // seconds to turn it off
+  above: null,      // only parts at least this high over the hero's feet dissolve (keeps the floor of a merged room); null: all
 };
 
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 // How much of a point stays visible (0 gone, 1 whole). Same formula as the shader, for tests and CPU-side checks.
 export function keptAt(camera, hero, point, o = DEFAULTS, strength = 1) {
+  if (o.above != null && point.y <= hero.y - o.heroLift + o.above) return 1;
   const wx = hero.x - camera.x, wy = hero.y - camera.y, wz = hero.z - camera.z;
   const ox = point.x - camera.x, oy = point.y - camera.y, oz = point.z - camera.z;
   const along = (ox * wx + oy * wy + oz * wz) / (wx * wx + wy * wy + wz * wz || 1);
@@ -55,7 +57,7 @@ export function createSeeThrough(options = {}) {
   vSight = (modelMatrix*sightAt).xyz;`;
   const dissolve = `
   #include <clipping_planes_fragment>
-  if (vThin > .5 && sightStrength > 0.) {
+  if (vThin > .5 && sightStrength > 0.${o.above == null ? '' : ` && vSight.y > sightHero.y+(${glsl(o.above - o.heroLift)})`}) {
     vec3 way = sightHero-cameraPosition, off = vSight-cameraPosition;
     float along = dot(off,way)/max(dot(way,way),1e-6);
     vec3 beside = off-way*along;
@@ -72,6 +74,9 @@ export function createSeeThrough(options = {}) {
   // Opt in one material. With marked=true only vertices whose `thin` attribute is 1 dissolve.
   function patch(material, marked = false) {
     const before = material.onBeforeCompile, key = material.customProgramCacheKey;
+    // three's own key is the text of onBeforeCompile, which is about to be replaced: keep the old text, or two materials
+    // with different hooks would share one program.
+    const own = key && !Object.hasOwn(material, 'customProgramCacheKey') ? key.call(material) : null;
     material.onBeforeCompile = (shader, renderer) => {
       if (before) before.call(material, shader, renderer);
       shader.uniforms.sightHero = sightHero;
@@ -81,7 +86,7 @@ export function createSeeThrough(options = {}) {
       shader.fragmentShader = 'uniform vec3 sightHero; uniform float sightStrength; varying vec3 vSight; varying float vThin;\n'
         + shader.fragmentShader.replace('#include <clipping_planes_fragment>', dissolve);
     };
-    material.customProgramCacheKey = () => `${tag} ${marked} ${key ? key.call(material) : ''}`;
+    material.customProgramCacheKey = () => `${tag} ${marked} ${own ?? (key ? key.call(material) : '')}`;
     material.needsUpdate = true;
     return material;
   }

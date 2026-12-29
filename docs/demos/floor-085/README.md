@@ -5,7 +5,7 @@ ai_role: "Claude Code 依樓層文件與布局提案建置試玩"
 
 # 第 085 層 · 尼德拉特與清流石窟 Demo
 
-全層 3D 試玩：主城尼德拉特、五段野外、清流石窟與守層 Boss 三頭漩渦，加上商販與生活技能。地形與植被由程式產生；建築、魔物、Boss 與 NPC 是 `models/` 內的 glb，由 `scripts/build_floor_085_*.py`（Blender）產生，各附手機用 `_low`。主角預設桐人，可切換亞絲娜、有紀，沿用第 24 層的 `hero_*.glb` 與 `arms*.glb`（CC BY-SA 4.0）；手機版 `models/hero_{kirito,asuna,yuuki}_phone.glb` 由 `_low` 經 `scripts/reduce_glb/reduce_glb.py` 減到約 6k 面，表情形態鍵留在獨立的臉部網格；武器手機版 `models/arms_phone.glb`、`arms_yuuki_phone.glb` 減為一半面數。故事、台詞、支線、物品與生活技能內容為原創補完，依[樓層文件](../../../floors/floor-085/README.md)與[主線](../../../floors/floor-085/story.md)。
+全層 3D 試玩：主城尼德拉特、五段野外、清流石窟與守層 Boss 三頭漩渦，加上商販與生活技能。地形與植被由程式產生；建築、魔物、Boss 與 NPC 是 `models/` 內的 glb，由 `scripts/build_floor_085_*.py`（Blender）產生，各附手機用 `_low`。主角預設桐人，可切換亞絲娜、有紀，沿用第 24 層的 `hero_*.glb` 與 `arms*.glb`（CC BY-SA 4.0）；手機用同一處的 `hero_*_phone.glb`（約 9k 面），桌機的影子用 `hero_*_shade.glb`；武器手機版 `models/arms_phone.glb`、`arms_yuuki_phone.glb` 減為一半面數。故事、台詞、支線、物品與生活技能內容為原創補完，依[樓層文件](../../../floors/floor-085/README.md)與[主線](../../../floors/floor-085/story.md)。
 
 ```sh
 python -m http.server 3000 --bind localhost --directory docs
@@ -22,7 +22,7 @@ python -m http.server 3000 --bind localhost --directory docs
 | 攻擊 | J 三段連擊 | 攻擊鍵 |
 | 劍技 | K、L（桐人：水平迴旋、音速衝擊；亞絲娜：平行刺、流星；有紀：蛇咬、憤怒刺擊） | 兩個劍技鍵 |
 | 切換主角 | Tab 依序、Shift+1/2/3 指定、選單「主角」鈕 | 共用介面右上的隊伍頭像 |
-| 閃避、格擋 | Space 閃避，按住 Q 格擋 | 閃避鍵、按住格擋鍵 |
+| 翻滾、格擋 | Space 翻滾，按住 Q 格擋 | 翻滾鍵、按住格擋鍵 |
 | 互動、採集 | E | 互動鍵 |
 | 對話 | Enter／E 下一句，Esc 跳過，數字鍵選擇 | 點「下一句」「跳過」與選項 |
 | 小遊戲 | 按住 Space 或面板「按住」鍵，點畫面選擇 | 面板按鍵與點畫面 |
@@ -31,7 +31,8 @@ python -m http.server 3000 --bind localhost --directory docs
 | 關閉面板 | Esc | 面板的關閉鈕 |
 | 日夜 | N | — |
 
-- 「音樂」按鈕同時開關配樂與音效（記住設定），第一次點擊或按鍵後才開始播放。
+- 卡頓時自動降低解析度，仍不夠再減少陰影與細節（共用 dynres，本層數字在 `look.js`）。網址參數：`?dynres=0` 不降解析度，`?quality=laptop|phone|low` 固定畫質，`?fps=1` 顯示幀率。
+- 「音樂」按鈕同時開關配樂與音效（記住設定），第一次點擊或按鍵後才開始播放。iPhone 靜音鍵打開時仍有聲音，切到背景會暫停。
 - 走近節點約 40 公尺即記為已發現，可從全層地圖傳送。
 - 鏡頭碰到建築、魔物或 Boss 會拉近，不會穿進去。
 - HP 歸零後 2.6 秒在最後到過的節點重生，Boss 重置，任務進度不變。
@@ -53,7 +54,10 @@ python -m http.server 3000 --bind localhost --directory docs
 
 ## 系統
 
-- **戰鬥**（`combat.js`）：HP／SP、三段連擊、兩個劍技、閃避、格擋與彈開；異常狀態出血、暈眩、緩速、中毒、孢子。魔物攻擊前有地面紅圈預兆。
+- **戰鬥**（`combat.js`）：HP／SP、三段連擊、兩個劍技、翻滾、格擋與彈開；異常狀態出血、暈眩、緩速、中毒、孢子。魔物攻擊前有地面紅圈預兆。
+- **翻滾**（`fight.js`、`hero.js`）：姿勢與第 24 層共用（`floor-024/roll.js`、`poses.js`），長 0.5 秒、3.6 公尺、全程無敵，冷卻 0.85 秒。偏後 100 度以上用後滾翻。旁邊有牆時劍貼身直立。長髮只在翻滾時擺動。量測與連續畫面：`python scripts/browser_floor_085_roll.py --shots 目錄`。
+- **早按補出**（`combat.js` 的 `EarlyTap`）：攻擊、翻滾、劍技早按 0.3 秒內會記住最後一次，能動就做一次；補出的翻滾往當時推的方向。進入特寫、換人、重生、開啟對話、選單或合照後作廢。檢查：`python scripts/browser_floor_085_taps.py`。
+- **大招特寫**（`burst.js`，共用 `docs/shared/burst`）：L 鍵劍技出手前停住戰鬥、鏡頭靠近臉、喊出招式名。特寫 1.2 秒，每場戰鬥每位主角只播一次，期間介面淡出、招式名在畫面下緣；同一場再放直接出招，只有主角旁的招式名小字，不停住戰鬥。沒有敵人纏鬥滿 4 秒算戰鬥結束；不在戰鬥中時只有第一次會播。傷害、SP 與冷卻不變。
 - **Boss 三頭漩渦**（依[戰術頁](../../../floors/floor-085/boss.md)）：九條血條，三個頭輪流咬擊，咬完露出破綻可打。頭可各自破壞並計時重生；右頭破壞期間封印角消失、不放「環廳捲浪」。捲浪不能格擋，要退到外圈高階。戰鬥中有旁白、階段台詞與勝利字幕（`boss-lines.js`）。
 - **對話**：對話框有立繪，表情依每句語氣切換（`portraits/`）。
 - **NPC**：禾青、岑舟、邵衡三位任務 NPC，以及商販、漁夫、孩子三位路人，都是第 85 層專屬模型，有姿勢與表情。路人依章節與早午晚換話，任務 NPC 也有各章閒聊。
@@ -61,11 +65,20 @@ python -m http.server 3000 --bind localhost --directory docs
 - **日誌與圖鑑**（`journal.js`、`codex.js`、`codex-life.js`）：任務頁列主線與已接支線；背包頁；圖鑑頁分魔物、地點、物品、魚、藥草、礦石、煉金與商品，第一次擊敗、到訪或取得才解鎖。
 - **商販**（`shop.js`、`shop-data.js`）：和廣場商販說完話開店。貨架 10 種（藥水、餌、採集工具、料理材料），收購 33 種，每天收購上限 9,600 Col，玩家本地時間午夜補貨並重置額度。起始 1,620 Col。
 - **生活技能**（`life.js`、`life-data.js`）：釣魚 6 處（湖畔 3、迴廊 2、石窟 1，石窟要開石脊後）、採藥 6 處（霧林道、豐饒林道）、採礦 5 處（石窟到機關房）、主城煉金台 1 座。魚 8、藥草 8、礦石 5、煉金配方 5；上鉤的魚依時段（晨午暮夜）與天氣（晴、霧、小雨，每 15 分鐘輪換）不同。收購清單上的每種物品都有取得來源。**需要共用小遊戲 `docs/shared/minigames`，見下方「共用模組」。**
-- **配樂與音效**：六首 Ogg 循環曲依區域交叉淡化，Boss 剩 6 條血換第二段（見 [audio/README.md](audio/README.md)）。音效是 WebAudio 即時合成，包括草、石、水三種腳步，以及劍擊、拾取、介面點擊。
+- **配樂與音效**：六首循環曲（Ogg，不支援的瀏覽器改播同名 `.mp3`）依區域交叉淡化，Boss 剩 6 條血換第二段（見 [audio/README.md](audio/README.md)）。音效是 WebAudio 即時合成，包括草、石、水三種腳步，以及劍擊、拾取、介面點擊。
+
+## 存檔
+
+進度存在 localStorage 的 `floor-085:save`，做法是共用的 `docs/shared/aincrad-save/floor-save.js`（和第 24 層同一份），本層的名稱在 `save.js`。
+
+- 內容：經驗值（等級由它算出）、Col、背包、工具耐久、商店庫存、主線與支線、圖鑑、已發現地點、目前主角、音樂與日夜設定。改版前的 `f085.*` 鍵第一次開啟時會搬進來。
+- 不存：位置、HP、進行中的藥水效果。重新載入後從主城滿血開始。
+- 變動後約半秒寫入，離開頁面時立刻寫入。Boss 戰中不寫入，中途離開等於沒打；設定與主角除外。
+- 日誌的「存檔」分頁可以匯出、匯入、重新開始。瀏覽器不能保存、空間不足、存檔毀損、另一個分頁較新，或暫時無法確認有沒有較新的進度時會提示。
 
 ## 共用模組
 
-只引用，不修改也不複製共用檔。
+只引用，不修改也不複製共用檔。第 24 層優化過的項目兩層用同一份檔案，`scripts/test_floor_085_shared.mjs` 會檢查本層仍在引用、沒有另寫複本；新增共用項目時在該檔加一列。
 
 | 模組 | 用途 |
 | --- | --- |
@@ -114,8 +127,9 @@ three.js 沿用第 041 層的 r170 模組，GLTFLoader 沿用第 010 層 vendor�
 ```sh
 node scripts/test_floor_085.mjs          # 資料、幾何、戰鬥、任務、掉落、商販、生活技能、模型大小
 python scripts/browser_floor_085.py      # 瀏覽器測試（msedge）；加 --shots DIR 輸出截圖
+python scripts/browser_floor_085_clip.py                    # 穿模：主角走得到的每一點對照畫面上的面，三位主角實際走、跑、翻滾撞牆，任務點與採集點都到得了；--area rest 檢查石窟以外
 python scripts/browser_floor_085_sweep.py --view desktop   # 九區各轉八個方向的整幀上限；另有 portrait、landscape、message（提示訊息）、boss（Boss 戰介面不重疊），--hero 換主角，--part 1/2 分半跑
-node scripts/test_floor_085_phone.mjs    # 走跑步態、點兩下不放大
+node scripts/test_floor_085_phone.mjs    # 走跑步態、聲音啟用與背景暫停
 python scripts/browser_floor_085_phone.py --part turn      # 手機轉向；另有 panels（橫式各面板點得到）、walk（實際速度），--browser webkit|chromium
 python scripts/bake_floor_085_far.py     # 改過 bld_*_low.glb 後重算遠處建築的可見三角形
 python scripts/validate_demos.py

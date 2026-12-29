@@ -66,3 +66,7 @@ test('salt mine: the portal leads through an adit into a hall with nothing in th
   assert.ok(place.names.includes('s_saltmine') && !place.names.includes('s_saltridge')); const c = props.s_saltmine.c; const free = (x, z) => c.every((q) => { if (q.y[1] < 0.6 || q.y[0] > 1.7) return true; if (q.k === 'cyl') return Math.hypot(q.c[0] - x, q.c[1] - z) > q.r + 0.35; const ux = q.b[0] - q.a[0], uz = q.b[1] - q.a[1], t = Math.max(0, Math.min(1, ((x - q.a[0]) * ux + (z - q.a[1]) * uz) / (ux * ux + uz * uz || 1))); return Math.hypot(x - q.a[0] - ux * t, z - q.a[1] - uz * t) > q.t + 0.35; });
   for (let z = 6; z > -28; z -= 0.5) assert.ok(free(-1.1, z), `blocked at z ${z}`); assert.ok(!free(12, -21.5) || !free(11, -21.5) || !free(10.6, -21.5));
 });
+test('packed colliders: walls registered in the outer disc still muffle sound, and a lowered one no longer does', async () => {
+  const { blocked } = await import('./acoustics.js'); F.field.cols.clear(); F.addCollider({ x: 905, z: 898, x2: 905, z2: 906, r: 0.18, y0: 40, y1: 44 });
+  const a = { x: 901, y: 40, z: 902 }, b = { x: 909, y: 40, z: 902 }; assert.equal(blocked(a, b, null), true); for (const c of F.field.cols.get(Math.floor(905 / 4) * 8192 + Math.floor(902 / 4))) c.y0 = c.y1 = -1e9; assert.equal(blocked(a, b, null), false); F.field.cols.clear(); assert.equal(F.field.cols.get(226 * 8192 + 225), undefined);
+});

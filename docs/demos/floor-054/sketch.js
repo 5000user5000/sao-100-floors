@@ -35,6 +35,7 @@ function drawing(done){
     }
     oval(x,y,37,38,'#f9b540');oval(x,y,27,29,'#ffdf5c');
     for(let j=0;j<8;j++)pencil('#fff596',4,[x-18,y-12+j*4,x+18,y-17+j*4]);
+    pencil(blue,5,[x-9,y-36,x,y-15,x+9,y-36]);
   }
   moon(124,83);moon(433,237);
   for(const [x,y] of [[37,108],[194,38],[163,152],[251,122],[534,42],[599,108],[549,156],[295,53]]){

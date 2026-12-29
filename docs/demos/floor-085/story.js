@@ -1,18 +1,18 @@
 // 第 85 層劇情：NPC、互動點、對話框（下一句／跳過）、選擇、任務追蹤與目標標記、水流機關房的導板與石脊。
 import * as T from '../floor-041/three.module.min.js';
 import { blobShadow, glowTexture } from './kit.js';
-import { GLTFLoader } from '../floor-010/vendor/loaders/GLTFLoader.js';
+import { glb } from './glb.js';
 import { NODES, heightAt } from './data.js';
+import { groundAt } from './ground.js';
 import { NPCS, FOLK, SPOTS, STEPS, SLUICE, onRidge } from './quest.js';
 
 const $ = (id) => document.getElementById(id);
 const node = (id) => NODES.find((n) => n.id === id);
 
 // 第 85 層專屬 NPC 模型（models/npc，手機用 _low）：Idle／Walk／Talk 動作，Smile／Worry／Blink 形態鍵
-const loader = new GLTFLoader();
 async function npcFigure(id, def, lowSpec) {
   try {
-    const gl = await loader.loadAsync(`./models/npc/npc_${def.model}${lowSpec ? '_low' : ''}.glb`);
+    const gl = await glb.loadAsync(`./models/npc/npc_${def.model}${lowSpec ? '_low' : ''}.glb`);
     const g = gl.scene, mixer = new T.AnimationMixer(g), acts = {}, morphs = [];
     for (const c of gl.animations) acts[c.name] = mixer.clipAction(c);
     g.traverse((o) => { if (o.userData.visible === false) o.visible = false; if (o.isMesh) { o.castShadow = !lowSpec; if (o.morphTargetDictionary) morphs.push(o); } });
@@ -73,7 +73,7 @@ export class Story {
   async loadNpcs() {
     await Promise.all(Object.entries(NPCS).map(async ([id, def]) => {
       const f = await npcFigure(id, def, this.lowSpec);
-      f.g.position.set(def.x, heightAt(def.x, def.y), -def.y); f.g.name = `npc_${id}`;
+      f.g.position.set(def.x, groundAt(def.x, def.y), -def.y); f.g.name = `npc_${id}`;
       this.scene.add(f.g); this.npcs[id] = { ...f, def };
       this.collider.addCircle(def.x, def.y, 0.45, 'npc');
     }));
@@ -81,7 +81,7 @@ export class Story {
     this.folk = [];
     await Promise.all(FOLK.map(async (def) => {
       const f = await npcFigure(def.id, def, this.lowSpec);
-      f.g.position.set(def.x, heightAt(def.x, def.y), -def.y); f.g.name = `folk_${def.id}`; f.def = def; f.a = 0;
+      f.g.position.set(def.x, groundAt(def.x, def.y), -def.y); f.g.name = `folk_${def.id}`; f.def = def; f.a = 0;
       if (def.path) setPose(f, 'Walk'); else this.collider.addCircle(def.x, def.y, 0.45, 'npc');
       this.scene.add(f.g); this.folk.push(f);
     }));
@@ -118,6 +118,8 @@ export class Story {
     { const gt = glowTexture(), mk = (x, y, hy, sc, col, op) => { const sp = new T.Sprite(new T.SpriteMaterial({ map: gt, color: col, transparent: true, opacity: op, depthWrite: false, blending: T.AdditiveBlending })); sp.position.set(x, heightAt(x, y) + hy, -y); sp.scale.setScalar(sc); this.scene.add(sp); return sp; };
       mk(SPOTS.plate.x, SPOTS.plate.y, 1.2, 6, '#ffb860', 0.55); mk(SPOTS.lever.x, SPOTS.lever.y, 1.6, 5.5, '#ffc870', 0.6); mk(c.x, c.y, 0.8, 5.5, '#9fe0ff', 0.28); } // R10：縮小石脊光暈，避免蓋住岩台上的希爾文
         this.sl = { water, ridge, plate, armG };
+    this.collider.addCircle(SPOTS.lever.x, SPOTS.lever.y, 0.55, 'lever');
+    this.platePose = [0, 1.1].map((a) => this.collider.addBox(SPOTS.plate.x, SPOTS.plate.y, 1.3, 0.15, a, 'plate'));
     // 碰撞：未退水時整條主槽擋路；退水後只留石脊
     const C = this.collider;
     this.blockFull = C.addBox(c.x, c.y, halfLen, halfW, rot, 'channel');
@@ -129,7 +131,8 @@ export class Story {
     const open = this.quest.ridgeOpen, fixed = this.quest.flag('flag_f085_ridge_open');
     this.blockFull.off = open; for (const b of this.blockSides) b.off = !open;
     this.sl.waterY = open ? -0.7 : 0.15; this.sl.ridgeY = open ? 0.1 : -0.6;
-    this.sl.plate.rotation.y = this.quest.s.sluice.plate || fixed ? 1.1 : 0;
+    { const turned = !!(this.quest.s.sluice.plate || fixed); this.sl.plate.rotation.y = turned ? 1.1 : 0; this.platePose[0].off = turned; this.platePose[1].off = !turned; }
+    this.onShift?.(); // 導板或水槽換了位置，人站在上面就讓開
     this.sl.armG.rotation.z = fixed ? 1.0 : 0;
     if (instant) { this.sl.water.position.y = this.sl.waterY; this.sl.ridge.position.y = this.sl.ridgeY; }
   }
@@ -227,7 +230,7 @@ export class Story {
       const p = f.def.path, fx = p ? f.def.x + Math.cos(f.a) * p.r : f.def.x, fy = p ? f.def.y + Math.sin(f.a) * p.r : f.def.y;
       f.g.visible = Math.hypot(x - fx, y - fy) < (this.lowSpec ? 50 : 140);
       if (!f.g.visible) continue;
-      if (p && !(this.open && this.speaker === f)) { f.a += (p.speed / p.r) * dt * 3; f.g.position.set(fx, heightAt(fx, fy), -fy); f.g.rotation.y = Math.atan2(-Math.sin(f.a), -Math.cos(f.a)); }
+      if (p && !(this.open && this.speaker === f)) { f.a += (p.speed / p.r) * dt * 3; f.g.position.set(fx, groundAt(fx, fy), -fy); f.g.rotation.y = Math.atan2(-Math.sin(f.a), -Math.cos(f.a)); }
       if (p) { SPOTS[f.def.id].x = fx; SPOTS[f.def.id].y = fy; }
       if (this.speaker === f) f.g.rotation.y = Math.atan2(x - fx, -(y - fy)) + Math.PI;
       animate(f, dt);
@@ -248,7 +251,7 @@ export class Story {
     }
     const tg = this.target();
     this.marker.visible = !!tg;
-    if (tg) { this.marker.position.set(tg.x, heightAt(tg.x, tg.y) + 4 + Math.sin(t * 2) * 0.3, -tg.y); this.marker.rotation.y = t; }
+    if (tg) { this.marker.position.set(tg.x, groundAt(tg.x, tg.y) + 4 + Math.sin(t * 2) * 0.3, -tg.y); this.marker.rotation.y = t; }
     // 抵達節點
     const { node: nd, dist } = nearest(x, y);
     if (dist < 40 && this.quest.reachNode(nd.id)) { this.paintTracker(); this.hud.flash('抵達幻燈湖畔：找湖畔西岸的岑舟'); }

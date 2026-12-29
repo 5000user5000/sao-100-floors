@@ -184,7 +184,8 @@ export class FarBuildings {
 // ── 遠處鎮民（手機）──
 // FOLK_FAR 公尺外身高只剩幾十個像素：把落在同一小格（全高的 1/34）又在貼圖同一塊的頂點併成一個，三角形約剩三分之一。
 // 頂點、骨架權重與表情沿用原本的，只換索引。
-const FOLK_FAR = 32;
+// FOLK_DOT 公尺外身高不到二十個像素，小格再放大到全高的 1/20。
+const FOLK_FAR = 32, FOLK_DOT = 44;
 export function coarse(geo, cells = 34) {
   geo.boundingBox || geo.computeBoundingBox();
   const p = geo.attributes.position, uv = geo.attributes.uv, v = new T.Vector3(), size = geo.boundingBox.getSize(new T.Vector3()), step = Math.max(size.x, size.y, size.z) / cells;
@@ -208,7 +209,7 @@ export function coarse(geo, cells = 34) {
 }
 export class FarFolk {
   constructor(groups) {
-    this.list = groups.map((g) => { const parts = []; g.traverse((o) => { if (o.isSkinnedMesh && o.geometry.index?.count > 900) parts.push({ o, full: o.geometry, far: coarse(o.geometry) }); }); return { g, parts }; });
+    this.list = groups.map((g) => { const parts = []; g.traverse((o) => { if (o.isSkinnedMesh && o.geometry.index?.count > 900) parts.push({ o, full: o.geometry, far: coarse(o.geometry), dot: coarse(o.geometry, 20) }); }); return { g, parts }; });
   }
-  update(camera) { for (const { g, parts } of this.list) { const far = g.position.distanceTo(camera) > FOLK_FAR; for (const p of parts) p.o.geometry = far ? p.far : p.full; } }
+  update(camera) { for (const { g, parts } of this.list) { const d = g.position.distanceTo(camera); for (const p of parts) p.o.geometry = d > FOLK_DOT ? p.dot : d > FOLK_FAR ? p.far : p.full; } }
 }

@@ -77,3 +77,20 @@ test('dither threshold never drops fully kept pixels and always drops fully gone
     assert.ok(0 < threshold(h), `kept=0 must drop at hash ${h}`);
   }
 });
+
+test('with `above`, the floor under the hero stays and the wall over it goes', () => {
+  const o = { ...DEFAULTS, above: .4 }, at = y => ({ x: 0, y, z: -3 });
+  assert.equal(keptAt(cam, hero, at(.3), o), 1);
+  assert.equal(keptAt(cam, hero, at(1), o), 0);
+  const shader = s => { const m = { onBeforeCompile: null }; createSeeThrough(s).patch(m); const out = { uniforms: {}, vertexShader: '', fragmentShader: '#include <clipping_planes_fragment>' }; m.onBeforeCompile(out); return out.fragmentShader; };
+  assert.match(shader({ above: .4 }), /vSight\.y > sightHero\.y\+\(-0\.6\)/);
+  assert.doesNotMatch(shader({}), /vSight\.y >/);
+});
+
+test('materials with different hooks keep different programs under three.js\'s default key', () => {
+  class Material { customProgramCacheKey() { return String(this.onBeforeCompile); } }
+  const st = createSeeThrough(), a = new Material(), b = new Material();
+  a.onBeforeCompile = () => 'a'; b.onBeforeCompile = () => 'b';
+  st.patch(a); st.patch(b);
+  assert.notEqual(a.customProgramCacheKey(), b.customProgramCacheKey());
+});

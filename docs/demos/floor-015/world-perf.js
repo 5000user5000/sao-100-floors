@@ -56,6 +56,7 @@ export function createLightSlots(scene, count = 3) {
     emitters: list,
     slots,
     update(dt, viewer, instant = false) {
+      if (!slots.length) return;
       for (let i = 0; i < list.length; i++) {
         const e = list[i];
         e.d = Math.max(0, e.pos.distanceTo(viewer) - e.distance);

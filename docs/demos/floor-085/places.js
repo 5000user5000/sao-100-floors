@@ -1,8 +1,10 @@
 // 尼德拉特城鎮、五個野外區地標、石窟入口與兩個佔位房間（簡化幾何，同材質合併）
 import * as T from '../floor-041/three.module.min.js';
 import { NODES, ROUTE, heightAt, rng, routeDist } from './data.js';
-import { Kit, G, roofGeo, arch } from './kit.js';
-import { worldMaterial, addCameraCut, GRASS_HOLES } from './dress.js';
+import { Kit, G, LIFT, onFloor, roofGeo, arch } from './kit.js';
+import { HALL } from './ground.js';
+import { worldMaterial, GRASS_HOLES } from './dress.js';
+import { thinWall } from './sight.js';
 import { SPOTS } from './quest.js';
 
 const node = (id) => NODES.find((n) => n.id === id);
@@ -166,25 +168,28 @@ export function buildCave(scene, col, ground) {
   for (let i = 0; i < 14; i++) {
     const a = r() * 6.28, d = 9 + r() * 6, x = g7.x + Math.cos(a) * d, y = g7.y + Math.sin(a) * d;
     if (routeDist(x, y) < 8 || globalThis.__f085LowSpec) continue; // budget-by-scene：手機石窟拿掉舊岩塊（由 grotto-gate-kit 取代）
-    k.add(G.dodec, '#6f6c66', x, H(x, y) + 1, -y, r(), r(), 0, 3 + r() * 3);
+    const s = 3 + r() * 3;
+    k.add(G.dodec, '#6f6c66', x, H(x, y) + 1, -y, r(), r(), 0, s);
+    col.addCircle(x, y, s * 0.95, 'rock');
   }
   // 谷道上方的石拱，營造洞窟感
   // （已移除：谷道上方的深色石拱，在行走時壓住畫面上緣）
   void arch;
   // 水流機關房：圓形石室（主槽、導板、拉桿與石脊見 story.js）
-  const sh = H(s8.x, s8.y);
+  const sh = H(s8.x, s8.y), ways = [g7, h9].map((n) => Math.atan2(n.y - s8.y, n.x - s8.x));
   k.add(new T.CylinderGeometry(20, 20, 0.5, 28), '#d2c9b4', s8.x, sh + 0.1, -s8.y);
   for (let i = 0; i < 20; i++) {
-    const a = (i / 20) * 6.28; if (i % 10 === 2) continue;
+    const a = (i / 20) * 6.28; if (ways.some((w) => Math.abs(Math.atan2(Math.sin(a - w), Math.cos(a - w))) < 0.33)) continue; // 路線進出的兩個方向留門
     // 低矮石欄（原 8 公尺高牆在鏡頭上緣形成深色板塊）
     k.add(G.box, '#d8cfba', s8.x + Math.cos(a) * 20, sh + 1.2, -(s8.y + Math.sin(a) * 20), 0, a - Math.PI / 2, 0, 6.6, 2.4, 1.2);
+    col.addBox(s8.x + Math.cos(a) * 20, s8.y + Math.sin(a) * 20, 3.3, 0.6, a + Math.PI / 2, 'wall');
   }
   // 三頭漩渦圓形石廳：地坪基座、中央漩渦池
   const hh = H(h9.x, h9.y);
   k.add(new T.CylinderGeometry(32, 32, 0.6, 36), '#8a857b', h9.x, hh + 0.1, -h9.y);
   // 外圈高階與十二根灰柱已移除：改由 cliff.js 的崖壁環、水晶柱與金色底座
   k.add(new T.CylinderGeometry(14, 14, 0.4, 32), '#2c7c96', h9.x, hh + 0.45, -h9.y);
-  const mat = ground ? addCameraCut(worldMaterial(ground.rockface, 6, '#ffffff', { vertexColors: true })) : new T.MeshLambertMaterial({ vertexColors: true });
+  const mat = ground ? thinWall(worldMaterial(ground.rockface, 6, '#ffffff', { vertexColors: true })) : new T.MeshLambertMaterial({ vertexColors: true });
   // 目標卡 sluice R6：圓形石室地面中心亮、往石欄壓暗；靠欄濕線與零星水窪；石欄頂面提亮成舞台邊
   { const prev = mat.onBeforeCompile, cx = s8.x.toFixed(2), cz = (-s8.y).toFixed(2), top = (sh + 2.2).toFixed(2), fl = (sh + 0.35).toFixed(2);
     mat.onBeforeCompile = (S, r) => { prev?.call(mat, S, r); if (!S.fragmentShader.includes('vW2')) return;
@@ -231,11 +236,11 @@ vec3 sluiceK = vec3(1.0), sluiceAdd = vec3(0.0);
   const lamps = glow.mesh(new T.MeshBasicMaterial({ vertexColors: true }));
   const swirl = new T.Group();
   for (let i = 0; i < 4; i++) {
-    const t = new T.Mesh(new T.TorusGeometry(3 + i * 2.6, 0.18, 4, 40, Math.PI * 1.4), new T.MeshBasicMaterial({ color: i % 2 ? '#bff2ff' : '#7fd6ee', transparent: true, opacity: 0.75 }));
-    t.rotation.x = -Math.PI / 2; t.rotation.z = i * 1.3;
+    const t = new T.Mesh(new T.RingGeometry(2.82 + i * 2.6, 3.18 + i * 2.6, 40, 1, 0, Math.PI * 1.4), onFloor(new T.MeshBasicMaterial({ color: i % 2 ? '#bff2ff' : '#7fd6ee', transparent: true, opacity: 0.75 })));
+    t.rotation.x = -Math.PI / 2; t.rotation.z = i * 1.3; t.renderOrder = 4; // 畫在盤身陰影之後
     swirl.add(t);
   }
-  swirl.position.set(h9.x, hh + 0.75, -h9.y);
+  swirl.position.set(h9.x, hh + HALL.inner + LIFT, -h9.y);
   swirl.name = 'whirlpool';
   scene.add(cave, lamps, swirl);
   return { swirl };

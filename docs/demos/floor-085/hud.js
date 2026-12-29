@@ -37,13 +37,14 @@ export function paintFloorMap() {
 }
 
 const KEY = 'f085.discovered';
-export function loadDiscovered() {
-  try { return new Set(JSON.parse(localStorage.getItem(KEY) || '["nidrat"]')); } catch { return new Set(['nidrat']); }
+export function loadDiscovered(store) {
+  try { return new Set(JSON.parse(store?.getItem(KEY) || '["nidrat"]')); } catch { return new Set(['nidrat']); }
 }
-export function saveDiscovered(set) { try { localStorage.setItem(KEY, JSON.stringify([...set])); } catch {} }
+export function saveDiscovered(set, store) { store?.setItem(KEY, JSON.stringify([...set])); }
 
 export class Hud {
-  constructor({ onTravel }) {
+  constructor({ onTravel, store = null }) {
+    this.store = store;
     this.base = paintFloorMap();
     this.mini = document.getElementById('minimapCanvas');
     this.mg = this.mini.getContext('2d');
@@ -53,7 +54,7 @@ export class Hud {
     this.zone = document.getElementById('zone');
     this.coords = document.getElementById('coords');
     this.toast = document.getElementById('toast');
-    this.discovered = loadDiscovered();
+    this.discovered = loadDiscovered(store);
     this.onTravel = onTravel;
     this.lastZone = null;
     this.layout = new HudLayout();
@@ -63,7 +64,7 @@ export class Hud {
   }
   discover(id) {
     if (this.discovered.has(id)) return false;
-    this.discovered.add(id); saveDiscovered(this.discovered);
+    this.discovered.add(id); saveDiscovered(this.discovered, this.store);
     const n = NODES.find((m) => m.id === id);
     this.flash(`發現　${n.n}．${n.name}`);
     return true;
@@ -147,19 +148,3 @@ export class Hud {
   }
 }
 
-// 觸控搖桿
-export function joystick(el, knob) {
-  const st = { x: 0, y: 0, id: null };
-  const rect = () => el.getBoundingClientRect();
-  const move = (e) => {
-    const r = rect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, R = r.width / 2;
-    let dx = (e.clientX - cx) / R, dy = (e.clientY - cy) / R; const L = Math.hypot(dx, dy);
-    if (L > 1) { dx /= L; dy /= L; }
-    st.x = dx; st.y = dy; knob.style.transform = `translate(${dx * R * 0.6}px, ${dy * R * 0.6}px)`;
-  };
-  el.addEventListener('pointerdown', (e) => { st.id = e.pointerId; el.setPointerCapture(e.pointerId); move(e); e.stopPropagation(); });
-  el.addEventListener('pointermove', (e) => { if (e.pointerId === st.id) move(e); });
-  const end = (e) => { if (e.pointerId !== st.id) return; st.id = null; st.x = st.y = 0; knob.style.transform = ''; };
-  el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
-  return st;
-}
