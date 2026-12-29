@@ -65,6 +65,15 @@
       "author": "Lun8211",
       "note": "第 15 層模型與道具，以 Hunyuan3D-2.1 生成並經 Blender 整理"
     },
+    "models/cable_cage.glb": {
+      "revision": "1332a769484a3d99722ac826889906018ee8cf7f",
+      "bytes": 234056,
+      "sha256": "79c57bb54373f2c4f6dc87cbf7efb2fb9eba4fbb58d066bc240e1704c6c035c0",
+      "blob": "5586d6ee624b5283232fb3298df3d70b10df61dd",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "纜車車廂，以 Hunyuan3D-2.1 生成並經 Blender 整理；第 68 層也在使用"
+    },
     "models/characters/ivo.glb": {
       "revision": "afb6a7ba0bc19d3bd2ad6f8af21f18cd8dbf5350",
       "bytes": 2228476,

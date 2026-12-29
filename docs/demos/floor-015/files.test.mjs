@@ -27,7 +27,7 @@ test('nothing fetches models/disc or textures/disc around the shared loader', ()
 test('core models, terrain, map and characters are registered and never fetched directly', () => {
   const core = ['models/boss_crassus.glb', 'models/characters/ivo.glb', 'models/characters/nerys.glb', 'models/scene/gorge_height.bin', 'models/scene/walk_mask.bin', 'models/scene/brinehold_town_kit.glb',
     'textures/ground_lo_a.webp', 'textures/ground_lo_n.webp', 'textures/fishing_shore.webp', ...['height.bin', 'control.bin', 'people.bin', 'map.webp', 'map_core.webp'].map((f) => `disc/data/${f}`)];
-  const layout = Object.values(JSON.parse(text('./scene_layout.json')).assets).map((a) => a.assetPath.replace('docs/demos/floor-015/', '')).filter((f) => f !== 'models/cable_cage.glb'); // floor 68 reads the cage from this repository
+  const layout = Object.values(JSON.parse(text('./scene_layout.json')).assets).map((a) => a.assetPath.replace('docs/demos/floor-015/', ''));
   for (const f of [...core, ...layout]) assert.ok(files[f], `not in asset-manifest.json: ${f}`);
   for (const f of ['world-gorge.js', 'world-ground.js']) assert.doesNotMatch(text(`./${f}`), /\bfetch\(/, f);
   assert.match(text('./world-assets.js'), /_f15MeshoptLoader = new Floor15ModelLoader\(\)/);
