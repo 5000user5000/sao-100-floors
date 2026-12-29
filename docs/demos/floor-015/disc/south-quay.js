@@ -1,5 +1,5 @@
 // 索爾特崖外港的南岸：東棧橋接出的長橋、崖邊聚落、上層崖屋與通往草坡的階梯。只用零件庫現有的模型組成。
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 // inst 是 [零件, 3×4 矩陣, 遮蔽, 燈光]，walk 是可走的三角形，solid 是碰撞，people 是居民；全部為世界座標。
 const DECK = 19.3, UPPER = 30.1, HILL = 27.05;
 const inst = [], walk = [], solid = [], people = [];

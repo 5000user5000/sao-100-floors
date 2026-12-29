@@ -1,5 +1,5 @@
 // 外港南岸：零件都在、整條路線走得通、欄杆擋得住。執行：node --test docs/demos/floor-015/south-quay.test.mjs
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
