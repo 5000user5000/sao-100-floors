@@ -54,8 +54,9 @@ export class DiscCrowd {
     this._interactCtx = { walkers: this._activeWalkers, playerPos: null, talkingNpcId: null, isWalkable: this._boundFree, registry: null };
   }
   async load() {
-    const buf = (await gunzip(new URL('people.bin', this.base))).buffer, dv = new DataView(buf), n = dv.getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))), B = 4 + n; let rows = 0; for (const h of head) { h.row = rows; rows += h.frames; }
+    const buf = (await gunzip(new URL('people.bin', this.base))).buffer, dv = new DataView(buf), n = dv.getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))), B = 4 + n; let rows = 0; for (const h of head) { h.row = rows; rows += h.frames; } const milk = await this._milking(); for (const c of milk.clips) { const h = head.find((k) => k.name === c.name && k.joints === c.joints); if (!h) continue; c.row = rows; rows += c.frames; h.clips.Milk = [c.row - h.row, c.frames, c.seconds]; }
     const bones = new Uint16Array(JW * rows * 4); for (const h of head) if (h.F) { const s = new Uint16Array(buf, B + h.F[0], h.F[1]), w = h.joints * 12; for (let f = 0; f < h.frames; f++) bones.set(s.subarray(f * w, f * w + w), (h.row + f) * JW * 4); }
+    for (const c of milk.clips) if (c.row !== undefined) { const w = c.joints * 12, s = new Uint16Array(milk.buf, milk.at + c.at, c.len); for (let f = 0; f < c.frames; f++) bones.set(s.subarray(f * w, f * w + w), (c.row + f) * JW * 4); }
     const bt = new THREE.DataTexture(bones, JW, rows, THREE.RGBAFormat, THREE.HalfFloatType); bt.needsUpdate = true; this.u.uBones.value = bt; this.names = head.map((h) => `people/${h.name}`); await this._maps(512);
     this.types = {}; head.forEach((h, layer) => { this.types[h.name] = this._type(h, buf, B, layer); });
     for (const q of this.list) this._cast(q);
@@ -64,6 +65,8 @@ export class DiscCrowd {
     await this._loadSceneProps();
     this.ready = true; return this;
   }
+  /** 擠奶動作另存一檔，接在居民骨架貼圖後面；讀不到就只是站著 */
+  async _milking() { try { const buf = (await gunzip(new URL('milking.bin', this.base))).buffer, n = new DataView(buf).getUint32(0, true); return { buf, at: 4 + n, clips: JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))) }; } catch { return { clips: [] }; } }
   async _maps(size) { const tx = await loadTextureArray({ renderer: this.engine.renderer, base: this.tex, names: this.names, size, threads: 3 }), old = this.maps; this.maps = tx; this.uPA.value = tx.albedo; this.uPN.value = tx.normal; old?.albedo.dispose(); old?.normal.dispose(); }
   sharpen() {
     if (this._sharpened || this.engine?.qualityMode !== 'cinema') return Promise.resolve();
@@ -577,6 +580,7 @@ export class DiscCrowd {
         stepWalker(ws, dt, ctx);
       }
 
+      if (q.milk && ws) { ws.x = q.x; ws.z = q.z; ws.y = q.y0; ws.yaw = q.ry; } // 擠奶的人坐在矮凳上，不起身也不轉頭
       const x = ws ? ws.x : q.x;
       const y = ws ? ws.y : q.y0;
       const z = ws ? ws.z : q.z;
@@ -592,6 +596,7 @@ export class DiscCrowd {
         clip = 'Talk';
       }
       if (!ws?.interacting && close && C.Wave && q.role !== 'guard' && Math.sin(now * 0.5 + q.r * 9) > 0.55) clip = 'Wave';
+      if (q.milk && C.Milk) clip = 'Milk';
       if (!C[clip]) clip = 'Idle';
 
       q.yaw = yaw; q.wx = x; q.wz = z; q.wy = y;

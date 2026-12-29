@@ -137,6 +137,15 @@
       "author": "Lun8211",
       "note": "第 15 層外圈地形、人物與地圖資料"
     },
+    "disc/data/herd.bin": {
+      "revision": "a7fa2a2fa73f2dba324ad538675979ba28b0cfae",
+      "bytes": 1293173,
+      "sha256": "f3f765cba369080aa8eb862b1e9b6776e77863f4dad32e7552b3a4b6300509ec",
+      "blob": "bf51ec06cba6b6079adfe83702010f03415ee34a",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "外圈牲畜（牛、綿羊、山羊）的網格與骨架資料，由 disc/herd.js 讀取。以 Claude Code 協助製作"
+    },
     "disc/data/map.webp": {
       "revision": "3950d943315b48166bd767a2f14960eb6e0b607a",
       "bytes": 338712,
@@ -378,6 +387,24 @@
       "author": "Lun8211",
       "note": "外圈零件包（風車、水井、瞭望塔、推車）：watchtower well wheelbarrow winch windmill windmill_sails wreck。以 Claude Code 協助製作"
     },
+    "models/disc/props_24.glb": {
+      "revision": "7c1f60644b729fc8e803535c866a11e2f003f3a3",
+      "bytes": 1100080,
+      "sha256": "fe619f787f20d3d3646a8e6b1b894f9f31d11c2d37622ff7cfce8f0c14831cfc",
+      "blob": "4a781a054d50afb5222236495217aa6becb01707",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "外圈零件包（可走進去的鹽岩礦口、鹽窟石階、西南岬燈）：s_saltmine salt_steps s_capelight。以 Claude Code 協助製作"
+    },
+    "models/disc/props_25.glb": {
+      "revision": "43782a3c549549795b30ad419003efdde1e80c8e",
+      "bytes": 637980,
+      "sha256": "9a8dc60bc47326340f83c4ef8b9553946217717c7e5c34f4d811984ca216780d",
+      "blob": "a4d279ffa64b52d9f6d067ffee1f8559a1a3ab33",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "外圈零件包（可走進去的古塚丘墓室）：s_barrowhall。以 Claude Code 協助製作"
+    },
     "models/disc/props_3.glb": {
       "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
       "bytes": 2787848,
@@ -435,20 +462,22 @@
       "note": "外圈零件包：s_cragshrine s_drifttotem s_eastmill s_eastrim s_ebbchapel s_fenwalk s_foldpens。以 Claude Code 協助製作"
     },
     "models/disc/scene_cave_0.glb": {
-      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
-      "bytes": 2875084,
-      "sha256": "fccad113ea641f611be90bbd38e206f391b1379cd24170a5011411e4f4e52794",
+      "revision": "9511ba90e1dc439f466c77ddd23a04e33f530f62",
+      "bytes": 2264180,
+      "sha256": "200d3367d110a7c6309c84337e6589360b033a33363e398211c5261c30d6d5ab",
       "license": "CC-BY-SA-4.0",
       "author": "Lun8211",
-      "note": "外圈場景：鹽晶洞窟，參考作者以 Gemini 生成的概念圖建模。以 Claude Code 協助製作"
+      "note": "外圈場景：鹽晶洞窟，參考作者以 Gemini 生成的概念圖建模。以 Claude Code 協助製作",
+      "blob": "c29aa271f67cc78abf5cfbf087bfb7a128bfebff"
     },
     "models/disc/scene_cave_1.glb": {
-      "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",
-      "bytes": 430320,
-      "sha256": "44bd598afaab91e41472047f5b8e6b2e65a43135081fb94abd510fc0d95248c0",
+      "revision": "9511ba90e1dc439f466c77ddd23a04e33f530f62",
+      "bytes": 2044168,
+      "sha256": "1bf4002ff39d9cc34f7a7989e55e45f953975d98f174684bcd109134aa2dd8bc",
       "license": "CC-BY-SA-4.0",
       "author": "Lun8211",
-      "note": "外圈場景：鹽晶洞窟，參考作者以 Gemini 生成的概念圖建模。以 Claude Code 協助製作"
+      "note": "外圈場景：鹽晶洞窟，參考作者以 Gemini 生成的概念圖建模。以 Claude Code 協助製作",
+      "blob": "443cf6bbe704e3d4f20022a591e4d006cec4cb0e"
     },
     "models/disc/scene_market_0.glb": {
       "revision": "ffe2d80a9552e9b746430ff07b385a4589bdbe21",

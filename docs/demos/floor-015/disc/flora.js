@@ -3,28 +3,21 @@
 // ai_assisted: true
 import * as THREE from 'three';
 import { field, fieldHeight, FIELD_N as N, CELL, DISC_R, CORE_R } from './field.js';
+import { TREE_CELL, treeCell } from './scatter.js';
+export { TREE_CELL, treeCell, treeBlocks, rockCell, rockPush } from './scatter.js';
 import { FIELD_GLSL } from './terrain.js';
 import { KIT_INDEX as K } from './kit-layers.js';
 import { applyAir } from './air.js';
 import { sight } from '../sight.js';
 import { readBitmap } from './files.js';
 import { LITE, shrinkBitmap } from '../phone-lite.js';
-export const TREE_CELL = 8, NEAR = 118;
+export const NEAR = 118;
 const LEAF_GLSL = /* glsl */`uniform sampler2D uLf0, uLf1; vec4 leafTex(vec2 uv, float cell) { float c = mod(cell, 8.0); vec2 q = (vec2(mod(c, 4.0), floor(c / 4.0)) + clamp(uv, 0.004, 0.996)) / vec2(4.0, 2.0); vec4 a = cell < 7.5 ? texture(uLf0, q) : texture(uLf1, q); vec2 d = fwidth(uv) * 512.0; a.a *= 1.0 + 0.28 * max(0.0, log2(max(d.x, d.y))); return a; }
 `;
 const TREE_GLSL = /* glsl */`uint th(ivec2 c) { uvec2 p = uvec2(c + 32768); uint h = p.x * 374761393u + p.y * 668265263u; h = (h ^ (h >> 13)) * 1274126177u; return h ^ (h >> 16); }
 bool treeCell(ivec2 c, out vec3 pos, out float yaw, out float sc, out int sp) { uint h = th(c); vec4 r = vec4(float(h & 255u), float((h >> 8) & 255u), float((h >> 16) & 255u), float(h >> 24)) / 255.0; vec2 w = (vec2(c) + 0.1 + 0.8 * r.yz) * ${TREE_CELL.toFixed(1)}; float d2 = dot(w, w); if (d2 > ${((DISC_R - 45) ** 2).toFixed(1)} || d2 < ${((CORE_R + 14) ** 2).toFixed(1)}) return false; ivec2 t = ivec2(floor((w + ${DISC_R.toFixed(1)}) / ${CELL.toFixed(8)})); vec4 q = texelFetch(uCt, t, 0); if (q.r > 0.15 || q.g > 0.1) return false; float p = q.b * 0.84 + 0.016; if (r.x >= p) return false; vec2 g = texelFetch(uNt, t, 0).rg * 2.0 - 1.0; if (dot(g, g) > 0.36) return false; float y = discH(w); if (y < 24.0) return false; pos = vec3(w.x, y, w.y); yaw = r.w * 6.2831853; sc = 0.72 + 0.62 * fract(r.w * 7.0 + r.y); float s = fract(r.w * 13.0 + r.z); sp = y > 88.0 ? (s < 0.72 ? 0 : 1) : (s < 0.34 ? 0 : s < 0.56 ? 1 : s < 0.78 ? 2 : 3); return true; }
 `;
 const fr = (x) => x - Math.floor(x);
-/** 與著色器一致的樹木判定；沒有樹時回傳 null */
-export function treeCell(i, j, out) {
-  let h = (Math.imul(i + 32768, 374761393) + Math.imul(j + 32768, 668265263)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); h = (h ^ (h >>> 16)) >>> 0; const r0 = (h & 255) / 255, r1 = ((h >>> 8) & 255) / 255, r2 = ((h >>> 16) & 255) / 255, r3 = (h >>> 24) / 255, x = (i + 0.1 + 0.8 * r1) * TREE_CELL, z = (j + 0.1 + 0.8 * r2) * TREE_CELL, d2 = x * x + z * z; if (d2 > (DISC_R - 45) ** 2 || d2 < (CORE_R + 14) ** 2) return null;
-  const tx = Math.floor((x + DISC_R) / CELL), tz = Math.floor((z + DISC_R) / CELL), k = tz * N + tx, C = field.C, H = field.H; if (C[k * 4] > 38 || C[k * 4 + 1] > 25 || r0 >= (C[k * 4 + 2] / 255) * 0.84 + 0.016) return null; const gx = (H[k + 1] - H[k - 1]) / (2 * CELL), gz = (H[k + N] - H[k - N]) / (2 * CELL), g2 = gx * gx + gz * gz; if (g2 / (1 + g2) > 0.36) return null; const y = fieldHeight(x, z); if (y < 24) return null; const s = fr(r3 * 13 + r2);
-  out.x = x; out.y = y; out.z = z; out.yaw = r3 * Math.PI * 2; out.sc = 0.72 + 0.62 * fr(r3 * 7 + r1); out.sp = y > 88 ? (s < 0.72 ? 0 : 1) : s < 0.34 ? 0 : s < 0.56 ? 1 : s < 0.78 ? 2 : 3; return out;
-}
-const tmp = {}; const TR = [0.30, 0.28, 0.20, 0.36];
-/** 樹幹碰撞 */
-export function treeBlocks(x, z, r = 0.35) { const i = Math.floor(x / TREE_CELL), j = Math.floor(z / TREE_CELL); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const t = treeCell(i + a, j + b, tmp); if (t && (t.x - x) ** 2 + (t.z - z) ** 2 < (r + TR[t.sp] * t.sc) ** 2) return true; } return false; }
 class Mesh0 { constructor() { this.p = []; this.n = []; this.u = []; this.v = []; this.i = []; }
   quad(P, Nn, cell, ao, sway) { const b = this.p.length / 3; P.forEach((p, k) => { this.p.push(...p); this.n.push(...(Nn[k] || Nn[0])); this.u.push(k === 0 || k === 3 ? 0 : 1, k < 2 ? 1 : 0); this.v.push(cell, Array.isArray(ao) ? ao[k] : ao, sway); }); this.i.push(b, b + 1, b + 2, b, b + 2, b + 3); }
   tube(pts, cell, seg = 7) { const b = this.p.length / 3; let L = 0; pts.forEach(([x, y, z, r], k) => { if (k) L += Math.hypot(x - pts[k - 1][0], y - pts[k - 1][1], z - pts[k - 1][2]); for (let s = 0; s <= seg; s++) { const a = s / seg * 6.2831853; this.p.push(x + Math.cos(a) * r, y, z + Math.sin(a) * r); this.n.push(Math.cos(a), 0.1, Math.sin(a)); this.u.push(s / seg * Math.max(1, Math.round(r * 5)), L / 1.4); this.v.push(cell, 0.62 + 0.38 * Math.min(1, k / 2), y * 0.02); } }); for (let k = 0; k < pts.length - 1; k++) for (let s = 0; s < seg; s++) { const q = b + k * (seg + 1) + s; this.i.push(q, q + seg + 1, q + 1, q + 1, q + seg + 1, q + seg + 2); } }

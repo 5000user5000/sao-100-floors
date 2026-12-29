@@ -2,6 +2,7 @@
 // 核心峽谷（半徑 338 m 內）仍由 world-assets.js 的公式負責，這裡只回答外圈。
 // ai_assisted: true · human_reviewed: false
 import { readBytes } from './files.js';
+import { shapeLand } from './earthworks.js';
 export const DISC_R = 4300, FIELD_N = 2048, CELL = (2 * DISC_R) / FIELD_N, CORE_R = 338;
 const N = FIELD_N, CS = 4, EMPTY = -2147483648;
 function nextPow2(v) { let n = 16; while (n < v) n <<= 1; return n; }
@@ -116,8 +117,22 @@ function lookupSlot(g, k) {
   }
 }
 const _triGrid = createSpatialHash(10, Float64Array), _colGrid = createSpatialHash(7);
+/** 單一障礙的檢視：直接讀寫 CSR 內的資料，供聲音遮擋與可破壞的箱桶使用 */
+class ColliderView {
+  constructor(id) { this.o = id * 7; }
+  get x() { return _colGrid.data[this.o]; } get z() { return _colGrid.data[this.o + 1]; } get r() { return _colGrid.data[this.o + 4]; }
+  get x2() { const v = _colGrid.data[this.o + 2]; return v === v ? v : undefined; } get z2() { return this.x2 === undefined ? undefined : _colGrid.data[this.o + 3]; }
+  get y0() { return _colGrid.data[this.o + 5]; } set y0(v) { _colGrid.data[this.o + 5] = v; }
+  get y1() { return _colGrid.data[this.o + 6]; } set y1(v) { _colGrid.data[this.o + 6] = v; }
+}
+const _views = [];
+/** 沿用原本 Map 的 get／clear 介面，鍵為 4 m 網格編號 */
+const colliderCells = {
+  get(k) { const g = _colGrid; if (!g.sealed) { sealHash(g); _syncFieldStats(); } const s = lookupSlot(g, k); if (s < 0) return undefined; const out = []; for (let n = g.htOff[s], e = n + g.htLen[s]; n < e; n++) { const id = g.csrIds[n]; out.push(_views[id] ??= new ColliderView(id)); } return out; },
+  clear() { Object.assign(_colGrid, createSpatialHash(7)); _views.length = 0; _syncFieldStats(); },
+};
 export const field = {
-  ready: false, H: null, C: null, meta: null, tris: new Map(), cols: new Map(),
+  ready: false, H: null, C: null, meta: null, tris: new Map(), cols: colliderCells,
   triCount: 0, colCount: 0, triCellCount: 0, triRefCount: 0, colCellCount: 0, colRefCount: 0,
   sealed: false, deck: null
 };
@@ -141,10 +156,11 @@ export function decodeControl(b) { const n = N * N, C = new Uint8Array(n * 4); f
 /** 只載入資料；整個外圈備妥後才由 DiscWorld 把 field.ready 設為 true */
 export async function loadField(base) {
   const json = async (f) => { const r = await fetch(new URL(f, base)); if (!r.ok) throw new Error(`${f} ${r.status}`); return r.json(); };
-  const [h, c, meta] = await Promise.all([gunzip(new URL('height.bin', base)), gunzip(new URL('control.bin', base)), json('meta.json')]);
+  const [h, c, meta, plan] = await Promise.all([gunzip(new URL('height.bin', base)), gunzip(new URL('control.bin', base)), json('meta.json'), json('earthworks.json')]);
   field.H = decodeHeight(h); field.C = decodeControl(c); field.meta = meta;
   supportPaving(field.H, meta.scenes);
-  for (const r of RIM_ROADS) stampRoad(...r); return field;
+  for (const r of RIM_ROADS) stampRoad(...r);
+  return shapeLand(field, plan); // 步道、地基與海岸坡道
 }
 
 // 岩壁底面在離線切地形時也會挖掉鋪面下的土。只補實地石鋪面的地基，
