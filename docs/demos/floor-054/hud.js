@@ -1,3 +1,4 @@
+// MIT · ai_assisted: true · human_reviewed: false
 import * as T from 'three';
 export const $=s=>document.querySelector(s);
 let english=new URLSearchParams(location.search).get('lang')==='en';
@@ -67,6 +68,12 @@ export function createHud(journal,audio,reset){
     // Offset the optional marker when its label would cover the main destination.
     // Work in projected coordinates so moving the camera never forces a DOM layout.
     if(priority&&Math.abs(priority.x-px)<142&&Math.abs(priority.y-py)<68)py=priority.y+60;
+    // Keep the roller's HP above the lure / counter tip. Reserve its
+    // two-line band in screen space without measuring the DOM each frame.
+    if(p.id==='roller'&&!toast.hidden){
+      const top=innerHeight*(innerWidth<=490?.24:innerHeight<=480?.23:innerWidth<=610?.31:.25);
+      if(py<top+92)py=Math.min(py,top-8);
+    }
     el.style.transform='translate('+px+'px,'+py+'px) translate(-50%,-100%)';
     if(clip)return {x:px,y:py};
   }

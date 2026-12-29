@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// MIT · ai_assisted: true · human_reviewed: false
 // 月桂王街、月桂宮正殿、花庭甲。座標為公尺，生物面向 +Z。
 import * as T from 'three'
 
@@ -67,15 +67,16 @@ class Part {
   // Folded fabric and leaded panes are shallow quads, without boxed side walls.
   panel(color,a,b,c,d,tones=[1,1,1,1]){
     const base=this.positions.length/3, tint=new T.Color(color)
-    const points=[a,b,c,d].map(v=>vec(...v).applyMatrix4(this.pose))
+    const points=(d?[a,b,c,d]:[a,b,c]).map(v=>vec(...v).applyMatrix4(this.pose))
     const normal=vec().subVectors(points[1],points[0])
       .cross(vec().subVectors(points[2],points[0])).normalize()
-    for(let i=0;i<4;i++){
+    for(let i=0;i<points.length;i++){
       this.positions.push(...points[i].toArray())
       this.normals.push(normal.x,normal.y,normal.z)
       this.colors.push(tint.r*tones[i],tint.g*tones[i],tint.b*tones[i])
     }
-    this.indices.push(base,base+1,base+2,base,base+2,base+3)
+    this.indices.push(base,base+1,base+2)
+    if(d)this.indices.push(base,base+2,base+3)
   }
   // Cut plates in the local XY plane with a small highlight on the rim.
   plate(color,points,z,depth,edge=.025) {
@@ -260,22 +261,81 @@ export function createPetalBall(){
   }}
 }
 
-export function createBeetle(pusher=false) {
+// The rushing beetle sets both front tarsi together. A pale lower blade
+// traces the grass line even against the much darker body.
+function diggingLegs(root,material){
+  const pair=new Part()
+  for(const s of [-1,1]){
+    const hip=[s*.21,.31,.21],knee=[s*.59,.49,.55],ankle=[s*.74,.067,.86]
+    pair.bar(black,...hip,...knee,.089,.067)
+    pair.bar(blue,...knee,...ankle,.084,.047)
+    pair.bar(gold,s*.59,.51,.607,s*.75,.083,.894,.046,.022)
+    pair.bar(cream,...ankle,s*.62,.024,1.13,.055,.008)
+    const tip=[s*.84,.28,.81],rim=[s*.66,.36,.754]
+    pair.panel(0x328f85,knee,tip,ankle,rim)
+    pair.panel(0x328f85,rim,ankle,tip,knee)
+    pair.bar(gold,...knee,...tip,.032,.008)
+  }
+  const limbs=pair.bake(root,material)
+  limbs.name='花庭甲 · 前足'
+  return (charge,fold,speed,t)=>{
+    const spread=T.MathUtils.smoothstep(charge,0,.31)
+    const reach=spread*(1-.36*fold)
+    limbs.scale.set(1+.35*reach,1+.34*spread-.64*fold,1+.15*reach-.31*fold)
+    limbs.position.y=.125*sin(PI*spread)+speed*.06*max(0,sin(19*t))
+    limbs.position.z=.081*reach-.11*fold+speed*.09*cos(19*t)
+  }
+}
+
+// The gilded scoops are hinged at the thorax. They rise above the bundle
+// before it rolls, then open outward and recoil when the claws let go.
+function rollerShell(carapace,material){
+  const shield=new Part(),belly=new Part()
+  for(const s of [-1,1]){
+    const a=[s*.27,0,0],b=[s*.69,.12,.54],c=[s*.87,.91,.62],d=[s*.38,.56,.13]
+    const ridge=[s*.64,.42,.5]
+    for(const [u,v,col] of [[a,b,0x195462],[b,c,0x379087],[c,d,0x87c7a3],[d,a,0x296878]]){
+      shield.panel(col,u,v,ridge)
+      shield.panel(col,v,u,ridge)
+      shield.bar(gold,...u,...v,.033,.019)
+    }
+    shield.bar(cream,...a,...ridge,.022,.033)
+    shield.bar(cream,...ridge,...c,.033,.011)
+    shield.bar(jade,s*.34,.3,.07,s*.53,.92,.28,.084,.011)
+    shield.bar(gold,s*.37,.3,.09,s*.53,.92,.28,.031,.014)
+  }
+  const scoops=shield.bake(carapace,material)
+  scoops.name='捲瓣甲 · 抱爪'
+  scoops.position.set(0,.31,.37)
+  // Segmented pale ventral plates, only uncovered by a stone impact.
+  for(let j=0;j<5;j++){
+    const z=.27-.18*j,width=.385-.041*(j-2)**2
+    belly.oval(j%2?0xffc76c:0xffeabc,0,.104,z,width,.148,.123)
+    for(const s of [-1,1])belly.bar(bronze,0,-.032,z+.048,s*width,.08,z+.088,.013,.025)
+  }
+  const flank=belly.bake(carapace,enamel(.67,.04),false)
+  flank.name='捲瓣甲 · 側腹'
+  flank.visible=false
+  return (push,release,lean)=>{
+    scoops.rotation.x=.33-.46*push+.16*release
+    scoops.scale.set(1+.41*release,1+.36*push-.42*lean,1+.29*push)
+    scoops.position.z=.37+.19*release
+    flank.visible=lean>0
+    flank.scale.y=lean
+    flank.material.emissive.setHex(0xffab34).multiplyScalar(.28*lean)
+  }
+}
+
+export function createBeetle(pusher=false,charger=false) {
   const root=new T.Group(), carapace=joint(root), shell=new Part(), eyes=new Part()
   const coat=enamel(.3,.28), legMat=enamel(.45,.15), legs=[],fan=pusher?null:shellFan(root)
+  const dig=charger?diggingLegs(root,legMat):null
+  const roll=pusher?rollerShell(carapace,coat):null
   footprint(root,1.85,1.96)
   shell.oval(black,0,.34,-.09,.45,.34,.59)
   shell.oval(blue,0,.38,.34,.37,.28,.3)
   for(const s of [-1,1]){
     if(pusher){
-      // Broad, forked scoops cradle the petals on either side of the head.
-      const a=[s*.31,.28,.43],b=[s*.6,.43,.81],c=[s*.56,1,.89],d=[s*.37,.7,.56]
-      shell.panel(0x276570,a,b,c,d)
-      shell.panel(0x22414d,d,c,b,a)
-      shell.bar(gold,...a,...b,.053,.046)
-      shell.bar(gold,...b,...c,.049,.014)
-      shell.bar(cream,...c,...d,.019,.04)
-      shell.bar(ember,...a,...c,.031,.015)
       shell.oval(0xffb547,s*.36,.51,-.2,.181,.286,.51,[.24,0,-s*.46])
       shell.oval(0x2f5657,s*.434,.61,-.24,.109,.158,.39,[.24,0,-s*.46])
       shell.bar(gold,s*.38,.67,-.16,s*.51,1.04,-.81,.082,.01)
@@ -317,6 +377,7 @@ export function createBeetle(pusher=false) {
   for(const group of [-1,1]){
     const limbs=new Part()
     for(let i=-1;i<=1;i++){
+      if(charger&&i===1)continue
       const s=i===0?-group:group, z=i*.31-.05
       limbs.bar(black,.26*s,.29,z,.56*s,.38,z*1.35,.073,.049)
       limbs.bar(jade,.56*s,.38,z*1.35,.69*s,.05,z*1.6,.052,.023)
@@ -324,11 +385,12 @@ export function createBeetle(pusher=false) {
     }
     legs.push(limbs.bake(root,legMat))
   }
-  return {root,update(t,dt,{speed=0,attack=0,impact=0,hit=0,charge=0,stun=0,push=0,tilt=0}={}){
+  return {root,update(t,dt,{speed=0,attack=0,impact=0,hit=0,charge=0,stun=0,push=0,release=0,tilt=0}={}){
     const fold=T.MathUtils.smoothstep(charge,.14,.88)
     const bloom=T.MathUtils.smoothstep(attack,0,.61)
     const lunge=impact||T.MathUtils.smoothstep(attack,.72,1)
     fan?.(bloom,impact,fold,lunge)
+    dig?.(charge,fold,speed,t)
     const stagger=Math.min(1,stun*3)
     carapace.scale.y=1-.36*fold-.09*stagger-.15*lunge
     carapace.rotation.x=.19*lunge-.28*hit+.18*fold-.12*stagger-.075*bloom*(1-lunge)
@@ -337,11 +399,13 @@ export function createBeetle(pusher=false) {
     carapace.position.y=.02*sin(5*t)+.05*lunge+.028*speed+.027*stagger+.073*fold+.084*bloom*(1-lunge)
     carapace.position.z=.22*lunge-.17*fold-.055*stagger
     if(pusher){
-      carapace.rotation.x+=.18*push-.33*Math.abs(tilt)
-      carapace.rotation.z+=tilt*.91
-      carapace.position.y+=.046*push+.055*Math.abs(tilt)
+      const lean=Math.abs(tilt)
+      roll(push,release,lean)
+      carapace.rotation.x+=.32*push-.26*lean-.17*release
+      carapace.rotation.z+=tilt*1.43
+      carapace.position.x+=tilt*.38
+      carapace.position.y+=.096*push+.52*lean+.093*release
       carapace.position.z+=push*(.088+.034*sin(t*18))
-      carapace.scale.y-=.19*push
     }
     for(const [i,leg] of legs.entries()){
       // Pull the knees in first, then lock both tripods against the ground.
@@ -513,6 +577,7 @@ function palaceFloor(group,w,d,z,isBoss) {
   const plane=new T.Mesh(new T.PlaneGeometry(w,d),new T.MeshStandardMaterial({
     map,bumpMap:map,bumpScale:.045,roughness:.71,metalness:.115
   }))
+  plane.name="王冠・石地"
   plane.receiveShadow=true
   plane.rotation.x=-PI/2
   plane.position.z=z

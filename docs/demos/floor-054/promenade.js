@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: true · MIT
+// ai_assisted: true · human_reviewed: false · MIT
 import * as T from 'three';
 import {routeFrom,createWalker,sampleInto} from '../../shared/town-life/walk.js';
 import {createActor} from './actors.js';
@@ -59,7 +59,7 @@ export function createPromenade(group,sight){
   balcony.rotation.y=-1.49;
   group.add(balcony);
   const ropeArm=balcony.getObjectByName('RightArm');
-  let offering=false;
+  let offering=false,staged=null;
   const ink=new Uint8Array(32*32*4);
   for(let k=0;k<1024;k++){
     const r=Math.hypot((k%32)-15.5,(k>>5)-15.5)/16;
@@ -72,7 +72,7 @@ export function createPromenade(group,sight){
   shade.frustumCulled=false;
   group.parent.add(shade);
   const matrix=new T.Matrix4(),player=[0,0],headPos=new T.Vector3(),palm=new T.Vector3();
-  function update(t,dt,p,cast=[],phase='preparation',elapsed=t,season='spring'){
+  function update(t,dt,p,cast=[],phase='preparation',elapsed=t,season='spring',shift=null,available=true){
     const welcome=phase==='welcome',home=phase==='home',setup=!welcome&&!home;
     const nearTown=!p||p.z>-35;
     if(p){player[0]=p.x;player[1]=-p.z}
@@ -160,8 +160,12 @@ export function createPromenade(group,sight){
       shade.setMatrixAt(count++,matrix.makeTranslation(x,.028,z));
     }
     street.end();
+    // Give the procession first use of the lane, then place the workers
+    // and draw their existing contact shadows at the animated feet.
+    staged=shift;
+    shift?.update(t,dt,p,people,available&&(home||welcome&&elapsed>=7.5));
     for(const n of cast){
-      const {x,y,z}=n.root.position;
+      const {x,y,z}=shift?shift.feet(n):n.root.position;
       if(n.root.visible&&(!p||Math.abs(z-p.z)<31))shade.setMatrixAt(count++,matrix.makeTranslation(x,y+.035,z));
     }
     shade.count=count;
@@ -169,6 +173,7 @@ export function createPromenade(group,sight){
     shade.instanceMatrix.needsUpdate=true;
   }
   function contact(...feet){
+    staged?.reset();staged=null;
     let count=0;
     for(const q of feet){
       if(!q)continue;

@@ -1,4 +1,4 @@
-// MIT · ai_assisted: true · human_reviewed: true
+// MIT · ai_assisted: true · human_reviewed: false
 // Mirror only the lit stage and the moving silhouettes. The lower-resolution
 // reflection is softened again by the grain of the stone. No second sky pass.
 import * as T from 'three';
@@ -72,6 +72,15 @@ export function stageLight(renderer,scene,hall,actors,low) {
       outgoingLight=(outgoingLight*.85+lightPath)*facets;
       outgoingLight=mix(outgoingLight,reflection*1.2,polished*bevel);
       outgoingLight+=vec3(1.,.57,.2)*inlay*(.065+.065*uBeat+.095*uGold);
+      // The fan in the arch opens into twelve warm pools on the parquet.
+      // Couples still occlude the light through the stage shadow map.
+      vec2 petal=vec2((stone.x+.14*stone.y)*.81,stone.y-.41);
+      float radius=length(petal);
+      float fan=cos(12.*atan(petal.y,petal.x+.001));
+      float scallop=1.-smoothstep(.37,.73,abs(radius-2.28-.37*fan));
+      float rays=.5+.5*fan;
+      float pool=pow(rays,2.)*scallop+.34*exp(-.56*radius*radius);
+      outgoingLight+=vec3(.96,.51,.126)*pool*(.21+.34*uGold+.084*uBeat)*illuminated;
       outgoingLight*=mix(.72,1.,bevel);
       #include <opaque_fragment>
     `);
