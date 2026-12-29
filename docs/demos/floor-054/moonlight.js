@@ -19,13 +19,33 @@ export function windowLift(p,yaw,pitch){
   const aim=toWindow(p);
   const approach=ramp(cos(aim-yaw),.48,.94);
   const onPier=1-ramp(Math.hypot(p.x-9,p.z-1),2.5,6.2);
-  return .29*approach*onPier*(1-ramp(pitch,.25,.51));
+  // On the landing, tilt just enough to catch the upper window. Fade
+  // the assist out when the player looks down, turns or reaches the pier.
+  const landing=ramp(p.z,9,15)*ramp(cos(yaw),.8,.995);
+  return (.29*approach*onPier+.144*landing)*(1-ramp(pitch,.25,.51));
 }
 
 // Executed within the existing S35 surface pass, after its clipped reflection.
 // The oval lies on the water, never in screen space. Small waves shear the
 // light into horizontal flecks. A moving crest then disperses it from right to left.
 export const lakeLight=/* glsl */`
+  if(uTrail>0. && cameraPosition.z>7.){
+    // Shear along the sight line from the south landing. Keep the whole
+    // glint in the channel to the right of the near lamp, even at low quality.
+    vec2 ray=vWorld.xz-vec2(21.65,-13.05);
+    vec2 q=vec2(ray.x+.65*ray.y,ray.y)/vec2(3.58,6.55);
+    if(dot(q,q)<4.){
+      float ripple=noiseW(vWorld.zx*vec2(4.,.93)+vec2(t*.67,t*.14));
+      q.y+=(ripple-.5)*.19+n.x*.17;
+      q.x+=n.z*.24;
+      float rad=length(q);
+      vec3 pane=texture2D(uRosette,.5+q*vec2(-.5,.5)).rgb;
+      float flicker=.48+.93*smoothstep(.35,.77,ripple);
+      c+=smoothstep(7.,14.,cameraPosition.z)*flicker*(
+        pane*vec3(1.29,.87,.32)*(1.-smoothstep(.86,1.,rad))+
+        vec3(.35,.112,.013)*exp(-1.25*rad*rad));
+    }
+  }
   if(uPass>=0.){
     vec2 spot = (vWorld.xz-vec2(17.65,1.12))/vec2(3.12,.93);
     if(max(abs(spot.x),abs(spot.y))<3.6) {
@@ -63,6 +83,9 @@ function rosette(){
     c.fillStyle=j%2?'#ffe299':'#ffbb43';c.fill();
     c.beginPath();c.ellipse(0,-100,7.5,19,0,0,tau);c.fillStyle='#fff9d8';c.fill();
   }
+  // The chipped top pane survives the reflection and the child's sketch.
+  c.beginPath();c.moveTo(-23,-149);c.lineTo(0,-81);c.lineTo(23,-149);
+  c.strokeStyle='#ffe6a7';c.lineWidth=5;c.stroke();c.fillStyle='#172b49';c.fill();
   circle(71,'#5c3023');circle(64,'#fcca55');circle(58,'#fff9dc');
   const tex=new T.CanvasTexture(image);tex.colorSpace=T.SRGBColorSpace;
   return tex;
@@ -104,7 +127,9 @@ export function moonlight(group){
     }
     seeds.instanceMatrix.needsUpdate=true;
   }
-  return {clock,update(led,vista,dt,t){
+  const guide={uRosette:{value:map},uTrail:{value:0}};
+  return {clock,guide,update(led,vista,dt,t){
+    guide.uTrail.value=led&&!(vista>0)?1:0;
     const previous=clock.value;
     if(!dt&&vista>0)return false;
     const elapsed=clock.value=led&&vista>0?7-vista+dt:-1;

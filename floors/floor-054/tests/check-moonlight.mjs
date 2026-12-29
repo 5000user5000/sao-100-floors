@@ -105,3 +105,18 @@ test('未首舞只留取票，首舞後可以不接、讀取途中紀錄、看�
     assert.match(dialog.title,/腳印/);assert.deepEqual(writes,['sketch','moons']);
   }
 });
+
+test('南階只在面北、未低頭時抬眼。窗光沿用實際花窗，首舞前和觀景時都關掉',()=>{
+  const p={x:0,z:15};
+  assert.ok(windowLift(p,0,.155)>.11);
+  assert.equal(windowLift(p,Math.PI,.155),0);
+  assert.equal(windowLift(p,0,.57),0);
+  assert.equal(windowLift({x:0,z:8},0,.155),0);
+  const group=new T.Group(),m=moonlight(group);
+  const pane=group.children.find(o=>o.isGroup).children[0];
+  assert.equal(m.guide.uRosette.value,pane.material.map);
+  for(const [danced,vista,enabled] of [[false,0,0],[true,0,1],[true,6,0],[true,0,1]]){
+    m.update(danced,vista,.1,100);
+    assert.equal(m.guide.uTrail.value,enabled);
+  }
+});

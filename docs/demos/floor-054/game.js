@@ -1,3 +1,6 @@
+// MIT · ai_assisted: true · human_reviewed: false
+import {starlight} from './starlight.js';
+import {streetLightStudy} from './light-study.js';
 import {firstStep} from './tribute.js';
 import {homecoming} from './homecoming.js';
 import {seasons} from './seasons.js';
@@ -72,7 +75,8 @@ async function start(){
   function lights(){
     const outside=g.zone==='outside'||g.zone==='lake',phase=journal.world.phase||(journal.complete?'evening':'morning');
     const c=g.climate;
-    const stamp=g.zone+phase+c.weather+c.season+Math.floor(c.ms/60000);
+    const look=study.select(g,photo.busy||life.busy||album.busy||ui.open);
+    const stamp=look+g.zone+!!g.site.site.preview+phase+c.weather+c.season+Math.floor(c.ms/60000);
     if(mood!==stamp){
       mood=stamp;
       const dir=sunState(c.ms).dir,night=outside&&dir[1]<0;
@@ -95,6 +99,9 @@ async function start(){
       }else hemi.color.set(0xd3eeff);
       sun.target.position.z=0;
       sun.position.set(outside?dir[0]*25:10,outside?Math.max(16,dir[1]*32):19,outside?dir[2]*20:8);
+      if(g.zone==='lake')g.site.site.illuminate(c,sun,hemi,scene.fog);
+      else if(look!=='A')study.light();
+      glow.light(g,c,sun,hemi,scene.fog,study.state);
       warm.forEach(l=>l.visible=g.zone==='boss');
       pipeline?.setMood(dusk?'dusk':'afternoon');renderer.shadowMap.needsUpdate=true;
     }
@@ -110,10 +117,10 @@ async function start(){
   for(const zone of ['outside','tower','boss','shop','inn','lake']){
     const group=new T.Group();scene.add(group);
     const indoor=zone==='shop'||zone==='inn';
-    const site=zone==='lake'?createLakeshore(group):indoor?createVenue(group,zone):zone==='outside'?createOutside(group):createInterior(group,zone);
+    const site=zone==='lake'?createLakeshore(group):indoor?createVenue(group,zone):zone==='outside'?createOutside(group,journal):createInterior(group,zone);
     const machines=indoor||zone==='lake'?{frames:[],walls:[],update:()=>[]}:machineRoom(group,zone);
     group.traverse(o=>{
-      if(o.isInstancedMesh||['054-outside-stone','054-outside-glow','054-outside-iron','054-outside-paint','054-outside-linen','054-outside-leaf','054-outside-wood','054-outside-canopy','054-outside-banner'].includes(o.name))sight.patch(o.material);
+      if(o.isInstancedMesh||['054-outside-stone','054-outside-glow','054-outside-iron','054-outside-paint','054-outside-linen','054-drying-sheet','054-outside-leaf','054-outside-wood','054-outside-canopy','054-outside-banner'].includes(o.name))sight.patch(o.material);
     });
     if(zone==="outside")sign=wayfinder(group);
     const solids=site.colliders||[];
@@ -124,6 +131,8 @@ async function start(){
     sites[zone]={group,site,machines,solids,boxes,host,
       ecology:['lake','outside'].includes(zone)?seasons(group,zone==='lake'):null};
   }
+  const glow=starlight(sites);
+  const study=streetLightStudy({renderer,scene,camera,canvas,group:sites.outside.group,sun,hemi,params});
   const tribute=firstStep(sites.boss.group);
   const promenade=createPromenade(sites.outside.group,sight);
   const hero=createActor('hero'),npcs={};
@@ -284,7 +293,7 @@ async function start(){
       {x:0,z:9.8,title:L('月桂城','Laurel City')};
     if(cliff)g.site.site.overlook(camera,t,3.5,journal.world.firstDance);
     photo.open({...at,crown:life.crown,cuffs:journal.equipped,victory:journal.complete,
-      hide:[...Object.values(npcs).map(n=>n.root),reunion.recruit.root]});
+      hide:[...Object.values(npcs).map(n=>n.root),reunion.recruit.root,sites.outside.group.getObjectByName('f054-coat-17')]});
   }
   cameraButton.onclick=()=>{canvas.focus();portrait()};
   const hudAction=()=>pick.dispatch({id:'world.interact',target:pick.getInteractTarget()});
@@ -573,9 +582,14 @@ async function start(){
   else arrive(zone,loaded.checkpoint);
   const v1=new T.Vector3(),v2=new T.Vector3();
   let last=performance.now(),raf,frames=0,meetingClock=0;
+  function renderView(){
+    if(study.active)study.render(t);
+    else if(pipeline)pipeline.render(scene,camera);else renderer.render(scene,camera);
+  }
   function drawScene(){
     renderer.info.reset();
-    if(pipeline)pipeline.render(scene,camera);else renderer.render(scene,camera);
+    if(study.framing)study.preview(hero.root,renderView);
+    else renderView();
     redraw=false;
   }
   function frame(now){
@@ -611,14 +625,20 @@ async function start(){
     const reply=a=>listener===a&&greeting<1.77&&greeting>.19;
     g.climate=climate();
     g.site.ecology?.(t,p,g.climate);
-    const skyPhase=g.climate.hour<6||g.climate.hour>=17?'evening':g.climate.hour>=13?'afternoon':'morning';
+    const skyPhase=study.enabled(g)?'evening':g.climate.hour<6||g.climate.hour>=17?'evening':g.climate.hour>=13?'afternoon':'morning';
     if(g.zone==='lake'){
-      const chime=g.site.site.update(t,dt,p,{...journal.world,phase:skyPhase},journal.has,g.vista);
+      const chime=g.site.site.update(t,dt,p,{...journal.world,phase:skyPhase},journal.has,g.vista,g.climate);
       if(chime){
         audio.chimePane();
         g.heardPane=true;
-        ui.note(L('身後傳來玻璃聲　↶ 按 C 回頭，或按住 ← 或 →','Glass chimes behind you. Tap C or hold ← or → to turn.'),4.5);
+        g.paneDelay=1.42;
+        ui.note(L('叮。身後傳來一聲輕響。','A glass chime rings behind you.'),1.28);
         if(journal.has('sketch')&&!journal.has('glint'))save('glint',{});
+      }
+      if(g.paneDelay>0){
+        if(!atPier(p)||!g.vista)g.paneDelay=0;
+        else if(!blocked()&&(g.paneDelay-=dt)<=0)
+          ui.note(L('↶ 按 C 回頭，或按住 ← 或 →','Tap C or hold ← or → to turn.'),3.2);
       }
     }
     else if(host){
@@ -640,7 +660,7 @@ async function start(){
       if(g.festival?.phase==='welcome'&&phase==='welcome'&&elapsed<11&&
          Math.floor(elapsed/.74)!==Math.floor(g.festival.elapsed/.74)&&elapsed>2&&Math.abs(p.z+6)<14)audio.play('stone');
       g.festival={phase,elapsed};
-      promenade.update(t,dt,p,[hero,...Object.values(npcs),reunion.recruit],phase,elapsed,g.climate.season);
+      promenade.update(t,dt,p,[hero,...Object.values(npcs),reunion.recruit],phase,elapsed,g.climate.season,reunion.shift,!ui.open&&!greeting&&!reunion.active);
     }
     else if(battle.alive())promenade.contact(p,battle.ally,{...battle.closest(),size:3.3});
     else promenade.contact(p,host?.root.position);
@@ -651,6 +671,7 @@ async function start(){
     const talkStep=meeting?speechStep:0;
     meetingClock+=talkStep;
     if(g.zone==='outside')for(const n of Object.values(npcs)){
+      if(reunion.shift?.performing(n))continue;
       if(meeting&&(n===npcs.partner||n===npcs.zhou)){
         const look=T.MathUtils.smoothstep(meetingClock,.04,.74),zhou=n===npcs.zhou;
         n.root.rotation.y=zhou?-.54+.24*look:.09+.65*look;
@@ -669,7 +690,7 @@ async function start(){
     const boss= battle.alive()?battle.closest():null;
     arm.setOptions({capsules:boss?[{a:[boss.x,.7,boss.z],b:[boss.x,3.5,boss.z],radius:2.17}]:[]});
     const pitch=g.zone==='outside'?streetCamera(arm,p.z,camera.aspect,g.pitch):g.pitch;
-    const pivot=g.zone==='outside'?streetPivot(p,g.yaw,camera.aspect):p;
+    const pivot=g.zone==='outside'?streetPivot(p,g.yaw,camera.aspect,battle.garden):p;
     if(g.zone==='outside'&&['draw','dash','cut'].includes(main.rehearsal)){
       arm.setOptions({distance:7.7,height:2.36});arm.update(pivot,g.yaw,Math.max(pitch,.36),dt);
     }else arm.update(pivot,g.yaw,pitch,dt);arm.apply(camera,hero.root);
@@ -705,6 +726,8 @@ async function start(){
       camera.lookAt(1.39,.45,-16.65);
     }
     const dialog=$('#dialog');
+    if(!ui.open||g.zone!=='outside')g.linenView=null;
+    dialog.classList.toggle('linen',!!g.linenView);
     if(!ui.open||g.zone!=='shop')g.workbench=false;
     const counter=host&&ui.open&&$('#speaker').textContent===(g.zone==='shop'?L('朔姨','Shuo'):L('餘溫旅店','Afterglow Inn'));
     dialog.classList.toggle('meeting',!!(meeting||counter||listening));
@@ -714,6 +737,9 @@ async function start(){
       camera.position.set(3.18,1.43,-17.04+back);
       camera.lookAt(2.76,1.05,-17.28);
       camera.setViewOffset(w,h,w*.239,0,w,h);
+      hero.root.visible=false;
+    }else if(g.linenView){
+      g.site.site.linen.focus(camera,canvas,g.linenView);
       hero.root.visible=false;
     }else if(listening){
       const w=canvas.clientWidth,h=canvas.clientHeight;
@@ -741,7 +767,7 @@ async function start(){
     if(attack>.17&&attack<.81)trail.sample(hero.base.getWorldPosition(v1),hero.tip.getWorldPosition(v2),'blue');
     else trail.end();
     // Hide the gate only when it blocks the camera. Keep collision active.
-    sight.update(p,dt);
+    sight.update(p,g.linenView ? .36 : dt,!g.linenView);
     for(const f of g.site.machines.frames){
       const cam=camera.position;
       const u=(f.z-cam.z)/(p.z-cam.z);
@@ -749,7 +775,7 @@ async function start(){
       const above=!f.wet&&Math.abs(p.z-f.z)<3.5&&Math.abs(p.x-f.x)<f.w/2+.6;
       f.lift.visible=!between&&!above;
     }
-    trail.update(dt);lights();
+    trail.update(dt);lights();glow.update(g,t,document.body.classList.contains('still'));
     const points=main.points().concat(battle.points()),q=main.objective();
     const current=blocked()?null:pick.update(points);
     const info=battle.hud;
@@ -771,7 +797,7 @@ async function start(){
     audio.update(track,dt);
     drawScene();
     if(params.has('diagnostics')){
-      const data={vista:g.vista,reunion:reunion.active,festival:g.festival,climate:g.climate,error:renderer.getContext().getError(),muted:audio.muted,practice:journal.practice,rehearsal:main.rehearsal,stopped:main.stopped,meeting,greeting,crown:life.crown,lock,attack,frame:++frames,t,x:p.x,y:p.y,z:p.z,shakeOn,zone:g.zone,goal:q.id,side:q.side?.id,clear:journal.complete,coat:journal.coatComplete,brief:journal.briefed,action:current?.id,hp:g.hp,sp:g.energy.sp,
+      const data={lake:g.site.site.lake,light:study.state,vista:g.vista,reunion:reunion.active,festival:g.festival,climate:g.climate,error:renderer.getContext().getError(),muted:audio.muted,practice:journal.practice,rehearsal:main.rehearsal,stopped:main.stopped,meeting,greeting,crown:life.crown,lock,attack,frame:++frames,t,x:p.x,y:p.y,z:p.z,shakeOn,zone:g.zone,goal:q.id,side:q.side?.id,clear:journal.complete,coat:journal.coatComplete,brief:journal.briefed,action:current?.id,hp:g.hp,sp:g.energy.sp,
         bugs:battle.garden,boss:info,rescue:battle.stage,route:journal.has('raid')?'raid':journal.has('teach')?'teach':'',track:audio.playing,calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,
         music:track,equipped:journal.equipped,save:journal.world,col:journal.col,yaw:g.yaw};
       canvas.dataset.metrics=JSON.stringify(data);
@@ -783,7 +809,7 @@ async function start(){
   window.addEventListener('pagehide',e=>{
     if(e.persisted)return;
     disposed=true;cancelAnimationFrame(raf);removeEventListener('resize',resize);input.dispose();
-    south.dispose();photo.dispose();album.dispose();life.destroy();audio.close();journal.close();reunion.dispose();promenade.dispose();main.dispose();battle.dispose();trail.dispose();pipeline?.dispose();
+    study.dispose();south.dispose();photo.dispose();album.dispose();life.destroy();audio.close();journal.close();reunion.dispose();promenade.dispose();main.dispose();battle.dispose();trail.dispose();pipeline?.dispose();
     const used=new Set();
     scene.traverse(o=>{
       if(o.geometry)used.add(o.geometry);

@@ -1,5 +1,6 @@
 // ai_assisted: true · human_reviewed: false · One Step Back. Town errands and the raid can proceed in either order.
 import {LAKE_TURN,BLUFF} from './lake-landmarks.js';
+import {hamper,net,pegs} from './linen-rail.js';
 import {createActor} from './actors.js';
 import {yielded,createFootwork,laneBlocked,crossing,PASS_TIME} from './rescue.js';
 import {galleryRelay} from './relay.js';
@@ -237,7 +238,8 @@ export function story(g,journal,ui,sfx,save,visit,attend){
       add('street',0,5.55,'',L('走回月桂城','Return to Laurel City'),()=>visit('outside',g.zone),1.83);
       if(shop){
         add('florist',.84,-2.8,shuo(),L('問朔姨花冠的事','Ask Shuo about the crown'),()=>{
-          ui.say(shuo(),danced?L('「舞散了，有人回來補花。你看，原來那一半她捨不得拆，新的葉子都編在另一邊。」','“Someone came back for flowers. See how she left the first half intact? All the new leaves are on the other side.”'):
+          ui.say(shuo(),has('moons')?L('「那孩子剛才又來了。她指著畫裡的小腳印，說旁邊那雙鞋是你的。」','“The girl came back. She pointed at the footprints and said the big pair was yours.”'):
+            danced?L('「舞散了，有人回來補花。你看，原來那一半她捨不得拆，新的葉子都編在另一邊。」','“Someone came back for flowers. See how she left the first half intact? All the new leaves are on the other side.”'):
             L('「北門那孩子訂了一半花冠。我問另一半的花色，她說得等舞伴來挑。」','“The girl at the north gate ordered half a crown. She said the other half was her partner’s choice.”'),
             [[L('看看委託','Ask about errands'),talkShuo],[L('編織或試戴花冠','Make or try on a crown'),()=>g.pastime('shop')],[L('再逛逛','Look around')]]);
         },3.4);
@@ -293,18 +295,38 @@ export function story(g,journal,ui,sfx,save,visit,attend){
       add('vista',BLUFF.x,BLUFF.z,L('白尾崖','Whitetail Bluff'),L('從斷拱望向鯨群','Watch the passing pod'),()=>{
         g.vista=7;ui.note(L('移動或轉向，回到劍士視角','Move or turn to return'),2.4);
       },BLUFF.range,1.7,'door',10);
-      if(!has('lining'))add('pocket',7,-38,L('湖畔花庭','Lakeside Garden'),L('試戴手套','Try the gloves'),()=>{
-        const trial=()=>ui.say(L('低排木釘','Lower row'),L('手背碰上釘子。左低右高的斜兜有道外翻的接縫。','Your glove catches on a peg. The crooked pocket has a raised seam.'),
+      if(!has('lining'))add('pocket',pegs.x,pegs.z,L('湖畔花庭','Lakeside Garden'),L('試戴手套','Try the gloves'),()=>{
+        g.linenView='upper';
+        const trial=()=>{
+          g.linenView='low';
+          ui.say(L('低排木釘','Lower row'),L('手背碰上木釘。紅兜左低右高，一道縫翻到外頭，正抵著拇指。','The glove catches on a peg. The red pocket slopes up to the right. A raised seam rests against your thumb.'),
           [[L('沿外縫推木片','Push along the seam'),()=>save('lining',{},()=>ui.note(L('把樣片交給朔姨','Show Shuo the sample')))],
-           [L('直接撈到底','Reach deeper'),()=>ui.say(L('卡住了','Stuck'),L('手套太厚。','The glove is too thick.'),[[L('重試','Retry'),trial]])]]);
-        ui.say(L('高排木釘','Upper row'),L('正口袋掛上高排，陶片正好滑進手心。','On the high row the ceramic slips into your palm.'),[[L('改掛低排','Try the lower pegs'),trial]]);
-      },2.7,2.15,'side',12);
-      if(!journal.world.laundry)add('linen',-4,-32,L('雙摺床單','Last sheet'),L('拆下床單','Unclip the sheet'),()=>{
-        const sheet=()=>ui.say(L('先收床單','The last sheet'),L('兩邊都反摺的第十九張。風把上風夾拉得很緊。','The nineteenth sheet has two folded edges. Wind pulls the upwind clip tight.'),
-          [[L('先拆下風夾，再摺好','Downwind first'),()=>save(null,{laundry:true},()=>ui.note(L('送到旅店南窗','Take it to the inn window')))],
-           [L('先拆上風夾','Upwind first'),()=>ui.say(L('兜住風了','Caught by the wind'),L('床單掛上護網。','The sheet catches on the net.'),[[L('取回','Retrieve'),sheet]])]]);
-        sheet();
-      },2.8,2.2,'side',12);
+           [L('直接撈到底','Reach deeper'),()=>{
+             g.linenView='stuck';
+             ui.say(L('卡住了','Stuck'),L('手套太厚。','The glove is too thick.'),[[L('重試','Retry'),trial]]);
+           }]]);
+        };
+        ui.say(L('高排木釘','Upper row'),L('戴上手套，往高排的青色直口袋一探。袋底那枚圓陶片正好滑進掌心。','You pull on the gloves. The round tile at the bottom of the high teal pocket slips into your palm.'),[[L('改掛低排','Try the lower pegs'),trial]]);
+      },2.7,2.96,'side',12);
+      if(!journal.world.laundry){
+        const linen=g.site?.site?.linen;
+        if(linen?.snagged){
+          add('linenNet',net.x,net.z,L('護網上的床單','Sheet on the net'),L('從護網取回床單','Retrieve the sheet'),()=>{
+            linen.snagged=false;
+            ui.note(L('床單重新掛好了。回石凳邊試試。','Back on the line. Try again by the bench.'));
+          },1.86,2.06,'side',14);
+        }else add('linen',hamper.x,hamper.z,L('雙摺床單','Last sheet'),L('拆下床單','Unclip the sheet'),()=>{
+          g.linenView='line';
+          ui.say(L('先收床單','The last sheet'),L('第十九張。方夾下的布繃得筆直，另一頭隨旗帶飄起。先鬆哪邊才不會兜風？',
+            'Sheet nineteen. The square clip holds one end taut. The other lifts with the ribbon. Which end will let the wind out?'),
+            [[L('先拆左夾 · 紅木圓頭','Left · Round red clip'),()=>save(null,{laundry:true},()=>ui.note(L('順著雙摺邊疊好，送到旅店南窗','Folded along both hems. Take it to the inn window.')))],
+             [L('先拆右夾 · 青銅方頭','Right · Square bronze clip'),()=>{
+               linen.snagged=true;g.linenView='net';
+               ui.say(L('兜住風了','Caught by the wind'),L('一鬆開繃緊的夾子，床單就飛上了護網。往北門退兩步，靠近護網按 F 取回。','You freed the taut end. The wind swept the sheet onto the net. Step back towards the gate and press F by the net.'),
+                 [[L('走到護網旁','Go to the net')]]);
+             }]]);
+        },2.8,3.14,'side',13);
+      }
       if(has('shared')&&has('sample'))add('shortcut',-3,-18,L('守燈小徑','Shortcut'),L('走小徑到塔口','Take the ridge shortcut'),()=>visit('outside','gate'),2.5,1.6,'side');
       if(!has('sample')){
         const id=has('teach')?L('樫','Oak'):L('小雨','Rain');
@@ -376,9 +398,9 @@ export function story(g,journal,ui,sfx,save,visit,attend){
           {id:'shuo',text:L('回花冠鋪交票','Return to Shuo')};
     }
     if(g.zone==='lake'&&has('sketch')&&!has('moons')){
-      const heard=has('glint'),here=heard&&Math.hypot(g.p.x-9,g.p.z-1)<3.2;
+      const heard=g.heardPane||has('glint'),here=heard&&Math.hypot(g.p.x-9,g.p.z-1)<3.2;
       quest.side={id:heard?null:'line',text:here?L('釣台 · 按 C 回頭','Pier · C to look back'):
-        heard?L('回釣台，按 C 回頭','C to look back at the pier'):L('在釣台沿著倒影望去','Follow the reflection at the pier')};
+        heard?L('回釣台，按 C 回頭','C to look back at the pier'):g.p.z>9?L('看花窗，哪一瓣缺了角？','Which petal is chipped?'):L('在釣台沿著倒影望去','Follow the reflection at the pier')};
     }
     return quest;
   }
