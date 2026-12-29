@@ -13,7 +13,7 @@ import { createGround, createPavingMaterial, createPropMaterial, ageForeign, dre
 import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { isFloorFile, readCoreModel } from './disc/files.js';
+import { isFloorFile, readCoreModel, withFileUrl } from './disc/files.js';
 import { MeshoptDecoder } from '../floor-010/vendor/libs/meshopt_decoder.module.js';
 import { loadEnvGlb } from '../floor-001/env-model-loader.js?v=2';
 import { getSharedGltfLoader } from './shared-rig-loader.js';
@@ -32,6 +32,7 @@ const F15_MODELS_BASE = './assets/models/';
 const F15_LOCAL_MODELS_BASE = './models/';
 const F15_PBR_BASE = './assets/textures/pbr/';
 const _texLoader = new THREE.TextureLoader();
+const _imageLoader = new THREE.ImageLoader();
 const _f15GlbCache = new Map();
 const _f15InstancedCache = new Map();
 const _f15LocalModelCache = new Map();
@@ -402,7 +403,11 @@ function loadPbr(file, rx, ry, isColor = false) {
 }
 
 function loadFloor15Pbr(file, rx, ry, isColor = false) {
-  const t = _texLoader.load(`${F15_PBR_BASE}${file}`);
+  // Same contract as TextureLoader.load: the texture is returned at once and its picture arrives later (#684).
+  const t = new THREE.Texture();
+  withFileUrl(`${F15_PBR_BASE}${file}`, (url) => _imageLoader.loadAsync(url), { now: true })
+    .then((image) => { t.image = image; t.needsUpdate = true; })
+    .catch((err) => { if (err?.name !== 'AbortError') console.warn(`Floor 015: ${file}`, err); });
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.repeat.set(rx, ry);
   t.anisotropy = 8;
