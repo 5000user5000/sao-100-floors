@@ -1,0 +1,79 @@
+# 沼堤與谷口村的感官規格
+floor: 1
+zone_id: "floor-001-w04-marsh"
+zone_name: "沼堤與谷口村"
+human_curator: "community-starter"
+ai_assisted: true
+
+physics:
+  gravity_m_s2: 9.81
+  atmospheric_pressure_kpa: 101.2
+  air_density_kg_m3: 1.224
+
+climate:
+  base_temp_c:
+    day: 18.0
+    night: 9.0
+  humidity_percent: 84
+  wind:
+    dominant_direction: "NE"
+    speed_m_s_range: [0.0, 7.0]
+    gust_character: "堤上沒有東西擋，一直吹；沼裡蘆葦擋著，只聽得到；谷口的風從兩座山中間擠過來，帽子要按著"
+  weather_cycle:
+    - state: "clear_sky"
+      probability: 0.60
+    - state: "passing_clouds"
+      probability: 0.26
+    - state: "gentle_shower"
+      probability: 0.14
+
+lighting:
+  sky_dome_ceiling_height_m: 420
+  sunlight_kelvin_noon: 5700
+  sunset_kelvin: 2600
+  night_ambient_source: "水面反著淡藍的光；沼裡什麼燈都沒有，偶爾有一點亮的東西動一下；谷口村的窗遠遠一排"
+  steel_castle_visibility: "堤上看得最清楚，連水裡都有一個倒過來的；起霧的時候，五步以外什麼都沒有"
+
+sensory_details:
+  olfactory_scents:
+    - source: "沼水"
+      intensity: 0.5
+      note: "泥和爛葉子，涼涼的，底下有一點鐵鏽味"
+    - source: "蘆葦"
+      intensity: 0.35
+      note: "太陽曬過是甜的，早上是腥的"
+    - source: "牛群經過以後"
+      intensity: 0.5
+      note: "草、奶、暖的皮毛，路上留很久"
+    - source: "奶油房"
+      intensity: 0.45
+      note: "冷的石頭和鮮奶油，微微發酸"
+  tactile_surfaces:
+    - material: "客人身上的麻襯衫和腰上的劍"
+      friction: 0.58
+      temperature_feel: "每位客人來的那天就穿成這樣：白麻襯衫、灰色厚布背心，腰間掛著一把簡單的劍，多半是單手直劍，也有人是細劍；玩家沒有說過自己拿什麼，就是單手直劍"
+      footstep_feedback: "走路時劍鞘輕輕碰著腿；不記得自己有劍的人，低頭就看得到"
+    - material: "客人的選單"
+      friction: 0.1
+      temperature_feel: "一片浮在手前面的光，不冷不熱，別人看不到裡面寫什麼；玩家說要打開選單，就是右手兩根手指已經劃下去了，每次都會開，不必另外寫手勢"
+      footstep_feedback: "開的時候一聲很輕的鈴；往上推一下就收起來"
+    - material: "沼堤的土"
+      friction: 0.64
+      temperature_feel: "中間乾，邊上濕"
+      footstep_feedback: "空空的，像踩在一個很大的鼓上"
+    - material: "近路的泥"
+      friction: 0.38
+      temperature_feel: "冷，會吸住鞋底"
+      footstep_feedback: "拔起來啵一聲，下一步又啵一聲"
+    - material: "踏石"
+      friction: 0.45
+      temperature_feel: "比水暖一點"
+      footstep_feedback: "踩對了什麼聲音也沒有"
+  soundscape_layers:
+    ambient_bed: "風、水拍堤腳、蘆葦互相擦"
+    midground_events:
+      - "蛙一隻先叫，其他的跟上，忽然一起停"
+      - "掃帚掃過木瓦，沙、沙"
+      - "七個高低不同的牛鈴"
+      - "整點時背後的船鐘和前面的牛鈴一先一後，響同一支曲子"
+    spatial_acoustics: "水面上聲音走得很遠，看得到的人說話像在耳邊；霧裡相反，聽得到，分不出方向"

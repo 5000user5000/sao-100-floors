@@ -1,0 +1,56 @@
+# Floor 007 跨層瀏覽器鍵登記表（v1）
+#
+# 目的：登記第 7 層在玩家瀏覽器保存的鍵，避免跨層讀寫時撞名或誤讀。
+# 命名慣例比照 Issue #977 的 f001.boss.v1：f007.<name>.v1。
+# 本表只登記，不改程式、不遷移舊鍵；舊鍵維持現行讀寫，直到另支 PR 明確處理。
+# 新增 f007.*.v1 鍵之前，先在本表登記名稱、寫入者、值與用途。
+
+floor: 7
+version: "1.0"
+provisional: true
+human_reviewed: true
+
+convention:
+  pattern: "f007.<name>.v1"
+  name_rule: "<name> 使用小寫英文字母、數字與連字號；版本變更時遞增 vN，不重用舊名表示不同內容"
+  writer_rule: "只有第 7 層自己的程式可以寫入 f007.*.v1；其他樓層只讀"
+  value_rule: "只存完成狀態或最小必要資料，不存獎勵發放依據，不外傳"
+  legacy_rule: "舊鍵不遷移、不改名、不刪除；reserved_name 只是預留名稱，程式尚未寫入"
+
+legacy_keys:
+  - current_key: "f007_bag_v1"
+    reserved_name: "f007.bag.v1"
+    content: "背包道具 ID 字串陣列"
+    status: "legacy_active"
+  - current_key: "f007_life_v1"
+    reserved_name: "f007.life.v1"
+    content: "料理、釣魚熟練度與圖鑑"
+    status: "legacy_active"
+  - current_key: "f007_discovery_v1"
+    reserved_name: "f007.discovery.v1"
+    content: "首次發現紀錄"
+    status: "legacy_active"
+  - current_key: "f007_explore_v1"
+    reserved_name: "f007.explore.v1"
+    content: "觀景點情報狀態（revealed／collected）"
+    status: "legacy_active"
+  - current_key: "floor007-casino-v1"
+    reserved_name: "f007.casino.v1"
+    content: "賭場獎品、已領獎、已解鎖、籌碼餘額與每日狀態"
+    status: "legacy_active"
+  # 以下兩鍵依 docs/shared/aincrad-save/MIGRATION.md 屬「留在本地」，不進共用存檔、不供其他樓層讀取。
+  - current_key: "f007_lang"
+    reserved_name: "f007.lang.v1" # 僅本地：預留名稱只為避免撞名，不代表會跨層共用
+    content: "語言偏好"
+    status: "legacy_active"
+  - current_key: "f007_ui_collapsed"
+    reserved_name: "f007.ui-collapsed.v1" # 僅本地：預留名稱只為避免撞名，不代表會跨層共用
+    content: "介面收合偏好"
+    status: "legacy_active"
+
+reserved_keys:
+  - key: "f007.boss.v1"
+    status: "reserved_not_implemented"
+    planned_value: "won"
+    purpose: "未來如需讓其他樓層唯讀確認第 7 層 Boss 完成狀態時使用"
+    note: "尚未實作；實作前須先核對共用存檔的 Boss 完成紀錄，避免重複來源，另支 PR 處理"

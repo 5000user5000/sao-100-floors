@@ -16,10 +16,34 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 FLOORS_DIR = ROOT / "floors"
 BUILDERS_FILE = ROOT / "docs" / "builders.json"
+PROFILES_FILE = ROOT / "docs" / "builder-profiles.json"
 MONUMENT_FILE = ROOT / "MONUMENT_OF_BUILDERS.md"
 
 FLOOR_DIR_RE = re.compile(r"^floor-(\d{3})$")
 HANDLE_RE = re.compile(r"@([A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?)")
+
+PROFILE_SCHEMA_VERSION = 1
+PROFILE_ALLOWED_FIELDS = frozenset({"display_name", "quote"})
+DISPLAY_NAME_MAX_LEN = 32
+QUOTE_MAX_LEN = 60
+BIDI_OR_CONTROL_RE = re.compile(r"[\x00-\x1f\x7f-\x9f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]")
+RESERVED_DISPLAY_NAMES = frozenset({
+    "admin",
+    "administrator",
+    "bot",
+    "cardinal",
+    "cardinal system",
+    "founder",
+    "game master",
+    "gm",
+    "maintainer",
+    "moderator",
+    "official",
+    "root",
+    "sovereign founder",
+    "system",
+    "system notice",
+})
 
 
 def extract_frontmatter(text: str) -> dict[str, str]:
@@ -113,7 +137,116 @@ def demo_craft_bonus(floor_num: int) -> tuple[int, str | None, int]:
     return 0, None, 0
 
 
+def validate_builder_profiles(data: object) -> dict[str, dict[str, str]]:
+    """Validate docs/builder-profiles.json and return {handle_lower: {field: value}}.
+
+    Only allows safe presentation fields (display_name, quote); merit fields
+    (level, stats, titles, floors, la_bonuses, exp_percent) are strictly rejected.
+    """
+    if not isinstance(data, dict):
+        raise ValueError("builder-profiles.json root must be a JSON object")
+    extra_top = set(data.keys()) - {"schema_version", "profiles"}
+    if extra_top:
+        raise ValueError(f"builder-profiles.json has unknown top-level keys: {sorted(extra_top)}")
+    version = data.get("schema_version")
+    if type(version) is not int or version != PROFILE_SCHEMA_VERSION:
+        raise ValueError(f"builder-profiles.json schema_version must be {PROFILE_SCHEMA_VERSION}")
+    raw_profiles = data.get("profiles")
+    if not isinstance(raw_profiles, dict):
+        raise ValueError("builder-profiles.json 'profiles' must be an object mapping GitHub handle -> profile")
+
+    cleaned: dict[str, dict[str, str]] = {}
+    for raw_handle, entry in raw_profiles.items():
+        if not isinstance(raw_handle, str) or not raw_handle.strip():
+            raise ValueError("builder-profiles.json handle key must be a non-empty string")
+        handle = raw_handle.strip()
+        if (
+            handle != raw_handle
+            or handle.startswith("@")
+            or handle.endswith("[bot]")
+            or not HANDLE_RE.fullmatch("@" + handle)
+            or handle.lower() in ("your-github-handle", "community-starter")
+        ):
+            raise ValueError(f"Invalid GitHub handle key in builder-profiles.json: {raw_handle!r}")
+        key = handle.lower()
+        if key in cleaned:
+            raise ValueError(f"Duplicate handle (case-insensitive) in builder-profiles.json: {handle!r}")
+
+        if not isinstance(entry, dict) or not entry:
+            raise ValueError(f"Profile for @{handle} must be a non-empty object")
+        bad_fields = set(entry.keys()) - PROFILE_ALLOWED_FIELDS
+        if bad_fields:
+            raise ValueError(
+                f"Profile for @{handle} contains disallowed field(s): {sorted(bad_fields)} "
+                f"(only {sorted(PROFILE_ALLOWED_FIELDS)} may be customized)"
+            )
+
+        out: dict[str, str] = {}
+        if "display_name" in entry:
+            raw_dn = entry["display_name"]
+            if not isinstance(raw_dn, str):
+                raise ValueError(f"display_name for @{handle} must be a string")
+            if BIDI_OR_CONTROL_RE.search(raw_dn):
+                raise ValueError(f"display_name for @{handle} cannot contain control or invisible BiDi characters")
+            dn = raw_dn.strip()
+            if not dn:
+                raise ValueError(f"display_name for @{handle} cannot be blank")
+            if dn.startswith("@"):
+                raise ValueError(f"display_name for @{handle} must not start with '@'")
+            if len(dn) > DISPLAY_NAME_MAX_LEN:
+                raise ValueError(
+                    f"display_name for @{handle} exceeds {DISPLAY_NAME_MAX_LEN} characters ({len(dn)})"
+                )
+            normalized_dn = " ".join(dn.lower().split())
+            if normalized_dn in RESERVED_DISPLAY_NAMES:
+                raise ValueError(f"display_name for @{handle} uses a reserved system title: {dn!r}")
+            out["display_name"] = dn
+
+        if "quote" in entry:
+            raw_q = entry["quote"]
+            if not isinstance(raw_q, str):
+                raise ValueError(f"quote for @{handle} must be a string")
+            if BIDI_OR_CONTROL_RE.search(raw_q):
+                raise ValueError(f"quote for @{handle} cannot contain control or invisible BiDi characters")
+            q = raw_q.strip()
+            if not q:
+                raise ValueError(f"quote for @{handle} cannot be blank")
+            if len(q) > QUOTE_MAX_LEN:
+                raise ValueError(f"quote for @{handle} exceeds {QUOTE_MAX_LEN} characters ({len(q)})")
+            out["quote"] = q
+
+        cleaned[key] = out
+    return cleaned
+
+
+def load_builder_profiles(path: Path = PROFILES_FILE) -> dict[str, dict[str, str]]:
+    if not path.exists():
+        return {}
+    data = json.loads(path.read_text(encoding="utf-8"))
+    return validate_builder_profiles(data)
+
+
+def apply_builder_profiles(by_handle: dict[str, dict], profiles: dict[str, dict[str, str]]) -> None:
+    """Apply validated display_name / quote overrides onto discovered builders."""
+    for key, overrides in profiles.items():
+        dn = overrides.get("display_name")
+        if dn is not None:
+            dn_key = dn.lower()
+            if dn_key in by_handle and dn_key != key:
+                raise ValueError(
+                    f"display_name {dn!r} for @{key} matches another registered builder's GitHub handle"
+                )
+        rec = by_handle.get(key)
+        if rec is None:
+            continue
+        if dn is not None:
+            rec["display_name"] = dn
+        if "quote" in overrides:
+            rec["quote"] = overrides["quote"]
+
+
 def main() -> int:
+    profiles = load_builder_profiles()
     existing: list[dict] = []
     if BUILDERS_FILE.exists():
         existing = json.loads(BUILDERS_FILE.read_text(encoding="utf-8"))
@@ -218,6 +351,9 @@ def main() -> int:
     # The Pages workflow passes ALL merged PR authors in first-merge order, so earlier contributors are
     # not lost on the next deploy (docs/builders.json is rebuilt on every deploy, never committed back).
     add_pr_authors(by_handle, merged_pr_authors())
+
+    # Apply self-service presentation overrides (display_name, quote) from docs/builder-profiles.json.
+    apply_builder_profiles(by_handle, profiles)
 
     ordered = list(by_handle.values())
     BUILDERS_FILE.write_text(json.dumps(ordered, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

@@ -161,7 +161,7 @@ export class World {
   wxName() { return this.wxF || this.wxAt(Math.floor(this.wxT / 210)); }
   weather(dt) { this.wxT += dt; const i = Math.floor(this.wxT / 210), a = this.wxF || this.wxAt(i - (i ? 1 : 0)), b = this.wxF || this.wxAt(i), k = smooth(0, 20, this.wxT - i * 210); for (const n of ['cloud', 'haze']) this.wx[n] = lerp(+(a === n), +(b === n), k); }
   // 陣風：每 13 秒一次，前 1.4 秒是預兆
-  windUpdate(dt) { this.windT = (this.windT + dt) % 13; const t = this.windT; this.warn = t > 8.2 && t < 9.6 ? smooth(8.2, 9.4, t) : 0; this.gust = smooth(9.4, 10, t) * (1 - smooth(12.2, 13, t)); this.wu.uG.value = Math.max(this.gust, this.warn * .28); }
+  windUpdate(dt) { this.windT = (this.windT + dt) % 13; const t = this.windT; const w0 = this.early ? 6.4 : 8.2; /* 風鈴修好之後，預警提早 1.8 秒 */ this.warn = t > w0 && t < 9.6 ? smooth(w0, 9.4, t) : 0; this.gust = smooth(9.4, 10, t) * (1 - smooth(12.2, 13, t)); this.wu.uG.value = Math.max(this.gust, this.warn * .28); }
   update(dt, cam, focus, inside) {
     this.su.uT.value += dt; this.su.uC.value.copy(cam.position); this.snowU.uT.value += dt * (1 + this.gust * 6); if (inside) return;
     this.windUpdate(dt); this.weather(dt); this.mu.uT.value += dt; this.tod = (this.tod + dt / this.dayLen) % 1; this.setTime(dt); const s = this.sun, d = this.su.uSun.value, tx = this.shR * 2 / s.shadow.mapSize.x, f = this.sunT.set(Math.round(focus.x / tx) * tx, focus.y, Math.round(focus.z / tx) * tx); const ky = Math.max(d.y, lerp(.10, .34, smooth(.10, .30, d.y))); this.sunP.copy(f).add(this._v.set(d.x, ky, d.z).normalize().multiplyScalar(150));

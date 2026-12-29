@@ -1,10 +1,11 @@
 // 把 place.json（聚落、道路、峽谷壁、野外小景）與四個主場景展開成批次繪製清單，並把碰撞與平台交給 field。
-// ai_assisted: true
+// ai_assisted: true · human_reviewed: false
+import { abutments } from './harbor-fittings.js';
 import * as THREE from 'three';
 import { loadPacks } from './pack.js';
 import { KitLibrary, KitBatch } from './kit-batch.js';
 import { createPoolMaterial, createFallMaterial } from './fluids.js';
-import { addWalkTriangle, addCollider, fieldHeight } from './field.js';
+import { addWalkTriangle, addCollider, fieldHeight, isPlazaRiser } from './field.js';
 export const SCENE_KEYS = ['market', 'plaza', 'saltworks', 'cave'];
 const v = new THREE.Vector3(), M = new THREE.Matrix4(), T = new THREE.Matrix4(), IDENT = new THREE.Matrix4();
 const matOf = (x, y, z, ry, s = 1, o = new THREE.Matrix4()) => { const c = Math.cos(ry) * s, q = Math.sin(ry) * s; return o.set(c, 0, q, x, 0, s, 0, y, -q, 0, c, z, 0, 0, 0, 1); };
@@ -27,7 +28,8 @@ export class DiscPlacer {
     const [index, props, place, solid] = await Promise.all([json(new URL('packs.json', this.models)), json(new URL('props.json', this.data)), json(new URL('place.json', this.data)), json(new URL('solid.json', this.data))]); this.index = index; this.props = props; this.place = place;
     this.lib = new KitLibrary(await loadPacks(index.props.map((f) => new URL(f, this.models).href))); const out = [], N = place.names; for (const n in props) if (!props[n].c) { const c = autoSolid(n, this.lib); if (c) props[n].c = c; }
     // solid.json：貼著實際模型補上的障礙（props 為道具局部座標，at 為世界座標）
-    for (const n in solid.props) if (props[n]) props[n].c = [...(props[n].c || []), ...solid.props[n].map(thin)]; this._solid({ c: solid.at.map(thin) }, IDENT);
+    for (const n in solid.props) if (props[n]) props[n].c = [...(props[n].c || []), ...solid.props[n].map(thin)];
+    this._solid({ c: solid.at.filter(e => !isPlazaRiser(index.scenes.plaza.at, e)).map(thin) }, IDENT);
     for (const [k, x, y, z, ry, s] of place.inst) { matOf(x, y, z, ry, s, M); this._expand(N[k], M, 1, 0, out); this._solid(props[N[k]], M); }
     this._batch(this.lib, out, true, 'disc-world'); this.npcs = place.npc.map(([role, x, y, z, ry, site]) => ({ role, x, y, z, ry, site })); this._dynamics(); return this;
   }
@@ -59,6 +61,8 @@ export class DiscPlacer {
   }
   /** 場景的碰撞、平台與人物在一開始就登記，模型則靠近時才載入 */
   async registerScenes() {
+    const [px, , pz, yaw] = this.index.scenes.plaza.at;
+    this._solid({ c: abutments }, matOf(px, 0, pz, yaw));
     for (const key of SCENE_KEYS) { const d = await json(new URL(`scene_${key}.json`, this.data)), [x, , z, ry] = this.index.scenes[key].at; matOf(x, 0, z, ry, 1, M); const base = M.clone(); this._solid({ c: d.c, w: d.w }, base); for (const [n, a] of d.i) this._solid(this.props[n], new THREE.Matrix4().multiplyMatrices(base, T.fromArray(a)), 4);
       d.s.forEach((s, i) => { v.fromArray(s.p).applyMatrix4(base); const q = { ...s, x: v.x, y: v.y, z: v.z, ry: ry + (s.ry || 0), scene: key, id: `${key}-${i}` }; if (s.kind === 'npc') this.npcs.push({ role: s.role, x: q.x, y: q.y, z: q.z, ry: q.ry, site: key, id: q.id }); else this.spots.push(q); }); }
   }

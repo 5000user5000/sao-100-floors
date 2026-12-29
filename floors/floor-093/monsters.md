@@ -8,7 +8,7 @@ human_curator: "@NatsusakaCalice"
 
 # 第 93 層重點怪物規格
 
-一般怪物的類型總表見 [`README.md`](./README.md) 第 5 節。本檔收錄三種份量較重的怪物，以及守在櫻並木道上的空甲與花影。名稱均為暫名，等級、血條、尺寸與時間均為 v0.1 試作值，實際平衡依 [`progression-curve.yaml`](../../systems/progression-curve.yaml) 第 IX 幕調整。
+一般怪物的類型總表見 [`README.md`](./README.md) 第 5 節。本檔收錄三種份量較重的怪物，以及守在櫻並木道上的空甲與花影。等級、血條、尺寸與時間均為試作值，實際平衡依 [`progression-curve.yaml`](../../systems/progression-curve.yaml) 第 IX 幕調整。
 
 | 怪物 | 定位 | 等級 | 血條 | 建議人數 | 主動攻擊 |
 | --- | --- | --- | --- | --- | --- |

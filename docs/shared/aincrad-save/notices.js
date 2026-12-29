@@ -19,3 +19,8 @@ export const REPLACED_NOTICE = {
   zh: '存檔已在另一個分頁重新開始或匯入。這個分頁的舊進度不會再寫入，請重新整理。',
   en: 'The save was restarted or imported in another tab. This tab\'s older progress will not be saved. Please reload.',
 };
+// 匯入的檔案裡分不出裝備是哪一件時的提示；有問題的位置在結果的 items
+export const ITEM_UID_NOTICE = {
+  zh: '這份備份裡，有裝備的編號重複或不正確，分不出是哪一件，所以沒有匯入。目前的進度沒有改動，請改用另一份備份。',
+  en: 'This backup was not imported: some gear in it has a repeated or invalid ID, so the pieces cannot be told apart. Your current progress was not changed. Please use another backup.',
+};

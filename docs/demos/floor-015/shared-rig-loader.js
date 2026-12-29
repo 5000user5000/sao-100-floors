@@ -8,6 +8,7 @@
  */
 
 import * as THREE from 'three';
+import { finish } from './surface-finish.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
@@ -71,6 +72,7 @@ function enhancePbrMaterial(mat, role, tintHex = null, tintStrength = 0.28) {
   if (typeof mat.roughness === 'number' && !mat.roughnessMap) {
     mat.roughness = cfg.isWeapon ? 0.22 : 0.48;
   }
+  finish(mat);
   mat.needsUpdate = true;
   return mat;
 }

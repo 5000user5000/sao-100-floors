@@ -6,6 +6,7 @@ export function createBudget(renderer, resized) {
   function resize() {
     const w = renderer.domElement.clientWidth || innerWidth;
     const h = renderer.domElement.clientHeight || innerHeight;
+    if (!w || !h) return;
     const budget = compact ? 950000 : 2600000;
     const limit = Math.min(devicePixelRatio || 1, compact ? 1.5 : 2, Math.sqrt(budget / (w*h)));
     const ratio = Math.round(limit * scale * 100) / 100;

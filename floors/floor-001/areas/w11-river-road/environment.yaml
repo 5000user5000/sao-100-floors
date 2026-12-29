@@ -1,0 +1,76 @@
+# 外城的河的感官規格
+floor: 1
+zone_id: "floor-001-w11-river-road"
+zone_name: "外城的河"
+human_curator: "community-starter"
+ai_assisted: true
+
+physics:
+  gravity_m_s2: 9.81
+  atmospheric_pressure_kpa: 101.0
+  air_density_kg_m3: 1.224
+
+climate:
+  base_temp_c:
+    day: 18.5
+    night: 11.0
+  humidity_percent: 66
+  wind:
+    dominant_direction: "N"
+    speed_m_s_range: [0.5, 9.0]
+    gust_character: "街上幾乎沒有風；過了長棚開始順著河往南吹，越靠近河口越大"
+  weather_cycle:
+    - state: "clear_sky"
+      probability: 0.66
+    - state: "passing_clouds"
+      probability: 0.22
+    - state: "gentle_shower"
+      probability: 0.12
+
+lighting:
+  sky_dome_ceiling_height_m: 420
+  sunlight_kelvin_noon: 5500
+  sunset_kelvin: 2500
+  night_ambient_source: "橋上的燈籠掛成一串，倒在水裡又是一串；過了河港就只剩水面上一點光"
+  steel_castle_visibility: "街上看不到；走到河口，上一層的底在頭上，雲在腳下"
+
+sensory_details:
+  olfactory_scents:
+    - source: "橋上的市集"
+      intensity: 0.7
+      note: "高麗菜的土、新的籃子、陶鍋曬熱的味道"
+    - source: "河港"
+      intensity: 0.6
+      note: "濕木頭、焦油、麻繩"
+    - source: "河口"
+      intensity: 0.4
+      note: "很細的水氣，沒有味道"
+  tactile_surfaces:
+    - material: "客人身上的麻襯衫和腰上的劍"
+      friction: 0.58
+      temperature_feel: "每位客人來的那天就穿成這樣：白麻襯衫、灰色厚布背心，腰間掛著一把簡單的劍，多半是單手直劍，也有人是細劍；玩家沒有說過自己拿什麼，就是單手直劍"
+      footstep_feedback: "走路時劍鞘輕輕碰著腿；不記得自己有劍的人，低頭就看得到"
+    - material: "客人的選單"
+      friction: 0.1
+      temperature_feel: "一片浮在手前面的光，不冷不熱，別人看不到裡面寫什麼；玩家說要打開選單，就是右手兩根手指已經劃下去了，每次都會開，不必另外寫手勢"
+      footstep_feedback: "開的時候一聲很輕的鈴；往上推一下就收起來"
+    - material: "橋面的石頭"
+      friction: 0.6
+      temperature_feel: "中間被踩得很滑，兩邊是溫的"
+      footstep_feedback: "腳下是空的，聲音比別的石板路響一點"
+    - material: "碼頭的木板"
+      friction: 0.55
+      temperature_feel: "濕，涼"
+      footstep_feedback: "每走一步，旁邊那片也動一下"
+    - material: "長棚裡的泥地"
+      friction: 0.6
+      temperature_feel: "陰涼"
+      footstep_feedback: "正中間有一條被倒著走的腳跟磨出來的溝"
+  soundscape_layers:
+    ambient_bed: "水聲；前半段壓在人聲底下，後半段只剩它"
+    midground_events:
+      - "講價錢的聲音，講到一半笑出來"
+      - "吊架的繩子咿呀一聲"
+      - "開船的鐘，一天兩次，一秒都不差"
+      - "林子那邊有小孩在笑"
+    spatial_acoustics: "廣場的鐘走到橡樹下就聽不見了；河口的水往下掉，沒有落地的聲音"

@@ -20,13 +20,13 @@ export const MAX_IMPORT_BYTES = 5 * 1024 * 1024;
 const REVOKE_DELAY_MS = 60000; // 下載網址延後撤銷，大檔下載才讀得完
 export const CATEGORIES = ['equipment', 'consumable', 'material'];
 // addKeyItem 帶 category 時，extra 只接受這些物品欄位
-const KEY_ITEM_EXTRA = ['indestructible', 'durability', 'enhance_level', 'crafted_by'];
+const KEY_ITEM_EXTRA = ['indestructible', 'durability', 'durability_max', 'enhance_level', 'crafted_by'];
 // 預設鏡像的開關，改成 false 時全站一起停。第 15 層實機驗證後，是否及何時停止，由站長決定。
 // false 時不再寫回舊鍵；共用存檔是空的時仍會從舊鍵匯入一次。
 export const LEGACY_MIRROR = true;
 // 給玩家看的提示放在 notices.js，層內存檔（floor-save.js）的樓層也用同一份
-import { STORAGE_NOTICE, LEGACY_NOTICE, TEMP_NOTICE, REPLACED_NOTICE } from './notices.js';
-export { STORAGE_NOTICE, LEGACY_NOTICE, TEMP_NOTICE, REPLACED_NOTICE };
+import { STORAGE_NOTICE, LEGACY_NOTICE, TEMP_NOTICE, REPLACED_NOTICE, ITEM_UID_NOTICE } from './notices.js';
+export { STORAGE_NOTICE, LEGACY_NOTICE, TEMP_NOTICE, REPLACED_NOTICE, ITEM_UID_NOTICE };
 export const EQUIP_SLOTS = ['main_hand', 'off_hand', 'coat_armor', 'boots', 'accessory'];
 export const CRYSTALS = ['healing', 'antidote', 'teleport', 'corridor'];
 
@@ -37,6 +37,68 @@ const isInt = (v, min = 0, max = Number.MAX_SAFE_INTEGER) => Number.isSafeIntege
 const isFlagValue = (v) => typeof v === 'boolean' || typeof v === 'string' || (typeof v === 'number' && Number.isFinite(v));
 const clone = (v) => (v === undefined ? v : JSON.parse(JSON.stringify(v)));
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+// ---------- 單件裝備的編號（inventory.items[].uid） ----------
+// 讀取時不檢查：以前有人用過同名欄位的存檔照樣打得開。新寫入的、整份匯入的才檢查。
+const isUid = (v) => typeof v === 'string' && v.trim() !== '' && v.length <= 80;
+// 消耗品、材料的同名欄位不當成編號。沒有分類的舊資料可能是裝備，要一起查重
+const isGearLike = (it) => it.category === 'equipment' || !CATEGORIES.includes(it.category);
+const isGear = (it) => it.category === 'equipment';
+function randomId() {
+  const c = globalThis.crypto;
+  if (c?.randomUUID) return c.randomUUID();
+  if (c?.getRandomValues) return [...c.getRandomValues(new Uint8Array(16))].map((n) => n.toString(16).padStart(2, '0')).join(''); // 不是 https 的網頁沒有 randomUUID
+  throw new Error('no secure random source for uid');
+}
+// 在 patch 的交易裡呼叫，items 是剛讀到的最新內容。已經用過的重抽
+function newUid(items) {
+  for (let i = 0; i < 5; i++) {
+    const id = randomId();
+    if (!items.some((it) => it.uid === id)) return id;
+  }
+  throw new Error('could not get a unique uid');
+}
+// 編號有問題的裝備：[{ index, item_id, name_zh, uid, problem }]，problem 是 invalid（格式不對）、duplicate（重複）、quantity（一個編號有好幾件）
+export function gearIssues(doc) {
+  const items = doc?.inventory?.items ?? [], uses = new Map(), out = [];
+  for (const it of items) if (isGearLike(it) && isUid(it.uid)) uses.set(it.uid, (uses.get(it.uid) ?? 0) + 1);
+  items.forEach((it, index) => {
+    if (it.uid === undefined || !isGearLike(it)) return;
+    const problem = !isUid(it.uid) ? (isGear(it) ? 'invalid' : null) : uses.get(it.uid) > 1 ? 'duplicate' : it.qty !== 1 ? 'quantity' : null;
+    if (problem) out.push({ index, item_id: it.item_id, ...(it.name_zh ? { name_zh: it.name_zh } : {}), uid: clone(it.uid), problem });
+  });
+  return out;
+}
+// 這幾個欄位只要有一個，就是要分開記的那一件，不和別件疊在一起
+const SINGLE_FIELDS = ['durability', 'enhance_level', 'uid', 'durability_max'];
+const isSingle = (o) => SINGLE_FIELDS.some((k) => k in o);
+// 舊版模組只看 durability、enhance_level 決定能不能疊。有編號或上限的裝備兩個都沒有時補等級 0，還開著舊版的分頁就不會把別件疊上來。
+// 沒有分類但標了 key_item: false 的也要補：舊版會把裝備疊進去並補上分類，原本的批號就變成有問題的編號
+function keepApart(it) {
+  const loose = !CATEGORIES.includes(it.category) && it.key_item === false;
+  const marked = (loose ? it.uid !== undefined : isUid(it.uid)) || isInt(it.durability_max, 1);
+  if ((isGear(it) || loose) && marked && !('durability' in it) && !('enhance_level' in it)) it.enhance_level = 0;
+  return it;
+}
+const aboveMax = (it) => isInt(it.durability) && isInt(it.durability_max, 1) && it.durability > it.durability_max;
+// 有給耐久或上限時才檢查；next 是改完的樣子，原本就有的怪值不擋無關的更新
+function checkDurability(fields, next = fields) {
+  if ('durability_max' in fields && !isInt(fields.durability_max, 1)) throw new TypeError('durability_max must be a positive integer');
+  if ('durability' in fields && !isInt(fields.durability)) throw new TypeError('durability must be a non-negative integer');
+  if (('durability' in fields || 'durability_max' in fields) && aboveMax(next))
+    throw new RangeError('durability is above durability_max');
+}
+// 模組認得的物品欄位；其他的是樓層或別的程式自己的（外觀、客製）
+const ITEM_FIELDS = ['item_id', 'qty', 'crafted_by', 'category', 'name_zh', 'name_en', 'indestructible', 'key_item', 'from_floor', 'obtained_at_iso', ...SINGLE_FIELDS];
+const custom = (it) => Object.entries(it).filter(([k, v]) => v !== undefined && !ITEM_FIELDS.includes(k));
+// 內容相同就算相同，不管欄位順序
+const canon = (v) => JSON.stringify(v, (_, x) => (isObj(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => (a < b ? -1 : 1))) : x));
+const sameData = (a, b) => canon(a) === canon(b);
+// 疊在一起會不會弄丟客製欄位：材料、消耗品只要沒有互相矛盾就能疊；其他的要完全相同
+const sameLook = (it, extra) => {
+  const a = Object.fromEntries(custom(it)), b = Object.fromEntries(custom(extra));
+  return ['consumable', 'material'].includes(it.category ?? extra.category) ? Object.keys(b).every((k) => !(k in a) || sameData(a[k], b[k])) : sameData(a, b);
+};
 
 export function floorTag(n) {
   if (!isInt(n, 1, 100)) throw new RangeError(`floor must be 1–100, got ${n}`);
@@ -114,7 +176,7 @@ export function validate(d) {
       inv.items.forEach((it, i) => {
         const at = `inventory.items[${i}]`;
         if (!need(isObj(it) && isStr(it.item_id) && isInt(it.qty, 1), at)) return;
-        opt(it, 'durability', (v) => isInt(v), `${at}.durability`);
+        opt(it, 'durability', (v) => isInt(v), `${at}.durability`); // uid、durability_max 在這裡不檢查，見 isUid
         opt(it, 'enhance_level', (v) => isInt(v, 0, 15), `${at}.enhance_level`);
         opt(it, 'crafted_by', isStrOrNull, `${at}.crafted_by`);
         opt(it, 'category', (v) => CATEGORIES.includes(v), `${at}.category`);
@@ -221,6 +283,17 @@ function makeWriter(doc, me, floor, log, fail) {
     if (wearable(id) || (!was && doc.inventory.items.some((it) => it.item_id === id))) return;
     for (const slot of EQUIP_SLOTS) if (doc.inventory.equipped[slot] === id) doc.inventory.equipped[slot] = null;
   };
+  // 用編號找單件裝備。找不到或分不出是哪一件就丟錯，整筆不寫：只回 false 的話，前面已經加的錢會留下來
+  const byUid = (uid) => {
+    if (!isUid(uid)) throw new TypeError('uid must be a non-blank string of 1-80 characters');
+    const hits = doc.inventory.items.filter((it) => isGearLike(it) && it.uid === uid);
+    if (!hits.length) throw new Error(`uid not found: ${uid}`);
+    if (hits.length > 1 || hits[0].qty !== 1 || !isGear(hits[0])) throw new Error(`uid does not point to one piece of equipment: ${uid}`);
+    return hits[0];
+  };
+  const number = (it) => { it.uid ??= newUid(doc.inventory.items); return keepApart(it); };
+  // 裡面出錯時整筆不寫，呼叫端接住也一樣：否則前面加的錢、領獎紀錄會留下來，裝備卻沒有動
+  const strict = (fn) => { try { return fn(); } catch (e) { fail(e); throw e; } };
   const checkFlag = (name) => {
     if (!FLAG_RE.test(name)) throw new TypeError(`flag name must be flag_fNNN_snake_case: ${name}`);
     if (!name.startsWith(ownFlag)) throw new Error(`floor ${me} may only write ${ownFlag}*: ${name}`);
@@ -248,6 +321,8 @@ function makeWriter(doc, me, floor, log, fail) {
     },
     hasKeyItem: (id) => hasKeyItem(doc, id),
     count(id) { return doc.inventory.items.filter((it) => it.item_id === id).reduce((n, it) => n + it.qty, 0); },
+    // 單件裝備（數量 1、分類 equipment）帶耐久、上限、強化或客製欄位時自動給編號。有編號就回傳編號，否則回 null。
+    // 放回背包的裝備帶原本的 uid；背包裡已經有同一個編號就丟錯，整筆不寫
     addItem(item_id, qty = 1, extra = {}) {
       if (typeof item_id !== 'string' || !item_id) throw new TypeError('item_id');
       if (!isInt(qty, 1)) throw new RangeError('qty must be a positive integer');
@@ -257,16 +332,67 @@ function makeWriter(doc, me, floor, log, fail) {
       if ('key_item' in extra) throw new Error(`${item_id} is a key item; use addKeyItem`);
       if (isKey(item_id)) throw new Error(`${item_id} is a key item; use addKeyItem`);
       if ('category' in extra && !CATEGORIES.includes(extra.category)) throw new TypeError(`category: ${extra.category}`);
-      const unique = 'durability' in extra || 'enhance_level' in extra;
+      strict(() => checkDurability(extra)); // 耐久不合格本來就整筆不寫，呼叫端接住也一樣
+      if ('uid' in extra) {
+        if (!isUid(extra.uid)) throw new TypeError('uid must be a non-blank string of 1-80 characters');
+        if (qty !== 1 || extra.category !== 'equipment') throw new TypeError('uid is only for a single item with category equipment');
+        if (doc.inventory.items.some((it) => isGearLike(it) && it.uid === extra.uid)) throw new Error(`uid already in inventory: ${extra.uid}`);
+      }
+      const single = qty === 1 && isGear(extra) && (isSingle(extra) || custom(extra).length > 0);
+      const unique = single || isSingle(extra);
       // 不併進沒標記也沒分類的舊資料：那可能是劇情物品，不能替它補分類或混進數量
       const stack = !unique && doc.inventory.items.find((it) =>
-        it.item_id === item_id && !isUntagged(it) && !('durability' in it) && !('enhance_level' in it)
+        it.item_id === item_id && !isUntagged(it) && !isSingle(it)
         && (!extra.category || !it.category || it.category === extra.category) // 分類不同就分成兩筆
-        && (it.crafted_by ?? null) === (extra.crafted_by ?? null)); // 製作者不同也分開，免得弄丟署名
+        && (it.crafted_by ?? null) === (extra.crafted_by ?? null) // 製作者不同也分開，免得弄丟署名
+        && sameLook(it, extra)); // 外觀、客製欄位不同也分開
       if (stack) {
         stack.qty += qty;
         for (const [k, v] of Object.entries({ ...extra, key_item: false })) if (!(k in stack)) stack[k] = v; // 只補缺的欄位
-      } else doc.inventory.items.push({ item_id, qty, ...clone(extra), key_item: false });
+        return null;
+      }
+      const it = { item_id, qty, ...clone(extra), key_item: false };
+      if (single) number(it); else keepApart(it);
+      doc.inventory.items.push(it);
+      return it.uid ?? null;
+    },
+    // 替還沒有編號的裝備補編號並回傳；已經有就回原本的。shown 是選取當時的整個 inventory.items（load() 或 w.get() 取得），index 是選的那一格。
+    // 背包和當時不同（別的分頁動過）就丟錯，重新讀取再選：只比那一格的話，兩把完全一樣的劍移走一把，會選到另一把。
+    // 疊著好幾件時分一件出來放在最後面
+    ensureUid(index, shown) {
+      if (!isInt(index, 0)) throw new TypeError('index must be a non-negative integer');
+      if (!isArr(shown) || !isObj(shown[index])) throw new TypeError('ensureUid needs the inventory.items that was shown and an index in it');
+      if (!isGear(shown[index])) throw new Error(`${shown[index].item_id} is not equipment`);
+      if (shown[index].uid !== undefined) { // 有編號就認得出來，背包別處變了也沒關係；重複或格式不對的不猜，丟錯
+        const it = byUid(shown[index].uid);
+        if (it.item_id !== shown[index].item_id) throw new Error('inventory changed; load again and choose'); // 同一個編號被拿去給了別種裝備
+        return it.uid;
+      }
+      const items = doc.inventory.items;
+      if (!sameData(items, shown)) throw new Error('inventory changed; load again and choose');
+      let it = items[index];
+      if (it.qty > 1) {
+        it.qty -= 1;
+        it = { ...clone(it), qty: 1 };
+        items.push(it);
+      }
+      return number(it).uid;
+    },
+    // 用編號改那一把的耐久、耐久上限、強化等級；其他欄位不動。找不到（例如別的分頁賣掉了）就丟錯，整筆不寫
+    updateItem(uid, fields) {
+      if (!isObj(fields)) throw new TypeError('updateItem needs an object');
+      for (const k of Object.keys(fields)) if (!['durability', 'durability_max', 'enhance_level'].includes(k)) throw new Error(`item.${k} is not writable by updateItem`);
+      if ('enhance_level' in fields && !isInt(fields.enhance_level, 0, 15)) throw new TypeError('enhance_level must be an integer 0-15');
+      const it = byUid(uid);
+      checkDurability(fields, { ...it, ...fields });
+      Object.assign(it, fields);
+      return true;
+    },
+    // 用編號移除那一把，回傳移除的整筆資料（寄放、買回時原樣放回）。找不到、劇情裝備都丟錯
+    removeByUid(uid) {
+      const it = byUid(uid), kept = clone(it);
+      w.removeItemAt(doc.inventory.items.indexOf(it), { item_id: it.item_id });
+      return kept;
     },
     removeItem(item_id, qty = 1) {
       if (!isInt(qty, 1)) throw new RangeError('qty must be a positive integer');
@@ -315,13 +441,18 @@ function makeWriter(doc, me, floor, log, fail) {
         if (!CATEGORIES.includes(category)) throw new TypeError(`category: ${category}`);
         for (const k of Object.keys(extra))
           if (!KEY_ITEM_EXTRA.includes(k)) throw new Error(`extra.${k} is not allowed`);
+        strict(() => checkDurability(extra));
         if (isKey(item_id)) return false; // 已有受保護的；同 ID 的一般物品不算
         const fields = { category, key_item: true, from_floor: floor, obtained_at_iso: new Date().toISOString(), ...clone(extra) };
         if (name_zh) fields.name_zh = name_zh;
         if (name_en) fields.name_en = name_en;
         // 過渡期的舊資料：取一件升級，保留原欄位（和不帶 category 時的搬移一致）
         const items = doc.inventory.items;
-        const old = items[legacyKeyIndex(items, item_id)];
+        let old = items[legacyKeyIndex(items, item_id)];
+        // 合起來編號會有問題（匯出後匯不回來）或耐久超過上限時，舊的那一件原樣留著，另外放一件新的，不擋劇情。材料、消耗品的 uid 不是裝備編號，不看
+        const gear = category === 'equipment';
+        if (old && ((gear && old.uid !== undefined && (!isUid(old.uid) || old.qty !== 1 || items.some((it) => it !== old && isGearLike(it) && it.uid === old.uid)))
+          || ((gear || 'durability' in extra || 'durability_max' in extra) && aboveMax({ ...old, ...fields })))) old = null;
         if (!old) items.push({ item_id, qty: 1, ...fields });
         else if (old.qty === 1) Object.assign(old, fields);
         else {
@@ -482,6 +613,16 @@ function makeWriter(doc, me, floor, log, fail) {
       return true;
     },
   };
+  // 用編號的操作一律整筆不寫；addItem 只管裝備和帶編號的，addKeyItem 只管領獎、搬移時的裝備（否則會記成領過，卻沒拿到）。其他照舊
+  const always = () => true;
+  for (const [name, applies] of Object.entries({
+    ensureUid: always, updateItem: always, removeByUid: always,
+    addItem: (id, qty, extra) => isObj(extra) && (isGear(extra) || 'uid' in extra),
+    addKeyItem: (item) => (claiming || moving) && isObj(item) && isGear(item),
+  })) {
+    const run = w[name];
+    w[name] = (...a) => (applies(...a) ? strict(() => run(...a)) : run(...a));
+  }
   return w;
 }
 
@@ -882,6 +1023,7 @@ export function openSave(options = {}) {
       // 檢查的是最後真正要寫的內容（序列化後再讀回，含版本、修訂號；稀疏陣列等會在這裡現形）
       // 主檔是還沒有摘要的舊版寫的：舊鍵如果和它相同，就是當時的鏡像
       if (raw != null && !sealed(raw)) doc.save_meta.legacy_digest = checksum(raw);
+      doc.inventory.items.forEach(keepApart); // 不是這版寫的裝備（例如匯入的）也一起補
       const text = seal(doc);
       const errors = validate(JSON.parse(text));
       if (errors.length) throw new Error(`save invalid: ${errors.join(', ')}`);
@@ -1003,6 +1145,9 @@ export function openSave(options = {}) {
         const next = inspect(rawOrNull);
         if (next.status !== 'ok') return { ok: false, status: next.status === 'readonly' ? 'readonly' : 'unusable', reason: next.reason };
         doc = next.doc;
+        const items = gearIssues(doc);
+        if (items.length) return { ok: false, status: 'unusable', reason: 'item-uid', items, notice: ITEM_UID_NOTICE };
+        doc.inventory.items.forEach(keepApart);
       }
       doc.saved_at_iso = new Date().toISOString();
       doc.save_meta = isObj(doc.save_meta) ? doc.save_meta : {};
@@ -1112,8 +1257,11 @@ export function openSave(options = {}) {
       const rev = r.doc?.save_meta?.rev ?? 0;
       let exp = null;
       try { exp = last ? JSON.parse(last) : null; } catch { exp = null; }
+      const matches = raw != null && isObj(exp) && !!exp.digest && exp.digest === digest(raw);
+      // 舊版記的「能匯回」沒有查裝備編號，用現在的規則再看一次；只改這次的回報，不改紀錄
+      if (matches && exp.restorable === true && r.doc && gearIssues(r.doc).length) exp = { ...exp, restorable: false, reason: 'unusable:item-uid' };
       // 只有確定「能匯回」的那份匯出才算備份；不能匯回或舊紀錄沒寫的（未知），都不消掉提醒
-      const same = raw != null && isObj(exp) && exp.restorable === true && (exp.digest ? exp.digest === digest(raw) : false);
+      const same = matches && exp.restorable === true;
       const known = isObj(exp) && typeof exp.restorable === 'boolean';
       return { rev, exported_rev: exp?.rev ?? null, exported_at: exp?.at ?? null, exported_restorable: known ? exp.restorable : null, exported_reason: known && !exp.restorable ? (exp.reason ?? null) : null, changed_since_export: r.status === 'ok' && !same, persistent: !degraded };
     },
@@ -1138,7 +1286,7 @@ export function openSave(options = {}) {
       if (typeof blob?.text === 'function') { try { decoded = await blob.text(); } catch { /* 退回去掉 BOM 的原文 */ } }
       const check = inspect(decoded);
       const whyNot = bytes > MAX_IMPORT_BYTES ? 'too large'
-        : check.status === 'ok' ? null
+        : check.status === 'ok' ? (gearIssues(check.doc).length ? 'unusable:item-uid' : null)
           : check.status === 'readonly' ? 'newer-major' : `unusable:${check.reason}`;
       const restorable = whyNot == null;
       const rev = check.doc?.save_meta?.rev ?? 0;

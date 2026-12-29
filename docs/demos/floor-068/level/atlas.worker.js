@@ -17,10 +17,8 @@ function noise(x, y, n, s) {
 }
 const fbm = (x, y, n, s, o = 4) => { let v = 0, k = 0.5, t = 0; for (let i = 0; i < o; i++) { v += noise(x, y, n, s + i) * k; t += k; k *= 0.5; n *= 2; } return v / t; };
 
-async function pixels(url, size) {
-  const reply = await fetch(new URL(url, new URL('../', import.meta.url)));
-  if (!reply.ok) throw Error(reply.status + ' ' + url);
-  const image = await createImageBitmap(await reply.blob(), { resizeWidth: size, resizeHeight: size, resizeQuality: 'high', colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+async function pixels(file, size) {
+  const image = await createImageBitmap(new Blob([file]), { resizeWidth: size, resizeHeight: size, resizeQuality: 'high', colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
   const g = new OffscreenCanvas(size, size).getContext('2d', { willReadFrequently: true });
   g.drawImage(image, 0, 0);
   image.close();
@@ -107,13 +105,13 @@ const painters = {
   },
 };
 
-// One surface per message, so several workers can share the pile.
-self.onmessage = async ({ data: { size, name } }) => {
+// One surface per message, so several workers can share the pile. `files` are its pictures, already downloaded.
+self.onmessage = async ({ data: { size, name, files } }) => {
   try {
     const n = size * size, colour = new Uint8Array(n * 4), relief = new Uint8Array(n * 4), missing = [], s = stuff[name], base = 0;
     {
-      const from = s.from ?? {}, kinds = Object.keys(from), got = {};
-      await Promise.all(kinds.map(async k => { try { got[k] = await pixels(from[k], size); } catch (error) { missing.push(String(error)); } }));
+      const got = {};
+      await Promise.all(Object.keys(files).map(async k => { try { got[k] = await pixels(files[k], size); } catch (error) { missing.push(s.from[k] + ' ' + error); } }));
       const { diff, nor, rough, hra } = got, paint = painters[s.draw];
       let mean = 0; if (diff) { for (let i = 0; i < n * 4; i += 64) mean += diff[i] + diff[i + 1] + diff[i + 2]; mean /= n / 16 * 3; }
       const field = paint ? new Float32Array(n) : null; let bump = 1;

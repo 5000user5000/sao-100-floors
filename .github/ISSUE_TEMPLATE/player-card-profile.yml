@@ -1,0 +1,36 @@
+name: "🪪 自訂狀態卡暱稱與台詞（Customize Player Card）"
+description: "免寫程式碼與 JSON！填寫表單即可自動為你的 SAO 玩家狀態卡設定顯示暱稱或個人台詞（自動綁定你的 GitHub 帳號，防冒名）"
+title: "[Card Profile] 自訂個人狀態卡呈現"
+labels: ["player-card-profile"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ### ✨ 填表即可自訂你的 SAO 玩家狀態卡（免碰程式碼與 JSON）
+        - **申請資格（防刷屏）**：僅開放給**已有合併過 PR 或已認領樓層**的建造者；尚未合併過 PR 的帳號提交時系統不會自動建立 PR。
+        - **自動綁定本人帳號**：系統會直接以**你登入提交此 Issue 的 GitHub 帳號**套用設定，無法修改他人資料。
+        - **兩個欄位皆為選填（請至少填一項）**：留空表示維持現有設定不變；若想恢復系統預設值，請在對應欄位輸入 `RESET`。
+        - **自動驗證與建 PR**：送出後約 30 秒內，系統會自動檢查字數與防冒名規範，並幫你建立（或更新）只修改 `docs/builder-profiles.json` 的 PR；若有欄位不符合規則，機器人會直接在此 Issue 回覆原因，**直接編輯此 Issue** 即可自動重跑！
+  - type: input
+    id: display_name
+    attributes:
+      label: 新卡面暱稱（display_name，選填）
+      description: 上限 32 字元，支援中英文與空白；不可加 @ 前綴、不可冒用他人帳號或官方保留詞。留空不變更；輸入 RESET 恢復預設 @帳號。
+      placeholder: "例如：SmileBear 或 星塵劍士（留空不改；輸入 RESET 恢復預設）"
+    validations:
+      required: false
+  - type: input
+    id: quote
+    attributes:
+      label: 個人卡底台詞（quote，選填）
+      description: 上限 60 字元，單行文字。留空不變更；輸入 RESET 恢復系統預設台詞。
+      placeholder: "例如：第 51 層鐵幕鷹架 — 共同築起鋼鐵之城。（留空不改；輸入 RESET 恢復預設）"
+    validations:
+      required: false
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: 規則確認
+      options:
+        - label: 我確認此設定僅用於我本人的狀態卡，遵守防冒名規範且不含不當內容。
+          required: true

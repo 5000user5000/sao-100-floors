@@ -101,6 +101,17 @@ class SaveSchemaTests(unittest.TestCase):
         for name in ("from_floor", "obtained_at_iso"):
             self.assertEqual(list(fields[name]), ["description"])
 
+    def test_item_uid_and_durability_max_not_validated(self):
+        doc = copy.deepcopy(V10_SAVE)
+        doc["inventory"]["items"][0].update(uid="0b0f6f0e", durability_max=100)
+        self.assertEqual(self.errors(doc), [])
+        # older saves may already use these names with other types
+        doc["inventory"]["items"][0].update(uid=7, durability_max="full")
+        self.assertEqual(self.errors(doc), [])
+        fields = SCHEMA["properties"]["inventory"]["properties"]["items"]["items"]["properties"]
+        for name in ("uid", "durability_max"):
+            self.assertEqual(list(fields[name]), ["description"])
+
     def test_floor_world_must_be_object(self):
         doc = copy.deepcopy(V10_SAVE)
         doc["floor015_world"] = {"gate": "open"}

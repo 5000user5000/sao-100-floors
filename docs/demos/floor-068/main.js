@@ -14,7 +14,7 @@ import { quarterAt, lookAt, stepAt, fires } from './areas.js';
 import { createStage } from './stage.js';
 import { raiseCity, views } from './quarry.js';
 import { openPictures, closePictures } from './pictures.js';
-import { degraded } from './borrow.js';
+import { whenQueued, closeLoans, degraded, minutesToWait } from './files.js';
 import { createWalk } from './walk.js';
 import { createMechanisms } from './mechanisms.js';
 import { traveler } from './traveler.js';
@@ -89,6 +89,9 @@ async function openShared() {
 }
 const scene = new T.Scene(), camera = new T.PerspectiveCamera(FOV, innerWidth / innerHeight, 0.1, 1200); camera.userData.eye = true; scene.add(camera);
 const stage = createStage({ canvas, scene, camera, touch, still: prefs.quiet }), { renderer } = stage;
+whenQueued(seconds => hud.loading(t(`下載人數較多，約 ${seconds} 秒後繼續`, `Many visitors. Continuing in about ${seconds} s`)));
+// Most of what is borrowed comes down before there is anything else to clean up, so leaving has to be heard from here on. A page the browser only sets aside goes on loading.
+addEventListener('pagehide', e => { if (!e.persisted) closeLoans(); });
 openPictures(renderer); // Before anything is borrowed: some floors pack their pictures for the graphics card.
 const [built, hero, rules, shared] = await Promise.all([
   raiseCity(scene, { size: touch ? 512 : 1024, report: loading }),
@@ -402,7 +405,7 @@ export function dispose() {
       for (const u of Object.values(m.uniforms ?? {})) if (u.value?.isTexture && !u.value.isRenderTargetTexture) all.add(u.value);
     }
   });
-  fx.dispose(); hero.dispose(); closePictures();
+  fx.dispose(); hero.dispose(); closePictures(); closeLoans();
   for (const x of all) x.dispose();
   stage.dispose();
 }
@@ -443,4 +446,8 @@ seen.enterFloor(68, 'hearth');
 if (state.pendingClear) record();
 log.follow(state); game.busy = false; hud.veil(false, false);
 if (fresh(state) && params.get('cut') !== '1' && !prefs.quiet) await scenes.arrival();
-if (degraded()) hud.notice(t('部分場景素材未能載入，以簡化外觀代替。重新整理可再試。', 'Some scenery could not be loaded and is shown in a simpler form. Reload to try again.'), 8);
+if (degraded()) {
+  const minutes = minutesToWait();
+  hud.notice(minutes ? t(`下載人數過多，部分場景以簡化外觀代替。約 ${minutes} 分鐘後重新整理可再試。`, `Too many downloads right now. Some scenery is shown in a simpler form. Reload in about ${minutes} min to try again.`)
+    : t('部分場景素材未能載入，以簡化外觀代替。重新整理可再試。', 'Some scenery could not be loaded and is shown in a simpler form. Reload to try again.'), 8);
+}

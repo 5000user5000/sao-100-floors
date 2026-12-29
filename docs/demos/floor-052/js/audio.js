@@ -35,6 +35,7 @@ export class Sound {
       case 'cable': this.tn(t, 1.6, 180 + r() * 90, 92, .05 * k, 'sawtooth', 0, B, .3, .9); this.nz(t, .9, 640, 420, 6, .10 * k); break;
       case 'taut': this.tn(t, 1.1, 96, 330, .26 * k, 'sawtooth', 0, B, .01, .9); this.tn(t + .03, 1.4, 1480, 1420, .12 * k, 'sine', 0, B, .001, 1); this.nz(t, .12, 5200, 1700, 1.5, .5 * k); break;
       case 'chitter': for (let i = 0; i < 5; i++) this.tn(t + i * .055, .05, 1500 + r() * 600, 1000, .08 * k, 'square'); this.nz(t, .3, 1400, 900, 2, .10 * k); break;
+      case 'chime': [1568, 2093, 2637].forEach((f, i) => this.tn(t + i * .16, 1.5 - i * .25, f, f * .999, .055 * k, 'sine', pan, B, .003, .9)); break;
       case 'bell': for (let j = 0; j < 3; j++) [392, 784, 1176, 1568].forEach((f, i) => this.tn(t + j * .85, 2.4 - i * .4, f, f * .998, .12 * k / (1 + i * .7), 'sine', 0, B, .003, 1)); break;
       case 'stone': this.nz(t, .055, 1500 + r() * 400, 700, 1.2, .15 * k, 'bandpass', pan); this.tn(t, .05, 190, 90, .08 * k, 'sine', pan); break;
       case 'wood': this.tn(t, .09, 170 + r() * 40, 90, .2 * k, 'triangle', pan); this.nz(t, .05, 800, 400, 1, .08 * k, 'bandpass', pan); break;

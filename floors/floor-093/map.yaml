@@ -1,13 +1,13 @@
-# 第 93 層地圖規格 v0.1：座標、範圍、路線與敵人位置
+# 第 93 層地圖規格 v1.0：座標、範圍、路線與敵人位置
 # 單位公尺。原點是樓層中心，x 向東、y 向北、z 向上；z = 0 是轉移門廣場的地面
 # 換成 Three.js／glTF：X = x、Y = z、Z = -y
 # 沒有標記的位置照 2026-12-24 的試玩版量出來。標 provisional: true 的是提案，還沒有在遊戲裡走過
 # 尺寸都是試作值
 floor: 93
-map_version: "0.1"
+map_version: "1.0"
 name_zh: "第 93 層：未曉櫻庭與守誓騎士城"
 name_en: "Floor 93: The Undawned Sakura Court & Oathkeep"
-status: "draft"
+status: "beta3d"
 ai_assisted: true
 ai_role: "依層主 2026-12-24 同意的方向，把試玩版量到的位置整理成座標，並替沒有座標的地點提案；路石的位置、庭門與暖廳的尺寸照試玩版補上；已由層主逐字審校"
 human_curator: "@NatsusakaCalice"
@@ -46,7 +46,7 @@ terrain:
     center: { x: 0, y: -320 }
     inner_radius_m: 226
     half_angle_deg: 66
-    note: "樓板在正南缺了一塊，從平台的護欄一直缺到樓層邊緣。底下常年是雲海，看不見第 92 層，所以居民不知道下面住著人。缺口的由來還沒寫。"
+    note: "樓板在正南缺了一塊，從平台的護欄一直缺到樓層邊緣。底下常年是雲海，看不見第 92 層，所以居民不知道下面住著人。缺口怎麼來的，沒有人說得出來。"
   mountain_cliff:
     name_zh: "櫻花山外側的斷崖"
     height_m: 15
@@ -61,6 +61,7 @@ zones:
     safe_zone: false
     center: { x: 0, y: -536, z: 0 }
     radius_m: 12
+    arc: { center: { x: 0, y: -320 }, inner_radius_m: 203, outer_radius_m: 226, half_angle_deg: 64 }  # 走得到的範圍，外緣就是護欄
     connections: ["oathkeep-city"]
     note: "第 92 層的階梯從這裡上來，沒有怪物。平台沿城牆外側彎成弧形，寬 26 m，外圍是黑鋼護欄，主根從邊緣垂下去。"
 
@@ -176,6 +177,7 @@ routes:
     name_zh: "上櫻花山"
     length_m: 714  # 從西側門到礦室，沿彎道實走的長度。下面只列轉折點，直線相連是 697 m
     points: [[-203, -320, 0], [-272, -276, 1], [-316, -208, 3], [-340, -132, 11], [-402, -90, 21], [-417, -62, 25], [-380, -13, 32], [-334, 30, 43], [-366, 84, 50], [-382, 100, 50], [-403, 142, 48], [-392, 180, 46], [-362, 222, 45]]
+    note: "山路兩側立著繩欄，走得到的範圍就在欄內。"
   - id: "summit-path"
     name_zh: "上山頂的小路"
     provisional: true

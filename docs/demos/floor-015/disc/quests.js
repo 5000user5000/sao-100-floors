@@ -1,7 +1,7 @@
 // 外圈支線的執行端：指派有名字的居民、任務標記、互動點與對話選項。劇本文字在 story.js。
 // ai_assisted: true
 import * as THREE from 'three';
-import { persistState, WEATHERS } from '../world-data.js';
+import { payReward, persistState, WEATHERS } from '../world-data.js';
 import { FOLK, DISC_QUESTS, DISC_QUEST_MAP, currentStep, advanceStep } from './story.js';
 import { isEn, say, FOLK_EN, DISC_ROLE_EN, DISC_TIDE_LINES_EN, DISC_QUESTS_EN, OUTER_PLACE_NAMES_EN, OUTER_PLACE_NOTES_EN, TITLES_EN } from '../i18n-en.js';
 import { personaForDiscNpc } from '../npc-persona.js';
@@ -266,18 +266,20 @@ export class DiscStory {
   }
   async _finish(x, opt, c, stepIdx = -1, optIdx = -1) {
     const e = this.engine, S = e.state, s = S.quests[x.id], L = e.questLog, add = (o, k) => { for (const i in k || {}) o[i] = (o[i] || 0) + k[i]; }; if (s.status === 'completed') return; s.status = 'completed'; s.choice = opt?.flag || null; this.dirty = true;
-    try { await L?.accept?.(15, x.id); for (const k of ['accept', 'work', 'report']) await L?.advance?.(15, x.id, k); await L?.claim?.(15, x.id); } catch (err) { console.warn('[Floor015] quest log unavailable:', err); }
     let col = x.reward.col, title = x.reward.title; if (c.timed) { const t = this._timerSec(s); if (t > 0 && t <= c.timed) { col += 400; title = '三分鐘的火'; } }
-    S.col += col; e.gainExp(x.reward.exp || 0); add(S.items, x.reward.items); add(S.materials, x.reward.mats); add(S.items, opt?.items); add(S.materials, opt?.mats); if (title) S.title = title; if (x.flag) S.world_flags[x.flag] = true; if (opt?.flag) S.world_flags[opt.flag] = true;
+    const paid = payReward(S, `quest.${x.id}`, () => { S.col += col; e.gainExp(x.reward.exp || 0); add(S.items, x.reward.items); add(S.materials, x.reward.mats); add(S.items, opt?.items); add(S.materials, opt?.mats); });
+    if (title) S.title = title; if (x.flag) S.world_flags[x.flag] = true; if (opt?.flag) S.world_flags[opt.flag] = true;
     e.audio.playQuestComplete?.();
     const qe = qEn(x), oe = optIdx >= 0 ? stepEn(x, stepIdx)?.opts?.[optIdx] : null;
     if (opt?.toast) e.cb.onToast?.(isEn() && oe?.toast ? oe.toast : opt.toast, 'info');
     const titleEn = title ? (TITLES_EN[title] || qe?.rewardTitle || title) : '';
-    e.cb.onToast?.(say(
+    if (paid) e.cb.onToast?.(say(
       `🎉《${x.title}》完成！獲得 ${col.toLocaleString()} Col${title ? `、稱號「${title}」` : ''}。`,
       `🎉 "${qe?.title || x.en}" Complete! Gained ${col.toLocaleString()} Col${title ? ` and Title "${titleEn}"` : ''}.`
     ), 'good');
+    else e.cb.onRewardRepeat?.();
     this._save();
+    try { await L?.accept?.(15, x.id); for (const k of ['accept', 'work', 'report']) await L?.advance?.(15, x.id, k); await L?.claim?.(15, x.id); } catch (err) { console.warn('[Floor015] quest log unavailable:', err); }
   }
   _save() { this.dirty = true; persistState(this.engine.state); this.engine._emitHud?.(); }
 

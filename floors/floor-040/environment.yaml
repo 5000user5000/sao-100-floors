@@ -1,5 +1,5 @@
 # 第 040 層共創試作。v1.0.4 已接入戶外晴霧雨、風速、光照與聲景。
-# 氣壓、溫濕度、晝夜、氣味與觸感仍是設計值。未模擬真實氣象。
+# 氣壓、濕度、氣味與觸感仍是設計值。未模擬真實氣象。
 floor: 40
 zone_id: "floor-040-jaileum"
 zone_name: "傑伊雷烏姆、寒風荒原、監獄遺跡、岩壁迷宮與迷宮塔"
@@ -18,6 +18,7 @@ physics:
   prison_wall_m: 12
 
 climate:
+  outdoor_day_seconds: 720
   base_temp_c:
     day: 7.0
     night: 1.5
@@ -70,3 +71,8 @@ sensory_details:
     ambient_bed: "城內風聲受高牆阻隔，離開西門後逐漸增強。"
     midground_events: ["怪物在監房外停步", "旗繩拍擊金屬扣環"]
     spatial_acoustics: "岩壁轉角與囚室各有不同的回聲。"
+
+ground_response:
+  friction: {slab: 0.72, dust: 0.56, gravel: 0.61, iron: 0.65, water: 0.38}
+  full_rain_multiplier: 0.77
+  lightning_distance_m: [340, 1020]

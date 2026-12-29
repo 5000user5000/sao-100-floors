@@ -6,7 +6,11 @@ import {door} from './jaileum.mjs';
 
 const V = T.Vector3;
 const paint = (color, extras={}) => new T.MeshStandardMaterial({color,...extras});
-const lit = color => new T.MeshBasicMaterial({color});
+const lit = (color,glow=false) => {
+  const material=new T.MeshBasicMaterial({color});
+  material.userData.halo=glow;
+  return material;
+};
 function put(root,obj,x,y,z) {
   obj.position.set(x,y,z);
   root.add(obj);
@@ -37,20 +41,50 @@ function beam(root,mat,a,b,r){
   return o;
 }
 // Batch repeated solids, leaves and rail sections by geometry and material.
+// Animate only instance matrices belonging to suspended props.
+export function swayInstances(scene,time,wind){
+  for(const b of scene.userData.sway||[]){
+    const {mesh,base,i,anchor,weight,scratch}=b;
+    if(!mesh.visible)continue;
+    const angle=Math.sin(time*2.3+anchor.z*.23)*weight*wind;
+    scratch.makeRotationX(angle);
+    scratch.setPosition(anchor.x,anchor.y,anchor.z);
+    scratch.multiply(base);mesh.setMatrixAt(i,scratch);mesh.instanceMatrix.needsUpdate=true;
+  }
+}
 function batch(group){
   group.updateMatrixWorld(true);
   const cache=new Map();
   group.traverse(o=>{
     if(!o.isMesh || o.material.transparent || !o.visible) return;
-    const key=o.geometry.uuid+o.material.uuid;
+    const kind=o.geometry.userData.cluster;
+    const cell=kind==='far'?112:kind==='wall'?72:46;
+    const {x,z}=o.position;
+    const chunk=kind?kind+':'+Math.floor(x/cell)+':'+Math.floor(z/cell):'';
+    const key=o.geometry.uuid+o.material.uuid+chunk;
     if(!cache.has(key)) cache.set(key,[]);
     cache.get(key).push(o);
   });
   for(const list of cache.values()){
-    if(list.length<3)continue;
+    if(list.length<3&&!list[0].geometry.userData.cluster)continue;
     const a=list[0], out=new T.InstancedMesh(a.geometry,a.material,list.length);
-    list.forEach((v,i)=>{out.setMatrixAt(i,v.matrixWorld);v.removeFromParent()});
+    list.forEach((v,i)=>{
+      out.setMatrixAt(i,v.matrixWorld);
+      let parent=v;
+      while(parent&&!parent.userData.swayWeight)parent=parent.parent;
+      if(parent){
+        const anchor=parent.getWorldPosition(new T.Vector3());
+        const base=new T.Matrix4().makeTranslation(-anchor.x,-anchor.y,-anchor.z).multiply(v.matrixWorld);
+        (group.userData.sway??=[]).push({mesh:out,i,anchor,base,weight:parent.userData.swayWeight,scratch:new T.Matrix4()});
+      }
+      v.removeFromParent();
+    });
     out.castShadow=a.castShadow;out.receiveShadow=true;
+    const kind=a.geometry.userData.cluster;
+    if(kind){
+      out.computeBoundingSphere();out.castShadow=kind==='wall';
+      (group.userData.clusters??=[]).push({mesh:out,kind});
+    }
     group.add(out);
   }
 }
@@ -69,18 +103,18 @@ export function buildWorld(scene,wind,m=createTownPBRMaterials(wind)){
   const gold=paint(0xd69e51,{metalness:.36,roughness:.36});
   const iron=m.wroughtIronMat;
   const stone=tile(m.labyrinthStoneMat,2,2);
-  const glow=lit(0xffe5a1);
+  const glow=lit(0xffe5a1,true);
   let n=40;
   const rand=()=> (n=n*16807%2147483647)/2147483647;
   scene.background=new T.Color(0xffe6c8);
   scene.fog=new T.FogExp2(0xbcd5d5,.012);
-  const air={mist:{value:0},rain:{value:0},drift:{value:0}};
+  const air={flash:{value:0},day:{value:1},warm:{value:0},angle:{value:0},mist:{value:0},rain:{value:0},drift:{value:0}};
   const sky = new T.Mesh(new T.SphereGeometry(280,36,24),new T.ShaderMaterial({
     uniforms:air,
     side:T.BackSide,depthWrite:false,
     vertexShader:'varying vec3 d; void main(){ d=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
     fragmentShader:`varying vec3 d;
-    uniform float mist, rain, drift;
+    uniform float flash,mist, rain, drift, day, warm, angle;
     float hash(vec2 p){return fract(sin(dot(p,vec2(12.78,37.32)))*4321.37);}
     float noise(vec2 p){
       vec2 i=floor(p),f=fract(p);
@@ -89,7 +123,7 @@ export function buildWorld(scene,wind,m=createTownPBRMaterials(wind)){
     }
     void main(){
       vec3 v=normalize(d);
-      float sun=max(0.,dot(v,normalize(vec3(-.55,.39,-1.))));
+      float sun=max(0.,dot(v,normalize(vec3(-cos(angle),sin(angle),-.46))));
       vec3 c=mix(vec3(.85,.90,.84),vec3(.10,.34,.61),smoothstep(-.04,.68,v.y));
       c+=vec3(1.,.64,.26)*(pow(sun,14.)*.56+pow(sun,750.)*2.);
       vec2 q=v.xz/max(.08,v.y+.12)*2.8+drift;
@@ -97,7 +131,9 @@ export function buildWorld(scene,wind,m=createTownPBRMaterials(wind)){
       c=mix(c,vec3(1.,.98,.9),smoothstep(.49,.78,cover)*smoothstep(-.04,.12,v.y));
       c=mix(c,vec3(.59,.73,.76),mist*.87);
       c=mix(c,vec3(.10,.16,.24)*(.7+cover),rain*.94);
-      gl_FragColor=vec4(c,1.);
+      c=mix(c,vec3(1.,.36,.12),warm*(1.-rain)*.54*(1.-abs(v.y)));
+      c=mix(vec3(.013,.022,.068)+c*.065,c,day);
+      gl_FragColor=vec4(c+vec3(.68,.8,1.)*flash,1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }`
@@ -110,8 +146,8 @@ export function buildWorld(scene,wind,m=createTownPBRMaterials(wind)){
   sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
   Object.assign(sun.shadow.camera,{left:-36,right:36,bottom:-42,top:42,near:.5,far:155});
   sun.shadow.normalBias=.028;sun.shadow.bias=-.00018;
-  const updateGate=precinct(scene,m,{put,shape,box,sphere,paint,lit,batch,tile,beam,iron,gold});
-  const rune=lit(0x8bfaff);
+  const updateGate=precinct(scene,m,{swayInstances,put,shape,box,sphere,paint,lit,batch,tile,beam,iron,gold});
+  const rune=lit(0x8bfaff,true);
   const veil=new T.ShaderMaterial({
     uniforms:{clock:{value:0}},side:T.DoubleSide,transparent:true,depthWrite:false,
     vertexShader:`varying vec2 v;void main(){v=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
@@ -138,7 +174,7 @@ export function buildWorld(scene,wind,m=createTownPBRMaterials(wind)){
   }
   batch(root);
   // Reuse one line buffer; wrap drops locally so the rain moves with the camera.
-  const drops=new Float32Array(780*6);
+  const drops=new Float32Array(1200*6);
   const seeds=Array.from({length:drops.length/6},()=>[rand()*36-18,rand()*21,rand()*36-18]);
   const geo=new T.BufferGeometry();
   const attr=new T.BufferAttribute(drops,3).setUsage(T.DynamicDrawUsage);
@@ -147,9 +183,37 @@ export function buildWorld(scene,wind,m=createTownPBRMaterials(wind)){
     color:0xc0e1ff,transparent:true,opacity:.5,depthWrite:false
   }));
   shower.frustumCulled=false;scene.add(shower);
+  const driftGeo=new T.BufferGeometry(),haze=[];
+  for(let i=0;i<310;i++)haze.push(rand()*48-24,rand()*15,rand()*48-24);
+  driftGeo.setAttribute('position',new T.Float32BufferAttribute(haze,3));
+  const drift=new T.Points(driftGeo,new T.PointsMaterial({size:.041,color:0xffe6bd,transparent:true,opacity:.5,depthWrite:false}));
+  scene.add(drift);
+  const vapor=document.createElement('canvas');vapor.width=vapor.height=64;
+  const ctx=vapor.getContext('2d'),fog=ctx.createRadialGradient(32,32,0,32,32,32);
+  fog.addColorStop(0,'#c4d3de');fog.addColorStop(1,'#c4d3de00');ctx.fillStyle=fog;ctx.fillRect(0,0,64,64);
+  const mistMat=new T.SpriteMaterial({map:new T.CanvasTexture(vapor),transparent:true,depthWrite:false});
+  const wisps=Array.from({length:6},()=>put(scene,new T.Sprite(mistMat),0,0,0));
+  const wings=new T.InstancedMesh(new T.ConeGeometry(.17,.85,3),paint(0x1e2635),16),bird=new T.Object3D();scene.add(wings);
+  const sandDust=new T.BufferGeometry(),dust=[];
+  for(let i=0;i<42;i++)dust.push(rand()-.5,rand()*.38,rand()-.5);
+  sandDust.setAttribute('position',new T.Float32BufferAttribute(dust,3));
+  const motes=new T.Points(sandDust,new T.PointsMaterial({size:.06,color:0xedcf9c,transparent:true,depthWrite:false}));
+  scene.add(motes);
   const fair=new T.Color(0xb0c5d0),storm=new T.Color(0x536779);
   return (time,p,w,traveler=p,locked=false)=>{
-    updateGate(time,traveler,locked);
+    drift.position.set(p.x+5*Math.sin(time*.19),p.y,-p.s);drift.rotation.y=time*.035;
+    mistMat.opacity=.06+.31*w.mist;
+    wisps.forEach((o,i)=>{o.scale.set(21,5,1);o.position.set(p.x+((i*17+time*w.wind)%50)-25,p.y+1,-p.s+5-i*7)});
+    wings.frustumCulled=false;
+    for(let i=0;i<16;i++){
+      const k=i%2?1:-1,t=time*.47+(i>>1)*.39;
+      bird.position.set(p.x+19*Math.cos(t)+k*.33,14+i*.35,-p.s-22*Math.sin(t));
+      bird.rotation.set(0,t,k*(1.44+.56*Math.sin(t*19)));bird.updateMatrix();wings.setMatrixAt(i,bird.matrix);
+    }
+    wings.instanceMatrix.needsUpdate=true;
+    motes.position.set(traveler.x,traveler.y,-traveler.s);motes.rotation.y=time*2;
+    motes.visible=w.dust>0;motes.material.opacity=.48*w.dust;
+    updateGate(time,traveler,locked,w.wind,w.rain,w.flags,p);
     veil.uniforms.clock.value=time;
     sky.position.set(p.x,p.y,-p.s);
     air.mist.value=w.mist;air.rain.value=w.rain;air.drift.value=time*.018;
@@ -157,6 +221,13 @@ export function buildWorld(scene,wind,m=createTownPBRMaterials(wind)){
     scene.fog.color.copy(fair).lerp(storm,w.rain);
     const outside=T.MathUtils.smoothstep(p.s,54,76);
     sun.intensity=w.sun*(.5+.5*outside);ambient.intensity=1.52+.36*outside-.45*w.rain;
+    air.day.value=w.light;air.warm.value=w.warmth;air.angle.value=w.angle;
+    scene.environmentIntensity=.14+.46*w.light;
+    sun.intensity*=.13+.87*w.light;ambient.intensity*=.27+.73*w.light;
+    sun.color.set(0xfff3dc).lerp(new T.Color(0xff9442),(5400-w.kelvin)/2300);
+    scene.fog.color.multiplyScalar(.14+.86*w.light);
+    air.flash.value=matchMedia('(prefers-reduced-motion: reduce)').matches?0:w.lightning;
+    ambient.intensity+=air.flash.value*3;
     shower.visible=w.rain>.015;
     if(shower.visible){
       shower.material.opacity=w.rain*.52;
@@ -170,7 +241,7 @@ export function buildWorld(scene,wind,m=createTownPBRMaterials(wind)){
       }
       attr.needsUpdate=true;
     }
-    sun.position.x=p.x-35;sun.target.position.x=p.x;
+    sun.position.x=p.x-54*Math.cos(w.angle);sun.position.y=12+45*Math.max(.1,Math.sin(w.angle));sun.target.position.x=p.x;
     sun.position.z=-p.s-30;sun.target.position.z=-p.s;
   };
 }

@@ -1,7 +1,7 @@
 // 櫻花山：渣堆、開滿櫻花的黑色山坡、礦口平台與主礦道。平面與高度在 mountain-map.mjs。
 import * as THREE from 'three';
 import {
-  V, at, merge, limb, kit, canvas, instances, materials, cherries, auroraRiver, starDust, NOISE, uN2, gem,
+  V, at, merge, limb, kit, canvas, instances, materials, cherries, barkMap, auroraRiver, starDust, NOISE, uN2, gem,
 } from '../core/build.mjs';
 import { tile } from '../core/tile.mjs';
 import { clearOf } from '../core/clear-view.mjs';
@@ -33,6 +33,10 @@ import {
 } from './mountain-map.mjs';
 import { GOLEM } from '../field/golem.mjs';
 import { GL, LAMP } from '../core/look.mjs';
+import { createFarCity } from './far-city.mjs';
+import { createCloudSea } from './cloud-sea.mjs';
+import { hillMaterial } from './far-hill.mjs';
+import { CITY } from './castle-map.mjs';
 import { quality } from '../core/env.mjs';
 
 export function buildMountain({ env, dawn = false }) {
@@ -53,17 +57,32 @@ export function buildMountain({ env, dawn = false }) {
   /* ---------- 山體 ---------- */
   // 岩面霜黑；朝上的面積霜瓣；隕鐵礦脈裡有晶體的冷光
   const strata = tile('rock'); // 有圖就用圖的裂紋，沒有就用雜訊
+  const dirt = tile('frost'),
+    // 手機只查一次圖；電腦大小兩種疊起來，看不出重複
+    earth = quality.low
+      ? 'texture2D(uDirt, vW.xz / 7.7).rgb'
+      : 'mix(texture2D(uDirt, vW.xz / 6.3).rgb, texture2D(uDirt, vW.zx / 27.).rgb, .35)';
   const rock = (o = {}) => {
     const { inside, ...rest } = o,
+      flat = dirt && !inside,
       m = std('#1d2129', { roughness: 0.92, metalness: 0.15, envMap: env, envMapIntensity: 0.5, ...rest });
-    return mats.emit(
+    mats.emit(
       m,
       `{ vec3 wn = inverseTransformDirection(normal, viewMatrix), v = normalize(cameraPosition - vW), ${strata ? 'sk = skin(vW / 5.5, wn), far = skin(vW / 23., wn)' : 'sk = vec3(.18), far = sk'}; float a = n2(vW.xz * .9 + vW.y * .7) * ${strata ? '.35 + min(1., dot(mix(sk, far, .35), vec3(2.8))) * .65' : '.5 + n2(vW.xz * 3.7 + vW.y * 2.9) * .3 + n2(vW.xz * 11. - vW.y * 9.) * .2'}, st = n2(vec2(vW.y * 1.7 + n2(vW.xz * .2) * 5., (vW.x + vW.z) * .12)), inside = ${inside ? '1.' : '0.'}, up = smoothstep(.62, .93, wn.y);
-      ${strata ? 'diffuseColor.rgb = mix(sk, far, .3) * (inside > .5 ? .62 : .5) * (.8 + (st - .5) * .5); normal = dent(normal, dot(sk, vec3(.5)) * (1. - up * .7), .22);' : 'diffuseColor.rgb *= .55 + a * .9 + (st - .5) * .5 * (1. - up);'} if (up > 0. && inside < .5) { vec3 petal = mix(vec3(.3, .17, .22), vec3(.3, .32, .38), smoothstep(.45, .75, n2(vW.xz * .16))); float lay = smoothstep(.36, .66, a * .55 + n2(vW.xz * .11 + 9.) * .45); diffuseColor.rgb = mix(diffuseColor.rgb, petal * (.4 + a * .8), up * lay * .8); } totalEmissiveRadiance += diffuseColor.rgb * inside * .16;
+      ${strata ? 'diffuseColor.rgb = mix(sk, far, .3) * (inside > .5 ? .62 : .5) * (.8 + (st - .5) * .5); normal = dent(normal, dot(sk, vec3(.5)) * (1. - up * .7), .22);' : 'diffuseColor.rgb *= .55 + a * .9 + (st - .5) * .5 * (1. - up);'} ${flat ? `if (up > 0.) diffuseColor.rgb = mix(diffuseColor.rgb, ${earth} * (.2 + .34 * a), up);` : ''} if (up > 0. && inside < .5) { vec3 petal = mix(vec3(.3, .17, .22), vec3(.3, .32, .38), smoothstep(.45, .75, n2(vW.xz * .16))); float lay = smoothstep(.36, .66, a * .55 + n2(vW.xz * .11 + 9.) * .45); diffuseColor.rgb = mix(diffuseColor.rgb, petal * (.4 + a * .8), up * lay * .8); } totalEmissiveRadiance += diffuseColor.rgb * inside * .16;
       vec2 vp = vec2(vW.x * .5 + vW.y * .9, vW.z * .5 - vW.y * .6); float area = smoothstep(.52, .72, n2(vp * .4 + 3.)); if (area > 0.) { float q = abs(n2(vp + n2(vp * 3.) * .5) - .5), vein = smoothstep(.03, .0, q) * area * (1. - up * .8); if (vein > .001) vein *= smoothstep(.45, .8, n2(vp * 7.)); totalEmissiveRadiance += mix(vec3(.07, .34, .74), vec3(.2, .3, .7), n2(vW.xz * .1)) * vein * (.35 + .35 * inside) * (.7 + .3 * sin(uT * .7 + vW.x)); } if (inside < .5) totalEmissiveRadiance += mix(${GL.rimA}, ${GL.rimB}, n2(vW.xz * .05 + uT * .04)) * (pow(1. - abs(dot(wn, v)), 3.) * .22 + up * .05) * uDim * (1. - inside); }`,
-      'w-rock' + (inside ? 'i' : '') + (strata ? 't' : ''),
+      'w-rock' + (inside ? 'i' : '') + (strata ? 't' : '') + (flat ? 'f' : ''),
       strata,
     );
+    // 平的地方用霜地的圖：岩層的橫紋放平了看，像水面的波浪
+    const old = m.onBeforeCompile;
+    if (flat)
+      m.onBeforeCompile = q => {
+        old(q);
+        q.uniforms.uDirt = { value: dirt };
+        q.fragmentShader = q.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uDirt;');
+      };
+    return m;
   };
   const stone = rock(),
     x0 = -660,
@@ -98,13 +117,47 @@ export function buildMountain({ env, dawn = false }) {
     g.computeVertexNormals();
     put(new THREE.Mesh(g, stone), 'hill');
   }
-  // 遠景：往外緩升，擋住地平線下方（同櫻並木道）
+  // 遠景：以城為中心一圈圈往外。南邊是樓層的邊緣（floor-plan.mjs 的 bay），地面到那裡為止，外面是雲海；其他方向緩緩升成遠丘
   {
-    const g = new THREE.PlaneGeometry(4600, 4600, 46, 46).rotateX(-PI / 2).translate(-400, 0, -40),
-      p = g.attributes.position;
-    for (let i = 0; i < p.count; i++) p.setY(i, -0.6 + max(0, hypot(p.getX(i) + 400, p.getZ(i) + 40) - 520) * 0.035);
-    g.computeVertexNormals();
-    put(new THREE.Mesh(g, mats.soil('frost', { size: 11 })), 'far-ground');
+    const EDGE = 236,
+      GAP = 1.15,
+      rings = [0, 90, 170, EDGE, 330, 450, 600, 800, 1050, 1400, 1850, 2400],
+      N = 120,
+      make = (from, to, m, name) => {
+        const P = [],
+          Q = [],
+          I = [];
+        for (let k = from; k <= to; k++)
+          for (let i = 0; i <= N; i++) {
+            const a = (i / N) * PI * 2,
+              r = rings[k],
+              x = CITY.x + sin(a) * r,
+              z = CITY.z + cos(a) * r,
+              // 離山和路夠遠才開始起伏
+              out = smooth(
+                min(hypot(x + 380, z + 180) - 420, hypot(x, z - CITY.z) - 420, hypot(x, max(0, abs(z + 160) - 340)) - 260) / 420,
+              );
+            P.push(x, -0.6 + out * (18 + 150 * max(0, rough(x * 0.13 + 3, z * 0.13) - 0.36)), z);
+            Q.push(x / 11, z / 11);
+          }
+        for (let k = 0; k < to - from; k++)
+          for (let i = 0; i < N; i++) {
+            const a = abs(atan2(sin(((i + 0.5) / N) * PI * 2), cos(((i + 0.5) / N) * PI * 2)));
+            if (rings[from + k] >= EDGE && a < GAP + (rough(i * 9, k * 30) - 0.5) * 0.3) continue;
+            const o = k * (N + 1) + i,
+              q = o + N + 1;
+            I.push(o, q, o + 1, o + 1, q, q + 1);
+          }
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+        g.setAttribute('uv', new THREE.Float32BufferAttribute(Q, 2));
+        g.setIndex(I);
+        g.computeVertexNormals();
+        return put(new THREE.Mesh(g, m), name);
+      };
+    make(0, 6, mats.soil('frost', { size: 11 }), 'far-ground');
+    make(6, rings.length - 1, hillMaterial({ value: new THREE.Vector2(dawn ? 1 : 0, 0) }), 'far-hills');
+    put(createCloudSea({ uT, low: quality.low, dawn }));
   }
 
   /* ---------- 路面：踩實的礦渣與碎石，中間鋪著運礦的軌道 ---------- */
@@ -180,7 +233,68 @@ export function buildMountain({ env, dawn = false }) {
     put(new THREE.Mesh(g, roadM), 'pithead');
   }
   const rust = std('#59606b', { metalness: 0.85, roughness: 0.45, envMap: env });
-  for (const T of [outdoor, mine]) for (const s of [-1, 1]) ribbon(T, 0.045, 0.2, rust, 'rail', 1, -1.7 + s * 0.5);
+  // 鋼軌：軌頂磨得發亮，兩側有厚度。一格一格接起來，斷面是 [左右, 高]
+  const track = (T, m, name, face) => {
+    const P = [],
+      I = [],
+      n = Math.round(T.length / 1.2);
+    for (const s of [-1, 1])
+      face.forEach(([[a, y0], [b, y1]]) => {
+        const o = P.length / 3;
+        for (let i = 0; i <= n; i++) {
+          const at = (i / n) * T.length,
+            p = T.at(max(0, at - 2.4)),
+            c = T.at(at),
+            r = T.at(min(T.length, at + 2.4)),
+            l = hypot(r.x - p.x, r.z - p.z) || 1;
+          for (const [q, y] of [
+            [a, y0],
+            [b, y1],
+          ]) {
+            // 位置和方向都取前後兩公尺多的平均，轉彎才不會一折一折
+            const e = -1.7 + s * 0.5 + q,
+              x = (p.x + c.x * 2 + r.x) / 4 - ((r.z - p.z) / l) * e,
+              z = (p.z + c.z * 2 + r.z) / 4 + ((r.x - p.x) / l) * e;
+            P.push(x, T.stand(x, z) + y, z);
+          }
+          if (i) I.push(o + i * 2 - 2, o + i * 2, o + i * 2 - 1, o + i * 2 - 1, o + i * 2, o + i * 2 + 1);
+        }
+      });
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((P.length / 3) * 2), 2));
+    g.setIndex(I);
+    g.computeVertexNormals();
+    put(new THREE.Mesh(g, m), name);
+  };
+  const shine = std('#93a5b8', { metalness: 0.9, roughness: 0.3, envMap: env, side: THREE.DoubleSide });
+  rust.side = THREE.DoubleSide;
+  for (const T of [outdoor, mine]) {
+    track(T, shine, 'rail', [
+      [
+        [-0.045, 0.27],
+        [0.045, 0.27],
+      ],
+    ]);
+    track(T, rust, 'rail-side', [
+      [
+        [-0.045, 0.27],
+        [-0.02, 0.2],
+      ],
+      [
+        [-0.02, 0.2],
+        [-0.07, 0.14],
+      ],
+      [
+        [0.045, 0.27],
+        [0.02, 0.2],
+      ],
+      [
+        [0.02, 0.2],
+        [0.07, 0.14],
+      ],
+    ]);
+  }
   {
     const L = [];
     for (let s = 1; s < trail.length - 12; s += 1.5) {
@@ -189,9 +303,25 @@ export function buildMountain({ env, dawn = false }) {
         rz = c.dx,
         x = c.x + rx * -1.7,
         z = c.z + rz * -1.7;
-      L.push(at(x, trail.stand(x, z) + 0.1, z, 0, atan2(c.dx, c.dz), 0));
+      L.push(
+        at(
+          x,
+          trail.stand(x, z) + 0.07,
+          z,
+          (hash(s, 3) - 0.5) * 0.05,
+          atan2(c.dx, c.dz) + (hash(s, 1) - 0.5) * 0.07,
+          0,
+          V(1 + (hash(s, 2) - 0.5) * 0.14, 1, 1),
+        ),
+      );
     }
-    put(instances(new THREE.BoxGeometry(1.5, 0.1, 0.2), std('#2c2927'), L, 'sleepers'));
+    // 枕木：黑木頭，邊角磨圓，朝上的那一面積霜
+    const wood = mats.emit(
+      std('#ffffff', { map: barkMap(lehmer(93381), 1, 1), roughness: 1 }),
+      `{ vec3 wn = inverseTransformDirection(normal, viewMatrix); float fr = n2(vW.xz * 5.) * .6 + n2(vW.xz * 17.) * .4; diffuseColor.rgb = mix(diffuseColor.rgb * .55, ${GL.frost} * .55, smoothstep(.42, .74, fr) * smoothstep(.6, 1., wn.y)); }`,
+      'w-sleeper',
+    );
+    put(instances(new THREE.BoxGeometry(1.7, 0.15, 0.26, 3, 1, 1), wood, L, 'sleepers'));
   }
 
   /* ---------- 渣堆：西城牆外，餘燼還亮著 ---------- */
@@ -238,8 +368,24 @@ export function buildMountain({ env, dawn = false }) {
   }
 
   /* ---------- 樹：沿路一棵棵種，遠處的山坡只放花團 ---------- */
+  // 樹根往外張開一公尺多：種在斜坡上要照下坡那一側的高度，不然根會懸空
+  const plant = (x, z, s) =>
+    min(ground(x, z), ...[0, 1, 2, 3, 4, 5].map(i => ground(x + cos(i * 1.05) * s, z + sin(i * 1.05) * s) + 0.3));
   const trees = cherries({ mats, rnd, kinds: 4, low: quality.low }),
-    roots = [];
+    roots = [],
+    // 看得到城的幾個位置：前方那一塊不種樹。[x, z, 往左右各幾度, 多遠以內]
+    VISTAS = [
+      [-352, -72, 17, 95],
+      [-334, -36, 15, 70],
+      [-410, 62, 13, 80],
+      [-386, 101, 12, 60],
+    ].map(([x, z, wide, far]) => ({ x, z, wide: (wide * PI) / 180, far, to: atan2(320 - z, 0 - x) })),
+    open = (x, z) =>
+      VISTAS.some(v => {
+        const d = hypot(x - v.x, z - v.z),
+          a = atan2(z - v.z, x - v.x) - v.to;
+        return d < v.far && abs(atan2(sin(a), cos(a))) < v.wide + 2.6 / max(4, d); // 近的樹冠寬，多讓一點
+      });
   for (let s = slagS + 6; s < mouthS - 24; s += 5.2)
     for (const side of [-1, 1]) {
       const c = trail.at(s),
@@ -247,8 +393,10 @@ export function buildMountain({ env, dawn = false }) {
         x = c.x - c.dz * q,
         z = c.z + c.dx * q;
       if (trail.near(x, z).out < 1.4 || hypot(x - PAD.x, z - PAD.z) < PAD.r + 3 || rnd() < 0.22) continue;
-      trees.grow(x, z, rr(0.85, 1.35), 4, ground(x, z) - 0.35);
-      roots.push([x, z]);
+      const keep = !open(x, z);
+      const size = rr(0.85, 1.35);
+      trees.grow(x, z, size, 4, plant(x, z, size) - 0.35, keep);
+      if (keep) roots.push([x, z]);
     }
   for (let i = 0; i < 90; i++) {
     const a = rnd() * PI * 2,
@@ -257,7 +405,8 @@ export function buildMountain({ env, dawn = false }) {
       z = PEAK.z + sin(a) * r,
       n = outdoor.near(x, z);
     if (n.out < 9 || n.out > 60 || hypot(x - PAD.x, z - PAD.z) < 26) continue;
-    trees.grow(x, z, rr(1.1, 1.7), 1.6, ground(x, z) - 0.4);
+    const size = rr(1.1, 1.7);
+    trees.grow(x, z, size, 1.6, plant(x, z, size) - 0.4, !open(x, z));
   }
   for (let i = 0; i < 3400; i++) {
     const a = rnd() * PI * 2,
@@ -294,7 +443,11 @@ export function buildMountain({ env, dawn = false }) {
       for (let j = 0; j < 9; j++) k.box(0.6, 1.1, 1.8, -199.9, 15.8, 320 + e * (7 + j * 5));
       k.box(6, 18, 3.4, -198, 0, 320 + e * 5.2);
       k.spire(2.8, 7, -198, 18, 320 + e * 5.2);
+      // 有細節的牆到這座塔為止，再過去接遠景的城牆（far-city.mjs）
+      k.tube(4.6, 4.2, 21, -196, 0, 320 + e * 50, 8);
+      k.spire(5.2, 9, -196, 21, 320 + e * 50, 8);
     }
+    put(createFarCity({ dawn, low: quality.low, gap: 50 }));
     k.box(4, 8, 8, -198, 7.6, 320);
     k.arch(7.4, 8.4, 0.8, 4.6, -198, 0, 320, PI / 2);
     k.arch(6.2, 7.6, 0.3, 5.2, -198, 0, 320, PI / 2);
@@ -415,15 +568,82 @@ export function buildMountain({ env, dawn = false }) {
       q = place(u, -8);
     for (const o of [p, q]) {
       if (trail.near(o.x, o.z).out > 2) continue;
-      k.box(0.14, 4.6, 0.14, o.x, my, o.z);
+      k.box(0.14, 4.9, 0.14, o.x, my, o.z);
+      k.spire(0.14, 0.4, o.x, my + 4.9, o.z);
+      k.box(1, 0.09, 0.09, o.x, my + 4.38, o.z, face);
       flags.push([o.x, my + 4.4, o.z]);
     }
   }
+  // 旗面：騎士團的櫻與劍，下緣剪成燕尾，被風扯得破破爛爛
+  const cloth = canvas(160, 512, (g, w, h) => {
+    const own = lehmer(93382),
+      r = (a, b) => a + own() * (b - a);
+    g.beginPath();
+    g.moveTo(3, 0);
+    g.lineTo(w - 3, 0);
+    for (let y = 0; y <= h - 14; y += 14) g.lineTo(w - 3 - r(0, y > 330 ? 11 : 4), y);
+    for (let x = w - 6; x >= w / 2; x -= 7) g.lineTo(x, h - r(0, 16) - (w - x) * 0.95);
+    for (let x = w / 2; x >= 6; x -= 7) g.lineTo(x, h - r(0, 16) - x * 0.95);
+    for (let y = h - 14; y >= 0; y -= 14) g.lineTo(3 + r(0, y > 330 ? 11 : 4), y);
+    g.closePath();
+    g.clip();
+    const f = g.createLinearGradient(0, 0, 0, h);
+    f.addColorStop(0, '#9c5a72');
+    f.addColorStop(0.6, '#7d4560');
+    f.addColorStop(1, '#4e2f49');
+    g.fillStyle = f;
+    g.fillRect(0, 0, w, h);
+    // 織紋與褪色
+    for (let i = 0; i < 1500; i++) {
+      g.fillStyle = own() < 0.5 ? `rgba(255,215,228,${r(0.01, 0.06)})` : `rgba(20,8,20,${r(0.02, 0.09)})`;
+      g.fillRect(r(0, w), r(0, h), r(1, 3), r(4, 34));
+    }
+    g.strokeStyle = g.fillStyle = 'rgba(214,224,238,.86)';
+    g.lineWidth = 3;
+    g.strokeRect(14, 12, w - 28, h + 20);
+    g.lineWidth = 1.4;
+    g.strokeRect(20, 18, w - 40, h + 20);
+    // 劍
+    const X = w / 2;
+    g.fillRect(X - 3.5, 118, 7, 190);
+    g.beginPath();
+    g.moveTo(X - 3.5, 306);
+    g.lineTo(X, 326);
+    g.lineTo(X + 3.5, 306);
+    g.fill();
+    g.fillRect(X - 26, 112, 52, 7);
+    g.fillRect(X - 3, 76, 6, 38);
+    // 五瓣櫻，疊在劍身上
+    for (let i = 0; i < 5; i++) {
+      g.save();
+      g.translate(X, 206);
+      g.rotate((i / 5) * PI * 2);
+      g.beginPath();
+      g.moveTo(0, -5);
+      g.bezierCurveTo(-25, -20, -19, -44, -5, -46);
+      g.lineTo(0, -39);
+      g.lineTo(5, -46);
+      g.bezierCurveTo(19, -44, 25, -20, 0, -5);
+      g.fillStyle = 'rgba(120,68,92,.96)';
+      g.fill();
+      g.lineWidth = 2.4;
+      g.stroke();
+      g.restore();
+    }
+    // 破洞
+    g.globalCompositeOperation = 'destination-out';
+    for (let i = 0; i < 9; i++) {
+      g.beginPath();
+      g.ellipse(r(12, w - 12), r(250, h - 60), r(1.5, 6), r(3, 15), r(-0.4, 0.4), 0, 7);
+      g.fill();
+    }
+  });
   const streamer = put(
       new THREE.InstancedMesh(
-        new THREE.PlaneGeometry(0.34, 2.6, 1, 10).translate(0, -1.3, 0),
+        new THREE.PlaneGeometry(0.86, 2.6, 5, 14).translate(0, -1.3, 0),
         new THREE.MeshStandardMaterial({
-          color: '#d99ab0', side: THREE.DoubleSide, roughness: 1, emissive: '#5a2c3a', emissiveIntensity: 0.6,
+          map: cloth, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 1, emissive: '#ffffff', emissiveMap: cloth,
+          emissiveIntensity: 0.16,
         }),
         max(1, flags.length),
       ),
@@ -431,14 +651,19 @@ export function buildMountain({ env, dawn = false }) {
     ),
     uWind = { value: 0 };
   flags.forEach(([x, y, z], i) => streamer.setMatrixAt(i, at(x, y, z, 0, face, 0)));
+  // 從橫桿垂下來；風越大揚得越高（人偶那一關靠它看風）。布面自己有皺摺，法線跟著算
   streamer.material.onBeforeCompile = q => {
     q.uniforms.uT = uT;
     q.uniforms.uWind = uWind;
     q.vertexShader = q.vertexShader
       .replace('#include <common>', '#include <common>\nuniform float uT, uWind;')
       .replace(
+        '#include <beginnormal_vertex>',
+        'float d = -position.y / 2.6, a = mix(.15, 1.35, uWind) + sin(uT * mix(1.6, 13., uWind) - d * 5.) * mix(.12, .2, uWind) * d, fold = position.x * 8. + uT * 2.2 + d * 5.;\nvec3 objectNormal = normalize(vec3(-cos(fold) * .5 * d, -sin(a), cos(a)));',
+      )
+      .replace(
         '#include <begin_vertex>',
-        '#include <begin_vertex>\n{ float d = -position.y / 2.6, a = mix(.15, 1.35, uWind) + sin(uT * mix(1.6, 13., uWind) - d * 5.) * mix(.12, .2, uWind) * d; transformed.y = -sin(1.5708 - a) * d * 2.6; transformed.z -= sin(a) * d * 2.6; }',
+        'vec3 transformed = vec3(position.x * (1. - .08 * d), -cos(a) * d * 2.6, -sin(a) * d * 2.6 + sin(fold) * .06 * d);',
       );
   };
   // 山上的碎石：落石時用

@@ -35,7 +35,7 @@ const COPY = {
     btnPlayCopied: '✓ 已複製！貼給 AI 即可潛行試玩',
     claimTitle: (pad, name) => `[Floor Claim] 認領第 ${pad} 層：${name}`,
     statusText: (s, raw) => raw,
-    cardAlt: (h) => `SAO 100 Floors 建造者 @${h} 狀態卡`,
+    cardAlt: (label) => `SAO 100 Floors 建造者 ${label} 狀態卡`,
     tierFounder: 'FOUNDER EDITION // 創始建築師',
     tierLA: (n) => `LAST ATTACK BONUS × ${n} // 終結者`,
     tierKeeper: 'FLOOR KEEPER // 樓層守護者',
@@ -74,7 +74,7 @@ const COPY = {
     btnPlayCopied: '✓ Copied! Paste into any AI to play',
     claimTitle: (pad, name) => `[Floor Claim] Claim Floor ${pad}: ${name}`,
     statusText: (s) => ({ complete: 'Aincrad Gold', beta3d: '3D Playable Beta', review: 'Spec Complete', draft: 'In Progress', open: 'Open' }[s] || 'Open'),
-    cardAlt: (h) => `SAO 100 Floors Builder Card for @${h}`,
+    cardAlt: (label) => `SAO 100 Floors Builder Card for ${label}`,
     tierFounder: 'FOUNDER EDITION // ARCHITECT',
     tierLA: (n) => `LAST ATTACK BONUS × ${n}`,
     tierKeeper: 'FLOOR KEEPER // TERRITORY CUSTODIAN',
@@ -113,7 +113,7 @@ const COPY = {
     btnPlayCopied: '✓ コピー完了！AI に貼ってすぐ冒険できます',
     claimTitle: (pad, name) => `[Floor Claim] 第 ${pad} 層 立候補：${name}`,
     statusText: (s) => ({ complete: '🟢 攻略級完成', beta3d: '🟣 3D 実機公開中', review: '🔵 仕様完了・審査中', draft: '🟡 開発中', open: '⬜ 募集中' }[s] || '⬜ 募集中'),
-    cardAlt: (h) => `SAO 100 Floors ビルダー @${h} ステータスカード`,
+    cardAlt: (label) => `SAO 100 Floors ビルダー ${label} ステータスカード`,
     tierFounder: 'FOUNDER EDITION // 創設アーキテクト',
     tierLA: (n) => `LAST ATTACK BONUS × ${n} // LA 称号`,
     tierKeeper: 'FLOOR KEEPER // 階層守護者',
@@ -510,6 +510,20 @@ let carouselPaused = false;
 let carouselElapsed = 0;
 const CAROUSEL_MS = 6500;
 
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function builderDisplayName(b) {
+  const dn = String(b?.display_name || '').trim();
+  return dn && dn.toLowerCase() !== String(b?.handle || '').toLowerCase() ? dn : '';
+}
+
 function getBuilderTier(b) {
   if (b.handle.toLowerCase() === 'waterdolphinkiller') return 'founder';
   if (Array.isArray(b.la_bonuses) && b.la_bonuses.length > 0) return 'la';
@@ -567,8 +581,10 @@ function renderBuilderStage(b, idx, total, animate = true) {
   if (cardLink) cardLink.href = `https://github.com/${b.handle}`;
   if (ghBtn) ghBtn.href = `https://github.com/${b.handle}`;
   if (cardImg) {
+    const dn = builderDisplayName(b);
+    const altLabel = dn ? `${dn} (@${b.handle})` : `@${b.handle}`;
     cardImg.src = `${BASE}/cards/${b.handle}.svg`;
-    cardImg.alt = T.cardAlt(b.handle);
+    cardImg.alt = T.cardAlt(altLabel);
   }
   if (quoteEl) {
     const q = (b.quote || '').trim();
@@ -634,6 +650,7 @@ function renderBuilderRoster() {
   if (!roster) return;
 
   const q = builderQuery.trim().toLowerCase();
+  const searchTerm = q.startsWith('@') ? q.slice(1) : q;
   filteredBuilders = allBuilders.filter(b => {
     const tier = getBuilderTier(b);
     const matchTab =
@@ -642,7 +659,12 @@ function renderBuilderRoster() {
       (activeBuilderFilter === 'la' && tier === 'la') ||
       (activeBuilderFilter === 'keeper' && (tier === 'keeper' || tier === 'la' || tier === 'founder'));
     const floorsStr = (b.floors || []).map(n => `f${String(n).padStart(3, '0')} ${n}`).join(' ');
-    const matchQ = !q || b.handle.toLowerCase().includes(q) || floorsStr.includes(q);
+    const displayName = builderDisplayName(b);
+    const handleLower = String(b.handle || '').toLowerCase();
+    const matchQ = !searchTerm
+      || handleLower.includes(searchTerm)
+      || (displayName && displayName.toLowerCase().includes(searchTerm))
+      || floorsStr.includes(searchTerm);
     return matchTab && matchQ;
   });
 
@@ -655,13 +677,16 @@ function renderBuilderRoster() {
     const tier = getBuilderTier(b);
     const emblem = getBuilderEmblem(tier);
     const brief = formatFloorsBrief(b.floors);
+    const displayName = builderDisplayName(b);
+    const primaryLabel = displayName ? escapeHtml(displayName) : `@${escapeHtml(b.handle)}`;
+    const subLabel = displayName ? `@${escapeHtml(b.handle)} · ${escapeHtml(brief)}` : escapeHtml(brief);
     return `
       <button type="button" class="builder-row ${i === 0 ? 'active' : ''}" role="option" aria-selected="${i === 0 ? 'true' : 'false'}" data-bidx="${i}">
         <div class="builder-row-main">
           <span class="builder-emblem ${tier}" aria-hidden="true">${emblem}</span>
           <div class="builder-row-text">
-            <div class="builder-handle">@${b.handle}</div>
-            <div class="builder-sub">${brief}</div>
+            <div class="builder-handle">${primaryLabel}</div>
+            <div class="builder-sub">${subLabel}</div>
           </div>
         </div>
         <span class="builder-lv">LV.${String(b.level || 1).padStart(2, '0')}</span>

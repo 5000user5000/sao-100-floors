@@ -20,7 +20,9 @@
  */
 
 import { FIREWORK_SHOWS, fireworksNear, mulberry32 } from './sky-core.js';
-import { dotsOf } from './sky-fireworks-words.js';
+// Paired loads receive the glyph function from the renderer.
+let dotsOf = new URL(import.meta.url).hash === '#paired'
+  ? undefined : (await import('./sky-fireworks-words.js')).dotsOf;
 
 const D2R = Math.PI / 180, TAU = Math.PI * 2;
 export const SHOW_S = 600;
@@ -520,7 +522,9 @@ export function starTable(n) {
  * The fireworks for one AincradSky (called by sky-render.js; THREE is the floor's own three.js).
  * Returns { mesh, update(ms), hide(), dispose() }. `plan` (year, night → shells) and `nights` are for tests.
  */
-export function createFireworks(THREE, sky, { plan = showOf, nights = FIREWORK_SHOWS } = {}) {
+export function createFireworks(THREE, sky, { plan = showOf, nights = FIREWORK_SHOWS, dotsOf: suppliedDots } = {}) {
+  // All instances share the same immutable glyphs.
+  dotsOf ??= suppliedDots;
   const shared = { uViewport: sky.meteorUniforms.uViewport, uPxScale: sky.uniforms.uPxScale };
 
   /** One draw call: `slots` shells of up to n stars, each with the shell on its way up (and a glow round it). */

@@ -1,0 +1,71 @@
+# 西林的感官規格
+floor: 1
+zone_id: "floor-001-w03-west-wood"
+zone_name: "西林"
+human_curator: "community-starter"
+ai_assisted: true
+
+physics:
+  gravity_m_s2: 9.81
+  atmospheric_pressure_kpa: 101.2
+  air_density_kg_m3: 1.224
+
+climate:
+  base_temp_c:
+    day: 17.5
+    night: 11.0
+  humidity_percent: 74
+  wind:
+    dominant_direction: "SW"
+    speed_m_s_range: [0.0, 1.8]
+    gust_character: "樹頂在響，底下不動；偶爾有一縷從最裡面往外吹，帶著花粉"
+  weather_cycle:
+    - state: "clear_sky"
+      probability: 0.66
+    - state: "passing_clouds"
+      probability: 0.20
+    - state: "gentle_shower"
+      probability: 0.14
+
+lighting:
+  sky_dome_ceiling_height_m: 420
+  sunlight_kelvin_noon: 5200
+  sunset_kelvin: 2700
+  night_ambient_source: "苗圃小屋的窗一格；最裡面沒有燈，等眼睛習慣以後，看得見一圈站著的影子"
+  steel_castle_visibility: "樹太密，看不到。水桶樹上的人說他那裡看得到一小塊"
+
+sensory_details:
+  olfactory_scents:
+    - source: "飄過來的花粉"
+      intensity: 0.45
+      note: "甜的，像曬過的梨皮，愈往裡面愈濃"
+    - source: "蒂爾達的圍裙"
+      intensity: 0.6
+      note: "青草汁、泥、一點蛋的味道，洗不掉，也沒有人想洗"
+    - source: "會走路的草靠近的時候"
+      intensity: 0.5
+      note: "像掀開很久沒有開的水缸"
+  tactile_surfaces:
+    - material: "客人身上的麻襯衫和腰上的劍"
+      friction: 0.58
+      temperature_feel: "每位客人來的那天就穿成這樣：白麻襯衫、灰色厚布背心，腰間掛著一把簡單的劍，多半是單手直劍，也有人是細劍；玩家沒有說過自己拿什麼，就是單手直劍"
+      footstep_feedback: "走路時劍鞘輕輕碰著腿；不記得自己有劍的人，低頭就看得到"
+    - material: "客人的選單"
+      friction: 0.1
+      temperature_feel: "一片浮在手前面的光，不冷不熱，別人看不到裡面寫什麼；玩家說要打開選單，就是右手兩根手指已經劃下去了，每次都會開，不必另外寫手勢"
+      footstep_feedback: "開的時候一聲很輕的鈴；往上推一下就收起來"
+    - material: "落葉"
+      friction: 0.55
+      temperature_feel: "上面是乾的，底下是濕的"
+      footstep_feedback: "沙一聲，停下來以後還會再響一下，不是自己的"
+    - material: "老樹根"
+      friction: 0.62
+      temperature_feel: "涼，長著苔"
+      footstep_feedback: "比看起來軟"
+  soundscape_layers:
+    ambient_bed: "很高的地方有風，傳到底下只剩一層悶悶的響"
+    midground_events:
+      - "拖著根走路的沙沙聲，搬七次停一下"
+      - "苗圃裡短短的嘰一聲，後面跟著四聲"
+      - "水桶碰到樹幹，咚"
+    spatial_acoustics: "聲音走不遠，樹後面的人像在另一座林子"

@@ -222,6 +222,7 @@ export function entrance({renderer,scene,camera,audio,finish}){
     }
   }
   return {
+    resume(ms){if(started)started+=ms},
     get active(){return stage!=='done'},
     key(e){
       if(e.repeat)return;

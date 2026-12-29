@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>第 38 層 M3a｜全層立體地形圖（白盒）</title>
+  <link rel="icon" href="data:,">
+  <!-- AI-assisted（Claude Code）。M3a 空間白盒：與 M1／M2 同一個 three r187 世界、公尺座標與地形函式，非正式美術。
+       入口：?view=atlas（預設，北朝上斜鳥瞰）｜?view=top（俯視）｜?qa=1（驗證表）｜?focus=地標 id｜?light=relief（製圖斜光）。
+       M3b–M8（同一世界，不重建地圖）：?view=fly（開發飛行）｜?view=walk（步行，預設林口）｜?qa=8（整合自測）
+       ｜?vp=視點 id｜?pos=x,n[,y]&az=&el=｜?tour=導覽 id｜?dev=1（開發圖層）。主畫面右上「步行探索／飛行檢視」進入，「返回地形圖」回鳥瞰。
+       M10／M11（同一世界，白盒）：實景內的科里基昂改為 v0.2 雙核心城鎮＋洞內七層階地（鳥瞰仍為封頂縮略）；林口→初見加路旁占位。
+       ?qa=10（M10／M11 自測，&m8=1 連 M8 純世界回歸）｜?vp=c-gate、c-fore、c-top、f-half、a-eave…｜?tour=town-loop、town-top、approach（尾加 ~ 為回程）。 -->
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"
+    }
+  }
+  </script>
+  <style>
+    :root { --ink: #f3ead6; --dim: #b9ae97; --line: rgba(243, 234, 214, 0.18); --glass: rgba(18, 26, 34, 0.78); --gold: #e7c36b; color-scheme: dark; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; overflow: hidden; }
+    body { font: 13px/1.5 "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, sans-serif; color: var(--ink);
+      background: radial-gradient(ellipse at 50% 36%, #3a5165 0%, #1d2a38 52%, #0b1118 100%); -webkit-user-select: none; user-select: none; }
+    #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+    #view:active { cursor: grabbing; }
+    button { font: inherit; color: inherit; }
+    .glass { background: var(--glass); border: 1px solid var(--line); border-radius: 10px; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+
+    #loading { position: fixed; inset: 0; display: grid; place-items: center; background: #0e151d; z-index: 50; letter-spacing: 0.1em; }
+    #loading.error { color: #ffb4a0; }
+    #errors { position: fixed; left: 12px; right: 12px; bottom: 12px; z-index: 60; max-height: 40vh; overflow: auto; padding: 10px 12px; background: rgba(90, 20, 14, 0.94); border: 1px solid #ff9c88; border-radius: 8px; font: 12px/1.5 ui-monospace, Consolas, monospace; white-space: pre-wrap; -webkit-user-select: text; user-select: text; }
+
+    #title { position: fixed; top: 14px; left: 16px; z-index: 5; pointer-events: none; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.6); }
+    #title h1 { margin: 0; font: 600 18px/1.25 "Noto Serif TC", "Songti TC", serif; letter-spacing: 0.14em; }
+    #title p { margin: 3px 0 0; color: var(--dim); font-size: 11.5px; letter-spacing: 0.08em; }
+    .tag { display: inline-block; margin-right: 6px; padding: 0 7px; border: 1px solid var(--line); border-radius: 99px; font-size: 11px; color: var(--dim); }
+    .tag.warn { color: #ffd596; border-color: rgba(255, 213, 150, 0.45); }
+
+    #jump { position: fixed; left: 16px; top: 76px; z-index: 6; width: 216px; height: 30px; padding: 0 8px; font: inherit; color: var(--ink); cursor: pointer; }
+    #jump option, #jump optgroup { background: #17212b; color: var(--ink); }
+    #panel { position: fixed; left: 16px; top: 114px; width: 216px; z-index: 6; padding: 10px 12px 12px; max-height: calc(100vh - 200px); overflow: auto; }
+    #panel h2 { margin: 0 0 6px; font-size: 11.5px; font-weight: 600; letter-spacing: 0.2em; color: var(--dim); display: flex; justify-content: space-between; align-items: center; }
+    #panel h2 + * { margin-top: 0; }
+    #panel-toggle { border: 0; background: none; color: var(--dim); cursor: pointer; padding: 2px 4px; font-size: 12px; }
+    #panel.collapsed { width: auto; padding: 6px 10px; }
+    #panel.collapsed #panel-body { display: none; }
+    #panel.collapsed h2 { margin: 0; }
+    .layer { display: flex; align-items: center; gap: 8px; padding: 2px 0; cursor: pointer; }
+    .layer .sw:not(.dot):not(.zone) { box-shadow: 0 0 0 1px rgba(255, 246, 220, 0.8); } /* 與圖上路線的描邊一致，深色線在深色面板上才看得見 */
+    .layer input { accent-color: var(--gold); margin: 0; width: 15px; height: 15px; }
+    .sw { flex: none; width: 26px; height: 0; border-top: 3px solid; border-radius: 2px; }
+    .sw.dash { border-top-style: dashed; }
+    .sw.dot { width: 10px; height: 10px; border: 2px solid var(--ink); border-radius: 50%; margin: 0 8px; }
+    .sw.zone { border-top: 2px dotted #fff; }
+    hr { border: 0; border-top: 1px solid var(--line); margin: 9px 0; }
+    .legend { margin: 0; padding: 0; list-style: none; color: var(--dim); font-size: 12px; }
+    .legend li { display: flex; align-items: center; gap: 8px; padding: 1px 0; }
+    .lgd.s { width: 6px; height: 6px; margin: 0 10px; background: #ff9ec4; border-radius: 50%; box-shadow: 0 0 0 1.5px #fff; }
+    .legend .sw { border-color: var(--ink); }
+    .legend .bridge { width: 26px; height: 8px; border: 0; background: #efe9d8; border-radius: 1px; position: relative; }
+    .legend .bridge::after { content: "×"; position: absolute; inset: -7px 0 0; text-align: center; color: #d2442e; font-weight: 700; font-size: 13px; }
+    .lgd { flex: none; width: 10px; height: 10px; margin: 0 8px; }
+    .lgd.v { background: var(--ink); border-radius: 50%; }
+    .lgd.p { border: 2px solid var(--ink); border-radius: 50%; }
+    .lgd.t { background: var(--gold); transform: rotate(45deg); }
+    .seg2 { display: flex; gap: 6px; margin-top: 2px; }
+    .seg2 button { flex: 1; padding: 4px 0; border: 1px solid var(--line); border-radius: 6px; background: rgba(255, 255, 255, 0.04); cursor: pointer; }
+    .seg2 button[aria-pressed="true"] { background: rgba(231, 195, 107, 0.22); border-color: rgba(231, 195, 107, 0.6); }
+
+    #tools { position: fixed; right: 14px; top: 50%; transform: translateY(-50%); z-index: 6; display: flex; flex-direction: column; gap: 6px; padding: 6px; }
+    #tools button { width: 44px; height: 40px; border: 1px solid transparent; border-radius: 8px; background: rgba(255, 255, 255, 0.05); cursor: pointer; font-size: 12px; line-height: 1.1; }
+    #tools button:hover, #tools button:focus-visible { border-color: var(--gold); outline: none; }
+    #tools button.wide { font-weight: 600; color: var(--gold); }
+    #north { position: fixed; right: 20px; top: 18px; z-index: 6; width: 52px; height: 52px; border-radius: 50%; cursor: pointer; padding: 0; }
+    #north svg { width: 100%; height: 100%; display: block; }
+
+    #foot { position: fixed; left: 16px; bottom: 14px; z-index: 5; display: flex; align-items: flex-end; gap: 14px; pointer-events: none; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8); max-width: calc(100vw - 32px); }
+    #scale { flex: none; }
+    #scale-bar { height: 7px; border: 2px solid var(--ink); border-top: 0; min-width: 20px; }
+    #scale-text { font-size: 11.5px; margin-bottom: 2px; }
+    #readout { font: 11.5px/1.5 ui-monospace, Consolas, "Noto Sans TC", monospace; color: var(--dim); white-space: pre-line; }
+
+    #card { position: fixed; right: 74px; bottom: 16px; z-index: 7; width: 300px; padding: 12px 14px; -webkit-user-select: text; user-select: text; }
+    #card h3 { margin: 0 0 2px; font: 600 16px/1.3 "Noto Serif TC", serif; letter-spacing: 0.06em; }
+    #card .st { font-size: 11.5px; color: #ffd596; }
+    #card dl { margin: 8px 0; display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; font-size: 12px; }
+    #card dt { color: var(--dim); }
+    #card dd { margin: 0; }
+    #card p { margin: 6px 0; font-size: 12px; color: var(--dim); }
+    #card .row { display: flex; gap: 6px; margin-top: 8px; }
+    #card .row button { flex: 1; padding: 6px 0; border: 1px solid var(--line); border-radius: 6px; background: rgba(255, 255, 255, 0.05); cursor: pointer; }
+    #card .row button.primary { border-color: rgba(231, 195, 107, 0.6); color: var(--gold); }
+
+    #labels { position: fixed; inset: 0; z-index: 3; pointer-events: none; overflow: hidden; }
+    /* 圓點、引線、按鈕、分區名都是 #labels 的直接子元素，位置由 m3.js 以 transform 寫入 */
+    #labels > * { position: absolute; left: 0; top: 0; will-change: transform; }
+    .dot { width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 2px rgba(10, 16, 22, 0.75); pointer-events: none; }
+    .dot.ph { background: rgba(10, 16, 22, 0.55); border: 2px solid var(--ink); }
+    .dot.tp { background: var(--gold); border-radius: 1px; border: 0; }
+    .dot.main { width: 14px; height: 14px; margin: -7px 0 0 -7px; }
+    .dot.sakura::after { content: ""; position: absolute; left: 1px; top: -9px; width: 6px; height: 6px; border-radius: 50%; background: #ff9ec4; box-shadow: 0 0 0 1.5px #fff; } /* 菱形旋轉 45° 後落在右上角：湖心島孤櫻提示 */
+    .ld { height: 0; border-top: 1.5px solid rgba(243, 234, 214, 0.9); transform-origin: 0 0; pointer-events: none; filter: drop-shadow(0 0 1px #000); }
+    .lb { height: 24px; padding: 0; border: 0; background: none; pointer-events: auto; cursor: pointer; }
+    .lb span { display: block; white-space: nowrap; padding: 0 7px; line-height: 24px; border-radius: 4px; background: rgba(12, 18, 25, 0.8); font-size: 12.5px; letter-spacing: 0.05em; color: var(--ink); }
+    .lb.tp span { color: #ffe6a6; }
+    .lb.sel span { background: rgba(231, 195, 107, 0.94); color: #1b1408; }
+    .lb.no { width: 24px; border-radius: 50%; } /* 無字時：按鈕＝圓點上的 24×24 */
+    .lb.no span { position: absolute; left: 0; top: 0; visibility: hidden; }
+    .lb.no:hover { box-shadow: 0 0 0 2px var(--gold); }
+    .lb:focus-visible { outline: 2px solid var(--gold); outline-offset: 1px; }
+    .zl { font: 600 15px/1 "Noto Serif TC", serif; letter-spacing: 0.34em; color: rgba(255, 255, 255, 0.92); text-shadow: 0 0 6px rgba(0, 0, 0, 0.9), 0 1px 2px rgba(0, 0, 0, 0.9); white-space: nowrap; pointer-events: none; }
+    .zl.dim { opacity: 0.45; }
+
+    #qa { position: fixed; top: 12px; right: 12px; bottom: 12px; width: min(560px, calc(100vw - 24px)); z-index: 20; padding: 12px 14px; overflow: auto; -webkit-user-select: text; user-select: text; font-size: 12px; }
+    #qa.mini { bottom: auto; height: 46px; overflow: hidden; }
+    #qa h2 { margin: 0 0 4px; font-size: 15px; display: flex; justify-content: space-between; gap: 8px; }
+    #qa h2 button { border: 1px solid var(--line); background: none; border-radius: 6px; cursor: pointer; padding: 0 8px; font-size: 12px; }
+    #qa h3 { margin: 12px 0 4px; font-size: 12px; letter-spacing: 0.16em; color: var(--dim); }
+    #qa table { width: 100%; border-collapse: collapse; }
+    #qa td { padding: 3px 4px; border-top: 1px solid var(--line); vertical-align: top; }
+    #qa td:first-child { width: 22px; text-align: center; }
+    #qa .ok { color: #8fe0a0; } #qa .bad { color: #ff9c88; font-weight: 700; } #qa .info { color: var(--dim); }
+    #qa .sum { padding: 8px 10px; border-radius: 8px; background: rgba(255, 255, 255, 0.06); margin: 6px 0; line-height: 1.7; }
+    #qa ol { margin: 4px 0; padding-left: 20px; } #qa li { margin: 4px 0; }
+
+    /* ---- M8 實景（飛行／步行）：進入鈕、返回鈕與操作面板 */
+    #m8-enter { position: fixed; right: 84px; top: 18px; z-index: 6; display: flex; align-items: center; gap: 6px; padding: 5px 8px; }
+    #m8-enter span { color: var(--dim); font-size: 11.5px; letter-spacing: 0.12em; }
+    #m8-enter button, #m8-bar button, #m8-bar select { height: 30px; padding: 0 10px; border: 1px solid var(--line); border-radius: 6px; background: rgba(255, 255, 255, 0.06); cursor: pointer; font: inherit; color: var(--ink); }
+    #m8-enter button.primary, #m8-bar button.primary { border-color: rgba(231, 195, 107, 0.7); color: var(--gold); font-weight: 600; }
+    #m8-enter button:hover, #m8-bar button:hover, #m8-bar button:focus-visible { border-color: var(--gold); outline: none; }
+    #m8-bar { position: fixed; left: 10px; right: 10px; top: 10px; z-index: 12; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 8px; }
+    #m8-bar select { max-width: 250px; } #m8-bar option, #m8-bar optgroup { background: #17212b; color: var(--ink); }
+    #m8-bar button[aria-pressed="true"] { background: rgba(231, 195, 107, 0.22); border-color: rgba(231, 195, 107, 0.6); }
+    #m8-bar .mode { padding: 0 9px; line-height: 28px; border-radius: 6px; background: rgba(231, 195, 107, 0.92); color: #1b1408; font-weight: 700; letter-spacing: 0.08em; }
+    #m8-status { position: fixed; left: 10px; bottom: 10px; z-index: 12; padding: 6px 10px; font: 11.5px/1.55 ui-monospace, Consolas, "Noto Sans TC", monospace; white-space: pre-line; max-width: calc(100vw - 20px); pointer-events: none; }
+    #m8-help { position: fixed; right: 10px; bottom: 10px; z-index: 12; padding: 8px 12px; font-size: 12px; line-height: 1.7; max-width: 300px; pointer-events: none; }
+    #m8-help b { color: var(--gold); font-weight: 600; }
+    #m8-toast { position: fixed; left: 50%; top: 96px; transform: translateX(-50%); z-index: 13; padding: 6px 14px; font-size: 13px; max-width: 80vw; pointer-events: none; }
+    #m8-toast.warn { border-color: #ffb07a; color: #ffd9b8; }
+    #m8-cross { position: fixed; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: rgba(255, 255, 255, 0.55); box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5); z-index: 11; pointer-events: none; }
+    #m8-stick { position: fixed; left: 22px; bottom: 96px; width: 112px; height: 112px; border-radius: 50%; background: rgba(255, 255, 255, 0.10); border: 1px solid var(--line); z-index: 12; touch-action: none; }
+    #m8-stick i { position: absolute; left: 34px; top: 34px; width: 44px; height: 44px; border-radius: 50%; background: rgba(255, 255, 255, 0.35); }
+    body.m8-on #jump, body.m8-on #panel, body.m8-on #tools, body.m8-on #north, body.m8-on #foot, body.m8-on #card, body.m8-on #labels, body.m8-on #m8-enter, body.m8-on #title { display: none !important; }
+    body.m8-on #view { cursor: crosshair; }
+
+    @media (max-width: 720px) {
+      #m8-enter { right: 8px; left: 8px; top: 76px; justify-content: center; } body.has-card #m8-enter { display: none; }
+      #m8-help { display: none; } #m8-bar select { max-width: 150px; }
+      #title { top: 8px; left: 10px; right: 70px; } #title h1 { font-size: 15px; } #title p { display: none; }
+      #panel { left: 8px; top: 40px; max-height: calc(100vh - 150px); }
+      #jump { left: 108px; right: 62px; top: 40px; width: auto; z-index: 5; }
+      /* 手機：鏡頭控制改成圖下方橫列，不再疊在圓盤上；開資料卡時移到上方 */
+      #tools { right: auto; left: 50%; top: auto; bottom: 120px; transform: translateX(-50%); flex-direction: row; padding: 4px; gap: 4px; } #tools button { width: 44px; height: 40px; }
+      body.has-card #tools { bottom: auto; top: 78px; }
+      #north { right: 10px; top: 8px; width: 44px; height: 44px; }
+      #foot { left: 8px; bottom: 8px; flex-direction: column; align-items: flex-start; gap: 4px; } #readout { font-size: 10.5px; }
+      #card { left: 8px; right: 8px; bottom: 8px; width: auto; }
+      body.has-card #foot { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="view" aria-label="第 38 層全層立體地形圖。拖曳平移，右鍵或 Shift 拖曳旋轉，滾輪縮放；觸控單指平移、雙指縮放與旋轉。"></canvas>
+  <div id="labels"></div>
+  <div id="loading" role="status"><span id="loading-text">載入模組…</span></div>
+  <div id="errors" role="alert" hidden></div>
+
+  <header id="title">
+    <h1>第 38 層　巨構峽谷・全層地形圖</h1>
+    <p><span class="tag warn">M3a 白盒・非正式美術</span><span class="tag">直徑約 6,300 m</span><span class="tag">空心標記＝可調占位</span></p>
+  </header>
+
+  <select id="jump" class="glass" aria-label="地標選單（全部地標，含遠景未顯示者）" title="地標選單：遠景未顯示的地點也能由此選取"><option value="">前往地標…</option></select>
+  <aside id="panel" class="glass" aria-label="圖層與圖例">
+    <h2><span>圖層</span><button id="panel-toggle" type="button" aria-expanded="true" aria-controls="panel-body" title="收合／展開（H）">收合</button></h2>
+    <div id="panel-body">
+      <div id="layer-list"></div>
+      <hr>
+      <ul class="legend" aria-label="圖例">
+        <li><span class="sw"></span>實線＝可走路面（已建）</li>
+        <li><span class="sw dash"></span>虛線＝規劃動線（未建）</li>
+        <li><span class="sw bridge"></span>白色巨橋＝禁止上橋</li>
+        <li><span class="lgd v"></span>既有／已驗收地點</li>
+        <li><span class="lgd p"></span>占位（位置可調）</li>
+        <li><span class="lgd t"></span>神殿（主殿較大）</li>
+        <li><span class="lgd s"></span>粉點＝湖心島孤櫻</li>
+        <li title="路線線條關閉深度測試、疊在地景（含山體與橋）之上，寬度不代表路寬；動線座標與 M1／M2 及規劃清單相同，未更動。">路線＝貼地投影示意，疊在地景上</li>
+        <li>遠景只標主要地點，拉近或用選單看全部</li>
+      </ul>
+      <hr>
+      <div class="seg2" role="group" aria-label="光照">
+        <button id="light-shared" type="button" aria-pressed="true" title="共用天空 6/21 正午主光">共用日照</button>
+        <button id="light-relief" type="button" aria-pressed="false" title="西北 34° 斜光，加強地形陰影">製圖斜光</button>
+      </div>
+    </div>
+  </aside>
+
+  <button id="north" class="glass" type="button" title="指北針：點一下轉回北朝上（N）" aria-label="指北針，點一下轉回北朝上">
+    <svg viewBox="0 0 52 52" aria-hidden="true"><g id="north-needle"><path d="M26 7 L32 27 L26 23 L20 27 Z" fill="#e7533c"/><path d="M26 45 L32 25 L26 29 L20 25 Z" fill="#f3ead6" opacity="0.55"/><text x="26" y="19" text-anchor="middle" font-size="0" fill="#fff">N</text></g><text x="26" y="50" text-anchor="middle" font-size="0">N</text></svg>
+  </button>
+  <nav id="tools" class="glass" aria-label="鏡頭控制">
+    <button id="t-full" class="wide" type="button" title="回全圖（0）">全圖</button>
+    <button id="t-top" type="button" title="切換俯視／斜鳥瞰（T）">俯視</button>
+    <button id="t-rl" type="button" title="向左旋轉 45°（Q）" aria-label="向左旋轉">⟲</button>
+    <button id="t-rr" type="button" title="向右旋轉 45°（E）" aria-label="向右旋轉">⟳</button>
+    <button id="t-in" type="button" title="拉近（+）" aria-label="拉近">＋</button>
+    <button id="t-out" type="button" title="拉遠（−）" aria-label="拉遠">－</button>
+  </nav>
+
+  <footer id="foot">
+    <div id="scale"><div id="scale-text">—</div><div id="scale-bar"></div></div>
+    <div id="readout" aria-live="off"></div>
+  </footer>
+  <section id="card" class="glass" hidden aria-label="地標資料"></section>
+
+  <!-- M8 實景：進入（鳥瞰主畫面右上）與操作面板（進入後顯示） -->
+  <div id="m8-enter" class="glass" role="group" aria-label="進入實景探索">
+    <span>實景</span>
+    <button id="m8-walk" class="primary" type="button" title="同一張地圖的地面步行：人眼 1.62 m，自林口開始（?view=walk）">🚶 步行探索</button>
+    <button id="m8-fly" type="button" title="開發用自由飛行檢視（?view=fly）">✈ 飛行檢視</button>
+  </div>
+  <section id="m8-hud" hidden aria-label="實景操作">
+    <div id="m8-bar" class="glass">
+      <button id="m8-back" class="primary" type="button" title="回到全層地形圖（Esc）">← 返回地形圖</button>
+      <span id="m8-mode-tag" class="mode">步行</span>
+      <button id="m8-mode" type="button" title="飛行↔步行（F）。切回步行會落回最後安全路面">切換飛行／步行</button>
+      <select id="m8-view" aria-label="視點（開發跳轉，不算步行成功）" title="視點：開發跳轉，不列為步行成功"><option value="">視點（開發跳轉）…</option></select>
+      <select id="m8-tour" aria-label="沿路導覽路線"><option value="">沿路導覽…</option></select>
+      <button id="m8-tour-go" type="button" title="自起點沿路自走，與手動相同的碰撞（T）">▶ 導覽</button>
+      <button id="m8-stop" type="button" title="停止移動與導覽（空白鍵）">■ 停止</button>
+      <button id="m8-reset" type="button" title="回到本模式的起始位置與方向（R）">重置</button>
+      <button id="m8-safe" type="button" title="跳到最近的安全節點（G；開發跳轉）">回最近安全點</button>
+      <button id="m8-land" type="button" title="飛行時：在鏡頭正下方落地；不可站立處改落最近安全點（L）">鏡頭下方落地</button>
+      <button id="m8-dev" type="button" aria-pressed="false" title="顯示路線、活動帶、預留點等開發標記（M）；預設隱藏，古道不以路標揭露">開發圖層</button>
+      <button id="m8-run" type="button" aria-pressed="false" title="步行固定用跑步速度 14 m/s（V）">常跑</button>
+      <button id="m8-copy" type="button" title="複製可重現目前位置與方向的網址（C）">複製網址</button>
+    </div>
+    <div id="m8-cross"></div>
+    <div id="m8-toast" class="glass" role="status" hidden></div>
+    <div id="m8-status" class="glass" aria-live="off"></div>
+    <div id="m8-help" class="glass"></div>
+    <div id="m8-stick" hidden><i></i></div>
+  </section>
+  <section id="qa" class="glass" hidden aria-label="QA 驗證表"></section>
+
+  <script>
+    window.__m3Error = function (title, detail) {
+      var box = document.getElementById('errors'), row = document.createElement('div'), b = document.createElement('b');
+      b.textContent = title + '：';
+      row.append(b, ' ' + (detail && detail.stack ? detail.stack : String(detail)));
+      box.append(row); box.hidden = false;
+      console.error('[M3] ' + title, detail);
+    };
+    addEventListener('error', function (e) {
+      if (e.target && e.target !== window && e.target.src) window.__m3Error('資源載入失敗', e.target.src);
+      else window.__m3Error('執行錯誤', e.error || e.message);
+    }, true);
+    addEventListener('unhandledrejection', function (e) { window.__m3Error('未處理的 Promise 錯誤', e.reason); });
+  </script>
+  <script>
+    // 本機開發伺服器（python -m http.server）不送 Cache-Control，瀏覽器會自行把舊的 .js 當成「還新鮮」直接用，連 F5 都不詢問伺服器：
+    // 改版後就可能「新檔配舊檔」一起跑（第十二步的路面閃爍就是舊的 m14-geo.js 又鋪了一層石路）。
+    // 所以在本機先沿著 import 逐檔向伺服器核對（no-cache：沒改過只回 304），全部確認後才啟動；正式網站不走這一步。
+    (function () {
+      var local = /^(localhost|\[::1\]|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(location.hostname), seen = {};
+      function check(first) { // 廣度走訪；模組彼此有循環引用，不能逐層互等
+        return new Promise(function (done) {
+          var left = 0;
+          (function visit(url) {
+            if (seen[url]) return; seen[url] = 1; left++;
+            fetch(url, { cache: 'no-cache' }).then(function (r) { return r.ok ? r.text() : ''; }, function () { return ''; }).then(function (t) {
+              (t.match(/['"]\.\/m\d+[\w-]*\.js['"]/g) || []).forEach(function (q) { visit(new URL(q.slice(1, -1), url).href); });
+              if (!--left) done();
+            });
+          })(first);
+        });
+      }
+      (local ? check(new URL('./m3.js', location.href).href) : Promise.resolve()).then(function () { return import('./m3.js'); }).catch(function (e) {
+        window.__m3Error('模組圖載入失敗', 'm3.js 或其依賴（m3-world、m8-world、m1-world、m2-world、three r187、共用天空）無法取得；請檢查網路與 Console／Network 404。' + (e && e.message ? e.message : ''));
+        document.getElementById('loading-text').textContent = '模組載入失敗';
+      });
+    })();
+  </script>
+</body>
+</html>

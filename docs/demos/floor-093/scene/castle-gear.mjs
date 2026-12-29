@@ -55,10 +55,6 @@ export function gearUp(k) {
         else for (const e of [-1, 1]) k.box(0.03, 0.26, 0.03, X + e * 0.05, 1.46 - long, z + 0.1, 0, e * 0.2);
       }
     },
-    // 盤起來的鎖鏈與鋼索
-    coil(x, z, i) {
-      for (let j = 0; j < 4; j++) ring(0.46 - (j % 2) * 0.04, 0.085, x, 0.09 + j * 0.16, z, i + j);
-    },
     // 風箱：木板夾著皮，管口朝高爐
     bellows(x, z, f) {
       for (let j = 0; j < 4; j++) k.box(1.5 - j * 0.12, 0.09, 1 - j * 0.1, x, 0.35 + j * 0.2, z, f, (j - 1.5) * 0.07);

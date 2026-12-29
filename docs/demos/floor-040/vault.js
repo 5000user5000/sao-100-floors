@@ -1,7 +1,8 @@
+// F040 co-creation | AI assisted
 // Original Floor 040 architecture, guardian rig and visual cues.
 import * as T from 'three';
 import {put,shape,box,sphere,paint,lit,beam,tile,batch} from './world.js';
-import {landings,pillars,sectorWidth,stairsHeight} from './encounter.mjs';
+import {warned,collapseSize,landings,pillars,sectorWidth,stairsHeight} from './encounter.mjs';
 
 const V=T.Vector3,pi=Math.PI,tau=pi*2;
 const ring=(g,m,x,y,z,r,w=.06)=>shape(g,new T.TorusGeometry(r,w,6,64),m,x,y,z);
@@ -13,7 +14,7 @@ function vaultLight(scene){
   scene.fog=new T.Fog(0x1a2a40,14,59);
   scene.add(new T.HemisphereLight(0xcdeaff,0x88766b,1.25));
   const light=put(scene,new T.DirectionalLight(0xffeed1,2.12),-8,21,12);
-  light.castShadow=true;light.shadow.mapSize.set(1536,1536);
+  light.castShadow=true;light.shadow.mapSize.set(2048,2048);
   Object.assign(light.shadow.camera,{left:-24,right:24,bottom:-24,top:24,near:.1,far:76});
   light.shadow.normalBias=.035;light.shadow.bias=-.00025;
   put(scene,new T.DirectionalLight(0x67bfff,1.65),6,13,-9);
@@ -23,7 +24,7 @@ function palette(m){
   const rock=tile(m.labyrinthStoneMat,1,1);
   rock.color.set(0x999da9);
   const paving=tile(m.plazaCobbleMat,10,10);paving.color.set(0x767987);
-  return {gold,rock,paving,iron:m.wroughtIronMat,blue:lit(0x7bebff),fire:lit(0xffbc58),cloth:paint(0x722139)};
+  return {gold,rock,paving,iron:m.wroughtIronMat,blue:lit(0x7bebff,true),fire:lit(0xffbc58,true),cloth:paint(0x722139)};
 }
 function doorway(g,t,x,y,z){
   const gate=group(g,x,y,z);
@@ -50,11 +51,17 @@ function column(g,t,x,z,h,r){
   }
 }
 // Tower 23F: two offset, elevated inspection walks between cell galleries.
+const flameTip=new T.ConeGeometry(.16,.55,7);
 function flame(g,t,x,y,z){
+  const sparks=new T.BufferGeometry(),coords=[];
+  for(let i=0;i<7;i++)coords.push(.16*Math.sin(i*7),i*.135,.11*Math.cos(i*2));
+  sparks.setAttribute('position',new T.Float32BufferAttribute(coords,3));
+  const embers=put(g,new T.Points(sparks,new T.PointsMaterial({size:.041,color:0xffb449})),x,y+.78,z);
+  embers.onBeforeRender=()=>{embers.rotation.y=performance.now()*.004;embers.position.y=y+.84+.18*Math.sin(performance.now()*.006+x)};
   disc(g,t.iron,x,y-.23,z,.093,.67);
   disc(g,t.gold,x,y+.06,z,.21,.13);
   sphere(g,t.fire,x,y+.37,z,.172,.35,.172);
-  shape(g,new T.ConeGeometry(.16,.55,7),t.fire,x,y+.65,z).rotation.z=-.17;
+  shape(g,flameTip,t.fire,x,y+.65,z).rotation.z=-.17;
 }
 function cellWall(g,t,x,z,a,n,levels,y=0){
   const wing=group(g,x,y,z);wing.rotation.y=a;
@@ -74,8 +81,10 @@ function cellWall(g,t,x,z,a,n,levels,y=0){
     }
   }
 }
+const chainGeometry=new T.TorusGeometry(.35,.079,6,14);
 function chain(g,t,x,z,y,n,dx=0){
-  const geo=new T.TorusGeometry(.35,.079,6,14);
+  g=group(g,x,y+n*.56,z);g.userData.swayWeight=.005;x=z=0;y=-n*.56;
+  const geo=chainGeometry;
   for(let i=0;i<n;i++){
     const o=shape(g,geo,t.iron,x+dx*i,y+i*.56,z);
     o.scale.set(.76,1.12,1);
@@ -268,8 +277,26 @@ export function guardian(scene,small){
     for(let i=0;i<3;i++)box(fist,core,(i-1)*.205,-.52,.465,.05,.62,.08);
     return {k,leg,ankle,arm,fist};
   });
-  return {root,pose(e,t){
-    const load=e.mode==='wind'||e.mode==='turn';
+  // F040 co-creation | AI assisted. Each plate separates in its parent frame.
+  const pieces=[];
+  root.traverse(mesh=>{
+    if(!mesh.isMesh)return;
+    if(mesh.geometry.type==='TorusGeometry'||mesh.geometry.type==='OctahedronGeometry')mesh.castShadow=false;
+    const i=pieces.length,theta=i*2.39996;
+    const mat=mesh.material=mesh.material.clone();
+    pieces.push({mesh,mat,alpha:mat.opacity,transparent:mat.transparent,
+      pos:mesh.position.clone(),rot:mesh.quaternion.clone(),
+      v:new V(Math.sin(theta)*(2+i%3),1+i%5,Math.cos(theta)*3)});
+  });
+  return {root,fracture(t){
+    for(const {mesh,mat,pos,rot,v,alpha,transparent} of pieces){
+      mesh.position.copy(pos).addScaledVector(v,t);
+      mesh.position.y-=3*t*t;
+      mesh.quaternion.copy(rot);mesh.rotateZ(t*v.x);mesh.rotateX(t*v.z);
+      mat.transparent=transparent||t>0;mat.opacity=alpha*(1-t*t);
+    }
+  },pose(e,t){
+    const load=warned(e);
     const a=load?1-e.left/e.duration:0;
     const swing=e.mode==='rest'?Math.max(0,1-(e.duration-e.left)*2.8):0;
     const turning=e.mode==='turn';
@@ -278,7 +305,7 @@ export function guardian(scene,small){
     gem.rotation.y=t*2;
     wheels[0].scale.setScalar(1+Math.sin(t*4)*.045);
     body.rotation.y=dir*(a*.76-swing*1.2);
-    body.rotation.x=swing*.29+(e.mode==='rest'?.19:0);
+    body.rotation.x=e.mode==='down'?1.23:swing*.29+(e.mode==='rest'?.19:0);
     body.position.y=2.2+.05*Math.sin(t*3)+a*.16;
     for(const {k,leg,ankle,arm,fist} of joints){
       arm.rotation.z=k*(.24+(dir===k?a*1.18+swing*.81:0));
@@ -291,11 +318,30 @@ export function guardian(scene,small){
 }
 export function effects(scene){
   const red=new T.MeshBasicMaterial({color:0xff4927,side:T.DoubleSide,transparent:true,opacity:.38,depthWrite:false});
+  // Diagonal stripes remain readable without any red/green distinction.
+  const pattern=document.createElement('canvas');pattern.width=pattern.height=64;
+  const ink=pattern.getContext('2d');ink.fillStyle='#fff';ink.fillRect(0,0,64,64);
+  ink.fillStyle='#555';
+  for(let i=-64;i<128;i+=32){
+    ink.beginPath();ink.moveTo(i,0);ink.lineTo(i+10,0);ink.lineTo(i+74,64);ink.lineTo(i+64,64);ink.fill();
+  }
+  red.map=new T.CanvasTexture(pattern);red.map.wrapS=red.map.wrapT=T.RepeatWrapping;red.map.repeat.set(4,4);
   const zone=group(scene,0,0,0);
   const sector=shape(zone,new T.RingGeometry(.12,1,60,1,pi/2-sectorWidth/2,sectorWidth),red,0,.052,0);
   sector.rotation.x=pi/2;sector.castShadow=false;
   const edge=shape(zone,new T.RingGeometry(.976,1,60,1,pi/2-sectorWidth/2,sectorWidth),lit(0xffb683),0,.062,0);
   edge.material.side=T.DoubleSide;edge.rotation.x=pi/2;edge.castShadow=false;
+  const markers=Array.from({length:5},()=>{
+    const mark=new T.Group();scene.add(mark);
+    const disk=shape(mark,new T.CircleGeometry(1,48),red,0,.065,0);
+    const rim=shape(mark,new T.RingGeometry(.94,1,48),edge.material,0,.074,0);
+    for(const m of [disk,rim]){m.rotation.x=-pi/2;m.castShadow=false}
+    return mark;
+  });
+  const stripe=group(scene,0,0,0);
+  const strip=shape(stripe,new T.PlaneGeometry(3.2,16),red,0,.07,8);
+  strip.rotation.x=-pi/2;strip.castShadow=false;
+  for(const x of [-1.56,1.56])box(stripe,edge.material,x,.08,8,.08,.02,16);
   const trail=(color,r,width)=>{
     const m=new T.MeshBasicMaterial({color,transparent:true,opacity:.8,side:T.DoubleSide,depthWrite:false});
     const pivot=group(scene,0,0,0);
@@ -331,9 +377,22 @@ export function effects(scene){
     update(dt,f){
       const e=f.enemy;
       zone.visible=!f.result&&(e.mode==='wind'||e.mode==='turn');
+      const cells=e.mode==='cave'?e.cells:e.mode==='stomp'?[e]:[];
+      markers.forEach((m,i)=>{
+        m.visible=!f.result&&!!cells[i];
+        if(m.visible){
+          m.position.set(cells[i].x,0,cells[i].z);
+          const r=e.mode==='stomp'?6.3:collapseSize(e);m.scale.set(r,1,r);
+        }
+      });
+      stripe.visible=!f.result&&e.mode==='chain';
+      stripe.position.set(e.x,0,e.z);stripe.rotation.y=e.yaw;
       zone.position.set(e.x,0,e.z);zone.scale.set(e.radius,1,e.radius);
       zone.rotation.y=e.yaw;
-      red.opacity=.22+.4*(1-e.left/e.duration);
+      const contrast=document.body.classList.contains('highContrast');
+      red.color.set(contrast?0xffd22d:0xff4927);
+      edge.material.color.set(contrast?0xffffff:0xffb683);
+      red.opacity=(contrast?.43:.22)+.4*(1-e.left/e.duration);
       cover.visible=f.cover>0;cover.position.set(f.ally.x,.08,f.ally.z);
       for(const s of [them,us]){
         s.life-=dt;s.pivot.visible=s.life>0;

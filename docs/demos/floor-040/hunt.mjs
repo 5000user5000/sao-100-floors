@@ -1,22 +1,27 @@
+// F040 co-creation | AI assisted
 // Field combat is independent of the practice rooms. World coordinates are x and s=-z.
 import {advance,gate,walkable} from './jaileum.mjs';
 import {arts} from './encounter.mjs';
+import {equipment,inventory} from './shop.mjs';
 
 export const saveKey='aincrad.f040.hunt.v1';
 export const required=level=>Math.round(120*level**1.85);
 export const capacity=h=>100+10*(h.level-56);
 export const points=h=>3*(h.level-56)-h.str-h.agi;
 export const speedBonus=h=>1+Math.min(.3,h.agi*.015);
+export const moveBonus=h=>speedBonus(h)+h.bag.boots*equipment.boots;
 export const distance=(a,b)=>Math.hypot(a.x-b.x,a.s-b.s);
 export const respawn=9;
 
 export function playerStats(raw){
-  const initial={level:56,xp:0,col:0,kills:0,str:0,agi:0};
+  const initial={level:56,xp:0,col:0,kills:0,str:0,agi:0,bag:inventory()};
   try{
     const obj=JSON.parse(raw);
-    if(!Object.keys(initial).every(k=>Number.isSafeInteger(obj[k])&&obj[k]>=0))return initial;
+    const fields=['level','xp','col','kills','str','agi'];
+    if(!fields.every(k=>Number.isSafeInteger(obj[k])&&obj[k]>=0))return initial;
     if(obj.level<56||obj.level>100||points(obj)<0||obj.xp>=required(obj.level))return initial;
-    for(const k of Object.keys(initial))initial[k]=obj[k];
+    for(const k of fields)initial[k]=obj[k];
+    initial.bag=inventory(obj.bag);
   }catch{}
   return initial;
 }
@@ -59,7 +64,7 @@ function allowed(p,m,locked){
   return p.s>gate&&m&&m.hp>0&&distance(p,m)<=15&&clearPath(p,m,locked);
 }
 function calm(m){
-  m.aggro=false;m.charge=m.cool=0;
+  m.dash=null;m.aggro=false;m.charge=m.cool=0;
 }
 export function createHunt(stats=playerStats()){
   return {stats,hp:capacity(stats),get max(){return capacity(this.stats)},mobs:spawn(),target:null,move:'',age:0,queue:'',auto:false,rest:0,clock:0,hit:0};
@@ -96,7 +101,7 @@ function stepTo(a,b,step,locked){
 // advance() subdivides motion so a frame can never skip a wall or the locked grille.
 export function tickHunt(h,p,locked,dt,moving=false,held=false){
   const events=[];
-  if(dt<=0)return events;
+  if(dt<=0||h.hp<=0)return events;
   h.clock+=dt;
   const st=h.stats;
   if(h.target&&!allowed(p,h.target,locked))interrupt(h);
@@ -104,6 +109,7 @@ export function tickHunt(h,p,locked,dt,moving=false,held=false){
   if(p.s<=gate)h.hp=capacity(st);
   if(held&&!h.move&&!h.queue)request(h,p,locked);
   for(const m of h.mobs){
+    m.drop=Math.max(0,(m.drop||0)-dt);
     m.flash=Math.max(0,m.flash-dt);
     if(m.wait>0){
       m.wait=Math.max(0,m.wait-dt);
@@ -111,21 +117,36 @@ export function tickHunt(h,p,locked,dt,moving=false,held=false){
       continue;
     }
     const gap=distance(p,m);
+    const hearing=m.index===2?8:4.2;
+    if(!m.aggro&&gap<=hearing&&allowed(p,m,locked)){m.aggro=true;m.cool=m.index===2?0:.69}
     if(m.aggro&&(!allowed(p,m,locked)||distance(m.home,p)>18))calm(m);
     const old={x:m.x,s:m.s};
     if(m.aggro){
       m.dir=Math.atan2(p.x-m.x,m.s-p.s);
       m.cool=Math.max(0,m.cool-dt);
-      if(m.charge>0){
+      if(m.dash&&m.charge===0){
+        stepTo(m,m.dash,dt*14,locked);m.dash.time-=dt;
+        if(distance(m,p)<1.6||m.dash.time<=0||distance(m,m.dash)<.2){
+          if(distance(m,p)<1.6){
+            const amount=Math.max(1,m.power+4-st.bag.vest*equipment.vest);
+            h.hp=Math.max(0,h.hp-amount);h.rest=4;events.push({type:'hurt',m,amount});
+          }
+          m.dash=null;m.cool=2.2;
+          if(!h.hp){relocate(h);events.push({type:'down'});return events}
+        }
+      }else if(m.charge>0){
         m.charge=Math.max(0,m.charge-dt);
-        if(!m.charge){
+        if(!m.charge&&!m.dash){
           if(gap<=2.65){
-            h.hp=Math.max(0,h.hp-m.power);h.rest=4;
-            events.push({type:'hurt',m,amount:m.power});
+            const amount=Math.max(1,m.power-st.bag.vest*equipment.vest);
+            h.hp=Math.max(0,h.hp-amount);h.rest=4;
+            events.push({type:'hurt',m,amount});
             if(!h.hp){relocate(h);events.push({type:'down'});return events}
           }
           m.cool=1.45;
         }
+      }else if(m.index===2&&gap>3&&gap<8.1&&!m.cool){
+        m.charge=.88;m.dash={x:p.x,s:p.s,time:.65};
       }else if(gap>1.72)stepTo(m,p,Math.min(gap-1.7,dt*3.9),locked);
       else if(!m.cool)m.charge=.65;
     }else{
@@ -143,7 +164,7 @@ export function tickHunt(h,p,locked,dt,moving=false,held=false){
   if(!h.move&&(h.queue||h.auto)){
     if(distance(p,m)>2.15){
       if(moving){interrupt(h);return events}
-      stepTo(p,m,Math.min(distance(p,m)-1.85,dt*7*speedBonus(st)),locked);
+      stepTo(p,m,Math.min(distance(p,m)-1.85,dt*7*moveBonus(st)),locked);
       return events;
     }
     h.move=h.queue||'slash';h.age=0;h.queue='';h.hit=0;
@@ -153,11 +174,11 @@ export function tickHunt(h,p,locked,dt,moving=false,held=false){
   while(h.hit<art.hits.length&&h.age>=art.hits[h.hit]){
     h.hit++;
     if(distance(p,m)>3.15||!clearPath(p,m,locked))continue;
-    const amount=Math.min(Math.ceil(m.hp),art.damage+5+2*(st.level-56)+st.str*2);
+    const amount=Math.min(Math.ceil(m.hp),art.damage+5+2*(st.level-56)+st.str*2+st.bag.bracer*equipment.bracer);
     m.hp=Math.max(0,Math.ceil(m.hp)-amount);m.aggro=true;m.flash=.17;h.rest=3;
     events.push({type:'hit',m,amount});
     if(!m.hp){
-      m.wait=respawn;calm(m);
+      m.wait=respawn;m.drop=1.1;calm(m);
       const gains=earn(st,m);
       if(gains.levels)h.hp=capacity(st);
       events.push({type:'kill',m,...gains});

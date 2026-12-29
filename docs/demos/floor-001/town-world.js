@@ -44,6 +44,22 @@ import {
 
 function skipCast(node) { if (node.isMesh) node.castShadow = false; }
 
+function disposeTree(root) {
+  if (!root) return;
+  const seen = new Set();
+  const drop = (x) => { if (x && !seen.has(x)) { seen.add(x); x.dispose(); } };
+  root.traverse(o => {
+    if (!o.isMesh) return;
+    drop(o.geometry);
+    drop(o.skeleton);
+    for (const m of [o.material].flat()) {
+      if (!m) continue;
+      for (const t of Object.values(m)) if (t?.isTexture) drop(t);
+      drop(m);
+    }
+  });
+}
+
 const WEAPONS = {
   sword: { id: 'sword', name: '新手單手直劍', bladeLen: 1.18, bladeCol: 0xdbe4ef, width: 0.068 },
   rapier: { id: 'rapier', name: '精鋼細劍', bladeLen: 1.28, bladeCol: 0xedf2f7, width: 0.028 },
@@ -243,8 +259,9 @@ function createSunlitEnvMap(renderer) {
   gnd.position.y = -5;
   envScene.add(gnd);
   const rt = pmrem.fromScene(envScene, 0.04);
+  disposeTree(envScene);
   pmrem.dispose();
-  return rt.texture;
+  return rt;
 }
 
 function buildSwordsmanRig(coatHex, trimHex, weaponKey = 'sword', hairHex = 0x161922) {
@@ -451,8 +468,10 @@ export class Floor001TownWorld {
 
     this.scene = new THREE.Scene();
     this.scene.fog = new THREE.FogExp2(0x88b9de, 0.0024);
+    this._envRT = null;
     try {
-      this.scene.environment = createSunlitEnvMap(this.renderer);
+      this._envRT = createSunlitEnvMap(this.renderer);
+      this.scene.environment = this._envRT.texture;
       this.scene.environmentIntensity = 0.85;
     } catch {
       this.scene.environment = null;
@@ -464,11 +483,16 @@ export class Floor001TownWorld {
         const pmrem = new THREE.PMREMGenerator(this.renderer);
         pmrem.compileEquirectangularShader();
         const envRT = pmrem.fromEquirectangular(hdrTex);
+        const prevEnvRT = this._envRT;
+        this._envRT = envRT;
         this.scene.environment = envRT.texture;
+        prevEnvRT?.dispose();
         this._hdrLoaded = true;
         this.scene.environmentIntensity = this._targetEnvIntensity(this.sharedSky?.lighting.night ?? 0, this.timeKey === 'warning');
         hdrTex.dispose();
         pmrem.dispose();
+      }, undefined, (err) => {
+        console.warn('[Floor 001] HDRI env map load failed, keeping sunlit fallback:', err);
       });
     } catch {}
 
@@ -1673,7 +1697,9 @@ export class Floor001TownWorld {
     const rig = this.playerRig;
     // Prefer the authored town animation and retain the shared auto-rig as fallback.
     const pRes = await loadTownPlayer();
-    if (pRes && this.playerRig === rig) {
+    if (pRes && this.playerRig !== rig) {
+      disposeTree(pRes.group);
+    } else if (pRes) {
       this.playerRig.body.visible = false;
       pRes.group.traverse(skipCast);
       this.playerRig.root.add(pRes.group);
@@ -1683,7 +1709,9 @@ export class Floor001TownWorld {
       const wepFile = this.weaponKey === 'rapier' ? 'weapon_rapier.glb' : 'weapon_straight_sword.glb';
       const wepRole = this.weaponKey === 'rapier' ? 'weapon_rapier' : 'weapon_sword';
       const wRes = await loadSmartGlb(wepFile, { targetHeight: 1.18, role: wepRole });
-      if (wRes && this.playerRig === rig) {
+      if (wRes && this.playerRig !== rig) {
+        disposeTree(wRes.group);
+      } else if (wRes) {
         // Canon SAO Kirito back scabbard: Hilt UP over RIGHT shoulder (-X, +Y), leather scabbard
         // strapped flush along his diagonal back baldric down toward his LEFT hip (+X, -Y)!
         const scabbardGroup = new THREE.Group();
@@ -2008,9 +2036,12 @@ export class Floor001TownWorld {
     if (!WEAPONS[key]) return;
     this.weaponKey = key;
     try { localStorage.setItem('sao_f001_weapon', key); } catch {}
-    const pos = this.playerRig.root.position.clone();
-    const rot = this.playerRig.root.rotation.y;
-    this.scene.remove(this.playerRig.root);
+    const oldRoot = this.playerRig.root;
+    const pos = oldRoot.position.clone();
+    const rot = oldRoot.rotation.y;
+    this.scene.remove(oldRoot);
+    disposeTree(oldRoot);
+    this.playerGlbRig = null;
     this.playerRig = buildSwordsmanRig(0x171a22, 0xd8b878, key, 0x151822);
     this.playerRig.root.position.copy(pos);
     this.playerRig.root.rotation.y = rot;
