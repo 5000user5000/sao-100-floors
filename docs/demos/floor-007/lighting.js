@@ -6,6 +6,13 @@
 // （該管線受 floor-041 啟發，credit: @michaelthwan）；只借機制，本層色票與常夏設定不變，不搬資產。
 export function createFloorLighting(renderer, scene, camera, badgeEl, perfTier = null) {
   const ecoParam = new URLSearchParams(location.search).get('eco');
+  // V1 色彩試作（旗標制）：?tone=agx|aces 切 composite 色調曲線，?exposure= 曝光倍率；
+  // 無旗標 toneMode=0 逐字現行。AgX/ACES 為 shader 近似（RT 為 UnsignedByte 線性截斷，
+  // 非真 HDR 管線），供同機位 A/B 選方向，不宣稱與 renderer 內建曲線等價。
+  const toneParam = new URLSearchParams(location.search).get('tone');
+  const toneMode = toneParam === 'agx' ? 1 : toneParam === 'aces' ? 2 : 0;
+  const exposureParam = parseFloat(new URLSearchParams(location.search).get('exposure'));
+  const exposure = Number.isFinite(exposureParam) ? Math.min(3, Math.max(0.2, exposureParam)) : (toneMode ? 0.85 : 1); // 0.85 為舊截圖後處理近似掃描起點，實機待校
   const lowEnd = Math.min(innerWidth, innerHeight) < 480 && (navigator.hardwareConcurrency || 8) <= 4;
   const touchNarrow = Math.min(innerWidth, innerHeight) < 640 && matchMedia('(pointer: coarse)').matches; // provisional，待實機 p95 驗
   // perfTier 由 index 的 detectPerfTier 統一判定（eco／mobile／desktop）；
@@ -76,7 +83,9 @@ export function createFloorLighting(renderer, scene, camera, badgeEl, perfTier =
       varying vec2 coord;
       uniform sampler2D picture, depth, light;
       uniform vec2 texel, stretch, frustum;
-      uniform float dusk, dawn, warning;
+      uniform float dusk, dawn, warning, toneMode, exposure;
+      vec3 acesApprox(vec3 x){ return clamp(x*(2.51*x+.03)/(x*(2.43*x+.59)+.14),0.,1.); }
+      vec3 agxApprox(vec3 x){ x=max(x,vec3(0.)); vec3 l=clamp((log2(x+1e-5)+12.47)/16.5,0.,1.); vec3 t=l*l*(3.-2.*l); return pow(t,vec3(2.2)); }
       float zAt(vec2 uv){
         float d=texture2D(depth,uv).r;
         return frustum.x*frustum.y/(frustum.y+d*(frustum.x-frustum.y));
@@ -114,8 +123,9 @@ export function createFloorLighting(renderer, scene, camera, badgeEl, perfTier =
         float ao=contact();
         c*=mix(vec3(.94,.96,1.),vec3(1.),ao)*ao;
         c+=glow*(.145+.24*dusk+.08*warning)*(1.-c*.81);
-        c=pow(max(vec3(0.),c),vec3(.45455));
-        c=mix(c,c*c*(3.-2.*c),.23);
+        if(toneMode>1.5){ c=acesApprox(c*exposure); c=pow(c,vec3(.45455)); }
+        else if(toneMode>.5){ c=pow(agxApprox(c*exposure),vec3(.45455)); }
+        else { c=pow(max(vec3(0.),c*exposure),vec3(.45455)); c=mix(c,c*c*(3.-2.*c),.23); }
         c+=vec3(.021,.025,.06)*(1.-c)*(1.-.56*dusk);
         c*=vec3(.996,1.,1.01); // grade 往海濱冷白靠，不再加暖
         c*=mix(vec3(1.),vec3(1.03,.99,.94),dawn); // dawn 微暖只在 mood 明示時
@@ -124,7 +134,8 @@ export function createFloorLighting(renderer, scene, camera, badgeEl, perfTier =
         gl_FragColor=vec4(c,1.);
       }`, {
         picture: { value: surface.texture }, depth: { value: surface.depthTexture },
-        light: { value: lightRT.texture }, frustum, dusk, dawn, warning, texel, stretch
+        light: { value: lightRT.texture }, frustum, dusk, dawn, warning, texel, stretch,
+        toneMode: { value: toneMode }, exposure: { value: exposure }
       });
     const curSize = new THREE.Vector2();
     let nightMix = night ? 1 : 0;
