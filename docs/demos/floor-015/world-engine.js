@@ -48,7 +48,7 @@ import {
   createFloor15Stalls,
   createFloor15Puzzle
 } from './floor-systems.js';
-import { Floor015WorldAudio } from './world-audio.js';
+import { Floor015WorldAudio, pursuitActive } from './world-audio.js';
 import {
   WEAPONS, ITEMS, MATERIALS, LANDMARKS, TIDE_PHASES, WEATHERS,
   MONSTER_DEFS, NPC_DEFS, loadPersistedState, persistState, payReward, onRewardRepeat
@@ -5775,7 +5775,7 @@ export class Floor015WorldEngine {
       this.audio.updateEnvironment({ world: this, landmarks: LANDMARKS,
         zone: this.currentSurface.zone,
         waterY: this.waterY,
-        windSpeed: w.wind, rain: w.rain, safe: this.currentSurface.safe, fighting: this.elapsed - this.lastFoeAt < 5,
+        windSpeed: w.wind, rain: w.rain, safe: this.currentSurface.safe, fighting: pursuitActive(this.elapsed, this.lastFoeAt),
         pillarHz: this.pillarHz,
         nearHollow: Math.hypot(this.playerPos.x - HOLLOW.x, this.playerPos.z - HOLLOW.z) < 32,
         calibrated: this.state.world_flags.flag_f015_resonance_pipes_calibrated,

@@ -67,7 +67,7 @@ export class Acoustics {
     this.ambience=ambience;
     this.active=new Map();
     this.reset();
-    this.ready=decode(this.ctx,'places',mix.abort.signal).then(buffer=>{
+    this.ready=mix.localOnly ? Promise.resolve() : decode(this.ctx,'places',mix.abort.signal).then(buffer=>{
       if (!mix.closed) this.bank=buffer;
     }).catch(()=>{}); // Optional detail. Core foley and the warning lane stay live.
   }

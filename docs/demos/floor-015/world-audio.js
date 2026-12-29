@@ -6,6 +6,10 @@ import { jumpContact, contact } from './action-sounds.js';
 import { sceneFor } from './tide-score.js';
 import { connectSharedSfx } from './shared-sfx.js';
 
+export function pursuitActive(elapsed, lastFoeAt) {
+  return elapsed - lastFoeAt < 5;
+}
+
 export class Floor015WorldAudio {
   constructor() {
     this.ctx = null;
@@ -18,7 +22,7 @@ export class Floor015WorldAudio {
     this.muted = false;
     this.effectsLevel = 0.7;
     this.ambientLevel = 0.8;
-    this.mode = 'town'; // 'town' | 'field_low' | 'field_surge' | 'labyrinth'
+    this.mode = null;
     this.bgmTimer = null;
     this.step = 0;
     this._noiseBuf = null;
@@ -158,7 +162,7 @@ export class Floor015WorldAudio {
 
   /** Update real-time environmental acoustics based on zone, water height, wind & flags */
   updateEnvironment({ world, landmarks, zone, waterY, windSpeed, pillarHz, nearHollow, calibrated, elapsed, safe, fighting, rain }) {
-    if (!this.ctx || this.ctx.state !== 'running') return;
+    if (this.closed || !this.ctx || this.ctx.state !== 'running') return;
     const now = this.ctx.currentTime;
 
     // Wind & sea wash scales with wind speed & elevation
@@ -196,14 +200,17 @@ export class Floor015WorldAudio {
   }
 
   warn(player, target, camera) {
-    this.mix?.cue('warning',{...locate(player,target,camera,blocked(player,target,this.mix.space.grid)),group:'tell'});
+    if (!this.mix || this.closed || this.ctx.state !== 'running') return;
+    const pos = locate(player,target,camera,blocked(player,target,this.mix.space.grid));
+    if (!this.mix.cue('warning',{...pos,group:'tell'})) this.playUiPing(640);
     this.mix?.focus(.46,.65);
   }
 
   playDodge(evaded=false,wet=false) {
     this.mix?.space.motion('roll');
     const key=evaded ? 'evade' : wet ? 'wetRoll' : 'dodge';
-    if (!this.shared(key) && key!=='dodge') this.shared('dodge');
+    if (this.shared(key) || (key!=='dodge' && this.shared('dodge'))) return;
+    this.playFootstep(wet ? 'water' : 'grass');
   }
 
   jump(landing,surface,wet) { jumpContact(this,landing,surface,wet); }
@@ -220,7 +227,7 @@ export class Floor015WorldAudio {
     else this.playUiPing(550);
   }
 
-  playCharge() { this.shared('hero_charge'); }
+  playCharge() { if (!this.shared('hero_charge')) this.playUiPing(460); }
 
   playDeepGearPulse() {
     if (!this.ctx) return;
@@ -295,6 +302,7 @@ export class Floor015WorldAudio {
 
   playFootstep(surface = 'basalt') {
     if (!this.ctx || this.ctx.state !== 'running') return;
+    if (this.ctx.currentTime < this.mix?.nextFoot) return;
     const step = contact(surface);
     if (this.shared(step, { pitch: 0.93 + Math.random() * 0.14 })) return;
     const now = this.ctx.currentTime;
@@ -621,6 +629,7 @@ export class Floor015WorldAudio {
   }
 
   stopBgm() {
+    this.mode = null;
     this._stopSynthBgm();
     this.mix?.music.stop(.56);
   }
@@ -628,7 +637,7 @@ export class Floor015WorldAudio {
   dispose() {
     this._stopSynthBgm();
     this.closed = true;
-    this.boss?.dispose();
+    this.mode = null;
     this.mix?.dispose();
     this.ctx?.close().catch(() => {});
   }

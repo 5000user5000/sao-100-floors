@@ -23,7 +23,7 @@ export const CUTS = {
   "foam": [19.733, 2.104],
   "spray": [21.913, 0.654],
   "puddle": [22.643, 0.604],
-  "drip": [23.323, 0.814],
+  "drip": [23.323, 0.814], // Reserved for isolated drops. The cavern bed already includes water.
   "suck": [24.213, 1.304],
   "grit": [25.593, 0.564],
   "boom": [26.233, 0.934],

@@ -120,11 +120,15 @@ export class TidalFoley {
     this.music = new Channel(this.ctx,this.duck);
     this.air = bus(this.ctx, engine.ambBus, hall ? .77 : 1);
     this.bed = new Channel(this.ctx, this.air);
+    this.localOnly = engine.shared.disabled;
+    this.space = new Acoustics(this,engine.ambBus);
+    if (this.localOnly) {
+      this.ready = Promise.resolve();
+      return;
+    }
     const reflections = room(this.ctx, this.out, hall);
     this.echo = reflections.echo;
     this.tail = reflections.tail;
-
-    this.space = new Acoustics(this,engine.ambBus);
     engine.shared.steps();
     this.ready = decode(this.ctx,'foley',this.abort.signal).then(b => {
       if (!this.closed) this.bank = b;
@@ -133,6 +137,7 @@ export class TidalFoley {
   }
 
   environment(inside, gain) {
+    if (this.localOnly) return;
     if (this.inside !== inside) {
       this.inside = inside;
       this.bed.play(inside?'cavern':'coast',1.8);
@@ -153,9 +158,20 @@ export class TidalFoley {
   // The sound source travels with the new rolling wall, independently of
   // Crassus. Only update its parameters at ~30Hz and fade before recycling.
   wave(wall, player, camera) {
-    if (!this.bank || this.closed || wall.life <= 0) return;
+    if (!this.bank || this.closed) return;
     const ctx = this.ctx, t = ctx.currentTime;
+    if (wall.life <= 0) {
+      const v = wall.audio;
+      if (v) {
+        wall.audio = null;
+        v.volume.gain.setTargetAtTime(0,t,.009);
+        v.src.stop(t+.045);
+      }
+      return;
+    }
+    if (ctx.state !== 'running') return;
     if (!wall.audio) {
+      if (this.voices.size >= 36 || wall.audioEnded) return;
       const src = ctx.createBufferSource(), volume = ctx.createGain();
       const pan = ctx.createStereoPanner?.();
       volume.gain.value = 0;
@@ -166,8 +182,10 @@ export class TidalFoley {
       else volume.connect(this.out);
       const voice = {src,g:volume,group:'wave'};
       this.voices.add(voice);
-      wall.audio = {volume,pan,next:t};
+      wall.audio = {src,volume,pan,next:t};
       src.onended = () => {
+        wall.audioEnded = true;
+        wall.audio = null;
         this.voices.delete(voice);
         src.disconnect();
         volume.disconnect();
@@ -192,7 +210,9 @@ export class TidalFoley {
       step_grass:['spray',.09,1.04], step_mud:['puddle',.16,.71],
       step_salt:['chip',.15,1.32], step_stone:['nick',.11,.86]
     }[surface];
-    this.layers([['thud',recorded ? .065 : .17,1.37], [...toe,.034]],{pitch,pan:this.side});
+    const layers = [['thud',recorded ? .065 : .17,1.37]];
+    if (toe) layers.push([...toe,.034]);
+    this.layers(layers,{pitch,pan:this.side});
   }
 
   stroke(weapon,skill,index,final) {

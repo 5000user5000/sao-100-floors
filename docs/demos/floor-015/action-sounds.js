@@ -53,10 +53,14 @@ export function contact(surface, wet) {
 
 export function jumpContact(engine, landing, surface, wet) {
   const mix = engine.mix;
-  if (!mix) return;
+  if (!mix || engine.closed) return;
   const step = contact(surface,wet);
   const played = engine.shared.contact(step, {pitch:landing ? .87 : 1.27, gain:landing ? 1.15 : .71});
-  if (!played) mix.foot(step,landing ? .87 : 1.27);
+  if (!played) {
+    if (mix.bank) mix.foot(step,landing ? .87 : 1.27);
+    else if (engine.playFootstep) engine.playFootstep(wet ? 'water' : surface);
+    else engine.playStep(wet);
+  }
   mix.cue(landing ? 'land' : 'spring');
   if (landing) mix.nextFoot = engine.ctx.currentTime + .145;
 }

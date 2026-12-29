@@ -26,7 +26,7 @@ export class Floor015AudioEngine {
     this.sfxBus = null;
     this.muted = false;
     this.bgmTimer = null;
-    this.bgmPhase = 1;
+    this.bgmPhase = null;
     this.step = 0;
     this.heroicUntil = 0;
     this._noiseBuf = null;
@@ -359,7 +359,10 @@ export class Floor015AudioEngine {
   }
 
   playStep(wet) {
-    if (this.ctx) this.shared(wet ? 'step_water' : 'step_stone', { pitch: 0.95 + Math.random() * 0.1 });
+    if (this.closed || this.ctx?.state !== 'running' || this.ctx.currentTime < this.mix?.nextFoot) return;
+    if (!this.shared(wet ? 'step_water' : 'step_stone', { pitch: 0.95 + Math.random() * 0.1 })) {
+      this._noise(wet ? .17 : .09,{freq:wet ? 1200 : 470,endFreq:170,gain:.12});
+    }
   }
 
   playDodge(wet=false) {
@@ -634,7 +637,7 @@ export class Floor015AudioEngine {
   }
 
   setPhase(phase) {
-    if (this.mix && !this.closed && this.bgmPhase !== phase) return this.scorePhase(phase);
+    if (this.mix && !this.closed && this.bgmPhase != null && this.bgmPhase !== phase) return this.scorePhase(phase);
   }
 
   _stopSynthBgm() {
@@ -645,6 +648,7 @@ export class Floor015AudioEngine {
   }
 
   stopBgm() {
+    this.bgmPhase = null;
     this._stopSynthBgm();
     this.mix?.music.stop(.23);
     this.mix?.hush('wave');
