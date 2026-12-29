@@ -1,6 +1,6 @@
 // 到達地點時浮現的大字地名：這裡決定「叫什麼、配哪一句、什麼時候顯示」，畫面在 world-ui.js 的 onPlaceTitle。
 // 外圈地點的名稱與短句沿用 disc/places.js；這裡只補核心峽谷。版面參考第 68 層的地名效果。
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 
 /** 核心峽谷：鍵是 getFloor15Surface 的 zoneZh 去掉括號後的文字。[中文名, 中文短句, 英文名, 英文短句] */
 export const CORE_TITLES = {
