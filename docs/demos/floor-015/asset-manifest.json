@@ -137,6 +137,15 @@
       "author": "Lun8211",
       "note": "第 15 層外圈地形、人物與地圖資料"
     },
+    "disc/data/herd.bin": {
+      "revision": "a7fa2a2fa73f2dba324ad538675979ba28b0cfae",
+      "bytes": 1293173,
+      "sha256": "f3f765cba369080aa8eb862b1e9b6776e77863f4dad32e7552b3a4b6300509ec",
+      "blob": "bf51ec06cba6b6079adfe83702010f03415ee34a",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "外圈牲畜（牛、綿羊、山羊）的網格與骨架資料，由 disc/herd.js 讀取。以 Claude Code 協助製作"
+    },
     "disc/data/map.webp": {
       "revision": "3950d943315b48166bd767a2f14960eb6e0b607a",
       "bytes": 338712,

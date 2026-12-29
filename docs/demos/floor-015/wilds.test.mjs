@@ -3,7 +3,7 @@
 // 執行：node --test docs/demos/floor-015/wilds.test.mjs（資料與規則檢查；沒有畫面，也不代表實機手感）
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { registerHooks } from 'node:module';
 const lib = new URL('../floor-041/three.module.min.js', import.meta.url).href;
@@ -54,7 +54,8 @@ test('farms: every milker sits beside a cow at a stool, with a bucket under the 
   assert.ok(farm.milkers.length >= 8); for (const [look, x, z] of farm.milkers) { assert.ok(['fisher', 'matron'].includes(look)); const near = (n, r) => farm.props.some((p) => p[0] === n && Math.hypot(p[1] - x, p[2] - z) < r); assert.ok(near('stool', 0.1) && near('bucket', 1)); assert.ok(farm.cows.some((c) => c[5] === 1 && Math.hypot(c[0] - x, c[1] - z) < 1.1)); }
   for (const p of farm.props) assert.ok(props[p[0]], p[0]);
   const b = gunzipSync(readFileSync(url('milking.bin'))), n = b.readUInt32LE(0), h = JSON.parse(b.subarray(4, 4 + n)); for (const c of h) { assert.equal(c.len, c.frames * c.joints * 12); assert.ok(4 + n + c.at + c.len * 2 <= b.length); } assert.deepEqual(h.map((c) => c.name).sort(), ['fisher', 'matron']);
-  assert.ok(statSync(url('herd.bin')).size < 3 * 2 ** 20);
+  // herd.bin 放在資產倉（#684），主倉與 CI 沒有原檔時改看清單登記的大小
+  const size = existsSync(url('herd.bin')) ? statSync(url('herd.bin')).size : JSON.parse(readFileSync(new URL('./asset-manifest.json', import.meta.url), 'utf8')).files['disc/data/herd.bin']?.bytes; assert.ok(size > 0 && size < 3 * 2 ** 20);
 });
 test('salt pans: a flight of steps joins each terrace to a neighbour, feet on one floor and landing over the next', () => {
   const s = json('scene_saltworks.json'), steps = s.i.filter((e) => e[0] === 'salt_steps'); assert.ok(steps.length >= 26);
