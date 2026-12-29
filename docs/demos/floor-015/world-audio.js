@@ -1,38 +1,20 @@
-/**
- * SAO 100 Floors — Floor 015 Adaptive Open-World Soundscape & Music Engine
- * Faithfully synthesizes floors/floor-015/audio.md via Web Audio API (zero extra binary assets):
- * - Brinehold Town:    98 BPM · 3/4 · E Dorian (Bouzouki/Guitar pluck + warm cello tide swell)
- * - Crustflat Field:   84 BPM (Low Tide) -> 116 BPM (Rising Surge) · 4/4 · D minor
- * - Sunken Labyrinth:  64 BPM · 5/4 · C minor (Col legno clicks, metallic groan, water drips)
- * - Continuous Hollow Steel-Pillar Acoustic Resonance (68 Hz -> 132 Hz) + 60s Deep Gear Heartbeat
- * - E2 (82.41 Hz) Twin-Pendulum Bronze Harbor Bell with 1.9s Canyon Echo
- * - Surface-aware Footsteps (Salt Crust crunch / Wet Mud / Basalt / Wood), Cableway Winch, Combat SFX
- */
-
-import { BgmCrossfader } from '../../shared/audio/bgm-player.js?v=1';
+// ai_assisted: true · human_reviewed: false
+// Salt canyon mix. Retain the floor's procedural instruments for offline fallback.
+import { TidalFoley, locate } from './tidal-foley.js';
+import { blocked } from './acoustics.js';
+import { jumpContact, contact } from './action-sounds.js';
+import { sceneFor } from './tide-score.js';
 import { connectSharedSfx } from './shared-sfx.js';
+
+export function pursuitActive(elapsed, lastFoeAt) {
+  return elapsed - lastFoeAt < 5;
+}
 
 export class Floor015WorldAudio {
   constructor() {
     this.ctx = null;
     this.shared = connectSharedSfx(this); // S09 files first, the synthesised sounds below as fallback
-    this.bgm = new BgmCrossfader({
-      tracks: {
-        town: '../floor-001/audio/floor-001-town-beginnings.ogg',
-        field_low: '../floor-001/audio/floor-001-emerald-plains.ogg',
-        field_surge: '../floor-001/audio/floor-001-field-combat.ogg',
-        labyrinth: '../floor-001/audio/floor-001-boss-illfang.ogg'
-      },
-      baseVolumes: {
-        town: 0.36,
-        field_low: 0.38,
-        field_surge: 0.44,
-        labyrinth: 0.42
-      },
-      fadeInMs: 1600,
-      fadeOutMs: 1200,
-      onFallback: (id) => { this._startSynthBgm(id); }
-    });
+    this.closed = false;
     this.master = null;
     this.bgmBus = null;
     this.ambBus = null;
@@ -40,7 +22,7 @@ export class Floor015WorldAudio {
     this.muted = false;
     this.effectsLevel = 0.7;
     this.ambientLevel = 0.8;
-    this.mode = 'town'; // 'town' | 'field_low' | 'field_surge' | 'labyrinth'
+    this.mode = null;
     this.bgmTimer = null;
     this.step = 0;
     this._noiseBuf = null;
@@ -55,13 +37,21 @@ export class Floor015WorldAudio {
   }
 
   ensure() {
+    if (this.closed) return null;
     if (!this.ctx) {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return null;
       this.ctx = new AC();
       this.master = this.ctx.createGain();
       this.master.gain.value = this.muted ? 0 : 0.65;
-      this.master.connect(this.ctx.destination);
+      const compressor = this.ctx.createDynamicsCompressor();
+      compressor.threshold.value = -8;
+      compressor.knee.value = 4;
+      compressor.ratio.value = 8;
+      compressor.attack.value = .003;
+      compressor.release.value = .14;
+      this.master.connect(compressor);
+      compressor.connect(this.ctx.destination);
 
       // SAO Critical HP (<20%) Lowpass Filter Bus (22kHz normal -> 420Hz lowpass tension!)
       this._critFilter = this.ctx.createBiquadFilter();
@@ -71,20 +61,21 @@ export class Floor015WorldAudio {
       this._critFilter.connect(this.master);
 
       this.bgmBus = this.ctx.createGain();
-      this.bgmBus.gain.value = 0.24 * this.ambientLevel;
+      this.bgmBus.gain.value = 0.57 * this.ambientLevel;
       this.bgmBus.connect(this._critFilter);
 
       this.ambBus = this.ctx.createGain();
-      this.ambBus.gain.value = 0.26 * this.ambientLevel;
+      this.ambBus.gain.value = 0.43 * this.ambientLevel;
       this.ambBus.connect(this._critFilter);
 
       this.sfxBus = this.ctx.createGain();
       this.sfxBus.gain.value = 0.80 * this.effectsLevel;
       this.sfxBus.connect(this.master);
 
+      this.mix = new TidalFoley(this,false);
       this._initContinuousBeds();
     }
-    if (this.ctx.state === 'suspended') {
+    if (!document.hidden && this.ctx.state === 'suspended') {
       this.ctx.resume().catch(() => {});
     }
     return this.ctx;
@@ -102,6 +93,22 @@ export class Floor015WorldAudio {
 
   _initContinuousBeds() {
     const ctx = this.ctx;
+    const rain = ctx.createBufferSource(), filter = ctx.createBiquadFilter();
+    rain.buffer = this._getNoiseBuffer();
+    rain.loop = true;
+    filter.type = 'bandpass';
+    filter.frequency.value = 3100;
+    filter.Q.value = .54;
+    this.rain = ctx.createGain();
+    this.rain.gain.value = 0;
+    rain.connect(filter).connect(this.rain).connect(this.ambBus);
+    rain.start(0,.61);
+    const fifth = ctx.createOscillator();
+    fifth.frequency.value = 102;
+    this.fifth = ctx.createGain();
+    this.fifth.gain.value = 0;
+    fifth.connect(this.fifth).connect(this.ambBus);
+    fifth.start();
     // 1. Continuous Fjord Wind & Sea Ambience
     const wSrc = ctx.createBufferSource();
     wSrc.buffer = this._getNoiseBuffer();
@@ -138,7 +145,6 @@ export class Floor015WorldAudio {
 
   setMuted(flag) {
     this.muted = !!flag;
-    this.bgm?.setMuted?.(this.muted);
     if (this.master && this.ctx) {
       this.master.gain.setTargetAtTime(this.muted ? 0 : 0.65, this.ctx.currentTime, 0.05);
     }
@@ -147,17 +153,16 @@ export class Floor015WorldAudio {
   setLevels(effects = 0.7, ambient = 0.8) {
     this.effectsLevel = Math.max(0, Math.min(1, Number(effects) || 0));
     this.ambientLevel = Math.max(0, Math.min(1, Number(ambient) || 0));
-    this.bgm?.setMasterVolume?.(this.ambientLevel);
     if (!this.ctx) return;
     const now = this.ctx.currentTime;
     if (this.sfxBus) this.sfxBus.gain.setTargetAtTime(0.80 * this.effectsLevel, now, 0.04);
-    if (this.ambBus) this.ambBus.gain.setTargetAtTime(0.26 * this.ambientLevel, now, 0.04);
-    if (this.bgmBus) this.bgmBus.gain.setTargetAtTime(0.24 * this.ambientLevel, now, 0.04);
+    if (this.ambBus) this.ambBus.gain.setTargetAtTime(0.43 * this.ambientLevel, now, 0.04);
+    if (this.bgmBus) this.bgmBus.gain.setTargetAtTime(0.57 * this.ambientLevel, now, 0.04);
   }
 
   /** Update real-time environmental acoustics based on zone, water height, wind & flags */
-  updateEnvironment({ zone, waterY, windSpeed, pillarHz, nearHollow, calibrated, elapsed }) {
-    if (!this.ctx || this.ctx.state !== 'running') return;
+  updateEnvironment({ world, landmarks, zone, waterY, windSpeed, pillarHz, nearHollow, calibrated, elapsed, safe, fighting, rain }) {
+    if (this.closed || !this.ctx || this.ctx.state !== 'running') return;
     const now = this.ctx.currentTime;
 
     // Wind & sea wash scales with wind speed & elevation
@@ -181,16 +186,48 @@ export class Floor015WorldAudio {
       this.playDeepGearPulse();
     }
 
-    // Switch BGM layer automatically
-    let desired = 'town';
-    if (zone === 'labyrinth' || zone === 'quench_vault') desired = 'labyrinth';
-    else if (zone === 'crustflat' || zone === 'rivet_hollow' || zone === 'fen' || zone === 'cliffline') {
-      desired = waterY > 2.2 ? 'field_surge' : 'field_low';
+    const desired = sceneFor({zone, safe, waterY, fighting, previous:this.mode});
+    const inside = zone === 'labyrinth' || zone === 'disc_cave' || zone === 'quench_vault' || nearHollow;
+    if (world) this.mix.space.world(world,landmarks,windSpeed,rain,inside);
+    this.mix.environment(inside, inside ? 1.35 : safe ? .81 : Math.min(1,.35+waterY*.12));
+    this.rain.gain.setTargetAtTime(rain && !inside ? .074 : 0,now,.48);
+    this.fifth.gain.setTargetAtTime(calibrated && nearHollow && waterY<.8 ? .064 : 0,now,.37);
+    if (this.candidate !== desired) {
+      this.candidate = desired;
+      this.since = now;
     }
-    if (desired !== this.mode) {
-      this.startBgm(desired, calibrated);
-    }
+    if (this.mode !== desired && now-this.since >= (fighting ? .13 : 1.18)) this.startBgm(desired);
   }
+
+  warn(player, target, camera) {
+    if (!this.mix || this.closed || this.ctx.state !== 'running') return;
+    const pos = locate(player,target,camera,blocked(player,target,this.mix.space.grid));
+    if (!this.mix.cue('warning',{...pos,group:'tell'})) this.playUiPing(640);
+    this.mix?.focus(.46,.65);
+  }
+
+  playDodge(evaded=false,wet=false) {
+    this.mix?.space.motion('roll');
+    const key=evaded ? 'evade' : wet ? 'wetRoll' : 'dodge';
+    if (this.shared(key) || (key!=='dodge' && this.shared('dodge'))) return;
+    this.playFootstep(wet ? 'water' : 'grass');
+  }
+
+  jump(landing,surface,wet) { jumpContact(this,landing,surface,wet); }
+  block() { if (!this.shared('block')) this.playHit(true); }
+  draw(key) { if (!this.shared(key)) this.playUiPing(960); }
+  ladder(down) {
+    if (!this.shared('rungs',{pitch:down ? .82 : 1.08})) this.playFootstep('wood');
+  }
+  mine() { if (!this.shared('mine')) this.playHit(true); }
+  chest(paid) {
+    if (this.shared('unlock')) {
+      if (paid) this.shared('coins');
+    } else if (paid) this.playQuestComplete();
+    else this.playUiPing(550);
+  }
+
+  playCharge() { if (!this.shared('hero_charge')) this.playUiPing(460); }
 
   playDeepGearPulse() {
     if (!this.ctx) return;
@@ -213,11 +250,7 @@ export class Floor015WorldAudio {
   playBronzeBell(strikes = 1, baseHz = 82.41) {
     const ctx = this.ensure();
     if (!ctx) return;
-    // Briefly duck BGM like audio.md spec so bronze bell cuts cleanly
-    if (this.bgmBus) {
-      this.bgmBus.gain.setTargetAtTime(0.09 * this.ambientLevel, ctx.currentTime, 0.08);
-      this.bgmBus.gain.setTargetAtTime(0.24 * this.ambientLevel, ctx.currentTime + strikes * 1.1 + 1.6, 0.4);
-    }
+    this.mix.focus(strikes * .78 + .63,.42);
     const partials = [
       { r: 1.0, a: 0.24, d: 3.1 },
       { r: 2.0, a: 0.16, d: 2.3 },
@@ -269,7 +302,8 @@ export class Floor015WorldAudio {
 
   playFootstep(surface = 'basalt') {
     if (!this.ctx || this.ctx.state !== 'running') return;
-    const step = { salt_crust: 'step_salt', salt_mud: 'step_mud', slime: 'step_mud', water: 'step_water', wood: 'step_wood', grass: 'step_grass' }[surface] || 'step_stone';
+    if (this.ctx.currentTime < this.mix?.nextFoot) return;
+    const step = contact(surface);
     if (this.shared(step, { pitch: 0.93 + Math.random() * 0.14 })) return;
     const now = this.ctx.currentTime;
     const src = this.ctx.createBufferSource();
@@ -307,6 +341,7 @@ export class Floor015WorldAudio {
     const now = ctx.currentTime;
     const osc = ctx.createOscillator();
     const g = ctx.createGain();
+    this.mix.cue('winch',{pitch:reinforced ? .78 : 1.06,gain:reinforced ? .72 : 1});
     osc.type = reinforced ? 'triangle' : 'sawtooth';
     osc.frequency.setValueAtTime(reinforced ? 110 : 210, now);
     osc.frequency.linearRampToValueAtTime(reinforced ? 140 : 320, now + 0.45);
@@ -320,7 +355,8 @@ export class Floor015WorldAudio {
     osc.start(now); osc.stop(now + 0.7);
   }
 
-  playSlash(isSkill = false) {
+  playSlash(isSkill = false, weapon='sword', index, final=false) {
+    if (this.mix?.stroke(weapon,isSkill,index,final)) return;
     const ctx = this.ensure();
     if (!ctx) return;
     if (this.shared(isSkill ? 'skill' : 'slash', { pitch: 0.94 + Math.random() * 0.12 })) return;
@@ -371,6 +407,7 @@ export class Floor015WorldAudio {
   playParryClash() {
     const ctx = this.ensure();
     if (!ctx) return;
+    this.mix?.focus(.22,.53);
     if (this.shared('parry', { pitch: 0.94 + Math.random() * 0.12 })) return;
     const now = ctx.currentTime;
     const pitchMult = Math.pow(2, ((Math.random() * 240 - 120) / 1200));
@@ -480,6 +517,7 @@ export class Floor015WorldAudio {
   }
 
   playUiPing(pitch = 880) {
+    if (this.mix?.cue('ui',{pitch:pitch/880})) return;
     const ctx = this.ensure();
     if (!ctx) return;
     const now = ctx.currentTime;
@@ -512,15 +550,13 @@ export class Floor015WorldAudio {
     });
   }
 
-  startBgm(mode = 'town') {
+  async startBgm(mode = 'town') {
+    if (!this.ensure()) return;
     this.mode = mode;
-    if (this.bgm) {
-      this._stopSynthBgm();
-      this.bgm.unlock?.();
-      this.bgm.play?.(mode, { fadeInMs: 1400, fadeOutMs: 1100 });
-      return;
+    this._stopSynthBgm();
+    if (await this.mix.music.play(mode,mode==='field_surge'?.61:1.52) === false) {
+      this._startSynthBgm(mode);
     }
-    this._startSynthBgm(mode);
   }
 
   _startSynthBgm(mode = 'town') {
@@ -593,12 +629,16 @@ export class Floor015WorldAudio {
   }
 
   stopBgm() {
+    this.mode = null;
     this._stopSynthBgm();
-    this.bgm?.stop?.({ fadeMs: 600 });
+    this.mix?.music.stop(.56);
   }
 
   dispose() {
     this._stopSynthBgm();
-    this.bgm?.destroy?.();
+    this.closed = true;
+    this.mode = null;
+    this.mix?.dispose();
+    this.ctx?.close().catch(() => {});
   }
 }
