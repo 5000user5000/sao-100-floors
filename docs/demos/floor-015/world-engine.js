@@ -567,7 +567,7 @@ export class Floor015WorldEngine {
   _initFrameCost() {
     updateVisibleMatrices(this.scene);
     this.updateFootContact = footContact(this);
-    this.lightSlots = createLightSlots(this.scene, 3);
+    this.lightSlots = createLightSlots(this.scene, 0);
     this.lightSlots.update(0, this.playerPos, true);
     this.instanceCuller = createInstanceCuller(this.scene);
     this.smallMeshCuller = createSmallMeshCuller(this.scene);
@@ -1177,11 +1177,9 @@ export class Floor015WorldEngine {
           float edgeAlpha = smoothstep(edgeStart, edgeStart + 0.34, waterDepth);
           float alpha = clamp(mix(0.72, 0.96, depthExt) + foam * 0.16, 0.0, 0.96) * edgeAlpha;
 
-          gl_FragColor = vec4(pow(max(vec3(0.0), col), vec3(2.2)), alpha);
+          vec3 outCol = max(vec3(0.0), col);
           // Display encoding comes before fog: three.js passes the fog colour already encoded on this path.
-          if (uLinearOut < 0.5) {
-            gl_FragColor.rgb = pow(max(vec3(0.0), gl_FragColor.rgb), vec3(0.45455));
-          }
+          gl_FragColor = vec4(uLinearOut < 0.5 ? outCol : pow(outCol, vec3(2.2)), alpha);
           #include <fog_fragment>
         }
       `

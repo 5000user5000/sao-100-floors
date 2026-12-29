@@ -317,12 +317,17 @@ function sinkTerrainUnderGorge(terrain, ramps) {
     }
     return false;
   };
+  const buried = new Uint8Array(attr.count);
   for (let j = 0; j < n; j++) {
     for (let i = 0; i < n; i++) {
       const k = j * n + i, x = a[k * 3], z = a[k * 3 + 2];
       if (z < GORGE_MESH_Z[0] || z > GORGE_MESH_Z[1]) continue;
       const d = x < 0 ? gorgeWestX(z) - x : x - gorgeEastX(z);
-      if (d < 0) { a[k * 3 + 1] = -2.5; continue; }
+      if (d < 0) {
+        a[k * 3 + 1] = -2.5;
+        if (d < -1.0 && z > GORGE_MESH_Z[0] + 4 && z < GORGE_MESH_Z[1] - 4) buried[k] = 1;
+        continue;
+      }
       const face = x < 0
         ? (x > -147 ? Math.abs(z - westUpperZ(x)) : 1e9)
         : (x < 140 ? Math.abs(z - eastUpperZ(x)) : 1e9);
@@ -341,6 +346,21 @@ function sinkTerrainUnderGorge(terrain, ramps) {
   }
   attr.needsUpdate = true;
   setDrawnGround(a);
+  // Prune triangles whose 3 vertices are ALL buried under gorge meshes (eliminates hidden double terrain overdraw).
+  const idx = terrain.geometry.index;
+  if (idx) {
+    const oldArr = idx.array;
+    const kept = [];
+    for (let t = 0; t + 2 < oldArr.length; t += 3) {
+      const i0 = oldArr[t], i1 = oldArr[t + 1], i2 = oldArr[t + 2];
+      if (buried[i0] && buried[i1] && buried[i2]) continue;
+      kept.push(i0, i1, i2);
+    }
+    if (kept.length < oldArr.length) {
+      const Typed = oldArr.constructor;
+      terrain.geometry.setIndex(new THREE.BufferAttribute(new Typed(kept), 1));
+    }
+  }
 }
 
 /* ----------------------------------------------------------------------------
@@ -978,11 +998,22 @@ export function buildFloor15Scene({
       material.side = THREE.DoubleSide;
       material.vertexColors = false;
       for (const t of [material.map, material.normalMap, material.roughnessMap]) if (t) t.anisotropy = 8;
+      // Split opaque stone/cliff trim (no discard -> full Early-Z) from DECK_MODULES (rail see-through sight.patch).
+      const deckMat = material.clone();
+      decorateTrim(deckMat);
+      sight.patch(deckMat, true);
       decorateTrim(material);
-      sight.patch(material, true);
-      const built = buildBatch('f015_trim_batch', baked, layout.placements, material);
-      baked.forEach((g) => g.dispose());
-      if (built) await show(built.batch);
+      const solidMat = material;
+      const solidBaked = new Map(), deckBaked = new Map();
+      for (const [id, g] of baked) (DECK_MODULES.has(id) ? deckBaked : solidBaked).set(id, g);
+      const solidPlace = layout.placements.filter((p) => !DECK_MODULES.has(p.asset));
+      const deckPlace = layout.placements.filter((p) => DECK_MODULES.has(p.asset));
+      const builtSolid = buildBatch('f015_trim_batch', solidBaked, solidPlace, solidMat);
+      const builtDecks = buildBatch('f015_trim_decks', deckBaked, deckPlace, deckMat);
+      solidBaked.forEach((g) => g.dispose());
+      deckBaked.forEach((g) => g.dispose());
+      if (builtSolid) await show(builtSolid.batch);
+      if (builtDecks) await show(builtDecks.batch);
       status.trim = true;
       // The great stairs with their landings: simple modules first, the carved ones once the parts library is there.
       const landings = ramps.map((r) => {
@@ -996,7 +1027,7 @@ export function buildFloor15Scene({
       coreSwap({
         items: ramps.map((r) => ({ n: r.id === 'ramp_west' ? 's_cliffstair_w' : 's_cliffstair_e', x: r.ax, y: 0, z: r.az, ry: Math.atan2(r.bx - r.ax, r.bz - r.az) })),
         old: landings,
-        done: () => built?.instances.forEach(({ id, p }) => { if (p.asset === 'cliff_stone_stairs') built.batch.setVisibleAt(id, false); })
+        done: () => builtSolid?.instances.forEach(({ id, p }) => { if (p.asset === 'cliff_stone_stairs') builtSolid.batch.setVisibleAt(id, false); })
       });
     });
 

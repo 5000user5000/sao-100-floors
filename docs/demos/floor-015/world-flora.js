@@ -140,10 +140,14 @@ export function createFlora(scene, ground) {
   }
 
   /* ---- grass ring ---- */
-  const N = 150, CELL = 0.52, HALF = N * CELL / 2;
-  const site = new Float32Array(N * N * 4), look = new Float32Array(N * N * 4), tilt = new Float32Array(N * N * 2);
-  const owner = new Int32Array(N * N * 2).fill(1 << 30);
-  let siteAttr = null, lookAttr = null, tiltAttr = null, scan = 0;
+  const N = 150, CELL = 0.52, HALF = N * CELL / 2, TOTAL = N * N;
+  const OUTER_HIDE_R2 = (330 + HALF) * (330 + HALF);
+  const site = new Float32Array(TOTAL * 4), look = new Float32Array(TOTAL * 4), tilt = new Float32Array(TOTAL * 2);
+  const owner = new Int32Array(TOTAL * 2).fill(1 << 30);
+  const dirtyI = new Int32Array(TOTAL), dirtyJ = new Int32Array(TOTAL);
+  let siteAttr = null, lookAttr = null, tiltAttr = null;
+  let lastCi = 1 << 30, lastCj = 1 << 30, lastTickTime = -1e9;
+  let dirtyFull = true, fullScan = 0, dirtyHead = 0, dirtyTail = 0, dirtyLen = 0;
   const hash = (i, j) => { let h = (Math.imul(i + 65536, 374761393) + Math.imul(j + 65536, 668265263)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return (h ^ (h >>> 16)) >>> 0; };
   // Same value noise as the terrain shader, so dry tufts stand on dry ground and heather on heath.
   const frac = (v) => v - Math.floor(v), smooth = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -161,33 +165,64 @@ export function createFlora(scene, ground) {
     }
     return v;
   };
-  const TOWNS = [[-198, 0, 34], [216, 10, 34], [-195, 165, 28], [-243, 160, 24], [-137, -221, 9], [-170, -135, 26], [166, -144, 24], [166, 144, 26], [48, -122, 21]];
+  const TOWNS = [
+    [-198, 0, 34, 34 * 34, 43 * 43],
+    [216, 10, 34, 34 * 34, 43 * 43],
+    [-195, 165, 28, 28 * 28, 37 * 37],
+    [-243, 160, 24, 24 * 24, 33 * 33],
+    [-137, -221, 9, 9 * 9, 18 * 18],
+    [-170, -135, 26, 26 * 26, 35 * 35],
+    [166, -144, 24, 24 * 24, 33 * 33],
+    [166, 144, 26, 26 * 26, 35 * 35],
+    [48, -122, 21, 21 * 21, 30 * 30]
+  ];
 
-  /** Chance of a tuft at a place; the ground shader paints turf by the same rules. */
-  function grassAt(x, z, y) {
-    if (y < 13.5) return 0;
-    if (Math.hypot(x, z) > 330 || isOnWalkableRamp(x, z, 1.4)) return 0;
+  /** Cheap 2D exclusion before touching heightfield/fbm (exact same bounds as grassAt). */
+  function grassMask2D(x, z) {
+    if (x * x + z * z > 108900) return 0;
     if (x > -138 && x < -70 && z > -49 && z < 52) return 0;
     if (x > 66 && x < 112 && z > -36 && z < 44) return 0;
     let d = 1;
-    for (const [a, b, r] of TOWNS) { const k = Math.hypot(x - a, z - b) - r; if (k < 0) return 0; if (k < 9) d = Math.min(d, k / 9); }
-    if (trackDistance(x, z) < 2.9) return 0;
+    for (let t = 0; t < TOWNS.length; t++) {
+      const tw = TOWNS[t];
+      const dx = x - tw[0], dz = z - tw[1], d2 = dx * dx + dz * dz;
+      if (d2 < tw[4]) {
+        if (d2 < tw[3]) return 0;
+        const k = Math.sqrt(d2) - tw[2];
+        if (k < 9) { const f = k / 9; if (f < d) d = f; }
+      }
+    }
     return d;
   }
 
   function plantTuft(i, j) {
     const k = ((j % N + N) % N) * N + ((i % N + N) % N), o = k * 4;
     owner[k * 2] = i; owner[k * 2 + 1] = j;
+    const prevW = site[o + 3];
     const h = hash(i, j), a = (h & 255) / 255, b = ((h >>> 8) & 255) / 255, c = ((h >>> 16) & 255) / 255, d = (h >>> 24) / 255;
-    const x = (i + a) * CELL, z = (j + b) * CELL, y = getFloor15Height(x, z);
-    let p = grassAt(x, z, y), gx = 0, gz = 0;
-    if (p > 0) {
-      gx = (getFloor15Height(x + 0.7, z) - y) / 0.7; gz = (getFloor15Height(x, z + 0.7) - y) / 0.7;
-      if (Math.hypot(gx, gz) > 0.62 || getFloor15WalkableHeight(x, z, y + 0.6) - y > 0.12) p = 0;
+    const x = (i + a) * CELL, z = (j + b) * CELL;
+    const thresh = c * 0.94 + 0.02;
+    let p = grassMask2D(x, z);
+    if (p <= 0 || thresh > p) {
+      if (prevW !== 0) { site[o + 3] = 0; return k; }
+      return -1;
+    }
+    const y = getFloor15Height(x, z);
+    if (y < 13.5 || isOnWalkableRamp(x, z, 1.4) || trackDistance(x, z) < 2.9) {
+      if (prevW !== 0) { site[o + 3] = 0; return k; }
+      return -1;
+    }
+    const gx = (getFloor15Height(x + 0.7, z) - y) / 0.7, gz = (getFloor15Height(x, z + 0.7) - y) / 0.7;
+    if (gx * gx + gz * gz > 0.3844 || getFloor15WalkableHeight(x, z, y + 0.6) - y > 0.12) {
+      if (prevW !== 0) { site[o + 3] = 0; return k; }
+      return -1;
     }
     const broad = fbm(x * 0.032, z * 0.032), med = fbm(x * 0.11 + broad * 1.4, z * 0.11 + broad * 1.4);
     p *= 1.0 - 0.85 * smooth(0.58, 0.74, broad * 0.50 + med * 0.38 + 0.11);
-    if (c * 0.94 + 0.02 > p) { site[o + 3] = 0; return; }
+    if (thresh > p) {
+      if (prevW !== 0) { site[o + 3] = 0; return k; }
+      return -1;
+    }
     const dry = smooth(0.36, 0.60, broad * 0.75 + med * 0.35), heath = smooth(0.52, 0.66, fbm(x * 0.021 + 41, z * 0.021 + 41));
     site[o] = x; site[o + 1] = y; site[o + 2] = z; site[o + 3] = 0.34 + 0.46 * d * d + 0.16 * med;
     look[o] = d * 0.8 < heath ? (b > 0.55 ? 2 : 11) : b < 0.30 + 0.62 * dry ? 1 : 14;
@@ -195,6 +230,23 @@ export function createFlora(scene, ground) {
     if (h % 83 === 0) look[o] = 8;
     look[o + 1] = a * 43.0 % 6.283; look[o + 2] = 0.66 + 0.40 * b; look[o + 3] = 0.68 + 0.42 * c;
     tilt[k * 2] = gx; tilt[k * 2 + 1] = gz;
+    return k;
+  }
+
+  function enqueueStrip(i0, i1, j0, j1) {
+    const add = (i1 - i0) * (j1 - j0);
+    if (add <= 0) return;
+    if (dirtyLen + add >= TOTAL) {
+      dirtyFull = true; fullScan = 0; dirtyHead = dirtyTail = dirtyLen = 0;
+      return;
+    }
+    for (let j = j0; j < j1; j++) {
+      for (let i = i0; i < i1; i++) {
+        dirtyI[dirtyTail] = i; dirtyJ[dirtyTail] = j;
+        dirtyTail = (dirtyTail + 1) % TOTAL;
+        dirtyLen++;
+      }
+    }
   }
 
   function buildGrass() {
@@ -264,56 +316,80 @@ export function createFlora(scene, ground) {
     update(viewer, time, all = false) {
       uniforms.uTime.value = time;
       if (!grass) return;
-      const high = viewer.y > 105;
-      if (grass.visible === high) grass.visible = !high;
-      if (high) return;
+      const hide = viewer.y > 105 || (viewer.x * viewer.x + viewer.z * viewer.z) > OUTER_HIDE_R2;
+      if (grass.visible === hide) grass.visible = !hide;
+      if (hide) return;
       const ci = Math.floor(viewer.x / CELL) - N / 2, cj = Math.floor(viewer.z / CELL) - N / 2;
-      const total = N * N;
-      const checks = all ? total : 4624;
-      let budget = all ? total : 420, changed = false;
-      const startScan = scan;
-      let r1Min = total, r1Max = -1, r2Min = total, r2Max = -1;
-      for (let n = 0; n < checks && budget > 0; n++) {
-        const k = scan;
-        scan = (scan + 1) % total;
-        const a = k % N, b = (k / N) | 0;
-        const i = ci + (((a - ci) % N) + N) % N, j = cj + (((b - cj) % N) + N) % N;
-        if (owner[k * 2] === i && owner[k * 2 + 1] === j) continue;
-        plantTuft(i, j);
-        budget--;
-        changed = true;
-        if (!all) {
-          if (k >= startScan) {
-            if (k < r1Min) r1Min = k;
-            if (k > r1Max) r1Max = k;
-          } else {
-            if (k < r2Min) r2Min = k;
-            if (k > r2Max) r2Max = k;
+      if (all) {
+        let changed = false;
+        for (let b = 0; b < N; b++) {
+          const j = cj + b;
+          const row = ((j % N + N) % N) * N;
+          for (let a = 0; a < N; a++) {
+            const i = ci + a;
+            const k = row + ((i % N + N) % N);
+            if (owner[k * 2] === i && owner[k * 2 + 1] === j) continue;
+            if (plantTuft(i, j) >= 0) changed = true;
           }
+        }
+        lastCi = ci; lastCj = cj; lastTickTime = time;
+        dirtyFull = false; fullScan = 0; dirtyHead = dirtyTail = dirtyLen = 0;
+        if (changed) {
+          siteAttr.clearUpdateRanges(); lookAttr.clearUpdateRanges(); tiltAttr.clearUpdateRanges();
+          siteAttr.addUpdateRange(0, TOTAL * 4); lookAttr.addUpdateRange(0, TOTAL * 4); tiltAttr.addUpdateRange(0, TOTAL * 2);
+          siteAttr.needsUpdate = lookAttr.needsUpdate = tiltAttr.needsUpdate = true;
+        }
+        return;
+      }
+
+      if (ci !== lastCi || cj !== lastCj) {
+        const di = ci - lastCi, dj = cj - lastCj;
+        if (dirtyFull || Math.abs(di) >= 12 || Math.abs(dj) >= 12) {
+          dirtyFull = true; fullScan = 0; dirtyHead = dirtyTail = dirtyLen = 0;
+        } else {
+          let ix0 = ci, ix1 = ci + N;
+          if (di > 0) { enqueueStrip(lastCi + N, ci + N, cj, cj + N); ix1 = lastCi + N; }
+          else if (di < 0) { enqueueStrip(ci, lastCi, cj, cj + N); ix0 = lastCi; }
+          if (dj > 0) enqueueStrip(ix0, ix1, lastCj + N, cj + N);
+          else if (dj < 0) enqueueStrip(ix0, ix1, cj, lastCj);
+        }
+        lastCi = ci; lastCj = cj;
+      }
+
+      if (!dirtyFull && dirtyLen === 0) return;
+      if (time >= lastTickTime && (time - lastTickTime) < 0.04) return;
+      lastTickTime = time;
+
+      let budget = 240, kMin = TOTAL, kMax = -1;
+      if (dirtyFull) {
+        const limit = Math.min(TOTAL, fullScan + 2250);
+        for (; fullScan < limit && budget > 0; fullScan++) {
+          const k = fullScan, a = k % N, b = (k / N) | 0;
+          const i = ci + (((a - ci) % N) + N) % N, j = cj + (((b - cj) % N) + N) % N;
+          if (owner[k * 2] === i && owner[k * 2 + 1] === j) continue;
+          const ck = plantTuft(i, j);
+          if (ck >= 0) { if (ck < kMin) kMin = ck; if (ck > kMax) kMax = ck; budget--; }
+        }
+        if (fullScan >= TOTAL) dirtyFull = false;
+      } else {
+        let pops = 0;
+        while (dirtyLen > 0 && budget > 0 && pops < 1500) {
+          const i = dirtyI[dirtyHead], j = dirtyJ[dirtyHead];
+          dirtyHead = (dirtyHead + 1) % TOTAL;
+          dirtyLen--; pops++;
+          if (i < ci || i >= ci + N || j < cj || j >= cj + N) continue;
+          const k = ((j % N + N) % N) * N + ((i % N + N) % N);
+          if (owner[k * 2] === i && owner[k * 2 + 1] === j) continue;
+          const ck = plantTuft(i, j);
+          if (ck >= 0) { if (ck < kMin) kMin = ck; if (ck > kMax) kMax = ck; budget--; }
         }
       }
-      if (changed) {
-        siteAttr.clearUpdateRanges();
-        lookAttr.clearUpdateRanges();
-        tiltAttr.clearUpdateRanges();
-        if (all) {
-          siteAttr.addUpdateRange(0, total * 4);
-          lookAttr.addUpdateRange(0, total * 4);
-          tiltAttr.addUpdateRange(0, total * 2);
-        } else {
-          if (r1Max >= r1Min) {
-            const cnt = r1Max - r1Min + 1;
-            siteAttr.addUpdateRange(r1Min * 4, cnt * 4);
-            lookAttr.addUpdateRange(r1Min * 4, cnt * 4);
-            tiltAttr.addUpdateRange(r1Min * 2, cnt * 2);
-          }
-          if (r2Max >= r2Min) {
-            const cnt = r2Max - r2Min + 1;
-            siteAttr.addUpdateRange(r2Min * 4, cnt * 4);
-            lookAttr.addUpdateRange(r2Min * 4, cnt * 4);
-            tiltAttr.addUpdateRange(r2Min * 2, cnt * 2);
-          }
-        }
+      if (kMax >= kMin) {
+        const cnt = kMax - kMin + 1;
+        siteAttr.clearUpdateRanges(); lookAttr.clearUpdateRanges(); tiltAttr.clearUpdateRanges();
+        siteAttr.addUpdateRange(kMin * 4, cnt * 4);
+        lookAttr.addUpdateRange(kMin * 4, cnt * 4);
+        tiltAttr.addUpdateRange(kMin * 2, cnt * 2);
         siteAttr.needsUpdate = lookAttr.needsUpdate = tiltAttr.needsUpdate = true;
       }
     }

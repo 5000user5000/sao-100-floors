@@ -62,27 +62,27 @@ export class KitLibrary {
       }
       return out;
     };
-    let tail = ni;
+    let idxTail = ni;
     for (const M of this.models.values()) for (const G of Object.values(M)) {
       const l0 = G.lods[0];
       if (!l0 || l0.count <= 9000 || G.lods[1]) continue;
       const l1 = synthLod(l0.start, l0.count, 9);
       if (l1.length >= 300 && l1.length < l0.count * 0.75) {
-        G.lods[1] = { start: tail * 4, count: l1.length };
-        extraI.push(l1); tail += l1.length;
+        G.lods[1] = { start: idxTail * 4, count: l1.length };
+        extraI.push(l1); idxTail += l1.length;
       }
       if (!G.lods[2]) {
         const l2 = synthLod(l0.start, l0.count, 10);
         const cap = (G.lods[1]?.count ?? l0.count) * 0.78;
         if (l2.length >= 150 && l2.length < cap) {
-          G.lods[2] = { start: tail * 4, count: l2.length };
-          extraI.push(l2); tail += l2.length;
+          G.lods[2] = { start: idxTail * 4, count: l2.length };
+          extraI.push(l2); idxTail += l2.length;
         }
       }
     }
     let idxBuf = I;
     if (extraI.length) {
-      idxBuf = new Uint32Array(tail); idxBuf.set(I, 0);
+      idxBuf = new Uint32Array(idxTail); idxBuf.set(I, 0);
       let off = ni;
       for (const chunk of extraI) { idxBuf.set(chunk, off); off += chunk.length; }
     }
@@ -143,8 +143,9 @@ export class KitBatch extends THREE.Mesh {
       const upDot = mw[1] * this._lu0 + mw[5] * this._lu1 + mw[9] * this._lu2;
       camMoved = dx * dx + dy * dy + dz * dz > 0.15 * 0.15 || fwdDot < 0.99998 || upDot < 0.99998;
     }
+    const shrChanged = shr !== this._lshr;
     const needMain = camMoved;
-    const needShadow = shr > 0 && shadowDirty !== false && (camMoved || !this._shadowInited || shadowDirty === true);
+    const needShadow = (shr > 0 && shadowDirty !== false && (camMoved || shrChanged || !this._shadowInited || shadowDirty === true)) || (shr === 0 && shrChanged);
     if (!needMain && !needShadow) { this._bind(L); this.visible = L.n + S.n > 0; return; }
     if (needMain) {
       this._inited = true; this._dirty = false; this._lh = h; this._lproj = projY; this._lb = this.lodBias; this._lmp = this.minPx; this._lqlt = this.quality;
@@ -152,6 +153,7 @@ export class KitBatch extends THREE.Mesh {
       this._lf0 = mw[2]; this._lf1 = mw[6]; this._lf2 = mw[10];
       this._lu0 = mw[1]; this._lu1 = mw[5]; this._lu2 = mw[9];
     }
+    if (needShadow) this._lshr = shr;
     _pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); fr.setFromProjectionMatrix(_pv);
     const px = (h / 2) * projY * this.quality, k0 = 34 / this.lodBias, k1 = 7 / this.lodBias, vis = this.vis; vis.length = 0;
     const mainIds = L.ids.image.data, shadowIds = S.ids.image.data;
@@ -166,7 +168,7 @@ export class KitBatch extends THREE.Mesh {
     }
     vis.sort((a, b) => a.d - b.d);
     for (const c of vis) for (const i of c.ids) {
-      const dx = this.cx[i] - p.x, dy = this.cy[i] - p.y, dz = this.cz[i] - p.z, r = this.cr[i], d = Math.sqrt(dx * dx + dy * dy + dz * dz), denom = Math.max(12, d), s = r * px / denom;
+      const dx = this.cx[i] - p.x, dy = this.cy[i] - p.y, dz = this.cz[i] - p.z, r = this.cr[i], d = Math.sqrt(dx * dx + dy * dy + dz * dz), denom = Math.max(r > 6 ? 12 : 1, d), s = r * px / denom;
       if (s < this.minPx && !this.dynamic) { if (d > c.s.radius * 2 + r) break; continue; }
       // 大型場景建築半徑以 18 m 封頂計算 LOD，避免身處建築群內所有遠側翼樓全鎖死 LOD0；視錐剔除維持原半徑零彈跳
       const sLod = Math.min(r, 18) * px / denom, l = sLod > k0 * 5.5 ? 0 : sLod > k1 * 4.5 ? 1 : 2;

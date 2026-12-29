@@ -5,9 +5,9 @@ import { readBytes } from './files.js';
 export const DISC_R = 4300, FIELD_N = 2048, CELL = (2 * DISC_R) / FIELD_N, CORE_R = 338;
 const N = FIELD_N, CS = 4, EMPTY = -2147483648;
 function nextPow2(v) { let n = 16; while (n < v) n <<= 1; return n; }
-function createSpatialHash(stride) {
+function createSpatialHash(stride, DataCtor = Float32Array) {
   return {
-    stride, data: new Float32Array(256 * stride), count: 0,
+    stride, DataCtor, data: new DataCtor(256 * stride), count: 0,
     stKeys: new Int32Array(1024), stIds: new Uint32Array(1024), stCount: 0,
     sealed: false, htKey: null, htOff: null, htLen: null, csrIds: null, htMask: 0,
     cellCount: 0, refCount: 0
@@ -30,7 +30,7 @@ function unsealHash(g) {
   g.htKey = g.htOff = g.htLen = g.csrIds = null; g.htMask = 0; g.sealed = false;
 }
 function growData(g) {
-  const next = new Float32Array(Math.max(256, g.count * 2) * g.stride);
+  const next = new g.DataCtor(Math.max(256, g.count * 2) * g.stride);
   next.set(g.data.subarray(0, g.count * g.stride));
   g.data = next;
 }
@@ -115,7 +115,7 @@ function lookupSlot(g, k) {
     s = (s + 1) & mask;
   }
 }
-const _triGrid = createSpatialHash(10), _colGrid = createSpatialHash(7);
+const _triGrid = createSpatialHash(10, Float64Array), _colGrid = createSpatialHash(7);
 export const field = {
   ready: false, H: null, C: null, meta: null, tris: new Map(), cols: new Map(),
   triCount: 0, colCount: 0, triCellCount: 0, triRefCount: 0, colCellCount: 0, colRefCount: 0,
