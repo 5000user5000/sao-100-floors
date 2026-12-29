@@ -8,10 +8,9 @@ const shell = [
   './', './index.html', './floor.css', './runtime/index.js',
   './runtime/floor.config.js', './runtime/topology.js', './runtime/environment.js',
   './runtime/kitbash-zones.js', './runtime/combat-ai.js', './runtime/controls-camera.js',
-  './runtime/hud-audio.js', './runtime/hero-avatar.js', './runtime/ring-city.js', './runtime/guidance.js', './runtime/vfx.js', './runtime/city-life.js', './runtime/props.js', './runtime/crown-hall.js', './runtime/sky-weather.js', './runtime/cast.js', './runtime/cast-models.js',
-  './models/cast/companion.glb', './models/cast/smith.glb', './models/cast/astronomer.glb', './models/cast/worker.glb', './models/cast/overseer.glb', './models/cast/hound.glb', './models/cast/emperor.glb',
+  './runtime/hud-audio.js', './runtime/ring-city.js', './runtime/guidance.js', './runtime/vfx.js', './runtime/city-life.js', './runtime/props.js', './runtime/crown-hall.js', './runtime/sky-weather.js', './runtime/cast.js',
   './models/props/wooden_crate_02.glb', './models/props/Barrel_01.glb', './models/props/barrel_stove.glb', './models/props/metal_tool_chest.glb', './models/props/wooden_barrels_01.glb', './models/props/hanging_industrial_lamp.glb',
-  './textures/dark_iron_diff.webp', './textures/dark_iron_rough.webp', './textures/cobble_diff.webp', './textures/cobble_rough.webp', './models/star-rivet-swordsman.glb', sharedLogin.href,
+  './textures/dark_iron_diff.webp', './textures/dark_iron_rough.webp', './textures/cobble_diff.webp', './textures/cobble_rough.webp', sharedLogin.href,
 ];
 
 function isDependency(url) {

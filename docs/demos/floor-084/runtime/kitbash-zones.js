@@ -4,7 +4,6 @@ import { float, uv } from 'three/tsl';
 import { CELL, PALETTE, ZONES, seedRandom } from './floor.config.js';
 import { CELLS, surfaceAt } from './topology.js';
 import { dressCast } from './cast.js';
-import { attachCastModel } from './cast-models.js';
 const box = new THREE.BoxGeometry(1, 1, 1);
 const jointGeo = new THREE.IcosahedronGeometry(1, 1);
 const beamCylinder = new THREE.CylinderGeometry(.85, 1, 1, 10);
@@ -597,11 +596,7 @@ export function createRig(scene, mat, kind) {
     }
     scene.add(root);
     addRigBatch(scene, root);
-    const rig = { root, torso, shoulders, hips, blade, enemy, kind };
-    // the floor keeper's generated model replaces the primitive figure once loaded
-    if (cast)
-        attachCastModel(rig, () => detachRigFromBatches(scene, root));
-    return rig;
+    return { root, torso, shoulders, hips, blade, enemy, kind };
 }
 let shadowMaterial = null;
 function contactShadow() {
