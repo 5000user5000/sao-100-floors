@@ -19,7 +19,7 @@ import {
   gorgeWestX, gorgeEastX, westUpperZ, eastUpperZ, noise2, ANCHOR, DECKS, GORGE_MESH_Z, SALT_PILLARS, stairY, filledShore, setDrawnGround
 } from './world-gorge.js';
 import { coreSwap } from './disc/core-swap.js';
-import { withFileUrl } from './disc/files.js';
+import { readBytes, withFileUrl } from './disc/files.js';
 import { sight, markVertices, DECK_MODULES, isDeckRail } from './sight.js';
 
 const LAYOUT_URL = './scene_layout.json';
@@ -133,14 +133,39 @@ const GROUND_TEXTURES = { uRockA: 'cliff_pale_a', uRockN: 'cliff_pale_n', uSandA
 
 async function loadGroundTextures(fallbackMap, fallbackNormal) {
   const loader = new THREE.TextureLoader();
+  const canResize = typeof createImageBitmap === 'function' && typeof document !== 'undefined';
   const out = {};
   await Promise.all(Object.entries(GROUND_TEXTURES).map(async ([key, name]) => {
     const colour = name.endsWith('_a');
-    const t = await withFileUrl(`./textures/disc/${name}.webp`, (url) => loader.loadAsync(url)).catch(() => null);
+    let t = null;
+    if (canResize) {
+      try {
+        const bytes = await readBytes(`./textures/disc/${name}.webp`);
+        const bmp = await createImageBitmap(new Blob([bytes], { type: 'image/webp' }), {
+          resizeWidth: 512,
+          resizeHeight: 512,
+          resizeQuality: 'high',
+          colorSpaceConversion: 'none',
+          premultiplyAlpha: 'none'
+        });
+        const cv = document.createElement('canvas');
+        cv.width = bmp.width;
+        cv.height = bmp.height;
+        cv.getContext('2d').drawImage(bmp, 0, 0);
+        bmp.close();
+        t = new THREE.CanvasTexture(cv);
+      } catch {
+        t = null;
+      }
+    }
+    if (!t) {
+      t = await withFileUrl(`./textures/disc/${name}.webp`, (url) => loader.loadAsync(url)).catch(() => null);
+    }
     if (t) {
       t.wrapS = t.wrapT = THREE.RepeatWrapping;
       t.anisotropy = 8;
       if (colour) t.colorSpace = THREE.SRGBColorSpace;
+      t.needsUpdate = true;
     }
     out[key] = t ?? (colour ? fallbackMap : fallbackNormal);
   }));
@@ -292,12 +317,17 @@ function sinkTerrainUnderGorge(terrain, ramps) {
     }
     return false;
   };
+  const buried = new Uint8Array(attr.count);
   for (let j = 0; j < n; j++) {
     for (let i = 0; i < n; i++) {
       const k = j * n + i, x = a[k * 3], z = a[k * 3 + 2];
       if (z < GORGE_MESH_Z[0] || z > GORGE_MESH_Z[1]) continue;
       const d = x < 0 ? gorgeWestX(z) - x : x - gorgeEastX(z);
-      if (d < 0) { a[k * 3 + 1] = -2.5; continue; }
+      if (d < 0) {
+        a[k * 3 + 1] = -2.5;
+        if (d < -1.0 && z > GORGE_MESH_Z[0] + 4 && z < GORGE_MESH_Z[1] - 4) buried[k] = 1;
+        continue;
+      }
       const face = x < 0
         ? (x > -147 ? Math.abs(z - westUpperZ(x)) : 1e9)
         : (x < 140 ? Math.abs(z - eastUpperZ(x)) : 1e9);
@@ -316,6 +346,21 @@ function sinkTerrainUnderGorge(terrain, ramps) {
   }
   attr.needsUpdate = true;
   setDrawnGround(a);
+  // Prune triangles whose 3 vertices are ALL buried under gorge meshes (eliminates hidden double terrain overdraw).
+  const idx = terrain.geometry.index;
+  if (idx) {
+    const oldArr = idx.array;
+    const kept = [];
+    for (let t = 0; t + 2 < oldArr.length; t += 3) {
+      const i0 = oldArr[t], i1 = oldArr[t + 1], i2 = oldArr[t + 2];
+      if (buried[i0] && buried[i1] && buried[i2]) continue;
+      kept.push(i0, i1, i2);
+    }
+    if (kept.length < oldArr.length) {
+      const Typed = oldArr.constructor;
+      terrain.geometry.setIndex(new THREE.BufferAttribute(new Typed(kept), 1));
+    }
+  }
 }
 
 /* ----------------------------------------------------------------------------
@@ -900,6 +945,24 @@ export function buildFloor15Scene({
           else rockParts.push(clearWalkways(bakeMesh(o, true), ramps));
         });
       }
+      // Dispose temporary GLB source geometries and unused embedded textures once baked into BatchedMeshes
+      const keptTex = new Set(Object.values(ground));
+      const disposedMats = new Set();
+      for (const g of glbs) {
+        g.scene.traverse((o) => {
+          if (!o.isMesh) return;
+          o.geometry?.dispose?.();
+          const ms = Array.isArray(o.material) ? o.material : [o.material];
+          for (const m of ms) {
+            if (!m || disposedMats.has(m)) continue;
+            disposedMats.add(m);
+            for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap']) {
+              if (m[k] && !keptTex.has(m[k])) m[k].dispose?.();
+            }
+            m.dispose?.();
+          }
+        });
+      }
       // last section: bakeh.py leaves it out of the height field
       rockParts.push(buildSaltPillars(heightAt));
       const stacks = buildRefugeStacks(heightAt); // stands until the masonry refuge replaces it
@@ -935,11 +998,22 @@ export function buildFloor15Scene({
       material.side = THREE.DoubleSide;
       material.vertexColors = false;
       for (const t of [material.map, material.normalMap, material.roughnessMap]) if (t) t.anisotropy = 8;
+      // Split opaque stone/cliff trim (no discard -> full Early-Z) from DECK_MODULES (rail see-through sight.patch).
+      const deckMat = material.clone();
+      decorateTrim(deckMat);
+      sight.patch(deckMat, true);
       decorateTrim(material);
-      sight.patch(material, true);
-      const built = buildBatch('f015_trim_batch', baked, layout.placements, material);
-      baked.forEach((g) => g.dispose());
-      if (built) await show(built.batch);
+      const solidMat = material;
+      const solidBaked = new Map(), deckBaked = new Map();
+      for (const [id, g] of baked) (DECK_MODULES.has(id) ? deckBaked : solidBaked).set(id, g);
+      const solidPlace = layout.placements.filter((p) => !DECK_MODULES.has(p.asset));
+      const deckPlace = layout.placements.filter((p) => DECK_MODULES.has(p.asset));
+      const builtSolid = buildBatch('f015_trim_batch', solidBaked, solidPlace, solidMat);
+      const builtDecks = buildBatch('f015_trim_decks', deckBaked, deckPlace, deckMat);
+      solidBaked.forEach((g) => g.dispose());
+      deckBaked.forEach((g) => g.dispose());
+      if (builtSolid) await show(builtSolid.batch);
+      if (builtDecks) await show(builtDecks.batch);
       status.trim = true;
       // The great stairs with their landings: simple modules first, the carved ones once the parts library is there.
       const landings = ramps.map((r) => {
@@ -953,7 +1027,7 @@ export function buildFloor15Scene({
       coreSwap({
         items: ramps.map((r) => ({ n: r.id === 'ramp_west' ? 's_cliffstair_w' : 's_cliffstair_e', x: r.ax, y: 0, z: r.az, ry: Math.atan2(r.bx - r.ax, r.bz - r.az) })),
         old: landings,
-        done: () => built?.instances.forEach(({ id, p }) => { if (p.asset === 'cliff_stone_stairs') built.batch.setVisibleAt(id, false); })
+        done: () => builtSolid?.instances.forEach(({ id, p }) => { if (p.asset === 'cliff_stone_stairs') builtSolid.batch.setVisibleAt(id, false); })
       });
     });
 

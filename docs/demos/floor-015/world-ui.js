@@ -264,6 +264,7 @@ function applyWorldLang(l) {
   if ($('link-hero-boss')) $('link-hero-boss').href = `./boss.html${suffix}`;
   if ($('link-hero-home')) $('link-hero-home').href = lang === 'en' ? '../../en/' : '../../';
   syncRadarMode?.();
+  if (typeof _resetHudCache === 'function') _resetHudCache();
   if (engine) {
     engine.cb.onCameraMode?.(engine.camMode);
     engine._lastPromptLabel = '';
@@ -411,17 +412,52 @@ function makeRadarBase(flooded) {
 radarCtx.canvas.width = radarCtx.canvas.height = 304; // drawn in 152 units, twice as sharp
 radarCtx.scale(2, 2);
 loadPlaceNames();
-const radarBaseLow = makeRadarBase(false);
-const radarBaseHigh = makeRadarBase(true);
+let radarBaseLow = null;
+let radarBaseHigh = null;
+function getRadarBase(flooded) {
+  if (flooded) return radarBaseHigh || (radarBaseHigh = makeRadarBase(true));
+  return radarBaseLow || (radarBaseLow = makeRadarBase(false));
+}
 
-function drawRadar(data) {
+const _radarState = {
+  x: 1e9, z: 1e9, yaw: 1e9, flooded: null, near: null, isOut: null, discReady: null, at: -1e9, dirty: true
+};
+
+function drawRadar(data, force = false) {
   if (!prefs.radar) return;
+  const now = performance.now();
+  const flooded = data.waterY > 2.2;
+  const isOut = outside(data.pos.x, data.pos.z);
+  const discReady = !!engine.disc?.ready;
+  if (!force && !_radarState.dirty) {
+    const dx = data.pos.x - _radarState.x;
+    const dz = data.pos.z - _radarState.z;
+    const dyaw = Math.abs(data.yaw - _radarState.yaw);
+    if ((dx * dx + dz * dz) <= 0.25 && dyaw <= 0.03
+      && flooded === _radarState.flooded
+      && prefs.radarNear === _radarState.near
+      && isOut === _radarState.isOut
+      && discReady === _radarState.discReady
+      && (now - _radarState.at) < 2000) {
+      return;
+    }
+  }
+  _radarState.x = data.pos.x;
+  _radarState.z = data.pos.z;
+  _radarState.yaw = data.yaw;
+  _radarState.flooded = flooded;
+  _radarState.near = prefs.radarNear;
+  _radarState.isOut = isOut;
+  _radarState.discReady = discReady;
+  _radarState.at = now;
+  _radarState.dirty = false;
+
   const ctx = radarCtx;
   if (!prefs.radarNear) { drawDiscOverview(ctx, data, engine.disc); return; }
-  if (outside(data.pos.x, data.pos.z)) { drawDiscRadar(ctx, data, engine.disc); return; }
+  if (isOut) { drawDiscRadar(ctx, data, engine.disc); return; }
   const w = 152, h = 152, cx = 76, cy = 76, scale = RADAR_SCALE;
   ctx.clearRect(0, 0, w, h);
-  ctx.drawImage(data.waterY > 2.2 ? radarBaseHigh : radarBaseLow, 0, 0);
+  ctx.drawImage(getRadarBase(flooded), 0, 0);
 
   data.npcs.forEach((n) => {
     const nx = cx + n.def.x * scale;
@@ -522,46 +558,93 @@ function showSkillCallout(name, color = '#5ab8ff') {
   clearTimeout(skillCalloutTimer);
   skillCalloutTimer = setTimeout(() => el.classList.remove('show'), 1750);
 }
+const SKILL_HUD = {
+  dashLbl: $('sk-dash-lbl'),
+  dashCd: $('sk-dash-cd'),
+  dashBtn: $('sk-dash'),
+  mainLbl: $('sk-main-lbl'),
+  mainCd: $('sk-main-cd'),
+  mainBtn: $('sk-main'),
+  guardCd: $('sk-guard-cd'),
+  guardBtn: $('sk-guard'),
+  burstLbl: $('sk-burst-lbl'),
+  burstBtn: $('sk-burst'),
+  burstPct: $('sk-burst-pct'),
+  burstRing: $('sk-burst-ring'),
+  comboHud: $('combo-hud'),
+  comboHits: $('combo-hits'),
+  comboDmg: $('combo-dmg')
+};
+const _hudCache = Object.create(null);
+function _resetHudCache() {
+  for (const k in _hudCache) delete _hudCache[k];
+  _radarState.dirty = true;
+}
+function _setHudText(key, el, val) {
+  if (el && _hudCache[key] !== val) {
+    _hudCache[key] = val;
+    el.textContent = val;
+  }
+}
+
 function updateSkillClusterHud(sk) {
   if (!sk) return;
   const eq = sk.equipped || DEFAULT_EQUIPPED_SKILLS;
   const cds = sk.cooldowns || {};
-  const setSlot = (slot, lblId, cdId, btnId) => {
+  const setSlot = (slot, lbl, cdEl, btn) => {
     const def = SWORD_SKILL_MAP[eq[slot]];
-    const lbl = $(lblId);
-    if (lbl && def) lbl.textContent = slot === 'burst'
-      ? `[T] ${(lang === 'en' ? BURST_SHORT_LABELS_EN[def.id] : BURST_SHORT_LABELS[def.id]) || (lang === 'en' ? def.en : def.name.slice(-3))}`
-      : (lang === 'en' ? def.en : def.name);
+    if (lbl && def) {
+      const txt = slot === 'burst'
+        ? `[T] ${(lang === 'en' ? BURST_SHORT_LABELS_EN[def.id] : BURST_SHORT_LABELS[def.id]) || (lang === 'en' ? def.en : def.name.slice(-3))}`
+        : (lang === 'en' ? def.en : def.name);
+      _setHudText(`sk_lbl_${slot}`, lbl, txt);
+    }
     const cdVal = cds[slot] || 0;
-    const cdEl = $(cdId);
-    const btn = $(btnId);
+    const cooling = cdVal > 0.05;
+    const cdInt = cooling ? Math.ceil(cdVal) : 0;
     if (cdEl) {
-      if (cdVal > 0.05) { cdEl.hidden = false; cdEl.textContent = Math.ceil(cdVal); btn?.classList.add('cooling'); }
-      else { cdEl.hidden = true; btn?.classList.remove('cooling'); }
+      const kHid = `sk_hid_${slot}`;
+      if (_hudCache[kHid] !== !cooling) {
+        _hudCache[kHid] = !cooling;
+        cdEl.hidden = !cooling;
+        btn?.classList.toggle('cooling', cooling);
+      }
+      if (cooling) _setHudText(`sk_cd_${slot}`, cdEl, String(cdInt));
     }
   };
-  setSlot('dash', 'sk-dash-lbl', 'sk-dash-cd', 'sk-dash');
-  setSlot('main', 'sk-main-lbl', 'sk-main-cd', 'sk-main');
-  setSlot('guard', null, 'sk-guard-cd', 'sk-guard');
-  setSlot('burst', 'sk-burst-lbl', null, 'sk-burst');
-  $('sk-guard')?.classList.toggle('active-guard', !!sk.guardActive);
+  setSlot('dash', SKILL_HUD.dashLbl, SKILL_HUD.dashCd, SKILL_HUD.dashBtn);
+  setSlot('main', SKILL_HUD.mainLbl, SKILL_HUD.mainCd, SKILL_HUD.mainBtn);
+  setSlot('guard', null, SKILL_HUD.guardCd, SKILL_HUD.guardBtn);
+  setSlot('burst', SKILL_HUD.burstLbl, null, SKILL_HUD.burstBtn);
+  const guardOn = !!sk.guardActive;
+  if (_hudCache.skGuard !== guardOn) {
+    _hudCache.skGuard = guardOn;
+    SKILL_HUD.guardBtn?.classList.toggle('active-guard', guardOn);
+  }
 
   const pct = Math.max(0, Math.min(100, sk.burstPct || 0));
-  const pctEl = $('sk-burst-pct');
-  const ring = $('sk-burst-ring');
-  const bBtn = $('sk-burst');
-  if (pctEl) pctEl.textContent = `${pct}%`;
-  if (ring) ring.style.strokeDashoffset = (SKILL_BURST_CIRC * (1 - pct / 100)).toFixed(2);
-  if (bBtn) bBtn.classList.toggle('ready', pct >= 100 && (cds.burst || 0) <= 0.05);
+  if (_hudCache.burstPct !== pct) {
+    _hudCache.burstPct = pct;
+    if (SKILL_HUD.burstPct) SKILL_HUD.burstPct.textContent = `${pct}%`;
+    if (SKILL_HUD.burstRing) SKILL_HUD.burstRing.style.strokeDashoffset = (SKILL_BURST_CIRC * (1 - pct / 100)).toFixed(2);
+  }
+  const burstReady = pct >= 100 && (cds.burst || 0) <= 0.05;
+  if (_hudCache.burstReady !== burstReady) {
+    _hudCache.burstReady = burstReady;
+    SKILL_HUD.burstBtn?.classList.toggle('ready', burstReady);
+  }
 
-  const cHud = $('combo-hud');
+  const cHud = SKILL_HUD.comboHud;
   if (cHud) {
-    if ((sk.comboHits || 0) > 0) {
-      cHud.hidden = false;
-      $('combo-hits').textContent = String(sk.comboHits);
-      $('combo-dmg').textContent = `${(sk.comboTotalDmg || 0).toLocaleString()} DMG`;
-    } else {
-      cHud.hidden = true;
+    const hits = sk.comboHits || 0;
+    const showCombo = hits > 0;
+    if (_hudCache.comboShow !== showCombo) {
+      _hudCache.comboShow = showCombo;
+      cHud.hidden = !showCombo;
+    }
+    if (showCombo) {
+      _setHudText('comboHits', SKILL_HUD.comboHits, String(hits));
+      _setHudText('comboDmg', SKILL_HUD.comboDmg, `${(sk.comboTotalDmg || 0).toLocaleString()} DMG`);
     }
   }
 }
@@ -692,8 +775,8 @@ try {
     onHudUpdate(d) {
       latestHud = d;
       const st = d.state;
-      HUD.title.textContent = trTitle(st.title);
-      HUD.lvCol.textContent = `LV ${st.lv} · ${st.col.toLocaleString()} Col`;
+      _setHudText('title', HUD.title, trTitle(st.title));
+      _setHudText('lvCol', HUD.lvCol, `LV ${st.lv} · ${st.col.toLocaleString()} Col`);
       // Pure GPU-composited scaleX() dual-buffer skewed HP bar (0ms Layout reflow, crisp edge at 5% HP!)
       const ratio = Math.max(0, Math.min(1, st.hp / Math.max(1, st.hpMax)));
       if (Math.abs(ratio - _lastHpRatio) > 0.0004) {
@@ -705,30 +788,42 @@ try {
         if (HUD.hpTrack && HUD.hpTrack.dataset.zone !== zone) HUD.hpTrack.dataset.zone = zone;
       }
       const hpInt = Math.round(st.hp);
-      if (hpInt !== _lastHpInt) {
+      if (hpInt !== _lastHpInt || _hudCache.hpMax !== st.hpMax) {
         _lastHpInt = hpInt;
+        _hudCache.hpMax = st.hpMax;
         HUD.hpText.textContent = `HP ${hpInt} / ${st.hpMax}`;
       }
 
       const oilTag = st.oilTimerMin > 0
         ? say(` · 防鏽 ${Math.ceil(st.oilTimerMin / 60)}h`, ` · Oiled ${Math.ceil(st.oilTimerMin / 60)}h`)
         : (WEAPONS[st.weaponId]?.antiRust ? say(' · 抗鹽氧化膜', ' · Rust-Proof') : say(' · 易鏽', ' · Uncoated'));
-      HUD.durText.textContent = say(`耐久 ${Math.round(st.durability)}%${oilTag}`, `DUR ${Math.round(st.durability)}%${oilTag}`);
+      _setHudText('dur', HUD.durText, say(`耐久 ${Math.round(st.durability)}%${oilTag}`, `DUR ${Math.round(st.durability)}%${oilTag}`));
       if (d.stamina && HUD.spFill && HUD.spText) {
-        const spRatio = Math.max(0, Math.min(1, d.stamina.sp / Math.max(1, d.stamina.max)));
-        HUD.spFill.style.transform = `scaleX(${spRatio.toFixed(3)})`;
-        HUD.spFill.classList.toggle('exhausted', !!d.stamina.exhausted);
+        const spRatioStr = `scaleX(${Math.max(0, Math.min(1, d.stamina.sp / Math.max(1, d.stamina.max))).toFixed(3)})`;
+        if (_hudCache.spScale !== spRatioStr) {
+          _hudCache.spScale = spRatioStr;
+          HUD.spFill.style.transform = spRatioStr;
+        }
+        const spEx = !!d.stamina.exhausted;
+        if (_hudCache.spEx !== spEx) {
+          _hudCache.spEx = spEx;
+          HUD.spFill.classList.toggle('exhausted', spEx);
+        }
         const loadStr = d.loadTier ? ` · ${d.loadTier.toUpperCase()}` : '';
-        HUD.spText.textContent = `SP ${d.stamina.sp}/${d.stamina.max}${loadStr}`;
+        _setHudText('spText', HUD.spText, `SP ${d.stamina.sp}/${d.stamina.max}${loadStr}`);
       }
 
-      HUD.zDot.className = `zone-dot ${d.surface.safe ? '' : (d.surface.zone === 'labyrinth' ? 'danger' : 'field')}`;
-      HUD.zText.textContent = trFrozen(d.surface.zoneZh);
+      const zDotCls = `zone-dot ${d.surface.safe ? '' : (d.surface.zone === 'labyrinth' ? 'danger' : 'field')}`;
+      if (_hudCache.zDot !== zDotCls) {
+        _hudCache.zDot = zDotCls;
+        HUD.zDot.className = zDotCls;
+      }
+      _setHudText('zText', HUD.zText, trFrozen(d.surface.zoneZh));
       const wName = isEn() ? (WEATHER_EN[d.weather.id]?.name || d.weather.zh) : d.weather.zh;
-      HUD.surfText.textContent = say(
+      _setHudText('surf', HUD.surfText, say(
         `地表：${d.surface.surfaceZh} · μ=${(d.surface.effFriction || d.surface.friction).toFixed(2)} · ${d.weather.zh}`,
         `Surface: ${trFrozen(d.surface.surfaceZh)} · μ=${(d.surface.effFriction || d.surface.friction).toFixed(2)} · ${wName}`
-      );
+      ));
       const q = engine.disc?.story?.tracked();
       const qTxt = q ? `${q.title}${q.more ? say(`（另有 ${q.more} 項）`, ` (+${q.more} more)`) : ''}|${q.text} · ${q.where}` : '';
       if (HUD.quest.dataset.txt !== qTxt) {
@@ -740,23 +835,37 @@ try {
         HUD.quest.replaceChildren(strong, body);
       }
 
-      HUD.tideBadge.textContent = (UI_COPY[lang].phases && UI_COPY[lang].phases[d.tidePhase.id]) || d.tidePhase.zh;
-      HUD.tideBadge.style.color = d.tidePhase.color;
-      HUD.tideBadge.style.borderColor = d.tidePhase.color;
-      HUD.waterY.textContent = `${d.waterY.toFixed(1)} m`;
-      HUD.hz.textContent = `${Math.round(d.pillarHz)} Hz`;
-      HUD.surgeMin.textContent = d.tidePhase.id === 'low_tide'
+      _setHudText('tideBadge', HUD.tideBadge, (UI_COPY[lang].phases && UI_COPY[lang].phases[d.tidePhase.id]) || d.tidePhase.zh);
+      if (_hudCache.tideCol !== d.tidePhase.color) {
+        _hudCache.tideCol = d.tidePhase.color;
+        HUD.tideBadge.style.color = d.tidePhase.color;
+        HUD.tideBadge.style.borderColor = d.tidePhase.color;
+      }
+      _setHudText('waterY', HUD.waterY, `${d.waterY.toFixed(1)} m`);
+      _setHudText('hz', HUD.hz, `${Math.round(d.pillarHz)} Hz`);
+      _setHudText('surgeMin', HUD.surgeMin, d.tidePhase.id === 'low_tide'
         ? say(`${d.minToSurge} 分`, `${d.minToSurge}m`)
-        : (d.tidePhase.id === 'rising_surge' ? say('湧潮中!', 'SURGE!') : say('高潮期', 'High Tide'));
+        : (d.tidePhase.id === 'rising_surge' ? say('湧潮中!', 'SURGE!') : say('高潮期', 'High Tide')));
       const showDial = st.hasDial || st.world_flags.flag_f015_resonance_pipes_calibrated;
-      HUD.labWrap.hidden = !showDial || d.tidePhase.id !== 'low_tide';
-      if (showDial) HUD.labMin.textContent = say(`${d.labMinToSurge} 分`, `${d.labMinToSurge}m`);
+      const labHide = !showDial || d.tidePhase.id !== 'low_tide';
+      if (_hudCache.labHide !== labHide) {
+        _hudCache.labHide = labHide;
+        HUD.labWrap.hidden = labHide;
+      }
+      if (showDial) _setHudText('labMin', HUD.labMin, say(`${d.labMinToSurge} 分`, `${d.labMinToSurge}m`));
 
-      HUD.coords.textContent = `X ${Math.round(d.pos.x)} · Y ${d.pos.y.toFixed(1)}m · Z ${Math.round(d.pos.z)} · ${d.fps || 60} FPS`;
-      HUD.filletCnt.textContent = `×${st.items['item-f015-smoked-fjord-fillet'] || 0}`;
-      HUD.oilCnt.textContent = `×${st.items['item-f015-salt-bath-oil'] || 0}`;
-      HUD.falchion.disabled = !st.hasFalchion;
-      wepButtons.forEach((b) => b.classList.toggle('active', b.dataset.wep === st.weaponId));
+      _setHudText('coords', HUD.coords, `X ${Math.round(d.pos.x)} · Y ${d.pos.y.toFixed(1)}m · Z ${Math.round(d.pos.z)} · ${d.fps || 60} FPS`);
+      _setHudText('fillet', HUD.filletCnt, `×${st.items['item-f015-smoked-fjord-fillet'] || 0}`);
+      _setHudText('oil', HUD.oilCnt, `×${st.items['item-f015-salt-bath-oil'] || 0}`);
+      const falDis = !st.hasFalchion;
+      if (_hudCache.falDis !== falDis) {
+        _hudCache.falDis = falDis;
+        HUD.falchion.disabled = falDis;
+      }
+      if (_hudCache.wepId !== st.weaponId) {
+        _hudCache.wepId = st.weaponId;
+        wepButtons.forEach((b) => b.classList.toggle('active', b.dataset.wep === st.weaponId));
+      }
       updateSkillClusterHud(d.skills);
       drawRadar(d);
     }
@@ -802,7 +911,7 @@ function syncPrefs({ applyQuality = true } = {}) {
   engine._syncNearWeather?.();
   engine.setStill?.(still);
   if (radarWrap) radarWrap.hidden = !prefs.radar;
-  if (prefs.radar && latestHud) drawRadar(latestHud);
+  if (prefs.radar && latestHud) drawRadar(latestHud, true);
   engine.audio.setMuted(prefs.muted);
   engine.audio.setLevels(prefs.effects / 100, prefs.ambient / 100);
   if (applyQuality) engine.setQualityPreference(prefs.quality, true);
@@ -3403,7 +3512,7 @@ radarMode.addEventListener('click', () => {
   prefs.radarNear = !prefs.radarNear;
   savePrefs();
   syncRadarMode();
-  if (latestHud) drawRadar(latestHud);
+  if (latestHud) drawRadar(latestHud, true);
   radarMode.blur(); // Space and Enter belong to the game again
 });
 syncRadarMode();
@@ -3526,4 +3635,4 @@ reduced.addEventListener('change', () => syncPrefs({ applyQuality: false }));
 // Initial bootstrap
 applyWorldLang(lang);
 syncPrefs({ applyQuality: true });
-if (latestHud) drawRadar(latestHud);
+if (latestHud) drawRadar(latestHud, true);

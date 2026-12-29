@@ -10,8 +10,9 @@
 import * as THREE from 'three';
 import * as BufferGeometryUtils from 'three/addons/utils/BufferGeometryUtils.js';
 import { getFloor15ModelLoader, BLOOM_LAYER, makeFloatingLabel, extractFloor15InstancedModel } from './world-assets.js';
-import { loadModelFromUrl } from '../../shared/models/rig-loader.js';
+import { loadNpcModel } from './npc-loader.js';
 import { npcUrl } from './phone-lite.js';
+import { decimateHeavyRig } from './npc-core.js';
 import { NICHES, DECKS, CAUSEWAY, CART_TRACKS, TOWN_ROADS, SALT_PILLARS } from './world-gorge.js';
 import { dressAsGorgeRock } from './world-scene.js';
 import { coreSwap, coreSwapInstances } from './disc/core-swap.js';
@@ -987,17 +988,21 @@ export function buildFloor15MapFill(scene, mats, {
       x: v.x, y: gy, z: v.z, radius: 4.0,
       label: `[E] 與「${v.name}」交談`
     };
-    const entry = { def: { id: v.id, name: v.name, x: v.x, z: v.z }, homeX: v.x, homeZ: v.z, rotY: v.rotY, mesh: holder, nameplate, y: gy, rig: null, interactable: inter, _radius: 0.35 };
+    const entry = { def: { id: v.id, name: v.name, x: v.x, z: v.z }, homeX: v.x, homeZ: v.z, rotY: v.rotY, mesh: holder, procBody, nameplate, y: gy, rig: null, interactable: inter, _radius: 0.35 };
     extraNpcs.push(entry);
     extraInteractables.push(inter);
-    loadModelFromUrl(npcUrl(`${SHARED_NPC_BASE}${v.glb}`), {
+    loadNpcModel(npcUrl(`${SHARED_NPC_BASE}${v.glb}`), {
       targetHeight: v.height,
       role: v.role,
       enableAutoRig: true
     }).then((rig) => {
       if (!rig?.group) return;
+      decimateHeavyRig(rig.group);
       rig.group.traverse?.((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; } });
-      procBody.visible = false;
+      const pPos = engine?.playerPos;
+      const near = !!pPos && ((pPos.x - entry.def.x) ** 2 + (pPos.z - entry.def.z) ** 2) <= 12 * 12;
+      rig.group.visible = near;
+      procBody.visible = !near;
       holder.add(rig.group);
       entry.rig = rig;
       rig.updatePose?.({ speed: 0, walkPhase: 0, time: 0, combatReady: false });
@@ -1016,14 +1021,18 @@ export function buildFloor15MapFill(scene, mats, {
     const entry = { mesh: holder, procBody, rig: null, pts, curIdx: 0, speed, walkPhase: 0, pos: new THREE.Vector3(pts[0][0], gy, pts[0][1]) };
     patrols.push(entry);
     if (glb) {
-      loadModelFromUrl(npcUrl(`${SHARED_NPC_BASE}${glb}`), {
+      loadNpcModel(npcUrl(`${SHARED_NPC_BASE}${glb}`), {
         targetHeight: height,
         role,
         enableAutoRig: true
       }).then((rig) => {
         if (!rig?.group) return;
+        decimateHeavyRig(rig.group);
         rig.group.traverse?.((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; } });
-        procBody.visible = false;
+        const pPos = engine?.playerPos;
+        const near = !!pPos && ((pPos.x - entry.pos.x) ** 2 + (pPos.z - entry.pos.z) ** 2) <= 12 * 12;
+        rig.group.visible = near;
+        procBody.visible = !near;
         holder.add(rig.group);
         entry.rig = rig;
         rig.updatePose?.({ speed: 0.48, walkPhase: 0, time: 0, combatReady: false });
@@ -1263,24 +1272,45 @@ export function buildFloor15MapFill(scene, mats, {
     const reg = engine?.npcRegistry || null;
     const isFast = engine?.qualityMode === 'fast';
     const talkingId = engine?.talkingNpcId || null;
+    const rigLodSq = 12 * 12;
+    const talkLodSq = 18 * 18;
+    const camOnlyLod = engine?.camMode === 'qa' || engine?.camMode === 'orbit';
+    const mw = engine?.camera?.matrixWorldInverse?.elements || null;
+    let camFwdX = 0, camFwdZ = 0, hasCone = false;
+    if (mw) {
+      const fx = -mw[2], fz = -mw[10], fl = Math.hypot(fx, fz);
+      if (fl > 0.2) { camFwdX = fx / fl; camFwdZ = fz / fl; hasCone = true; }
+    }
 
-    // Update East Saltledge shared-GLB villagers (Marin & Torren) with npc-walk.js + avoidance
+    // Update East Saltledge shared-GLB villagers (Marin & Torren) with npc-walk.js + avoidance + 12m/camera-cone proxy LOD
     for (let i = 0; i < extraNpcs.length; i++) {
       const n = extraNpcs[i];
       const ws = n._walkState;
       let vis = true;
       let dSq = 0;
+      let bestDSq = 0;
+      let inCone = true;
+      const isTalking = talkingId === `villager:${n.def.id}` || talkingId === n.def.id;
       if (playerPos && !isHighOrbit) {
         const dx = playerPos.x - n.def.x;
         const dz = playerPos.z - n.def.z;
         dSq = dx * dx + dz * dz;
-        vis = dSq <= cullSq;
+        bestDSq = dSq;
+        if (camPos) {
+          const cdx = n.def.x - camPos.x;
+          const cdz = n.def.z - camPos.z;
+          const camDSq = cdx * cdx + cdz * cdz;
+          bestDSq = camOnlyLod ? camDSq : Math.min(dSq, camDSq);
+          if (hasCone && camDSq > 16) {
+            inCone = (cdx * camFwdX + cdz * camFwdZ) >= -0.25 * Math.sqrt(camDSq);
+          }
+        }
+        vis = bestDSq <= cullSq;
       }
       if (ws) {
         if (isFast && playerPos && dSq > 75 * 75) {
           if (ws.actor) ws.actor.active = false;
         } else {
-          const isTalking = talkingId === `villager:${n.def.id}` || talkingId === n.def.id;
           stepWalker(ws, dt, {
             registry: reg,
             isWalkable: isFillWalkable,
@@ -1300,26 +1330,48 @@ export function buildFloor15MapFill(scene, mats, {
         }
       }
       n.mesh.visible = vis;
-      if (n.nameplate) n.nameplate.visible = vis && !isHighOrbit && dSq <= 36 * 36;
-      if (vis && n.rig?.updatePose) {
+      if (n.nameplate) n.nameplate.visible = vis && !isHighOrbit && bestDSq <= 36 * 36;
+      const showRig = vis && inCone && Boolean(n.rig?.group) && !isHighOrbit && bestDSq <= (isTalking ? talkLodSq : rigLodSq);
+      if (n.rig?.group) n.rig.group.visible = showRig;
+      if (n.procBody) n.procBody.visible = vis && !showRig;
+      if (vis) {
         const moving = Boolean(n._walkMoving);
-        const g = gaitFor(moving ? ws.speed : 0, 1.67);
-        n._walkPhase = (n._walkPhase || 0) + dt * g.rate;
-        n._stride = (n._stride || 0) + (g.blend - (n._stride || 0)) * Math.min(1, dt * 9);
-        n.rig.updatePose({ speed: n._stride, walkPhase: n._walkPhase || 0, time: elapsed + i * 1.3, combatReady: false });
+        if (showRig && n.rig?.updatePose) {
+          const g = gaitFor(moving ? ws.speed : 0, 1.67);
+          n._walkPhase = (n._walkPhase || 0) + dt * g.rate;
+          n._stride = (n._stride || 0) + (g.blend - (n._stride || 0)) * Math.min(1, dt * 9);
+          n.rig.updatePose({ speed: n._stride, walkPhase: n._walkPhase || 0, time: elapsed + i * 1.3, combatReady: false });
+        } else if (n.procBody?.userData?.legs) {
+          const legs = n.procBody.userData.legs;
+          const swing = moving ? Math.sin(elapsed * 7.0 + i) * 0.32 : 0;
+          legs[0].rotation.x = swing;
+          legs[1].rotation.x = -swing;
+        }
       }
     }
-    // Update patrolling salt worker & harbor guard with npc-walk.js + avoidance (0 collider hits, 0 overlaps!)
+    // Update patrolling salt worker & harbor guard with npc-walk.js + avoidance + 12m/camera-cone proxy LOD
     for (let i = 0; i < patrols.length; i++) {
       const p = patrols[i];
       const ws = p._walkState;
       let vis = true;
       let dSq = 0;
+      let bestDSq = 0;
+      let inCone = true;
       if (playerPos && !isHighOrbit) {
         const px = playerPos.x - p.pos.x;
         const pz = playerPos.z - p.pos.z;
         dSq = px * px + pz * pz;
-        vis = dSq <= cullSq;
+        bestDSq = dSq;
+        if (camPos) {
+          const cdx = p.pos.x - camPos.x;
+          const cdz = p.pos.z - camPos.z;
+          const camDSq = cdx * cdx + cdz * cdz;
+          bestDSq = camOnlyLod ? camDSq : Math.min(dSq, camDSq);
+          if (hasCone && camDSq > 16) {
+            inCone = (cdx * camFwdX + cdz * camFwdZ) >= -0.25 * Math.sqrt(camDSq);
+          }
+        }
+        vis = bestDSq <= cullSq;
       }
       if (ws) {
         if (isFast && playerPos && dSq > 75 * 75) {
@@ -1343,9 +1395,12 @@ export function buildFloor15MapFill(scene, mats, {
         }
       }
       p.mesh.visible = vis;
+      const showRig = vis && inCone && Boolean(p.rig?.group) && !isHighOrbit && bestDSq <= rigLodSq;
+      if (p.rig?.group) p.rig.group.visible = showRig;
+      if (p.procBody) p.procBody.visible = vis && !showRig;
       if (vis) {
         const moving = Boolean(p._walkMoving);
-        if (p.rig?.updatePose) {
+        if (showRig && p.rig?.updatePose) {
           const g = gaitFor(moving ? ws.speed : 0, 1.75);
           p.walkPhase = (p.walkPhase || 0) + dt * g.rate;
           p._stride = (p._stride || 0) + (g.blend - (p._stride || 0)) * Math.min(1, dt * 9);

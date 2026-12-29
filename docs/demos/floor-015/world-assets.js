@@ -33,6 +33,7 @@ const F15_LOCAL_MODELS_BASE = './models/';
 const F15_PBR_BASE = './assets/textures/pbr/';
 const _texLoader = new THREE.TextureLoader();
 const _imageLoader = new THREE.ImageLoader();
+const _pbrBaseCache = new Map();
 const _f15GlbCache = new Map();
 const _f15InstancedCache = new Map();
 const _f15LocalModelCache = new Map();
@@ -393,26 +394,69 @@ export function loadExternalModel(url, {
   });
 }
 
+function _loadCachedPbr(url, rx, ry, isColor = false) {
+  const key = `${url}|${isColor ? 1 : 0}`;
+  let entry = _pbrBaseCache.get(key);
+  if (!entry) {
+    const clones = [];
+    const base = _texLoader.load(url, () => {
+      for (let i = 0; i < clones.length; i++) clones[i].needsUpdate = true;
+    });
+    base.wrapS = base.wrapT = THREE.RepeatWrapping;
+    base.repeat.set(rx, ry);
+    base.anisotropy = 8;
+    base.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+    entry = { base, rx, ry, clones };
+    _pbrBaseCache.set(key, entry);
+    return base;
+  }
+  if (entry.rx === rx && entry.ry === ry) return entry.base;
+  const dup = entry.base.clone();
+  dup.wrapS = dup.wrapT = THREE.RepeatWrapping;
+  dup.repeat.set(rx, ry);
+  dup.anisotropy = 8;
+  dup.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+  if (entry.base.image) dup.needsUpdate = true;
+  entry.clones.push(dup);
+  return dup;
+}
+
 function loadPbr(file, rx, ry, isColor = false) {
-  const t = _texLoader.load(`${PBR_BASE}${file}`);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.repeat.set(rx, ry);
-  t.anisotropy = 8;
-  if (isColor) t.colorSpace = THREE.SRGBColorSpace;
-  return t;
+  return _loadCachedPbr(`${PBR_BASE}${file}`, rx, ry, isColor);
 }
 
 function loadFloor15Pbr(file, rx, ry, isColor = false) {
   // Same contract as TextureLoader.load: the texture is returned at once and its picture arrives later (#684).
-  const t = new THREE.Texture();
-  withFileUrl(`${F15_PBR_BASE}${file}`, (url) => _imageLoader.loadAsync(url), { now: true })
-    .then((image) => { t.image = image; t.needsUpdate = true; })
-    .catch((err) => { if (err?.name !== 'AbortError') console.warn(`Floor 015: ${file}`, err); });
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.repeat.set(rx, ry);
-  t.anisotropy = 8;
-  t.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-  return t;
+  const path = `${F15_PBR_BASE}${file}`;
+  const key = `f15|${path}|${isColor ? 1 : 0}`;
+  let entry = _pbrBaseCache.get(key);
+  if (!entry) {
+    const clones = [];
+    const base = new THREE.Texture();
+    base.wrapS = base.wrapT = THREE.RepeatWrapping;
+    base.repeat.set(rx, ry);
+    base.anisotropy = 8;
+    base.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+    withFileUrl(path, (url) => _imageLoader.loadAsync(url), { now: true })
+      .then((image) => {
+        base.image = image;
+        base.needsUpdate = true;
+        for (let i = 0; i < clones.length; i++) { clones[i].image = image; clones[i].needsUpdate = true; }
+      })
+      .catch((err) => { if (err?.name !== 'AbortError') console.warn(`Floor 015: ${file}`, err); });
+    entry = { base, rx, ry, clones };
+    _pbrBaseCache.set(key, entry);
+    return base;
+  }
+  if (entry.rx === rx && entry.ry === ry) return entry.base;
+  const dup = entry.base.clone();
+  dup.wrapS = dup.wrapT = THREE.RepeatWrapping;
+  dup.repeat.set(rx, ry);
+  dup.anisotropy = 8;
+  dup.colorSpace = isColor ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+  if (entry.base.image) dup.needsUpdate = true;
+  entry.clones.push(dup);
+  return dup;
 }
 
 /**
@@ -2308,11 +2352,10 @@ export function buildWorldArchitecture(scene, mats, onAsyncUpdate = null, { town
         return;
       }
       if (!obj.isMesh || !obj.geometry || !obj.material || Array.isArray(obj.material)) return;
-      const isBloom = bloomCheck.test(obj.layers);
-      const key = `${obj.material.uuid}|${isBloom ? 1 : 0}|${obj.castShadow ? 1 : 0}|${obj.receiveShadow ? 1 : 0}`;
+      const key = `${obj.material.uuid}|${obj.castShadow ? 1 : 0}|${obj.receiveShadow ? 1 : 0}`;
       let bucket = buckets.get(key);
       if (!bucket) {
-        bucket = { mat: obj.material, isBloom, castShadow: obj.castShadow, receiveShadow: obj.receiveShadow, geos: [] };
+        bucket = { mat: obj.material, castShadow: obj.castShadow, receiveShadow: obj.receiveShadow, geos: [] };
         buckets.set(key, bucket);
       }
       const g = obj.geometry.index ? obj.geometry.toNonIndexed() : obj.geometry.clone();
@@ -2335,7 +2378,6 @@ export function buildWorldArchitecture(scene, mats, onAsyncUpdate = null, { town
       const m = new THREE.Mesh(merged, b.mat);
       m.castShadow = b.castShadow;
       m.receiveShadow = b.receiveShadow;
-      if (b.isBloom) m.layers.enable(BLOOM_LAYER);
       m.matrixAutoUpdate = false;
       m.updateMatrix();
       scene.add(m);
@@ -4146,11 +4188,10 @@ export function buildMonsterRig(typeId, mats) {
   const toRemove = [];
   g.traverse((obj) => {
     if (!obj.isMesh || !obj.geometry || !obj.material || Array.isArray(obj.material)) return;
-    const isBloom = obj.layers.test((() => { const l = new THREE.Layers(); l.set(BLOOM_LAYER); return l; })());
-    const key = `${obj.material.uuid}|${isBloom ? 1 : 0}`;
+    const key = obj.material.uuid;
     let b = matBuckets.get(key);
     if (!b) {
-      b = { mat: obj.material, isBloom, castShadow: obj.castShadow, geos: [] };
+      b = { mat: obj.material, castShadow: obj.castShadow, geos: [] };
       matBuckets.set(key, b);
     }
     const geo = obj.geometry.index ? obj.geometry.toNonIndexed() : obj.geometry.clone();
@@ -4180,7 +4221,6 @@ export function buildMonsterRig(typeId, mats) {
     const m = new THREE.Mesh(merged, b.mat);
     m.castShadow = b.castShadow;
     m.receiveShadow = true;
-    if (b.isBloom) m.layers.enable(BLOOM_LAYER);
     fallbackGroup.add(m);
   }
   g.add(fallbackGroup);
@@ -4206,6 +4246,7 @@ export function buildMonsterRig(typeId, mats) {
 
 const SHARED_MONSTER_BASE = new URL('../../shared/models/monsters/', import.meta.url).href;
 const _sharedMonsterCache = new Map();
+const _sharedMonsterMatCache = new Map();
 
 // Canonical mapping from Floor 015 wild monster species -> SAO 100 Floors Shared Monster Library (CC BY-SA 4.0)
 const SHARED_MONSTER_MAP = {
@@ -4345,10 +4386,16 @@ function attachSharedMonsterGlb(typeId, rootGroup, fallbackGroup) {
       const mats = Array.isArray(n.material) ? n.material : [n.material];
       const nextMats = mats.map((m) => {
         if (!m) return m;
-        const mc = m.clone();
-        _calibrateLocalPbrMaterial(mc, { envMapIntensity: 1.12, roughnessScale: 1.0 });
-        if (tintCol && cfg.tintStrength > 0 && mc.color) {
-          mc.color.lerp(tintCol, cfg.tintStrength);
+        const mKey = `${typeId}::${m.uuid}`;
+        let mc = _sharedMonsterMatCache.get(mKey);
+        if (!mc) {
+          mc = m.clone();
+          _calibrateLocalPbrMaterial(mc, { envMapIntensity: 1.12, roughnessScale: 1.0 });
+          if (tintCol && cfg.tintStrength > 0 && mc.color) {
+            mc.color.lerp(tintCol, cfg.tintStrength);
+          }
+          mc.userData._sharedMonsterMat = true;
+          _sharedMonsterMatCache.set(mKey, mc);
         }
         return mc;
       });

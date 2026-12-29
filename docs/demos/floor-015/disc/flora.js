@@ -54,7 +54,26 @@ export class DiscFlora {
     // 三片一叢、向外傾倒的草片：俯視時看到葉面而不是十字線
     const tuft = (n, lean, off, seg) => { const p = [], N = [], uv = [], av = [], ix = []; for (let k = 0; k < n; k++) { const a = (k / n) * Math.PI * 2 + 0.4 * Math.sin(k * 5.1), c = Math.cos(a), s = Math.sin(a), w = 0.5 * (0.88 + 0.2 * Math.sin(k * 3.7)), b = p.length / 3; for (let j = 0; j <= seg; j++) { const t = j / seg, d = off + lean * Math.pow(t, 1.45), y = t * (1 - 0.10 * lean * t); for (const u of [-1, 1]) { p.push(c * d - s * w * u, y, s * d + c * w * u); N.push(0, 1, 0); uv.push(u * 0.5 + 0.5, 1 - t); av.push(0, 0.45 + 0.55 * t, 1); } if (j) { const q = b + j * 2; ix.push(q - 2, q - 1, q + 1, q - 2, q + 1, q); } } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('aV', new THREE.Float32BufferAttribute(av, 3)); g.setIndex(ix); return g; };
     this.ring('grass', tuft(3, 0.42, 0.02, 2), 0.54, 164, 0); this.ring('grassFar', tuft(3, 0.30, 0.04, 1), 1.55, 148, 1); this.ring('plants', tuft(3, 0.26, -0.02, 2), 2.3, 116, 2);
-    const ico = new THREE.IcosahedronGeometry(1, 2), p = ico.attributes.position; for (let i = 0; i < p.count; i++) { const v = new THREE.Vector3().fromBufferAttribute(p, i), n = Math.sin(v.x * 3.1 + 1) * Math.cos(v.z * 2.7) * 0.18 + Math.sin(v.y * 5.3 + v.x * 4.1) * 0.08; v.multiplyScalar(1 + n); v.x = Math.max(-0.82, Math.min(0.86, v.x)); v.z = Math.max(-0.85, Math.min(0.80, v.z)); v.y = Math.min(0.62, v.y * 0.72); p.setXYZ(i, v.x, v.y, v.z); } ico.computeVertexNormals(); ico.setAttribute('aV', new THREE.Float32BufferAttribute(new Float32Array(p.count * 3).fill(1), 3)); this.ring('rocks', ico, 3.4, 90, 3);
+    const rawIco = new THREE.IcosahedronGeometry(1, 1), rp = rawIco.attributes.position, ru = rawIco.attributes.uv;
+    const vMap = new Map(), posArr = [], uvArr = [], idxArr = [];
+    for (let i = 0; i < rp.count; i++) {
+      const x = rp.getX(i), y = rp.getY(i), z = rp.getZ(i), key = `${Math.round(x * 1e4)},${Math.round(y * 1e4)},${Math.round(z * 1e4)}`;
+      let id = vMap.get(key);
+      if (id === undefined) {
+        id = posArr.length / 3; vMap.set(key, id);
+        const sc = 1 + Math.sin(x * 3.1 + 1) * Math.cos(z * 2.7) * 0.18 + Math.sin(y * 5.3 + x * 4.1) * 0.08;
+        posArr.push(Math.max(-0.82, Math.min(0.86, x * sc)), Math.min(0.62, y * sc * 0.72), Math.max(-0.85, Math.min(0.80, z * sc)));
+        uvArr.push(ru ? ru.getX(i) : 0, ru ? ru.getY(i) : 0);
+      }
+      idxArr.push(id);
+    }
+    rawIco.dispose();
+    const ico = new THREE.BufferGeometry();
+    ico.setAttribute('position', new THREE.Float32BufferAttribute(posArr, 3));
+    ico.setAttribute('uv', new THREE.Float32BufferAttribute(uvArr, 2));
+    ico.setIndex(idxArr); ico.computeVertexNormals();
+    ico.setAttribute('aV', new THREE.Float32BufferAttribute(new Float32Array((posArr.length / 3) * 3).fill(1), 3));
+    this.ring('rocks', ico, 3.4, 90, 3);
   }
   ring(name, geo, sp, n, mode) {
     const g = new THREE.InstancedBufferGeometry(); g.index = geo.index; for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]); const c = new Float32Array(n * n * 2), o = []; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) o.push([i, j]); let sd = 9176; for (let k = o.length - 1; k > 0; k--) { sd = (sd * 48271) % 2147483647; const q = sd % (k + 1), t = o[k]; o[k] = o[q]; o[q] = t; } /* 打亂順序，降低密度時才會均勻變稀 */ o.forEach((q, k) => { c[k * 2] = q[0]; c[k * 2 + 1] = q[1]; }); g.setAttribute('iC', new THREE.InstancedBufferAttribute(c, 2)); g.instanceCount = n * n;
@@ -68,6 +87,7 @@ export class DiscFlora {
         .replace('#include <beginnormal_vertex>', /* glsl */`
         vec2 cc = iC + ${n.toFixed(1)} * floor((floor(uEye.xz / ${sp.toFixed(3)}) - iC) / ${n.toFixed(1)} + 0.5); uint hh = fh(ivec2(cc) + ${mode * 977}); vec4 rn = vec4(float(hh & 255u), float((hh >> 8) & 255u), float((hh >> 16) & 255u), float(hh >> 24)) / 255.0; vec2 w = (cc + rn.xy) * ${sp.toFixed(3)}; float dist = distance(w, uEye.xz), RR = ${(sp * n * 0.5).toFixed(2)}, k = 1.0 - smoothstep(RR * 0.72, RR * 0.98, dist);
         ${mode === 1 ? 'k *= smoothstep(24.0, 42.0, dist);' : mode === 0 ? '' : ''} float rad2 = dot(w, w); if (rad2 < ${((CORE_R + 3) ** 2).toFixed(1)} || rad2 > ${((DISC_R - 12) ** 2).toFixed(1)}) k = 0.0;
+        if (k > 0.0) { float _y0 = texelFetch(uH, ivec2(clamp((w + ${DISC_R.toFixed(1)}) / ${CELL.toFixed(8)}, 0.0, ${(N - 1).toFixed(1)})), 0).r; vec4 _fc = projectionMatrix * modelViewMatrix * vec4(w.x, _y0 + 1.0, w.y, 1.0); float _pad = ${rock ? '6.0' : '5.0'}; if (_fc.w < -_pad || abs(_fc.x) > max(_fc.w, 0.0) * 1.15 + _pad * (abs(projectionMatrix[0][0]) + 1.0) || abs(_fc.y) > max(_fc.w, 0.0) * 1.15 + _pad * (abs(projectionMatrix[1][1]) + 1.0)) k = 0.0; }
         vec3 objectNormal = vec3(0.0, 1.0, 0.0), dpos = vec3(0.0); vC = vec2(0.0); vT = vec3(1.0); ${rock ? '' : 'vG = vec3(0.0);'}
         if (k > 0.0) {
           float y = discH(w); vec2 g = textureLod(uNt, discUv(w), 0.0).rg * 2.0 - 1.0; vec3 tn = vec3(g.x, sqrt(max(0.02, 1.0 - dot(g, g))), g.y); float slope = length(g) / tn.y; vec4 q = textureLod(uCt, discUv(w), 0.0); float m0 = n2(w / 210.0), m1 = n2(w / 61.0), m2 = n2(w / 17.0); float land = smoothstep(19.0, 21.0, y), sx = 1.0, sy = 1.0; float cell = 0.0; ${rock ? '' : 'vG = groundTone(q, m0, m1, m2) * underGrass(dist);'}
@@ -84,7 +104,8 @@ export class DiscFlora {
           ${rock ? 'objectNormal = normal; objectNormal.xz = mat2(ca, sa, -sa, ca) * objectNormal.xz; lp.y -= sy * 0.12;' : `float gst = sin(uTime * 1.7 + w.x * 0.11 + w.y * 0.07) * 0.5 + sin(uTime * 3.1 + w.x * 0.37 - w.y * 0.23) * 0.25; lp.xz += vec2(0.8, 0.35) * (gst + 0.35) * uWind * position.y * position.y * sy * 0.20; objectNormal = normalize(tn + vec3(position.x, 0.0, position.z) * 0.35); lp.y -= 0.03 * sy; lp.y -= dot(lp.xz, tn.xz) / tn.y * 0.0;`}
           lp.y -= dot(lp.xz, tn.xz) / tn.y; dpos = vec3(w.x, y, w.y) + lp; vC = vec2(cell, aV.y);
         }`)
-        .replace('#include <begin_vertex>', 'vec3 transformed = dpos; vP = dpos; vU = uv;');
+        .replace('#include <begin_vertex>', 'vec3 transformed = dpos; vP = dpos; vU = uv;')
+        .replace('#include <project_vertex>', '#include <project_vertex>\nif (k <= 0.0) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', /* glsl */`#include <common>
         varying vec3 vP, vT; varying vec2 vU; varying vec2 vC; uniform float uTide, uWet; ${rock ? '' : 'varying vec3 vG;'} ${rock ? `precision highp sampler2DArray; uniform sampler2DArray uKitA, uKitN; varying vec3 vO, vON; float gRk;` : LEAF_GLSL}`)
         .replace('#include <map_fragment>', rock ? /* glsl */`{ vec3 b = pow(abs(normalize(vON)), vec3(3.0)); b /= b.x + b.y + b.z; vec4 a = texture(uKitA, vec3(vO.zy * 0.45, vC.x)) * b.x + texture(uKitA, vec3(vO.xz * 0.45, vC.x)) * b.y + texture(uKitA, vec3(vO.xy * 0.45, vC.x)) * b.z; float bedding = sin(vP.y*16.+a.g*9.+sin(vP.x*1.4+vP.z*.92));
@@ -95,7 +116,7 @@ export class DiscFlora {
       if (rock) s.fragmentShader = s.fragmentShader.replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gRk;');
       else s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;');
     };
-    m.customProgramCacheKey = () => `f015-disc-flora-${name}-6`; if (mode === 2) sight.patch(m); /* 蘆葦與灌木會擋住主角；腳邊的草不接，否則身前一直禿一塊 */ const me = new THREE.Mesh(g, m); me.name = `disc-${name}`; me.frustumCulled = false; me.receiveShadow = true; me.userData.full = n * n; this.group.add(me); this.rings.push(me); return me;
+    m.customProgramCacheKey = () => `f015-disc-flora-${name}-7`; if (mode === 2) sight.patch(m); /* 蘆葦與灌木會擋住主角；腳邊的草不接，否則身前一直禿一塊 */ const me = new THREE.Mesh(g, m); me.name = `disc-${name}`; me.frustumCulled = false; me.receiveShadow = true; me.userData.full = n * n; this.group.add(me); this.rings.push(me); return me;
   }
   _treeMat(depth = false) {
     const m = depth ? new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, alphaTest: 0.4, side: THREE.DoubleSide }) : new THREE.MeshLambertMaterial({ side: THREE.DoubleSide, alphaTest: 0.4 }); m.name = depth ? 'disc-tree-depth' : 'disc-tree';
@@ -128,11 +149,12 @@ export class DiscFlora {
     m.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, this.U); applyAir(s, 'vP'); foliageLight(s);
       s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec2 iC; uniform vec3 uEye; varying vec3 vP; varying vec2 vU; varying vec4 vI; varying vec2 vY; varying float vTn; ${FIELD_GLSL}\n${TREE_GLSL}`)
-        .replace('#include <begin_vertex>', /* glsl */`vec3 transformed = vec3(0.0); vU = vec2(0.0); vI = vec4(0.0); vY = vec2(0.0, 1.0); vTn = 1.0; { vec2 cc = iC + ${n.toFixed(1)} * floor((floor(uEye.xz / ${sp.toFixed(1)}) - iC) / ${n.toFixed(1)} + 0.5); vec2 ap = (cc + 0.5) * ${sp.toFixed(1)}; float d = distance(ap, uEye.xz); if (d > ${(near - 14).toFixed(1)} && d < ${(R - sp).toFixed(1)}) { vec3 tp; float yaw, sc; int sk; if (treeCell(ivec2(cc) * ${step}, tp, yaw, sc, sk)) { vec3 to = uEye - tp; float dd = length(to.xz); vec2 f = to.xz / max(dd, 0.01); vec3 rt = vec3(f.y, 0.0, -f.x); float al = atan(f.x, f.y) - yaw, q = al / 6.2831853 * 8.0; q = mod(floor(q + 0.5), 8.0); float w = 16.0 * sc * ${step === 1 ? '1.0' : '1.7'}, hgt = 16.0 * sc * ${step === 1 ? '1.0' : '1.12'}; transformed = tp + rt * position.x * w + vec3(0.0, position.y * hgt - 1.0 * sc, 0.0); vU = (vec2(q, float(sk)) + vec2(position.x + 0.5, position.y)) / vec2(8.0, 4.0); vY = vec2(sin(yaw), cos(yaw)); vTn = 0.86 + 0.28 * fract(sc * 31.0); vI = vec4(1.0); } } } vP = transformed;`);
+        .replace('#include <begin_vertex>', /* glsl */`vec3 transformed = vec3(0.0); vU = vec2(0.0); vI = vec4(0.0); vY = vec2(0.0, 1.0); vTn = 1.0; { vec2 cc = iC + ${n.toFixed(1)} * floor((floor(uEye.xz / ${sp.toFixed(1)}) - iC) / ${n.toFixed(1)} + 0.5); vec2 ap = (cc + 0.5) * ${sp.toFixed(1)}; float d = distance(ap, uEye.xz); if (d > ${(near - 14).toFixed(1)} && d < ${(R - sp).toFixed(1)}) { float _y0 = texelFetch(uH, ivec2(clamp((ap + ${DISC_R.toFixed(1)}) / ${CELL.toFixed(8)}, 0.0, ${(N - 1).toFixed(1)})), 0).r; vec4 _fc = projectionMatrix * modelViewMatrix * vec4(ap.x, _y0 + 8.0, ap.y, 1.0); float _pad = ${step === 1 ? '28.0' : '40.0'}; if (!(_fc.w < -_pad || abs(_fc.x) > max(_fc.w, 0.0) * 1.15 + _pad * (abs(projectionMatrix[0][0]) + 1.0) || abs(_fc.y) > max(_fc.w, 0.0) * 1.15 + _pad * (abs(projectionMatrix[1][1]) + 1.0))) { vec3 tp; float yaw, sc; int sk; if (treeCell(ivec2(cc) * ${step}, tp, yaw, sc, sk)) { vec3 to = uEye - tp; float dd = length(to.xz); vec2 f = to.xz / max(dd, 0.01); vec3 rt = vec3(f.y, 0.0, -f.x); float al = atan(f.x, f.y) - yaw, q = al / 6.2831853 * 8.0; q = mod(floor(q + 0.5), 8.0); float w = 16.0 * sc * ${step === 1 ? '1.0' : '1.7'}, hgt = 16.0 * sc * ${step === 1 ? '1.0' : '1.12'}; transformed = tp + rt * position.x * w + vec3(0.0, position.y * hgt - 1.0 * sc, 0.0); vU = (vec2(q, float(sk)) + vec2(position.x + 0.5, position.y)) / vec2(8.0, 4.0); vY = vec2(sin(yaw), cos(yaw)); vTn = 0.86 + 0.28 * fract(sc * 31.0); vI = vec4(1.0); } } } } vP = transformed;`)
+        .replace('#include <project_vertex>', '#include <project_vertex>\nif (vI.x < 0.5) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vP; varying vec2 vU; varying vec4 vI; varying vec2 vY; varying float vTn; uniform sampler2D uIc, uIn;').replace('#include <map_fragment>', '{ vec4 a = texture(uIc, vU); vec2 dx = fwidth(vU) * vec2(2048.0, 1024.0); a.a *= 1.0 + 0.35 * max(0.0, log2(max(dx.x, dx.y))); vec3 c = a.rgb * a.rgb; diffuseColor = vec4(c * vTn, a.a); }')
         .replace('#include <normal_fragment_begin>', 'vec3 nn = texture(uIn, vU).xyz * 2.0 - 1.0; nn = vec3(nn.x * vY.y + nn.z * vY.x, nn.y, -nn.x * vY.x + nn.z * vY.y); vec3 normal = normalize((viewMatrix * vec4(normalize(nn), 0.0)).xyz); vec3 nonPerturbedNormal = normal;');
     };
-    m.customProgramCacheKey = () => `f015-disc-imp-${step}-2`; const me = new THREE.Mesh(g, m); me.frustumCulled = false; me.name = `disc-trees-far-${step}`; return me;
+    m.customProgramCacheKey = () => `f015-disc-imp-${step}-3`; const me = new THREE.Mesh(g, m); me.frustumCulled = false; me.name = `disc-trees-far-${step}`; return me;
   }
   update(camera) {
     const e = camera.getWorldPosition(this.U.uEye.value), ci = Math.floor(e.x / TREE_CELL), cj = Math.floor(e.z / TREE_CELL), key = ci * 65536 + cj; if (key === this._cell) return; this._cell = key; const cnt = new Int32Array(8), M = this._M ??= new THREE.Matrix4(), q = this._q ??= new THREE.Quaternion(), up = this._up ??= new THREE.Vector3(0, 1, 0), p = this._p ??= new THREE.Vector3(), s = this._s ??= new THREE.Vector3(), t = {}, rr = Math.ceil(NEAR / TREE_CELL) + 1;

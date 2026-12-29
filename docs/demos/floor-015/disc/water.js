@@ -1,7 +1,7 @@
 // 圓盤水面：峽灣與海灣（隨潮位升降）、河流與瀑布（沿河床的帶狀網格）。
 // ai_assisted: true
 import * as THREE from 'three';
-import { field, fieldHeight, DISC_R, CORE_R } from './field.js';
+import { field, fieldHeight, FIELD_N as N, CELL, DISC_R, CORE_R } from './field.js';
 import { FIELD_GLSL } from './terrain.js';
 import { applyAir } from './air.js';
 /** 可平鋪的海浪法線＋高度：整數週期的方向波疊加 */
@@ -23,7 +23,21 @@ export class DiscWater {
     const m = new THREE.MeshStandardMaterial({ roughness: 0.09, metalness: 0, transparent: true, depthWrite: false }); m.name = river ? 'disc-river' : 'disc-sea';
     m.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, this.u); applyAir(s, 'vP');
-      s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vP; ${river ? 'attribute vec3 aFlow; varying vec3 vFlow;' : 'uniform float uTide;'}`).replace('#include <project_vertex>', `${river ? 'vFlow = aFlow;' : ''} vP = (modelMatrix * vec4(transformed, 1.0)).xyz; ${river ? '' : 'vP.y = uTide; transformed.y = uTide - modelMatrix[3].y;'}\n#include <project_vertex>`);
+      s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vP; ${river ? 'attribute vec3 aFlow; varying vec3 vFlow;' : 'uniform float uTide; uniform highp sampler2D uH;'}`)
+        .replace('#include <project_vertex>', river
+          ? `vFlow = aFlow; vP = (modelMatrix * vec4(transformed, 1.0)).xyz;\n#include <project_vertex>`
+          : /* glsl */`vP = (modelMatrix * vec4(transformed, 1.0)).xyz;
+            float _wr = length(vP.xz);
+            if (_wr > ${DISC_R.toFixed(1)}) { vP.xz *= ${DISC_R.toFixed(1)} / _wr; _wr = ${DISC_R.toFixed(1)}; }
+            ivec2 _hi = ivec2(clamp((vP.xz + ${DISC_R.toFixed(1)}) / ${CELL.toFixed(8)}, 0.0, ${(N - 1).toFixed(1)}));
+            float _hMin = min(texelFetch(uH, _hi, 0).r,
+              min(min(texelFetch(uH, min(_hi + ivec2(6, 0), ivec2(${N - 1})), 0).r, texelFetch(uH, max(_hi - ivec2(6, 0), ivec2(0)), 0).r),
+                  min(texelFetch(uH, min(_hi + ivec2(0, 6), ivec2(${N - 1})), 0).r, texelFetch(uH, max(_hi - ivec2(0, 6), ivec2(0)), 0).r)));
+            float _drySink = 30.0 * smoothstep(uTide + 3.0, uTide + 8.0, _hMin);
+            float _coreSink = 40.0 * (1.0 - smoothstep(${(CORE_R - 120).toFixed(1)}, ${(CORE_R - 102).toFixed(1)}, _wr));
+            vP.y = uTide - max(_drySink, _coreSink);
+            transformed = vP - modelMatrix[3].xyz;
+            #include <project_vertex>`);
       s.fragmentShader = s.fragmentShader.replace('#include <common>', /* glsl */`#include <common>
         varying vec3 vP; ${river ? 'varying vec3 vFlow;' : ''} uniform sampler2D uWv, uHc; uniform float uTide, uTime, uFoamK, uSkyK; uniform vec3 uDeep, uShal, uCliffRef; ${FIELD_GLSL}
         vec3 wN; float wF, wR, wD; float hc(vec2 w) { return texture(uHc, discUv(w)).r; }`)

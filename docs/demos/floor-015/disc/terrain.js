@@ -112,17 +112,17 @@ export class DiscTerrain {
     const m = this.mat = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 }); m.name = 'disc-terrain';
     m.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, this.u, { uKitA: kitU.uKitA, uKitN: kitU.uKitN, uTide: kitU.uTide, uWet: kitU.uWet, uTime: kitU.uTime }); applyAir(s, 'vP');
-      s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 iNode; uniform vec3 uEye; varying vec3 vP; varying float vCr;\n${FIELD_GLSL}`)
-        .replace('#include <beginnormal_vertex>', /* glsl */`vec2 dw = iNode.xy + position.xz * iNode.z; float dh = discH(dw), dd = distance(vec3(dw.x, dh, dw.y), uEye), mk = clamp((dd / iNode.w - 0.72) / 0.24, 0.0, 1.0); dw -= fract(position.xz * ${(GRID / 2).toFixed(1)}) * ${(2 / GRID).toFixed(5)} * mk * iNode.z; dh = discH(dw);
+      s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 iNode; uniform vec3 uEye; uniform float uCoreR; varying vec3 vP; varying float vCr;\n${FIELD_GLSL}`)
+        .replace('#include <beginnormal_vertex>', /* glsl */`vec2 dw = iNode.xy + position.xz * iNode.z; float _r0 = length(dw), _tuck = 0.0; if (_r0 < uCoreR) { dw = _r0 > 1.0 ? dw * (uCoreR / _r0) : vec2(uCoreR, 0.0); _tuck = 0.35 * smoothstep(uCoreR, uCoreR - 4.0, _r0); } float dh = discH(dw), dd = distance(vec3(dw.x, dh, dw.y), uEye), mk = clamp((dd / iNode.w - 0.72) / 0.24, 0.0, 1.0); if (_r0 >= uCoreR) { dw -= fract(position.xz * ${(GRID / 2).toFixed(1)}) * ${(2 / GRID).toFixed(5)} * mk * iNode.z; if (length(dw) < uCoreR) dw = normalize(dw) * uCoreR; dh = discH(dw); }
           vec2 dg = texture2DLodEXT_(uNt, discUv(dw)); vec3 objectNormal = normalize(vec3(dg.x, sqrt(max(0.02, 1.0 - dot(dg, dg))), dg.y));`)
-        .replace('#include <begin_vertex>', /* glsl */`vec3 transformed = vec3(dw.x, dh, dw.y); vCr = 1.0; { float st = smoothstep(0.85, 1.7, length(objectNormal.xz) / objectNormal.y) * (1.0 - smoothstep(1000.0, 1900.0, dd)) * smoothstep(${(CORE_R + 2).toFixed(1)}, ${(CORE_R + 40).toFixed(1)}, length(dw)) * (1.0 - smoothstep(0.35, 0.65, textureLod(uCt, discUv(dw), 0.0).r)) * textureLod(uNt, discUv(dw), 0.0).a; /* 推擠公式與 cliff.js 相同，要一起改； 場景地板與道路邊不推擠岩面 */ if (st > 0.0) { vec3 q = transformed; float a1 = abs(vn3(vec3(q.x * 0.085, q.y * 0.012, q.z * 0.085)) - 0.5) * 2.0, a2 = abs(vn3(vec3(q.x * 0.23, q.y * 0.035, q.z * 0.23) + 9.0) - 0.5) * 2.0, st0 = q.y * 0.135 + vn3(q * 0.05) * 2.0, led = floor(st0) + smoothstep(0.55, 0.95, fract(st0)) - st0; float r = sqrt(a1) * 8.0 + sqrt(a2) * 3.2 + led * 1.7 + vn3(q * vec3(0.6, 0.35, 0.6)) * 1.5 - 7.6; vCr = mix(1.0, smoothstep(-6.5, 0.5, r) * 0.72 + 0.28, st); transformed += normalize(vec3(objectNormal.x, 0.12, objectNormal.z)) * r * st; } } vP = transformed;`)
+        .replace('#include <begin_vertex>', /* glsl */`vec3 transformed = vec3(dw.x, dh - _tuck, dw.y); vCr = 1.0; { float st = smoothstep(0.85, 1.7, length(objectNormal.xz) / objectNormal.y) * (1.0 - smoothstep(1000.0, 1900.0, dd)) * smoothstep(${(CORE_R + 2).toFixed(1)}, ${(CORE_R + 40).toFixed(1)}, length(dw)) * (1.0 - smoothstep(0.35, 0.65, textureLod(uCt, discUv(dw), 0.0).r)) * textureLod(uNt, discUv(dw), 0.0).a; /* 推擠公式與 cliff.js 相同，要一起改； 場景地板與道路邊不推擠岩面 */ if (st > 0.0) { vec3 q = transformed; float a1 = abs(vn3(vec3(q.x * 0.085, q.y * 0.012, q.z * 0.085)) - 0.5) * 2.0, a2 = abs(vn3(vec3(q.x * 0.23, q.y * 0.035, q.z * 0.23) + 9.0) - 0.5) * 2.0, st0 = q.y * 0.135 + vn3(q * 0.05) * 2.0, led = floor(st0) + smoothstep(0.55, 0.95, fract(st0)) - st0; float r = sqrt(a1) * 8.0 + sqrt(a2) * 3.2 + led * 1.7 + vn3(q * vec3(0.6, 0.35, 0.6)) * 1.5 - 7.6; vCr = mix(1.0, smoothstep(-6.5, 0.5, r) * 0.72 + 0.28, st); transformed += normalize(vec3(objectNormal.x, 0.12, objectNormal.z)) * r * st; } } vP = transformed;`)
         .replace('attribute vec4 iNode;', 'attribute vec4 iNode;\n#define texture2DLodEXT_(s, u) (textureLod(s, u, 0.0).rg * 2.0 - 1.0)\n');
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform float uCoreR;\n${FRAG_PARS}`)
-        .replace('#include <map_fragment>', 'if (dot(vP.xz, vP.xz) < uCoreR * uCoreR) discard; { vec3 dc; shadeDisc(dc); float cr = length(vP.xz); if (cr < ' + (CORE_R + 170).toFixed(1) + ') { float k = 1.0 - smoothstep(' + (CORE_R - 1).toFixed(1) + ', ' + (CORE_R + 165).toFixed(1) + ', cr + (vn3(vec3(vP.x * 0.03, 0.0, vP.z * 0.03)) - 0.5) * 70.0 * smoothstep(' + CORE_R.toFixed(1) + ', ' + (CORE_R + 40).toFixed(1) + ', cr)); dc *= mix(vec3(1.0), vec3(0.36, 0.34, 0.31), k * (1.0 - smoothstep(3.0, 9.0, vP.y))); } diffuseColor.rgb = dc; } /* 灘地由核心的深泥色漸變到外圈淺砂 */')
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${FRAG_PARS}`)
+        .replace('#include <map_fragment>', '{ vec3 dc; shadeDisc(dc); float cr = length(vP.xz); if (cr < ' + (CORE_R + 170).toFixed(1) + ') { float k = 1.0 - smoothstep(' + (CORE_R - 1).toFixed(1) + ', ' + (CORE_R + 165).toFixed(1) + ', cr + (vn3(vec3(vP.x * 0.03, 0.0, vP.z * 0.03)) - 0.5) * 70.0 * smoothstep(' + CORE_R.toFixed(1) + ', ' + (CORE_R + 40).toFixed(1) + ', cr)); dc *= mix(vec3(1.0), vec3(0.36, 0.34, 0.31), k * (1.0 - smoothstep(3.0, 9.0, vP.y))); } diffuseColor.rgb = dc; } /* 灘地由核心的深泥色漸變到外圈淺砂 */')
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gR;').replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(gN, 0.0)).xyz);')
         .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= gAo; reflectedLight.directDiffuse *= mix(1.0, gAo, 0.4);');
     };
-    m.customProgramCacheKey = () => 'f015-disc-terrain-14'; this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.receiveShadow = true; this.mesh.name = 'disc-terrain'; this.mesh.matrixAutoUpdate = false;
+    m.customProgramCacheKey = () => 'f015-disc-terrain-15'; this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.receiveShadow = true; this.mesh.name = 'disc-terrain'; this.mesh.matrixAutoUpdate = false;
     // 高度極值金字塔
     this.levels = []; let S = 1 << LEAF, k = N / S, lo = new Float32Array(S * S).fill(1e9), hi = new Float32Array(S * S).fill(-1e9); const H = field.H; 
     // 每塊的高低範圍要多算外圍一格：塊邊的頂點會和鄰格內插，陡坡上一格就差十幾公尺，漏算時往下看整塊岩壁會被當成在畫面外
@@ -134,21 +134,20 @@ export class DiscTerrain {
   update(camera) {
     const e = camera.getWorldPosition(this.u.uEye.value);
     this._m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
-    if (this.lastLod===this.lod && this.lastProjection.equals(this._m) && this.lastEye.equals(e)) return;
+    if (this.lastLod === this.lod && this.lastProjection.equals(this._m) && this.lastEye.equals(e)) return;
     this.lastProjection.copy(this._m);
     this.lastEye.copy(e);
-    this.lastLod=this.lod;
+    this.lastLod = this.lod;
     this._f.setFromProjectionMatrix(this._m);
-    this.count=0;
-    this.changed=false;
-    const previousCount=this.geo.instanceCount;
-    this._visit(0,0,0,e);
-    this.geo.instanceCount=this.count;
-    // Slight camera motion often leaves the entire patch sequence unchanged.
-    if (this.changed || this.count>previousCount) {
+    this.count = 0;
+    this.changed = false;
+    const previousCount = this.geo.instanceCount;
+    this._visit(0, 0, 0, e);
+    this.geo.instanceCount = this.count;
+    if (this.changed || this.count > previousCount) {
       this.attr.clearUpdateRanges();
-      this.attr.addUpdateRange(0,this.count*4);
-      this.attr.needsUpdate=true;
+      this.attr.addUpdateRange(0, this.count * 4);
+      this.attr.needsUpdate = true;
     }
   }
   _visit(l, i, j, e) {

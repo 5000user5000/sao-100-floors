@@ -61,7 +61,7 @@ function flatArray(pixel, colorSpace) {
 async function loadLayers(renderer, base) {
   const ext = renderer.extensions, n = LAYERS.length;
   const bc = ['WEBGL_compressed_texture_s3tc', 'WEBGL_compressed_texture_s3tc_srgb', 'EXT_texture_compression_rgtc'].every((x) => ext.has(x));
-  const size = bc ? 1024 : 512, count = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 2)), out = new Array(n);
+  const size = 512, count = Math.max(1, Math.min(2, (navigator.hardwareConcurrency || 4) - 2)), out = new Array(n);
   const build = (key, format, colorSpace) => {
     const mips = out[0][key].map((first, level) => {
       const data = new Uint8Array(first.length * n), side = Math.max(1, size >> level);
