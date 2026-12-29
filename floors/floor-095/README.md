@@ -254,7 +254,7 @@ ai_role: "AI 依層主貼來的 README 與目前第 95 層地圖設定改寫；�
 
 ## 五、本機打開
 
-這個資料夾在倉庫中的位置是 `docs/demos/floor-095/`。Windows 本機路徑是 `V:\SAO-Project\95_Floor\docs\demos\floor-095\`。
+這個資料夾在倉庫中的位置是 `docs/demos/floor-095/`。
 
 在倉庫根目錄執行：
 
