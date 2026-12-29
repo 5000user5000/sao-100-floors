@@ -151,6 +151,16 @@
   /* 情報面板：長文換行完整顯示（#status 單行 520px 會截斷一次性情報） */
   #intelPanel{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);z-index:30;max-width:min(520px,calc(100vw - 32px));background:rgba(11,41,71,.92);color:#fff8e6;border:1px solid rgba(255,255,255,.3);border-radius:14px;padding:14px 16px;font-size:14px;line-height:1.65;white-space:normal;overflow-wrap:anywhere;box-shadow:0 8px 28px rgba(0,0,0,.35)}
   #intelPanel[hidden]{display:none}
+  /* 背包數量 toast：左道具名、右 ×N tabular 徽章；單一 accent，手機不截斷 */
+  #bagToast{position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translate(-50%,8px);z-index:31;display:flex;align-items:center;gap:12px;max-width:min(420px,calc(100vw - 24px));padding:10px 12px 10px 16px;background:rgba(11,41,71,.92);color:#fff8e6;border:1px solid rgba(255,255,255,.3);border-radius:14px;box-shadow:0 8px 28px rgba(0,0,0,.35);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .25s,transform .25s,visibility .25s}
+  #bagToast.show{opacity:1;visibility:visible;transform:translate(-50%,0)}
+  #bagToast .bag-label{font-size:12px;color:rgba(255,248,230,.75);white-space:nowrap}
+  #bagToast .bag-name{font-size:15px;font-weight:600;line-height:1.3;overflow-wrap:anywhere}
+  #bagToast .bag-count{margin-left:auto;flex:0 0 auto;font-size:15px;font-weight:700;font-variant-numeric:tabular-nums;background:#e8a33d;color:#231603;border-radius:999px;padding:4px 10px}
+  body.clean #bagToast{display:none!important}
+  @media(max-width:640px){#bagToast{bottom:calc(168px + env(safe-area-inset-bottom));width:calc(100vw - 24px)}}
+  @media (prefers-reduced-motion:reduce){#bagToast{transition:none;transform:translate(-50%,0)}}
+
   #intelPanel p{margin:0 0 10px}
   #intelPanel button{font:inherit;font-size:13px;padding:6px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.4);background:rgba(255,255,255,.12);color:#fff8e6;cursor:pointer}
   @media(max-width:640px){#intelPanel{bottom:calc(168px + env(safe-area-inset-bottom))}}
@@ -513,6 +523,7 @@
 <button id="capCasino">🎰 賭場</button>
 <div id="joystick" aria-label="虛擬搖桿"><div id="joyDot"></div></div>
 <div id="status">LINK START 待命</div>
+<div id="bagToast" role="status" aria-live="polite"><span class="bag-label">🎒 獲得</span><span class="bag-name"></span><span class="bag-count"></span></div>
 <div id="intelPanel" role="dialog" aria-label="情報" hidden><p id="intelPanelText"></p><button id="intelPanelClose" type="button">關閉</button></div>
 <div id="saoHud" aria-label="SAO HUD"><span class="name">kttcat</span><span class="lv">Lv.15 ・ Floor 007</span><div class="hpbar"><div class="hpfill" id="hpFill"></div></div><div class="meta">HP <span id="hpText">842</span>/1000 ・ <span id="hudCol">500</span> Col</div></div>
 <div id="lightingBadge">光影 …</div>
@@ -557,6 +568,7 @@ import { DEV_TELEPORTS, parseDevFlag, flyVertical, formatDevHud } from './dev-mo
 import { buildCasino, buildHouses, buildPalms, buildSea, buildWeather, buildGulls, buildAudience, buildSandstorm, buildChips, buildSky, buildTerraceAvenue, buildBoardwalk, buildHarbourBoats, buildMonsters, applyWeathering, buildLifeTraces, buildGroundingDetails, buildBakedArchitecture, buildLifeProps, buildTerrainTerraces, HOUSE_LAYOUT, FRONT_STAIR, PALM_LAYOUT } from './scenery.js';
 import { createFloorLighting } from './lighting.js';
 import { detectPerfTier, createFpsDowngrader, pixelBudgetCap, createFrameStats } from './perf-tier.js';
+import { createDynres } from '../../shared/dynres/dynres.js';
 import { buildChamber, createChamberStory, CHAMBER_VIEW } from './chamber.js';
 import { createGeometryBaker } from './baker.js';
 import { createSoundscape, createWindField } from './soundscape.js';
@@ -573,6 +585,7 @@ import { buildBudHares } from './bud-hare.js'; // 芽角兔（生物庫試接包
 import { EXPLORE_VIEWPOINT, EXPLORE_INTEL, createExplorationLoop } from './exploration.js'; // 探索最小驗證：觀景點點亮情報點（零數值）
 import { buildTerrain, ALLEYS, OUTER_HOUSES } from './terrain.js';
 import { createLifeSkills } from './life-skills.js';
+import { createPlayerBag } from './bag.js';
 import { createCasino } from './casino.js';import { createCasinoHall } from './js/world/casino-hall.js';import { HALL_CONFIG } from './js/config.js';let casinoHall = null; // 建立於 casinoSys 之後; 碰撞/互動函式先宣告避免 TDZ
 let hallInside = false; const HALL = { cx: HALL_CONFIG.center[0], cy: HALL_CONFIG.center[1], cz: HALL_CONFIG.center[2], doorZ: HALL_CONFIG.door[2], spawnZ: HALL_CONFIG.center[2] + HALL_CONFIG.spawnLocalZ }; // 出生點 local z=7.5：輪盤 collider z 1.7-5.1（pad 後 5.45），舊 z=5 落在碰撞內，分軸移動每步目的地仍 blocked 故固定無法行走; // 大廳地下 cell（y=-80）：原位置落在北脊地形內，地形穿透整間大廳；座標單一來源 HALL_CONFIG
 import { initSharedProps } from './shared-props.js';
@@ -646,8 +659,9 @@ const intelPanelEl = document.querySelector('#intelPanel');
 const showIntelPanel = (text) => {
   document.querySelector('#intelPanelText').textContent = text;
   intelPanelEl.hidden = false;
+  window.__F007_BAG_TOAST_HOLD__?.(); // 情報面板開緊唔遮內容：toast 收起排隊
 };
-document.querySelector('#intelPanelClose').addEventListener('click', () => { intelPanelEl.hidden = true; });
+document.querySelector('#intelPanelClose').addEventListener('click', () => { intelPanelEl.hidden = true; window.__F007_BAG_TOAST_FLUSH__?.(); });
 
 // 效能分級：手機／觸控預設 mobile tier（降像素比、陰影、後處理成本，保留天空與 PBR），
 // 低階裝置沿用 eco，桌機維持現行畫質；?eco=1／?eco=0 明示覆寫。門檻 provisional，待實機 p95 校準。
@@ -662,11 +676,31 @@ const ecoMode = perfTier.eco;
 // eco 明示降級（UI＋註解）：不載共用天空、也不生成 sky 反射（PMREM scene.environment），
 // 改用漸層天空球；金屬／水面反射變弱是刻意取捨，不是載入失敗。主選單 hint 同步明示。
 if (ecoMode) document.getElementById('f007MenuEco')?.removeAttribute('hidden');
-const fpsDowngrader = createFpsDowngrader();
+// S25 dynres（預設開，共用 docs/shared/dynres：p90 / 螢幕更新率清單 rates / 停頓重置 pause / 回退加倍 backoff）：
+// 取代 L3 像素降檔，level 最高 L2；?dynres=0 回滾舊行為（maxLevel=3、L3 像素上限 1）。
+const dynresEnabled = new URLSearchParams(location.search).get('dynres') !== '0';
+const fpsDowngrader = createFpsDowngrader({ maxLevel: dynresEnabled ? 2 : 3 });
+const dynres = createDynres({
+  on: dynresEnabled,
+  high: 18,
+  low: 12,
+  floor: 0.6,
+  apply: () => applyDynres(),
+});
+let dynresBase = 1;
+let dynresPixelRatioValue = 1;
+let dynresAdjustments = 0;
+let dynresWarmupFrames = 0;
+function dynresPixelRatio() {
+  dynresBase = pixelCap();
+  const scale = dynresEnabled ? dynres.scale : 1;
+  dynresPixelRatioValue = dynresBase * scale;
+  return dynresPixelRatioValue;
+}
 const pixelCap = () => pixelBudgetCap({ width: innerWidth, height: innerHeight, mobile: perfTier.mobile, eco: perfTier.eco, level: fpsDowngrader.level, pixelCap: perfTier.pixelCap, devicePixelRatio: devicePixelRatio || 1 }); // 像素預算：桌機 200 萬／mobile·eco 95 萬（provisional）
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.info.autoReset = false; // 每幀手動 reset，__F007_PERF__ 量到的 calls／tris 含後處理各 pass
-renderer.setPixelRatio(pixelCap());
+renderer.setPixelRatio(dynresPixelRatio());
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -1743,6 +1777,8 @@ function applySkyTime(mode, opts = {}) {
   const p = SKY_TIMES[key]; if (!p) return;
   state.skyTime = mode; state.night = p.night; state.skySunFactor = p.sunFactor;
   scene.background.set(p.bg); scene.fog.color.set(p.fog); if (clipBase) clipBase.material.color.copy(scene.fog.color); distant.setHaze(scene.fog.color); // 遠景霾色跟天空時間
+  // V1 ?fog=uni：海面往霧色靠，地平線單一色源；無旗標不變。共用天空 preset 與烘焙霾色未收斂（記錄）。
+  if (new URLSearchParams(location.search).get('fog') === 'uni' && seaFx?.sea?.material?.color) seaFx.sea.material.color.lerp(scene.fog.color, .35);
   state.skySunOffset = p.sunPos; sun.position.set(sun.target.position.x + p.sunPos[0], sun.target.position.y + p.sunPos[1], sun.target.position.z + p.sunPos[2]); sun.color.set(p.sunColor);
   applySunIntensity();
   spot.intensity = p.spot;
@@ -1770,8 +1806,27 @@ function applySkyTime(mode, opts = {}) {
 }
 window.__F007_SKY_TIME__ = applySkyTime;
 const ITEM_NAMES = { pass_vip_beach: '🎟️ VIP 海灘通行證', spice_heat_resistant: '🌶️ 耐熱料理香料', quest_sealed_ledger: '📜 封蠟帳本（未拆封）', la_wyrm_reverse_scale: '🔥 火龍的逆鱗（LA）' };
-const playerBag = new Set((() => { try { return JSON.parse(localStorage.getItem('f007_bag_v1') || '[]'); } catch { return []; } })());
-function grantItem(id) { if (!ITEM_NAMES[id] || playerBag.has(id)) return false; playerBag.add(id); try { localStorage.setItem('f007_bag_v1', JSON.stringify([...playerBag])); } catch {} setStatus(`🎒 獲得道具：${ITEM_NAMES[id]}`); return true; }
+
+const bagToastEl = document.querySelector('#bagToast');
+let bagToastTimer = 0; const pendingBagToasts = [];
+const showBagToast = (name, total) => {
+  if (!intelPanelEl.hidden) { pendingBagToasts.push({ name, total }); return; } // 排隊，面板關閉先出，唔遮情報
+  bagToastEl.querySelector('.bag-name').textContent = name;
+  bagToastEl.querySelector('.bag-count').textContent = '×' + total;
+  bagToastEl.classList.add('show');
+  clearTimeout(bagToastTimer);
+  bagToastTimer = setTimeout(() => bagToastEl.classList.remove('show'), 3000);
+};
+window.__F007_BAG_TOAST_HOLD__ = () => {
+  if (bagToastEl.classList.contains('show')) {
+    pendingBagToasts.unshift({ name: bagToastEl.querySelector('.bag-name').textContent, total: bagToastEl.querySelector('.bag-count').textContent.replace('×', '') });
+    bagToastEl.classList.remove('show'); clearTimeout(bagToastTimer);
+  }
+};
+window.__F007_BAG_TOAST_FLUSH__ = () => { const p = pendingBagToasts.shift(); if (p) { showBagToast(p.name, p.total); if (pendingBagToasts.length) setTimeout(() => window.__F007_BAG_TOAST_FLUSH__(), 3100); } };
+const playerBag = createPlayerBag({ itemNames: ITEM_NAMES, uniqueIds: ['pass_vip_beach', 'quest_sealed_ledger'], onStatus: setStatus, onGrant: showBagToast });
+window.__F007_BAG__ = playerBag; // 背包數量（鍛造前置）；舊 f007_bag_v1 陣列自動遷移
+function grantItem(id) { return playerBag.grant(id) > 0; }
 let rescuePending = false;
 function checkBankruptcy() {
   if (chips > 0 || rescuePending) return;
@@ -2897,7 +2952,7 @@ function nearestInteract() {
   const cands = [];
   if (chamberOpen) {
     cands.push({ x: -7, z: -46, r: 4.2, label: '查染色桶', run: () => { setStatus(chamberStory.inspectDye()); beep(520, .2); } });
-    cands.push({ x: 0, z: -45, r: 4.2, label: '核對封蠟帳本', run: () => { setStatus(chamberStory.inspectLedger()); if (chamberStory.act >= 3) grantItem('quest_sealed_ledger'); beep(620, .2); } });
+    cands.push({ x: 0, z: -45, r: 4.2, label: '核對封蠟帳本', run: () => { setStatus(chamberStory.inspectLedger()); if (chamberStory.act >= 3 && !playerBag.has('quest_sealed_ledger')) grantItem('quest_sealed_ledger'); beep(620, .2); } });
     cands.push({ x: -1.2, z: -35.3, r: 3.6, label: '查扣籌碼箱 +300 VC', run: claimChipBox });
     cands.push({ x: 1.25, z: -35.3, r: 3.6, label: '查香料箱（商隊封條）', run: takeSpiceDeal });
     cands.push({ x: 0, z: -31.6, r: 1.8, label: '返回地表', run: () => toggleChamber(false) });
@@ -3304,7 +3359,7 @@ function updateMergedCellCulling() {
 }
 let lastShadowAt = -1, shadowWarmup = 3;
 // FPS 逐級升降檔（遲滯機制借 floor-001 frame-budget，級距 provisional）：
-// L1 關後處理 → L2 陰影減半 → L3 像素比降至 1；連續快視窗達標逐級恢復，不用重新整理。
+// L1 關後處理 → L2 陰影減半；S25 dynres 預設開時 level 最高 L2，像素改由 dynres 連續縮放（?dynres=0 才回舊 L3 像素比降至 1）；連續快視窗達標逐級恢復，不用重新整理。
 let lastFrameAt = 0;
 const frameStats = createFrameStats({ windowFrames: 300 }); // 近 300 幀 median／p95（效能預算規格口徑）
 // longtask 記錄：>50ms 主執行緒長任務（進廳建構/shader 編譯）獨立計數，
@@ -3335,6 +3390,30 @@ function renderPerfHud(now) {
     `合併 ${p.merged ?? '—'} 實例 ${p.instanced ?? '—'} meshes ${p.sceneMeshes ?? '—'}\n` +
     `像素比 ${fmt(p.pixelRatio, 2)}  預算 ${p.pixelBudget ? (p.pixelBudget / 10000).toFixed(0) + '萬px' : '—'}  陰影 ${p.shadowSize ?? '—'}  大廳 ${p.hallBuilt ? (p.hallInside ? '內' : '已建') : '未建'}  eco=${ecoMode ? 'on·不載sky反射' : 'off'}`;
 }
+// S25 apply 節流：RT 重配（setPixelRatio/setSize/lighting.resize）至多每 1000ms 一次，
+// 期間多次 scale 變更合併為一次 trailing apply，避免頻繁重配。
+let dynresLastApplyAt = -Infinity;
+let dynresApplyTimer = 0;
+function applyDynres() {
+  const waitMs = 1000 - (performance.now() - dynresLastApplyAt);
+  if (waitMs > 0) {
+    if (!dynresApplyTimer) {
+      dynresApplyTimer = setTimeout(() => { dynresApplyTimer = 0; applyDynres(); }, waitMs);
+    }
+    return;
+  }
+  dynresLastApplyAt = performance.now();
+  dynresAdjustments += 1;
+  renderer.setPixelRatio(dynresPixelRatio());
+  renderer.setSize(innerWidth, innerHeight);
+  lighting.resize?.(innerWidth, innerHeight);
+}
+// 暖機：跳過前 45 幀，不餵共用 dynres，避免載入期長幀誤降 scale。
+function sampleDynres(now, frameMs) {
+  if (!dynresEnabled) return;
+  if (dynresWarmupFrames < 45) { dynresWarmupFrames += 1; return; }
+  dynres.sample(now, frameMs);
+}
 function applyPerfLevel(level, prevLevel) {
   if (level >= 1) lighting.downgradePost(); else lighting.restorePost();
   const shadowTarget = level >= 2 ? Math.max(512, perfTier.shadowSize / 2) : perfTier.shadowSize;
@@ -3343,7 +3422,7 @@ function applyPerfLevel(level, prevLevel) {
     if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; }
     renderer.shadowMap.needsUpdate = true;
   }
-  renderer.setPixelRatio(pixelCap());
+  renderer.setPixelRatio(dynresPixelRatio());
   renderer.setSize(innerWidth, innerHeight);
   lighting.resize?.(innerWidth, innerHeight);
   setStatus(level > prevLevel
@@ -3378,6 +3457,7 @@ function animate() {
     // 進/離廳寬限：轉場中與轉場後 2s 不餵降檔器。舊寫法 feed 照吃、level
     // 已變但 apply 被跳過，下一窗 changedTo=null 永不補套，level 與畫面脫節。
     if (!hallTransition && frameNow > perfCooldownUntil) {
+      sampleDynres(frameNow, frameMs);
       const prevLevel = fpsDowngrader.level;
       const changedTo = fpsDowngrader.feed(frameNow - lastFrameAt);
       if (changedTo !== null) applyPerfLevel(changedTo, prevLevel); // 回到 L0 時 changedTo 為 0，須用 !== null
@@ -3553,6 +3633,17 @@ function animate() {
   window.__F007_PERF__ = {
     tier: perfTier.tier,
     level: fpsDowngrader.level,
+    dynres: {
+      enabled: dynresEnabled,
+      scale: dynres.scale,
+      base: dynresBase,
+      pixelRatio: dynresPixelRatioValue,
+      floor: dynres.config.floor,
+      high: dynres.config.high,
+      low: dynres.config.low,
+      warmupFrames: dynresWarmupFrames,
+      adjustments: dynresAdjustments,
+    },
     medianMs: fpsDowngrader.medianMs,
     calls: renderer.info.render.calls,
     triangles: renderer.info.render.triangles,
@@ -3627,7 +3718,7 @@ function onResize() {
     resizeQueued = false;
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
-    renderer.setPixelRatio(pixelCap());
+    renderer.setPixelRatio(dynresPixelRatio());
     renderer.setSize(innerWidth, innerHeight);
     lighting.resize?.(innerWidth, innerHeight);
     renderer.shadowMap.needsUpdate = true;
