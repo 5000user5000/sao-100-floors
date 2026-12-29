@@ -2308,11 +2308,10 @@ export function buildWorldArchitecture(scene, mats, onAsyncUpdate = null, { town
         return;
       }
       if (!obj.isMesh || !obj.geometry || !obj.material || Array.isArray(obj.material)) return;
-      const isBloom = bloomCheck.test(obj.layers);
-      const key = `${obj.material.uuid}|${isBloom ? 1 : 0}|${obj.castShadow ? 1 : 0}|${obj.receiveShadow ? 1 : 0}`;
+      const key = `${obj.material.uuid}|${obj.castShadow ? 1 : 0}|${obj.receiveShadow ? 1 : 0}`;
       let bucket = buckets.get(key);
       if (!bucket) {
-        bucket = { mat: obj.material, isBloom, castShadow: obj.castShadow, receiveShadow: obj.receiveShadow, geos: [] };
+        bucket = { mat: obj.material, castShadow: obj.castShadow, receiveShadow: obj.receiveShadow, geos: [] };
         buckets.set(key, bucket);
       }
       const g = obj.geometry.index ? obj.geometry.toNonIndexed() : obj.geometry.clone();
@@ -2335,7 +2334,6 @@ export function buildWorldArchitecture(scene, mats, onAsyncUpdate = null, { town
       const m = new THREE.Mesh(merged, b.mat);
       m.castShadow = b.castShadow;
       m.receiveShadow = b.receiveShadow;
-      if (b.isBloom) m.layers.enable(BLOOM_LAYER);
       m.matrixAutoUpdate = false;
       m.updateMatrix();
       scene.add(m);
@@ -4146,11 +4144,10 @@ export function buildMonsterRig(typeId, mats) {
   const toRemove = [];
   g.traverse((obj) => {
     if (!obj.isMesh || !obj.geometry || !obj.material || Array.isArray(obj.material)) return;
-    const isBloom = obj.layers.test((() => { const l = new THREE.Layers(); l.set(BLOOM_LAYER); return l; })());
-    const key = `${obj.material.uuid}|${isBloom ? 1 : 0}`;
+    const key = obj.material.uuid;
     let b = matBuckets.get(key);
     if (!b) {
-      b = { mat: obj.material, isBloom, castShadow: obj.castShadow, geos: [] };
+      b = { mat: obj.material, castShadow: obj.castShadow, geos: [] };
       matBuckets.set(key, b);
     }
     const geo = obj.geometry.index ? obj.geometry.toNonIndexed() : obj.geometry.clone();
@@ -4180,7 +4177,6 @@ export function buildMonsterRig(typeId, mats) {
     const m = new THREE.Mesh(merged, b.mat);
     m.castShadow = b.castShadow;
     m.receiveShadow = true;
-    if (b.isBloom) m.layers.enable(BLOOM_LAYER);
     fallbackGroup.add(m);
   }
   g.add(fallbackGroup);

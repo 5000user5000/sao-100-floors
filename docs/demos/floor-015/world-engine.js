@@ -322,6 +322,7 @@ export class Floor015WorldEngine {
     this.touchMove = { x: 0, z: 0 };
     this.statsSys = null;
     this.derivedStats = null;
+    this._derivedStatsKey = '';
     this.staminaState = null;
     this.playerAvatar = null;
     this._bossFollowBodies = [];
@@ -495,6 +496,10 @@ export class Floor015WorldEngine {
     this.talkingNpcId = null; // set by the talk box, so the one who speaks moves like it
     this.monsters = [];
     this.interactables = [];
+    this._interactCandidates = [];
+    this._interactPool = [];
+    this._cableInteractables = null;
+    this._lastOpenedChestCount = -1;
     this.slimePatches = [];
     this.vfxList = [];
     this.activeInteractable = null;
@@ -566,9 +571,27 @@ export class Floor015WorldEngine {
     this.instanceCuller = createInstanceCuller(this.scene);
     this.smallMeshCuller = createSmallMeshCuller(this.scene);
     this._culledGeometries = -1;
+    this._cullGen = 0;
+    this._cullState = { cam: null, h: 0, gen: -1, x: 1e9, y: 1e9, z: 1e9, fx: 0, fy: 0, fz: 1, ux: 0, uy: 1, uz: 0 };
     // Runs inside every render() of the world: main view, sea reflection, post pipeline and QA rig.
     this.scene.onBeforeRender = (renderer, _scene, camera, target) => {
       const h = target ? target.height : renderer.domElement.height;
+      const e = camera.matrixWorld.elements;
+      const cx = e[12], cy = e[13], cz = e[14];
+      const ux = e[4], uy = e[5], uz = e[6];
+      const fx = e[8], fy = e[9], fz = e[10];
+      const st = this._cullState;
+      const dx = cx - st.x, dy = cy - st.y, dz = cz - st.z;
+      const dotF = fx * st.fx + fy * st.fy + fz * st.fz;
+      const dotU = ux * st.ux + uy * st.uy + uz * st.uz;
+      if (st.cam === camera && st.h === h && st.gen === this._cullGen
+        && (dx * dx + dy * dy + dz * dz) <= 0.0225 && dotF >= 0.9999875 && dotU >= 0.9999875) {
+        return;
+      }
+      st.cam = camera; st.h = h; st.gen = this._cullGen;
+      st.x = cx; st.y = cy; st.z = cz;
+      st.fx = fx; st.fy = fy; st.fz = fz;
+      st.ux = ux; st.uy = uy; st.uz = uz;
       this.instanceCuller.cull(camera, h);
       this.smallMeshCuller.cull(camera, h);
     };
@@ -581,13 +604,29 @@ export class Floor015WorldEngine {
    */
   async _startWhenCompiled() {
     const cap = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-    await Promise.race([Promise.all([this.warmupShaders(), Promise.race([this.mats.ground.ready, cap(9000)])]), cap(20000)]);
+    // Boot immediately on ground_lo; swap sharp 1024² ground in seamlessly when ready.
+    const groundReady = Promise.race([this.mats.ground.ready, cap(6000)]).catch(() => {});
+    this.mats.ground.ready?.then?.(() => { this.menuDirty = true; });
+    await Promise.race([this.warmupShaders(), cap(20000)]);
     if (this._disposed) return;
     this.clock.getDelta();
     this._running = true;
     this._animate();
-    this.disc = new DiscWorld(this);
-    this.disc.load().then((d) => { if (d) setOuterSurface((x, z, y, w, out) => d.surface(x, z, y, w, out)); });
+    // Stagger disc texture workers behind mats.ground workers so 8+ BC3/BC5 workers never contend.
+    groundReady.then(() => {
+      if (this._disposed) return;
+      this.disc = new DiscWorld(this);
+      this.disc.load().then((d) => { if (d) setOuterSurface((x, z, y, w, out) => d.surface(x, z, y, w, out)); });
+    });
+  }
+
+  _ensurePostPipeline() {
+    if (!this.postPipeline && this.renderer && this.scene && this.camera) {
+      this.postPipeline = createFloor15PostPipeline(this.renderer, this.scene, this.camera);
+      this.postPipeline?.setMood(this.lightingMood || 'afternoon');
+      this.postPipeline?.setSize(window.innerWidth, window.innerHeight, this.renderer.getPixelRatio());
+    }
+    return this.postPipeline;
   }
 
   async warmupShaders() {
@@ -623,11 +662,12 @@ export class Floor015WorldEngine {
     if (mode === 'cinema') {
       this.drs?.configure(1.25, 2_600_000);
       applyShadowConfig(2048, 124);
-      this.useMirrorReflection = true;
+      this.useMirrorReflection = false;
+      this._ensurePostPipeline();
     } else if (mode === 'balanced') {
       this.drs?.configure(1.0);
       applyShadowConfig(1024, 88);
-      this.useMirrorReflection = true;
+      this.useMirrorReflection = false;
     } else {
       this.drs?.configure(0.85);
       this.useMirrorReflection = false;
@@ -641,6 +681,7 @@ export class Floor015WorldEngine {
     this.disc?.setQuality(mode);
     this.worldAttackFx?.setQuality(mode);
     this._shadowDirty = true;
+    this._cullGen = (this._cullGen || 0) + 1;
     this._refStamp = -1000;
     this.menuDirty = true;
     this.cb.onQualityChange?.(mode);
@@ -916,117 +957,33 @@ export class Floor015WorldEngine {
     this.scene.add(this.sun);
     this.scene.add(this.sun.target);
 
-    // Floor-041-Style Painted Cumulus & Cirrus Coastal Fjord Sky Dome (with Dusk Twilight & Twinkling Stars!)
+    // Shared sky uniforms (used by water, vista, mood lighting & fallback dome).
+    // On WebGL2, AincradSky renders the sky directly, so skip painting the 2048×512 legacy cumulus canvas!
     this.skyUniforms = {
-      uCumulus: { value: this._makeFjordCumulusStrip() },
+      uCumulus: { value: null },
       uNoise: { value: this.mats.noiseField },
       uTime: { value: 0 },
       uDusk: this.mats.duskUniform,
       uWarn: { value: 0.0 },
-      uLinearOut: { value: 1.0 },
+      uLinearOut: { value: 0.0 },
       uZenith: { value: new THREE.Color(0x3a546b) },
       uMidSky: { value: new THREE.Color(0x7490a6) },
       uHorizon: { value: new THREE.Color(0xb8c6d0) },
       uSunDir: { value: new THREE.Vector3(0.52, 0.42, 0.74).normalize() },
       uSunCol: { value: new THREE.Color(0xedf4ff) }
     };
-    const sky = new THREE.Mesh(
-      new THREE.SphereGeometry(780, 36, 22),
-      new THREE.ShaderMaterial({
-        side: THREE.BackSide,
-        depthWrite: false,
-        uniforms: this.skyUniforms,
-        vertexShader: /* glsl */ `
-          varying vec3 vDir;
-          void main() {
-            vDir = position;
-            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-          }
-        `,
-        fragmentShader: /* glsl */ `
-          varying vec3 vDir;
-          uniform sampler2D uNoise, uCumulus;
-          uniform float uTime, uDusk, uWarn, uLinearOut;
-          uniform vec3 uZenith, uMidSky, uHorizon, uSunDir, uSunCol;
+    this.skyMesh = null;
+    const hasWebGL2 = typeof WebGL2RenderingContext !== 'undefined'
+      && this.renderer.getContext?.() instanceof WebGL2RenderingContext;
+    if (!hasWebGL2) this._ensureLegacySkyMesh();
 
-          float sNoise(vec2 p) {
-            return dot(texture2D(uNoise, p).rgb, vec3(1.25, 0.88, 0.56)) - 1.344;
-          }
-          float sCloud(vec2 p) {
-            return sNoise(p) * 0.28 + sNoise(p * 0.244) * 0.80 + sNoise(p * 0.060) * 1.60;
-          }
+    // Post-pipeline is lazily allocated only when cinema mode is enabled (0 MB VRAM in default balanced/fast).
+    this.postPipeline = null;
 
-          void main() {
-            vec3 d = normalize(vDir);
-            float h = max(0.0, d.y);
-
-            // Multi-stop anime coastal sky gradient
-            vec3 color = mix(uHorizon, uMidSky, smoothstep(-0.08, 0.36, h));
-            color = mix(color, uZenith, smoothstep(0.30, 0.96, h));
-
-            // Drifting upper cirrus cloud layer
-            vec2 p = d.xz / (0.24 + h) * 0.134 + vec2(uTime * 0.0009, 0.0);
-            float c = sCloud(p) + 0.43 - h * 0.71 + sin(p.x * 17.0 + p.y * 12.0) * 0.22;
-            float f = sCloud(p + vec2(0.007, -0.004));
-            vec3 cc = mix(vec3(0.72, 0.83, 0.98), vec3(1.0, 0.992, 0.945), smoothstep(-0.12, 0.28, c - f * 0.74));
-            color = mix(color, cc, smoothstep(0.18, 0.39, c) * smoothstep(0.21, 0.44, h) * 0.50);
-
-            // Rolling painted horizon cumulus banks warped smoothly by shared noiseField
-            vec2 st = vec2(atan(d.x, d.z) * 0.1591549 + 0.5 + uTime * 0.00022, h * 1.48 + 0.04);
-            vec3 detail = texture2D(uNoise, st * vec2(6.0, 1.4) + vec2(0.0, uTime * 0.0025)).rgb - 0.5;
-            vec2 rolling = textureLod(uNoise, st * vec2(4.5, 1.4) + vec2(0.0, uTime * 0.0015), 3.4).rg - 0.5;
-            vec2 billow = rolling * 0.78 + 0.28 * (textureLod(uNoise, st * vec2(9.0, 2.4) + rolling * 0.055, 3.2).rb - 0.5);
-            vec2 cloudUV = vec2(st.x + billow.x * 0.016, clamp(st.y + billow.y * 0.044, 0.012, 0.988));
-            vec4 cloudBank = textureLod(uCumulus, cloudUV, 1.25);
-            vec4 litEdge = textureLod(uCumulus, vec2(cloudUV.x - 0.002, clamp(cloudUV.y + 0.016, 0.012, 0.988)), 1.35);
-            cloudBank.rgb = mix(cloudBank.rgb * vec3(0.95, 0.982, 1.0), vec3(1.0, 0.99, 0.945), smoothstep(0.08, 0.68, cloudBank.a - litEdge.a));
-            cloudBank.rgb += vec3(0.09, 0.08, 0.07) * (billow.x + billow.y);
-            float cover = cloudBank.a * smoothstep(0.01, 0.11, h) * (1.0 - smoothstep(0.44, 0.68, h)) * 0.68;
-            color = mix(color, mix(uHorizon * 1.03, cloudBank.rgb + detail.b * 0.024, 0.74), cover);
-
-            // Crisp solar disk & Mie glow
-            float sunDot = max(0.0, dot(d, normalize(uSunDir)));
-            color += uSunCol * (pow(sunDot, 36.0) * 0.42 + pow(sunDot, 720.0) * 1.05);
-
-            // Twilight dusk sky + rose-gold cloud rims + twinkling stars (zero below-horizon streaking!)
-            vec3 night = mix(vec3(0.92, 0.48, 0.34), vec3(0.34, 0.27, 0.52), smoothstep(-0.04, 0.22, d.y));
-            night = mix(night, vec3(0.045, 0.08, 0.24), smoothstep(0.14, 0.50, d.y));
-            vec3 duskCloud = mix(vec3(0.28, 0.20, 0.36), vec3(0.98, 0.56, 0.36), smoothstep(0.04, 0.55, cloudBank.a - litEdge.a + 0.28));
-            night = mix(night, duskCloud, cover * 0.82 * smoothstep(0.01, 0.08, d.y));
-            night += smoothstep(0.12, 0.32, c) * smoothstep(0.08, 0.28, d.y)
-                   * mix(vec3(0.36, 0.21, 0.20), vec3(0.07, 0.053, 0.14), smoothstep(0.08, 0.35, h));
-            vec2 cell = floor(d.xz / (0.11 + h) * 215.0);
-            float star = fract(sin(dot(cell, vec2(11.15, 54.17))) * 47315.0);
-            night += step(0.9977, star) * smoothstep(0.14, 0.65, h) * 0.62;
-            vec3 finalSrgb = mix(color, night, clamp(uDusk, 0.0, 1.0));
-
-            // Warning crimson surge tint
-            vec3 warnCol = mix(vec3(0.56, 0.12, 0.18), vec3(0.14, 0.03, 0.07), smoothstep(0.0, 0.55, h))
-                         + cover * vec3(0.32, 0.09, 0.10);
-            finalSrgb = mix(finalSrgb, warnCol, clamp(uWarn, 0.0, 1.0));
-
-            vec3 linCol = pow(max(vec3(0.0), finalSrgb), vec3(2.2));
-            gl_FragColor = vec4(uLinearOut > 0.5 ? linCol : finalSrgb, 1.0);
-          }
-        `
-      })
-    );
-    this.skyMesh = sky;
-    this.skyMesh.renderOrder = -5;
-    this.skyMesh.frustumCulled = false;
-    this.scene.add(sky);
-
-    // Floor-041-Style 4× MSAA Depth Contact AO + Golden-Angle Bloom Linear Composite Pipeline
-    this.postPipeline = createFloor15PostPipeline(this.renderer, this.scene, this.camera);
-    this.postPipeline?.setMood('afternoon');
-
-    // Floor-041-Style Real-Time Planar Sea Reflection (320x180 mirrorRT, oblique near plane at waterY!)
-    this.mirrorRT = new THREE.WebGLRenderTarget(320, 180, {
-      depthBuffer: true,
-      minFilter: THREE.LinearFilter,
-      magFilter: THREE.LinearFilter,
-      internalFormat: 'RGBA8' // stores display-encoded colour as-is, see _updateMirrorReflection
-    });
+    // Planar mirror reflection is disabled by default (PMREM + heightfield sky fallback); keep a 1x1 dummy sampler.
+    this.mirrorRT = null;
+    this._mirrorDummyTex = new THREE.DataTexture(new Uint8Array([140, 168, 192, 255]), 1, 1, THREE.RGBAFormat);
+    this._mirrorDummyTex.needsUpdate = true;
     this.mirrorCam = this.camera.clone();
     this.mirrorVP = new THREE.Matrix4();
     this.mirrorClip = new THREE.Plane(new THREE.Vector3(0, 1, 0), -this.waterY);
@@ -1036,7 +993,7 @@ export class Floor015WorldEngine {
     this._refMood = '';
     this._refCamDir = new THREE.Vector3();
     this._refLookTarget = new THREE.Vector3();
-    this.useMirrorReflection = true;
+    this.useMirrorReflection = false;
 
     // Floor-041 Five-in-One Circular Fjord Ocean Surface (R=336m disc + 512x512 heightmap!)
     this._heightMapTex = createFloor15HeightTexture(512);
@@ -1046,14 +1003,14 @@ export class Floor015WorldEngine {
       uWaterLevel: { value: this.waterY },
       uSurge: { value: 0 },
       uDusk: this.mats.duskUniform,
-      uLinearOut: { value: 1.0 },
-      uUseMirror: { value: 1.0 },
+      uLinearOut: { value: 0.0 },
+      uUseMirror: { value: 0.0 },
       uMirrorEncoded: { value: 1.0 },
       uWindDir: { value: new THREE.Vector2(8.0, 1.2).normalize() },
       uHeightMap: { value: this._heightMapTex },
       uNoise: { value: this.mats.noiseField },
       uShelf: { value: this._makeFjordSeabedTexture() },
-      uMirror: { value: this.mirrorRT.texture },
+      uMirror: { value: this._mirrorDummyTex },
       uMirrorVP: { value: this.mirrorVP },
       uDeepCol: { value: new THREE.Color('#0C3552') },
       uShallowCol: { value: new THREE.Color('#1F6370') },
@@ -2070,8 +2027,87 @@ export class Floor015WorldEngine {
         this._hasEnvIBL = this._hasEnvIBL || Boolean(this.scene.environment);
       }
     } catch (err) {
+      this._ensureLegacySkyMesh();
       console.warn('[Floor015] AincradSky fallback to local sky dome:', err);
     }
+  }
+
+  _ensureLegacySkyMesh() {
+    if (this.skyMesh || !this.scene || !this.skyUniforms) return this.skyMesh;
+    if (!this.skyUniforms.uCumulus.value) this.skyUniforms.uCumulus.value = this._makeFjordCumulusStrip();
+    const sky = new THREE.Mesh(
+      new THREE.SphereGeometry(780, 36, 22),
+      new THREE.ShaderMaterial({
+        side: THREE.BackSide,
+        depthWrite: false,
+        uniforms: this.skyUniforms,
+        vertexShader: /* glsl */ `
+          varying vec3 vDir;
+          void main() {
+            vDir = position;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          varying vec3 vDir;
+          uniform sampler2D uNoise, uCumulus;
+          uniform float uTime, uDusk, uWarn, uLinearOut;
+          uniform vec3 uZenith, uMidSky, uHorizon, uSunDir, uSunCol;
+
+          float sNoise(vec2 p) {
+            return dot(texture2D(uNoise, p).rgb, vec3(1.25, 0.88, 0.56)) - 1.344;
+          }
+          float sCloud(vec2 p) {
+            return sNoise(p) * 0.28 + sNoise(p * 0.244) * 0.80 + sNoise(p * 0.060) * 1.60;
+          }
+
+          void main() {
+            vec3 d = normalize(vDir);
+            float h = max(0.0, d.y);
+            vec3 color = mix(uHorizon, uMidSky, smoothstep(-0.08, 0.36, h));
+            color = mix(color, uZenith, smoothstep(0.30, 0.96, h));
+            vec2 p = d.xz / (0.24 + h) * 0.134 + vec2(uTime * 0.0009, 0.0);
+            float c = sCloud(p) + 0.43 - h * 0.71 + sin(p.x * 17.0 + p.y * 12.0) * 0.22;
+            float f = sCloud(p + vec2(0.007, -0.004));
+            vec3 cc = mix(vec3(0.72, 0.83, 0.98), vec3(1.0, 0.992, 0.945), smoothstep(-0.12, 0.28, c - f * 0.74));
+            color = mix(color, cc, smoothstep(0.18, 0.39, c) * smoothstep(0.21, 0.44, h) * 0.50);
+            vec2 st = vec2(atan(d.x, d.z) * 0.1591549 + 0.5 + uTime * 0.00022, h * 1.48 + 0.04);
+            vec3 detail = texture2D(uNoise, st * vec2(6.0, 1.4) + vec2(0.0, uTime * 0.0025)).rgb - 0.5;
+            vec2 rolling = textureLod(uNoise, st * vec2(4.5, 1.4) + vec2(0.0, uTime * 0.0015), 3.4).rg - 0.5;
+            vec2 billow = rolling * 0.78 + 0.28 * (textureLod(uNoise, st * vec2(9.0, 2.4) + rolling * 0.055, 3.2).rb - 0.5);
+            vec2 cloudUV = vec2(st.x + billow.x * 0.016, clamp(st.y + billow.y * 0.044, 0.012, 0.988));
+            vec4 cloudBank = textureLod(uCumulus, cloudUV, 1.25);
+            vec4 litEdge = textureLod(uCumulus, vec2(cloudUV.x - 0.002, clamp(cloudUV.y + 0.016, 0.012, 0.988)), 1.35);
+            cloudBank.rgb = mix(cloudBank.rgb * vec3(0.95, 0.982, 1.0), vec3(1.0, 0.99, 0.945), smoothstep(0.08, 0.68, cloudBank.a - litEdge.a));
+            cloudBank.rgb += vec3(0.09, 0.08, 0.07) * (billow.x + billow.y);
+            float cover = cloudBank.a * smoothstep(0.01, 0.11, h) * (1.0 - smoothstep(0.44, 0.68, h)) * 0.68;
+            color = mix(color, mix(uHorizon * 1.03, cloudBank.rgb + detail.b * 0.024, 0.74), cover);
+            float sunDot = max(0.0, dot(d, normalize(uSunDir)));
+            color += uSunCol * (pow(sunDot, 36.0) * 0.42 + pow(sunDot, 720.0) * 1.05);
+            vec3 night = mix(vec3(0.92, 0.48, 0.34), vec3(0.34, 0.27, 0.52), smoothstep(-0.04, 0.22, d.y));
+            night = mix(night, vec3(0.045, 0.08, 0.24), smoothstep(0.14, 0.50, d.y));
+            vec3 duskCloud = mix(vec3(0.28, 0.20, 0.36), vec3(0.98, 0.56, 0.36), smoothstep(0.04, 0.55, cloudBank.a - litEdge.a + 0.28));
+            night = mix(night, duskCloud, cover * 0.82 * smoothstep(0.01, 0.08, d.y));
+            night += smoothstep(0.12, 0.32, c) * smoothstep(0.08, 0.28, d.y)
+                   * mix(vec3(0.36, 0.21, 0.20), vec3(0.07, 0.053, 0.14), smoothstep(0.08, 0.35, h));
+            vec2 cell = floor(d.xz / (0.11 + h) * 215.0);
+            float star = fract(sin(dot(cell, vec2(11.15, 54.17))) * 47315.0);
+            night += step(0.9977, star) * smoothstep(0.14, 0.65, h) * 0.62;
+            vec3 finalSrgb = mix(color, night, clamp(uDusk, 0.0, 1.0));
+            vec3 warnCol = mix(vec3(0.56, 0.12, 0.18), vec3(0.14, 0.03, 0.07), smoothstep(0.0, 0.55, h))
+                         + cover * vec3(0.32, 0.09, 0.10);
+            finalSrgb = mix(finalSrgb, warnCol, clamp(uWarn, 0.0, 1.0));
+            vec3 linCol = pow(max(vec3(0.0), finalSrgb), vec3(2.2));
+            gl_FragColor = vec4(uLinearOut > 0.5 ? linCol : finalSrgb, 1.0);
+          }
+        `
+      })
+    );
+    this.skyMesh = sky;
+    this.skyMesh.renderOrder = -5;
+    this.skyMesh.frustumCulled = false;
+    this.scene.add(sky);
+    return sky;
   }
 
   /** S45: the shared almanac picks the weather, so everyone on the floor sees the same sky. Without it the floor keeps its own. */
@@ -2192,7 +2228,11 @@ export class Floor015WorldEngine {
 
   _refreshDerivedStats(resetSp = false) {
     if (!this.statsSys) return;
-    const statuses = this.staminaState?.exhausted ? ['exhausted'] : [];
+    const exhausted = this.staminaState?.exhausted ? 1 : 0;
+    const key = `${this.state.lv}|${this.state.weaponId}|${this.state.hasBoots ? 1 : 0}|${this.state.hasCoat ? 1 : 0}|${this.state.durability}|${exhausted}`;
+    if (!resetSp && this.derivedStats && this._derivedStatsKey === key) return;
+    this._derivedStatsKey = key;
+    const statuses = exhausted ? ['exhausted'] : [];
     this.derivedStats = this.statsSys.derive({
       level: this.state.lv,
       weaponId: this.state.weaponId,
@@ -5039,6 +5079,16 @@ export class Floor015WorldEngine {
       const culled = underHighTide || onCliffHideFloor || nearCheckSq > cullDistSq;
       m.mesh.visible = !culled;
       if (underHighTide || (culled && distSqToP > 155 * 155)) continue;
+      // Throttle invisible 65-155m monsters to ~5 Hz so off-screen patrols don't burn per-frame physics CPU
+      let stepDt = dt;
+      if (culled) {
+        m._cullDt = (m._cullDt || 0) + dt;
+        if (m._cullDt < 0.2) continue;
+        stepDt = Math.min(0.25, m._cullDt);
+        m._cullDt = 0;
+      } else {
+        m._cullDt = 0;
+      }
 
       const distToP = Math.sqrt(distSqToP);
       const yDiff = Math.abs(this.playerPos.y - m.pos.y);
@@ -5052,8 +5102,8 @@ export class Floor015WorldEngine {
         const dx = m.distractedPos.x - m.pos.x, dz = m.distractedPos.z - m.pos.z;
         const d = Math.hypot(dx, dz);
         if (d > 1.2) {
-          m.pos.x += (dx / d) * m.def.speed * dt;
-          m.pos.z += (dz / d) * m.def.speed * dt;
+          m.pos.x += (dx / d) * m.def.speed * stepDt;
+          m.pos.z += (dz / d) * m.def.speed * stepDt;
           m.mesh.rotation.y = Math.atan2(dx, dz);
         }
       } else if (!this.currentSurface.safe && !this.onNiche && !this.ridingCage && distToP < m.def.aggroRange && yDiff < 5.0) {
@@ -5063,7 +5113,7 @@ export class Floor015WorldEngine {
         m.mesh.rotation.y = Math.atan2(dx, dz);
         if (m.isWindingUp) {
           // 0.55s Crimson Telegraph Windup (dodge with Shift for Just-Evade or strike to Clash Parry!)
-          m.windupTimer -= dt;
+          m.windupTimer -= stepDt;
           this.warnings.progress(m, 1 - m.windupTimer / 0.55);
           if (m.windupTimer <= 0) {
             this.warnings.land(m);
@@ -5115,10 +5165,10 @@ export class Floor015WorldEngine {
             }
           }
         } else if (distToP > m.def.attackRange) {
-          m.pos.x += (dx / distToP) * m.def.speed * dt;
-          m.pos.z += (dz / distToP) * m.def.speed * dt;
+          m.pos.x += (dx / distToP) * m.def.speed * stepDt;
+          m.pos.z += (dz / distToP) * m.def.speed * stepDt;
         } else {
-          m.atkTimer -= dt;
+          m.atkTimer -= stepDt;
           if (m.atkTimer <= 0 && this.attackTokenPool.requestToken(m.idx)) {
             m.isWindingUp = true; this.audio.warn(this.playerPos, m.pos, this.camera);
             m.windupTimer = 0.55; // 0.55s readable telegraph window!
@@ -5126,13 +5176,13 @@ export class Floor015WorldEngine {
           } else {
             // Waiting for Attack Token: strafe menacingly around player's flank!
             const strafeSpd = m.def.speed * 0.52 * m.flankSign;
-            m.pos.x += (-dz / Math.max(0.1, distToP)) * strafeSpd * dt;
-            m.pos.z += (dx / Math.max(0.1, distToP)) * strafeSpd * dt;
+            m.pos.x += (-dz / Math.max(0.1, distToP)) * strafeSpd * stepDt;
+            m.pos.z += (dx / Math.max(0.1, distToP)) * strafeSpd * stepDt;
           }
         }
         // Reef-Mist Monitor drops slippery brine slime puddle (friction 0.22!)
         if (m.def.leavesSlime) {
-          m.slimeTimer -= dt;
+          m.slimeTimer -= stepDt;
           if (m.slimeTimer <= 0 && this.slimePatches.length < 6) {
             m.slimeTimer = 6.5;
             const sm = new THREE.Mesh(this._sharedSlimeGeo, this._sharedSlimeMat);
@@ -5161,12 +5211,12 @@ export class Floor015WorldEngine {
         const dx = tx - m.pos.x, dz = tz - m.pos.z;
         const d = Math.hypot(dx, dz);
         if (d > 0.3) {
-          m.pos.x += (dx / d) * 1.9 * dt;
-          m.pos.z += (dz / d) * 1.9 * dt;
+          m.pos.x += (dx / d) * 1.9 * stepDt;
+          m.pos.z += (dz / d) * 1.9 * stepDt;
           m.mesh.rotation.y = Math.atan2(dx, dz);
         }
       }
-      m.moveSpeed = dt > 1e-4 ? Math.hypot(m.pos.x - prevX, m.pos.z - prevZ) / dt : 0;
+      m.moveSpeed = stepDt > 1e-4 ? Math.hypot(m.pos.x - prevX, m.pos.z - prevZ) / stepDt : 0;
 
       // Keep ground monsters out of steel pillars, dam walls, each other, and player body!
       if (!m.def.flying) {
@@ -5174,7 +5224,7 @@ export class Floor015WorldEngine {
         const mRes = this._resolveHorizontalColliders(m.pos.x, m.pos.z, m.pos.y, mr, true, m);
         m.pos.x = mRes.x;
         m.pos.z = mRes.z;
-        this._keepMonsterOnGround(m, prevX, prevZ, mr, dt);
+        this._keepMonsterOnGround(m, prevX, prevZ, mr, stepDt);
         // Also prevent monster from stepping inside player capsule
         if (Math.abs(this.playerPos.y - m.pos.y) < 2.2) {
           const pdx = m.pos.x - this.playerPos.x;
@@ -5191,8 +5241,10 @@ export class Floor015WorldEngine {
 
       m.pos.y = getFloor15WalkableHeight(m.pos.x, m.pos.z, m.pos.y);
       // Organic breathing + crimson attack telegraph recoil + hit-flash micro-stagger (Template 5)
-      if (m.hitFlash > 0) m.hitFlash = Math.max(0, m.hitFlash - dt);
-      if (m.strikeAnimTimer > 0) m.strikeAnimTimer = Math.max(0, m.strikeAnimTimer - dt);
+      if (m.hitFlash > 0) m.hitFlash = Math.max(0, m.hitFlash - stepDt);
+      if (m.strikeAnimTimer > 0) m.strikeAnimTimer = Math.max(0, m.strikeAnimTimer - stepDt);
+      // Skip skeletal mixer, limb bone updates & HP bar projection for culled (invisible) monsters!
+      if (!m.mesh.visible) continue;
       const animCtrl = m.mesh.userData.animCtrl;
       const glbVisual = m.mesh.userData.glbVisual;
       const breathe = animCtrl ? 0 : Math.sin(this.elapsed * 3.1 + m.idx * 1.3) * 0.032;
@@ -5215,7 +5267,7 @@ export class Floor015WorldEngine {
         } else {
           animCtrl.play('idle', { loop: true, timeScale: 1.0, fade: 0.22 });
         }
-        animCtrl.mixer.update(dt);
+        animCtrl.mixer.update(stepDt);
       } else if (glbVisual) {
         // Lively procedural motion for unrigged shared GLBs (canyon wyvern hover/bank & cave arthropod scuttle)
         const gaitAmp = Math.min(1.0, m.moveSpeed / 3.0);
@@ -5324,51 +5376,86 @@ export class Floor015WorldEngine {
       }
     }
 
-    // Refresh cableway station prompts with live dock / ETA status
-    for (let i = 0; i < this.interactables.length; i++) {
-      const it = this.interactables[i];
-      if (it.type !== 'cableway') continue;
+    // Refresh cableway station prompts (cached 2-station list instead of scanning all ~107 interactables)
+    const cables = this._cableInteractables ??= this.interactables.filter((it) => it.type === 'cableway');
+    for (let i = 0; i < cables.length; i++) {
+      const it = cables[i];
       const destLabel = it.side === 'west' ? '東岸索爾特崖' : '西岸布萊恩港';
       const destEn = it.side === 'west' ? 'Saltledge (East)' : 'Brinehold (West)';
       const docked = this._findDockedCage(it.side);
+      const waiting = this.waitingForCage?.side === it.side;
       if (docked) {
-        it.label = `[E] 登上主懸索吊籠前往${destLabel}（進站停靠中）`;
-        it.labelEn = `[E] Board Cable-Cage to ${destEn} (Docked)`;
+        if (it._cState !== 'docked') {
+          it._cState = 'docked';
+          it.label = `[E] 登上主懸索吊籠前往${destLabel}（進站停靠中）`;
+          it.labelEn = `[E] Board Cable-Cage to ${destEn} (Docked)`;
+        }
       } else {
         const eta = this._getMinCageEtaSec(it.side);
-        const etaTxt = Number.isFinite(eta) ? `約 ${Math.max(1, Math.ceil(eta))} 秒進站` : '強風停駛';
-        const etaEn = Number.isFinite(eta) ? `arrives in ~${Math.max(1, Math.ceil(eta))}s` : 'halted by high winds';
-        it.label = this.waitingForCage?.side === it.side
-          ? `⏳ 月台候車中（${etaTxt}，自動登籠）`
-          : `[E] 在月台候車前往${destLabel}（${etaTxt}）`;
-        it.labelEn = this.waitingForCage?.side === it.side
-          ? `⏳ Waiting at platform (${etaEn}, auto-boarding)`
-          : `[E] Wait at platform for ${destEn} (${etaEn})`;
+        const etaSec = Number.isFinite(eta) ? Math.max(1, Math.ceil(eta)) : -1;
+        const cState = `${waiting ? 'w' : 'n'}:${etaSec}`;
+        if (it._cState !== cState) {
+          it._cState = cState;
+          const etaTxt = etaSec > 0 ? `約 ${etaSec} 秒進站` : '強風停駛';
+          const etaEn = etaSec > 0 ? `arrives in ~${etaSec}s` : 'halted by high winds';
+          it.label = waiting
+            ? `⏳ 月台候車中（${etaTxt}，自動登籠）`
+            : `[E] 在月台候車前往${destLabel}（${etaTxt}）`;
+          it.labelEn = waiting
+            ? `⏳ Waiting at platform (${etaEn}, auto-boarding)`
+            : `[E] Wait at platform for ${destEn} (${etaEn})`;
+        }
       }
     }
 
-    // S14 Hysteresis-stabilized Interact Target Selection
-    const candidates = this.interactables.map((it) => {
-      const d = Math.hypot(this.playerPos.x - it.x, this.playerPos.z - it.z);
-      const dy = Math.abs(this.playerPos.y - it.y);
-      const prompt = isEn() ? (it.labelEn || trFrozen(it.label)) : it.label;
+    // S14 Hysteresis-stabilized Interact Target Selection (pooled zero-GC candidates, radius pre-filtered)
+    const candidates = this._interactCandidates;
+    const pool = this._interactPool;
+    candidates.length = 0;
+    const pxI = this.playerPos.x, pyI = this.playerPos.y, pzI = this.playerPos.z;
+    const enLang = isEn();
+    let poolN = 0;
+    for (let i = 0; i < this.interactables.length; i++) {
+      const it = this.interactables[i];
+      const r = it.radius;
+      const dx = pxI - it.x;
+      if (dx > r || dx < -r) continue;
+      const dz = pzI - it.z;
+      if (dz > r || dz < -r) continue;
+      const dy = Math.abs(pyI - it.y);
+      if (dy >= 4.5) continue;
+      if (it.type === 'ore' && it.cooldown > 0) continue;
+      const dSq = dx * dx + dz * dz;
+      if (dSq > r * r) continue;
+      const d = Math.sqrt(dSq);
       const isNamedNpc = it.type === 'npc' && !String(it.npcId || '').startsWith('crowd:');
       const isQuestObj = it.type === 'disc' || it.type === 'pipe' || it.type === 'winch' || it.type === 'sluice_valve'
         || it.type === 'boss_portal' || it.type === 'puzzle_device' || it.type === 'vault_decoy'
         || it.type === 'vault_stele' || it.type === 'ladder_up' || it.type === 'ladder_dn' || it.type === 'cableway';
       const tier = it.type === 'disc' ? 0 : ((isNamedNpc || isQuestObj) ? 4 : 8);
-      return {
-        id: it.id,
-        distance: d + tier,
-        range: it.radius + tier,
-        available: d <= it.radius && dy < 4.5 && (it.type !== 'ore' || it.cooldown <= 0),
-        prompt,
-        use: () => this._executeInteractable(it),
-        _raw: it
-      };
-    });
+      let slot = pool[poolN];
+      if (!slot) {
+        slot = { id: '', distance: 0, range: 0, available: true, prompt: '', _raw: null, use: null };
+        slot.use = () => this._executeInteractable(slot._raw);
+        pool[poolN] = slot;
+      }
+      poolN++;
+      slot.id = it.id;
+      slot.distance = d + tier;
+      slot.range = r + tier;
+      slot.available = true;
+      slot.prompt = enLang ? (it.labelEn || trFrozen(it.label)) : it.label;
+      slot._raw = it;
+      candidates.push(slot);
+    }
     const picked = this.interactTargets.update(candidates);
-    this.activeInteractable = picked ? (candidates.find((c) => c.id === picked.id)?._raw || null) : null;
+    let activeRaw = null;
+    if (picked) {
+      for (let i = 0; i < candidates.length; i++) {
+        if (candidates[i].id === picked.id) { activeRaw = candidates[i]._raw; break; }
+      }
+    }
+    this.activeInteractable = activeRaw;
     const promptTxt = picked ? picked.prompt : '';
     if (promptTxt !== this._lastPromptLabel) {
       this._lastPromptLabel = promptTxt;
@@ -5532,7 +5619,16 @@ export class Floor015WorldEngine {
    * ~20Hz throttling, stationary reuse & reflectedDetails culling (zero per-frame allocations).
    */
   _updateMirrorReflection() {
-    if (!this.useMirrorReflection || !this.mirrorRT) return;
+    if (!this.useMirrorReflection) return;
+    if (!this.mirrorRT) {
+      this.mirrorRT = new THREE.WebGLRenderTarget(320, 180, {
+        depthBuffer: true,
+        minFilter: THREE.LinearFilter,
+        magFilter: THREE.LinearFilter,
+        internalFormat: 'RGBA8'
+      });
+      if (this.waterUniforms?.uMirror) this.waterUniforms.uMirror.value = this.mirrorRT.texture;
+    }
     if (this.camera.position.y <= this.waterY + 0.15) return;
     if (outside(this.camera.position.x, this.camera.position.z)) return; // the inner fjord is out of sight
     // Skip mirror render when inland away from fjord in balanced mode (sky fallback keeps water crisp!)
@@ -5729,7 +5825,14 @@ export class Floor015WorldEngine {
     this.disc?.update();
     this.updateFootContact();
     this.expansion?.update?.(simDt, this.elapsed, this.waterY, this.playerPos, this.camera.position);
-    this.expansion?.syncChests?.(this.state.openedChests);
+    if (this.expansion?.syncChests && this.state.openedChests) {
+      let openedN = 0;
+      for (const k in this.state.openedChests) if (this.state.openedChests[k]) openedN++;
+      if (openedN !== this._lastOpenedChestCount) {
+        this._lastOpenedChestCount = openedN;
+        this.expansion.syncChests(this.state.openedChests);
+      }
+    }
 
     // S04 Update shared AincradSky v0.3 + lighting + near-camera weather (preserve preloaded 2K HDRI PMREM!)
     if (this.aincradSky) {
@@ -5745,6 +5848,7 @@ export class Floor015WorldEngine {
       this._culledGeometries = this.renderer.info.memory.geometries;
       this.instanceCuller.scan();
       this.smallMeshCuller.scan();
+      this._cullGen++;
     }
 
     // Keep sky dome centered on camera & update Floor-041-style planar mirrorRT sea reflection (throttled ~6Hz)
@@ -5893,6 +5997,7 @@ export class Floor015WorldEngine {
           this.camera.position.set(p[0], p[1], p[2]);
           this.camera.lookAt(t[0], t[1], t[2]);
           this.camera.updateMatrixWorld(true);
+          this._cullGen++;
           const isHighV = this.camera.position.y > 160;
           const cxV = this.camera.position.x;
           const czV = this.camera.position.z;
@@ -6010,6 +6115,7 @@ export class Floor015WorldEngine {
         this.vista?.update?.(this.elapsed, this.waterY, this.scene.fog);
         this.mapFill?.update?.(0, this.elapsed, this.waterY, this.state, this.playerPos, this.camera.position);
         this._shadowDirty = true;
+        this._cullGen++;
         this._priorCamMat.makeScale(0, 0, 0);
         renderFrames(4);
         return { preset: id, pos: p.pos, lookAt: p.lookAt };
@@ -6394,6 +6500,7 @@ export class Floor015WorldEngine {
     this.audio?.dispose?.();
     this.postPipeline?.dispose?.();
     this.mirrorRT?.dispose?.();
+    this._mirrorDummyTex?.dispose?.();
     this._envRT?.dispose?.();
     this.vfxPool?.dispose?.();
     this.combatFx?.dispose?.();

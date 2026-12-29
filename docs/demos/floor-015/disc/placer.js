@@ -57,11 +57,29 @@ export class DiscPlacer {
   }
   async loadScene(key) {
     if (this.scenes[key]) return this.scenes[key].ready; const S = this.scenes[key] = { key }; S.ready = (async () => {
-      const o = this.index.scenes[key], d = await json(new URL(`scene_${key}.json`, this.data)), lib = S.lib = new KitLibrary(await loadPacks(o.files.map((f) => new URL(f, this.models).href))); const [x, , z, ry] = o.at; matOf(x, 0, z, ry, 1, M); const base = M.clone(), items = [], far = [], props = [];
+      const o = this.index.scenes[key], d = await json(new URL(`scene_${key}.json`, this.data)), lib = new KitLibrary(await loadPacks(o.files.map((f) => new URL(f, this.models).href)));
+      if (S.disposed || this.scenes[key] !== S) { lib.dispose(); return null; }
+      S.lib = lib; const [x, , z, ry] = o.at; matOf(x, 0, z, ry, 1, M); const base = M.clone(), items = [], far = [], props = [];
+      const addLights = !(this._lightsAdded ??= new Set()).has(key); if (addLights) this._lightsAdded.add(key);
       for (const [label, G] of lib.models) for (const cls in G) (cls.startsWith('far-') ? far : items).push({ n: label, cls, m: base.toArray(), ao: 1, lamp: 0 });
-      for (const [n, a, ao, lp] of d.i) { T.fromArray(a); const w = new THREE.Matrix4().multiplyMatrices(base, T), G = this.lib.models.get(n); if (G) for (const cls in G) props.push({ n, cls, m: w.toArray(), ao: ao / 255, lamp: lp / 255 }); for (const e of this.props[n]?.e || []) this.lights.push([...v.set(e[0], e[1], e[2]).applyMatrix4(w).toArray(), e[3]]); }
+      for (const [n, a, ao, lp] of d.i) { T.fromArray(a); const w = new THREE.Matrix4().multiplyMatrices(base, T), G = this.lib.models.get(n); if (G) for (const cls in G) props.push({ n, cls, m: w.toArray(), ao: ao / 255, lamp: lp / 255 }); if (addLights) for (const e of this.props[n]?.e || []) this.lights.push([...v.set(e[0], e[1], e[2]).applyMatrix4(w).toArray(), e[3]]); }
       S.at = [x, z]; S.far = this._batch(lib, far, false, `disc-${key}-far`, { cast: false }); S.near = this._batch(lib, items, false, `disc-${key}`); S.batches = [...S.far, ...S.near, ...this._batch(this.lib, props, true, `disc-${key}-props`)]; return S;
     })(); return S.ready;
+  }
+  /** 釋放遠離相機的主場景幾何、批次與 DataTexture，避免 VRAM 單調成長 */
+  disposeScene(key) {
+    const S = this.scenes[key]; if (!S) return false;
+    S.disposed = true; delete this.scenes[key];
+    if (S.batches) {
+      for (const b of S.batches) {
+        b.removeFromParent();
+        const idx = this.batches.indexOf(b); if (idx !== -1) this.batches.splice(idx, 1);
+        b.dispose();
+      }
+      S.batches = null;
+    }
+    S.lib?.dispose(); S.lib = null;
+    return true;
   }
   /** 場景的碰撞、平台與人物在一開始就登記，模型則靠近時才載入 */
   async registerScenes() {
@@ -79,16 +97,16 @@ export class DiscPlacer {
     this.dyn = new KitBatch(this.lib, this.material, it, { dynamic: true, name: 'disc-dynamic', cell: 1e5 }); this.batches.push(this.dyn); this.group.add(this.dyn); this.tick(0, 0.25);
   }
   _setDyn(o, m) { for (const i of o.ids) this.dyn.setMatrixAt(i, m); for (const k of o.kids) this.dyn.setMatrixAt(k.id, T.multiplyMatrices(m, k.m)); }
-  /** 船隨潮汐升降或擱淺、吊籠往返、風車轉動 */
-  tick(t, tide) {
-    const E = this._e ||= new THREE.Euler(0, 0, 0, 'YXZ'), Q = this._qt ||= new THREE.Quaternion(), S = this._s ||= new THREE.Vector3(1, 1, 1);
-    for (const b of this.boats) { const afloat = tide > b.ground + 0.5, y = afloat ? tide - 0.05 + Math.sin(t * 0.9 + b.ph) * 0.07 : b.ground + 0.15; E.set(afloat ? Math.sin(t * 0.7 + b.ph) * 0.022 : 0.02, b.ry, afloat ? Math.sin(t * 0.83 + b.ph * 1.7) * 0.035 : 0.12 * Math.sign(Math.sin(b.ph * 5))); this._setDyn(b, M.compose(v.set(b.x, y, b.z), Q.setFromEuler(E), S)); }
-    for (const g of this.gondolas) { const w = (t * 2.6 / g.len + g.t) % 1, k = w < 0.5 ? w * 2 : 2 - w * 2, u = k * k * (3 - 2 * k), sag = Math.sin(u * Math.PI) * g.len * 0.035, h = u * (1 - 0), a = g.a, b = g.b; g.x = a[0] + (b[0] - a[0]) * h; g.y = a[1] + (b[1] - a[1]) * h - sag; g.z = a[2] + (b[2] - a[2]) * h; E.set(0, Math.atan2(b[0] - a[0], b[2] - a[2]), Math.sin(t * 0.8 + g.t * 9) * 0.03); this._setDyn(g, M.compose(v.set(g.x, g.y, g.z), Q.setFromEuler(E), S)); }
-    for (const w of this.sails) { matOf(w.x, w.y, w.z, w.ry, w.s, M); this._setDyn(w, M.multiply(T.makeRotationZ(t * w.spd + w.ph))); }
+  /** 船隨潮汐升降或擱淺、吊籠往返、風車轉動（距離相機 >600 m 跳過逐幀矩陣更新） */
+  tick(t, tide, camPos = null) {
+    const E = this._e ||= new THREE.Euler(0, 0, 0, 'YXZ'), Q = this._qt ||= new THREE.Quaternion(), S = this._s ||= new THREE.Vector3(1, 1, 1), maxD2 = 600 * 600;
+    for (const b of this.boats) { if (camPos) { const dx = b.x - camPos.x, dz = b.z - camPos.z; if (dx * dx + dz * dz > maxD2) continue; } const afloat = tide > b.ground + 0.5, y = afloat ? tide - 0.05 + Math.sin(t * 0.9 + b.ph) * 0.07 : b.ground + 0.15; E.set(afloat ? Math.sin(t * 0.7 + b.ph) * 0.022 : 0.02, b.ry, afloat ? Math.sin(t * 0.83 + b.ph * 1.7) * 0.035 : 0.12 * Math.sign(Math.sin(b.ph * 5))); this._setDyn(b, M.compose(v.set(b.x, y, b.z), Q.setFromEuler(E), S)); }
+    for (const g of this.gondolas) { const a = g.a, b = g.b; if (camPos) { const mx = (a[0] + b[0]) * 0.5 - camPos.x, mz = (a[2] + b[2]) * 0.5 - camPos.z, lim = 600 + g.len * 0.5; if (mx * mx + mz * mz > lim * lim) continue; } const w = (t * 2.6 / g.len + g.t) % 1, k = w < 0.5 ? w * 2 : 2 - w * 2, u = k * k * (3 - 2 * k), sag = Math.sin(u * Math.PI) * g.len * 0.035, h = u * (1 - 0); g.x = a[0] + (b[0] - a[0]) * h; g.y = a[1] + (b[1] - a[1]) * h - sag; g.z = a[2] + (b[2] - a[2]) * h; E.set(0, Math.atan2(b[0] - a[0], b[2] - a[2]), Math.sin(t * 0.8 + g.t * 9) * 0.03); this._setDyn(g, M.compose(v.set(g.x, g.y, g.z), Q.setFromEuler(E), S)); }
+    for (const w of this.sails) { if (camPos) { const dx = w.x - camPos.x, dz = w.z - camPos.z; if (dx * dx + dz * dz > maxD2) continue; } matOf(w.x, w.y, w.z, w.ry, w.s, M); this._setDyn(w, M.multiply(T.makeRotationZ(t * w.spd + w.ph))); }
   }
-  update(camera, h) {
-    for (const k in this.scenes) { const S = this.scenes[k]; if (!S.batches) continue; const d = Math.hypot(camera.position.x - S.at[0], camera.position.z - S.at[1]), near = d < (S.isNear ? 470 : 430); S.isNear = near; for (const b of S.near) b.off = !near; for (const b of S.far) b.off = near; }
-    for (const b of this.batches) if (b.off) { b.visible = false; b.stats.draws = b.stats.tris = 0; } else b.update(camera, h);
+  update(camera, h, shadowDirty) {
+    for (const k in this.scenes) { const S = this.scenes[k]; if (!S.batches) continue; const d = Math.hypot(camera.position.x - S.at[0], camera.position.z - S.at[1]), near = d < (S.isNear ? 280 : 240); S.isNear = near; for (const b of S.near) { if (b.off && near) b._dirty = true; b.off = !near; } for (const b of S.far) { if (b.off && !near) b._dirty = true; b.off = near; } }
+    for (const b of this.batches) if (b.off) { b.visible = false; b.stats.draws = b.stats.tris = 0; } else b.update(camera, h, shadowDirty);
   }
   get stats() { return this.batches.reduce((s, b) => { s.draws += b.stats.draws; s.tris += b.stats.tris; s.calls += b.stats.draws ? 1 : 0; return s; }, { draws: 0, tris: 0, calls: 0 }); }
 }

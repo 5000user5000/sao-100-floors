@@ -268,19 +268,54 @@ export function createFlora(scene, ground) {
       if (grass.visible === high) grass.visible = !high;
       if (high) return;
       const ci = Math.floor(viewer.x / CELL) - N / 2, cj = Math.floor(viewer.z / CELL) - N / 2;
-      const checks = all ? N * N : 4624;
-      let budget = all ? N * N : 420, changed = false;
+      const total = N * N;
+      const checks = all ? total : 4624;
+      let budget = all ? total : 420, changed = false;
+      const startScan = scan;
+      let r1Min = total, r1Max = -1, r2Min = total, r2Max = -1;
       for (let n = 0; n < checks && budget > 0; n++) {
         const k = scan;
-        scan = (scan + 1) % (N * N);
+        scan = (scan + 1) % total;
         const a = k % N, b = (k / N) | 0;
         const i = ci + (((a - ci) % N) + N) % N, j = cj + (((b - cj) % N) + N) % N;
         if (owner[k * 2] === i && owner[k * 2 + 1] === j) continue;
         plantTuft(i, j);
         budget--;
         changed = true;
+        if (!all) {
+          if (k >= startScan) {
+            if (k < r1Min) r1Min = k;
+            if (k > r1Max) r1Max = k;
+          } else {
+            if (k < r2Min) r2Min = k;
+            if (k > r2Max) r2Max = k;
+          }
+        }
       }
-      if (changed) siteAttr.needsUpdate = lookAttr.needsUpdate = tiltAttr.needsUpdate = true;
+      if (changed) {
+        siteAttr.clearUpdateRanges();
+        lookAttr.clearUpdateRanges();
+        tiltAttr.clearUpdateRanges();
+        if (all) {
+          siteAttr.addUpdateRange(0, total * 4);
+          lookAttr.addUpdateRange(0, total * 4);
+          tiltAttr.addUpdateRange(0, total * 2);
+        } else {
+          if (r1Max >= r1Min) {
+            const cnt = r1Max - r1Min + 1;
+            siteAttr.addUpdateRange(r1Min * 4, cnt * 4);
+            lookAttr.addUpdateRange(r1Min * 4, cnt * 4);
+            tiltAttr.addUpdateRange(r1Min * 2, cnt * 2);
+          }
+          if (r2Max >= r2Min) {
+            const cnt = r2Max - r2Min + 1;
+            siteAttr.addUpdateRange(r2Min * 4, cnt * 4);
+            lookAttr.addUpdateRange(r2Min * 4, cnt * 4);
+            tiltAttr.addUpdateRange(r2Min * 2, cnt * 2);
+          }
+        }
+        siteAttr.needsUpdate = lookAttr.needsUpdate = tiltAttr.needsUpdate = true;
+      }
     }
   };
 }

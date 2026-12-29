@@ -133,22 +133,27 @@ export class DiscTerrain {
   }
   update(camera) {
     const e = camera.getWorldPosition(this.u.uEye.value);
-    this._m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
-    if (this.lastLod===this.lod && this.lastProjection.equals(this._m) && this.lastEye.equals(e)) return;
-    this.lastProjection.copy(this._m);
-    this.lastEye.copy(e);
-    this.lastLod=this.lod;
-    this._f.setFromProjectionMatrix(this._m);
-    this.count=0;
-    this.changed=false;
-    const previousCount=this.geo.instanceCount;
-    this._visit(0,0,0,e);
-    this.geo.instanceCount=this.count;
-    // Slight camera motion often leaves the entire patch sequence unchanged.
-    if (this.changed || this.count>previousCount) {
+    const mw = camera.matrixWorldInverse.elements, projY = camera.projectionMatrix.elements[5];
+    if (this._inited && this._lastLod === this.lod && this._lastProjY === projY) {
+      const dx = e.x - this._lx, dy = e.y - this._ly, dz = e.z - this._lz;
+      const fwdDot = mw[2] * this._lf0 + mw[6] * this._lf1 + mw[10] * this._lf2;
+      const upDot = mw[1] * this._lu0 + mw[5] * this._lu1 + mw[9] * this._lu2;
+      if (dx * dx + dy * dy + dz * dz <= 0.25 * 0.25 && fwdDot >= 0.999968 && upDot >= 0.999968) return;
+    }
+    this._inited = true; this._lastLod = this.lod; this._lastProjY = projY;
+    this._lx = e.x; this._ly = e.y; this._lz = e.z;
+    this._lf0 = mw[2]; this._lf1 = mw[6]; this._lf2 = mw[10];
+    this._lu0 = mw[1]; this._lu1 = mw[5]; this._lu2 = mw[9];
+    this._f.setFromProjectionMatrix(this._m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    this.count = 0;
+    this.changed = false;
+    const previousCount = this.geo.instanceCount;
+    this._visit(0, 0, 0, e);
+    this.geo.instanceCount = this.count;
+    if (this.changed || this.count > previousCount) {
       this.attr.clearUpdateRanges();
-      this.attr.addUpdateRange(0,this.count*4);
-      this.attr.needsUpdate=true;
+      this.attr.addUpdateRange(0, this.count * 4);
+      this.attr.needsUpdate = true;
     }
   }
   _visit(l, i, j, e) {

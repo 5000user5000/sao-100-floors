@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: true
+// ai_assisted: true · human_reviewed: false
 // Core NPCs (13 NPC_DEFS + 2 Gate Guards), 4-period clock/tide schedules, auto-rig walk poses
 // (stored strictly in n.walkRig — NEVER n.rig!), and Ivo/Nerys stationary handling (N5).
 // Pure logic (zero Three.js imports, deterministic seeded PRNG); loaders & height sampler injected by engine.
@@ -449,7 +449,7 @@ export function createCoreNpcLife(engine, { registry, interact, loadModel = null
         n.walkRig = rig; // NEVER n.rig!
         n.glbVisual = rig.group;
         const dSq = (n.def.x - engine.playerPos.x) ** 2 + (n.def.z - engine.playerPos.z) ** 2;
-        const near = dSq < 28 * 28;
+        const near = dSq <= 22 * 22;
         rig.group.visible = near;
         if (n.mesh.userData.procBody) n.mesh.userData.procBody.visible = !near;
         n.mesh.add(rig.group);
@@ -469,13 +469,23 @@ export function createCoreNpcLife(engine, { registry, interact, loadModel = null
   const interactDir = interact || createInteractDirector({ seed: 15060 });
   const _allCoreWalkers = [];
 
+  const CORE_OUTER_SKIP_SQ = 500 * 500;
+  const WALK_RIG_LOD_SQ = 22 * 22;
+
   function update(dt) {
     if (dt <= 0) return;
+    const playerPos = engine.playerPos;
+    const camPos = engine.camera?.position || null;
+    if (playerPos && (playerPos.x * playerPos.x + playerPos.z * playerPos.z) > CORE_OUTER_SKIP_SQ &&
+        (!camPos || (camPos.x * camPos.x + camPos.z * camPos.z) > CORE_OUTER_SKIP_SQ)) {
+      return;
+    }
     const hours = engine.aincradClock?.time?.hours ?? 10;
     const tidePhaseId = engine.tidePhase?.id ?? 'low_tide';
-    const playerPos = engine.playerPos;
     const talkingId = engine.talkingNpcId;
     const isFast = engine.qualityMode === 'fast';
+    const isOrbit = engine.camMode === 'orbit' || (camPos ? camPos.y > 160 : false);
+    const camOnlyLod = engine.camMode === 'qa' || engine.camMode === 'orbit';
 
     // Drive core + East villager + patrol inter-NPC interactions ONLY within 68m of player
     // so distant cliffs never burn their 40s interaction cooldown off-screen before the player arrives!
@@ -569,6 +579,19 @@ export function createCoreNpcLife(engine, { registry, interact, loadModel = null
       n._walkWaiting = walker.dwell > 0 || walker.interacting || isTalking;
       n._clip = walker.clip;
       n._interactId = walker.actor?.interactId || null;
+
+      // Enforce tighter 22m proxy LOD for heavy auto-rigged shared NPCs (leaves Ivo/Nerys native n.rig untouched)
+      if (n.walkRig && n.glbVisual && !n.rig) {
+        let bestDSq = distSqP;
+        if (camPos) {
+          const cdx = n.def.x - camPos.x, cdz = n.def.z - camPos.z;
+          const camDSq = cdx * cdx + cdz * cdz;
+          bestDSq = camOnlyLod ? camDSq : Math.min(distSqP, camDSq);
+        }
+        const showWalkRig = !isOrbit && bestDSq <= WALK_RIG_LOD_SQ;
+        n.glbVisual.visible = showWalkRig;
+        if (n.mesh?.userData?.procBody) n.mesh.userData.procBody.visible = !showWalkRig;
+      }
 
       // Update walkRig pose ONLY when visible & close enough (N7: off-screen skips animation)
       if (n.walkRig?.updatePose && n.mesh.visible && n.glbVisual?.visible) {

@@ -19,6 +19,8 @@ export const DEFAULTS = Object.freeze({
   attempts: 2,              // 全部來源都失敗時，整輪最多試幾次
   retryMs: 1000,
   maxWaitMs: 60000,         // 被限流時，單一檔案最多總共等多久。背景載入可以調長（Hugging Face 每 5 分鐘重算）
+  ledgerDebounceMs: 250,    // 批次合併寫入帳本與快取的等待毫秒數（idle / dispose / pagehide 立即沖出）
+  verifyCache: true,        // 從瀏覽器快取重讀時是否做 SHA-256（同一 session 已驗證或剛寫入者自動跳過）
 });
 
 const TYPES = {
@@ -112,17 +114,22 @@ async function reconcile(cache, files) {
   if (changed) await saveLedger(cache, files);
 }
 
-function createStore({ caches, storage, locks, maxCacheBytes, reserveBytes, log }) {
+function createStore({ caches, storage, locks, maxCacheBytes, reserveBytes, ledgerDebounceMs = 250, log }) {
   let off = !caches;
   let queue = Promise.resolve();
   let checked = false;
+  let flushTimer = null;
   const session = new Set(); // 這次用過的不淘汰，避免單層超過上限時反覆重抓
   const touched = new Set(); // 讀過、還沒更新使用時間的
   const queued = new Map();  // 還在排隊寫入的檔案 sha -> blob，寫完、略過或失敗就放掉
+  const pendingPuts = new Map(); // 等待合併進單次 Web Lock 交易寫入的 sha -> blob
 
   const disable = error => {
     if (!off) log.warn?.('[assets] 快取停用，改為直接下載', error);
     off = true;
+    if (flushTimer !== null) { clearTimeout(flushTimer); flushTimer = null; }
+    pendingPuts.clear();
+    queued.clear();
   };
   const update = run => queue = queue.then(() => off ? undefined : exclusive(locks, async () => {
     const cache = await caches.open(CACHE_NAME); // 每次重開，別處清除快取後才不會寫進已刪除的那一份
@@ -131,17 +138,6 @@ function createStore({ caches, storage, locks, maxCacheBytes, reserveBytes, log 
     checked = true;
     await run(cache, files);
   })).catch(disable);
-  const touch = sha => {
-    if (session.has(sha)) return;
-    session.add(sha);
-    if (touched.add(sha).size > 1) return;
-    update(async (cache, files) => {
-      const list = [...touched];
-      touched.clear();
-      for (const item of list) if (files.has(item)) files.get(item).used = Date.now();
-      await saveLedger(cache, files);
-    });
-  };
   // 從最久沒用的開始挑，直到騰出 need 位元組；騰不出來回傳 null，而且什麼都不刪。
   const victims = (files, need) => {
     const list = [];
@@ -152,48 +148,114 @@ function createStore({ caches, storage, locks, maxCacheBytes, reserveBytes, log 
     }
     return need > 0 ? null : list;
   };
+  const flushNow = () => {
+    if (flushTimer !== null) { clearTimeout(flushTimer); flushTimer = null; }
+    if (off || (!pendingPuts.size && !touched.size)) return queue;
+    const batch = [...pendingPuts.entries()];
+    pendingPuts.clear();
+    const touchList = [...touched];
+    touched.clear();
+    return update(async (cache, files) => {
+      let dirty = false;
+      const now = Date.now();
+      for (const item of touchList) {
+        if (files.has(item)) { files.get(item).used = now; dirty = true; }
+      }
+      if (batch.length) {
+        const { quota = Infinity, usage: initUsage = 0 } = await storage?.estimate?.() ?? {};
+        let usage = initUsage;
+        let total = [...files.values()].reduce((sum, { bytes }) => sum + bytes, 0);
+        for (const [sha, blob] of batch) {
+          try {
+            if (files.has(sha) && await cache.match(BODY + sha)) {
+              files.get(sha).used = Date.now();
+              session.add(sha);
+              dirty = true;
+              continue;
+            }
+            if (files.has(sha)) {
+              total -= files.get(sha).bytes;
+              files.delete(sha); // 有帳但檔案不見了，重新存
+              dirty = true;
+            }
+            const drop = victims(files, Math.max(total + blob.size - maxCacheBytes, usage + blob.size + reserveBytes - quota));
+            if (!drop) continue;
+            for (const old of drop) {
+              const oldBytes = files.get(old)?.bytes ?? 0;
+              await cache.delete(BODY + old);
+              files.delete(old);
+              total -= oldBytes;
+              usage = Math.max(0, usage - oldBytes);
+              dirty = true;
+            }
+            files.set(sha, { bytes: blob.size, used: Date.now() });
+            session.add(sha);
+            total += blob.size;
+            usage += blob.size;
+            dirty = true;
+            try {
+              await cache.put(BODY + sha, new Response(blob));
+            } catch (error) {
+              files.delete(sha);
+              total -= blob.size;
+              usage = Math.max(0, usage - blob.size);
+              await cache.delete(BODY + sha).catch(() => {});
+              await saveLedger(cache, files).catch(() => {});
+              throw error;
+            }
+          } finally {
+            if (queued.get(sha) === blob) queued.delete(sha);
+          }
+        }
+      }
+      if (dirty) await saveLedger(cache, files);
+    });
+  };
+  const scheduleFlush = () => {
+    if (off) return;
+    if (pendingPuts.size >= 16 || ledgerDebounceMs <= 0) { flushNow(); return; }
+    if (flushTimer !== null) return;
+    flushTimer = setTimeout(() => { flushTimer = null; flushNow(); }, ledgerDebounceMs);
+  };
+  const touch = sha => {
+    if (session.has(sha)) return;
+    session.add(sha);
+    touched.add(sha);
+    scheduleFlush();
+  };
 
   return {
     async get(sha) {
       if (off) return null;
       try {
         const blob = queued.get(sha);
-        if (blob) return await blob.arrayBuffer();
+        if (blob) return { buffer: await blob.arrayBuffer(), trusted: true };
         const hit = await (await caches.open(CACHE_NAME)).match(BODY + sha);
         if (!hit) return null;
         const buffer = await hit.arrayBuffer();
         touch(sha);
-        return buffer;
+        return { buffer, trusted: false };
       } catch (error) { disable(error); return null; }
     },
-    remove: sha => update(async (cache, files) => {
-      await cache.delete(BODY + sha);
-      files.delete(sha);
-      await saveLedger(cache, files);
-    }),
-    // 排隊寫入，不讓呼叫端等。blob 要先建好：呼叫端可能把 ArrayBuffer 轉移給 Worker。
-    put: (sha, blob) => { queued.set(sha, blob); return update(async (cache, files) => {
-      if (files.has(sha) && await cache.match(BODY + sha)) return touch(sha);
-      files.delete(sha); // 有帳但檔案不見了，重新存
-      const { quota = Infinity, usage = 0 } = await storage?.estimate?.() ?? {};
-      const total = [...files.values()].reduce((sum, { bytes }) => sum + bytes, 0);
-      const drop = victims(files, Math.max(total + blob.size - maxCacheBytes, usage + blob.size + reserveBytes - quota));
-      if (!drop) return;
-      for (const old of drop) { await cache.delete(BODY + old); files.delete(old); }
-      // 先記帳再寫檔：中途被關掉時只會多算，不會漏算。
-      files.set(sha, { bytes: blob.size, used: Date.now() });
-      session.add(sha);
-      try {
-        await saveLedger(cache, files);
-        await cache.put(BODY + sha, new Response(blob));
-      } catch (error) {
+    remove: sha => {
+      pendingPuts.delete(sha);
+      queued.delete(sha);
+      return update(async (cache, files) => {
+        await cache.delete(BODY + sha);
         files.delete(sha);
-        await cache.delete(BODY + sha).catch(() => {});
-        await saveLedger(cache, files).catch(() => {});
-        throw error;
-      }
-    }).then(() => { if (queued.get(sha) === blob) queued.delete(sha); }); },
-    idle: () => queue,
+        await saveLedger(cache, files);
+      });
+    },
+    // 批次排隊寫入，不讓呼叫端等。blob 要先建好：呼叫端可能把 ArrayBuffer 轉移給 Worker。
+    put: (sha, blob) => {
+      if (off) return Promise.resolve();
+      queued.set(sha, blob);
+      pendingPuts.set(sha, blob);
+      scheduleFlush();
+      return queue;
+    },
+    flush: flushNow,
+    idle: () => flushNow(),
   };
 }
 
@@ -222,6 +284,7 @@ export function createAssets({
   const limited = new Map();  // 被限流的鏡像 -> 何時可以再試
   const urls = new Set();
   const pending = new Map();  // 同一個檔案同時只下載一次
+  const verified = new Set(); // 本次 session 已通過 SHA-256 驗證的 sha256，避免重複雜湊
   const waiting = [];
   const life = new AbortController();
   const subtle = crypto?.subtle; // 非安全環境（file://、區網 http）沒有
@@ -230,6 +293,10 @@ export function createAssets({
   // 沒有 SHA-256 就無法確認內容，不寫快取。部分瀏覽器連讀取 caches 都會丟例外。
   if (caches === undefined) { try { caches = globalThis.caches; } catch { caches = null; } }
   const store = createStore({ ...cfg, caches: subtle ? caches : null, storage, locks, log });
+  const flushOnLeave = () => { store.flush(); };
+  if (typeof globalThis.addEventListener === 'function') {
+    globalThis.addEventListener('pagehide', flushOnLeave);
+  }
 
   // 離場後不再通知；載入畫面自己出錯，不該影響檔案。
   const notify = (callback, info) => {
@@ -309,9 +376,10 @@ export function createAssets({
     }
   }
 
-  async function verify(buffer, entry) {
+  async function verify(buffer, entry, { hash = true } = {}) {
     if (buffer.byteLength !== entry.bytes) throw new Error(`大小不符：${buffer.byteLength}，清單是 ${entry.bytes}`);
-    if (subtle && hex(await subtle.digest('SHA-256', buffer)) !== entry.sha256) throw new Error('SHA-256 不符');
+    if (hash && subtle && hex(await subtle.digest('SHA-256', buffer)) !== entry.sha256) throw new Error('SHA-256 不符');
+    if (hash && subtle) verified.add(entry.sha256);
   }
 
   // 排隊時可能已經離場，拿到名額後要再確認一次。
@@ -381,9 +449,11 @@ export function createAssets({
       if (buffer) return buffer;
     }
     if (entry) {
-      const cached = await store.get(entry.sha256);
-      if (cached) {
-        const damaged = await verify(cached, entry).then(() => null, error => error);
+      const hit = await store.get(entry.sha256);
+      if (hit) {
+        const { buffer: cached, trusted } = hit;
+        const needHash = cfg.verifyCache && !trusted && !verified.has(entry.sha256);
+        const damaged = await verify(cached, entry, { hash: needHash }).then(() => null, error => error);
         if (!damaged) { notify(onProgress, { path, loaded: entry.bytes, total: entry.bytes }); return cached; }
         log.warn?.(`[assets] 快取內容損壞，重新下載 ${path}`, damaged);
         store.remove(entry.sha256); // 不必等：重新下載後的寫入排在它後面
@@ -438,6 +508,10 @@ export function createAssets({
       if (life.signal.aborted) return;
       life.abort(abortError());
       signal?.removeEventListener('abort', assets.dispose);
+      if (typeof globalThis.removeEventListener === 'function') {
+        globalThis.removeEventListener('pagehide', flushOnLeave);
+      }
+      store.flush();
       for (const url of urls) URL.revokeObjectURL(url);
       urls.clear();
     },

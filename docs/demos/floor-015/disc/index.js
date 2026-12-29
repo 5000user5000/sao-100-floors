@@ -180,7 +180,7 @@ export class DiscWorld {
   }
 
   // ---- 每幀 ----
-  setQuality(mode) { const f = this.flora, q = mode === 'cinema' ? 1 : mode === 'fast' ? 0.45 : 0.8; if (!f) return; f.setQuality(q); for (const b of this.placer.batches) { b.lodBias = mode === 'fast' ? 0.55 : 1; b.minPx = mode === 'fast' ? 5 : 2.6; } this.terrain.lod = mode === 'fast' ? 4.6 : 6.5; this.crowd?.setQuality(mode); }
+  setQuality(mode) { const f = this.flora, q = mode === 'cinema' ? 1 : mode === 'fast' ? 0.45 : 0.8; if (!f) return; f.setQuality(q); for (const b of this.placer.batches) { b.lodBias = mode === 'cinema' ? 1 : mode === 'fast' ? 0.45 : 0.5; b.minPx = mode === 'fast' ? 5 : 2.6; } this.terrain.lod = mode === 'fast' ? 4.6 : 6.5; this.crowd?.setQuality(mode); }
 
   _sync() {
     const e = this.engine, U = this.U; U.uTide.value = e.waterY; U.uTime.value = e.elapsed; U.uWet.value = e._rainWetness || 0; const pp = e.playerPos, cv = field.meta.scenes.cave, inCave = Math.hypot(pp.x - cv[0], pp.z - cv[2]) < 48 && pp.y < 70; const L = Math.max(LAMP[e.lightingMood] ?? 0.35, inCave ? 1.5 : 0); this._lamps(pp); U.uLampPower.value += (L - U.uLampPower.value) * 0.08; U.uWindowGlow.value = 0.25 + (U.uLampPower.value - 0.35) * 0.9;
@@ -195,13 +195,23 @@ export class DiscWorld {
     for (let i = 0; i < 6; i++) { const a = A[best[i * 2 + 1]]; if (a) U[i].set(a[0], a[1], a[2], Math.min(2.2, a[3] || 1) * (1 - (best[i * 2] / 3600) ** 2)); else U[i].w = 0; }
   }
 
-  update() {
+  update(shadowDirtyOverride) {
     if (!this.ready) return; const e = this.engine, cam = e.camera; cam.updateMatrixWorld(); this._sync();
     const p = cam.position, d2 = p.x * p.x + p.z * p.z, h = e.renderer.domElement.height;
+    const isOrbit = e.camMode === 'orbit' || p.y > 160;
     this.terrain.update(cam); this.water.update(cam); this.flora.group.visible = true; this.flora.update(cam);
     for (const m of this.flora.rings) m.visible = d2 > (CORE_R - 130) ** 2 && p.y < 420; // 腳邊草環只在外圈附近出現
-    this.placer.tick(e.elapsed, e.waterY); this.core.tick(); this.placer.update(cam, h);
-    for (const k of SCENE_KEYS) if (!this.placer.scenes[k]) { const s = field.meta.scenes[k]; if ((s[0] - p.x) ** 2 + (s[2] - p.z) ** 2 < 900 ** 2) { this.placer.loadScene(k).then(() => { this.setQuality(e.qualityMode); e._shadowDirty = true; }).catch((err) => console.warn('[Floor015] scene', k, err)); break; } }
+    if (this.flora.imp) { const showImp = isOrbit || d2 >= 320 * 320; for (const m of this.flora.imp) m.visible = showImp; }
+    const shadowDirty = shadowDirtyOverride !== undefined ? Boolean(shadowDirtyOverride) : (e._shadowPass !== false && (Boolean(e._shadowDirty) || Boolean(e.renderer?.shadowMap?.needsUpdate) || (e.playerPos && Number.isFinite(e._lastShadowX) ? Math.hypot(e.playerPos.x - e._lastShadowX, e.playerPos.z - e._lastShadowZ) > 5.5 : true)));
+    this.placer.tick(e.elapsed, e.waterY, p); this.core.tick(); this.placer.update(cam, h, shadowDirty);
+    for (const k of SCENE_KEYS) {
+      const s = field.meta.scenes[k], sd2 = (s[0] - p.x) ** 2 + (s[2] - p.z) ** 2;
+      if (!this.placer.scenes[k]) {
+        if (sd2 < 900 ** 2) { this.placer.loadScene(k).then((sc) => { if (!sc || e._disposed) return; this.setQuality(e.qualityMode); e._shadowDirty = true; }).catch((err) => console.warn('[Floor015] scene', k, err)); break; }
+      } else if (sd2 > 1100 ** 2) {
+        if (this.placer.disposeScene(k)) e._shadowDirty = true;
+      }
+    }
     if (this.crowd) { const dt = Math.min(0.1, Math.max(0, e.elapsed - (this._ce ?? e.elapsed))); this._ce = e.elapsed; this.crowd.update(dt, cam); this.story.update(dt, cam); }
     this._core(d2); this._veil();
   }
