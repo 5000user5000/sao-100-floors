@@ -45,11 +45,17 @@ test('音效：通過校驗，原創，id 與檔名一致', () => {
   }
 });
 // 2026-12-25 多了四張地圖共用的 land/，以及四招連擊的 arts/（六張原圖，地裂描成多邊形存在 shards.json，不出圖），署名的張數跟著改；格式與大小的標準不變
-test('貼圖：團長五張、城裡四張、四張地圖共用四張、四招連擊五張，都是 WebP、每張不超過 500 KB，署名寫在遊戲裡', () => {
+test('貼圖：團長五張、城裡四張、四張地圖共用八張、雲海一張、四招連擊五張，都是 WebP、每張不超過 500 KB，署名寫在遊戲裡', () => {
   for (const [where, want] of [
     ['captain', ['cloth.webp', 'face-low.webp', 'face-open.webp', 'ornament.webp', 'steel.webp']],
     ['city', ['glass.webp', 'roof.webp', 'street.webp', 'wall.webp']],
-    ['land', ['bark.webp', 'frost.webp', 'plate.webp', 'rock.webp']],
+    [
+      'land',
+      [
+        'bark.webp', 'blossom.webp', 'cloud.webp', 'frost.webp', 'petals.webp', 'plate.webp', 'rime.webp', 'rock.webp',
+        'slab.webp',
+      ],
+    ],
     ['arts', ['slash.webp', 'title-demise.webp', 'title-endgame.webp', 'title-reverie.webp', 'title-sakura.webp']],
   ]) {
     const dir = new URL(`../textures/${where}/`, import.meta.url),
@@ -67,9 +73,9 @@ test('貼圖：團長五張、城裡四張、四張地圖共用四張、四招�
   const text = readFileSync(new URL('../ui/text.mjs', import.meta.url), 'utf8');
   assert.match(
     text,
-    /紋飾用了五張貼圖，城裡的石牆、街石、屋瓦與暖廳的彩窗用了四張，霜地、鋼板、礦岩與櫻樹皮用了四張，四招連擊的毛筆字、劍痕與地裂用了六張，都由 AI 繪圖/,
+    /紋飾用了五張貼圖，城裡的石牆、街石、屋瓦與暖廳的彩窗用了四張，霜地、鋼板、礦岩、櫻樹皮、櫻花、落瓣、霜花與石板細紋用了八張，四招連擊的毛筆字、劍痕與地裂用了六張，都由 AI 繪圖/,
   );
-  assert.match(text, /Nineteen textures were painted by an AI image tool/);
+  assert.match(text, /Twenty-three textures were painted by an AI image tool/);
 });
 
 // 畫面碎裂與地裂的形狀（層主 2026-12-25：線條要細、要利，所以用直邊的多邊形；線條太多了，所以畫面只碎成 18 塊）

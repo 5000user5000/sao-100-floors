@@ -9,8 +9,10 @@ import './three-stub.mjs';
 import { MOVES, KIT } from '../road/moves.mjs';
 import { FOES, RULE, TEMPER } from '../road/duel.mjs';
 import { SHADE, SPOTS, MIMIC } from '../road/shade.mjs';
-import { G_MOVES } from '../field/golem.mjs';
+import { GOLEM, G_MOVES } from '../field/golem.mjs';
+import { KINDS, LEAD, MOVES as BEASTS } from '../field/wild.mjs';
 import { OATH } from '../core/oath.mjs';
+import { specLines } from './spec-lines.mjs';
 const { CFG, FINALE, SWORDS, hitsOf } = await import('../boss/rules/combat.mjs'),
   { GAZED } = await import('../boss/poses/last-arts-pose.mjs');
 
@@ -256,4 +258,18 @@ test('花影與黑鋼騎士人偶，和 monsters.md 一樣', opt, () => {
   const own = Object.values(MIMIC).filter(m => m.own);
   assert.equal(own.length, 2);
   for (const m of [...own, ...Object.values(G_MOVES)]) assert.equal(sec(rows[m.move]), m.tele, m.move);
+});
+
+// 數值表的 combat 段落是照同一份排版從這裡的規則產生的，所以要一行不差。改了規則的數字，就重新產生那一段
+const sheet = read('design-spec.yaml');
+test('數值表 design-spec.yaml 的戰鬥數字，和遊戲一行不差', { skip: !sheet && '規格裡還沒有 design-spec.yaml' }, () => {
+  const mine = specLines({
+      CFG, FINALE, SWORDS, KIT, SHADE, MIMIC, KINDS, LEAD, BEASTS, GOLEM, BULWARK: G_MOVES,
+      ARMOURS: { hp: FOES.map(f => f.hp), moves: MOVES },
+    }),
+    theirs = sheet.slice(sheet.search(/^combat:$/m)).trimEnd().split('\n'),
+    off = mine.map((l, i) => (l === theirs[i] ? null : `遊戲：${l.trim()}\n數值表：${(theirs[i] ?? '（沒有這一行）').trim()}`)).filter(Boolean);
+  assert.deepEqual(off.slice(0, 5), []);
+  assert.equal(theirs.length, mine.length);
+  assert.deepEqual([...sheet.matchAll(/^  - \{order: \d+, name_zh: "([^"]+)", from:/gm)].map(m => m[1]), SWORDS);
 });

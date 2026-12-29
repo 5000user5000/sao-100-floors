@@ -1,0 +1,87 @@
+floor: 54
+ai_assisted: true
+ai_role: "Codex 撰寫候鯨地標、花冠門、王街換手與遭遇資料"
+human_reviewed: false
+human_curator: "@jerry860416-del"
+coordinates:
+  axes: [east, north]
+  unit: m
+  origin: "圓盤中心，高度另記，向上為正"
+  radius_m: 2350
+  upper_floor_radius_m: 2300
+  tower_radius_m: 85
+  stairs_from_below: landing
+  stairs_to_above: press
+  teleport_gate: hall
+  initially_visible: [hall]
+# 每一鍵對應 environment.yaml 的同名 sub_zones。座標為地標中心，非碰撞邊界。
+places:
+  landing: {name: "落肩階", point: [-1440, -1030], height_m: 0, tags: [safe_zone]}
+  hall: {name: "月桂城", point: [-830, -520], height_m: 8, tags: [safe_zone]}
+  pegs: {name: "掛燈亭", point: [-150, 120], height_m: 22, tags: [safe_zone]}
+  lake: {name: "星降湖", point: [30, -420], height_m: -12, tags: [safe_zone]}
+  fields: {name: "雲崖花徑", point: [500, 530], height_m: 51, tags: [field]}
+  shed: {name: "湖畔花庭", point: [1010, -300], height_m: 33, tags: [field]}
+  tower: {name: "王冠迴廊", point: [1170, 1280], height_m: 64, tags: [labyrinth]}
+  press: {name: "王街盡頭", point: [1170, 1280], height_m: 286, tags: [labyrinth, anti_teleport_zone]}
+routes:
+  - {ends: [landing, hall], via: "沿迎賓街兩側琥珀拱窗，走到花冠鋪前的轉移門。", tags: [safe_zone]}
+  - {ends: [hall, lake], via: "沿宮苑東坡石階下行，到達釣台。候鯨舞會在坡上的宮廳。", tags: [safe_zone]}
+  - {ends: [lake, pegs], via: "沿湖向北，拾階穿過斷拱，回到北門。", tags: [safe_zone]}
+  - {ends: [hall, pegs], via: "從桂花攤沿街往北，鯨尾徽記旁是掛燈亭。", tags: [safe_zone]}
+  - {ends: [pegs, fields], via: "在北門和小雨試劍，再沿山脊前進。可以先去花庭，回城後再選同伴。", tags: [field]}
+  - {ends: [fields, shed], via: "從風帶下的斷拱向東，沿看得見星降湖的矮牆抵達花庭。", tags: [field]}
+  - {ends: [fields, tower], via: "和小雨或樫在花冠門換手開門。過門沿花徑走到塔口。", tags: [field], requires_flags: [flag_f054_sample]}
+  # requires_flags 記全塔任務旗標，門閂是樓層存檔內的機關狀態。全境步行第 7 段
+  # 還需 floor054_world.lift 與 brake 均已啟用。已通關的舊檔可直接通過。
+  - {ends: [tower, press], via: "抬起三尖金冠，先往右繞花壇，再向左降扉，或在花壇間讓出橫道，請同伴穿門拉閂。由右門穿過雙扉廊，推開月桂雙扇門。", tags: [labyrinth], requires_flags: [flag_f054_sample]}
+  - {ends: [pegs, tower], via: "長衣輪穿取得通行證。開過花冠門以後，可由掛燈亭沿守燈小徑直抵塔口。", tags: [field], requires_flags: [flag_f054_shared, flag_f054_sample]}
+
+# 以下為試玩版各場景的局部座標。+X 向東、+Z 向南，計時以秒為單位。
+gates:
+  raise_s: 1.2
+  lower_s: 1.6
+  clearance_m: 4.05
+  field: {name: "花冠門", xz_m: [0, -48], width_m: 8, trigger: "同伴拔劍後斜退，讓他從前位出劍。起步不限時。切入的 0.65 秒內回到中線就收劍。", flag: flag_f054_sample}
+  entrance: {name: "王冠金扉", xz_m: [0, 1], width_m: 13.4, trigger: "抬起三尖金冠"}
+  relay: {xz_m: [1.75, -10], window_s: 3, trigger: "往南退一步，讓同伴從右向左穿過花壇間的橫道。"}
+  pair: {name: "雙扉廊", left_xz_m: [-3.8, -21], right_xz_m: [2.75, -24], trigger: "降下左扉，同軸拉起右扉。左門下有人時暫停。"}
+
+arena:
+  place: press
+  size_m: [40, 40]
+  clear_height_m: 20
+  boss_xz_m: [0, -4]
+  switch:
+    partners: {flag_f054_raid: "小雨", flag_f054_teach: "樫"}
+    ring_xz_m: [0, 0.35]
+    ring_radius_m: 1.43
+    response_s: 2.6
+    min_abs_x_m: 1.55
+    min_side_step_m: 1.15
+    min_back_step_m: 0.95
+    dash_s: 0.65
+    dash_clearance_x_m: 1.15
+    cancel_s: 1.45
+    stagger_s: 5.6
+    after_left_snag_s: 6.6
+    on_miss: "遲退或衝刺期間搶回正面，同伴收劍。重回金圈即可重新喊換手。"
+  attacks:
+    thrust: {name: "貫街直刺", duration_s: 2.4, windup_s: 1.68, length_m: 8, width_m: 2.6, damage: 3250}
+    hook: {name: "回身鉤", duration_s: 2.8, windup_s: 1.96, radius_m: 5.6, half_angle_deg: 82.8, damage: 2700}
+  broken_gate:
+    posts_xz_m: [[-4.65, -1.08], [4.65, -1.08]]
+    lure_radius_m: 2.4
+    facing: {phase_2: west, phase_3: east}
+    pin_s: {phase_2: 1.65, phase_3: 1.12}
+    trigger: "命中前站在紅扇內靠近目標柱角喊退，再離開扇面。左柱延長下一次破甲一秒，右柱打斷連刺。"
+  phase_attacks: [[thrust], [thrust, hook], [hook, thrust, thrust]]
+encounters:
+  - {name: "花庭甲", place: fields, level: 71, count: [3, 3], hp: 2250, cue: "第一隻收腿壓低甲殼，花瓣向前合尖，沿直線預警撲擊。後兩隻展開背花，近身出現圓形警示，花瓣攤平時撲下。", disengage_m: 6.4}
+  - {name: "捲瓣甲", place: fields, level: 71, count: [1, 1], hp: 2250, cue: "西側選走的小徑。推花 1.6 秒內誘向金紋石，花團撞散會露出側腹 3.4 秒。順坡滾落命中一次 950。可從東側繞開。"}
+  - {name: "王街槍騎・阿斯特", place: press, boss_id: boss-floor-054, hp: 25200, count: [1, 1], respawn_on_clear: false}
+economy:
+  inn_night_col: 2400
+  split_inn_night_col: 2100
+  discount_flag: flag_f054_split
+  metal_tier: "要塞冷鋼／暗銀合金"

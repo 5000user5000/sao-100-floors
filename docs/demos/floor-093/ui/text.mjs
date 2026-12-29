@@ -6,7 +6,7 @@ const ZH = {
   'menu.rematch': '重新挑戰團長', 'help.moveKeys': 'W A S D，按住 Shift 跑步；← → 轉鏡頭',
   'help.attackKeys': '滑鼠左鍵，或 J。搆不到時會自己跑過去',
   'help.otherKeys':
-    'R 救花眠的隊友　E 藥水　F 回復結晶（庭院）、立誓（北城門）　T 地圖與轉移　V 鏡頭朝前進方向　M 靜音　Esc 系統選單',
+    'R 救花眠的隊友　E 藥水　F 交談、立誓，在庭院是回復結晶　T 地圖、主線與轉移　V 鏡頭朝前進方向　M 靜音　Esc 系統選單',
   'w.title': '未曉櫻庭與守誓騎士城',
   'w.lead': '從轉移門踏進騎士城，穿過北城門與櫻並木道，走到眠櫻庭面對守層者。操作在每張地圖都一樣。',
   'title.enter': '進入第 93 層', 'title.floor': 'AINCRAD ・ FLOOR 93', 'title.a': '未曉櫻庭', 'title.b': '與守誓騎士城',
@@ -20,7 +20,7 @@ const ZH = {
   'title.close': '關閉', 'w.goRoad': '從北城門出發', 'w.goCourt': '直接挑戰團長', 'w.about': '關於這個試玩版',
   'w.home': '回艾恩葛朗特 100 層首頁', 'w.about1': '整段路只有你一個人；到了眠櫻庭才有兩名 AI 隊友。',
   'w.about2': '讓過路的空甲、散掉的花影，這次遊玩中不用再打；重新整理網頁就會重來。',
-  'w.about3': '櫻花山從鍛造區西邊的側門出去。山頂、具名角色、任務與存檔還沒有做。', 'w.moves': '團長的招式與劍技說明',
+  'w.about3': '櫻花山從鍛造區西邊的側門出去。主線做到第 1 章，進度記在這個瀏覽器裡。山頂、其他角色與完整的存檔還沒有做。', 'w.moves': '團長的招式與劍技說明',
   'w.toCity': '回騎士城', 'w.toRoad': '回櫻並木道', 'w.loading': '載入中…',
   // 地圖與轉移（ui/atlas.mjs）
   'map.open': '地圖', 'map.title': '第 93 層地圖', 'map.at': '你在{place}', 'map.close': '關閉', 'map.go': '轉移',
@@ -128,15 +128,28 @@ const ZH = {
   'b4.caughtNum': '接下了', 'b4.caught': '你接下了第十三劍', 'b4.caughtSub': '她右腰那把沒有拔出的劍，在鞘裡響了一聲',
   'b4.waits': '她把劍收了回去', 'b4.noOne': '她不再等了', 'b4.duel': '對劍',
   'b4.duelSub': '劈往旁邊、掃往後退、刺往旁邊。離開隆起的石板', 'b4.slabSub': '腳下的石板要裂了，打一招就離開',
-  'b4.shield': '她替你擋下了樹根',
-  'b4.shieldSub': '這是她第一次把背留給你', 'b4.fallen': '倒下了', 'b4.allyDeadSub': '這一次，不會再醒來',
-  'b4.pull': '主根循著斷口回來找她', 'b4.now': '「就是現在。」', 'b4.nowSub': '她壓住的主根裂開了。十秒內落劍',
-  'b4.strike': '落劍', 'b4.relic': '你拔出「負曉」，劍亮起了破曉色', 'b4.relicSub': '你本來就扛得住。',
-  'b4.relicStone': '那把黑劍留在石板裡', 'b4.relicStoneSub': '沒有人接下第十三劍，它不肯起來',
+  'b4.shield': '她替你擋下了樹根', 'b4.shieldSub': '這是她第一次把背留給你', 'b4.fallen': '倒下了',
+  'b4.allyDeadSub': '這一次，不會再醒來', 'b4.pull': '主根循著斷口回來找她', 'b4.now': '「就是現在。」',
+  'b4.nowSub': '她壓住的主根裂開了。十秒內落劍', 'b4.strike': '落劍', 'b4.relic': '你拔出「負曉」，劍亮起了破曉色',
+  'b4.relicSub': '你本來就扛得住。', 'b4.relicStone': '那把黑劍留在石板裡', 'b4.relicStoneSub': '沒有人接下第十三劍，它不肯起來',
   'b4.heir': '天亮了。你得到了「負曉」', 'b4.ring': '天亮了。你得到了「無名誓環」', 'say.win': '主根斷開了',
   'b4.root.say': '你倒下了', 'b4.root.sub': '這一次，不會再醒來', 'b4.root.res': '你死在失控的主根下', 'b4.dead.say': '你倒下了',
   'b4.dead.sub': '這一次，不會再醒來', 'b4.dead.res': '你死在她的劍下', 'b4.crack.say': '沒有人落劍',
   'b4.crack.sub': '她把主根扣回自己身上，裂口合攏了', 'b4.crack.res': '沒有人落劍，夜還沒有結束',
+  // 主線第 1 章（quest/）。艾芮說的話照 floors/floor-093/quests/quest-main-bloom-day.md 與 npcs/npc-squire.md
+  'q.main': '主線', 'q.title': '晚安，直到花落', 'q.talk': '交談', 'airi.name': '艾芮', 'airi.role': '見習騎士',
+  'q.airi.gate': '「你們是從門裡來的？」', 'q.me.fire': '為什麼窗子裡都沒有火？', 'q.airi.fire': '「火會讓北方的樹醒過來。」',
+  'q.airi.hand': '「請把手按在門上。」', 'q.me.choose': '選一條誓約', 'q.airi.vow': '「花開一日，便守一日。」',
+  'q.me.rest': '後面還有嗎？', 'q.airi.all': '「沒有了。」', 'q.airi.none': '「沒關係。我也沒有。」', 'q.airi.sure': '「真的不退嗎？」',
+  'q.me.nod': '（點頭）', 'q.airi.count': '「退回來的人，我會數。」', 'q.airi.petals': '「看花瓣，不要看劍。」',
+  'q.airi.lamp': '「路上會用到燈。先去找露米娜領一盞。」', 'q.me.drill': '再練一次', 'q.me.glove': '另一隻手套在哪裡？',
+  'q.airi.glove': '「在我母親那裡。」', 'q.me.vowAgain': '重新立誓', 'q.me.bye': '我先走了',
+  'q.how': '往縫下方空的那一側閃。橫的就往後', 'q.howKeys': '按住 A、D 或 S，再按空白鍵', 'q.howTouch': '往那個方向滑一下就放開',
+  'q.again': '再看一次花瓣', 'q.near': '走近她一點', 'q.left': '練習先到這裡', 'q.leftSub': '想再練，回去找她說一聲。', 'q.drill': '四個方向都閃過了',
+  'q.drillClean': '一次都沒有閃錯。', 'q.drillMiss': '閃錯 {n} 次。', 'q.goal.take-oath': '到北城門，和見習騎士說話',
+  'q.goal.read-petals': '和艾芮說話，閃過她的三劍', 'q.goal.count': '閃過 {n}／{of} 劍', 'q.ch1': '第 1 章　落瓣成霜',
+  'q.ch1Done': '完成。露米娜還沒有來到試玩版，第 2 章還在做。', 'q.step.take-oath': '決定立不立誓',
+  'q.step.read-petals': '看花瓣，閃過三劍', 'q.ch2': '第 2 章　凜夜城', 'q.soon': '還在做', 'q.wait': '走完了，下一章還在做', 'q.replay': '從頭再走一次',
   // 立誓（core/oath.mjs、ui/oath.mjs）
   'oath.back': '不背擊', 'oath.back.keep': '不從背後砍空甲和團長。對手自己轉過身時不算。',
   'oath.back.give': '他們出招前會先舉劍示意，也不會故意拖慢。', 'oath.crowd': '不以眾凌寡',
@@ -170,7 +183,7 @@ const ZH = {
   'w.about4':
     '共用模型庫的作品，CC BY-SA 4.0：桐人、亞絲娜與兩人的劍，作者是 tas287（YiShan8787）；Corin 的作者是 Michael Wan。Corin 的衣服、手勢與骨架、桐人的褲子，在載入時由本層調整。其他角色與生物的造型都由程式產生。',
   'about.models':
-    '配樂是原創樂譜，用真的樂器錄音演奏：VSCO 2 Community Edition 與 VCSL（Versilian Studios，CC0 1.0）。團長的臉、盔甲、布料與櫻花紋飾用了五張貼圖，城裡的石牆、街石、屋瓦與暖廳的彩窗用了四張，霜地、鋼板、礦岩與櫻樹皮用了四張，四招連擊的毛筆字、劍痕與地裂用了六張，都由 AI 繪圖（OpenAI Codex）依本層自己的設計畫成。其餘的人物、場景、動作與音效都由程式產生，沒有使用其他模型、貼圖、音檔或官方素材。',
+    '配樂是原創樂譜，用真的樂器錄音演奏：VSCO 2 Community Edition 與 VCSL（Versilian Studios，CC0 1.0）。團長的臉、盔甲、布料與櫻花紋飾用了五張貼圖，城裡的石牆、街石、屋瓦與暖廳的彩窗用了四張，霜地、鋼板、礦岩、櫻樹皮、櫻花、落瓣、霜花與石板細紋用了八張，四招連擊的毛筆字、劍痕與地裂用了六張，都由 AI 繪圖（OpenAI Codex）依本層自己的設計畫成。其餘的人物、場景、動作與音效都由程式產生，沒有使用其他模型、貼圖、音檔或官方素材。',
   'duel.start': '反天使：她要跟你單挑', 'duel.startSub': '打出三次破綻，或撐過 20 秒，才救得了人', 'duel.panel': '單挑　{s} 秒',
   'duel.open': '破綻 {n}／{all}', 'duel.end.open': '你打開了她的封', 'duel.end.time': '你撐過來了',
   'duel.end.sub': '樹根砍得斷了，去救亞絲娜', 'duel.end.lost': 'Corin 掙脫了', 'duel.end.lostSub': 'Corin 會來斬斷你身上的樹根',
@@ -212,7 +225,7 @@ const EN = {
   'help.moveKeys': 'W A S D, hold Shift to run; ← → turn the camera',
   'help.attackKeys': 'Left click, or J. Out of reach, you run up first',
   'help.otherKeys':
-    'R free a sleeping ally　E potion　F healing crystal (court), swear an oath (north gate)　T map and travel　V face the way ahead　M mute　Esc menu',
+    'R free a sleeping ally　E potion　F talk or swear an oath; healing crystal in the court　T map, main quest and travel　V face the way ahead　M mute　Esc menu',
   'w.title': 'Undawned Sakura Court & Oathkeep',
   'w.lead':
     'Step out of the teleport gate, leave by the north gate, follow the sakura avenue, and face the floor guardian in the court. Controls are the same on every map.',
@@ -231,7 +244,7 @@ const EN = {
   'w.home': 'Back to the 100 Floors home page', 'w.about1': 'You walk alone; two AI allies join you in the court.',
   'w.about2': 'Armours that yielded and shades you scattered stay that way until the page is reloaded.',
   'w.about3':
-    'The sakura mountain is past the postern west of the forge. The summit, named characters, quests and saves are not built yet.',
+    'The sakura mountain is past the postern west of the forge. The main quest runs to the end of chapter 1 and is remembered in this browser. The summit, the other characters and full saves are not built yet.',
   'w.moves': 'Captain moves and sword skills', 'w.toCity': 'Back to the city', 'w.toRoad': 'Back to the avenue',
   'w.loading': 'Loading…',
   // Map and travel (ui/atlas.mjs)
@@ -362,6 +375,25 @@ const EN = {
   'b4.root.sub': 'This time you will not wake', 'b4.root.res': 'A wild root killed you', 'b4.dead.say': 'You have fallen',
   'b4.dead.sub': 'This time you will not wake', 'b4.dead.res': 'You died by her sword', 'b4.crack.say': 'No one struck',
   'b4.crack.sub': 'She fastens the root to herself and the split closes', 'b4.crack.res': 'No one struck. The night goes on',
+  // 主線第 1 章
+  'q.main': 'Main quest', 'q.title': 'Good Night, Until the Petals Fall', 'q.talk': 'Talk', 'airi.name': 'Airi',
+  'airi.role': 'Squire', 'q.airi.gate': '“Did you come through the gate?”', 'q.me.fire': 'Why is there no fire in any window?',
+  'q.airi.fire': '“Fire would wake the tree in the north.”', 'q.airi.hand': '“Please place your hand on the gate.”',
+  'q.me.choose': 'Choose an oath', 'q.airi.vow': '“While flowers bloom, I keep the day.”', 'q.me.rest': 'Is there more to it?',
+  'q.airi.all': '“No. That is all.”', 'q.airi.none': '“That is all right. Neither have I.”',
+  'q.airi.sure': '“You truly will not step back?”', 'q.me.nod': '(Nod)', 'q.airi.count': '“I count everyone who comes back.”',
+  'q.airi.petals': '“Watch the petals, not the sword.”',
+  'q.airi.lamp': '“You will need a lantern on the road. Go and see Lumina for one first.”', 'q.me.drill': 'Practise again',
+  'q.me.glove': 'Where is your other glove?', 'q.airi.glove': '“My mother has it.”', 'q.me.vowAgain': 'Swear again',
+  'q.me.bye': 'I should go', 'q.how': 'Dodge to the open side below the gap. If it is level, dodge back',
+  'q.howKeys': 'Hold A, D or S, then press Space', 'q.howTouch': 'Flick that way and let go', 'q.again': 'Watch the petals again',
+  'q.near': 'Step closer to her', 'q.left': 'Practice ends here', 'q.leftSub': 'Go back and talk to her to try again.', 'q.drill': 'You dodged all four directions',
+  'q.drillClean': 'Without a single mistake.', 'q.drillMiss': 'Mistakes: {n}.',
+  'q.goal.take-oath': 'Speak with the squire at the north gate', 'q.goal.read-petals': 'Talk to Airi and dodge her three cuts',
+  'q.goal.count': 'Dodged {n} of {of}', 'q.ch1': 'Chapter 1: Petals into Frost',
+  'q.ch1Done': 'Complete. Lumina is not in this preview yet; chapter 2 is still being made.',
+  'q.step.take-oath': 'Decide whether to swear an oath', 'q.step.read-petals': 'Read the petals and dodge three cuts',
+  'q.ch2': 'Chapter 2: The City of Bitter Nights', 'q.soon': 'In the making', 'q.wait': 'Done; the next chapter is in the making', 'q.replay': 'Play it again from the start',
   // 立誓
   'oath.back': 'Never the back',
   'oath.back.keep': 'Do not cut an armour or the captain from behind. It does not count when they turn away themselves.',
@@ -406,7 +438,7 @@ const EN = {
   'w.about4':
     'From the SAO 100 Floors shared model library, CC BY-SA 4.0: Kirito, Asuna and their swords by tas287 (YiShan8787); Corin by Michael Wan. This floor adjusts Corin\u2019s clothes, grip and skeleton, and Kirito\u2019s trousers, at load time. The shapes of every other character and creature are generated in code.',
   'about.models':
-    'The music is an original score played with recordings of real instruments: VSCO 2 Community Edition and VCSL (Versilian Studios, CC0 1.0). Nineteen textures were painted by an AI image tool (OpenAI Codex) from this floor’s own designs: five for the commander’s face, armour, cloth and cherry-blossom inlay, four for the city’s stone walls, paving, roof tiles and the stained glass of the Warm Hall, four for frosted ground, steel plates, ore rock and cherry bark, and six for the brush lettering, sword scar and shattered floor of her four combos. All other characters, scenery, motion and sounds are generated by code. No other models, textures, audio files or official assets are used.',
+    'The music is an original score played with recordings of real instruments: VSCO 2 Community Edition and VCSL (Versilian Studios, CC0 1.0). Twenty-three textures were painted by an AI image tool (OpenAI Codex) from this floor’s own designs: five for the commander’s face, armour, cloth and cherry-blossom inlay, four for the city’s stone walls, paving, roof tiles and the stained glass of the Warm Hall, eight for frosted ground, steel plates, ore rock, cherry bark, cherry blossoms, fallen petals, hoarfrost and worn paving, and six for the brush lettering, sword scar and shattered floor of her four combos. All other characters, scenery, motion and sounds are generated by code. No other models, textures, audio files or official assets are used.',
   'duel.start': 'Anti-Angel: she wants you alone', 'duel.startSub': 'Open her up three times, or last 20 s, to break the seal',
   'duel.panel': 'Duel {s} s', 'duel.open': 'Opening {n}/{all}', 'duel.end.open': 'You broke her seal',
   'duel.end.time': 'You lasted', 'duel.end.sub': 'The roots can be cut now. Go and free Asuna',

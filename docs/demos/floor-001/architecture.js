@@ -8,7 +8,13 @@ export function masonry() {
   function add(mat, geo, x, y, z, rz = 0, ry = 0, rx = 0) {
     geo.rotateX(rx).rotateZ(rz).rotateY(ry).translate(x, y, z);
     if (!batches.has(mat)) batches.set(mat, []);
-    batches.get(mat).push(geo.index ? geo.toNonIndexed() : geo);
+    if (geo.index) {
+      const flat = geo.toNonIndexed();
+      geo.dispose();
+      batches.get(mat).push(flat);
+    } else {
+      batches.get(mat).push(geo);
+    }
   }
 
   function box(mat, x, y, z, w, h, d, rz = 0, ry = 0, rx = 0) {
@@ -51,7 +57,9 @@ export function masonry() {
     const group = new THREE.Group();
     group.name = name;
     for (const [material, parts] of batches) {
-      const mesh = new THREE.Mesh(mergeGeometries(parts), material);
+      const merged = mergeGeometries(parts);
+      for (const g of parts) g.dispose();
+      const mesh = new THREE.Mesh(merged, material);
       mesh.castShadow = mesh.receiveShadow = true;
       group.add(mesh);
     }

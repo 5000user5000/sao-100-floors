@@ -1,0 +1,79 @@
+floor: 54
+# 保留既有存檔分區 ID，對外顯示名稱取 zone_name。
+zone_id: "floor-054-patchwork"
+zone_name: "月桂城的候鯨夜"
+ai_assisted: true
+ai_role: "Codex 設計月桂城、星降湖、雲崖與守層戰的五感及分支回饋"
+human_reviewed: false
+human_curator: "@jerry860416-del"
+
+physics:
+  gravity_m_s2: 9.81
+  atmospheric_pressure_kpa: 88.6
+  air_density_kg_m3: 1.10
+
+climate:
+  season: "2024 年初春。月桂城剛熬過寒潮，西崖開始有穩定的上升氣流。"
+  base_temp_c: {day: 7.0, night: 1.5}
+  humidity_percent: 68
+  wind:
+    dominant_direction: "NW"
+    speed_m_s_range: [3.0, 8.0]
+    gust_character: "崖風先抬起星帆鯨的翼鰭，稍後才把宮牆上的金色花屑送往東坡。出北門看斷拱邊的金邊風帶就能認出風向。"
+  weather_cycle:
+    - state: "lead_clouds"
+      kind: "overcast"
+      probability: 0.55
+    - state: "needle_rain"
+      kind: "rain"
+      probability: 0.25
+    - state: "silver_break"
+      kind: "clear"
+      probability: 0.20
+
+lighting:
+  sky_dome_ceiling_height_m: 350
+  sunlight_kelvin_noon: 6100
+  sunset_kelvin: 3200
+  night_ambient_source: "宮廊大拱窗的琥珀玻璃把燈光染成晚霞色。夜裡，掛燈亭到北門的串燈倒映在湖灣。"
+  steel_castle_visibility: "上層底盤的鋼肋從宮苑屋脊後方伸向雲崖。午後斜影掃過湖灣，雨天仍能從花徑看見立柱。"
+
+sensory_details:
+  olfactory_scents:
+    - {source: "月桂城宮廳", intensity: 0.38, note: "花冠的葉脈被揉破，莓酒裡透出一點苦香"}
+    - {source: "桂花攤", intensity: 0.65, note: "花籃從淡金色的茶面上掠過，熱氣裡多了一層甜味"}
+    - {source: "旅店南窗", intensity: 0.35, note: "燕麥餅剛出爐，烤焦的外沿聞起來像榛子"}
+    - {source: "王冠迴廊", intensity: 0.5, note: "牆根有冷杉香。踩到花壇的濕泥，氣味一路跟到雙扇門"}
+  tactile_surfaces:
+    - {material: "粗鑿石板", friction: 0.72, temperature_feel: "宮廊向陽的半邊尚有餘溫", footstep_feedback: "鞋釘在扇形花磚上磕兩聲"}
+    - {material: "磨光櫸木", friction: 0.53, temperature_feel: "湖氣沁進指尖", footstep_feedback: "老釣台受重時輕響一下，接著傳來水聲"}
+    - {material: "刻槽冷鋼", friction: 0.66, temperature_feel: "涼意隔著靴底往上爬", footstep_feedback: "隔著花壇，腳底先感覺到另一扇門升起"}
+  gustatory_notes:
+    - {source: "候鯨宴", note: "蜜月餅外沿酥脆，花蜜沾住了戴手套的指尖。"}
+    - {source: "旅店燕麥餅", note: "先嚐到外皮粗鹽，咬開是軟梨丁。另有鹹味，柏岑總挑那一盤。"}
+  soundscape_layers:
+    ambient_bed: "湖水拍著釣台，鯨群的低鳴從西谷繞過宮牆，在拱窗上震出一聲輕響"
+    midground_events: ["兩條街的腳步聲在舞廳門前合在一起", "白尾尖轉向湖灣，樂手讓出一小節給笑聲", "雙扇門後有短鉤扣回腰帶的金屬聲"]
+    spatial_acoustics: "宮廳的弦音拖尾約 1.4 秒，迎賓街約 0.35 秒。王街只保留短反射，讓隊友的換手喊聲和劍出鞘的聲音能分開聽清。"
+
+sub_zones:
+  landing: {surface: "粗鑿石板", wind_m_s: 1.5, cue: "登上最後一階，先看見一圈圈捧在手裡的花冠"}
+  hall: {surface: "粗鑿石板", temp_c: 19, humidity_percent: 63, wind_m_s: 0.5, cue: "第一道鯨影落在湖上，兩街的人摘下花冠，隔街向舞伴伸出手"}
+  pegs: {surface: "粗鑿石板", wind_m_s: 2.0, cue: "北門鯨尾徽記下，燈鉤輕輕碰在一起。白尾幼鯨展開翼鰭，成鯨讓到側後方。"}
+  lake: {surface: "磨光櫸木", wind_m_s: 2.1, cue: "金色花屑落進波紋，映在水上的拱窗隨之碎成一片星點"}
+  fields: {surface: "粗鑿石板", wind_m_s: 7.5, visibility_m: 90, cue: "西側雲霧漫過石筍，東側斷拱下露出一段湖面。花冠門在正北方。"}
+  shed: {surface: "粗鑿石板", wind_m_s: 0.3, cue: "矮牆旁有兩排掛樣，陶片碰著木釘。低處那隻口袋的縫線翻在外頭。"}
+  tower: {surface: "刻槽冷鋼", temp_c: 15, humidity_percent: 69, wind_m_s: 0.4, cue: "三尖金冠在入口上方。轉過兩座花壇，左扉下落時右門的花紋也開始往上走。"}
+  press: {surface: "刻槽冷鋼", temp_c: 12, humidity_percent: 63, wind_m_s: 0.2, cue: "短鉤收回腰間，王街中央亮起金圈。同伴從背後喊換手。"}
+
+world_flag_effects:
+  flag_f054_brief: {place: pegs, effect: "小雨接過舟的盾。盾沿有一道和她劍柄護手一樣寬的擦痕。"}
+  flag_f054_raid: {place: fields, effect: "小雨加入前衛，舟把盾帶鬆開一格，留在後排。"}
+  flag_f054_teach: {place: pegs, effect: "樫戴著小雨的花冠出發。小雨留在門口，陪新手練習斜退。"}
+  flag_f054_sample: {place: fields, effect: "同伴一劍揮過空出的前位，花冠門升起。"}
+  flag_f054_cleared: {place: press, effect: "通往格朗札姆的第一級台階旁，舟的盾沿掛著小雨的花冠。"}
+  flag_f054_shared: {place: pegs, effect: "亭邊守燈人認得兩張半票。通過花冠門後可抄守燈小徑。"}
+  flag_f054_split: {place: hall, effect: "桂花攤多出兩領短披肩。餘溫旅店收下兩人送的花茶，調低房價。"}
+  flag_f054_pocket: {place: hall, effect: "花冠鋪櫃邊的散盤換成高低兩只布兜。樣片直立，找零沿著翻出的接縫滑進斜口。"}
+  flag_f054_moons: {place: hall, effect: "畫裡原本空蕩蕩的棧橋多出兩個小鞋印，鞋尖朝著岸。"}
+  flag_f054_sheet: {place: hall, effect: "旅店南窗夜間開一掌寬，樓下有人喊收工。窗簾輕動，樓上敲兩下碗，碗沿也閃兩下。"}

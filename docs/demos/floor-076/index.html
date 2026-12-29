@@ -743,8 +743,10 @@ function isWalkable(x,z){
           const stem=new THREE.Mesh(new THREE.CylinderGeometry(.4,.4,3,7),pipeDark);
           stem.rotation.z=Math.PI/2;stem.position.set(x+R-.2,1.8,z);scene.add(stem);
           for(let s=0;s<4;s++){
-            const puff=new THREE.Mesh(new THREE.SphereGeometry(1.1+s*.75,10,8),steamMat);
-            puff.position.set(x+R+2.6,3.6+s*2.5,z+((s*37)%5-2)*.5);scene.add(puff);
+            const puff=new THREE.Mesh(new THREE.SphereGeometry(1.1+s*.75,10,8),steamMat.clone());
+            puff.position.set(x+R+2.6,3.6,z+((s*37)%5-2)*.5);scene.add(puff);
+            (window.__steamPuffs??=[]).push({m:puff,x:x+R+2.6,y:3.6,z:z+((s*37)%5-2)*.5,
+              phase:(s/4+Math.abs(x+z)*.013)%1,rise:10,drift:2.2,peak:.34,grow:1.1});
           }
         }
       }
@@ -872,6 +874,17 @@ function building(x,z,w,d,h,roofMat,signText,ry=0){h*=2.1;
   const chimney=new THREE.Mesh(new THREE.CylinderGeometry(1.05,1.35,5.5,10),M.stone);
   chimney.position.set(w*.3,h+2+roofH*.72,0);chimney.castShadow=true;g.add(chimney);
   box(2.7,.7,2.7,M.stoneDark,w*.3,h+4.9+roofH*.72,0,0,g);
+  { /* 煙囪煙霧（v3.41）：爐心市是有人住的工廠城，煙囪該冒煙 */
+    const lx=w*.3,topY=h+5.3+roofH*.72;
+    const wx=x+lx*Math.cos(ry),wz=z-lx*Math.sin(ry);
+    for(let s=0;s<3;s++){
+      const puff=new THREE.Mesh(new THREE.SphereGeometry(1.25,10,8),
+        new THREE.MeshBasicMaterial({color:0xdfe6ea,transparent:true,opacity:0,depthWrite:false}));
+      puff.position.set(wx,topY,wz);scene.add(puff);
+      (window.__steamPuffs??=[]).push({m:puff,x:wx,y:topY,z:wz,
+        phase:(s/3+Math.abs(x*3+z)*.017)%1,rise:15,drift:4.2,peak:.2,grow:1.9});
+    }
+  }
   /* 窗框與窗台保留剪影；十字窗格和玻璃色彩由貼圖提供。 */
   const cols=Math.max(2,w/7|0);
   for(let floor=0;floor<2;floor++)for(let i=0;i<cols;i++){
@@ -1622,7 +1635,7 @@ const towerDoors=[];let towerDoorGlow;
 }
 
 /* ============ NPC ============ */
-const npcs=[];
+const npcs=[];window.__npcs=npcs;
 function npc(name,x,z,cloakColor,ry=0,style='ian'){
   /* 41F 標準：高面數平滑幾何、Lathe 輪廓成形、分層服裝與臉部細節 */
   const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=ry;scene.add(g);
@@ -1790,7 +1803,8 @@ npc('拾晶人・老陳',-16,150,0x5e5a3a,1.2,'glen');
         const topY=new THREE.Box3().setFromObject(model).max.y;
         n.g.traverse(o=>{if(o.isMesh)o.geometry?.dispose();});
         n.g.clear();keep.forEach(c=>{c.position.y=topY+1.1;if(file==='F076_Xiaoman')c.material.depthTest=true;n.g.add(c);});n.g.add(model);
-        n.g.position.y=0;n.arms=null;n.liteModel=model;n.glb=null;
+        n.g.position.y=0;n.arms=null;n.liteModel=model;n.glb=null;n.liteBaseY=model.position.y;
+        if(n.ry===undefined)n.ry=n.g.rotation.y;
       }catch(e){}
     }
   }catch(e){}
@@ -3358,6 +3372,13 @@ function animate(){
   /* NPC 待機・Boss 盤旋・雲團漂移 */
   if((window.__shadowT=(window.__shadowT||0)+dt)>(mapMobile?1.10:.60)){window.__shadowT=0;renderer.shadowMap.needsUpdate=true;}
   if(window.__factoryGear)window.__factoryGear.rotation.z+=dt*.05;
+  for(const sp of window.__steamPuffs||[]){ /* 蒸汽柱動畫（v3.41） */
+    const t=(elapsed*.2+sp.phase)%1; /* 約 5 秒一循環 */
+    sp.m.position.set(sp.x+sp.drift*t+Math.sin(t*6.3+sp.phase*9)*.55,
+      sp.y+sp.rise*t,sp.z+Math.cos(t*5.1+sp.phase*7)*.45);
+    const sc=.55+t*sp.grow;sp.m.scale.set(sc,sc*.82,sc);
+    sp.m.material.opacity=sp.peak*Math.sin(Math.PI*t); /* 淡入→淡出，重置時不可見 */
+  }
   for(const a of airships){const ang=elapsed*a.speed+a.phase;
     a.ship.position.set(Math.cos(ang)*a.r,a.h+Math.sin(elapsed*.4+a.phase)*3,140+Math.sin(ang)*a.r);
     a.ship.rotation.y=-ang;a.prop.rotation.x+=dt*9;}
@@ -3365,13 +3386,30 @@ function animate(){
   if(window.__defenseCore){const dc=window.__defenseCore;dc.rotation.y+=dt*1.4;
     dc.scale.setScalar(flags.defenseOff?1:1+Math.sin(elapsed*5)*.12);}
   for(const n of npcs){
-    if(n.liteModel)continue;
+    if(n.liteModel){ /* GLB NPC 待機（v3.40）：舊版直接 continue，八位全是靜止雕像 */
+      const amp=n.name==='守冊機・零號'?.35:1; /* 機械體動作收斂 */
+      n.liteModel.position.y=n.liteBaseY+Math.sin(elapsed*1.5+n.phase)*.045*amp;
+      n.liteModel.rotation.z=Math.sin(elapsed*.9+n.phase)*.012*amp;
+      const dx=player.pos.x-n.g.position.x,dz=player.pos.z-n.g.position.z; /* player 無 .x/.z，舊寫法恆 NaN */
+      let target=n.ry;
+      if(Math.hypot(dx,dz)<30){ /* 靠近時轉身面對玩家，偏離原朝向限幅 ±0.9 */
+        let d=Math.atan2(dx,dz)-n.ry;
+        while(d>Math.PI)d-=Math.PI*2;
+        while(d<-Math.PI)d+=Math.PI*2;
+        target=n.ry+Math.max(-.9,Math.min(.9,d));
+      }
+      let dy=target-n.g.rotation.y;
+      while(dy>Math.PI)dy-=Math.PI*2;
+      while(dy<-Math.PI)dy+=Math.PI*2;
+      n.g.rotation.y+=dy*Math.min(1,dt*2);
+      continue;
+    }
     if(n.glb&&n.glb.updatePose)n.glb.updatePose({idle:1,time:elapsed+n.phase});
     if(n.arms){ /* NPC 待機：呼吸＋手臂微擺＋轉頭看玩家 */
       const br=Math.sin(elapsed*1.6+n.phase);
       n.g.position.y=br*.05;
       n.arms[0].rotation.x=br*.06;n.arms[1].rotation.x=-br*.06;
-      const dx=player.x-n.g.position.x,dz=player.z-n.g.position.z;
+      const dx=player.pos.x-n.g.position.x,dz=player.pos.z-n.g.position.z; /* player 無 .x/.z，舊寫法恆 NaN */
       const dist=Math.hypot(dx,dz);
       if(dist<26){
         let target=Math.atan2(dx,dz)-n.ry;
@@ -3381,7 +3419,7 @@ function animate(){
       }else n.head.rotation.y+= (Math.sin(elapsed*.5+n.phase)*.3-n.head.rotation.y)*Math.min(1,dt*2);
     }
     n.g.position.y=n.liteModel?0:Math.sin(elapsed*1.6+n.phase)*.07;
-    n.head.rotation.y=Math.sin(elapsed*.5+n.phase)*.4;
+    if(!n.arms)n.head.rotation.y=Math.sin(elapsed*.5+n.phase)*.4; /* 有手臂者已在上方轉頭看玩家，勿覆寫 */
   }
   updateBoss(dt);updateCrystals(dt);drawMinimap();
   for(const gr of gears)gr.g.rotation.z+=gr.speed*dt;

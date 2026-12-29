@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>第 040 層｜監獄都市傑伊雷烏姆（Jaileum） · 3D 試作 v1.0.4</title>
+<title>第 040 層｜監獄都市傑伊雷烏姆（Jaileum） · 3D 試作 v1.0.4 延伸開發版</title>
 <link rel="stylesheet" href="style.css">
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/","meshopt-simplifier":"https://cdn.jsdelivr.net/gh/zeux/meshoptimizer@v0.23/js/meshopt_simplifier.module.js"}}
@@ -32,7 +32,7 @@
     <p>JAILEUM &nbsp; / &nbsp; THE PRISON CITY</p>
     <button id="linkStart"><span data-glyph="seal"></span>LINK START</button>
     <div class="modelNote">《Hopeful Chant》地景試作　·　路線與王房為共創，人物採暫代模型</div>
-    <button id="toBoss"><span data-glyph="tower"></span>直達守層王房</button>
+    <button id="toBoss"><span data-glyph="tower"></span>王房練習 · 不推進主線</button>
   </div>
   <button id="entrySound" aria-pressed="true">音效開啟</button>
   <div id="optics" hidden>
@@ -68,9 +68,10 @@
   <button id="places" aria-label="樓層地圖 M" title="樓層地圖 M"><canvas id="radar" width="340" height="340"></canvas></button>
   <div class="location"><b id="location"></b><div id="height"></div></div>
 </aside>
-<div id="conditions"></div>
+<div id="conditions"></div><button type="button" id="quest" aria-controls="mapSheet" aria-haspopup="dialog"><strong>斷鎖通行</strong><span>地圖 <kbd>M</kbd></span><b id="nextGoal"></b></button>
 <div id="huntHUD">
-  <div id="growth"><div><b>EXP</b> <span id="xpText"></span> <strong id="cash"></strong></div><div class="progress"><i id="xpBar"></i></div></div>
+  <div id="growth"><div><b>EXP</b> <span id="xpText"></span> <button id="wallet" title="商城 B" aria-label="開啟商城 B"><span data-glyph="shop"></span><strong id="cash"></strong></button></div><div class="progress"><i id="xpBar"></i></div></div>
+  <button id="quickHeal" hidden title="使用紅色回復藥 F" aria-label="使用紅色回復藥 F"><span data-glyph="heal"></span><b id="doseCount"></b><kbd>F</kbd></button>
   <section id="prey" hidden>
     <div><b id="mobName"></b><span id="mobHP"></span></div>
     <div class="progress"><i id="mobFill"></i></div>
@@ -93,8 +94,8 @@
   <div id="lift"><button data-key="KeyE">上升</button><button data-key="KeyQ">下降</button></div>
 </div>
 <div id="combat">
-  <div id="foe"><div class="bossTitle"><span id="foeTitle"></span><span id="phase"></span></div><div id="segments"></div><div class="bossFoot"><div id="tell"></div><span id="bossLife"></span></div></div>
-  <div id="party"><div id="stance"></div><div id="skillLevel"></div></div>
+  <div id="victory" role="status" hidden><strong>CONGRATULATIONS</strong><div id="lastAttack"></div></div><div id="foe"><div class="bossTitle"><span id="foeTitle"></span><span id="phase"></span></div><progress id="balance" aria-label="失衡"></progress><div id="segments"></div><div class="bossFoot"><div id="tell"></div><span id="bossLife"></span></div></div>
+  <div id="party"><progress id="energy" aria-label="耐力" max="100"></progress><div id="stance"></div><div id="allyLife"></div><div id="skillLevel"></div></div>
   <div id="skills">
     <button data-move="slash">J　短擊</button>
     <button data-move="combo">E　連擊</button>
@@ -113,7 +114,7 @@
   <p id="words" aria-live="polite"></p>
   <div id="responses"></div>
 </dialog>
-<footer>WASD 移動　·　拖曳轉向　·　M 地圖　·　G 飛行　·　Esc 選單</footer>
+<footer>WASD 移動　·　拖曳轉向　·　M 地圖　·　B 商城　·　G 飛行　·　Esc 選單</footer>
 <div id="touch"><button data-key="KeyW">▲</button><button data-key="KeyA">◀</button><button data-key="KeyS">▼</button><button data-key="KeyD">▶</button></div>
 <dialog id="panel" aria-labelledby="heading">
  <small>FLOOR 040　 /　共創試作 v1.0.4</small>
@@ -134,6 +135,7 @@
     <button data-page="profile" data-en="STATUS"><span data-glyph="profile"></span>角色</button>
     <button data-page="skills" data-en="SKILLS"><span data-glyph="skills"></span>技能</button>
     <button data-page="map" data-en="MAP"><span data-glyph="map"></span>地圖</button>
+    <button data-page="shop" data-en="ITEM SHOP"><span data-glyph="shop"></span>商城</button>
     <button data-page="settings" data-en="SYSTEM"><span data-glyph="settings"></span>設定</button>
   </nav>
   <div class="paper">
@@ -156,7 +158,25 @@
         <button id="train" class="line"><span data-glyph="tower"></span>選擇練習場</button>
       </div>
       <div id="mapPage" class="spread" hidden><canvas id="plan" width="620" height="690" aria-label="第 40 層地圖，西方朝上"></canvas><div id="stops"></div></div>
+      <div id="shop" hidden>
+        <div class="shopBanner">
+          <div><small>JAILEUM　/　040</small><b>牢房商店街</b></div>
+          <div><small>持有柯爾</small><strong id="shopBalance"></strong></div>
+        </div>
+        <div id="wares" role="group" aria-label="挑選商品"></div>
+        <div class="checkout">
+          <div><b id="chosenItem"></b><span id="afterPurchase"></span></div>
+          <button id="buy"></button>
+        </div>
+        <div id="medicine"><span id="bagStatus"></span><button id="useDose">喝藥 <kbd>F</kbd></button></div>
+        <p id="shopMessage" role="status"></p>
+      </div>
       <div id="settings" hidden>
+        <label class="line">提高預警對比<input type="checkbox" id="contrast"></label>
+        <label class="line">文字大小<input id="typeSize" type="range" min="90" max="135" step="5" value="100"></label>
+        <button class="line" id="clearQuest">清除主線存檔</button>
+        <label class="line">打擊感<input id="force" type="range" min="0" max="100" value="80"></label>
+        <label class="line">輔助瞄準<input type="checkbox" id="assistAim" checked></label>
         <button class="line" id="audioSwitch" role="switch"><span data-glyph="audio"></span>遊戲音效<i></i></button>
         <button class="line" id="showRadar" role="switch"><span data-glyph="map"></span>小地圖<i></i></button>
         <button class="line" id="showGuide" role="switch"><span data-glyph="guide"></span>操作提示<i></i></button>
@@ -169,6 +189,7 @@
   </div>
 </dialog>
 <!-- character-data -->
+<div id="lost" role="alert" hidden>繪圖環境中斷，正在重新建立畫面…</div>
 <div id="loading">正在載入第 040 層與共用角色…</div>
 <script type="module">
  import('./roam.js').catch(err=>{

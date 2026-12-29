@@ -101,6 +101,17 @@ class SaveSchemaTests(unittest.TestCase):
         for name in ("from_floor", "obtained_at_iso"):
             self.assertEqual(list(fields[name]), ["description"])
 
+    def test_item_uid_and_durability_max_not_validated(self):
+        doc = copy.deepcopy(V10_SAVE)
+        doc["inventory"]["items"][0].update(uid="0b0f6f0e", durability_max=100)
+        self.assertEqual(self.errors(doc), [])
+        # older saves may already use these names with other types
+        doc["inventory"]["items"][0].update(uid=7, durability_max="full")
+        self.assertEqual(self.errors(doc), [])
+        fields = SCHEMA["properties"]["inventory"]["properties"]["items"]["items"]["properties"]
+        for name in ("uid", "durability_max"):
+            self.assertEqual(list(fields[name]), ["description"])
+
     def test_floor_world_must_be_object(self):
         doc = copy.deepcopy(V10_SAVE)
         doc["floor015_world"] = {"gate": "open"}
@@ -114,6 +125,14 @@ class SaveSchemaTests(unittest.TestCase):
         for bad in ({"moved_old": []}, {"moved_old": {"f30": ["x"]}}, {"moved_old": {"f030": "x"}}, {"moved_old": {"f030": [1]}}, {"moved_old": {"f030": [""]}}, {"restarted_at": 5}):
             with self.subTest(bad=bad):
                 self.assertTrue(self.errors({**V10_SAVE, "save_meta": bad}))
+
+    def test_reward_claims(self):
+        for ok in ({}, {"f030": []}, {"f030": ["quest", "chest-1"], "f085": ["quest"]}):
+            with self.subTest(ok=ok):
+                self.assertEqual(self.errors({**V10_SAVE, "reward_claims": ok}), [])
+        for bad in ([], None, "x", {"f30": ["x"]}, {"floor030": ["x"]}, {"f030": "x"}, {"f030": [1]}, {"f030": [""]}):
+            with self.subTest(bad=bad):
+                self.assertTrue(self.errors({**V10_SAVE, "reward_claims": bad}))
 
     def test_placeholder_handle(self):
         self.assertEqual(self.errors({**V10_SAVE, "save_meta": {"rev": 1, "placeholder_handle": True}}), [])

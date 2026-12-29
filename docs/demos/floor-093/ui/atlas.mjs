@@ -2,6 +2,8 @@
 // 平面在 scene/floor-plan.mjs，怎麼畫在 ui/atlas-draw.mjs，能不能去由 core/journey.mjs 決定。眠櫻庭裡沒有地圖。
 import { STOPS, skips } from '../scene/floor-plan.mjs';
 import { INK, drawFloor, flower, diamond, you } from './atlas-draw.mjs';
+import { buildJournal } from './journal.mjs';
+import { WHERE } from '../quest/main.mjs';
 import { PI, hypot, round, min, max, abs } from '../core/math.mjs';
 const $ = s => document.querySelector(s),
   RANGE = 48, // 小地圖從中心到邊緣幾公尺
@@ -9,7 +11,8 @@ const $ = s => document.querySelector(s),
   BOX = { x0: -600, x1: 250, z0: -545, z1: 568 }; // 大地圖至少要放得下的範圍
 
 // zone()、id()：現在的區域與它的名稱；journey：轉移；free()：現在可不可以打開；go(id) → 不能走的原因（文字的代號），空字串代表出發了
-export function createAtlas({ t, world, zone, id, journey, free, go, onOpen, onClose }) {
+// story：主線的進度（quest/main.mjs），寫在標題旁邊
+export function createAtlas({ t, world, story, replay, zone, id, journey, free, go, onOpen, onClose }) {
   const mini = $('#mini'),
     disc = mini.querySelector('canvas'),
     box = $('#atlas'),
@@ -71,7 +74,8 @@ export function createAtlas({ t, world, zone, id, journey, free, go, onOpen, onC
     for (const m of z.marks?.() ?? []) {
       const [x, y] = put(m.x, m.z);
       if (hypot(x - R, y - R) > R) continue;
-      if (m.kind === 'folk') {
+      if (m.kind === 'goal') diamond(c, x, y, 5.6 * s, INK.goal);
+      else if (m.kind === 'folk') {
         c.fillStyle = INK.folk;
         c.beginPath();
         c.arc(x, y, 2.4 * s, 0, PI * 2);
@@ -166,7 +170,7 @@ export function createAtlas({ t, world, zone, id, journey, free, go, onOpen, onC
       no = el('button', '', t('map.close')),
       p = zone().game.player;
     h2.id = 'atlasTitle';
-    head.append(h2, el('p', 'at', t('map.at', { place: zone().here })));
+    head.append(h2, el('p', 'at', t('map.at', { place: zone().here })), buildJournal({ t, story, again: replay }));
     pane.setAttribute('aria-hidden', 'true');
     pane.append(el('canvas'));
     for (const [k, x, z] of [
@@ -197,6 +201,13 @@ export function createAtlas({ t, world, zone, id, journey, free, go, onOpen, onC
       pin.onclick = b.onclick = () => choose(o.id);
       pane.append(pin);
       list.append(b);
+    }
+    // 主線下一步在哪裡
+    const aim = story.next && WHERE[story.next];
+    if (aim) {
+      const e = el('i', 'aim');
+      Object.assign(e.dataset, { x: aim.x, z: aim.z });
+      pane.append(e);
     }
     pane.append(me);
     sizes.disconnect();

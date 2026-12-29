@@ -1,3 +1,4 @@
+// F040 co-creation | AI assisted
 import * as T from 'three';
 import {box,shape,sphere,paint,lit,put} from './world.js';
 const joint=(p,x,y,z)=>put(p,new T.Group(),x,y,z);
@@ -133,6 +134,8 @@ export function beast(kind){
   const eye=lit(0xffc557);
   if(kind==='slime'){
     const gel=paint(0x51988d,{roughness:.18,metalness:.21});
+    const fleck=paint(0x9bf8d3,{roughness:.1,metalness:.48});
+    for(let i=0;i<6;i++)jewel(body,fleck,.38*Math.cos(i),.94+.1*Math.sin(i*2),.38*Math.sin(i),.083);
     sphere(body,gel,0,.47,0,.73,.68,.72);
     for(let i=0;i<7;i++)sphere(body,gel,.55*Math.cos(i*.898),.21,.55*Math.sin(i*.898),.28,.24,.28);
     for(const k of [-1,1])sphere(body,eye,.21*k,.64,.651,.062,.098,.05);
@@ -140,6 +143,10 @@ export function beast(kind){
     return {root,pose(t,stride,pace){const a=Math.sin(4*t);body.scale.set(1+.08*a,1-.14*a,1+.08*a);body.position.y=pace*.18*Math.max(0,a)}};
   }
   const fur=paint(0x7d594c),coat=paint(0x472c31),legs=[];
+  const tail=joint(body,0,.62,-.18);
+  for(let i=0;i<3;i++)sphere(tail,i===2?ivory:fur,0,.05*i,-.15*(i+1),.095,.09,.15);
+  tube(body,gold,0,.66,0,.32,.31,.095);
+  for(const k of [-1,1])cone(body,ivory,.126*k,1.23,.484,.046,.155).rotation.x=Math.PI;
   tube(body,coat,0,.82,0,.32,.27,.65);
   sphere(body,fur,0,1.38,.04,.35,.34,.35);
   sphere(body,fur,0,1.32,.32,.21,.14,.26);
@@ -155,6 +162,6 @@ export function beast(kind){
     sphere(body,steel,k*.336,1.051,0,.17,.15,.2);
   }
   return {root,pose(t,stride,pace){
-    body.position.y=.028*Math.sin(t*4);legs.forEach((l,i)=>l.rotation.x=(i?-1:1)*Math.sin(stride)*pace*.49);
+    tail.rotation.y=.42*Math.sin(t*5);body.position.y=.028*Math.sin(t*4);legs.forEach((l,i)=>l.rotation.x=(i?-1:1)*Math.sin(stride)*pace*.49);
   }};
 }

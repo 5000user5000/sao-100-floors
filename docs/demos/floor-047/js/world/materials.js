@@ -27,8 +27,8 @@ kernel.MAT = {
   beam:std({map:kernel.tex(kernel.beamC),roughness:.86}),
   roof:std({map:kernel.tex(kernel.roofC),roughness:.78}),
   stone:std({map:kernel.tex(kernel.stoneC),roughness:.9}),
-  cobble:std({map:kernel.tex(kernel.cobbleC),roughness:.88}),
-  brick:std({map:kernel.tex(kernel.brickC),roughness:.9}),
+  cobble:std({map:kernel.tex(kernel.cobbleC),roughness:.88,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}), // 道路防 z-fight（2026-12-27）
+  brick:std({map:kernel.tex(kernel.brickC),roughness:.9,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}),
   bark:std({map:kernel.tex(kernel.barkC),roughness:.95}),
   canopy:std({map:kernel.tex(kernel.canopyC),roughness:.88}), // Gemini：樹冠/籬球 roughness .88
   solid:std({roughness:.72}),

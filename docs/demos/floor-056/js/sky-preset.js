@@ -25,6 +25,9 @@ export const SKY_PRESET = {
     hemiNightSky: 0x3e5a8a, hemiNightGround: 0x1e1c28 },                   // 既有 daynight NIGHT 半球光色
   fog: { nearDay: 40, farDay: 340, nearDusk: 48, farDusk: 195, nearNight: 35, farNight: 155 }, // Gemini 黃昏/夜間霧距（白天維持遠景）
   clouds: { cover: 0.62, tint: 0xe8c9c0, speed: 1.5 },   // 快雲染黃昏粉
+  // 大氣散射（2026-12-28，js/world/atmosphere.js；?atmo=0 關閉回舊天空）
+  atmosphere: { enabled: true, rayleigh: 1.15, mie: 0.85, strength: 1.0,
+    cloudCover: 0.55, cloudTint: 0xf2e4da },
   weather: { type: "dust", intensity: 0.4 },
   special: { aurora: 0, bloodMoon: false, denseFog: 0, meteors: 1.1, starBright: 1.25, moonScale: 1.45 },
   zones: [

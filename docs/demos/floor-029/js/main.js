@@ -1,3 +1,4 @@
+import { fieldPace } from './field-pace.js';
 // 啟動：載入、建置、接上起始畫面、主迴圈、動態解析度
 import { enabled } from '../../../shared/dynres/dynres.js';
 import { createPace } from '../vendor/smooth/pace.js';
@@ -41,7 +42,12 @@ async function boot(hot) {
   };
   // 忙的時候先降解析度，再關接觸陰影、倒影，最後縮小影子；順了再開回來（共用做法，學第 74 層）
   let level=0;
-  const pace=createPace({ on:enabled(opts.get('dynres')), apply:(value,lv)=>{ if(value!==scale){scale=value; resizePending=true;} if(lv!==level){level=lv; G.ease(lv);} } });
+  const on=enabled(opts.get('dynres'));
+  const apply=(value,lv)=>{
+    if(value!==scale){scale=value; resizePending=true;}
+    if(lv!==level){level=lv; G.ease(lv);}
+  };
+  const pace=fieldPace(createPace({on,apply}),on,apply);
   const resize=()=>{resizePending=true;};
   addEventListener('resize',resize);
   addEventListener('orientationchange',()=>setTimeout(resize,250));

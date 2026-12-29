@@ -61,14 +61,23 @@ export function mergeStill(scene, except = []) {
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(m);
   });
+  const merged = new Set();
+  const kept = new Set();
   for (const meshes of groups.values()) {
     if (meshes.length < 2) continue;
-    const one = new THREE.Mesh(mergeGeometries(meshes.map(m => m.geometry.applyMatrix4(m.matrixWorld))), meshes[0].material);
+    const mergedGeo = mergeGeometries(meshes.map(m => m.geometry.applyMatrix4(m.matrixWorld)));
+    const one = new THREE.Mesh(mergedGeo, meshes[0].material);
     one.castShadow = meshes[0].castShadow;
     one.receiveShadow = meshes[0].receiveShadow;
     scene.add(one);
-    for (const m of meshes) m.removeFromParent();
+    kept.add(mergedGeo);
+    for (const m of meshes) {
+      merged.add(m.geometry);
+      m.removeFromParent();
+    }
   }
+  scene.traverse(m => { if (m.isMesh && m.geometry) kept.add(m.geometry); });
+  for (const g of merged) if (!kept.has(g)) g.dispose();
 }
 
 // 同一種小東西一次畫完。每一件給 {x,y,z,color} 與 pose(物件)，alpha 是透明度。

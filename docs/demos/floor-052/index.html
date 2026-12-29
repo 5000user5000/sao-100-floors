@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>第 52 層 懸穀城</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23132135'/%3E%3Cpath d='M32 4L38 12L34 40L46 41V45H34V56H30V45H18V41L30 40L26 12Z' fill='%23f3dba7'/%3E%3C/svg%3E">
+<meta name="description" content="瀏覽器裡玩的 3D 開放世界動作冒險遊戲（第三人稱動作 RPG）。在吊滿糧斗的鋼鐵城、黑麥田和峽谷斷橋之間走動，扛糧袋、看秤針調平機關，打倉鼠和穀象，最後在塔裡打守層 Boss。手機直式、橫式觸控和電腦鍵盤滑鼠都能玩。非官方同人作品，繁體中文介面。">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#15191e">
+<link rel="stylesheet" href="../floor-029/vendor/link-start/start-screen.css">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
+</head>
+<body>
+<div id="init-msg" style="position:fixed;z-index:1;inset:0;display:grid;place-content:center;text-align:center;font:15px/1.8 system-ui;background:#0d1822;color:#e4d9c4;padding:18px">正在載入第 52 層…</div>
+<script>
+  (() => {
+    const node = document.getElementById('init-msg');
+    function check(){
+      if (document.querySelector('.ss')) {node.remove(); return;}
+      if (!HTMLScriptElement.supports?.('importmap')) {
+        node.textContent = '這個瀏覽器不支援遊戲模組。請在新版 Safari 或 Chrome 開啟試玩網址。';
+        return;
+      }
+      if (performance.now() > 18000) {
+        node.textContent = '載入時間較長。若畫面沒有變化，請在 Safari 或 Chrome 重新開啟試玩網址。';
+      }
+      setTimeout(check,250);
+    }
+    check();
+  })();
+</script>
+<canvas id="cv" tabindex="-1" aria-label="遊戲畫面"></canvas>
+
+<div id="hud" hidden>
+  <div id="left"><section id="stat" aria-label="狀態"><div class="who"><b id="lv">68</b><span>旅人</span><i id="col"></i></div><div class="bar hp"><i id="hpL"></i><i id="hpF"></i><em></em></div><div class="hpn" id="hpN"></div><div class="bar st"><i id="stF"></i></div><div id="warm" hidden>喝過熱粥：體力上限 +12%</div><div id="mate" hidden><span>雁荻</span><i><b id="swF"></b></i></div></section>
+  <section id="track"><h2 id="qT"></h2><p id="qD"></p></section></div>
+  <button id="mini" data-ui="map" aria-label="打開地圖"><canvas id="mm" width="240" height="240"></canvas><span id="clock"></span></button>
+  <section id="bossbar" hidden><h2 id="bN"></h2><div id="bP"></div><div class="bar bs"><i id="bL"></i><i id="bF"></i></div></section>
+  <section id="load" hidden><svg viewBox="0 0 40 40" aria-hidden="true"><path class="arc" d="M5 27A16 16 0 0 1 35 27"/><path class="ok" d="M17.2 11.3A16 16 0 0 1 22.8 11.3"/><g id="ndl"><path d="M20 24V7M16.6 12 20 6.4 23.4 12"/></g><circle cx="20" cy="24" r="2.6"/></svg><div><b id="ldT"></b><span class="bar"><i id="ldF"></i></span></div></section>
+  <div id="marks"></div><div id="reticle" hidden></div><div id="qm" hidden><i></i><span></span></div>
+  <div id="nums"></div><div id="skill"></div><div id="gains"></div>
+  <div id="stick"><div id="nub"></div></div>
+  <div id="keys"></div>
+  <div id="pads"></div>
+  <button id="usebtn" data-act="use" hidden></button>
+  <div id="tut" hidden></div>
+</div>
+<div id="toast"></div><div id="area"></div><div id="sub" hidden></div>
+<div id="vig"></div><div id="fade"></div>
+
+<div id="talk" hidden><div class="tk"><b id="tkN"></b><p id="tkP"></p><div id="tkC"></div><span id="tkH"></span></div></div>
+<div id="panel" hidden></div>
+
+<noscript>這個遊戲需要開啟 JavaScript。</noscript>
+<script type="module">import * as m from "../../shared/link-start-login.js"; window.saoLinkStart = m;</script>
+<script type="module" src="js/start.js"></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

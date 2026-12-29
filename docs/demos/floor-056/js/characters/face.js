@@ -228,6 +228,39 @@ function faceMat(o){
   const m=new kernel.THREE.MeshStandardMaterial({map:kernel.tex(faceCanvas(o),false),roughness:.72,metalness:0, // Gemini 皮膚
     emissive:0x2a1208,emissiveIntensity:.16});
   m.map.anisotropy=8;
+  /* anime-pilot 眼睛方法：shader 眨眼＋視角高光（臉貼圖仍是底，
+     shader 只在眼區覆蓋眼瞼與移動高光，不複製參考圖造型）。
+     眼中心 UV 由 faceCanvas 量測：u=.25±.066、v≈.452（成人）。 */
+  const seed=(o.seed||7)*0.618;
+  m.onBeforeCompile=sh=>{
+    sh.uniforms.uAnimeTime=kernel.animeTime;
+    sh.uniforms.uEyeSeed={value:seed};
+    sh.fragmentShader=("uniform float uAnimeTime;uniform float uEyeSeed;\n"+sh.fragmentShader)
+      .replace("#include <map_fragment>",`#include <map_fragment>
+      {
+        vec2 _uv=vMapUv;
+        for(int _i=0;_i<2;_i++){
+          float _cx=_i==0?0.184:0.316;
+          vec2 _e=vec2((_uv.x-_cx)/0.035,(_uv.y-0.452)/0.066);
+          float _d=dot(_e,_e);
+          if(_d<1.44){
+            float _ph=fract(uAnimeTime/(3.0+fract(uEyeSeed)*2.2)+uEyeSeed);
+            float _blink=_ph<0.028?sin(_ph/0.028*3.14159):0.0;
+            float _lid=smoothstep(1.0-2.0*_blink-0.18,1.0-2.0*_blink+0.10,_e.y);
+            float _inEye=smoothstep(1.05,0.82,_d);
+            diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.96,0.82,0.70),_lid*_inEye*0.96);
+            float _lash=smoothstep(0.10,0.02,abs(_e.y-(1.0-2.0*_blink)))*_inEye*step(0.02,_blink);
+            diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.10,0.06,0.05),_lash*0.85);
+            vec2 _vd=normalize(vViewPosition.xy+vec2(0.001));
+            vec2 _hp=vec2(-0.34+_vd.x*0.16,0.38+_vd.y*0.10);
+            float _hl=smoothstep(0.16,0.03,length(_e-_hp))*(1.0-_blink)*_inEye;
+            diffuseColor.rgb+=vec3(0.55,0.60,0.65)*_hl;
+          }
+        }
+      }`);
+  };
+  m.customProgramCacheKey=()=>"face56eye";
+  if(kernel.toonify)kernel.toonify(m,"face");
   _faceCache.set(key,m);return m;
 }
 

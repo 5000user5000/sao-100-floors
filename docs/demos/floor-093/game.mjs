@@ -33,6 +33,9 @@ import { dressSky } from './core/look.mjs';
 import { createSkyTrim } from './core/sky-trim.mjs';
 import { createOnePass } from './core/one-pass.mjs';
 import { createOathUi } from './ui/oath.mjs';
+import { createAsk } from './ui/ask.mjs';
+import { createTalk } from './ui/talk.mjs';
+import { createStory } from './quest/main.mjs';
 import { keepScroll, easySlide } from './ui/menu.mjs';
 import { createTitle } from './ui/title.mjs';
 import { createAtlas } from './ui/atlas.mjs';
@@ -171,6 +174,9 @@ export async function main({ touch = null, login = { on: false, done: Promise.re
     told: new Set(),
   };
   const ctx = {
+    // 主線：進度（quest/main.mjs）與對話框。檢查用的入口（?dev=1）不寫玩家的存檔
+    story: createStory({ memory: dev }),
+    talk: createTalk({ t }),
     tr,
     THREE,
     renderer,
@@ -404,7 +410,6 @@ export async function main({ touch = null, login = { on: false, done: Promise.re
   const vows = createOathUi({
     t,
     world,
-    near: () => zone?.vow?.near && !busy,
     act: id => !!zone?.on && !!zone.vow?.swear(id),
     onOpen: () => zone?.pause(),
     onClose: () => {
@@ -413,6 +418,10 @@ export async function main({ touch = null, login = { on: false, done: Promise.re
       renderer.domElement.focus?.();
     },
   });
+  ctx.vows = vows;
+  const asker = createAsk({ t });
+  // 站在誰、站在什麼旁邊
+  const beside = () => (!zone?.on || busy || zone.folk?.busy ? '' : zone.folk?.near ? 'q.talk' : zone.vow?.near ? 'oath.ask' : '');
   const title = createTitle({
     zone: () => zone,
     gate: () => world.gate,
@@ -475,7 +484,13 @@ export async function main({ touch = null, login = { on: false, done: Promise.re
     zone: () => zone,
     id: () => id,
     journey,
-    free: () => !busy && !menuOpen(),
+    free: () => !busy && !menuOpen() && !zone?.folk?.busy,
+    story: ctx.story,
+    // 主線從頭再走一次：誓約也還沒立
+    replay: () => {
+      ctx.story.replay();
+      Object.assign(world.oath, createOath());
+    },
     go: stop => {
       const no = journey.request(stop);
       if (no) return no;
@@ -590,7 +605,12 @@ export async function main({ touch = null, login = { on: false, done: Promise.re
     held = new Set(),
     look = () => zone?.input.look?.([...held].reduce((a, k) => a + turn[k], 0));
   addEventListener('keydown', e => {
-    if (!zone?.on || menuOpen() || busy) return;
+    // 說話的時候，這些鍵都不作用（對話框自己收按鍵）
+    if (!zone?.on || menuOpen() || busy || zone.folk?.busy) return;
+    if (e.code === 'KeyF' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey && zone.folk?.near) {
+      e.preventDefault();
+      return zone.folk.talk();
+    }
     if (e.code === 'KeyF' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey && zone.vow?.near) {
       e.preventDefault();
       return vows.show();
@@ -661,7 +681,6 @@ export async function main({ touch = null, login = { on: false, done: Promise.re
   // 可以開始玩了。其他地圖的檔案與隊友的模型在背後慢慢抓（檢查用 title 這個記號分辨前後）
   performance.mark('title');
   // 登入播完才輪到標題畫面：掀開背景，把焦點交給主按鈕，城裡的音樂也從這裡開始
-  login.sfx = (name, o) => sound.sfx(name, o);
   const linked = login.on;
   login.done.then(() => {
     title.ready();
@@ -693,6 +712,7 @@ export async function main({ touch = null, login = { on: false, done: Promise.re
       if (id === 'court' && zone.game.over === 'win') world.cleared = true;
     }
     vows.update(i18n.lang);
+    asker.update(beside(), i18n.lang);
     if (zone) trip(dt);
     atlas.update(dt, i18n.lang);
     if (current.player?.scar) current.player.scar.visible = world.oath.broken;
@@ -716,7 +736,7 @@ export async function main({ touch = null, login = { on: false, done: Promise.re
     trim.update();
     renderer.render(scene, camera);
     zone?.painted?.(renderer);
-    if (ctx.live) ctx.why?.sent(zone.stage, tardy);
+    if (ctx.live) ctx.why?.sent(zone.stage, tardy, performance.now() - came);
     ctx.lap('render');
   }
   const playing = () => !!zone?.on && !zone.game.over && !menuOpen() && !document.hidden && !busy,
@@ -728,6 +748,7 @@ export async function main({ touch = null, login = { on: false, done: Promise.re
     manual = false,
     cost = 0,
     tardy = 0,
+    came = 0,
     live = false;
   renderer.setAnimationLoop(now => {
     timer.update(now);
@@ -747,10 +768,13 @@ export async function main({ touch = null, login = { on: false, done: Promise.re
     if (manual) return;
     ctx.live = live && playing();
     // 該畫這一格的時候，晚了幾毫秒才輪到（core/why.mjs）
+    came = now;
     tardy = performance.now() - now;
     if (ctx.live && raw < 0.5) {
       dynres.sample(now, raw * 1000);
-      if (raw > 0.025) zone.slow?.(raw * 1000, cost, parts);
+      ctx.why?.frame(raw * 1000);
+      // 超過 29 毫秒才是真的掉一格；25.0 是手機螢幕每秒 120 次時的晚半拍，另外數（core/why.mjs）
+      if (raw > 0.029) zone.slow?.(raw * 1000, cost, parts);
     } else dynres.reset(now);
     const began = performance.now();
     frame(Math.min(Math.max(timer.getDelta(), 0), 0.05), raw);
@@ -772,6 +796,8 @@ export async function main({ touch = null, login = { on: false, done: Promise.re
   /* ---------- 檢查用入口 ---------- */
   window.__demo = { renderer, scene, camera, setView: v => zone?.setView(v) };
   const api = {
+    // 檢查自己擺鏡頭時，畫之前要叫一次，不然天空的地平線還停在遊戲的鏡頭（core/sky-trim.mjs）
+    aim: () => trim.update(),
     get g() {
       return zone?.game;
     },
@@ -797,8 +823,12 @@ export async function main({ touch = null, login = { on: false, done: Promise.re
       return !!zone?.on && id !== 'court';
     },
     get atVow() {
-      return !!zone?.vow?.near && !busy;
+      return beside() === 'oath.ask';
     },
+    get atFolk() {
+      return beside() === 'q.talk';
+    },
+    talk: () => zone?.folk?.talk(),
     // 站在廣場的聖誕樹旁邊，可以再放一次煙火
     get atTree() {
       return !!zone?.xmas?.near && !busy;
@@ -834,6 +864,7 @@ export async function main({ touch = null, login = { on: false, done: Promise.re
         zones: Object.keys(ZONES),
         atlas,
         journey,
+        story: ctx.story,
         summary: () => summary(zone.game),
         force: m => zone.dev.force(m),
         setHp: (who, h) => zone.dev.setHp(who, h),

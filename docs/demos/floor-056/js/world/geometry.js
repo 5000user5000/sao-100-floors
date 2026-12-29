@@ -43,6 +43,7 @@ function flushBuckets(parent,shadow){
     const merged=kernel.THREE.BufferGeometryUtils.mergeGeometries(B[k],false);
     const m=new kernel.THREE.Mesh(merged,kernel.MAT[k]);
     m.castShadow=shadow!==false&&k!=="window"&&k!=="dark";m.receiveShadow=true;
+    if((parent||kernel.scene)===kernel.scene)m.userData.bucketKey=k;
     (parent||kernel.scene).add(m);B[k]=[];});}
 
 /* local collector for characters / moving parts */

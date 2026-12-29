@@ -76,6 +76,18 @@ function restOf(g) {
   return b.state === 'art' ? CFG.moves[b.art.k].name : b.state === 'finale' ? CFG.moves.finale.name : REST[b.state];
 }
 
+// 進來之前先等團長的圖（zones/index.mjs）
+export { painted } from '../models/captain-paint.mjs';
+// 落櫻斬沒閃的那幾次，當時在做什麼（第 15～17 場 22 次有 10 次沒閃，看不出是來不及還是沒看到）
+export function petalWhy(list) {
+  const none = list.filter(q => !q.dir && q.r !== 'avoid' && q.r !== 'dodge'),
+    n = f => none.filter(f).length,
+    busy = q => q.was === 'skill';
+  return none.length
+    ? `落櫻斬沒閃的 ${none.length} 次：她起手前就在放招 ${n(q => busy(q) && q.at < 0)}、起手後才放招 ${n(q => busy(q) && q.at >= 0)}、沒有動作 ${n(q => q.was === 'free')}、其他 ${n(q => !busy(q) && q.was !== 'free')}\n`
+    : '';
+}
+
 export function createZone(ctx) {
   let zone = null;
   const game = () => zone?.game;
@@ -579,9 +591,12 @@ export function createZone(ctx) {
           // 正式 Demo 寫的倍率是電腦的上限；手機的上限低一截，照實際的寫，也註明是哪一種裝置
           zone.report
             .replace(/（倍率 [\d.]+）/, `（倍率 ${ctx.sharp().toFixed(2)}）`)
+            // 25.0 是手機的晚半拍，另外數（core/why.mjs）；這裡只數真的掉一格的（game.mjs）
+            .replace('超過 25 ms', '超過 29 ms')
             // 正式 Demo 的對照表沒有「使用道具」
             .replace(/undefined (?=\d)/g, '使用道具 ') +
           '\n' +
+          petalWhy(zone.game.stats.petals) +
           // 越後面越多是手機發燙，整場平均是別的原因
           (S.drops?.length ? `每分鐘掉格：${Array.from(S.drops, n => n ?? 0).join('、')}\n` : '') +
           (S.early?.length ? `第一分鐘每 10 秒：${Array.from(S.early, n => n ?? 0).join('、')}\n` : '') +
@@ -649,7 +664,7 @@ export function createZone(ctx) {
         if (held) dt = raw = 0;
         tick(raw);
         primer.step();
-        if (raw <= 0.025) S.streak = 0;
+        if (raw <= 0.029) S.streak = 0;
         S.slow = max(0, S.slow - raw);
         S.quake = max(0, S.quake - raw * 2.6);
         S.kick = max(0, S.kick - raw * 3.2);
@@ -730,6 +745,7 @@ export function createZone(ctx) {
         curtain(false);
         sound.intensity(1, 600); // 打到一半離開：壓低的配樂要還回去
         ctx.scaled = null;
+        hud.release();
         cues.dispose();
         opening.dispose();
         arts.dispose();

@@ -1,3 +1,4 @@
+// F040 co-creation | AI assisted
 // Display names only. Floor roles and dialogue are community proposals.
 export const partyNames={player:'Kirito',ally:'Asuna'};
 export const residents=[
@@ -27,7 +28,7 @@ export function avoidResidents(p){
   }
 }
 
-export function conversation(id,stock,weather){
+function service(id,stock,weather){
   switch(id){
     case 'supplies':return stock===3?
       ['你的份我記下了。每場練習都有三枚回復結晶，受傷時按 F 就能用。',
@@ -42,4 +43,28 @@ export function conversation(id,stock,weather){
       [['查看狗頭人','kobold'],['查看史萊姆','slime']]];
     default:throw Error('Unknown resident');
   }
+}
+
+// F040 co-creation | AI assisted. Positions remain inside the open plaza.
+export const rota=[
+  [[-3.5,8.5],[-6,12],[-2.5,4]],
+  [[3.5,8.5],[6,12],[2.5,4]],
+  [[-4,16],[-7,17],[-6,9]],
+  [[4,16],[7,17],[6,9]]
+];
+export function schedule(hour,dt,people=residents){
+  const period=hour>=6&&hour<12?0:hour>=12&&hour<18?1:2;
+  people.forEach((person,i)=>{
+    const [x,s]=rota[i][period],dx=x-person.x,ds=s-person.s;
+    const scale=Math.min(1,dt*1.45/(Math.hypot(dx,ds)||1));
+    person.walking=scale>0&&Math.hypot(dx,ds)>.03;
+    if(person.walking)person.direction=Math.atan2(dx,-ds);
+    person.x+=dx*scale;person.s+=ds*scale;
+  });
+}
+export function conversation(id,stock,weather,flags={}){
+  const [words,options]=service(id,stock,weather);
+  const news=flags.cleared?'上層通道已打開。':flags.guard?'整備廳已安全，王房就在前面。':
+    flags.tower?'塔門已經開啟，小心關口的獄吏長。':flags.key?'把銅鑰匙帶去塔門，別走錯岔口。':'';
+  return [news+words,options];
 }

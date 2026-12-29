@@ -175,7 +175,7 @@ export function addUnique(list, id) {
 }
 
 /* ---------- 室內相機 / 近相機淡出 / 互動高度 / 門提示（2026-12-16 修正） ---------- */
-export const SMALL_INTERIOR_CAM_DIST = 2.1; // 小室內（花坊等）相機距離固定 2.1m
+export const SMALL_INTERIOR_CAM_DIST = 2.9; // 小室內相機距離（2026-12-27 室內擴大後 2.1→2.9m，配合相機碰撞縮距）
 export const NEAR_FADE_DIST = 1.8;          // 斜樑/橫樑/吊燈距相機 <1.8m 淡出
 export const NEAR_FADE_OPACITY = 0.15;
 export const INTERACT_MAX_DY = 1.8;         // 互動點垂直容差 |Δy|<1.8（跨樓層不觸發）

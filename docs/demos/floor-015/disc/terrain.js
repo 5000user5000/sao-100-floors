@@ -1,9 +1,12 @@
 // 8.6 km 圓盤地形：四元樹 LOD 網格（一次繪製），高度與法線取自高度場貼圖，材質沿用共用紋理陣列。
-// ai_assisted: true
+// ai_assisted: true · human_reviewed: false
 import * as THREE from 'three';
 import { field, FIELD_N as N, CELL, DISC_R, CORE_R } from './field.js';
 import { KIT_INDEX as K, KIT_LAYERS } from './kit-layers.js';
 import { applyAir } from './air.js';
+import { reliefMask } from './cliff.js';
+import { quayRock } from './south-quay.js';
+const PUSH = 9; // 岩面最多離開原位這麼遠；裁切範圍少算的話，走近時整塊岩壁會消失
 const GRID = 16, MAXN = 1400, TOP = DISC_R * 2, LEAF = 9;
 export function buildFieldTextures(renderer) {
   const H = field.H, ht = new THREE.DataTexture(H, N, N, THREE.RedFormat, THREE.FloatType); ht.minFilter = ht.magFilter = THREE.NearestFilter; ht.needsUpdate = true; ht.name = 'disc-height';
@@ -16,6 +19,7 @@ export function buildFieldTextures(renderer) {
       d[k] = (-gx * l * 0.5 + 0.5) * 255 + 0.5; d[k + 1] = (-gz * l * 0.5 + 0.5) * 255 + 0.5; d[k + 2] = Math.max(0, Math.min(255, 255 * (0.92 + (H[j * N + i] - m) * 0.035))); d[k + 3] = 255;
     }
   }
+  reliefMask(H, d, [quayRock]); field.relief = d;
   const nt = new THREE.DataTexture(d, N, N, THREE.RGBAFormat); const ct = new THREE.DataTexture(field.C, N, N, THREE.RGBAFormat);
   for (const t of [nt, ct]) { t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); t.needsUpdate = true; } nt.name = 'disc-normal-ao'; ct.name = 'disc-control'; return { ht, nt, ct };
 }
@@ -29,7 +33,7 @@ vec3 grassTint(float m0, float m1, float m2) { return mix(vec3(0.70, 0.76, 0.56)
 vec3 turfTone(float m0, float m1, float m2) { return mix(vec3(0.60, 0.60, 0.44), vec3(0.74, 0.62, 0.46), smoothstep(0.30, 0.66, m0 * 0.35 + m1 * 0.40 + m2 * 0.25)) * (0.74 + 0.40 * m2); }
 float underGrass(float d) { return mix(1.0, 0.62, 1.0 - smoothstep(20.0, 60.0, d)); }
 vec3 groundTone(vec4 q, float m0, float m1, float m2) { vec3 g = mix(vec3(0.221, 0.223, 0.098), vec3(0.254, 0.217, 0.079), smoothstep(0.55, 0.40, m1 * 0.6 + m2 * 0.4)); g = mix(g, vec3(0.093, 0.080, 0.039), smoothstep(0.25, 0.7, q.a)); g = mix(g, vec3(0.104, 0.074, 0.031), smoothstep(0.2, 0.6, q.b)); return g * turfTone(m0, m1, m2); }
-float vh3(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
+float vh3(vec3 p) { p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); float v = fract((p.x + p.y) * p.z); return min(v / 0.9, (1.0 - v) * 10.0); } /* 收尾要連續：直接取小數時，不同顯示卡的捨入會讓整片岩面跳開好幾公尺 */
 float vn3(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(vh3(i), vh3(i + vec3(1, 0, 0)), f.x), mix(vh3(i + vec3(0, 1, 0)), vh3(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(vh3(i + vec3(0, 0, 1)), vh3(i + vec3(1, 0, 1)), f.x), mix(vh3(i + vec3(0, 1, 1)), vh3(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
 `;
 const FRAG_PARS = /* glsl */`
@@ -37,7 +41,23 @@ precision highp sampler2DArray; uniform sampler2DArray uKitA, uKitN; uniform flo
 ${FIELD_GLSL}
 vec3 gN; float gR, gAo;
 // 以低頻雜訊挑兩個偏移量取樣後混合，消除重複圖樣
-void tap(float l, vec2 uv, vec2 dx, vec2 dy, float k, out vec4 a, out vec2 n) { float q = k * 6.0, i = floor(q), f = fract(q); vec2 o0 = sin(vec2(3.0, 7.0) * i) * 0.5, o1 = sin(vec2(3.0, 7.0) * (i + 1.0)) * 0.5; vec4 a0 = textureGrad(uKitA, vec3(uv + o0, l), dx, dy), a1 = textureGrad(uKitA, vec3(uv + o1, l), dx, dy); float m = smoothstep(0.2, 0.8, f - 0.12 * (a0.a - a1.a)); a = mix(a0, a1, m); n = mix(textureGrad(uKitN, vec3(uv + o0, l), dx, dy).rg, textureGrad(uKitN, vec3(uv + o1, l), dx, dy).rg, m) * 2.0 - 1.0; }
+void tap(float l, vec2 uv, vec2 dx, vec2 dy, float k, out vec4 a, out vec2 n) {
+  float q = k * 6.0, i = floor(q), f = fract(q);
+  vec2 base = vec2(3.0, 7.0);
+  // The alpha correction is bounded by +/-0.12. Skip the other sample
+  // pair only where its smoothstep weight is provably zero.
+  if (f <= 0.08 || f >= 0.92) {
+    vec3 p = vec3(uv + sin(base * (i + step(.92, f))) * 0.5, l);
+    a = textureGrad(uKitA, p, dx, dy);
+    n = textureGrad(uKitN, p, dx, dy).rg * 2.0 - 1.0;
+    return;
+  }
+  vec3 p0 = vec3(uv + sin(base*i)*.5,l), p1 = vec3(uv + sin(base*(i+1.))*.5,l);
+  vec4 a0 = textureGrad(uKitA,p0,dx,dy), a1 = textureGrad(uKitA,p1,dx,dy);
+  float m = smoothstep(.2,.8,f - .12*(a0.a-a1.a));
+  a = mix(a0,a1,m);
+  n = mix(textureGrad(uKitN,p0,dx,dy).rg,textureGrad(uKitN,p1,dx,dy).rg,m)*2.-1.;
+}
 void shadeDisc(out vec3 col) {
   vec2 w = vP.xz; float h = vP.y, dist = distance(cameraPosition, vP); vec4 t = texture(uNt, discUv(w)); vec2 g = t.rg * 2.0 - 1.0; vec3 N0 = normalize(vec3(g.x, sqrt(max(0.02, 1.0 - dot(g, g))), g.y)); vec4 c = texture(uCt, discUv(w)); gAo = t.b;
   float slope = length(N0.xz) / N0.y, m0 = n2(w / 210.0), m1 = n2(w / 61.0), m2 = n2(w / 17.0), m3 = n2(w / 4.3), m4 = n2(w * 1.1); float jag = (m3 - 0.5) * 0.5 + (m4 - 0.5) * 0.3;
@@ -62,14 +82,18 @@ void shadeDisc(out vec3 col) {
   // 泥路：車轍沿著路緣等距線走，低窪處積水映天
   float rd = road * land * (1.0 - fieldM), nr = 1.0 - smoothstep(60.0, 190.0, dist), pud = 0.0; if (rd * nr > 0.01) {
     float cr = c.r + (m3 - 0.5) * 0.10, rut = (smoothstep(0.66, 0.72, cr) - smoothstep(0.77, 0.83, cr)) * (1.0 - pave) * (0.55 + 0.45 * m2); float low = n2(w / 2.1 + 19.0) * 0.62 + n2(w / 0.8 + 4.0) * 0.20 + n2(w / 15.0 + 2.0) * 0.30 + rut * 0.15 - (L[i0] == ${K.cobble_rough}.0 ? 0.10 : 0.0) - (dot(cc, vec3(0.33)) - 0.12) * 0.5; float flatK = 1.0 - smoothstep(0.05, 0.13, slope);
+    // Rain joins the ruts into pools, leaving the raised gravel rough.
+    low += uWet * flatK * (.13 + .09*rut);
     float damp_ = smoothstep(0.62, 0.80, low) * rd * nr; pud = smoothstep(0.80, 0.85, low) * smoothstep(0.7, 0.95, road) * nr * flatK * land; cc *= mix(1.0, 0.70, rut * rd * nr); cc *= mix(1.0, 0.70, damp_); rr = mix(rr, 0.62, damp_); nn.y += rut * 0.10; cc = mix(cc, cc * vec3(0.80, 0.78, 0.75) + vec3(0.006, 0.007, 0.008), pud); rr = mix(rr, 0.07, pud); nn *= 1.0 - pud; }
   vec3 Nw = normalize(vec3(N0.x + nn.x * 0.9, N0.y, N0.z - nn.y * 0.9));
   if (rock > 0.01) {
-    vec3 b = pow(abs(N0), vec3(3.0)); b.y *= 0.35; b /= b.x + b.y + b.z; float ly = ${K.cliff_pale}.0, bas = smoothstep(0.50, 0.74, m1 * 0.5 + m0 * 0.3 + n2(vec2((w.x + w.y) * 0.11, h * 0.018)) * 0.25 + jag * 0.10); float s = 1.0 / 9.0, s2 = 1.0 / 43.0; vec4 A = vec4(0.0); vec3 pn = vec3(0.0); vec3 F = vec3(0.0); float kk = n2(vec2(w.x + w.y, h) / 23.0); vec4 ta; vec2 e;
+    vec3 Ng = normalize(cross(pdx, pdy)); if (dot(Ng, cameraPosition - vP) < 0.0) Ng = -Ng; vec3 Nb = mix(N0, Ng, smoothstep(0.12, 0.5, 1.0 - dot(N0, Ng))); /* 推擠後朝向變了，貼圖改沿實際的面投影，才不會拉長 */ vec3 b = pow(abs(Nb), vec3(3.0)); b.y *= 0.35; b /= b.x + b.y + b.z; float ly = ${K.cliff_pale}.0, bas = smoothstep(0.50, 0.74, m1 * 0.5 + m0 * 0.3 + n2(vec2((w.x + w.y) * 0.11, h * 0.018)) * 0.25 + jag * 0.10); float s = 1.0 / 9.0, s2 = 1.0 / 43.0; vec4 A = vec4(0.0); vec3 pn = vec3(0.0); vec3 F = vec3(0.0); float kk = n2(vec2(w.x + w.y, h) / 23.0); vec4 ta; vec2 e;
     if (b.x > 0.12) { vec2 u = vP.zy; tap(ly, u * s, pdx.zy * s, pdy.zy * s, kk, ta, e); A += ta * b.x; pn += vec3(0.0, -e.y, e.x) * b.x; F += textureGrad(uKitA, vec3(u * s2, ly), pdx.zy * s2, pdy.zy * s2).rgb * b.x; }
     if (b.z > 0.12) { vec2 u = vP.xy; tap(ly, u * s, pdx.xy * s, pdy.xy * s, kk, ta, e); A += ta * b.z; pn += vec3(e.x, -e.y, 0.0) * b.z; F += textureGrad(uKitA, vec3(u * s2, ly), pdx.xy * s2, pdy.xy * s2).rgb * b.z; }
     if (b.y > 0.12) { vec2 u = vP.xz; A += textureGrad(uKitA, vec3(u * s, ly), wdx * s, wdy * s) * b.y; e = textureGrad(uKitN, vec3(u * s, ly), wdx * s, wdy * s).rg * 2.0 - 1.0; pn += vec3(e.x, 0.0, -e.y) * b.y; F += textureGrad(uKitA, vec3(u * s2, ly), wdx * s2, wdy * s2).rgb * b.y; }
-    float bw = step(0.12, b.x) * b.x + step(0.12, b.y) * b.y + step(0.12, b.z) * b.z; A /= bw; F /= bw; pn /= bw; vec3 rc = mix(A.rgb, A.rgb * F / 0.30, 0.55); rc *= 0.86 + 0.3 * m2; float strata = n2(vec2(h * 0.55 + m2 * 2.0, m1 * 3.0)); rc *= 0.84 + 0.32 * strata; rc = mix(rc, rc * vec3(0.50, 0.53, 0.57), bas * 0.85);
+    float bw = step(0.12, b.x) * b.x + step(0.12, b.y) * b.y + step(0.12, b.z) * b.z; A /= bw; F /= bw; pn /= bw; vec3 rc = mix(A.rgb, A.rgb * F / 0.30, 0.55); rc *= 0.86 + 0.3 * m2; float strata = n2(vec2(h * 0.55 + m2 * 2.0, m1 * 3.0)); float seam = smoothstep(.51,.66,strata) - smoothstep(.66,.78,strata);
+    rc *= mix(vec3(.66,.71,.78),vec3(1.21,1.13,1.04),strata) * (1.-.16*seam);
+    pn.y += .17*seam; rc = mix(rc, rc * vec3(0.50, 0.53, 0.57), bas * 0.85);
     float salt = smoothstep(17.4, 19.0, h) * (1.0 - smoothstep(20.0, 42.0, h + (m2 - 0.5) * 16.0)) * smoothstep(0.50, 0.74, n2(vec2(w.x + w.y, h * 0.30) * 0.23) * 0.5 + m1 * 0.3 + m3 * 0.25 + (A.a - 0.5) * 0.35); rc = mix(rc, vec3(0.62, 0.61, 0.58) * (0.65 + 0.6 * A.a), salt * 0.78);
     float led = smoothstep(0.52, 0.78, N0.y + jag * 0.35) * land; rc = mix(rc, vec3(0.105, 0.115, 0.045) * (0.6 + 0.9 * m4), led * 0.7);
     rc *= vCr; cc = mix(cc, rc, rock); rr = mix(rr, 0.9, rock); Nw = normalize(mix(Nw, normalize(N0 + pn * 0.95), rock));
@@ -91,28 +115,51 @@ export class DiscTerrain {
       s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 iNode; uniform vec3 uEye; varying vec3 vP; varying float vCr;\n${FIELD_GLSL}`)
         .replace('#include <beginnormal_vertex>', /* glsl */`vec2 dw = iNode.xy + position.xz * iNode.z; float dh = discH(dw), dd = distance(vec3(dw.x, dh, dw.y), uEye), mk = clamp((dd / iNode.w - 0.72) / 0.24, 0.0, 1.0); dw -= fract(position.xz * ${(GRID / 2).toFixed(1)}) * ${(2 / GRID).toFixed(5)} * mk * iNode.z; dh = discH(dw);
           vec2 dg = texture2DLodEXT_(uNt, discUv(dw)); vec3 objectNormal = normalize(vec3(dg.x, sqrt(max(0.02, 1.0 - dot(dg, dg))), dg.y));`)
-        .replace('#include <begin_vertex>', /* glsl */`vec3 transformed = vec3(dw.x, dh, dw.y); vCr = 1.0; { float st = smoothstep(0.85, 1.7, length(objectNormal.xz) / objectNormal.y) * (1.0 - smoothstep(1000.0, 1900.0, dd)) * smoothstep(${(CORE_R + 2).toFixed(1)}, ${(CORE_R + 40).toFixed(1)}, length(dw)) * (1.0 - smoothstep(0.35, 0.65, textureLod(uCt, discUv(dw), 0.0).r)); /* 場景地板與道路邊不推擠岩面 */ if (st > 0.0) { vec3 q = transformed; float a1 = abs(vn3(vec3(q.x * 0.085, q.y * 0.012, q.z * 0.085)) - 0.5) * 2.0, a2 = abs(vn3(vec3(q.x * 0.23, q.y * 0.035, q.z * 0.23) + 9.0) - 0.5) * 2.0, st0 = q.y * 0.135 + vn3(q * 0.05) * 2.0, led = floor(st0) + smoothstep(0.55, 0.95, fract(st0)) - st0; float r = sqrt(a1) * 8.0 + sqrt(a2) * 3.2 + led * 1.7 + vn3(q * vec3(0.6, 0.35, 0.6)) * 1.5 - 7.6; vCr = mix(1.0, smoothstep(-6.5, 0.5, r) * 0.72 + 0.28, st); transformed += normalize(vec3(objectNormal.x, 0.12, objectNormal.z)) * r * st; } } vP = transformed;`)
+        .replace('#include <begin_vertex>', /* glsl */`vec3 transformed = vec3(dw.x, dh, dw.y); vCr = 1.0; { float st = smoothstep(0.85, 1.7, length(objectNormal.xz) / objectNormal.y) * (1.0 - smoothstep(1000.0, 1900.0, dd)) * smoothstep(${(CORE_R + 2).toFixed(1)}, ${(CORE_R + 40).toFixed(1)}, length(dw)) * (1.0 - smoothstep(0.35, 0.65, textureLod(uCt, discUv(dw), 0.0).r)) * textureLod(uNt, discUv(dw), 0.0).a; /* 推擠公式與 cliff.js 相同，要一起改； 場景地板與道路邊不推擠岩面 */ if (st > 0.0) { vec3 q = transformed; float a1 = abs(vn3(vec3(q.x * 0.085, q.y * 0.012, q.z * 0.085)) - 0.5) * 2.0, a2 = abs(vn3(vec3(q.x * 0.23, q.y * 0.035, q.z * 0.23) + 9.0) - 0.5) * 2.0, st0 = q.y * 0.135 + vn3(q * 0.05) * 2.0, led = floor(st0) + smoothstep(0.55, 0.95, fract(st0)) - st0; float r = sqrt(a1) * 8.0 + sqrt(a2) * 3.2 + led * 1.7 + vn3(q * vec3(0.6, 0.35, 0.6)) * 1.5 - 7.6; vCr = mix(1.0, smoothstep(-6.5, 0.5, r) * 0.72 + 0.28, st); transformed += normalize(vec3(objectNormal.x, 0.12, objectNormal.z)) * r * st; } } vP = transformed;`)
         .replace('attribute vec4 iNode;', 'attribute vec4 iNode;\n#define texture2DLodEXT_(s, u) (textureLod(s, u, 0.0).rg * 2.0 - 1.0)\n');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nuniform float uCoreR;\n${FRAG_PARS}`)
         .replace('#include <map_fragment>', 'if (dot(vP.xz, vP.xz) < uCoreR * uCoreR) discard; { vec3 dc; shadeDisc(dc); float cr = length(vP.xz); if (cr < ' + (CORE_R + 170).toFixed(1) + ') { float k = 1.0 - smoothstep(' + (CORE_R - 1).toFixed(1) + ', ' + (CORE_R + 165).toFixed(1) + ', cr + (vn3(vec3(vP.x * 0.03, 0.0, vP.z * 0.03)) - 0.5) * 70.0 * smoothstep(' + CORE_R.toFixed(1) + ', ' + (CORE_R + 40).toFixed(1) + ', cr)); dc *= mix(vec3(1.0), vec3(0.36, 0.34, 0.31), k * (1.0 - smoothstep(3.0, 9.0, vP.y))); } diffuseColor.rgb = dc; } /* 灘地由核心的深泥色漸變到外圈淺砂 */')
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gR;').replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(gN, 0.0)).xyz);')
         .replace('#include <aomap_fragment>', 'reflectedLight.indirectDiffuse *= gAo; reflectedLight.directDiffuse *= mix(1.0, gAo, 0.4);');
     };
-    m.customProgramCacheKey = () => 'f015-disc-terrain-12'; this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.receiveShadow = true; this.mesh.name = 'disc-terrain'; this.mesh.matrixAutoUpdate = false;
+    m.customProgramCacheKey = () => 'f015-disc-terrain-14'; this.mesh = new THREE.Mesh(g, m); this.mesh.frustumCulled = false; this.mesh.receiveShadow = true; this.mesh.name = 'disc-terrain'; this.mesh.matrixAutoUpdate = false;
     // 高度極值金字塔
-    this.levels = []; let S = 1 << LEAF, k = N / S, lo = new Float32Array(S * S).fill(1e9), hi = new Float32Array(S * S).fill(-1e9); const H = field.H; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const q = ((j / k) | 0) * S + ((i / k) | 0), v = H[j * N + i]; if (v < lo[q]) lo[q] = v; if (v > hi[q]) hi[q] = v; }
+    this.levels = []; let S = 1 << LEAF, k = N / S, lo = new Float32Array(S * S).fill(1e9), hi = new Float32Array(S * S).fill(-1e9); const H = field.H; 
+    // 每塊的高低範圍要多算外圍一格：塊邊的頂點會和鄰格內插，陡坡上一格就差十幾公尺，漏算時往下看整塊岩壁會被當成在畫面外
+    for (let b = 0; b < S; b++) for (let a = 0; a < S; a++) { let l = 1e9, h = -1e9; for (let j = Math.max(0, b * k - 1); j <= Math.min(N - 1, b * k + k); j++) for (let i = Math.max(0, a * k - 1); i <= Math.min(N - 1, a * k + k); i++) { const v = H[j * N + i]; if (v < l) l = v; if (v > h) h = v; } lo[b * S + a] = l; hi[b * S + a] = h; }
     this.levels[LEAF] = { lo, hi }; for (let l = LEAF - 1; l >= 0; l--) { const s = 1 << l, a = new Float32Array(s * s), b = new Float32Array(s * s), p0 = this.levels[l + 1]; for (let j = 0; j < s; j++) for (let i = 0; i < s; i++) { const q = j * 2 * s * 2 + i * 2, r = q + s * 2; a[j * s + i] = Math.min(p0.lo[q], p0.lo[q + 1], p0.lo[r], p0.lo[r + 1]); b[j * s + i] = Math.max(p0.hi[q], p0.hi[q + 1], p0.hi[r], p0.hi[r + 1]); } this.levels[l] = { lo: a, hi: b }; }
+    this.lastProjection = new THREE.Matrix4(); this.lastEye = new THREE.Vector3();
     this.lod = 6.5; this._f = new THREE.Frustum(); this._m = new THREE.Matrix4(); this._b = new THREE.Box3(); this.count = 0;
   }
   update(camera) {
-    const e = camera.getWorldPosition(this.u.uEye.value); this._f.setFromProjectionMatrix(this._m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); this.count = 0; this._visit(0, 0, 0, e); this.geo.instanceCount = this.count; this.attr.clearUpdateRanges(); this.attr.addUpdateRange(0, this.count * 4); this.attr.needsUpdate = true;
+    const e = camera.getWorldPosition(this.u.uEye.value);
+    this._m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    if (this.lastLod===this.lod && this.lastProjection.equals(this._m) && this.lastEye.equals(e)) return;
+    this.lastProjection.copy(this._m);
+    this.lastEye.copy(e);
+    this.lastLod=this.lod;
+    this._f.setFromProjectionMatrix(this._m);
+    this.count=0;
+    this.changed=false;
+    const previousCount=this.geo.instanceCount;
+    this._visit(0,0,0,e);
+    this.geo.instanceCount=this.count;
+    // Slight camera motion often leaves the entire patch sequence unchanged.
+    if (this.changed || this.count>previousCount) {
+      this.attr.clearUpdateRanges();
+      this.attr.addUpdateRange(0,this.count*4);
+      this.attr.needsUpdate=true;
+    }
   }
   _visit(l, i, j, e) {
     const s = TOP / (1 << l), x0 = i * s - DISC_R, z0 = j * s - DISC_R, L = this.levels[l], q = j * (1 << l) + i, y0 = L.lo[q] - 3, y1 = L.hi[q] + 3; const cx = Math.max(x0, Math.min(0, x0 + s)), cz = Math.max(z0, Math.min(0, z0 + s)); if (cx * cx + cz * cz > DISC_R * DISC_R) return; const fx = Math.max(Math.abs(x0), Math.abs(x0 + s)), fz = Math.max(Math.abs(z0), Math.abs(z0 + s)); if (fx * fx + fz * fz < (CORE_R - 2) ** 2) return;
-    this._b.min.set(x0 - 3, y0, z0 - 3); this._b.max.set(x0 + s + 3, y1, z0 + s + 3); if (!this._f.intersectsBox(this._b)) return;
+    this._b.min.set(x0 - PUSH, y0, z0 - PUSH); this._b.max.set(x0 + s + PUSH, y1, z0 + s + PUSH); if (!this._f.intersectsBox(this._b)) return;
     const dx = Math.max(x0 - e.x, 0, e.x - x0 - s), dy = Math.max(y0 - e.y, 0, e.y - y1), dz = Math.max(z0 - e.z, 0, e.z - z0 - s), d2 = dx * dx + dy * dy + dz * dz, child = (s / 2) * this.lod;
     if (l < LEAF && d2 < child * child) { this._visit(l + 1, i * 2, j * 2, e); this._visit(l + 1, i * 2 + 1, j * 2, e); this._visit(l + 1, i * 2, j * 2 + 1, e); this._visit(l + 1, i * 2 + 1, j * 2 + 1, e); return; }
-    if (this.count >= MAXN) return; const n = this.count++ * 4; this.nodes[n] = x0; this.nodes[n + 1] = z0; this.nodes[n + 2] = s; this.nodes[n + 3] = l === 0 ? 1e9 : s * this.lod;
+    if (this.count >= MAXN) return; const n = this.count++ * 4; const range=Math.fround(l===0 ? 1e9 : s*this.lod);
+    if (this.nodes[n]===x0 && this.nodes[n+1]===z0 && this.nodes[n+2]===s && this.nodes[n+3]===range) return;
+    this.changed=true;
+    this.nodes[n] = x0; this.nodes[n + 1] = z0; this.nodes[n + 2] = s; this.nodes[n + 3] = range;
   }
 }
 export const TERRAIN_LAYERS = KIT_LAYERS.map((l) => l[0]);

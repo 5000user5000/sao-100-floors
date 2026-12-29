@@ -49,7 +49,7 @@ function onHead(a,yu,o,off,C){
 
 function faceCanvas(o,closed){
   const F=o.female, old=o.age==="old";
-  const W=o.hero?512:400, H=Math.round(W*1.26);
+  const W=o.hero?1024:400, H=Math.round(W*1.26); // hero 量測表試點（anime-pilot 方法：量測→生成→截圖比對，只用方法不用模型/參考圖）
   const X=a=>(a/FACE_A*.5+.5)*W, Y=yu=>(FACE_Y0-yu)/(FACE_Y0-FACE_Y1)*H;
   const PX=W/(FACE_A*2), PY=H/(FACE_Y0-FACE_Y1); // px per rad / per unit-y
   const iris=kernel.CC(o.eyes), hairC=kernel.CC(o.hair);
@@ -72,6 +72,11 @@ function faceCanvas(o,closed){
       soft(X(s*.30),Y(-.78),PX*.20,PY*.12,"rgba(232,178,154,.15)");       // 下顎
     }
     soft(X(0),Y(.52),PX*.34,PY*.22,"rgba(255,240,226,.34)");             // 額頭光
+    if(o.hero){ /* 兩階 toon 有色陰影：臉側硬邊色帶（不用描邊、不加 draw call） */
+      for(const s of [-1,1]){g.fillStyle="rgba(196,110,140,.16)";g.beginPath();
+        g.ellipse(X(s*.78),Y(-.05),PX*.20,PY*.62,s*.18,0,7);g.fill();
+        g.fillStyle="rgba(170,84,124,.13)";g.beginPath();
+        g.ellipse(X(s*.88),Y(-.18),PX*.13,PY*.48,s*.18,0,7);g.fill();}}
     soft(X(0),Y(-.72),PX*.13,PY*.07,"rgba(186,116,94,.20)");             // 下唇影
     soft(X(0),Y(-.88),PX*.12,PY*.08,"rgba(255,238,224,.26)");            // 下巴光
     /* 腮紅 */
@@ -84,8 +89,8 @@ function faceCanvas(o,closed){
           g.beginPath();g.moveTo(bx-PX*.035,by+PY*.02);g.lineTo(bx+PX*.035,by-PY*.025);g.stroke()}}
     }
     /* 眼睛 */
-    const eyeA=o.kid?.47:F?.44:.42, eyeY=o.kid?-.03:-.10; // ex≈0.036、ey≈-0.012m（單位換算）
-    const eW=(o.kid?.29:F?.272:.232)*PX, eH=(o.kid?.20:F?.165:old?.112:.135)*PY; // eh 女≈0.037／男≈0.030 全高換算
+    const eyeA=o.hero?.42:o.kid?.47:F?.44:.42, eyeY=o.kid?-.03:-.10; // 量測表：hero 眼距收窄、競技場距離可讀 // ex≈0.036、ey≈-0.012m（單位換算）
+    const eW=(o.hero?.305:o.kid?.29:F?.272:.232)*PX, eH=(o.hero?.195:o.kid?.20:F?.165:old?.112:.135)*PY; // 量測表：hero 眼寬/高放大 // eh 女≈0.037／男≈0.030 全高換算
     for(const s of [-1,1]){
       const cx=X(s*eyeA), cy=Y(eyeY);
       const inner=[cx-s*eW,cy+eH*.14], outer=[cx+s*eW*1.02,cy-eH*.16];
@@ -118,7 +123,7 @@ function faceCanvas(o,closed){
         g.fillStyle=ig;g.beginPath();g.ellipse(ix,iy,irx,iry,0,0,7);g.fill();
         /* 虹膜纖維 */
         const R=kernel.mulberry(7000+(s>0?13:7)+(o.seed||0));
-        for(let i=0;i<72;i++){
+        for(let i=0;i<(o.hero?130:72);i++){
           const a=R()*kernel.TAU, r0=.30+R()*.14, r1=.78+R()*.20;
           const light=R()>.42;
           g.strokeStyle=light?kernel.css(kernel.cMix(kernel.cShade(iris,.30,.05),0xffffff,.35),.5+R()*.4)
@@ -155,6 +160,11 @@ function faceCanvas(o,closed){
         g.beginPath();g.arc(ix+irx*.36,iy+iry*.42,irx*.07,0,7);g.fill(); // 副高光 0.07ir 右下
         g.beginPath();g.arc(ix+irx*.52,iy-iry*.12,irx*.07,0,7);g.fill();
         soft(ix-irx*.34,iy-iry*.40,irx*.5,iry*.36,"rgba(255,255,255,.35)");
+        if(o.hero){ /* 星芒高光（shader 眼睛層次） */
+          g.strokeStyle="rgba(255,255,255,.95)";g.lineWidth=W*.004;g.lineCap="round";
+          const sx=ix-irx*.32,sy=iy-iry*.38,sr=irx*.30;
+          g.beginPath();g.moveTo(sx-sr,sy);g.lineTo(sx+sr,sy);g.moveTo(sx,sy-sr);g.lineTo(sx,sy+sr*.8);g.stroke();
+          g.fillStyle="rgba(255,214,244,.9)";g.beginPath();g.arc(ix+irx*.18,iy+iry*.62,irx*.055,0,7);g.fill();}
         g.restore();
         /* 淚阜 */
         soft(inner[0]+s*eW*.05,inner[1],eW*.13,eH*.16,"rgba(232,140,150,.65)");
@@ -232,7 +242,7 @@ function faceCanvas(o,closed){
         g.moveTo(X(s*.13),Y(-.36));
         g.quadraticCurveTo(X(s*.24),Y(-.48),X(s*.20),Y(-.62));g.stroke()}}
     /* 嘴唇 */
-    const mx=X(0), my=Y(-.545), mw=PX*(o.kid?.12:F?.152:.138), mh=PY*(F?.046:.034);
+    const mx=X(0), my=Y(-.545), mw=PX*(o.hero?.168:o.kid?.12:F?.152:.138), mh=PY*(F?.046:.034);
     const smile=o.face==="smile"?1:o.face==="kind"?.55:.25;
     const lipC=F?kernel.CC(0xcf7079):kernel.CC(0xb07a70);
     if(o.kid&&smile>0.8){ /* 小孩開口笑 */

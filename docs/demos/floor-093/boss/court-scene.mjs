@@ -9,7 +9,9 @@ import { dressCourt } from './court-dress.mjs';
 import { quality } from '../core/env.mjs';
 import { fuse } from '../core/fuse.mjs';
 import { createSlices } from '../core/slice.mjs';
-import { smooth } from '../core/math.mjs';
+import { PI, smooth } from '../core/math.mjs';
+import { createCloudSea } from '../scene/cloud-sea.mjs';
+import { createFarHill, hillMaterial } from '../scene/far-hill.mjs';
 export * from '../scene/court-scene.mjs';
 
 const SOUTH = 36.9; // 正式 Demo 的庭門在這裡：離中央幾公尺
@@ -71,6 +73,51 @@ export function buildCourtyard(o) {
       }),
     });
   o.scene.add(gate.root);
+  // 根壁外面原本是一條平平的深藍。庭院離樓層北緣兩百多公尺，外面是雲海；西南邊是櫻花山。
+  // 都在地平線上下幾度，實戰鏡頭剛好看得到，佔的畫面很小
+  const uMood = { value: new THREE.Vector2() };
+  o.scene.add(
+    createFarHill({ north: 480, uMood }),
+    createCloudSea({
+      uT,
+      uMood,
+      low: quality.low, z: 480, edge: 700, base: -12, turn: PI, half: 2, mist: false,
+      rows: [
+        [390, 17],
+        [210, 17],
+        [50, 16],
+      ],
+      wide: d => 104 + d * 0.2,
+      night: [
+        [0.03, 0.05, 0.085],
+        [0.105, 0.185, 0.25],
+        [0.3, 0.52, 0.58],
+        [0.05, 0.08, 0.125],
+        [0, 0.13, 0.11],
+        [0.07, 0.04, 0.15],
+      ],
+    }),
+  );
+  // 天幕原本是半徑 110 公尺的球，比山和雲都近，極光會畫到山的前面。放大到最外面，並且比雲先畫，山與雲才擋得住它
+  const sky = o.scene.getObjectByName('sky-threads');
+  sky.scale.setScalar(20);
+  sky.renderOrder = -3;
+  // 根壁外的地面原本一路升到地平線，顏色是一片平藍。換成和遠山同一種岩坡；有雲海的那一側往下沉，雲才接得到根壁。
+  // 南邊是並木道與城、西南是櫻花山，不沉。最遠的一圈照舊升起來，擋住地平線以下的天空
+  const ground = o.scene.getObjectByName('distant-land'),
+    land = ground.geometry.attributes.position;
+  for (let i = 0; i < land.count; i++) {
+    const x = land.getX(i),
+      z = land.getZ(i),
+      r = Math.hypot(x, z),
+      north = smooth((Math.abs(Math.atan2(x, z)) - (x < 0 ? 1.75 : 1.05)) / 0.35); // 0 是正南
+    // 最裡面那一圈在根壁底下，壓到地板下面
+    land.setY(i, r < 40 ? -0.6 : land.getY(i) - north * 48 * smooth((r - 90) / 120) * smooth((1500 - r) / 350));
+  }
+  land.needsUpdate = true;
+  ground.geometry.computeVertexNormals();
+  ground.material.dispose();
+  ground.material = hillMaterial(uMood);
   // 庭院合成幾塊大的，露出一角就全畫：切成小格，開畫之前由 core/one-pass.mjs 挑看得到的
   o.scene.userData.slices = createSlices(o.scene, 11);
   c.update = (dt, s) => {
@@ -79,6 +126,7 @@ export function buildCourtyard(o) {
     uT.value = s.clock;
     gate.update(s.clock, null, smooth(c.dawn));
     gate.fade(c.dawn);
+    uMood.value.set(smooth(c.dawn), smooth(c.dark));
   };
   return c;
 }

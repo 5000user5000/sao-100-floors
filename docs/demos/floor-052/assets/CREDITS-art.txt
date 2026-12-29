@@ -1,0 +1,24 @@
+第 52 層「懸穀城與逆秤糧廊」美術與程式出處
+
+1. 人形角色與鏽秤衛的底模：SAO 100 Floors 共用模型（CC BY-SA 4.0），已減面並重新綁骨架，懸穀城的居民改了顏色；臉部由第 29 層的做法重雕
+2. 主角：SAO 100 Floors 共用模型 hero_kirito（CC BY-SA 4.0），原檔沒有改動，載入後換成本層的動作骨架；跟第 29 層同一個主角
+3. 走路、跑步動作：ACCAD／俄亥俄州立大學 Open Motion Project（CC BY 3.0），真人動作捕捉，已轉到本作骨架並改成循環
+4. 站立、拄杖、後退與側走：The 100STYLE Dataset - Ian Mason（CC BY 4.0），真人動作捕捉，已剪輯並轉到本作骨架
+5. 劍技、翻滾、受擊、倒下、手勢：Quaternius Universal Animation Library 1 與 2（CC0）
+6. 揮手：Mesh2Motion 動作捕捉（CC0）。動作的完整出處、授權連結與修改說明在 assets/CREDITS-motion.txt
+7. 電影光影、石牆與屋瓦材質：改自 SAO 100 Floors 第 1 層（程式 MIT，石面貼圖 CC BY-SA 4.0），由第 29 層整理成共用模組
+8. 天空、日月、星星與雲：SAO 100 Floors 全塔共用天空（MIT）；星表 Yale Bright Star Catalogue 第 5 版（公有領域）；日月食預報 Fred Espenak（NASA's GSFC）
+9. 石板路、木頭貼圖：Poly Haven（CC0）
+10. 穀秤旗、腳下陰影、窗光麥粉、鏡頭避障與分區繪製：來自同一專案的 Codex 版 v0.2.0。旗面圖案由程式畫出，沒有用外部素材
+11. LINK START 進場動畫：SAO 100 Floors 共用模組 link-start-login.js（MIT），原檔沒有改動；起始畫面版型改自計畫第 1 層（MIT），由第 29 層整理成各層共用
+12. Three.js r180、meshopt 解碼器（MIT）
+13. 司秤獸・鐵頷、鐵齒倉鼠、硬殼穀象、灰雀、扛袋與拉桿動作、街屋、秤亭、場景、機關、介面、劇情、配樂與音效：本作原創（內容 CC BY-SA 4.0、程式 MIT）
+14. 打擊手感、劍光、擋視線化開：SAO 100 Floors 共用模組 feel、sword-trail、camera/see-through（MIT），原檔沒有改動
+15. 光影和順暢度：場景間接光學 SAO 100 Floors 第 61 層（MIT），由第 29 層整理成共用的烘焙程式和著色器，這一層重烘；路燈光霧和底片顆粒參考第 68 層（MIT）；合批和影子分層學第 74 層（MIT），讓步順序學第 61 層。只學做法，沒有搬那幾層的模型和貼圖
+16. 自動調整解析度：共用模組 dynres（MIT），原檔沒有改動
+17. 幀率顯示、手機轉向與縮放修正：SAO 100 Floors 共用模組 fps-meter、phone（MIT），原檔沒有改動
+18. 動作系統與戰鬥手感沿用同一位樓主準備中的第 29 層
+19. 字型：Noto Serif TC、Barlow Condensed（SIL OFL）
+
+CC BY-SA 4.0：https://creativecommons.org/licenses/by-sa/4.0/
+動作捕捉的出處在 CREDITS-motion.txt。

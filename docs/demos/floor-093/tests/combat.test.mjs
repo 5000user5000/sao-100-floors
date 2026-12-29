@@ -64,7 +64,7 @@ const lost = g => Math.round(100 - g.player.hp);
 test('前兆時間和 boss.md 一致，而且不會因為階段或花眠縮短', () => {
   const first = ['refuse', 'wing', 'salute', 'petal', 'dash', 'roots', 'echo', 'shadow', 'embrace'];
   assert.deepEqual(Object.fromEntries(first.map(k => [k, CFG.moves[k].tele])), {
-    refuse: 1.2, wing: 1, salute: 1.5, petal: 0.9, dash: 1.1, roots: 1.3, echo: 1.3, shadow: 1.7, embrace: 1.5,
+    refuse: 1.2, wing: 1, salute: 1.5, petal: 1.1, dash: 1.1, roots: 1.3, echo: 1.3, shadow: 1.7, embrace: 1.5,
   });
   for (const bar of [0, 1, 2]) {
     const g = tele('refuse', { bar });
@@ -568,7 +568,7 @@ test('花眠之擁只在第三條血出現，有人倒下時不用', () => {
 });
 test('第三條血：無光之影之後，兩人都醒著就一定出一次花眠之擁', () => {
   let n = 0;
-  for (let s = 1; s <= 12; s++) {
+  for (let s = 1; s <= 18; s++) {
     const g = noArts(newGame(seeded(s))),
       bot = person(PEOPLE.normal, seeded(s + 7777)),
       cast = [];
@@ -728,6 +728,23 @@ test('落櫻斬：沒閃會被打中，前兆開始前閃的不算，格擋只�
   land(g);
   assert.equal(count(g), 'guard');
   assert.ok(lost(g) > 10);
+});
+test('落櫻斬沒閃的時候，記得下當時在做什麼、是起手前還是起手後開始的', () => {
+  const last = g => g.stats.petals.at(-1);
+  // 她起手前就放了水平四方斬
+  let g = tele('petal', { k: 2 });
+  Object.assign(g.player, { state: 'skill', skill: 'horizontal_square', t: 0.3, hitN: 0, landed: 0 });
+  land(g);
+  assert.equal(last(g).was, 'skill');
+  assert.ok(Math.abs(last(g).at + 0.3) < 0.05, String(last(g).at));
+  // 她起手 0.3 秒之後才放
+  g = tele('petal', { k: 2 });
+  run(g, 0.3);
+  press(g, 'skill', 'horizontal_square');
+  land(g);
+  assert.equal(last(g).was, 'skill');
+  assert.ok(Math.abs(last(g).at - 0.3) < 0.05, String(last(g).at));
+  assert.equal(last(land(tele('petal', { k: 2 }))).was, 'free');
 });
 test('落櫻斬：橫斬可以走遠躲開，直劈會被追上', () => {
   assert.equal(

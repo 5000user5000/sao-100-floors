@@ -22,8 +22,9 @@ function pointsSys(n,texture,size,blending,opacity){
   return {p,g,m,n,pos:g.attributes.position.array,col:g.attributes.color.array};
 }
 
+let _burstC=null;
 function burst(p,n,opt){
-  opt=opt||{};const C=new kernel.THREE.Color();
+  opt=opt||{};const C=_burstC||(_burstC=new kernel.THREE.Color());
   for(let i=0;i<n;i++){const k=impHead=(impHead+1)%900,d=impData[k];
     const a=kernel.rr(0,kernel.TAU),e=kernel.rr(-1,1),sp=kernel.rr(opt.s0||2,opt.s1||7);
     IMP.pos[k*3]=p.x+(kernel.rng()-.5)*.2;IMP.pos[k*3+1]=p.y+(kernel.rng()-.5)*.2;IMP.pos[k*3+2]=p.z+(kernel.rng()-.5)*.2;
@@ -58,8 +59,9 @@ function staticGlows(list,size,col,op){
   return s;
 }
 
+let _fireC=null;
 function updateFire(time,dt){
-  const C=new kernel.THREE.Color();
+  const C=_fireC||(_fireC=new kernel.THREE.Color()); // 池化，零每幀配置
   for(let i=0;i<FIRE_N;i++){const d=fireData[i],s=kernel.fireSrc[d.src];
     d.t+=dt*d.sp*1.15;if(d.t>1){d.t-=1;d.a=kernel.rr(0,kernel.TAU);d.r=Math.pow(kernel.rng(),.6)}
     const t=d.t,rad=.42*s.s*d.r*(1-t*.75);

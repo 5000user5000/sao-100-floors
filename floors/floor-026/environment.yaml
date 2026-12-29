@@ -22,7 +22,7 @@ climate:
   wind:
     dominant_direction: "NW"
     speed_m_s_range: [1.5, 4.5]         # [暫定]
-    gust_character: "又輕又涼的微風，剛好撥得動頭髮；山頂比低處稍強，沒有強陣風"
+    gust_character: "微風又輕又涼，剛好吹得動頭髮。山頂比低處稍強，沒有強陣風"
   weather_cycle:                        # [暫定] 沒有暴風雨，避開第 28 層
     - state: "clear"
       probability: 0.62
@@ -44,7 +44,7 @@ sensory_details:
   olfactory_scents:
     - source: "大樹下的山頂"
       intensity: 0.5
-      note: "新鮮的青草和冷空氣，靠近樹幹時多一點樹皮的苦味"
+      note: "新鮮的青草和冷空氣，靠近樹幹時，還多一點樹皮的苦味"
     - source: "領頭羊鎮"
       intensity: 0.55
       note: "剛鋸開的木頭、羊毛和熱麵包"
@@ -60,32 +60,32 @@ sensory_details:
   tactile_surfaces:
     - material: "山丘草地"
       friction: 0.62
-      temperature_feel: "草葉被太陽曬暖，撥開底下是涼的"
+      temperature_feel: "草葉曬得暖暖的，撥開來底下是涼的"
       footstep_feedback: "踩下去有彈性，幾乎沒有聲音"
     - material: "空洞帶的草皮"
       friction: 0.62
       temperature_feel: "和旁邊的草地一樣"
-      footstep_feedback: "平常和旁邊的草地沒有差別；裂線出現以後，腳下才發軟，聲音變空"
+      footstep_feedback: "平常跟旁邊的草地沒兩樣。要等裂線出現，腳下才會發軟，聲音也變得空空的"
     - material: "領頭羊鎮的石路與矮石牆"
       friction: 0.7
       temperature_feel: "向陽的一面是溫的，背陽的一面冰手"
-      footstep_feedback: "鞋底落在石頭上，短而結實"
+      footstep_feedback: "鞋底踩在石頭上，聲音短而結實"
     - material: "大樹東坡的露根"
       friction: 0.58
-      temperature_feel: "樹皮乾而粗；被山羊啃過的地方又涼又濕"
-      footstep_feedback: "活的根踩起來很實，死的根會發出細碎的裂聲"
+      temperature_feel: "樹皮又乾又粗，山羊啃過的地方又涼又濕"
+      footstep_feedback: "活根踩起來很結實，死根會發出細碎的裂聲"
     - material: "塌陷坑底的鉚接鋼板"
       friction: 0.42
       temperature_feel: "冰冷，沾著濕土"
-      footstep_feedback: "鞋跟敲下去，有很長的金屬回音"
+      footstep_feedback: "鞋跟一敲下去，金屬的回音拖得很長"
   soundscape_layers:
     ambient_bed: "輕風、草浪和大樹的葉聲"
     midground_events:
       - "頭頂小鳥細碎的叫聲"
-      - "坡下綿羊一聲一聲互相應和"
+      - "坡下的綿羊你一聲我一聲地應著"
       - "山羊的鈴聲，忽近忽遠"
       - "領頭羊鎮劈柴和關窗的聲音"
-    spatial_acoustics: "山頂開闊，沒有回音，遠處的鈴聲聽得很清楚；坑底和空響塔裡有空腔的回響"
+    spatial_acoustics: "山頂開闊，沒有回音，遠處的鈴聲聽得清清楚楚。坑底和空響塔裡，聲音會在空腔裡迴盪"
 
 # 以下為本層自訂欄位
 
@@ -121,8 +121,8 @@ hollow_system:                          # [暫定]
   flocks: {count: 8, sheep_each: 40, goats_each: 6, bells_on: "只有山羊"}
   flock_warning_radius_m: 60            # 從塌陷點量到最近一群醒著的羊
   warnings:
-    - {step: 1, lead_s: 20, needs_flock: true, audible: "鳥聲停了", visible: "小鳥離地飛起", reliable_alone: false}
-    - {step: 2, lead_s: 12, needs_flock: true, audible: "羊鈴停了，只剩風聲", visible: "山羊全部抬頭，轉過身，朝實地的那一邊踏出一步", reliable_alone: true}
+    - {step: 1, lead_s: 20, needs_flock: true, audible: "鳥叫聲停了", visible: "小鳥從地上飛起來", reliable_alone: false}
+    - {step: 2, lead_s: 12, needs_flock: true, audible: "羊鈴停了，只剩風聲", visible: "山羊全都抬起頭，轉過身，朝實地那一邊踏出一步", reliable_alone: true}
     - {step: 3, lead_s: 6, needs_flock: true, audible: "蹄聲", visible: "羊群開始跑", reliable_alone: true}
     - {step: 4, lead_s: 3, needs_flock: false, audible: "草根斷裂聲", visible: "草皮出現弧形裂線", reliable_alone: true}
   collapse:
@@ -140,7 +140,7 @@ hollow_system:                          # [暫定]
 tree_rest:                              # 坐在樹下：沒有任務、計時或次數。以下是白天、羊群還在的情形，夜裡與羊群遷走後見 README.md
   hud_fades_after_s: 5
   layers:
-    - {after_s: 0, adds: "風聲，整棵樹的葉子"}
+    - {after_s: 0, adds: "風聲，還有整棵樹的葉子聲"}
     - {after_s: 20, adds: "遠處的羊鈴，鎮上劈柴的聲音"}
     - {after_s: 45, adds: "一隻山羊走過來，在旁邊趴下"}
-    - {after_s: 90, adds: "鳥回到頭頂的枝上，雲影從西邊的牧村移到東邊的麥田"}
+    - {after_s: 90, adds: "鳥飛回頭頂的枝上，雲影從西邊的牧村移到東邊的麥田"}

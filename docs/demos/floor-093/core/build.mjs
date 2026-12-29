@@ -172,26 +172,36 @@ export { NOISE, uN2, tiled };
 
 // 擋在鏡頭和主角中間的東西用細點透掉。在視角座標裡算，實例化的樹也適用。uFocus 是主角的位置，離地 1.05 公尺。
 // 離地不到 60 公分的東西擋不到人，不透：轉移門台階上的小石齒原本會變成一塊網點
-const seeThroughAt = uFocus => m => {
-  const old = m.onBeforeCompile,
-    key = m.customProgramCacheKey?.() ?? '';
-  m.onBeforeCompile = (q, r) => {
-    old?.call(m, q, r);
-    q.uniforms.uFocus = uFocus;
-    q.vertexShader = q.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vSee;')
-      .replace('#include <project_vertex>', '#include <project_vertex>\nvSee = mvPosition.xyz;');
-    q.fragmentShader = q.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vSee; uniform vec3 uFocus;')
-      .replace(
-        '#include <clipping_planes_fragment>',
-        `#include <clipping_planes_fragment>
+// limbs：離樹根多高以上算枝條。貼近鏡頭的花會淡掉（bloomMaterial，1.6～4.6 公尺），枝條沒有跟著淡的話，像憑空伸出來的鐵條
+const seeThroughAt =
+  uFocus =>
+  (m, limbs = 0) => {
+    const old = m.onBeforeCompile,
+      key = m.customProgramCacheKey?.() ?? '';
+    m.onBeforeCompile = (q, r) => {
+      old?.call(m, q, r);
+      q.uniforms.uFocus = uFocus;
+      q.vertexShader = q.vertexShader
+        .replace('#include <common>', `#include <common>\nvarying vec3 vSee; ${limbs ? 'varying float vLimb;' : ''}`)
+        .replace(
+          '#include <project_vertex>',
+          `#include <project_vertex>\nvSee = mvPosition.xyz; ${limbs ? `vLimb = smoothstep(${limbs.toFixed(2)}, ${(limbs + 0.5).toFixed(2)}, position.y);` : ''}`,
+        );
+      q.fragmentShader = q.fragmentShader
+        .replace(
+          '#include <common>',
+          `#include <common>\nvarying vec3 vSee; uniform vec3 uFocus; ${limbs ? 'varying float vLimb;' : ''}`,
+        )
+        .replace(
+          '#include <clipping_planes_fragment>',
+          `#include <clipping_planes_fragment>
+    ${limbs ? 'if (vLimb * smoothstep(5., 2.4, length(vSee)) > fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))))) discard;' : ''}
     { vec3 f = (viewMatrix * vec4(uFocus, 1.)).xyz; float k = dot(vSee, f) / dot(f, f), d = length(vSee - f * k); if (k > 0. && k < .94 && dot(vSee - f, viewMatrix[1].xyz) > -.45 && smoothstep(1.5, .75, d / mix(.55, 1.15, k)) > fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))))) discard; }`,
-      );
+        );
+    };
+    m.customProgramCacheKey = () => key + 'see' + (limbs || '');
+    return m;
   };
-  m.customProgramCacheKey = () => key + 'see';
-  return m;
-};
 
 // 一張地圖一份：共用的時間與亮度，加上各種材質
 export function materials({ env }) {
@@ -261,14 +271,22 @@ export function materials({ env }) {
     );
   };
   // 路面的薄冰映出往北流的極光。細的亮線（1.1）與整體（.42）是層主 2026-12-25 選的：原本 2.6 與 .55，有人實玩說眩光、看不清路
-  const ice = (map, o = {}) =>
-    emit(
+  // 霜：大片大片的由雜訊決定，邊緣照霜花的圖散成羽毛（沒有載到圖就是原本模糊的一片）
+  const ice = (map, o = {}) => {
+    const rime = tile('rime');
+    return emit(
       std('#ffffff', { map, roughness: 0.82, metalness: 0.15, envMap: env, envMapIntensity: 0.3, ...o }),
-      `{ diffuseColor.rgb *= mix(.66, 1.2, n2(vW.xz * .13)); diffuseColor.rgb = mix(diffuseColor.rgb, ${GL.frost} * .5, smoothstep(.56, .78, n2(vW.xz * .42) * .6 + n2(vW.xz * 1.7) * .4) * .55); }
+      `{ diffuseColor.rgb *= mix(.66, 1.2, n2(vW.xz * .13)); ${
+        rime
+          ? `float lay = smoothstep(.4, .82, n2(vW.xz * .42) * .6 + n2(vW.xz * 1.7) * .4), fern = texture2D(uSkin, vW.xz / .82).r, fr = smoothstep(.2, .86, lay + (fern - .5) * .62 * lay); diffuseColor.rgb = mix(diffuseColor.rgb, ${GL.frost} * mix(.3, .52, fern), fr * .62);`
+          : `diffuseColor.rgb = mix(diffuseColor.rgb, ${GL.frost} * .5, smoothstep(.56, .78, n2(vW.xz * .42) * .6 + n2(vW.xz * 1.7) * .4) * .55);`
+      } }
     { float a = smoothstep(.4, .62, n2(vW.xz * vec2(.5, .3)) * .55 + n2(vW.xz * 1.9) * .3 + n2(vW.xz * 6.) * .15), q0 = vW.x + sin(vW.z * .08 + uT * .12) * .7, s = pow(n2(vec2(q0 * 1.3, vW.z * .045 - uT * .05)), 2.) * .9 + pow(n2(vec2(q0 * 7., vW.z * .06 + uT * .07)), 4.) * 1.1;
     vec3 v = normalize(cameraPosition - vW); float f = pow(1. - clamp(v.y, 0., 1.), 2.2); totalEmissiveRadiance += mix(${GL.cool}, ${GL.deep}, n2(vW.xz * vec2(.2, .03) + uT * .03)) * a * s * (.12 + f * .8) * .42 * uDim; }`,
-      'w-ice',
+      'w-ice' + (rime ? 'R' : ''),
+      rime,
     );
+  };
   return { uT, uDim, uFocus, std, world, emit, seeThrough, black, soil, ice };
 }
 
@@ -333,7 +351,8 @@ const slabMap = rnd =>
   });
 
 // 櫻樹的樹皮。rnd 由地圖給，同一張地圖每次載入都長得一樣
-export function barkMap(rnd) {
+// around、along：繞一圈、沿著長度各鋪幾次。圖和其他用樹皮的地方共用一份，顯示卡只存一次
+export function barkMap(rnd, around = 1, along = 2) {
   const rr = (a, b) => a + rnd() * (b - a);
   // 圖載不到才用畫的；亂數照樣抽，樹的位置才不會變
   const bark = canvas(128, 256, (g, w, h) => {
@@ -348,55 +367,89 @@ export function barkMap(rnd) {
   bark.repeat.set(2, 3);
   if (!stones().bark) return bark;
   bark.dispose();
-  const t = tiled(stones().bark);
+  const t = tile('bark').clone();
   // 樹幹的 UV：橫的是沿著長度，直的是繞一圈
   t.rotation = PI / 2;
-  t.repeat.set(1, 2);
+  t.repeat.set(around, along);
   return t;
 }
 // 一叢花：畫一次，樹上每一片都用它
 // tone：花的配色，預設是全層的淡紫粉；庭門用結霜的藍白（scene/court-gate.mjs）
 export function bloomMaterial(rnd, tone = BLOOM) {
-  const rr = (a, b) => a + rnd() * (b - a);
-  const map = canvas(256, 256, g => {
-    const lump = Array.from({ length: 9 }, () => [rr(62, 194), rr(62, 194), rr(22, 50)]);
-    for (let i = 0; i < 230; i++) {
+  const rr = (a, b) => a + rnd() * (b - a),
+    lump = Array.from({ length: 9 }, () => [rr(62, 194), rr(62, 194), rr(22, 50)]),
+    // 有圖的時候用不到，但亂數照樣要用掉這麼多個：後面的樹與燈都接著同一串亂數擺，少用了，整張地圖都會移位
+    dots = Array.from({ length: 230 }, (_, i) => {
       const l = lump[i % 9],
         a = rr(0, 6.3),
         r = pow(rnd(), 0.7) * l[2],
         t = clamp(rnd() * 0.7 + 0.3 - (l[1] - 128) / 300);
-      g.save();
-      g.translate(l[0] + cos(a) * r, l[1] + sin(a) * r);
-      g.rotate(rr(0, 6.3));
-      g.fillStyle = `rgb(${[0, 1, 2].map(k => mix(tone.low[k], tone.top[k], t) | 0)})`;
-      for (let k = 0; k < 5; k++) {
-        g.rotate((PI * 2) / 5);
-        g.beginPath();
-        g.ellipse(0, -4.6, 3, 5, 0, 0, 7);
-        g.fill();
-      }
-      g.restore();
-    }
-  });
+      return [l[0] + cos(a) * r, l[1] + sin(a) * r, rr(0, 6.3), t];
+    }),
+    painted = tile('blossom'),
+    map =
+      painted ??
+      canvas(256, 256, g => {
+        for (const [x, y, turn, t] of dots) {
+          g.save();
+          g.translate(x, y);
+          g.rotate(turn);
+          g.fillStyle = `rgb(${[0, 1, 2].map(k => mix(tone.low[k], tone.top[k], t) | 0)})`;
+          for (let k = 0; k < 5; k++) {
+            g.rotate((PI * 2) / 5);
+            g.beginPath();
+            g.ellipse(0, -4.6, 3, 5, 0, 0, 7);
+            g.fill();
+          }
+          g.restore();
+        }
+      });
   const m = new THREE.MeshStandardMaterial({
-    map, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 1, emissive: tone.glow, emissiveMap: map, emissiveIntensity: 0.62,
-  });
+      map,
+      alphaTest: 0.5, side: THREE.DoubleSide, roughness: 1, emissive: tone.glow, emissiveIntensity: 0.62,
+    }),
+    ink = c => ({ value: new THREE.Color().setRGB(c[0] / 255, c[1] / 255, c[2] / 255, THREE.SRGBColorSpace) });
+  // 圖是四格花團（tools/land-tex/bloom.py），一片花挑哪一格看它的位置，十字的兩面各用一格。
+  // 顏色照 look.mjs 的深淺兩色重新上，只留一點圖自己的（花心的紅、花藥的黃）：粉的與結霜的才能共用一張圖。
   // 每一片花自己的深淺（shadeBlooms）連微光一起算，不然夜裡只剩一種粉。
   // 貼近鏡頭的花縮小到消失：一片有兩公尺大，擋在眼前只看得到一塊平板，也白畫很多像素
   m.onBeforeCompile = q => {
-    q.vertexShader = q.vertexShader.replace(
-      '#include <begin_vertex>',
-      '#include <begin_vertex>\n#ifdef USE_INSTANCING\n transformed *= smoothstep(1.6, 4.6, distance(cameraPosition, (modelMatrix * instanceMatrix * vec4(0., 0., 0., 1.)).xyz));\n#endif',
-    );
-    q.fragmentShader = q.fragmentShader.replace(
-      '#include <emissivemap_fragment>',
-      '#include <emissivemap_fragment>\n#ifdef USE_INSTANCING_COLOR\n totalEmissiveRadiance *= vColor;\n#endif',
-    );
+    Object.assign(q.uniforms, { uLow: ink(tone.low), uTop: ink(tone.top), uOwn: { value: tone.own ?? 0 } });
+    q.vertexShader = q.vertexShader
+      .replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\n#ifdef USE_INSTANCING\n transformed *= smoothstep(1.6, 4.6, distance(cameraPosition, (modelMatrix * instanceMatrix * vec4(0., 0., 0., 1.)).xyz));\n#endif',
+      )
+      .replace(
+        '#include <uv_vertex>',
+        !painted
+          ? '#include <uv_vertex>'
+          : `#include <uv_vertex>
+    #ifdef USE_INSTANCING
+      { vec3 o = instanceMatrix[3].xyz; float pick = floor(fract(sin(dot(o, vec3(12.99, 3.71, 78.23))) * 43758.5) * 4.) + step(abs(position.x), .001); vMapUv = (uv + mod(floor(vec2(pick, pick * .5)), 2.)) * .5; }
+    #endif`,
+      );
+    q.fragmentShader = q.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform vec3 uLow, uTop; uniform float uOwn;')
+      .replace(
+        '#include <map_fragment>',
+        painted
+          ? `vec4 leaf = texture2D(map, vMapUv);
+    // 縮小的時候，透明的邊會越平均越淡，遠處的花就變稀：照縮了幾階補回來
+    { vec2 d = fwidth(vMapUv) * 1024.; leaf.a *= 1. + max(0., log2(max(d.x, d.y))) * .24; }
+    // 幾乎側對著鏡頭的那一面只剩一條拉長的色塊，像木板：不畫。另一面和它垂直，剛好正對著
+    { vec3 n = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))); leaf.a *= smoothstep(.1, .46, abs(dot(n, normalize(vViewPosition)))); }
+    leaf.rgb = mix(mix(uLow, uTop, smoothstep(.05, .72, dot(leaf.rgb, vec3(.3, .5, .2)))), leaf.rgb, uOwn); diffuseColor *= leaf;`
+          : 'vec4 leaf = texture2D(map, vMapUv); diffuseColor *= leaf;',
+      )
+      .replace(
+        '#include <emissivemap_fragment>',
+        'totalEmissiveRadiance *= leaf.rgb;\n#ifdef USE_INSTANCING_COLOR\n totalEmissiveRadiance *= vColor;\n#endif',
+      );
   };
-  m.customProgramCacheKey = () => 'bloom';
+  m.customProgramCacheKey = () => 'bloom' + (painted ? 'P' : '');
   return m;
 }
-// 上面的花迎著星光，淡而偏白；下面的背光，深而偏紫。of(矩陣) → 0（最低）到 1（最高）
 export function shadeBlooms(mesh, list, of, tone = BLOOM) {
   const c = new THREE.Color(),
     [a, b] = tone.shade;
@@ -473,15 +526,17 @@ export function treeShapes({ rnd, kinds, reach = 0, low = false }) {
           m = V(top.x + cos(a + 0.35) * len * 0.42, mix(h, y, 0.8) + 0.18, top.z + sin(a + 0.35) * len * 0.42),
           e = V(top.x + cos(a) * len, y + rr(-0.1, 0.3), top.z + sin(a) * len);
         list.push({
-          g: bough([top, V(mix(top.x, m.x, 0.5), mix(h, m.y, 0.65), mix(top.z, m.z, 0.5)), m, e], 0.2, 0.045, 9, 5, k + n),
+          g: bough([top, V(mix(top.x, m.x, 0.5), mix(h, m.y, 0.65), mix(top.z, m.z, 0.5)), m, e], 0.2, 0.012, 9, 5, k + n),
         });
         tips.push(m, e, m.clone().lerp(e, 0.5));
         for (let j = 0; j < 2; j++) {
           const b = a + (j ? 1 : -1) * rr(0.5, 1),
             l = rr(0.9, 1.7),
             f = m.clone().lerp(e, 0.35 + 0.3 * j),
-            q = V(f.x + cos(b) * l, f.y + rr(0.1, 0.45), f.z + sin(b) * l);
-          list.push({ g: bough([f, q], 0.075, 0.03, 3, 4, j) });
+            q = V(f.x + cos(b) * l, f.y + rr(0.1, 0.45), f.z + sin(b) * l),
+            // 小枝先往外、再往上翹，不是一根直棍
+            bend = V(f.x + cos(b + 0.5) * l * 0.55, f.y - 0.08, f.z + sin(b + 0.5) * l * 0.55);
+          list.push({ g: bough([f, bend, q], 0.062, 0.008, 5, 4, j) });
           tips.push(q);
         }
       }
@@ -500,7 +555,7 @@ export function bloomCard() {
 export function cherries({ mats, rnd, kinds = 3, low = false }) {
   const rr = (a, b) => a + rnd() * (b - a),
     bark = barkMap(rnd);
-  const wood = mats.seeThrough(mats.std('#a39aa6', { map: bark, emissive: '#2b2a33', emissiveIntensity: 0.5 })),
+  const wood = mats.seeThrough(mats.std('#a39aa6', { map: bark, emissive: '#2b2a33', emissiveIntensity: 0.5 }), 2.6),
     shapes = treeShapes({ rnd, kinds, low }).map(e => ({ ...e, trees: [] }));
   const bloom = mats.seeThrough(bloomMaterial(rnd));
   const card = bloomCard();
@@ -508,18 +563,17 @@ export function cherries({ mats, rnd, kinds = 3, low = false }) {
     q = V(0, 0, 0);
   let canopy = [];
   return {
-    grow(x, z, size = 1, thick = 4.5, y = 0) {
+    // keep = false：不種，但亂數照抽，其他的樹才會留在原位
+    grow(x, z, size = 1, thick = 4.5, y = 0, keep = true) {
       const s = shapes[Math.floor(rnd() * kinds)],
         m = at(x, y, z, 0, rr(0, 6.3), 0, size);
-      s.trees.push(m);
+      if (keep) s.trees.push(m);
       for (const t of s.tips)
         for (let i = 0; i < thick; i++) {
           const up = t.y + rr(-0.34, 0.5);
           q.set(t.x + rr(-1.1, 1.1), up, t.z + rr(-1.1, 1.1)).applyMatrix4(m);
-          blooms.push([
-            at(q.x, q.y, q.z, rr(-0.35, 0.35), rr(0, 3), rr(0, 6.3), rr(0.95, 1.7) * size),
-            (up - s.low) / (s.high - s.low),
-          ]);
+          const card = at(q.x, q.y, q.z, rr(-0.35, 0.35), rr(0, 3), rr(0, 6.3), rr(0.95, 1.7) * size);
+          if (keep) blooms.push([card, (up - s.low) / (s.high - s.low)]);
         }
     },
     // 遠處的山坡：只有一團花，沒有樹幹
@@ -661,6 +715,23 @@ export function starDust({ mats, rnd, path, wide = 48, count = 5200, clouds = 13
   return root;
 }
 
+// 晶燈裡的晶石：八個面各有深淺，中間透出光，邊緣偏藍。不吃燈光，夜裡才亮得起來。size：晶石的半徑幾公尺
+export function gem(color, size = 0.16) {
+  const m = new THREE.MeshBasicMaterial({ color });
+  m.onBeforeCompile = q => {
+    q.vertexShader = q.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vEye, vOwn;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvEye = mvPosition.xyz; vOwn = position;');
+    q.fragmentShader = q.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vEye, vOwn;').replace(
+      '#include <opaque_fragment>',
+      `{ vec3 n = normalize(cross(dFdx(vEye), dFdy(vEye))); float face = abs(dot(n, normalize(vEye))), heart = exp(-dot(vOwn, vOwn) * ${(2.6 / (size * size)).toFixed(1)});
+      outgoingLight *= mix(vec3(.09, .27, .74), vec3(1.25, 1.3, 1.3), clamp(face * face * .85 + heart * .45, 0., 1.)); }
+      #include <opaque_fragment>`,
+    );
+  };
+  m.customProgramCacheKey = () => 'gem' + size;
+  return m;
+}
 // 燈的光暈與地上的光池。不是真的燈，幾百盞也只多兩次繪製。list：[x, y, z, 半徑, 顏色, 亮度]；flat：平躺在地上
 export function halos({ mats, list, flat = false, name = 'halos' }) {
   const g = new THREE.InstancedBufferGeometry(),

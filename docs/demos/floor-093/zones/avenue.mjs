@@ -1,6 +1,5 @@
 // 櫻並木道：六具空甲擋路、北段有花影。規則在 avenue/duel.mjs、shade.mjs，走路與鏡頭在 core/walk-zone.mjs。
 import { quality } from '../core/env.mjs';
-import { AMOUNT } from '../core/petal-amount.mjs';
 import * as THREE from 'three';
 import { createWalkZone } from '../core/walk-zone.mjs';
 import { CFG } from '../rules/config.mjs';
@@ -12,12 +11,12 @@ import { buildAvenue, ROAD, along, open } from '../road/avenue.mjs';
 import { frostAt } from '../road/road-map.mjs';
 import { buildArmour, armourPose } from '../road/armour.mjs';
 import { createAhead } from '../road/armour-strike.mjs';
-import { arcOf } from '../core/strike-fx.mjs';
+import { createSlit } from '../core/petal-slit.mjs';
+import { createSweep } from '../core/sweep.mjs';
 import { landings } from '../scene/floor-plan.mjs';
 import { withStones } from '../scene/waystone.mjs';
-import { sin, cos, min, max, PI, atan2, hypot, round, clamp, mix, smooth, ease, clockText } from '../core/math.mjs';
-const { FOES, MOVES } = D,
-  SLIT = { low: 6000, mid: 8000, high: 10500 };
+import { sin, cos, min, max, PI, hypot, round, clamp, mix, smooth, ease, clockText } from '../core/math.mjs';
+const { FOES, MOVES } = D;
 const PLACES = [
   [104, 'w.northGate'],
   [-60, 'w.roadS'],
@@ -64,7 +63,8 @@ export const createZone = ctx =>
     build({ env, ctx }) {
       const dawn = ctx.world.cleared;
       const a = buildAvenue({ env });
-      a.scene.add(createFarHill({ dawn }));
+      // 櫻花山的山腳離路只有幾十公尺：從路旁慢慢升起
+      a.scene.add(createFarHill({ dawn, foot: x => smooth((-46 - x) / 150) }));
       if (dawn)
         // 打贏團長之後：極光墜下、晶燈熄滅、櫻花落盡
         a.scene.traverse(o => {
@@ -108,25 +108,9 @@ function actors({ zone, env, scene, ctx, stage }) {
     { fx, arc, S, U, sfx, num, say } = zone,
     H = (x, z) => zone.height(x, z);
   const ahead = [];
-  // 出手的那一格：弧光照兵器尖端實際走的路畫（和主角同一套），突刺畫一道短的刺光。空甲是紅的，花影是藍的
-  const swept = new Set(),
-    path = new Map(),
-    tip = new THREE.Vector3();
-  function sweep(body, e, long, { stab = false, half = 1.35, color = '#ff9c86' } = {}) {
-    const g = body.sword.group;
-    g.updateWorldMatrix(true, false);
-    tip.set(0, long, 0).applyMatrix4(g.matrixWorld);
-    if (!path.has(body)) path.set(body, { end: tip.clone(), way: new THREE.Vector3() });
-    // 打中時遊戲會頓一下，那一格刀沒有動：揮的方向用上一次真的有在動的
-    const { end, way } = path.get(body);
-    if (tip.distanceTo(end) > 0.08) way.copy(tip).sub(end);
-    end.copy(tip);
-    if (!swept.delete(body)) return;
-    const at = { x: body.root.position.x, z: body.root.position.z, f: e.f },
-      look = { color, ink: 0.35, power: 0.85 };
-    if (stab) arc.strikes.lance({ ...at, y: tip.y, reach: Math.hypot(tip.x - at.x, tip.z - at.z) + 0.25, width: 0.3, ...look });
-    else if (way.lengthSq() > 0) arc.strikes.slash({ ...arcOf(at, tip, way), half, inner: 0.5, ...look });
-  }
+  // 出手的那一格畫弧光。空甲是紅的，花影是藍的
+  const swept = createSweep(arc),
+    slit = createSlit({ U, camera: ctx.camera });
   const armours = FOES.map((d, i) => {
     const a = buildArmour({ i, kind: d.kind, v: FOES.slice(0, i).filter(o => o.kind === d.kind).length, env, low: quality.low });
     scene.add(a.root, a.world);
@@ -159,7 +143,6 @@ function actors({ zone, env, scene, ctx, stage }) {
     glint = '',
     hush = 0,
     clear = 0,
-    dense = 0,
     G = null;
   hud.marks?.(FOES.map(d => along(d.z)));
   const ON = {
@@ -227,12 +210,12 @@ function actors({ zone, env, scene, ctx, stage }) {
         S.shake = max(S.shake, 0.3);
         sfx('burst', { gain: 0.6 });
         fx.spark(b.goal.x, 0.3, b.goal.z, '#9fd8ea', 2.2);
-      } else if (e.m !== 3 && !m.thrown) swept.add(armours[e.i]);
+      } else if (e.m !== 3 && !m.thrown) swept.arm(armours[e.i]);
     },
     again: e => {
       const m = MOVES[e.m];
       sfx(m.thrown ? 'dodge' : 'strike');
-      if (!m.thrown) swept.add(armours[e.i]);
+      if (!m.thrown) swept.arm(armours[e.i]);
     },
     leap: () => sfx('gust', { gain: 0.7 }),
     parry: e => {
@@ -303,7 +286,7 @@ function actors({ zone, env, scene, ctx, stage }) {
         sfx('skill-hit', { rate: 1 + e.n * 0.23 });
         return fx.side(e.n, b, b.f);
       }
-      swept.add(ghosts.bodies[e.i]);
+      swept.arm(ghosts.bodies[e.i]);
     },
     beat: e => {
       sfx('win', { gain: 0.6 });
@@ -335,7 +318,8 @@ function actors({ zone, env, scene, ctx, stage }) {
       G = g;
       seen = new Set();
       glint = '';
-      hush = clear = dense = 0;
+      hush = clear = 0;
+      slit.reset();
       for (const a of armours) a.reset();
       ghosts.reset();
       settle(g);
@@ -389,7 +373,7 @@ function actors({ zone, env, scene, ctx, stage }) {
         a.pose(to, rate, dt);
         a.update(dt);
         a.follow(e, dt);
-        sweep(a, e, a.point, { stab: [0, 2, 13, 14].includes(e.m), half: e.m === 10 ? PI * 0.9 : 1.35 });
+        swept.step(a, e, a.point, { stab: [0, 2, 13, 14].includes(e.m), half: e.m === 10 ? PI * 0.9 : 1.35 });
       });
       g.foes.forEach(e => {
         if (e.state !== 'tele' && e.state !== 'strike') return;
@@ -408,7 +392,7 @@ function actors({ zone, env, scene, ctx, stage }) {
       });
       ghosts.update(g, dt, clock);
       g.shades.forEach(
-        (e, i) => ghosts.bodies[i].root.visible && sweep(ghosts.bodies[i], e, ghosts.bodies[i].sword.tip, { color: '#7fc4f5' }),
+        (e, i) => ghosts.bodies[i].root.visible && swept.step(ghosts.bodies[i], e, ghosts.bodies[i].sword.tip, { color: '#7fc4f5' }),
       );
       const mv = foe && D.moveOf(foe),
         body = foe && (foe.mv ? ghosts.bodies[foe.i] : armours[foe.i]);
@@ -430,27 +414,15 @@ function actors({ zone, env, scene, ctx, stage }) {
       const near = min(...G.shades.filter(e => e.state !== 'gone').map(e => D.dist(e, p)), 99),
         mv = foe && D.moveOf(foe),
         gap = foe && mv.evade === 'gap' && (foe.state === 'tele' || foe.state === 'strike'),
-        slit = foe?.i === 5 && !foe.mv && lock,
-        cam = ctx.camera.position;
+        six = foe?.i === 5 && !foe.mv && lock;
       hush += (smooth((SHADE.hint + 4 - near) / 12) - hush) * ease(2.5, dt);
       clear += ((open(p.z) || open(p.z - 10) ? 1 : 0) - clear) * ease(1.2, dt);
-      dense += ((slit && gap ? 1 : 0) - dense) * ease(slit && gap ? 7 : 1.6, dt);
-      const n = calm * (1 - 0.8 * hush) * (1 - 0.55 * clear);
-      if (slit) {
-        const a = atan2(cam.x - foe.x, cam.z - foe.z),
-          rx = cos(a),
-          rz = -sin(a);
-        U.uB.value.set(foe.x, 0, foe.z);
-        U.uYaw.value = a;
-        if (gap && foe.state === 'tele') {
-          U.uAng.value = foe.gapDir;
-          U.uP.value.set(foe.x, 1.35, foe.z);
-          U.uD.value.set(rx * cos(foe.gapDir), sin(foe.gapDir), rz * cos(foe.gapDir));
-          U.uOpen.value = min(1, foe.t / 0.3);
-          U.uFade.value = 1;
-        }
-      }
-      return mix(n, max(n, AMOUNT * (SLIT[prefs.density] ?? SLIT.mid)), dense);
+      return slit.step(dt, calm * (1 - 0.8 * hush) * (1 - 0.55 * clear), {
+        who: six ? foe : null,
+        cut: gap && foe.state === 'tele' ? { ang: foe.gapDir, open: foe.t / 0.3 } : null,
+        many: six && gap,
+        density: prefs.density,
+      });
     },
     report() {
       const st = G.stats;

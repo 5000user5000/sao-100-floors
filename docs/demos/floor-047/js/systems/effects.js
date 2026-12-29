@@ -7,7 +7,7 @@
  */
 
 let kernel;
-let _fxM,_fxQ,_fxE,_fxP,_fxS; /* updateFX 預配置暫存，避免每幀 new Matrix4/Quaternion/Euler/Vector3 */
+let _fxM,_fxQ,_fxE,_fxP,_fxS;const _burstC={c:null,cc:null}; /* burst 暫存 Color，避免每粒子 clone 配置 */ /* updateFX 預配置暫存，避免每幀 new Matrix4/Quaternion/Euler/Vector3 */
 function _fxTemps(){if(!_fxM){_fxM=new kernel.THREE.Matrix4();_fxQ=new kernel.THREE.Quaternion();_fxE=new kernel.THREE.Euler();_fxP=new kernel.V3();_fxS=new kernel.V3()}return _fxM}
 
 
@@ -34,14 +34,15 @@ function buildFX(){
 }
 
 function burst(x,y,z,n,col,speed,life,grav,up){
-  const c=new kernel.THREE.Color(col),cols=kernel.FX.sparks.geometry.attributes.color;
+  if(!_burstC.c){_burstC.c=new kernel.THREE.Color();_burstC.cc=new kernel.THREE.Color()}
+  const c=_burstC.c.set(col),cols=kernel.FX.sparks.geometry.attributes.color;
   for(let i=0;i<n;i++){
     const s=kernel.FX.sparkDat[kernel.FX.sparkI],idx=kernel.FX.sparkI;kernel.FX.sparkI=(kernel.FX.sparkI+1)%kernel.FX.sparkDat.length;
     const a=kernel.rr(0,kernel.TAU),e=kernel.rr(-.5,1.1),sp=(speed||3)*kernel.rr(.35,1.15);
     s.t=0;s.life=(life||.8)*kernel.rr(.6,1.25);s.grav=grav===undefined?-4:grav;
     s.pos.set(x+kernel.rr(-.15,.15),y+kernel.rr(-.15,.15),z+kernel.rr(-.15,.15));
     s.vel.set(Math.cos(a)*Math.cos(e)*sp,Math.sin(e)*sp+(up||0),Math.sin(a)*Math.cos(e)*sp);
-    const cc=c.clone().offsetHSL(kernel.rr(-.03,.03),0,kernel.rr(-.08,.14));
+    const cc=_burstC.cc.copy(c).offsetHSL(kernel.rr(-.03,.03),0,kernel.rr(-.08,.14));
     cols.setXYZ(idx,cc.r,cc.g,cc.b);
   }
   cols.needsUpdate=true;

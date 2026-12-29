@@ -151,11 +151,13 @@ function damageCreature(c,dmg,heavy,hitP){
   let dx=c.pos.x-kernel.P.pos.x,dz=c.pos.z-kernel.P.pos.z;const d=Math.hypot(dx,dz)||1;
   const knock=(heavy?8:5.2)/(c.type==="youngsnake"?1.8:c.type==="lizard"?1.3:1);
   c.vel.x+=dx/d*knock;c.vel.z+=dz/d*knock;
-  kernel.burst(hitP,heavy?58:38,{cols:[0x9feaff,0xffffff,0xffd9a0,0xff8a34],
+  const _seg=(kernel.P.atkIdx||0)+1,_segCol=kernel.skillVfx?kernel.skillVfx.segColors[kernel.P.atkIdx||0]:0x9feaff;
+  kernel.burst(hitP,heavy?58:38,{cols:[_segCol,0xffffff,0xffd9a0,0xff8a34],
     s0:2.5,s1:heavy?10:7.5,g:8,life:.8});
   kernel.spawnShards(hitP,heavy?10:6,[0xbdf4ff,0xffffff,0x7df2ff],.65);
   if(c.type==="youngsnake"||c.type==="lizard")kernel.SFX.clang(heavy);else kernel.SFX.straw();
-  kernel.hitstop=heavy?.1:.06;kernel.P.shake=Math.max(kernel.P.shake,heavy?.42:.24);
+  if(!(kernel.skillVfx&&kernel.skillVfx.hit(hitP.x,hitP.y,hitP.z,kernel.P.yaw,_seg,{heavy})))
+    {kernel.hitstop=heavy?.1:.06;kernel.P.shake=Math.max(kernel.P.shake,heavy?.42:.24)}
   kernel.damageNum(hitP.clone().add(new kernel.V3(0,.75,0)),String(Math.round(dmg*43)),heavy);
   if(c.hp<=0)killCreature(c);
   return true;

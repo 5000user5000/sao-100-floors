@@ -27,7 +27,37 @@ human_reviewed: false
 - **別人在資產倉的 `main` 改檔、刪檔，也不影響已上線的樓層**，因為讀的是舊 commit。會影響的是清掉歷史，見[絕對不要做](#絕對不要做)。
 - **以主倉的清單為準**。要查哪個檔案是誰的、用哪一版，看清單，不看資產倉的最新版。
 
-搬出去是因為 GitHub Pages 的網站上限是 [1 GB](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits)，而且二進位檔每改一次，舊版就永久留在 Git 歷史裡。移除原檔會縮小網站，但**不會縮小 Git 歷史**，所以新素材最好一開始就不要加入 Git。
+搬出去是因為 GitHub Pages 只部署 `docs/`（見 [`pages.yml`](../../../.github/workflows/pages.yml)；`floors/`、`assets/`、`scripts/`、`.github/` 都不會進網站），網站上限是 [1 GB](https://docs.github.com/en/pages/getting-started-with-github-pages/github-pages-limits)，而且二進位檔每改一次，舊版就永久留在 Git 歷史裡。移除原檔會縮小網站，但**不會縮小 Git 歷史**，所以新素材最好一開始就不要加入 Git。
+
+各工具與自動流程的分工：
+
+- **載入器（[`assets.js`](assets.js)）**：本機預覽（`localhost` / 區網）一定先讀磁碟上的檔案；線上先讀瀏覽器快取（SHA-256），再讀資產倉鎖定的 40 位 commit，全部失敗才退回主倉同路徑。
+- **CI（[`validate.yml`](../../../.github/workflows/validate.yml)）**：`asset_manifest.mjs --check` 核對清單與資產倉（**兩邊都有的檔案必須位元一致**）；`asset_index.mjs --check-deleted` 會在 PR 提示跨層引用警示（不阻擋合併）。
+- **備份與首頁索引（[`asset-backup.yml`](../../../.github/workflows/asset-backup.yml)、[`hf-readme-sync.yml`](../../../.github/workflows/hf-readme-sync.yml)）**：備份排程只拉取 `scripts/`、`docs/shared/assets/` 與 `asset-manifest.json`，把未備份的檔案從資產倉存進 GitHub Releases；已搬樓層的即時狀態見[資產倉首頁的樓層索引](https://huggingface.co/datasets/sao-100-floors/sao-100-floors-assets)。
+
+## 哪些要搬、哪些不要搬
+
+搬移範圍限於 `docs/demos/`、`docs/shared/`、`docs/creature-library/` 底下（[`asset_manifest.mjs`](../../../scripts/asset_manifest.mjs) 的 `prefixOf` 僅支援這三個前綴）。
+
+### ✅ 要搬出去的（程式已改走 `createAssets` 且來源授權明確）
+
+- **工具會自動掃描的類型**（依 [`scripts/asset_index.mjs`](../../../scripts/asset_index.mjs) 的 `EXTENSIONS`）：
+  - **3D 模型**：`.glb`（優先；避免引用外部貼圖的 `.gltf`）、`.vrm`、`.fbx`、`.obj`
+  - **貼圖與圖片**：`.webp`、`.png`、`.jpg`、`.jpeg`、`.hdr`、`.ktx2`、`.gif`、`.avif`、`.exr`
+  - **音訊**：`.ogg`、`.mp3`、`.wav`、`.opus`、`.m4a`（在 The Seed 場景頁框內須用 `assets.bytes()`，不要用 `blobUrl()`）
+  - **短片與字型**：`.mp4`、`.webm`（僅短片）、`.woff2`、`.woff`、`.ttf`、`.otf`
+- **大型二進位資料檔（須逐檔指定上傳）**：例如 `.bin`（如第 15 層 `disc/data/*.bin`）、`.v32`（如第 32 層 `market.v32`）、`.bin.gz` / `.gz`（如第 43 層 `light/*.bin.gz`）。這類格式**不會**被 `asset_upload.mjs` 自動掃描，即使傳入資料夾路徑也會被濾掉；**第一次上傳必須在指令後面列出確切檔名**（登記進清單後，後續更新才會自動偵測）。與 `.json` 成對使用的檔案請同一次上傳登記。
+
+### ❌ 留在主倉（不要搬進資產倉）
+
+- **程式碼、網頁與文字設定**（`asset_index.mjs` 的 `NOT_ASSET`）：`.js` / `.mjs` / `.cjs` / `.ts` / `.html` / `.css` / `.json` / `.md` / `.txt` / `.yaml` / `.csv` / `.svg` / `.map` / `.py` / `.sh` / `.glsl` / `.wgsl` / `.frag` / `.vert` / `.webmanifest`，例如樓層設定檔（`packs.json`）、`vendor/` 內的 loader / Three.js JS 與授權檔。
+- **`asset-manifest.json` 清單檔**：必須留在 Git，鎖定 40 位 `revision`、`bytes`、`sha256`、`author`、`license`（及選填 `note`）。
+- **別層正在直接引用的檔案**：引用方改用 `createAssets` 指向原樓層清單（見 [NAMING.md](NAMING.md#放哪裡)）之前，第二個 PR 必須先留在主倉（例如第 90 層暫留供第 68 層借用的檔案）。兩邊同時存在時，更新要一起改。
+- **來源或授權不明的檔案**：確認前不可上傳。
+- **不進 Pages 部署的目錄**：`floors/` 設計文檔與圖檔、`assets/`、`scripts/`、`.github/` 等。
+- **不適合放資產倉的檔案**：製作原始檔（`.blend` / `.psd`，改放 GitHub Releases）、長影片、還會大改的半成品（見 [NAMING.md](NAMING.md#不適合放進來的)），以及隨 `vendor/` 程式走的解碼器（如 `basis_transcoder.wasm`）。
+
+> 註：資產倉 `.gitattributes` 目前以 Git LFS 追蹤常見二進位格式（`.glb`、`.ktx2`、`.hdr`、`.v32`、`.bin`、`.gz`、`.webp`、`.png`、`.jpg`、`.jpeg`、`.gif`、`.ogg`、`.mp3`、`.wav`、`.mp4`、`.webm`）；搬移前若用到其他副檔名（例如 `.avif`、`.exr`、`.woff2`、`.idx`），請先確認上傳後與載入器讀取正常。`floor-000/` 為載入器檢查檔，不可刪除。
 
 ## 搬一層的流程
 

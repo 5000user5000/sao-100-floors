@@ -12,6 +12,66 @@
 <link rel="stylesheet" href="./css/touch.css" />
 <link rel="stylesheet" href="./css/expansion.css" />
 <link rel="stylesheet" href="./css/boss.css" />
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+<!-- 載入最佳化：60+ ES module 原本由 main.js 逐層發現、逐檔請求（githack 等
+     預覽主機每檔延遲疊加成數十秒）；modulepreload 讓瀏覽器一開始就平行抓全部。 -->
+<link rel="modulepreload" href="./js/characters/boss-ironlord.js" />
+<link rel="modulepreload" href="./js/characters/face.js" />
+<link rel="modulepreload" href="./js/characters/figure-core.js" />
+<link rel="modulepreload" href="./js/characters/garments.js" />
+<link rel="modulepreload" href="./js/characters/hair.js" />
+<link rel="modulepreload" href="./js/characters/monsters.js" />
+<link rel="modulepreload" href="./js/characters/npcs.js" />
+<link rel="modulepreload" href="./js/characters/player.js" />
+<link rel="modulepreload" href="./js/characters/weapons.js" />
+<link rel="modulepreload" href="./js/characters/white-wyrm.js" />
+<link rel="modulepreload" href="./js/config.js" />
+<link rel="modulepreload" href="./js/core/context.js" />
+<link rel="modulepreload" href="./js/core/renderer.js" />
+<link rel="modulepreload" href="./js/core/shared-modules.js" />
+<link rel="modulepreload" href="./js/main.js" />
+<link rel="modulepreload" href="./js/sky-preset.js" />
+<link rel="modulepreload" href="./js/systems/audio.js" />
+<link rel="modulepreload" href="./js/systems/boss-polish.js" />
+<link rel="modulepreload" href="./js/systems/boss.js" />
+<link rel="modulepreload" href="./js/systems/collision.js" />
+<link rel="modulepreload" href="./js/systems/daynight.js" />
+<link rel="modulepreload" href="./js/systems/dialogue.js" />
+<link rel="modulepreload" href="./js/systems/expansion-logic.js" />
+<link rel="modulepreload" href="./js/systems/expansion.js" />
+<link rel="modulepreload" href="./js/systems/furniture.js" />
+<link rel="modulepreload" href="./js/systems/input.js" />
+<link rel="modulepreload" href="./js/systems/interaction.js" />
+<link rel="modulepreload" href="./js/systems/loop.js" />
+<link rel="modulepreload" href="./js/systems/minigames.js" />
+<link rel="modulepreload" href="./js/systems/npc-schedule.js" />
+<link rel="modulepreload" href="./js/systems/particles.js" />
+<link rel="modulepreload" href="./js/systems/skill-vfx.js" />
+<link rel="modulepreload" href="./js/systems/sky-bridge.js" />
+<link rel="modulepreload" href="./js/systems/sky-system.js" />
+<link rel="modulepreload" href="./js/systems/weapon-shop.js" />
+<link rel="modulepreload" href="./js/ui/expansion-ui.js" />
+<link rel="modulepreload" href="./js/ui/hud.js" />
+<link rel="modulepreload" href="./js/ui/labels.js" />
+<link rel="modulepreload" href="./js/ui/shared-hud.js" />
+<link rel="modulepreload" href="./js/ui/shared-menu.js" />
+<link rel="modulepreload" href="./js/utils/fog.js" />
+<link rel="modulepreload" href="./js/utils/math.js" />
+<link rel="modulepreload" href="./js/world/art-polish.js" />
+<link rel="modulepreload" href="./js/world/building-parts.js" />
+<link rel="modulepreload" href="./js/world/canyon.js" />
+<link rel="modulepreload" href="./js/world/expansion-places.js" />
+<link rel="modulepreload" href="./js/world/exploration.js" />
+<link rel="modulepreload" href="./js/world/fortress.js" />
+<link rel="modulepreload" href="./js/world/geometry.js" />
+<link rel="modulepreload" href="./js/world/shared-models.js" />
+<link rel="modulepreload" href="./js/world/sky.js" />
+<link rel="modulepreload" href="./js/world/snowfield.js" />
+<link rel="modulepreload" href="./js/world/teleport-gate.js" />
+<link rel="modulepreload" href="./js/world/terrain.js" />
+<link rel="modulepreload" href="./js/world/textures.js" />
+<link rel="modulepreload" href="./js/world/town.js" />
+<link rel="modulepreload" href="./js/world/walls-gates.js" />
 <script type="importmap">
 {
   "imports": {
@@ -129,6 +189,10 @@
 <div id="err"></div>
 
 <dialog id="ac-sheet" aria-label="共用角色選單"></dialog>
+<script>
+/* load-watchdog：loading 超過 18 秒還沒消失就顯示秒數與重新整理按鈕，不卡死無提示 */
+(function(){var t0=Date.now();var iv=setInterval(function(){var l=document.getElementById('loading');if(!l||l.classList.contains('gone')){clearInterval(iv);return;}var s=Math.round((Date.now()-t0)/1000);if(s>=18){var m=document.getElementById('loadmsg');if(m&&!document.getElementById('load-retry')){m.textContent='載入較久（'+s+' 秒），網路慢或模組未回應。';var b=document.createElement('button');b.id='load-retry';b.textContent='重新整理';b.style.cssText='margin-top:12px;padding:8px 20px;border-radius:999px;border:1px solid #c9a96e;background:rgba(20,24,32,.85);color:#e6ce9e;cursor:pointer';b.onclick=function(){location.reload()};m.parentNode.appendChild(b);}}},1000);})();
+</script>
 <script type="module" src="./js/main.js"></script>
   <a id="sao-seo-backlink" href="../../" style="position:fixed;bottom:8px;left:50%;transform:translateX(-50%);z-index:25;padding:4px 12px;border-radius:999px;background:rgba(8,10,14,0.72);border:1px solid rgba(201,169,110,0.38);color:#e6ce9e;font-family:monospace;font-size:11px;letter-spacing:0.06em;text-decoration:none;opacity:0.74;backdrop-filter:blur(8px);white-space:nowrap;" title="返回 SAO 100 Floors 百層觀測塔">🏰 SAO 100 Floors 觀測塔 ↗</a>
 </body>

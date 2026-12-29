@@ -49,16 +49,19 @@ import * as x2 from './world/exploration.js';
 import * as x3 from './ui/expansion-ui.js';
 import * as x4 from './systems/npc-schedule.js';
 import * as x5 from './systems/expansion.js';
+import * as mFurniture from './systems/furniture.js';
 import * as m32 from './characters/boss-ironlord.js';
 import * as mPolish from './systems/boss-polish.js';
 import * as m33 from './systems/boss.js';
 import * as mWeapon from './systems/weapon-shop.js';
+import * as mSkillVfx from './systems/skill-vfx.js'; /* 技能1/2/3共用劍光/feel橋接 */
 
 import * as mSharedMenu from './ui/shared-menu.js';
 import * as mSharedHud from './ui/shared-hud.js';
 import * as mSharedModels from './world/shared-models.js';
+import * as mBeautify from './world/beautify-055.js';
 
-const modules = [mSharedMenu, m0, m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11, m12, m13, mArt, m14, m15, m16, m17, m18, m19, m20, m21, m22, m23, m24, m25, m26, m27, m28, m29, m30, mSky, mSkyBridge, x1, x2, x3, x4, x5, m32, m33, mWeapon, m31, mSharedHud, mSharedModels];
+const modules = [mSharedMenu, m0, m1, m2, m3, m4, m5, m6, m7, m8, m9, m10, m11, m12, m13, mArt, m14, m15, m16, m17, m18, m19, m20, m21, m22, m23, m24, m25, m26, m27, m28, m29, m30, mSky, mSkyBridge, x1, x2, x3, x4, x5, mFurniture, m32, m33, mWeapon, mSkillVfx, m31, mSharedHud, mSharedModels, mBeautify];
 
 // 原單檔把 Three.js 與 addons 打包成全域 THREE；模組版用 importmap 載入，
 // 再組回同形狀的物件，場景程式碼一行不用改。
@@ -77,7 +80,15 @@ loadSharedModules(kernel, { floorNumber: 55, floorTitle: '鋼鐵要塞格朗札�
 modules.splice(modules.indexOf(m32), 0, mPolish); // Boss 打磨演出（55）
 // 兩階段組裝：先註冊全部函數（等同原閉包函數提升），再依序初始化。
 for (const m of modules) m.register(kernel);
-for (const m of modules) await m.init(kernel);
+/* 載入最佳化（2026-12-27 實玩回報 NOW LOADING 太久）：共用選單/HUD/模型/天空
+   都要動態 import docs/shared 大模組，原本依序 await 會擋住場景建置、loading
+   訊息一直停在第一句。改為不阻塞：同步部分照常立即執行，遠端 import 背景
+   完成後自動接上，失敗只少該效果（各模組本身已有 fallback）。 */
+const NON_BLOCKING = new Set([mSharedMenu, mSharedHud, mSharedModels, mSkyBridge, mBeautify]);
+for (const m of modules) {
+  if (NON_BLOCKING.has(m)) void Promise.resolve().then(() => m.init(kernel)).catch(e => console.info('[load] 非關鍵模組略過', e));
+  else await m.init(kernel);
+}
 
 // 共用光影管線（floor-001 aincrad-lighting）在場景就緒後接入，
 // 軟體渲染或 ?lighting=legacy 時自動退回原本的渲染路徑。

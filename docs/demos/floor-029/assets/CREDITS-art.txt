@@ -26,7 +26,7 @@
     js/cine.js 的燈光體積、js/air.js 的三層雪、浮塵、飛鳥，參考第 68 層（docs/demos/floor-068，MIT，SAO 100 Floors Contributors），重寫。
     vendor/smooth/：做法學第 74 層與第 61 層（MIT，SAO 100 Floors Contributors）；解析度調整直接引用 docs/shared/dynres。授權全文見 vendor/smooth/LICENSE-CODE.txt。
 12. 主角：計畫共用模型 docs/shared/models/players/hero_kirito.glb、hero_kirito_low.glb（CC BY-SA 4.0，SAO 100 Floors Contributors）。
-    直接讀取原檔，不複製。js/hero.js 在載入後把 46 骨的權重合併到本層的 17 根動作骨，大衣的骨頭保留。
+    直接讀取原檔，不複製。js/hero.js 在載入後把關節轉正，46 根骨全部保留。
 13. 直接引用的計畫共用模組（MIT，SAO 100 Floors Contributors）：docs/shared 的 aincrad-save、avatar/expression、camera/see-through、dynres、feel、fps-meter、phone、sky、sword-trail、link-start-login。
     js/batch.js 照 docs/guides/web3d-optimization-guide.md 寫。js/avatar.js、js/face.js、js/folk.js、js/hero.js 以 MIT 釋出。
 14. rowan、beran、hedda、tavi 的底模依序是 npc_town_gate_guard、npc_potion_crystal_merchant、npc_female_blacksmith_classic、npc_intel_ranger（CC BY-SA 4.0，SAO 100 Floors Contributors）。

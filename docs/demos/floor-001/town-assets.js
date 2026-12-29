@@ -217,11 +217,17 @@ export function createTownPBRMaterials(windTimeUniform, { snowMix = 0 } = {}) {
     metalness: 0.04
   }), { groundAoH: 2.0, groundAoStr: 0.32, macroStr: 0.15 });
 
+  const cloneRepeat = (tex, rx, ry) => {
+    const c = tex.clone();
+    c.repeat.set(rx, ry);
+    c.needsUpdate = true;
+    return c;
+  };
   const labyrinthStoneMat = new THREE.MeshStandardMaterial({
-    map: loadPbrMap('castle_stone_diff.webp', 8, 12, true),
-    normalMap: loadPbrMap('castle_stone_nor.webp', 8, 12, false),
+    map: cloneRepeat(limestoneMat.map, 8, 12),
+    normalMap: cloneRepeat(limestoneMat.normalMap, 8, 12),
     normalScale: new THREE.Vector2(1.5, 1.5),
-    roughnessMap: loadPbrMap('castle_stone_rough.webp', 8, 12, false),
+    roughnessMap: cloneRepeat(limestoneMat.roughnessMap, 8, 12),
     color: 0x6c7382,
     roughness: 0.84,
     metalness: 0.12
@@ -229,10 +235,10 @@ export function createTownPBRMaterials(windTimeUniform, { snowMix = 0 } = {}) {
 
   // --- F. Dark Slate Gothic Roof + Burnished Brass + Wrought Iron + Real Aged Dark Oak ---
   const slateRoofMat = new THREE.MeshStandardMaterial({
-    map: loadPbrMap('roof_diff.webp', 3, 2, true),
-    normalMap: loadPbrMap('roof_nor.webp', 3, 2, false),
+    map: terracottaMat.map,
+    normalMap: terracottaMat.normalMap,
     normalScale: new THREE.Vector2(1.35, 1.35),
-    roughnessMap: loadPbrMap('roof_rough.webp', 3, 2, false),
+    roughnessMap: terracottaMat.roughnessMap,
     color: 0x45546b,
     roughness: 0.62,
     metalness: 0.28

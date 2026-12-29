@@ -13,6 +13,25 @@ function colCircle(x,z,r,y0,y1){kernel.colliders.push({x,z,r,y0,y1})}
 
 function colBox(x,z,hw,hd,ry,y0,y1){kernel.colliders.push({x,z,hw,hd,ry:ry||0,cos:Math.cos(ry||0),sin:Math.sin(ry||0),y0,y1})}
 
+/* 戶外平台支撐清單（2026-12-27 修復 3/4/6）：圓台 {x,z,r,rIn?,top} / 方台 {x,z,hw,hd,ry,top}，
+ * top 為絕對世界 Y。floorSupport 取「頂面 <= refY+0.62（一步可上）」的最高平台，
+ * 轉移門階/白石花床階/石基頂/門口台階/噴泉邊/長椅/花壇/攤位櫃台共用。 */
+function addPlatform(p){(kernel.platforms=kernel.platforms||[]).push(
+  {x:p.x,z:p.z,r:p.r,rIn:p.rIn||0,hw:p.hw,hd:p.hd,ry:p.ry||0,
+   cos:Math.cos(p.ry||0),sin:Math.sin(p.ry||0),top:p.top})}
+function platformTop(x,z,refY){
+  let best=-Infinity;
+  for(const p of kernel.platforms||[]){
+    if(p.top>refY+0.62||p.top<=best)continue;
+    const dx=x-p.x,dz=z-p.z;
+    if(Math.abs(dx)>8.5||Math.abs(dz)>8.5)continue;
+    if(p.r!==undefined){const d=Math.hypot(dx,dz);if(d<=p.r&&d>=p.rIn)best=p.top}
+    else{const lx=dx*p.cos-dz*p.sin,lz=dx*p.sin+dz*p.cos;
+      if(Math.abs(lx)<=p.hw&&Math.abs(lz)<=p.hd)best=p.top}
+  }
+  return best;
+}
+
 function resolveCollisions(p,rad,extra,refY){ /* refY: 角色腳底高度，樓上家具不擋樓下（y0/y1 範圍外略過） */
   for(let iter=0;iter<3;iter++){
     for(const c of kernel.colliderNear(p.x,p.z)){
@@ -51,6 +70,8 @@ export function register(context) {
   kernel.colCircle = colCircle;
   kernel.colBox = colBox;
   kernel.resolveCollisions = resolveCollisions;
+  kernel.addPlatform = addPlatform;
+  kernel.platformTop = platformTop;
 }
 
 /** 依原單檔順序執行本模組的頂層敘述。 */
@@ -60,6 +81,7 @@ export async function init(context) {
 
 /* ---------- 碰撞 ---------- */
 kernel.colliders = [];
+kernel.platforms = [];
 
 
 kernel._mark("helpers");

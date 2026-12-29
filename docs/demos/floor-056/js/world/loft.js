@@ -72,6 +72,11 @@ function buildLoft(b){
   const eA = localToWorld(b, stairX-side*.55, -1.7), eB = localToWorld(b, stairX-side*.55, z1);
   kernel.collideSeg(eA.x, eA.z, eB.x, eB.z, .06,
     {y0:b.floorY, y1:b.floorY+loftY-.15, kind:"stairside", los:false});
+  if(kernel.addFurniture){ // 閣樓床卷可躺（y=閣樓面，提示高度門檻隔離地面）
+    const p = localToWorld(b, ox, -hd+.95);
+    kernel.addFurniture("bed", p.x, b.floorY+loftY, p.z, b.ry,
+      b.name+"閣樓床卷", {topY:b.floorY+loftY+.22});
+  }
   b.loftY = loftY;
   b.stair = {side:side, base:sa, top:sb, loft:localToWorld(b, -side*(hw-1.6), -hd+.95)};
   if(b.spots) b.spots.loft = b.stair.loft;

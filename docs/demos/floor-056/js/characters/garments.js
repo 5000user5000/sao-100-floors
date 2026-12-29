@@ -289,6 +289,7 @@ function garbMat(o,style,kind){
     // Gemini：鋼甲 .24/.86、呢大衣 .80/0、布 .85/0
     roughness:style==="cuirass"?.24:style==="coat"?.80:.85,metalness:style==="cuirass"?.86:0});
   m.map.anisotropy=8;m.bumpMap=m.map;m.bumpScale=.02;
+  if(kernel.toonify)kernel.toonify(m,"garb");
   _garbCache.set(key,m);return m;
 }
 

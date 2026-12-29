@@ -1,3 +1,8 @@
+import { rim } from './rim.js';
+import { settlements,contact } from './settlements.js';
+import { harbour } from './harbour.js';
+import { recordRelief } from './relief.js';
+import { buildRelay } from './relay.js';
 // 繫舟鎮：木屋、碼頭、鍛冶棚、轉移門；霜針林營地；沉舟灣；繫船柱
 import * as THREE from 'three';
 import { Kit, mat4, snowSlab, hullGeo, icicles, snowCapGeo } from './build.js';
@@ -8,7 +13,8 @@ import { Props, flames } from './props.js';
 import { buildWild } from './wild.js';
 import { ferryHall, prowGate, fogLight, plazaStatue } from './landmark.js';
 import { rng, TAU, clamp, lerp, smooth, noise, ADD } from './util.js';
-import { TOWN, CAMP, BAY, COLUMN, STAKES, TOWER } from './world.js';
+import { TOWN, CAMP, BAY, COLUMN, STAKES, TOWER, pathD } from './world.js';
+import { PLATES, CHESTS } from './data.js';
 export function makeMats(tex, N, UT) {
   const W = (o, a, options) => snowcap(pbr(tex.wood_d, tex.wood_n, { mean: [.116, .025, .010], sat: .10, color: new THREE.Color(1.12, 1.08, 1.02), ...o }), N, a, options), I = (o, a) => snowcap(pbr(tex.iron_d, tex.iron_n, { mean: [.050, .034, .013], sat: .18, color: new THREE.Color(.82, .87, .95), metalness: .60, k: 1.3, ...o }), N, a), S = (a, o = {}) => snowcap(fabric('wall', { w: 1.05, h: .46, color: new THREE.Color(1.28, 1.26, 1.26), ...o }), N, a);
   return { wood: W({}, .85), pier: W({roughness:.64},.95,{tread:true}), woodin: W({}, 0), hull: W({ side: THREE.DoubleSide }, .85), stone: S(.9), stonein: S(0), block: snowcap(fabric('block', { color: new THREE.Color(1.3, 1.27, 1.24) }), N, .9), iron: I({}, .75), ironin: I({}, 0), banner: bannerMaterial(UT), carve: snowcap(fabric('plaster', { roughness: .86, color: new THREE.Color(1.06, 1.05, 1.05) }), N, .9), boards: snowcap(fabric('boards', { w: .24, h: 1, roughness: .82 }), N, .7), plaster: snowcap(fabric('plaster', { roughness: .94 }), N, .7), tile: snowcap(fabric('shingle', { w: .34, h: .34, roughness: .72 }), N, 1),
@@ -39,6 +45,8 @@ const lamp = (k, W, x, z, y, h = 2.7, arm = 1) => { k.at(mat4(x, y, z), k => { k
 const lantern = (k, x, y, z, s = 1) => k.at(mat4(x, y, z, 0, 0, 0, s), k => { k.box('glow', .15, .2, .15, null, '#ffcf86'); for (const a of [-1, 1]) for (const b of [-1, 1]) k.box('iron', .025, .28, .025, mat4(a * .1, 0, b * .1), '#555'); k.box('iron', .25, .03, .25, mat4(0, .14, 0), '#666'); k.box('iron', .25, .03, .25, mat4(0, -.14, 0), '#666'); k.add('iron', new THREE.ConeGeometry(.17, .13, 4).rotateY(Math.PI / 4), mat4(0, .22, 0), '#666'); });
 export const flagGeo = (w = .9, h = .5) => { const g = new THREE.PlaneGeometry(w, h, 8, 3); g.translate(w / 2, 0, 0); return g; };
 export function flagMat(noise, U, col = '#b3232b') { const m = new THREE.MeshStandardMaterial({ color: col, roughness: .9, side: THREE.DoubleSide }); m.onBeforeCompile = s => { s.uniforms.uT = U.uT; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform float uT;').replace('#include <begin_vertex>', '#include <begin_vertex>\nfloat fx=max(position.x,0.); vec3 wo=modelMatrix[3].xyz; float ph=uT*7.+wo.x+wo.z; transformed.z+=sin(fx*6.-ph)*.12*fx; transformed.y+=sin(fx*4.-ph*.8)*.05*fx-fx*fx*.16;'); }; return m; }
+// 不能放碰撞的地方：路中間、要互動和重生的位置
+const clearOf = W => { const L = [[3.2, 143.6], [0, 74], [0, 138], [CAMP.x + 5, CAMP.z + 7], [CAMP.x - 1.2, CAMP.z + 4.2], ...PLATES, ...CHESTS, ...Object.values(W.npcSpots), W.wall && [W.wall.x, W.wall.z], [CAMP.x + 1.8, CAMP.z - 1.9]].filter(Boolean); return (x, z, r = 0) => pathD(x, z) < r + 1.4 || L.some(q => Math.hypot(q[0] - x, q[1] - z) < r + 1.8); };
 export function gateGeo(k) { // 轉移門：圓形石壇上，兩排船肋合成的拱
   const cut = stoneCutter(7); for (let i = 0; i < 3; i++) { const R = 5.35 - i * .78, y = .13 + i * .24, n = 26 - i * 3; k.cyl('stone', R - .12, R - .12, .24, mat4(0, y, 0), '#8f8d92', 28); for (let j = 0; j < n; j++) { const a = (j + i * .5) / n * TAU, w = TAU * R / n - .03; k.add('block', cut(w, .27, .62), mat4(Math.sin(a) * (R - .22), y, Math.cos(a) * (R - .22), 0, a), ['#d8d2c8', '#c4bfb8', '#e2dcd0'][(i * 7 + j * 5) % 3], true); } }
   for (let i = 0; i < 2; i++) for (let j = 0; j < 14 - i * 6; j++) { const R = 2.95 - i * 1.25, n = 14 - i * 6, a = (j + .5 * i) / n * TAU; k.add('block', cut(TAU * R / n - .03, .16, 1.18), mat4(Math.sin(a) * R, .66, Math.cos(a) * R, 0, a), ['#c9d3da', '#b3bec8', '#dcd8cf'][(j * 5 + i) % 3], true); } k.cyl('iron', 1.05, 1.05, .10, mat4(0, .72, 0), '#c0a86e', 16);
@@ -61,12 +69,12 @@ const LOTS = [
 export function buildTown(W) {
   W.halo = []; W.decks = []; W.npcSpots = {}; const k = new Kit(); k.smoke = []; const gy = (x, z) => W.ground(x, z); W.mats = makeMats(W.tex, W.noise, W.su.uT); const col = W.col, PR = W.props = new Props(W.A.glb.winter.scene, W.glow); PR.low = W.q.low;
   k.lantern = (x, y, z, s) => { lantern(k, x, y, z, s); const p = new THREE.Vector3(x, y, z).applyMatrix4(k.m); W.halo.push([p.x, p.y, p.z, .7 * (s || 1)]); }; k.lampAt = (x, y, z) => { const p = new THREE.Vector3(x, y, z).applyMatrix4(k.m); W.lamps.push({ x: p.x, y: p.y, z: p.z, i: 9 }); };
-  W.townGroups = []; const flush = () => { const g = k.build(W.mats, { still: true }); W.g.add(g); W.townGroups.push(g); }; let sec = 0;
-  for (const [x, z, ry, o] of LOTS) { const d = o.d || 8.4, y = Math.min(...[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => gy(x + a * o.w / 2, z + b * d / 2))) - .06; k.at(mat4(x, y, z, 0, ry, 0), k => house(k, o)); col.box(x, z, o.w + .5, d + .6, ry, 14); (W.lots ||= []).push([x, z, ry, o.w, d]); if (++sec % 5 === 0) flush(); } flush();
+  W.townGroups = []; const flush = () => { const g = k.build(W.mats, { still: true }); W.g.add(g); W.townGroups.push(g); recordRelief(W,g); }; let sec = 0;
+  for (const [x, z, ry, o] of LOTS) { const d = o.d || 8.4, y = Math.min(...[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => gy(x + a * o.w / 2, z + b * d / 2))) - .06; k.at(mat4(x, y, z, 0, ry, 0), k => house(k, o)); col.box(x, z, o.w + .5, d + .6, ry, 14); (W.lots ||= []).push([x, z, ry, o.w, d, o.paint, o.floors]); if (++sec % 5 === 0) flush(); } flush();
   // 地標：渡線堂、兩座船首門、霧燈塔、廣場石像
   { const lo = (x, z, a, b) => Math.min(...[[-a, -b], [a, -b], [-a, b], [a, b]].map(([p, q]) => gy(x + p, z + q))); ferryHall(k, W, 0, 184.6, Math.PI, lo(0, 184.6, 8, 9.6)); W.lots.push([0, 184.6, Math.PI, 16.4, 19.4]); flush(); for (const s of [1, -1]) prowGate(k, W, s * 58.5, 141, Math.PI / 2, Math.min(gy(s * 58.5, 134.8), gy(s * 58.5, 147.2)) - .1); fogLight(k, W, 57, 100, gy(57, 100)); plazaStatue(k, W, 0, 163.2, Math.PI, gy(0, 163.2) - .05); flush(); }
   // 轉移門廣場
-  { const y = gy(0, 140) + .02; k.at(mat4(0, y, 140), k => gateGeo(k)); W.gate = { x: 0, y: y + .74, z: 140 }; W.decks.push({ x: 0, z: 140, w: 3.4, d: 3.4, s: 0, c: 1, y: y + .74 }, { x: 0, z: 140, w: 4.2, d: 4.2, s: .7071, c: .7071, y: y + .50 }, { x: 0, z: 140, w: 4.9, d: 4.9, s: 0, c: 1, y: y + .26 }); for (const s of [-1, 1]) col.box(s * 2.55, 140, 1.4, 2.9, 0, 9); W.lamps.push({ x: 0, y: y + 3, z: 140.8, i: 16, c: '#7fc8ff', r: 14 }); }
+  { const y = gy(0, 140) + .02; k.at(mat4(0, y, 140), k => gateGeo(k)); W.gate = { x: 0, y: y + .74, z: 140 }; W.decks.push({ x: 0, z: 140, r: 3.79, w: 3.79, d: 3.79, s: 0, c: 1, y: y + .74 }, { x: 0, z: 140, r: 4.57, w: 4.57, d: 4.57, s: 0, c: 1, y: y + .50 }, { x: 0, z: 140, r: 5.35, w: 5.35, d: 5.35, s: 0, c: 1, y: y + .26 }); for (const s of [-1, 1]) col.box(s * 2.55, 140, 1.4, 2.9, 0, 9); W.lamps.push({ x: 0, y: y + 3, z: 140.8, i: 16, c: '#7fc8ff', r: 14 }); }
   // 鍛冶棚
   { const x = 20, z = 132, y = gy(x, z), ry = -1.2; k.at(mat4(x, y, z, 0, ry, 0), k => { for (const a of [-2.8, 2.8]) for (const b of [-2.2, 2.2]) k.box('wood', .28, b > 0 ? 2.7 : 3.5, .28, mat4(a, (b > 0 ? 2.7 : 3.5) / 2, b), DARK); k.box('wood', 6.6, .14, 5.6, mat4(0, 3.18, 0, .18), DARK); k.add('snow', snowSlab(6.7, 5.7, .36, 21, 10, 8), mat4(0, 3.27, 0, .18)); icicles(k, -3.2, 3.2, 2.66, 2.76, 18, 5, .5); k.box('stone', 2.6, 1.0, 1.5, mat4(-1.1, .5, -1.5), '#8e8c90'); k.box('stone', 1.5, 3.4, 1.0, mat4(-1.1, 1.7, -2.2), '#8a888c'); k.box('glow', 1.7, .1, .8, mat4(-1.1, 1.0, -1.35), '#ff7a22'); for (let i = 0; i < 12; i++) k.add('stone', new THREE.IcosahedronGeometry(.13, 0), mat4(-1.8 + (i % 6) * .28, 1.07, -1.55 + (i / 6 | 0) * .4, i, i, 0), '#33302f'); k.cyl('wood', .36, .4, .62, mat4(1.3, .31, .2), '#6d5643', 10); k.box('iron', .5, .16, .3, mat4(1.3, .7, .2), '#8b8f97'); k.box('iron', .86, .16, .26, mat4(1.36, .86, .2), '#9ba0a8'); k.add('iron', new THREE.ConeGeometry(.12, .38, 6).rotateZ(Math.PI / 2), mat4(.78, .86, .2), '#9ba0a8'); k.box('wood', 2.2, .1, .7, mat4(1.4, 1.0, -2.0), PALE); for (const a of [.45, 2.35]) k.box('wood', .1, 1, .6, mat4(a, .5, -2), DARK); for (let i = 0; i < 4; i++) { k.box('iron', .07, .9, .02, mat4(.7 + i * .42, 1.75, -2.15, 0, 0, .06 * (i - 1.5)), '#c4ccd6'); k.box('wood', .05, .26, .05, mat4(.7 + i * .42, 2.3, -2.15), '#4a2f25'); } k.cyl('wood', .4, .36, .7, mat4(2.5, .35, 1.2), '#7a614c', 10); }); const R = (a, b) => [x + a * Math.cos(ry) + b * Math.sin(ry), z - a * Math.sin(ry) + b * Math.cos(ry)]; const [fx, fz] = R(-1.1, -1.7), [ax, az] = R(1.3, .2), [cx, cz] = R(1.4, -2); col.box(fx, fz, 2.8, 2.2, ry); col.circle(ax, az, .5); col.box(cx, cz, 2.3, .8, ry); for (const a of [-2.8, 2.8]) for (const b of [-2.2, 2.2]) col.circle(...R(a, b), .2); const [gx, gz] = R(-1.1, -1.2); W.lamps.push({ x: gx, y: y + 1.6, z: gz, i: 26, c: '#ff7a30', r: 13, pri: 90 }); W.halo.push([gx, y + 1.15, gz, 2.0, '#ff7a30']); W.forge = { x: ax, y: y + .95, z: az }; W.npcSpots.hedda = [...R(1.42, 1.02), ry + Math.PI]; W.npcSpots.heddaF = R(1.35, 2.6); }
   // 雜貨攤
@@ -85,6 +93,25 @@ export function buildTown(W) {
       mat4(0,py+offset*slope,pz0+.2+offset,-Math.atan(slope)),i%2?'#94745d':'#896f5a');
   }
   W.decks.push({ x:0, z:pz0+2, w:1.85, d:1.8, s:0, c:1, ramp:true, y0:py+.05, y1:shore });
+  // 借既有棧橋繫纜樁架起引航燈，保留中央通道與登冰階梯。
+  for(const side of [-1,1]){
+    const x=side*1.9;
+    for(let n=0;n<=3;n++){
+      const z=99-9.2*n;
+      k.cyl('wood',.12,.09,3,mat4(x,3.72,z),DARK,8);
+      for(const y of [2.6,4.91,5.16])k.cyl('iron',.14,.14,.09,mat4(x,y,z),'#b08754',8);
+      k.add('snow',snowCapGeo(.17),mat4(x,5.22,z));
+      if(!n)continue;
+      const hook=t=>[x,5.06-3.4*t*(1-t),z+9.2*t];
+      for(let i=0;i<8;i++)k.beam('iron',hook(i/8),hook((i+1)/8),.032,.032,'#554239');
+      for(const t of [.25,.5,.75]){
+        const [,y,b]=hook(t);
+        k.beam('iron',[x,y,b],[x,y-.22,b],.028,.028,'#554239');
+        k.lantern(x,y-.44,b,t===.5?1.32:.93);
+        if(t===.5)k.lampAt(x,y-.44,b);
+      }
+    }
+  }
   lamp(k, W, -2.0, 96, gy(-2, 96), 3, 1); lamp(k, W, 4.0, pz1 + 2.2, py, 2.6, -1); lamp(k, W, -4.0, pz1 + 2.2, py, 2.6, 1);
   // 起重架與渡務所
   k.at(mat4(-3.6, py, pz1 - .8), k => { k.beam('wood', [0, 0, 0], [0, 4.4, 0], .26, .26, DARK); k.beam('wood', [0, 4.2, 0], [-2.9, 4.9, -1.0], .2, .2, DARK); k.beam('wood', [0, 2.4, 0], [-1.6, 4.5, -.55], .13, .13, DARK); k.beam('iron', [-2.8, 4.85, -1.0], [-2.8, 1.7, -1.0], .02, .02, '#999', 5); k.add('iron', new THREE.TorusGeometry(.16, .035, 6, 12, Math.PI * 1.5), mat4(-2.8, 1.55, -1.0), '#9a9ea6'); });
@@ -94,12 +121,12 @@ export function buildTown(W) {
   // 柴堆、木桶
   const r = rng(77); for (const [x, z, a] of [[-36.4, 149.2, 1.5], [36.4, 149.4, 1.5], [-7.0, 104, 1.5], [37.8, 123, 0], [-37, 123.4, 0]]) { const y = gy(x, z); for (let i = 0; i < 24; i++) k.cyl('wood', .11, .11, 1.1, mat4(x + Math.cos(a) * ((i % 6) - 2.5) * .24, y + .12 + (i / 6 | 0) * .21, z - Math.sin(a) * ((i % 6) - 2.5) * .24, Math.PI / 2, a, 0), ['#b89c80', '#8f7660', '#c9ae92'][i % 3], 7); k.at(mat4(x, y + .95, z, 0, a, 0), k => k.add('snow', snowSlab(1.7, 1.25, .2, i2(x), 6, 5))); col.circle(x, z, .8, 1); }
   for (let i = 0; i < 30; i++) { const a = r() * TAU, d = 17 + r() * 34, x = Math.cos(a) * d, z = 138 + Math.sin(a) * d; if (Math.abs(x) < 6 || z < 100 || Math.abs(z - 141) < 4 || !free(W, x, z, .9)) continue; const y = gy(x, z); k.cyl('wood', .34, .3, .82, mat4(x, y + .4, z, 0, r() * 6, 0), '#9a8069', 12); for (const h of [.15, .65]) k.cyl('iron', .355, .355, .06, mat4(x, y + h, z), '#8b8e96', 12, true); k.add('snow', snowCapGeo(.36, .17), mat4(x, y + .80, z)); col.circle(x, z, .38, .9); }
-  const flags=[];
+  const flags=[]; flush(); harbour(W,k,flags); flush();
   // 旗串
   for (const [a, b] of [[[-11.5, 6.6, 113.4], [11.6, 6.6, 113.2]], [[-14, 6.2, 172], [14, 6.2, 172]], [[-32, 7, 132.8], [-32, 7, 150]], [[33, 7, 131.8], [33, 7, 150]], [[-28.5, 6.4, 151], [-14, 6.2, 172]], [[28.5, 6.4, 151], [14, 6.2, 172]]]) for (let i = 0; i < 22; i++) { const t = i / 22, x = lerp(a[0], b[0], t), z = lerp(a[2], b[2], t), y = gy(x, z) + a[1] - Math.sin(t * Math.PI) * 1.3; { const u = (i + 1) / 22, X = lerp(a[0], b[0], u), Z = lerp(a[2], b[2], u); k.beam('cloth', [x, y, z], [X, gy(X, Z) + a[1] - Math.sin(u * Math.PI) * 1.3, Z], .012, .012, '#d8cfba', 4); } if (!i) continue; flags.push({x,y,z,yaw:Math.atan2(a[2]-b[2], b[0]-a[0]),color:['#a3262a','#e0d8c4','#2f6d77','#d0a04a'][i%4]}); }
-  pennants(W,flags);
+  W.relayScene = buildRelay(W,k,flags); flush(); pennants(W,flags);
   flush(); camp(k, W); flush(); bay(k, W); flush(); column(k, W);
-  flush(); W.smokeAt = k.smoke; PR.build(W.g, { cell: W.q.low ? 64 : 40 }); buildWild(W, lamp); W.g.add(flames(W.fires, W.noise, W.su.uT));
+  flush(); settlements(W,k,flush); rim(W); contact(W); W.smokeAt = k.smoke; PR.solids(W.col, W.clear = clearOf(W)); PR.build(W.g, { cell: W.q.low ? 64 : 40 }); buildWild(W, lamp); W.g.add(flames(W.fires, W.noise, W.su.uT));
   // 轉移門水膜
   W.gateU = { uT: W.su.uT, uC: { value: new THREE.Color('#6fc4ff') }, uA: { value: .55 } }; const mem = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 6), gateFilm(W.gateU)); mem.position.set(0, W.gate.y + 3.0, 140); W.g.add(mem);
   halos(W); smoke(W);
@@ -136,7 +163,7 @@ function camp(k, W) { // 第三渡隊營地
   for (const [dx, dz, ry] of [[-1.9, -.9, 2.0], [.3, 2.2, 0]]) k.at(mat4(x + dx, y + .2, z + dz, 0, ry, 0), k => { k.cyl('wood', .24, .22, 1.9, mat4(0, 0, 0, 0, 0, Math.PI / 2), '#8a715c', 11); k.add('snow', snowSlab(1.5, .3, .07, 4, 6, 4), mat4(0, .21, 0)); });
 }
 function bay(k, W) { // 沉舟灣
-  const wr = [[196, -34, 13, .7, .28, 1], [224, -12, 10, -.6, -.35, 2], [181, -58, 9, 2.0, .5, 3], [232, -48, 11, 1.2, .2, 4], [207, 0, 7, .2, -.6, 5], [166, -20, 7.5, -1.1, .42, 6]];
+  const wr = W.wrecks = [[196, -34, 13, .7, .28, 1], [224, -12, 10, -.6, -.35, 2], [181, -58, 9, 2.0, .5, 3], [232, -48, 11, 1.2, .2, 4], [207, 0, 7, .2, -.6, 5], [166, -20, 7.5, -1.1, .42, 6]];
   for (const [x, z, L, ry, rz, s] of wr) { k.at(mat4(x, L * .05, z, -.06 * (s % 3), ry, rz), k => { k.add('hull', hullGeo(L, L * .2, L * .19, 26, 11, .07, s), null, ['#a08874', '#8f8780', '#ad947c'][s % 3]); for (let i = 1; i < 9; i++) { const u = i / 9, w = Math.pow(Math.sin(Math.PI * (.03 + u * .94)), .6); for (const q of [1, -1]) { let p = null; for (let j = 2; j <= 7; j++) { const a = j / 6.2 * Math.PI / 2, v = [q * Math.sin(Math.min(a, 1.57)) * L * .188 * w, -Math.cos(Math.min(a, 1.57)) * L * .178 * (.7 + .3 * w) + (j > 6 ? .5 + .4 * noise(i, s) : 0), (u - .5) * L]; if (p) k.beam('wood', p, v, .13, .16, '#7d6b5c'); p = v; } } } k.beam('wood', [0, -L * .1, -L * .05], [0, L * (.32 + .06 * (s % 2)), -L * .05], .16, .16, '#7d6b5c', 8); }); for (let i = -1; i <= 1; i++) W.col.circle(x + Math.sin(ry) * i * L * .3, z + Math.cos(ry) * i * L * .3, L * .15, L * .3); }
   const r = rng(5); for (let i = 0; i < 26; i++) { const a = r() * TAU, d = 10 + r() * 42, x = BAY.x + Math.cos(a) * d, z = BAY.z + Math.sin(a) * d, h = .8 + r() * 2.4; if (W.ground(x, z) > -.3) continue; for (let j = 0; j < 3; j++) k.add('ice', new THREE.ConeGeometry(.22 + h * .16, h * (1 - j * .25), 5), mat4(x + (r() - .5) * 1.2, h * .3, z + (r() - .5) * 1.2, (r() - .5) * .9, r() * 6, (r() - .5) * .9), ['#a9d3e6', '#8fc3dc', '#cfe8f3'][j]); W.col.circle(x, z, .5 + h * .16, h); }
 }

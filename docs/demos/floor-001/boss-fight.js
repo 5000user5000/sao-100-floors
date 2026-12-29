@@ -85,55 +85,147 @@ const NEAR = 5, FAR = 17, PITCH = 0.24;
 const TURNS = [0, -0.1, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05, 1.4, -1.4, 1.75, -1.75];
 const TILTS = [0, -0.07, -0.14, 0.15, 0.3, 0.45, 0.6];   // 最多往下看約 50 度
 const WIDEST = 68 * Math.PI / 180;         // 背靠牆退不開時，視角最多放寬到這裡
+const MAX_TAN = Math.tan(WIDEST / 2);
 const SEARCH_EVERY = 0.1;   // 秒。每格都重找角度對手機太重，轉動本來就有緩和
-const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+const TWO_PI = Math.PI * 2;
+const wrap = a => {
+  a = (a + Math.PI) % TWO_PI;
+  if (a < 0) a += TWO_PI;
+  return a - Math.PI;
+};
 const ease = (rate, dt) => -Math.expm1(-rate * dt);
+const stepAmt = (gap, rate, most, dt) => {
+  const lim = most * dt, v = gap * ease(rate, dt);
+  return v < -lim ? -lim : (v > lim ? lim : v);
+};
+const cmpOpt = (a, b) => a.cost - b.cost;
+const EMPTY_KEEP = [];
 
-function subjects(hero, boss, yaw) {
+function fillSubjects(pts, hero, boss, yaw) {
   const rx = Math.cos(yaw) * BOSS_SIDE, rz = -Math.sin(yaw) * BOSS_SIDE;
-  return [
-    [hero.x, 0, hero.z], [hero.x, HERO_TOP, hero.z],
-    [boss.x + rx, 0.2, boss.z + rz], [boss.x - rx, 0.2, boss.z - rz],
-    [boss.x + rx, BOSS_TOP, boss.z + rz], [boss.x - rx, BOSS_TOP, boss.z - rz],
-  ];
+  const bx1 = boss.x + rx, bz1 = boss.z + rz, bx2 = boss.x - rx, bz2 = boss.z - rz;
+  let p = pts[0]; p[0] = hero.x; p[1] = 0; p[2] = hero.z;
+  p = pts[1]; p[0] = hero.x; p[1] = HERO_TOP; p[2] = hero.z;
+  p = pts[2]; p[0] = bx1; p[1] = 0.2; p[2] = bz1;
+  p = pts[3]; p[0] = bx2; p[1] = 0.2; p[2] = bz2;
+  p = pts[4]; p[0] = bx1; p[1] = BOSS_TOP; p[2] = bz1;
+  p = pts[5]; p[0] = bx2; p[1] = BOSS_TOP; p[2] = bz2;
+  return pts;
 }
 
 // 裝不下全身時至少要看見的部分：先是 Boss 的胸口，最後（最優先）是英雄的上半身。
-const vital = (hero, boss) => [[[boss.x, 2, boss.z], [boss.x, 3.4, boss.z]], [[hero.x, 1.1, hero.z], [hero.x, HERO_TOP, hero.z]]];
-const toRange = (x, lo, hi) => lo > hi ? (lo + hi) / 2 : Math.max(lo, Math.min(hi, x));
+function fillVital(buf, hero, boss) {
+  const b = buf[0], h = buf[1];
+  b[0][0] = boss.x; b[0][2] = boss.z;
+  b[1][0] = boss.x; b[1][2] = boss.z;
+  h[0][0] = hero.x; h[0][2] = hero.z;
+  h[1][0] = hero.x; h[1][2] = hero.z;
+  return buf;
+}
+const toRange = (x, lo, hi) => lo > hi ? (lo + hi) * 0.5 : (x < lo ? lo : (x > hi ? hi : x));
 
 // 從 eye 看出去，把所有點置中的視線方向；ok 表示全部落在安全範圍內。
 // keep 是裝不下時要留在畫面裡的點，一組一組給，越後面越優先。lost 標出沒留住的組。
-export function aimAt(eye, points, tanV, aspect, safe = SAFE, keep = []) {
-  const tanH = tanV * aspect, { top, bottom, side: edge } = safe;
+function aimAtCore(eye, points, tanV, aspect, safe, keep, out) {
+  const ex = eye.x, ey = eye.y, ez = eye.z;
+  const tanH = tanV * aspect;
+  const top = safe.top, bottom = safe.bottom, edge = safe.side;
+  const nPts = points.length;
   let mx = 0, mz = 0;
-  for (const p of points) { const x = p[0] - eye.x, z = p[2] - eye.z, d = Math.hypot(x, z) || 1; mx += x / d; mz += z / d; }
-  const mid = Math.atan2(mx, mz);
-  let l = Infinity, r = -Infinity, lo = Infinity, hi = -Infinity;
-  for (const p of points) {
-    const a = wrap(Math.atan2(p[0] - eye.x, p[2] - eye.z) - mid);
-    l = Math.min(l, a); r = Math.max(r, a);
+  for (let i = 0; i < nPts; i++) {
+    const p = points[i], x = p[0] - ex, z = p[2] - ez;
+    const d = Math.sqrt(x * x + z * z) || 1;
+    mx += x / d; mz += z / d;
   }
-  let turn = (l + r) / 2;
-  for (const group of keep) {
-    const at = group.map(p => wrap(Math.atan2(p[0] - eye.x, p[2] - eye.z) - mid)), room = Math.atan(edge * tanH);
-    turn = toRange(turn, Math.max(...at) - room, Math.min(...at) + room);
+  const mid = Math.atan2(mx, mz);
+  let l = Infinity, r = -Infinity;
+  for (let i = 0; i < nPts; i++) {
+    const p = points[i];
+    let a = Math.atan2(p[0] - ex, p[2] - ez) - mid;
+    if (a > Math.PI) a -= TWO_PI;
+    else if (a < -Math.PI) a += TWO_PI;
+    if (a < l) l = a;
+    if (a > r) r = a;
+  }
+  let turn = (l + r) * 0.5;
+  const nKeep = keep.length;
+  if (nKeep > 0) {
+    const room = Math.atan(edge * tanH);
+    for (let g = 0; g < nKeep; g++) {
+      const group = keep[g];
+      let gmin = Infinity, gmax = -Infinity;
+      for (let i = 0; i < group.length; i++) {
+        const p = group[i];
+        let a = Math.atan2(p[0] - ex, p[2] - ez) - mid;
+        if (a > Math.PI) a -= TWO_PI;
+        else if (a < -Math.PI) a += TWO_PI;
+        if (a < gmin) gmin = a;
+        if (a > gmax) gmax = a;
+      }
+      turn = toRange(turn, gmax - room, gmin + room);
+    }
   }
   const yaw = mid + turn, s = Math.sin(yaw), c = Math.cos(yaw);
-  const rise = p => Math.atan2(p[1] - eye.y, Math.max(0.05, (p[0] - eye.x) * s + (p[2] - eye.z) * c));
-  for (const p of points) { const e = rise(p); lo = Math.min(lo, e); hi = Math.max(hi, e); }
-  let pitch = (lo + hi) / 2 - Math.atan((top - bottom) / 2 * tanV);
-  for (const group of keep) {
-    const at = group.map(rise);
-    pitch = toRange(pitch, Math.max(...at) - Math.atan(top * tanV), Math.min(...at) + Math.atan(bottom * tanV));
+  let lo = Infinity, hi = -Infinity;
+  for (let i = 0; i < nPts; i++) {
+    const p = points[i];
+    const flat = (p[0] - ex) * s + (p[2] - ez) * c;
+    const e = Math.atan2(p[1] - ey, flat > 0.05 ? flat : 0.05);
+    if (e < lo) lo = e;
+    if (e > hi) hi = e;
+  }
+  let pitch = (lo + hi) * 0.5 - Math.atan((top - bottom) * 0.5 * tanV);
+  if (nKeep > 0) {
+    const topAng = Math.atan(top * tanV);
+    const botAng = Math.atan(bottom * tanV);
+    for (let g = 0; g < nKeep; g++) {
+      const group = keep[g];
+      let gmin = Infinity, gmax = -Infinity;
+      for (let i = 0; i < group.length; i++) {
+        const p = group[i];
+        const flat = (p[0] - ex) * s + (p[2] - ez) * c;
+        const e = Math.atan2(p[1] - ey, flat > 0.05 ? flat : 0.05);
+        if (e < gmin) gmin = e;
+        if (e > gmax) gmax = e;
+      }
+      pitch = toRange(pitch, gmax - topAng, gmin + botAng);
+    }
   }
   const cp = Math.cos(pitch), sp = Math.sin(pitch);
-  const fits = p => {
-    const x = p[0] - eye.x, y = p[1] - eye.y, z = p[2] - eye.z, flat = x * s + z * c;
-    const depth = flat * cp + y * sp, up = (y * cp - flat * sp) / (depth * tanV), side = (x * c - z * s) / (depth * tanH);
-    return depth >= 0.3 && up <= top + 1e-6 && up >= -bottom - 1e-6 && Math.abs(side) <= edge + 1e-6;
-  };
-  return { x: s * cp, y: sp, z: c * cp, ok: points.every(fits), lost: keep.map(group => !group.every(fits)) };
+  const topLim = top + 1e-6, botLim = -bottom - 1e-6, edgeLim = edge + 1e-6;
+  let ok = true;
+  for (let i = 0; i < nPts; i++) {
+    const p = points[i];
+    const x = p[0] - ex, y = p[1] - ey, z = p[2] - ez, flat = x * s + z * c;
+    const depth = flat * cp + y * sp;
+    if (depth < 0.3) { ok = false; break; }
+    const up = (y * cp - flat * sp) / (depth * tanV);
+    const side = (x * c - z * s) / (depth * tanH);
+    if (up > topLim || up < botLim || side > edgeLim || side < -edgeLim) { ok = false; break; }
+  }
+  if (!out) return ok;
+  out.x = s * cp; out.y = sp; out.z = c * cp; out.ok = ok;
+  const lost = out.lost;
+  lost.length = nKeep;
+  for (let g = 0; g < nKeep; g++) {
+    const group = keep[g];
+    let allFit = true;
+    for (let i = 0; i < group.length; i++) {
+      const p = group[i];
+      const x = p[0] - ex, y = p[1] - ey, z = p[2] - ez, flat = x * s + z * c;
+      const depth = flat * cp + y * sp;
+      if (depth < 0.3) { allFit = false; break; }
+      const up = (y * cp - flat * sp) / (depth * tanV);
+      const side = (x * c - z * s) / (depth * tanH);
+      if (up > topLim || up < botLim || side > edgeLim || side < -edgeLim) { allFit = false; break; }
+    }
+    lost[g] = !allFit;
+  }
+  return out;
+}
+
+export function aimAt(eye, points, tanV, aspect, safe = SAFE, keep = EMPTY_KEEP) {
+  return aimAtCore(eye, points, tanV, aspect, safe, keep, { x: 0, y: 0, z: 0, ok: false, lost: [] });
 }
 
 export function createDuelCamera({ pillars = [], wall = 20.9 } = {}) {
@@ -158,56 +250,102 @@ export function createDuelCamera({ pillars = [], wall = 20.9 } = {}) {
       ...MINIONS.map(m => ({ a: [m.x, 0.7, m.z], b: [m.x, 2, m.z], radius: BODY.minion })),
     ],
   };
-  let yaw = null, pitch = PITCH, dist = 7, lens = 0, aim = null, was = 0, loose = 0.5, poor = false, turn = 0, tilt = 0, wait = 0, safe = SAFE;
+  const still = { bodies: [], boxes: props.boxes, capsules: props.capsules };
+  const options = [];
+  for (let i = 0; i < TURNS.length; i++) {
+    for (let j = 0; j < TILTS.length; j++) {
+      const t = TURNS[i], k = TILTS[j];
+      options.push({ cost: 0, baseCost: Math.abs(t) * 0.8 + Math.abs(k) + 2 * k * k, t, k });
+    }
+  }
+  const ptsBuf = [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]];
+  const keepBuf = [[[0, 2, 0], [0, 3.4, 0]], [[0, 1.1, 0], [0, HERO_TOP, 0]]];
+  const pivot = { x: 0, y: 1.5, z: 0 };
+  const dir = { x: 0, y: 0, z: 0 };
+  const eye = { x: 0, y: 0, z: 0 };
+  const needEye = { x: 0, y: 0, z: 0 };
+  const hidDir = { x: 0, y: 0, z: 0 };
+  const mid = { x: 0, y: 0, z: 0 };
+  const viewOut = { x: 0, y: 0, z: 0, ok: false, lost: [false, false] };
+  const aim = { yaw: 0, pitch: 0 };
+  const nPillars = pillars.length;
+
+  let yaw = null, pitch = PITCH, dist = 7, lens = 0, was = 0, loose = 0.5, poor = false, turn = 0, tilt = 0, wait = 0, safe = SAFE;
 
   // 這個方向要退多遠才裝得下兩人。
-  function need(points, mid, y, p, tanV, aspect, tries = 9) {
-    const cp = Math.cos(p), sp = Math.sin(p), sy = Math.sin(y), cy = Math.cos(y);
-    const fits = d => aimAt({ x: mid.x + sy * cp * d, y: 1.5 + sp * d, z: mid.z + cy * cp * d }, points, tanV, aspect, safe).ok;
+  function need(points, midPt, y, p, tanV, aspect, tries = 9) {
+    const cp = Math.cos(p), sp = Math.sin(p), dx = Math.sin(y) * cp, dz = Math.cos(y) * cp;
     let a = NEAR, b = FAR;
-    if (fits(a)) return a;
-    if (!fits(b)) return Infinity;
-    for (let i = 0; i < tries; i++) { const m = (a + b) / 2; if (fits(m)) b = m; else a = m; }
+    needEye.x = midPt.x + dx * a; needEye.y = 1.5 + sp * a; needEye.z = midPt.z + dz * a;
+    if (aimAtCore(needEye, points, tanV, aspect, safe, EMPTY_KEEP, null)) return a;
+    needEye.x = midPt.x + dx * b; needEye.y = 1.5 + sp * b; needEye.z = midPt.z + dz * b;
+    if (!aimAtCore(needEye, points, tanV, aspect, safe, EMPTY_KEEP, null)) return Infinity;
+    for (let i = 0; i < tries; i++) {
+      const m = (a + b) * 0.5;
+      needEye.x = midPt.x + dx * m; needEye.y = 1.5 + sp * m; needEye.z = midPt.z + dz * m;
+      if (aimAtCore(needEye, points, tanV, aspect, safe, EMPTY_KEEP, null)) b = m; else a = m;
+    }
     return b;
   }
 
   // 裝得下兩人的最小視角。base 是平常的視角，裝得下就不放寬。
-  function widen(eye, points, base, aspect, keep, tries) {
-    if (aimAt(eye, points, base, aspect, safe).ok) return base;
-    let a = base, b = Math.max(base, Math.tan(WIDEST / 2));
-    for (let i = 0; i < tries; i++) { const m = (a + b) / 2; if (aimAt(eye, points, m, aspect, safe, keep).ok) b = m; else a = m; }
+  function widen(eyePt, points, base, aspect, keep, tries) {
+    if (aimAtCore(eyePt, points, base, aspect, safe, EMPTY_KEEP, null)) return base;
+    let a = base, b = base > MAX_TAN ? base : MAX_TAN;
+    for (let i = 0; i < tries; i++) {
+      const m = (a + b) * 0.5;
+      if (aimAtCore(eyePt, points, m, aspect, safe, keep, null)) b = m; else a = m;
+    }
     return b;
   }
 
   // 從 eye 到 p 中間隔著東西。
-  const hidden = (eye, p, shapes) => {
-    const x = p[0] - eye.x, y = p[1] - eye.y, z = p[2] - eye.z, far = Math.hypot(x, y, z);
-    return castShapes(eye, { x: x / far, y: y / far, z: z / far }, far, shapes) < far;
-  };
+  function hidden(eyePt, p, shapes) {
+    const x = p[0] - eyePt.x, y = p[1] - eyePt.y, z = p[2] - eyePt.z;
+    const far = Math.sqrt(x * x + y * y + z * z);
+    hidDir.x = x / far; hidDir.y = y / far; hidDir.z = z / far;
+    return castShapes(eyePt, hidDir, far, shapes) < far;
+  }
 
   // 先試正後方，擋住時依序改變角度或抬高。上一次的選擇優先，避免來回切換。
   // 背靠牆時沒有一個角度十全十美，選缺點最少的：英雄看得見最重要，再來是 Boss。
-  function choose(hero, foe, mid, base, tanV, aspect) {
-    const options = [];
-    for (const t of TURNS) for (const k of TILTS) options.push([Math.abs(t) * 0.8 + Math.abs(k) + 2 * k * k + 0.35 * (Math.abs(t - turn) + Math.abs(k - tilt)), t, k]);
-    options.sort((a, b) => a[0] - b[0]);
-    const pivot = { x: mid.x, y: 1.5, z: mid.z }, keep = vital(hero, foe), still = { ...props, bodies: [] };
-    let best = [turn, tilt], least = Infinity;
-    for (const [cost, t, k] of options) {
-      if (cost >= least) break;
-      const y = base + t, p = PITCH + k, cp = Math.cos(p), points = subjects(hero, foe, y);
-      const dir = { x: Math.sin(y) * cp, y: Math.sin(p), z: Math.cos(y) * cp };
-      const d = clearDistance(pivot, dir, Math.min(FAR, need(points, mid, y, p, tanV, aspect, 6)), arm.options);
-      const eye = { x: pivot.x + dir.x * d, y: pivot.y + dir.y * d, z: pivot.z + dir.z * d };
-      const wide = widen(eye, points, tanV, aspect, keep, 4), view = aimAt(eye, points, wide, aspect, safe, keep);
-      let bad = cost + (wide - tanV) * 3;
-      if (!view.ok) bad += 0.6 + (view.lost[0] ? 3 : 0) + (view.lost[1] ? 6 : 0);
-      if (keep[1].some(q => hidden(eye, q, props))) bad += 1.5;
-      if (hidden(eye, keep[0][0], still)) bad += 1.5;
-      if (pillars.some(c => Math.hypot(c.x - eye.x, c.z - eye.z) < 1.9)) bad += 2;
-      if (bad < least) { least = bad; best = [t, k]; }
+  function choose(hero, foe, midPt, base, tanV, aspect) {
+    const nOpt = options.length;
+    for (let i = 0; i < nOpt; i++) {
+      const o = options[i];
+      o.cost = o.baseCost + 0.35 * (Math.abs(o.t - turn) + Math.abs(o.k - tilt));
     }
-    [turn, tilt] = best;
+    options.sort(cmpOpt);
+    pivot.x = midPt.x; pivot.y = 1.5; pivot.z = midPt.z;
+    const keep = fillVital(keepBuf, hero, foe);
+    const heroPts = keep[1], bossPt = keep[0][0];
+    let bestT = turn, bestK = tilt, least = Infinity;
+    for (let i = 0; i < nOpt; i++) {
+      const opt = options[i];
+      if (opt.cost >= least) break;
+      const t = opt.t, k = opt.k;
+      const y = base + t, p = PITCH + k, cp = Math.cos(p);
+      const points = fillSubjects(ptsBuf, hero, foe, y);
+      dir.x = Math.sin(y) * cp; dir.y = Math.sin(p); dir.z = Math.cos(y) * cp;
+      const want = need(points, midPt, y, p, tanV, aspect, 6);
+      const d = clearDistance(pivot, dir, want < FAR ? want : FAR, arm.options);
+      eye.x = pivot.x + dir.x * d; eye.y = pivot.y + dir.y * d; eye.z = pivot.z + dir.z * d;
+      const wide = widen(eye, points, tanV, aspect, keep, 4);
+      const view = aimAtCore(eye, points, wide, aspect, safe, keep, viewOut);
+      let bad = opt.cost + (wide - tanV) * 3;
+      if (!view.ok) bad += 0.6 + (view.lost[0] ? 3 : 0) + (view.lost[1] ? 6 : 0);
+      if (bad >= least) continue;
+      for (let j = 0; j < nPillars; j++) {
+        const c = pillars[j], dx = c.x - eye.x, dz = c.z - eye.z;
+        if (dx * dx + dz * dz < 3.61) { bad += 2; break; }
+      }
+      if (bad >= least) continue;
+      if (hidden(eye, heroPts[0], props) || hidden(eye, heroPts[1], props)) bad += 1.5;
+      if (bad >= least) continue;
+      if (hidden(eye, bossPt, still)) bad += 1.5;
+      if (bad < least) { least = bad; bestT = t; bestK = k; }
+    }
+    turn = bestT; tilt = bestK;
     poor = least > 1.2;
   }
 
@@ -220,14 +358,15 @@ export function createDuelCamera({ pillars = [], wall = 20.9 } = {}) {
     update(hero, foe, { fov, aspect, locked = true, dt }) {
       const tanV = Math.tan(fov * Math.PI / 360);
       const cap = boss.capsules[0];
-      cap.a = [foe.x, BODY.boss, foe.z]; cap.b = [foe.x, 3.6, foe.z];
+      cap.a[0] = foe.x; cap.a[1] = BODY.boss; cap.a[2] = foe.z;
+      cap.b[0] = foe.x; cap.b[1] = 3.6; cap.b[2] = foe.z;
       const behind = Math.atan2(hero.x - foe.x, hero.z - foe.z) + (aspect < 1 ? 0.1 : 0.18);
       const first = yaw === null;
       let base = behind;
       if (!locked && !first) base = behind + Math.max(-loose, Math.min(loose, wrap(yaw - behind)));
 
       // 以兩人的中點為軸：英雄繞著 Boss 快跑時，鏡頭不會被 Boss 擋住而突然拉近。
-      const mid = { x: (hero.x + foe.x) / 2, y: 0, z: (hero.z + foe.z) / 2 };
+      mid.x = (hero.x + foe.x) * 0.5; mid.y = 0; mid.z = (hero.z + foe.z) * 0.5;
       // 沒鎖定時可以偏離正後方。靠牆找不到好角度時就轉回正後方。
       loose = Math.max(0, Math.min(0.5, loose + (poor ? -dt : dt) * 0.5));
       wait -= dt;
@@ -237,34 +376,42 @@ export function createDuelCamera({ pillars = [], wall = 20.9 } = {}) {
       }
 
       if (first) { yaw = base + turn; pitch = PITCH + tilt; }
-      const step = (gap, rate, most) => Math.max(-most * dt, Math.min(most * dt, gap * ease(rate, dt)));
       // Boss 在遠處時，英雄沿牆跑就會離開窄螢幕，所以先跟著方位一起轉。
-      const away = Math.max(0, Math.min(1, (Math.hypot(hero.x - foe.x, hero.z - foe.z) - 6) / 6)) * 0.8 * dt;
+      const hfx = hero.x - foe.x, hfz = hero.z - foe.z;
+      const away = Math.max(0, Math.min(1, (Math.sqrt(hfx * hfx + hfz * hfz) - 6) / 6)) * 0.8 * dt;
       if (locked && !first) yaw += Math.max(-away, Math.min(away, wrap(base - was)));
       was = base;
-      yaw = wrap(yaw + step(wrap(base + turn - yaw), 4.5, Math.min(2.4, 18 / dist)));
-      pitch += step(PITCH + tilt - pitch, 4, 1.2);
-      const points = subjects(hero, foe, yaw), want = Math.min(FAR, need(points, mid, yaw, pitch, tanV, aspect));
-      dist = first ? want : dist + step(want - dist, want > dist ? 14 : 2.2, 20);
+      yaw = wrap(yaw + stepAmt(wrap(base + turn - yaw), 4.5, Math.min(2.4, 18 / dist), dt));
+      pitch += stepAmt(PITCH + tilt - pitch, 4, 1.2, dt);
+      const points = fillSubjects(ptsBuf, hero, foe, yaw);
+      const want = Math.min(FAR, need(points, mid, yaw, pitch, tanV, aspect));
+      dist = first ? want : dist + stepAmt(want - dist, want > dist ? 14 : 2.2, 20, dt);
       arm.setOptions({ distance: dist });
       if (first) arm.reset();
       const s = arm.update(mid, yaw, pitch, dt);
-      const keep = vital(hero, foe), wide = widen(s.position, points, tanV, aspect, keep, 8);
-      lens = first ? wide : lens + step(wide - lens, 6, 0.6);
-      const f = aimAt(s.position, points, lens, aspect, safe, keep);
+      const keep = fillVital(keepBuf, hero, foe);
+      const wide = widen(s.position, points, tanV, aspect, keep, 8);
+      lens = first ? wide : lens + stepAmt(wide - lens, 6, 0.6, dt);
+      const f = aimAtCore(s.position, points, lens, aspect, safe, keep, viewOut);
       // 站得很近時目標的方位變得快，視線自己有轉動上限。
-      const to = { yaw: Math.atan2(f.x, f.z), pitch: Math.asin(f.y) };
-      if (first) aim = to;
-      else aim = { yaw: wrap(aim.yaw + step(wrap(to.yaw - aim.yaw), 60, 3)), pitch: aim.pitch + step(to.pitch - aim.pitch, 60, 3) };
-      const cp = Math.cos(aim.pitch), see = { x: Math.sin(aim.yaw) * cp, y: Math.sin(aim.pitch), z: Math.cos(aim.yaw) * cp };
+      const toYaw = Math.atan2(f.x, f.z), toPitch = Math.asin(f.y);
+      if (first) { aim.yaw = toYaw; aim.pitch = toPitch; }
+      else {
+        aim.yaw = wrap(aim.yaw + stepAmt(wrap(toYaw - aim.yaw), 60, 3, dt));
+        aim.pitch += stepAmt(toPitch - aim.pitch, 60, 3, dt);
+      }
+      const cp = Math.cos(aim.pitch);
+      const seeX = Math.sin(aim.yaw) * cp, seeY = Math.sin(aim.pitch), seeZ = Math.cos(aim.yaw) * cp;
       // 英雄沒被擋住、Boss 卻在柱子後面時，see-through 改為讓出看 Boss 的視線。
-      const still = { ...props, bodies: [] }, blocked = p => hidden(s.position, p, still);
-      const seek = blocked(keep[0][0]) && !keep[1].some(blocked) ? 'boss' : 'hero';
-      const reach = Math.hypot(foe.x - s.position.x, foe.z - s.position.z) || 1;
+      const pos = s.position;
+      const seek = hidden(pos, keep[0][0], still) && !(hidden(pos, keep[1][0], still) || hidden(pos, keep[1][1], still)) ? 'boss' : 'hero';
+      const rdx = foe.x - pos.x, rdz = foe.z - pos.z;
+      const reach = Math.sqrt(rdx * rdx + rdz * rdz) || 1;
+      const hdx = hero.x - pos.x, hdy = 1.5 - pos.y, hdz = hero.z - pos.z;
       return {
-        position: s.position, framed: f.ok, seek, fov: Math.atan(lens) * 360 / Math.PI,
-        opacity: fadeFor(Math.hypot(hero.x - s.position.x, 1.5 - s.position.y, hero.z - s.position.z)),
-        look: { x: s.position.x + see.x * reach, y: s.position.y + see.y * reach, z: s.position.z + see.z * reach },
+        position: pos, framed: f.ok, seek, fov: Math.atan(lens) * 360 / Math.PI,
+        opacity: fadeFor(Math.sqrt(hdx * hdx + hdy * hdy + hdz * hdz)),
+        look: { x: pos.x + seeX * reach, y: pos.y + seeY * reach, z: pos.z + seeZ * reach },
       };
     },
   };

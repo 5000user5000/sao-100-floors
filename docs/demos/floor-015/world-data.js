@@ -5,7 +5,8 @@
  * 100% Magic-Free Physical Spec (Act II · Lv. 26-30 · Steel Visibility 20%).
  */
 
-import { readProgress, patchLatest, unpaid } from './progress.js';
+import { isRewardClaimed } from '../../shared/aincrad-save/save.js';
+import { FLOOR, readProgress, patchLatest, unpaid } from './progress.js';
 import { heroId } from './hero-cast.js';
 import { discCatalog, discQuestState, backfillOuterQuestFlags } from './disc/story.js';
 
@@ -984,7 +985,7 @@ export function loadPersistedState() {
   const st = createDefaultState();
   try {
     const save = readProgress();
-    if (!save) return st;
+    if (!save) { base = tally(st); return st; } // another tab may write first: this page still only adds its own changes
     if (save.world_flags && typeof save.world_flags === 'object') {
       for (const [k, v] of Object.entries(save.world_flags)) {
         if (isFloor015WorldFlag(k)) {
@@ -1046,7 +1047,9 @@ export function loadPersistedState() {
       }
     }
     // Authoritative cross-floor sync from save.player (falls back to floor015_world or defaults when absent)
-    const sharedPlayer = (save.player && typeof save.player === 'object') ? save.player : null;
+    // A character no floor has levelled or paid yet is only a stand-in: this floor's own starting values hold,
+    // whether another floor made the save or the player started over. The first write then settles the character.
+    const sharedPlayer = (save.player && typeof save.player === 'object' && !unpaid(save)) ? save.player : null;
     if (sharedPlayer) {
       if (typeof sharedPlayer.level === 'number' && Number.isFinite(sharedPlayer.level)) {
         st.lv = Math.min(150, Math.max(1, Math.round(sharedPlayer.level)));
@@ -1058,7 +1061,9 @@ export function loadPersistedState() {
         st.exp = Math.max(0, Math.round(sharedPlayer.exp));
       }
     }
-    st.safePoint = save.progression?.resume?.floor === 15 ? (save.progression.resume.safe_point ?? null) : null;
+    // The shared save holds one resume point for the whole tower; after a visit elsewhere this floor uses its own note
+    const ownPoint = typeof worldSnap?.safePoint === 'string' ? worldSnap.safePoint : null;
+    st.safePoint = (save.progression?.resume?.floor === 15 ? save.progression.resume.safe_point : null) ?? ownPoint;
     if (st.world_flags.flag_f015_boss_cleared) {
       st.quests.before_the_bell.status = 'completed';
     }
@@ -1101,6 +1106,45 @@ const tally = (st) => ({
   bag: Object.fromEntries(BAG.map((b) => [b.id, whole(st[b.from]?.[b.key])]))
 });
 
+/** One-time rewards given on this page that the save has not confirmed yet: id -> { id, col, exp, lv, expNext, hpMax, bag, state }. */
+const unsettled = new Map();
+let onRepeat = null;
+/** `fn(id)` runs when a reward already shown as paid turns out to have been claimed in another tab. */
+export const onRewardRepeat = (fn) => { onRepeat = fn; };
+const NUMBERS = ['col', 'exp', 'lv', 'expNext', 'hpMax'];
+const purse = (st) => ({
+  ...Object.fromEntries(NUMBERS.map((k) => [k, Number(st[k]) || 0])),
+  bag: Object.fromEntries(BAG.map((b) => [b.id, Number(st[b.from]?.[b.key]) || 0]))
+});
+function takeBack(st, gave) {
+  for (const k of NUMBERS) if (gave[k]) st[k] = Math.max(0, st[k] - gave[k]);
+  for (const b of BAG) if (gave.bag[b.id]) st[b.from][b.key] = Math.max(0, st[b.from][b.key] - gave.bag[b.id]);
+  st.hp = Math.min(st.hp, st.hpMax);
+}
+/**
+ * Gives a reward that one save may receive only once. `pay()` changes `st` at once; the next persistState() records the claim
+ * in the same write as the amounts. Returns false when it was claimed before: flags, titles and gear from `pay()` stay, amounts do not.
+ */
+export function payReward(st, id, pay) {
+  const had = purse(st);
+  pay();
+  const has = purse(st);
+  const gave = { id, state: '', bag: Object.fromEntries(BAG.map((b) => [b.id, has.bag[b.id] - had.bag[b.id]])) };
+  for (const k of NUMBERS) gave[k] = has[k] - had[k];
+  if (unsettled.has(id) || isRewardClaimed(readProgress(), FLOOR, id)) { takeBack(st, gave); return false; }
+  unsettled.set(id, gave);
+  return true;
+}
+/** Rewards a floor-015 world snapshot shows as received, from before claims were recorded. */
+function paidBefore(world) {
+  const ids = Object.entries(world.quests || {}).filter(([k, q]) => k !== 'before_the_bell' && q?.status === 'completed').map(([k]) => `quest.${k}`);
+  for (const [k, open] of Object.entries(world.openedChests || {})) if (open) ids.push(`chest.${k}`);
+  if (world.tideEvents?.lowGatherClaimed) ids.push('event.low_gather');
+  if (world.tideEvents?.surgeRefugeClaimed) ids.push('event.surge_refuge');
+  if (world.quests?.tide_niche_keeper?.leftSupply) ids.push('gift.lotti_supply');
+  return ids;
+}
+
 /** Saves the world state. Returns a promise, but callers need not wait: writes queue up in order. */
 export function persistState(st) {
   // Copied now: the write runs a moment later, while the world keeps changing.
@@ -1134,18 +1178,45 @@ export function persistState(st) {
       shops: st.shops || {},
       forge: st.forge || null,
       equippedSkills: st.equippedSkills || { ...DEFAULT_EQUIPPED_SKILLS },
-      tideEvents: st.tideEvents || null
+      tideEvents: st.tideEvents || null,
+      safePoint: st.safePoint ?? null
     },
     safePoint: st.safePoint ?? null
   });
-  return patchLatest((w) => writeWorld(w, snap, now), () => { base = now; });
+  const claims = [...unsettled.values()]; // kept by reference: an earlier write may settle them while this one waits
+  return patchLatest((w) => writeWorld(w, snap, now, base, claims), ({ value }) => {
+    base = value.now;
+    for (const gave of claims) {
+      if (gave.state) continue;
+      gave.state = value.repeats.includes(gave.id) ? 'repeat' : 'paid';
+      unsettled.delete(gave.id);
+      if (gave.state === 'repeat') { takeBack(st, gave); onRepeat?.(gave.id); }
+    }
+  });
 }
 
-/** Applies one world snapshot to the shared save through the module's writer. Exported for tests. */
-export function writeWorld(w, snap, now, before = base) {
+/**
+ * Applies one world snapshot to the shared save through the module's writer. Exported for tests.
+ * Returns the amounts really written and the ids in `claims` that another tab had already claimed.
+ */
+export function writeWorld(w, snap, now, before = base, claims = []) {
   const cur = w.get();
   const fresh = cur.save_meta?.placeholder_player === true;
   const world = cur.floor015_world || {};
+  for (const id of paidBefore(world)) w.claimReward(id, () => {});
+  const repeats = [];
+  for (const gave of claims) {
+    // The amounts are part of this snapshot already, so a first claim only needs its record
+    if (gave.state === 'paid' || (!gave.state && w.claimReward(gave.id, () => {}))) continue;
+    if (!gave.state) repeats.push(gave.id);
+    now = {
+      col: Math.max(0, now.col - gave.col),
+      exp: Math.max(0, now.exp - gave.exp),
+      bag: Object.fromEntries(Object.entries(now.bag).map(([id, n]) => [id, Math.max(0, n - gave.bag[id])]))
+    };
+    const hpMax = snap.hpMax - gave.hpMax, hp = Math.min(snap.hp, hpMax);
+    snap = { ...snap, lv: snap.lv - gave.lv, hpMax, hp, world: { ...snap.world, hpMax, hp } };
+  }
   w.enterFloor(snap.safePoint ? { scene: 'world', safePoint: snap.safePoint } : {});
 
   w.raiseLevel(snap.lv);
@@ -1204,6 +1275,7 @@ export function writeWorld(w, snap, now, before = base) {
 
   const { items, materials, col, lv, exp, ...kept } = world; // now in the shared inventory and player
   w.setWorld({ ...kept, ...snap.world, bag: 1, given: [...given] });
+  return { now, repeats };
 }
 
 const playerId = () => { try { return localStorage.getItem('sao_player_id'); } catch { return null; } };

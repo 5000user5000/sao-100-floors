@@ -3,6 +3,7 @@
 import { materials } from '../core/build.mjs';
 import { tile } from '../core/tile.mjs';
 import { GL } from '../core/look.mjs';
+import { repave } from './court-paving.mjs';
 
 // 上緣的霜、側緣的極光。rim、frost：各多亮
 const edge = (rim, frost) =>
@@ -13,11 +14,16 @@ const START = 'vec3 wn = inverseTransformDirection(normal, viewMatrix);';
 // 反射很糊，看起來只是一層均勻的底光，所以用常數補回來。四個角度用最小平方算出來的，和原本平均差不到 1／255（2026-12-25）
 const FLAT = 'totalEmissiveRadiance += diffuseColor.rgb * vec3(.0934, .1278, .1646) + vec3(.00243, .00448, .00574);';
 
+// 石板的細紋一張 2.4 公尺見方，再疊一層放大的，遠看才不會是同一塊一直重複。手機不即時疊，先畫進地板的圖裡（court-paving.mjs）
+const WORN =
+  '{ float s = texture2D(uSlab, vW.xz / 2.4).r, big = texture2D(uSlab, vW.zx / 9.1 + .3).r; diffuseColor.rgb *= max(.2, 1. + (s - .5) * 1.15 + (big - .5) * .8); normal = dent(normal, s, .1); }';
+
 // low：手機。細紋在小螢幕上看不出來，只留霜與邊光；庭院是最吃緊的一張地圖
 export function dressCourt({ scene, env, low = false }) {
   const bark = tile('bark'),
     plate = tile('plate'),
-    frost = tile('frost');
+    frost = tile('frost'),
+    slab = low ? null : tile('slab');
   if (!bark || !plate || !frost) return;
   const { emit } = materials({ env }),
     // 樹皮：原本的裂紋與透出來的極光照舊，再疊一層近看的紋理
@@ -40,8 +46,11 @@ export function dressCourt({ scene, env, low = false }) {
       floor = o.geometry.type === 'CircleGeometry' && o.geometry.parameters.radius > 30;
     if (o.name === 'sleeping-tree') emit(m, grown(4.5, 5, 0.34), 'court-tree', bark);
     else if (color === '#a59cab') emit(m, grown(2.6, 4.6, 0.42), 'court-root', bark);
-    else if (color === '#cfc4d8') low || emit(m, grown(5, 3.6, 0.1), 'court-wall', bark);
-    else if (color === '#39424f')
+    else if (color === '#cfc4d8') {
+      // 手機：四十公尺外看不出凹凸，不查
+      if (low) m.bumpMap = null;
+      else emit(m, grown(5, 3.6, 0.1), 'court-wall', bark);
+    } else if (color === '#39424f')
       emit(
         m,
         low
@@ -51,13 +60,23 @@ export function dressCourt({ scene, env, low = false }) {
         plate,
       );
     else if (floor) {
+      repave(o, low);
       if (low) m.envMap = null;
       emit(
         m,
-        `{ float r = length(vW.xz); vec2 at = vW.xz / 5., ax = dFdx(at), ay = dFdy(at); if (r > 14.) { float lay = smoothstep(14., 35., r) * smoothstep(.3, .62, n2(vW.xz * .23) * .6 + n2(vW.xz * 1.1 + 5.) * .4); diffuseColor.rgb = mix(diffuseColor.rgb, textureGrad(uSkin, at, ax, ay).rgb * .75, lay * .8); } ${low ? FLAT : ''} }`,
-        'court-floor',
+        `${slab ? WORN : ''} { float r = length(vW.xz); vec2 at = vW.xz / 5., ax = dFdx(at), ay = dFdy(at); if (r > 14.) { float lay = smoothstep(14., 35., r) * smoothstep(.3, .62, n2(vW.xz * .23) * .6 + n2(vW.xz * 1.1 + 5.) * .4); diffuseColor.rgb = mix(diffuseColor.rgb, textureGrad(uSkin, at, ax, ay).rgb * .75, lay * .8); } ${low ? FLAT : ''} }`,
+        'court-floor' + (slab ? 'S' : ''),
         frost,
       );
+      // 石板的細紋：鑿痕、劍劃過的刮痕、霜填滿的小坑。只動一點明暗，招式的範圍還是看得清楚
+      if (slab) {
+        const old = m.onBeforeCompile;
+        m.onBeforeCompile = (q, r) => {
+          old(q, r);
+          q.uniforms.uSlab = { value: slab };
+          q.fragmentShader = q.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uSlab;');
+        };
+      }
     } else continue;
     m.needsUpdate = true;
     done.add(m);

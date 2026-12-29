@@ -42,7 +42,7 @@ import { HOLIDAY_NAMES, SEASON_NAMES } from './almanac.js';
 import {
   WEAPONS, ITEMS, MATERIALS, LANDMARKS, WEATHERS, NPC_DEFS,
   QUEST_CATALOG, TAVERN_RUMORS, SWORD_SKILLS, SWORD_SKILL_MAP, DEFAULT_EQUIPPED_SKILLS,
-  getPrice, persistState
+  getPrice, payReward, persistState
 } from './world-data.js';
 import {
   isEn, say, TABS_EN, EXTRAS_EN, trTitle, WEAPON_EN, MATERIAL_EN, SHOP_ITEM_EN,
@@ -152,6 +152,7 @@ let npcHandlers = [];
 let afterYes = null;
 let lastFocus = null;
 let bannerTimer = null;
+let placeTimer = null;
 let latestHud = null;
 const stack = [];
 
@@ -216,20 +217,21 @@ function applyWorldLang(l) {
   document.documentElement.lang = lang === 'en' ? 'en' : 'zh-Hant';
   const C = UI_COPY[lang];
   document.title = C.docTitle;
-  const ht = titleOverlay.querySelector('.hero-title');
-  const hd = titleOverlay.querySelector('.hero-desc');
-  const htag = titleOverlay.querySelector('.hero-tag');
+  const ht = titleOverlay?.querySelector?.('.hero-title');
+  const hd = titleOverlay?.querySelector?.('.hero-desc');
+  const htag = titleOverlay?.querySelector?.('.hero-tag');
   if (ht) ht.textContent = C.heroTitle;
   if (hd) hd.innerHTML = C.heroDesc;
   if (htag) htag.textContent = lang === 'en' ? 'AINCRAD ACT II · FLOOR 15 · 8.6 KM WALKABLE DISC' : 'AINCRAD ACT II · FLOOR 15 · 直徑 8.6 公里全域可走';
-  $('enter-world-label').textContent = C.enterWorld;
-  $('enter-orbit-label').textContent = C.enterOrbit;
-  $('hero-boss-label').textContent = C.enterBoss;
-  $('hero-settings-label').textContent = C.heroSettings;
-  $('hero-home-label').textContent = C.heroHome;
-  $('btn-lang-top').textContent = C.langPill;
-  $('btn-hero-lang').textContent = C.langPill;
-  $('controls-hint').innerHTML = C.controlsHtml;
+  const setText = (id, v) => { const el = $(id); if (el) el.textContent = v; };
+  setText('enter-world-label', C.enterWorld);
+  setText('enter-orbit-label', C.enterOrbit);
+  setText('hero-boss-label', C.enterBoss);
+  setText('hero-settings-label', C.heroSettings);
+  setText('hero-home-label', C.heroHome);
+  setText('btn-lang-top', C.langPill);
+  setText('btn-hero-lang', C.langPill);
+  if ($('controls-hint')) $('controls-hint').innerHTML = C.controlsHtml;
   const tideMetrics = document.querySelectorAll('.tide-bar .tide-metric');
   const tidePrefixes = lang === 'en' ? ['Tide ', 'Pillar ', 'Surge ', 'Sluice '] : ['水位 ', '鋼柱共鳴 ', '距急漲 ', '海閘提前 '];
   tideMetrics.forEach((m, i) => { if (m.firstChild?.nodeType === 3 && tidePrefixes[i]) m.firstChild.nodeValue = tidePrefixes[i]; });
@@ -259,8 +261,8 @@ function applyWorldLang(l) {
   if ($('t-skill')) $('t-skill').textContent = C.touch.skill;
   if ($('t-atk')) $('t-atk').textContent = C.touch.atk;
   const suffix = floorQuery(lang);
-  $('link-hero-boss').href = `./boss.html${suffix}`;
-  $('link-hero-home').href = lang === 'en' ? '../../en/' : '../../';
+  if ($('link-hero-boss')) $('link-hero-boss').href = `./boss.html${suffix}`;
+  if ($('link-hero-home')) $('link-hero-home').href = lang === 'en' ? '../../en/' : '../../';
   syncRadarMode?.();
   if (engine) {
     engine.cb.onCameraMode?.(engine.camMode);
@@ -599,6 +601,22 @@ try {
       $('zone-banner').classList.add('show');
       clearTimeout(bannerTimer);
       bannerTimer = setTimeout(() => $('zone-banner').classList.remove('show'), 3200);
+    },
+    /** Arriving somewhere: the name rises over the view. Held back while a panel covers it. */
+    onPlaceTitle(title, line) {
+      const box = $('place-title');
+      let waits = 0;
+      const rise = () => {
+        if (document.querySelector('dialog[open]') && waits++ < 60) { placeTimer = setTimeout(rise, 250); return; }
+        $('pt-name').textContent = title;
+        $('pt-line').textContent = line || '';
+        box.classList.add('show');
+        placeTimer = setTimeout(() => box.classList.remove('show'), 4200);
+      };
+      clearTimeout(placeTimer);
+      if (!box.classList.contains('show')) { rise(); return; }
+      box.classList.remove('show'); // let the last name go before the next one comes
+      placeTimer = setTimeout(rise, 700);
     },
     onInteractPrompt(txt, picked) {
       const near = txt ? talkTarget() : null;
@@ -1561,6 +1579,8 @@ function openPuzzleModal({ kind, title, onSolved } = {}) {
         setTimeout(() => { if (d.open) d.close(); }, res.status === 'solved' ? 520 : 120);
       } else if (res?.status === 'failed') {
         addToast(say('⚠ 機關校準失敗，再試一次吧！', '⚠ Calibration failed—give it another try!'), 'warn');
+        // 燈陣用完步數後留在原盤面重試；換新局會讓失敗次數歸零，提示與略過永遠不出現。
+        if (game.retry?.().ok) { activePuzzlePanel?.refresh?.(); return; }
         setTimeout(() => { if (d.open) d.close(); }, 650);
       }
     }
@@ -2119,9 +2139,12 @@ function renderNpc() {
           q.status = 'completed';
           f.flag_f015_resonance_pipes_calibrated = true;
           st.hasDial = true;
-          st.col += 1800;
+          const paid = payReward(st, 'quest.bell_listener', () => {
+            st.col += 1800;
+          });
           engine.celebrate();
-          addToast(say(
+          if (!paid) engine.cb.onRewardRepeat();
+          else addToast(say(
             '🧭 任務完成！獲得《校準懷錶型潮汐刻度尺》與 1,800 Col，HUD 已解鎖迷宮提前 9m15s 精準倒數！',
             '🧭 Quest Complete! Earned Calibrated Tide-Gauge Pocket Dial + 1,800 Col. Your HUD now tracks the 9m 15s early labyrinth surge!'
           ), 'good');
@@ -2184,16 +2207,19 @@ function renderNpc() {
           en ? 'Deliver Ore ×2 + Fen Leather ×2 · Re-Strand Cables' : '交付精鋼×2 ＋ 韌革×2 · 重絞主鋼索',
           en ? '+25% cage speed, lifetime free pass, 1,600 Col & Fillets ×4' : '吊籠永久提速 25%、終身免票、1,600 Col 與魚排×4',
           () => {
-            st.materials.weathered_steel_ore -= 2;
-            st.materials.fen_leather -= 2;
+            const paid = payReward(st, 'quest.salt_convoy', () => {
+              st.materials.weathered_steel_ore -= 2;
+              st.materials.fen_leather -= 2;
+              st.col += 1600;
+              st.items['item-f015-smoked-fjord-fillet'] = (st.items['item-f015-smoked-fjord-fillet'] || 0) + 4;
+            });
             q.status = 'completed';
             q.choice = 'B';
             f.flag_f015_cableway_reinforced = true;
             st.freeCablePass = true;
-            st.col += 1600;
-            st.items['item-f015-smoked-fjord-fillet'] = (st.items['item-f015-smoked-fjord-fillet'] || 0) + 4;
             engine.celebrate();
-            addToast(say(
+            if (!paid) engine.cb.onRewardRepeat();
+            else addToast(say(
               '🚠 主懸索渡口全面升級！獲得終身免費通行牌、1,600 Col、魚排 ×4，強風紅旗門檻放寬至 16 m/s！',
               '🚠 Main Triple Cableway upgraded! Earned lifetime free pass, 1,600 Col, Fillets ×4, and 16 m/s wind tolerance!'
             ), 'good');
@@ -2236,11 +2262,14 @@ function renderNpc() {
             q.status = 'completed';
             f.flag_f015_salt_convoy_canyon_route = true;
             const bonus = f.flag_f015_south_niche_prioritized ? 2000 : 1600;
-            st.col += bonus;
-            st.items['item-f015-smoked-fjord-fillet'] = (st.items['item-f015-smoked-fjord-fillet'] || 0) + 4;
-            st.items['item-f015-salt-bath-oil'] = (st.items['item-f015-salt-bath-oil'] || 0) + 3;
+            const paid = payReward(st, 'quest.salt_convoy', () => {
+              st.col += bonus;
+              st.items['item-f015-smoked-fjord-fillet'] = (st.items['item-f015-smoked-fjord-fillet'] || 0) + 4;
+              st.items['item-f015-salt-bath-oil'] = (st.items['item-f015-salt-bath-oil'] || 0) + 3;
+            });
             engine.celebrate();
-            addToast(say(
+            if (!paid) engine.cb.onRewardRepeat();
+            else addToast(say(
               `🎉 商隊搶運成功！獲得 ${bonus} Col、魚排 ×4、防鏽油 ×3，全城油料與料理永久 85 折！`,
               `🎉 Convoy delivered! Gained ${bonus} Col, Fillets ×4, Anti-Rust Oil ×3, and permanent -15% on oil & food!`
             ), 'good');
@@ -2353,11 +2382,14 @@ function renderNpc() {
         () => {
           q.status = 'completed';
           f.flag_f015_salt_bath_tempering_unlocked = true;
-          st.col += 1200;
-          st.items['item-f015-salt-bath-oil'] = (st.items['item-f015-salt-bath-oil'] || 0) + 3;
+          const paid = payReward(st, 'quest.quench_seal', () => {
+            st.col += 1200;
+            st.items['item-f015-salt-bath-oil'] = (st.items['item-f015-salt-bath-oil'] || 0) + 3;
+          });
           if (q.choice === 'B') st.oilTimerMin = 24 * 60;
           engine.celebrate();
-          addToast(say(
+          if (!paid) engine.cb.onRewardRepeat();
+          else addToast(say(
             '🔥 克勞斯右槽燃起紅焰！解鎖 24 小時鹽浴回火防鏽工藝，獲得防鏽油 ×3 與 1,200 Col！',
             '🔥 Klaus fires up the right tank! Unlocked 24h Salt-Bath Tempering, plus Anti-Rust Oil ×3 and 1,200 Col!'
           ), 'good');
@@ -2436,8 +2468,11 @@ function renderNpc() {
         en ? 'Lotti mails back Fen Leather ×2' : '換取洛緹回寄《沼澤韌革 ×2》',
         () => {
           q.leftSupply = true;
-          st.materials.fen_leather = (st.materials.fen_leather || 0) + 2;
-          addToast(say(
+          const paid = payReward(st, 'gift.lotti_supply', () => {
+            st.materials.fen_leather = (st.materials.fen_leather || 0) + 2;
+          });
+          if (!paid) engine.cb.onRewardRepeat();
+          else addToast(say(
             '📜 洛緹回寄《沼澤韌革 ×2》與字條：「你的結晶救了採鹽人的腳踝。謝那個留退路的人。」',
             '📜 Lotti sent Fen Leather ×2 with a note: "Your crystal saved a salter’s ankle. Thanks to whoever left a way back."'
           ), 'good');
@@ -2465,11 +2500,14 @@ function renderNpc() {
           q.priority = 'north';
           f.flag_f015_tide_niches_inspected = true;
           f.flag_f015_north_niche_prioritized = true;
-          st.col += 1400;
+          const paid = payReward(st, 'quest.tide_niche_keeper', () => {
+            st.col += 1400;
+          });
           st.title = '退路守望者';
           if (q.centralResolved === 'relocated') st.hasBoots = true;
           engine.celebrate();
-          addToast(say(
+          if (!paid) engine.cb.onRewardRepeat();
+          else addToast(say(
             '🪜 任務完成！獲得稱號「退路守望者」、1,400 Col' + (q.centralResolved === 'relocated' ? ' 與洛緹親手綁的《粗麻防滑縛鞋》！' : '！'),
             '🪜 Quest Complete! Earned Title "Watcher of the Way Back", 1,400 Col' + (q.centralResolved === 'relocated' ? ', and Lotti’s hand-lashed Hemp-Cleat Salt Boots!' : '!')
           ), 'good');
@@ -2483,11 +2521,14 @@ function renderNpc() {
           q.priority = 'south';
           f.flag_f015_tide_niches_inspected = true;
           f.flag_f015_south_niche_prioritized = true;
-          st.col += 1400;
+          const paid = payReward(st, 'quest.tide_niche_keeper', () => {
+            st.col += 1400;
+          });
           st.title = '退路守望者';
           if (q.centralResolved === 'relocated') st.hasBoots = true;
           engine.celebrate();
-          addToast(say(
+          if (!paid) engine.cb.onRewardRepeat();
+          else addToast(say(
             '🪜 任務完成！獲得稱號「退路守望者」、1,400 Col' + (q.centralResolved === 'relocated' ? ' 與洛緹親手綁的《粗麻防滑縛鞋》！' : '！'),
             '🪜 Quest Complete! Earned Title "Watcher of the Way Back", 1,400 Col' + (q.centralResolved === 'relocated' ? ', and Lotti’s hand-lashed Hemp-Cleat Salt Boots!' : '!')
           ), 'good');
@@ -2515,10 +2556,13 @@ function renderNpc() {
         en ? 'Claim 650 Col + Salt-Bath Anti-Rust Oil ×2' : '領取 650 Col ＋ 鹽浴防鏽油 ×2',
         () => {
           q.status = 'completed';
-          st.col += 650;
-          st.items['item-f015-salt-bath-oil'] = (st.items['item-f015-salt-bath-oil'] || 0) + 2;
+          const paid = payReward(st, 'quest.bazaar_delivery', () => {
+            st.col += 650;
+            st.items['item-f015-salt-bath-oil'] = (st.items['item-f015-salt-bath-oil'] || 0) + 2;
+          });
           engine.celebrate();
-          addToast(say('🎉 《西崖市集的急件鹽箱》完成！獲得 650 Col 與防鏽油 ×2！', '🎉 "Express Salt Cargo" Complete! Gained 650 Col and Anti-Rust Oil ×2!'), 'good');
+          if (!paid) engine.cb.onRewardRepeat();
+          else addToast(say('🎉 《西崖市集的急件鹽箱》完成！獲得 650 Col 與防鏽油 ×2！', '🎉 "Express Salt Cargo" Complete! Gained 650 Col and Anti-Rust Oil ×2!'), 'good');
         }, true
       );
     }
@@ -3399,7 +3443,7 @@ bridge = createActionBridge({
       return 'accepted';
     }
     if (e.id === 'move.sprint') {
-      if (e.phase === 'tap') return engine.triggerDodge() ? 'accepted' : 'rejected'; // on the press; held on, it becomes a run
+      if (e.phase === 'tap') return engine.triggerDodge() ? 'accepted' : 'rejected';
       if (e.phase === 'hold') { engine.bridgeSprint = true; return 'accepted'; }
       if (e.phase === 'stop') { engine.bridgeSprint = false; return 'accepted'; }
       return 'rejected';
@@ -3438,7 +3482,7 @@ bridge = createActionBridge({
   reset() {
     engine.resetInput();
   }
-}, { scheme: 'b', deadzone: 0.18 });
+}, { scheme: 'a', deadzone: 0.18 }); // a short press dodges on release; held, it goes straight into the run
 
 touchHud = createTouchHud({
   bridge,
