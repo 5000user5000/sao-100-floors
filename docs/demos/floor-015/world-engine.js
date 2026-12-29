@@ -68,6 +68,7 @@ import { DiscWorld, WALK_R } from './disc/index.js';
 import { closeFiles, withFileUrl } from './disc/files.js';
 import { PlaceTitles, placeAt } from './place-titles.js';
 import { outside, deckAt } from './disc/field.js';
+import { castCliff } from './disc/cliff.js';
 import { buildCircularDiscVista, buildExpandedWorldDistricts } from './world-expansion.js';
 import {
   SWORD_SKILLS, SWORD_SKILL_MAP, DEFAULT_EQUIPPED_SKILLS,
@@ -2208,6 +2209,9 @@ export class Floor015WorldEngine {
   }
 
   _castCameraRay(origin, dir, far) {
+    const want = far;
+    if (outside(origin.x, origin.z)) far = Math.min(far, castCliff(origin, dir, far)); // the rock face as it is drawn
+    const rock = far;
     const step = 0.75;
     for (let d = step; d <= far; d += step) {
       const sx = origin.x + dir.x * d;
@@ -2220,7 +2224,7 @@ export class Floor015WorldEngine {
         return d;
       }
     }
-    return Infinity;
+    return rock < want ? rock : Infinity;
   }
 
   setTouchMove(x, z) {

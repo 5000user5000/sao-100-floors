@@ -1,7 +1,8 @@
 // 把 place.json（聚落、道路、峽谷壁、野外小景）與四個主場景展開成批次繪製清單，並把碰撞與平台交給 field。
 // ai_assisted: true · human_reviewed: false
 import { abutments } from './harbor-fittings.js';
-import { southQuay } from './south-quay.js';
+import { southQuay, rockWalls } from './south-quay.js';
+import { castCliff } from './cliff.js';
 import * as THREE from 'three';
 import { loadPacks } from './pack.js';
 import { KitLibrary, KitBatch } from './kit-batch.js';
@@ -33,7 +34,7 @@ export class DiscPlacer {
     this._solid({ c: solid.at.filter(e => !isPlazaRiser(index.scenes.plaza.at, e)).map(thin) }, IDENT);
     for (const [k, x, y, z, ry, s] of place.inst) { matOf(x, y, z, ry, s, M); this._expand(N[k], M, 1, 0, out); this._solid(props[N[k]], M); }
     for (const [n, a, ao, lamp] of southQuay.inst) { m12(a, M); this._expand(n, M, ao, lamp, out); this._solid(props[n], M); }
-    this._solid({ c: southQuay.solid, w: southQuay.walk }, IDENT);
+    this._solid({ c: [...southQuay.solid, ...rockWalls(castCliff, fieldHeight)], w: southQuay.walk }, IDENT);
     this._batch(this.lib, out, true, 'disc-world'); this.npcs = place.npc.map(([role, x, y, z, ry, site]) => ({ role, x, y, z, ry, site })); this._dynamics(); return this;
   }
   /** 巢狀道具展開；人物與船的停靠點一併收集 */

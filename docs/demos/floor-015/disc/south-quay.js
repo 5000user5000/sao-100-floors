@@ -2,6 +2,10 @@
 // ai_assisted: true · human_reviewed: true
 // inst 是 [零件, 3×4 矩陣, 遮蔽, 燈光]，walk 是可走的三角形，solid 是碰撞，people 是居民；全部為世界座標。
 const DECK = 19.3, UPPER = 30.1, HILL = 27.05;
+// 平台後緣一路鋪進岩壁裡，看到的邊界就是岩石本身
+const ROCK = -611, ROCK_UP = -608.4;
+/** 這一帶岩面起伏減半：[x0, x1, z0, z1, 份量, 漸變公尺] */
+export const quayRock = [330, 462, -634, -600, 0.45, 12];
 const inst = [], walk = [], solid = [], people = [];
 
 const put = (n, x, y, z, ry = 0, s = 1) => { const c = Math.cos(ry) * s, q = Math.sin(ry) * s; inst.push([n, [c, 0, q, x, 0, s, 0, y, -q, 0, c, z]]); };
@@ -77,16 +81,17 @@ for (const i of [1, 3, 5]) lamp(BX + (i % 4 === 1 ? 1.95 : -1.95), DECK, B0 + i 
 
 // ── 南岸下層：東聚落（橋頭）→ 崖邊窄道 → 西聚落 → 轉角 → 瞭望台 ──────
 const N = [0, -1];
-deck(408, 441, -632.4, -621.6, DECK, N, -625.2);
+deck(408, 441, -632.4, ROCK, DECK, N, -617);
 rail([408, -632.4], [BX - HALF, -632.4], DECK); rail([BX + HALF, -632.4], [441, -632.4], DECK);
-rail([408, -632.4], [408, -627.4], DECK); rail([441, -628.6], [441, -622.4], DECK);
-deck(385, 408, -627.4, -622, DECK, N, -625.2);
+rail([408, -632.4], [408, -627.4], DECK);
+rail([441, -632.4], [441, -631.62], DECK); rail([441, -629.18], [441, ROCK - 2], DECK);
+deck(385, 408, -627.4, ROCK, DECK, N, -617);
 rail([385, -627.4], [408, -627.4], DECK);
-deck(361, 385, -631.4, -621.6, DECK, N, -625.2);
+deck(361, 385, -631.4, ROCK, DECK, N, -617);
 rail([361, -631.4], [385, -631.4], DECK); rail([385, -631.4], [385, -627.4], DECK); rail([361, -631.4], [361, -626.6], DECK);
-deck(346.5, 361, -626.6, -621.8, DECK, N, -625);
+deck(346.5, 361, -626.6, ROCK, DECK, N, -617);
 rail([346.5, -626.6], [361, -626.6], DECK);
-deck(336.6, 346.5, -649, -621.8, DECK, [1, 0], 341.4);
+deck(336.6, 346.5, -649, ROCK, DECK, [1, 0], 341.4);
 rail([346.5, -649], [346.5, -626.6], DECK); rail([338, -649], [346.5, -649], DECK);
 
 // 橋頭：崖屋、貨場、往上層的階梯
@@ -108,11 +113,16 @@ put('lookout_hut', 341.2, DECK, -644.6, Math.PI / 2); put('brazier', 345.3, DECK
 lamp(346, DECK, -627.2); lamp(346, DECK, -640, Math.PI / 2);
 
 // ── 南岸上層 ──────────────────────────────────────────────
-deck(383, 409, -628.2, -618.6, UPPER, N, -622.4);
-rail([383, -628.2], [409, -628.2], UPPER); rail([383, -628.2], [383, -620], UPPER); rail([409, -628.2], [409, -625.4], UPPER);
+deck(383, 409, -628.2, ROCK_UP, UPPER, N, -614.6);
+rail([383, -628.2], [409, -628.2], UPPER); rail([383, -628.2], [383, ROCK_UP - 2], UPPER);
+rail([409, -628.2], [409, -625.27], UPPER); rail([409, -623.13], [409, ROCK_UP - 2], UPPER);
 put('house_cliff', 390.4, UPPER, -622.4, Math.PI); put('house_cliff_tall', 401.6, UPPER, -622.2, Math.PI);
 [['bee_skep', 383.8, -627.4, 0.4], ['bench', 397, -621.4, 0], ['barrel_water', 407.6, -627.2, 0], ['table_set', 384.9, -623.4, 0]].forEach(([n, x, z, ry]) => put(n, x, UPPER, z, ry));
 lamp(396, UPPER, -621, Math.PI / 2); lamp(408.4, UPPER, -627.6, Math.PI); put('bunting', 392, UPPER + 4.2, -627.8, 0.06); put('bunting', 400.6, UPPER + 4.2, -627.8, -0.06);
+
+// 屋後到岩壁之間的貨物
+[['crate_stack', 432, -619.2, 0.2], ['barrel_salt', 434.4, -618.8, 0], ['sack_pile', 437.4, -619, 1.1], ['barrel', 420.6, -619.4, 0], ['crate', 418.8, -619.2, 0.5], ['crate_stack', 402, -619.6, 1.4], ['barrel_water', 394.4, -619.4, 0], ['net_pile', 389.6, -619.2, 0.7], ['crate_stack', 378.6, -619.2, 0], ['barrel_salt', 374.4, -619, 0], ['rope_coil', 366, -619.2, 0], ['basket_fish', 355, -619.4, 0]].forEach(([n, x, z, ry]) => put(n, x, DECK, z, ry));
+[['crate_stack', 390, -617.4, 0.1], ['barrel', 393, -617.2, 0], ['sack_pile', 401.6, -617, 0.4]].forEach(([n, x, z, ry]) => put(n, x, UPPER, z, ry));
 
 // ── 往東接回草坡 ────────────────────────────────────────────
 stairs(441, DECK, 457.6, HILL, -630.4, 1.3);
@@ -138,5 +148,20 @@ for (const e of inst) {
 
 /** 長橋與南岸都算外港市集的一部分（地名、安全圈） */
 export const onSouthQuay = (x, z) => (x > 334 && x < 459 && z > -651 && z < -616) || (Math.abs(x - BX) < 4 && z >= B0 && z < -630);
+
+/** 沿著畫面上看到的岩面立一道碰撞，角色才不會走進石頭裡。cast(起點, 方向, 最遠) 回傳距離，見 cliff.js。
+    ground(x, z) 是腳下判定用的地形高度：它在有些地方比畫面上的岩面更早高過木板，要停在那之前，免得踩上看不見的斜坡。 */
+export function rockWalls(cast, ground = () => -Infinity) {
+  const out = [], face = (from, dir, far) => { let d = Infinity; for (const h of [0.35, 0.9, 1.5]) d = Math.min(d, cast({ x: from[0], y: from[1] + h, z: from[2] }, dir, far)); return d === Infinity ? null : d - 0.05; };
+  for (const [x0, x1, z, y] of [[336.6, 441, -632, DECK], [383, 409, -628, UPPER]]) {
+    let last = null;
+    for (let x = x0; x <= x1 + 0.01; x += 1.05) {
+      const d = face([x, y, z], { x: 0, y: 0, z: 1 }, 26); let at = null; if (d !== null) { let s = 0; while (s < d && ground(x, z + s) < y + 0.1) s += 0.1; at = [x, z + Math.min(d, s + 0.25)]; }
+      if (at && last) out.push({ k: 'seg', a: last, b: at, y: [y - 0.2, y + 2.2], t: 0.12 });
+      last = at;
+    }
+  }
+  return out;
+}
 
 export const southQuay = { inst, walk, solid, people };

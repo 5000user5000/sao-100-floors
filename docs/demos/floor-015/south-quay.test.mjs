@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { southQuay, onSouthQuay } from './disc/south-quay.js';
+import { southQuay, onSouthQuay, rockWalls } from './disc/south-quay.js';
 import { addWalkTriangle, addCollider, deckAt, pushOut } from './disc/field.js';
 
 const props = JSON.parse(readFileSync(new URL('./disc/data/props.json', import.meta.url)));
@@ -22,6 +22,8 @@ function solid({ c = [], w = [] }, m) {
 }
 solid(scene, market);
 solid({ c: southQuay.solid, w: southQuay.walk }, same);
+// 遊戲裡這道碰撞沿著畫出來的岩面；高度資料不在主倉，這裡用同樣距離的平面岩壁代替
+solid({ c: rockWalls((from, dir) => (-621.2 - from.z) / dir.z) }, same);
 for (const [n, m] of southQuay.inst) solid({ c: [...(props[n]?.c || []), ...(extra[n] || []).map(thin)], w: props[n]?.w }, m);
 
 /** 從東棧橋出發，每步 0.3 公尺，記下所有走得到的落腳點 */
@@ -64,6 +66,16 @@ test('parts near a lamp are lit, parts away from one are not', () => {
   assert.ok(lit.every((v) => v >= 0 && v <= 1));
   const deck = southQuay.inst.filter(([n]) => n === 'plank_ramp').map(([, , , lamp]) => lamp);
   assert.ok(Math.max(...deck) > 0.15 && Math.min(...deck) < 0.12);
+});
+
+test('every rope is tied at both ends', () => {
+  const ends = new Map(), key = (x, y, z) => [x, y, z].map((v) => Math.round(v * 5)).join();
+  for (const [n, m] of southQuay.inst) if (n === 'rope_span') for (const t of [0, 1]) { const p = [m[3] + m[2] * t, m[7] + m[6] * t, m[11] + m[10] * t]; ends.set(key(...p), { p, n: (ends.get(key(...p))?.n || 0) + 1 }); }
+  const near2 = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]) < 0.35 && Math.abs(a[1] - b[1]) < 0.3, all = [...ends.values()];
+  // 另一端可以接到別段欄杆、長橋、岩壁裡，或是樓梯與棧橋的出入口
+  const mouth = [[425, -625.27], [425, -623.13], [457.6, -631.62], [457.6, -629.18], [419, -687], [423.4, -687], [338, -649]];
+  const loose = all.filter((e) => e.n < 2 && !all.some((o) => o !== e && near2(o.p, e.p)) && !(e.p[2] > -613.6) && !(Math.abs(Math.abs(e.p[0] - 431.8) - 2.2) < 0.2 && e.p[2] < -632) && !mouth.some(([x, z]) => Math.hypot(e.p[0] - x, e.p[2] - z) < 0.4));
+  assert.deepEqual(loose.map((e) => e.p.map((v) => +v.toFixed(1))), []);
 });
 
 test('nobody can step off a deck edge or the end of a pier', () => {
