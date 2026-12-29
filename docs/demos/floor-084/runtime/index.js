@@ -13,6 +13,7 @@ import { createCityLife } from './city-life.js';
 import { loadProps } from './props.js';
 import { createCrownHall } from './crown-hall.js';
 import { createSkyWeather } from './sky-weather.js';
+import { syncCastModels } from './cast-models.js';
 import { createGuidance, createMenu, loadSettings } from './guidance.js';
 import { createVfx } from './vfx.js';
 import { createPhysics, surfaceAt } from './topology.js';
@@ -469,6 +470,7 @@ async function mount() {
         pointRig(player, party.heading);
         animateRig(player, gameState.elapsed, Math.min(1, Math.hypot(speed.x, speed.z) / 7), combat.attackPose(), party.guarding ? .10 : 0);
         avatar?.sync();
+        syncCastModels();
         if (at.y < -28 || party.hp === 0) {
             progress.lives++;
             if (progress.permadeath) {
