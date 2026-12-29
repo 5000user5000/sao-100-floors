@@ -2,6 +2,15 @@
   "schema_version": 1,
   "prefix": "floor-015/",
   "files": {
+    "assets/textures/floor15_fjord_sky.hdr": {
+      "revision": "4bb6f96ae3296209634d044293f8c8344ad40b4c",
+      "bytes": 4904605,
+      "sha256": "a8ef35a713699b60625738fb75d26dcd48ad6650b00989d537c785b95504ae9d",
+      "blob": "6b3437585c2283469a42de30b45d34aadec86cad",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "第 15 層專用的天空光照圖與鹽殼、濕鹽泥地表貼圖，Lun8211 製作"
+    },
     "assets/textures/pbr/floor15_basalt_cliff_albedo.webp": {
       "revision": "9b39ea6960734cb4dd65d4622ecdd485ba398d73",
       "bytes": 417856,
@@ -55,6 +64,60 @@
       "license": "CC-BY-SA-4.0",
       "author": "Lun8211",
       "note": "玄武岩崖壁與樹脂木紋貼圖，Lun8211 製作；第 68 層也在使用"
+    },
+    "assets/textures/pbr/floor15_salt_crust_albedo.webp": {
+      "revision": "4bb6f96ae3296209634d044293f8c8344ad40b4c",
+      "bytes": 417050,
+      "sha256": "8f3e18b6c0772474a61282756e7a0ab860460c6fdd8e3536eb8f93b8acdc0cd9",
+      "blob": "bae5a5e01fd3f7628be5dfefe8afea91afff3790",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "第 15 層專用的天空光照圖與鹽殼、濕鹽泥地表貼圖，Lun8211 製作"
+    },
+    "assets/textures/pbr/floor15_salt_crust_normal.webp": {
+      "revision": "4bb6f96ae3296209634d044293f8c8344ad40b4c",
+      "bytes": 411318,
+      "sha256": "5460cb026a3ca48572eed5652c557f25f0751275926355bb9d38eca8f0ce04ea",
+      "blob": "c55380dc14178a510bd21917d40a5c415a41f75b",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "第 15 層專用的天空光照圖與鹽殼、濕鹽泥地表貼圖，Lun8211 製作"
+    },
+    "assets/textures/pbr/floor15_salt_crust_roughness.webp": {
+      "revision": "4bb6f96ae3296209634d044293f8c8344ad40b4c",
+      "bytes": 338378,
+      "sha256": "52644db56fa7835482251a4603b0503fc83171aa981a998919170da455cb2512",
+      "blob": "f4db1fd92d9661c88c2e37f6a4a13cbf5d8cb757",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "第 15 層專用的天空光照圖與鹽殼、濕鹽泥地表貼圖，Lun8211 製作"
+    },
+    "assets/textures/pbr/floor15_wet_salt_mud_albedo.webp": {
+      "revision": "4bb6f96ae3296209634d044293f8c8344ad40b4c",
+      "bytes": 442770,
+      "sha256": "adbbcd99787181a3368aec93176892c4e09947a6bb58aa8af95e824387db7979",
+      "blob": "e0efa83bae6c783380baaaa8b4a9f81294322970",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "第 15 層專用的天空光照圖與鹽殼、濕鹽泥地表貼圖，Lun8211 製作"
+    },
+    "assets/textures/pbr/floor15_wet_salt_mud_normal.webp": {
+      "revision": "4bb6f96ae3296209634d044293f8c8344ad40b4c",
+      "bytes": 414324,
+      "sha256": "5fdb91c6dff500b1b0c8ec115a5d522b917de5d86001fae17b95d782f1674d3f",
+      "blob": "58cf656f7821086b2b696351bd1dab3fbc6a69c4",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "第 15 層專用的天空光照圖與鹽殼、濕鹽泥地表貼圖，Lun8211 製作"
+    },
+    "assets/textures/pbr/floor15_wet_salt_mud_roughness.webp": {
+      "revision": "4bb6f96ae3296209634d044293f8c8344ad40b4c",
+      "bytes": 459546,
+      "sha256": "230cec0dfbe36f30dc0be517c6b71657922d798f38d8f76addc307f57c294900",
+      "blob": "192a2af3eb74383b8876ae467ad0e6dc0d8f843e",
+      "license": "CC-BY-SA-4.0",
+      "author": "Lun8211",
+      "note": "第 15 層專用的天空光照圖與鹽殼、濕鹽泥地表貼圖，Lun8211 製作"
     },
     "disc/data/control.bin": {
       "revision": "3950d943315b48166bd767a2f14960eb6e0b607a",

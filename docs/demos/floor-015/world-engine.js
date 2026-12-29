@@ -65,7 +65,7 @@ import { buildFloor15Scene } from './world-scene.js';
 import { NICHES, NICHE_FLOOR_Y, HOLLOW, nicheById, deckHeightAt, deckBlocksAt, GATE_STAIRS } from './world-gorge.js';
 import { buildFloor15MapFill } from './world-fill.js';
 import { DiscWorld, WALK_R } from './disc/index.js';
-import { closeFiles } from './disc/files.js';
+import { closeFiles, withFileUrl } from './disc/files.js';
 import { outside, deckAt } from './disc/field.js';
 import { buildCircularDiscVista, buildExpandedWorldDistricts } from './world-expansion.js';
 import {
@@ -883,12 +883,11 @@ export class Floor015WorldEngine {
       }
     };
     const rgbeLoader = new RGBELoader();
-    rgbeLoader.load(
-      f15HdriUrl,
+    withFileUrl(f15HdriUrl, (url) => rgbeLoader.loadAsync(url), { now: true }).then(
       // Use 2K Fjord HDRI strictly for rich PMREM IBL reflections while keeping our seamless horizon-matched sky dome!
       (hdr) => { applyEnvHdri(hdr, 0.92, false); envSettled(); },
-      undefined,
-      () => {
+      (err) => {
+        if (err?.name === 'AbortError') { envSettled(); return; } // The player left the floor.
         rgbeLoader.load(`${PBR_BASE}aincrad_sky_1k.hdr`, (hdr) => { applyEnvHdri(hdr, 0.72, false); envSettled(); }, undefined, envSettled);
       }
     );
