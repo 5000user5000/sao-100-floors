@@ -30,7 +30,7 @@ status: "active"
 | GitHub 帳號 | 倉庫權限 | 狀態 | 備註 |
 | :--- | :---: | :---: | :--- |
 | `@waterdolphinkiller` | `admin` | `Active` | 專案發起人與總維護者 |
-| `@HentaiP` | `write` | `Active` | 核心維護者（Cardinal 架構、RFC 與 PR 審理） |
+| `@HentaiP` | `write` | `Active` | 核心維護者（Cardinal 架構、RFC 與協助 PR 審理） |
 | `@Lun8211` | `write` | `Active` | 核心維護者（全塔 PR 發布維護主力與 3D 標竿） |
 | `@jeffery0103` | `write` | `Active` | 核心維護者（共用天空、HUD、存檔與程式殼） |
 | `@CyberNovaPixelPulse` | `write` | `Active` | 核心維護者（2026-12-20 後暫無新提交；依 30 天規則於 2027-01-19 複核是否轉 `Emeritus`） |
@@ -53,7 +53,7 @@ status: "active"
 | **全塔治理、站點與總覽** | `GOVERNANCE.md`、站點建置、排行榜與社群協調 | `@waterdolphinkiller` | 初始登記 |
 | **全塔主程式殼、共用天空、存檔與觸控 HUD** | `docs/shared/sky/`、`docs/shared/aincrad-hud/`、`#305`、`#355`、`#386`、`#421`、`#630`（RFC-0011） | `@jeffery0103` | 已確認 |
 | **共用系統索引、鍵鼠與生物／角色素材庫** | `systems/integration/`、`#286`（ACL）、`RFC-0004`、`#424`、`#600`、`#603` | `@CyberNovaPixelPulse` | 初始登記（依貢獻核定） |
-| **Cardinal 引擎轉換與 Online 銜接** | `systems/cardinal/`、`RFC-0002`、`RFC-0006`、`#405`（RFC-0007） | `@HentaiP` | 初始登記（依貢獻核定） |
+| **Cardinal 引擎轉換與 Online 銜接** | `systems/cardinal/`、`RFC-0002`、`RFC-0006`、`#405`（RFC-0007） | `@HentaiP` | 已確認 |
 | **3D 實機工程、全系統接入標竿與 PR 發布維護** | 3D 渲染管線、共用系統實機驗收（如 F015）與全塔 PR 合併維護 | `@Lun8211` | 初始登記（依貢獻核定） |
 | **生活技能、鍛造、共用模組與模型減面工具** | `docs/shared/`（30 模組）、`scripts/`、`#631`、`#635`、`#640`（`reduce_glb`） | `@YiShan8787` | 已確認 |
 | **人形角色客製化系統（HCS）** | `#334`、`#441`（RFC-0008）、第 060 層試作 | `@rg147258` | 已確認 |
