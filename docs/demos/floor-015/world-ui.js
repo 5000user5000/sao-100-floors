@@ -412,8 +412,12 @@ function makeRadarBase(flooded) {
 radarCtx.canvas.width = radarCtx.canvas.height = 304; // drawn in 152 units, twice as sharp
 radarCtx.scale(2, 2);
 loadPlaceNames();
-const radarBaseLow = makeRadarBase(false);
-const radarBaseHigh = makeRadarBase(true);
+let radarBaseLow = null;
+let radarBaseHigh = null;
+function getRadarBase(flooded) {
+  if (flooded) return radarBaseHigh || (radarBaseHigh = makeRadarBase(true));
+  return radarBaseLow || (radarBaseLow = makeRadarBase(false));
+}
 
 const _radarState = {
   x: 1e9, z: 1e9, yaw: 1e9, flooded: null, near: null, isOut: null, discReady: null, at: -1e9, dirty: true
@@ -453,7 +457,7 @@ function drawRadar(data, force = false) {
   if (isOut) { drawDiscRadar(ctx, data, engine.disc); return; }
   const w = 152, h = 152, cx = 76, cy = 76, scale = RADAR_SCALE;
   ctx.clearRect(0, 0, w, h);
-  ctx.drawImage(flooded ? radarBaseHigh : radarBaseLow, 0, 0);
+  ctx.drawImage(getRadarBase(flooded), 0, 0);
 
   data.npcs.forEach((n) => {
     const nx = cx + n.def.x * scale;

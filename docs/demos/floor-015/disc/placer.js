@@ -24,7 +24,8 @@ const autoSolid = (n, lib) => {
 const thin = (e) => (e.length === 5 ? { k: 'cyl', c: [e[0], e[1]], r: e[2], y: [e[3], e[4]] } : { k: 'seg', a: [e[0], e[1]], b: [e[2], e[3]], t: e[4], y: [e[5], e[6]] });
 export class DiscPlacer {
   /** thin：零件庫用的材質，細物件會讓出視線。會挖洞的材質讓顯示卡少做遮擋剔除，所以主場景的建築與會動的物件用一般的 material。 */
-  constructor({ data, models, kitU, material, thin = material }) { this.thin = thin; this.data = data; this.models = models; this.kitU = kitU; this.material = material; this.group = new THREE.Group(); this.group.name = 'disc-placed'; this.batches = []; this.lights = []; this.npcs = []; this.boats = []; this.spots = []; this.scenes = {}; this.mats = { pool: createPoolMaterial(kitU), clear: createPoolMaterial(kitU, { salt: 0 }), fall: createFallMaterial(kitU) }; }
+  constructor({ data, models, kitU, material, thin = material }) { this.thin = thin; this.data = data; this.models = models; this.kitU = kitU; this.material = material; this.group = new THREE.Group(); this.group.name = 'disc-placed'; this.batches = []; this.lights = []; this.npcs = []; this.boats = []; this.spots = []; this.scenes = {}; this._sceneJsonCache = Object.create(null); this.mats = { pool: createPoolMaterial(kitU), clear: createPoolMaterial(kitU, { salt: 0 }), fall: createFallMaterial(kitU) }; }
+  async _sceneJson(key) { return this._sceneJsonCache[key] ?? (this._sceneJsonCache[key] = await json(new URL(`scene_${key}.json`, this.data))); }
   _fluid(cls, prop) { return /fall/.test(cls) ? 'fall' : /water/.test(cls) ? (prop ? 'clear' : 'pool') : 'kit'; }
   async load() {
     const [index, props, place, solid] = await Promise.all([json(new URL('packs.json', this.models)), json(new URL('props.json', this.data)), json(new URL('place.json', this.data)), json(new URL('solid.json', this.data))]); this.index = index; this.props = props; this.place = place;
@@ -57,7 +58,7 @@ export class DiscPlacer {
   }
   async loadScene(key) {
     if (this.scenes[key]) return this.scenes[key].ready; const S = this.scenes[key] = { key }; S.ready = (async () => {
-      const o = this.index.scenes[key], d = await json(new URL(`scene_${key}.json`, this.data)), lib = new KitLibrary(await loadPacks(o.files.map((f) => new URL(f, this.models).href)));
+      const o = this.index.scenes[key], d = await this._sceneJson(key), lib = new KitLibrary(await loadPacks(o.files.map((f) => new URL(f, this.models).href)));
       if (S.disposed || this.scenes[key] !== S) { lib.dispose(); return null; }
       S.lib = lib; const [x, , z, ry] = o.at; matOf(x, 0, z, ry, 1, M); const base = M.clone(), items = [], far = [], props = [];
       const addLights = !(this._lightsAdded ??= new Set()).has(key); if (addLights) this._lightsAdded.add(key);
@@ -85,7 +86,7 @@ export class DiscPlacer {
   async registerScenes() {
     const [px, , pz, yaw] = this.index.scenes.plaza.at;
     this._solid({ c: abutments }, matOf(px, 0, pz, yaw));
-    for (const key of SCENE_KEYS) { const d = await json(new URL(`scene_${key}.json`, this.data)), [x, , z, ry] = this.index.scenes[key].at; matOf(x, 0, z, ry, 1, M); const base = M.clone(); this._solid({ c: d.c, w: d.w }, base); for (const [n, a] of d.i) this._solid(this.props[n], new THREE.Matrix4().multiplyMatrices(base, T.fromArray(a)), 4);
+    for (const key of SCENE_KEYS) { const d = await this._sceneJson(key), [x, , z, ry] = this.index.scenes[key].at; matOf(x, 0, z, ry, 1, M); const base = M.clone(); this._solid({ c: d.c, w: d.w }, base); for (const [n, a] of d.i) this._solid(this.props[n], new THREE.Matrix4().multiplyMatrices(base, T.fromArray(a)), 4);
       d.s.forEach((s, i) => { v.fromArray(s.p).applyMatrix4(base); const q = { ...s, x: v.x, y: v.y, z: v.z, ry: ry + (s.ry || 0), scene: key, id: `${key}-${i}` }; if (s.kind === 'npc') this.npcs.push({ role: s.role, x: q.x, y: q.y, z: q.z, ry: q.ry, site: key, id: q.id }); else this.spots.push(q); }); }
     this.npcs.push(...southQuay.people.map((p) => ({ ...p })));
   }

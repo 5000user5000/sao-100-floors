@@ -486,6 +486,14 @@ export function buildExpandedWorldDistricts(scene, mats, {
   ];
   const closedChests = new Map();
   const openChests = new Map();
+  let _lastOpenedMap = null;
+  const SPAWN_X = -98, SPAWN_Z = 0;
+  const deferredLoads = [];
+  let deferredRemaining = 0;
+  const deferLoad = (cx, cz, triggerDist, idleSec, fn) => {
+    deferredLoads.push({ cx, cz, triggerSq: triggerDist * triggerDist, idleSec, fn, started: false });
+    deferredRemaining++;
+  };
   const hareSpots = [
     { name: 'f15_bud_hares_nw', x: -154.9, z: -116, yaw: 0.6, herd: null },
     { name: 'f15_bud_hares_se', x: 142, z: 118, yaw: -0.9, herd: null }
@@ -520,9 +528,9 @@ export function buildExpandedWorldDistricts(scene, mats, {
   addCircleCollider(-144,  5.8, 3.45, -2, 60);
   addCircleCollider( 122,  0.2, 3.45, -2, 60);
   addCircleCollider( 122, 11.8, 3.45, -2, 60);
-  heroSpecs.forEach((h) => {
+  heroSpecs.forEach((h, idx) => {
     if (h.col) addCircleCollider(h.x, h.z, h.col.r, -2, 60);
-    loadExternalModel(h.url, {
+    const startLoad = () => loadExternalModel(h.url, {
       targetHeight: h.th,
       sinkY: 0.14,
       envMapIntensity: 0.94,
@@ -540,6 +548,11 @@ export function buildExpandedWorldDistricts(scene, mats, {
       if (h.url.includes('boss_room')) scene.getObjectByName('f015_boss_arch_standin')?.traverse((o) => { o.visible = false; });
       onAsyncUpdate?.();
     }).catch(() => {});
+    if (Math.hypot(h.x - SPAWN_X, h.z - SPAWN_Z) <= 70) {
+      startLoad();
+    } else {
+      deferLoad(h.x, h.z, Math.max((h.dist || 110) + 40, 120), 2.8 + idx * 0.25, startLoad);
+    }
   });
 
   // --- B. BATCHED MULTI-ARCHETYPE BUILDINGS (1 Draw Call per kit, diverse across every town!) ---
@@ -700,12 +713,12 @@ export function buildExpandedWorldDistricts(scene, mats, {
     { x: 78.5, z: 13.0, ry: 1.8 }, { x: 206, z: 4, ry: 1.5 }, { x: 166, z: -152, ry: 0.4 }
   ];
   cartSpots.forEach((s) => addCircleCollider(s.x, s.z, 1.15, -2, 60));
-  extractExternalInstancedModel(`${LOCAL_PROPS}salt_handcart_cluster.glb`, {
+  deferLoad(-91.5, 9.5, 35, 1.2, () => extractExternalInstancedModel(`${LOCAL_PROPS}salt_handcart_cluster.glb`, {
     targetHeight: 2.4, sinkY: 0.06, envMapIntensity: 0.92, roughnessScale: 1.1, decorateMaterial: coastalTint
   }).then((asset) => {
     swapGroup(makeInstancedGroup(asset, cartSpots, { castShadow: false, receiveShadow: true, parent: root }), cartSpots, () => ({ n: 'cargo_cart', s: 0.86 }));
     onAsyncUpdate?.();
-  }).catch(() => {});
+  }).catch(() => {}));
 
 
   // 3) Windmill Town Square modest procedural stone fountain basin (keeps unique env_fountain in West Bazaar!)
@@ -736,12 +749,12 @@ export function buildExpandedWorldDistricts(scene, mats, {
     { x: 10,   z: 206, ry: 1.8 }
   ];
   craneSpots.forEach((s) => addCircleCollider(s.x, s.z, 2.0, -2, 60));
-  extractExternalInstancedModel(`${LOCAL_MODELS}salt_harbor_dock_crane.glb`, {
+  deferLoad(-58, 0, 35, 1.4, () => extractExternalInstancedModel(`${LOCAL_MODELS}salt_harbor_dock_crane.glb`, {
     targetHeight: 7.4, sinkY: 0.10, envMapIntensity: 0.96, roughnessScale: 1.05
   }).then((asset) => {
     swapGroup(makeInstancedGroup(asset, craneSpots, { castShadow: true, receiveShadow: true, parent: root, name: 'inst_dock_cranes' }), craneSpots, (s, i) => ({ n: i % 2 ? 'crane_net' : 'crane', ry: s.ry - Math.PI / 2, s: 1.3 }));
     onAsyncUpdate?.();
-  }).catch(() => {});
+  }).catch(() => {}));
 
   // 5) Blender fjord_fishing_boat.glb (10 bobbing fjord boats + beached fishing boats!)
   const boatWaterSpots = [
@@ -758,7 +771,10 @@ export function buildExpandedWorldDistricts(scene, mats, {
     { x: -102, z: 96,  ry: -1.1, rx: 0.06, rz: 0.15 },
     { x: 4,    z: 194, ry: 0.4,  rx: -0.05, rz: 0.10 }
   ];
-  extractExternalInstancedModel(`${LOCAL_MODELS}fjord_fishing_boat.glb`, {
+  boatWaterSpots.forEach((b) => {
+    for (const s of [-1.6, 0, 1.6]) addCircleCollider(b.x + Math.sin(b.ry) * s, b.z + Math.cos(b.ry) * s, 0.95, -4, 2.4);
+  });
+  deferLoad(0, 0, 45, 1.6, () => extractExternalInstancedModel(`${LOCAL_MODELS}fjord_fishing_boat.glb`, {
     targetHeight: 1.85, sinkY: 0.18, envMapIntensity: 0.96, roughnessScale: 1.05
   }).then((asset) => {
     if (!asset) return;
@@ -769,7 +785,6 @@ export function buildExpandedWorldDistricts(scene, mats, {
     boatWaterSpots.forEach((b, i) => {
       const spec = { x: b.x, z: b.z, baseRy: b.ry, phase: i * 1.37 };
       mooredBoats.push(spec);
-      for (const s of [-1.6, 0, 1.6]) addCircleCollider(b.x + Math.sin(b.ry) * s, b.z + Math.cos(b.ry) * s, 0.95, -4, 2.4);
       _animDummy.position.set(b.x, 0.25, b.z);
       _animDummy.rotation.set(0, b.ry, 0);
       _animDummy.scale.set(1, 1, 1);
@@ -786,7 +801,7 @@ export function buildExpandedWorldDistricts(scene, mats, {
       done: () => { mooredBoatsIm = null; }
     });
     onAsyncUpdate?.();
-  }).catch(() => {});
+  }).catch(() => {}));
 
   // 6) Guild quest boards (town kit)
   questBoardAnchors.forEach((b, i) => town.place('board', { x: b.x, z: b.z, ry: [0.3, 0.1, -1.2, 2.5][i], s: 0.92 }));
@@ -830,15 +845,15 @@ export function buildExpandedWorldDistricts(scene, mats, {
     { file: 'weapon_liberator_paladin_shield.glb',  x: -206.6, z: -18.2, th: 1.25, ry: 0.2 },
     { file: 'weapon_klein_crimson_katana.glb',      x: -205.6, z: -18.2, th: 1.20, ry: 0.2 }
   ];
-  weaponRack.forEach((w) => {
-    loadExternalModel(`${SHARED_WEAPONS}${w.file}`, { targetHeight: w.th, sinkY: 0, castShadow: false }).then((res) => {
+  weaponRack.forEach((w, idx) => {
+    deferLoad(w.x, w.z, 45, 3.2 + idx * 0.2, () => loadExternalModel(`${SHARED_WEAPONS}${w.file}`, { targetHeight: w.th, sinkY: 0, castShadow: false }).then((res) => {
       if (!res?.group) return;
       const y = getFloor15WalkableHeight(w.x, w.z) + 0.08;
       res.group.position.set(w.x, y, w.z);
       res.group.rotation.set(0.14, w.ry, 0);
       root.add(res.group);
       registerDetail(res.group, w.x, w.z, 28, true);
-    }).catch(() => {});
+    }).catch(() => {}));
   });
 
   // 9) Chests: 1 unique closed/open shared iron chest pair at Smuggler's Vault (<75m culled) + lean local salt_loot_chest!
@@ -849,7 +864,7 @@ export function buildExpandedWorldDistricts(scene, mats, {
     { id: 'chest_se_cape',        x: 218,  z: 204,  ry: -0.9 }
   ];
   sharedChestSpots.forEach((ch) => addCircleCollider(ch.x, ch.z, 0.72, -2, 60));
-  Promise.all([
+  deferLoad(sharedChestSpots[0].x, sharedChestSpots[0].z, 110, 4.0, () => Promise.all([
     loadExternalModel(`${SHARED_PROPS}prop_labyrinth_iron_chest_closed.glb`, { targetHeight: 1.0, sinkY: 0.03, castShadow: false }),
     loadExternalModel(`${SHARED_PROPS}prop_labyrinth_iron_chest_open.glb`,   { targetHeight: 1.15, sinkY: 0.03, castShadow: false })
   ]).then(([cl, op]) => {
@@ -858,24 +873,26 @@ export function buildExpandedWorldDistricts(scene, mats, {
     const holder = new THREE.Group();
     holder.position.set(ch.x, y, ch.z);
     holder.rotation.y = ch.ry;
-    if (cl?.group) { holder.add(cl.group); closedChests.set(ch.id, cl.group); }
-    if (op?.group) { op.group.visible = false; holder.add(op.group); openChests.set(ch.id, op.group); }
+    const isOpen = !!_lastOpenedMap?.[ch.id];
+    if (cl?.group) { cl.group.visible = !isOpen; holder.add(cl.group); closedChests.set(ch.id, cl.group); }
+    if (op?.group) { op.group.visible = isOpen; holder.add(op.group); openChests.set(ch.id, op.group); }
     root.add(holder);
     registerDetail(holder, ch.x, ch.z, 75, true);
     onAsyncUpdate?.();
-  }).catch(() => {});
-  loadExternalModel(`${LOCAL_PROPS}salt_loot_chest.glb`, { targetHeight: 0.95, sinkY: 0.03, castShadow: false }).then((res) => {
+  }).catch(() => {}));
+  deferLoad(218, 30, 140, 4.2, () => loadExternalModel(`${LOCAL_PROPS}salt_loot_chest.glb`, { targetHeight: 0.95, sinkY: 0.03, castShadow: false }).then((res) => {
     if (!res?.group) return;
     sharedChestSpots.slice(1).forEach((ch) => {
       const g = res.group.clone(true);
       g.position.set(ch.x, getFloor15WalkableHeight(ch.x, ch.z), ch.z);
       g.rotation.y = ch.ry;
+      if (_lastOpenedMap?.[ch.id]) g.visible = false;
       root.add(g);
       closedChests.set(ch.id, g);
       registerDetail(g, ch.x, ch.z, 90, true);
     });
     onAsyncUpdate?.();
-  }).catch(() => {});
+  }).catch(() => {}));
 
   // 10) 100% Snow-Free Coastal Props & Solid Colliders (ALL winter-christmas-pack f090_* assets eliminated!)
   const detailLayer = new THREE.Group();
@@ -918,12 +935,12 @@ export function buildExpandedWorldDistricts(scene, mats, {
     { x: -192, z: 74, ry: 0 },  { x: -194, z: 114, ry: 0 }
   ];
   lampRoadSpots.forEach((s) => addCircleCollider(s.x, s.z, 0.45, -2, 60));
-  extractExternalInstancedModel(`${LOCAL_MODELS}harbor_lantern_post.glb`, {
+  deferLoad(-152, 0, 50, 1.8, () => extractExternalInstancedModel(`${LOCAL_MODELS}harbor_lantern_post.glb`, {
     targetHeight: 4.0, sinkY: 0.06, envMapIntensity: 1.04, roughnessScale: 1.0
   }).then((a) => {
     if (a?.material && a.material.emissiveIntensity !== undefined) a.material.emissiveIntensity = 1.9;
     swapGroup(makeInstancedGroup(a, lampRoadSpots, { castShadow: false, receiveShadow: true, parent: detailLayer }), lampRoadSpots, () => ({ n: 'quay_lamp' }));
-  }).catch(() => {});
+  }).catch(() => {}));
 
   const signpostSpots = [
     { x: -136, z: 5, ry: 1.55 }, { x: -184, z: 18, ry: 0.2 }, { x: 102, z: 10, ry: -1.55 },
@@ -966,9 +983,9 @@ export function buildExpandedWorldDistricts(scene, mats, {
     { x: 164, z: 152, ry: 0.9 }, { x: -163.5, z: -138, ry: 1.7 }
   ];
   clutterSpots.forEach((s) => addCircleCollider(s.x, s.z, 0.85, -2, 60));
-  extractExternalInstancedModel(`${LOCAL_MODELS}harbor_salt_crates.glb`, {
+  deferLoad(-193, 0, 70, 2.0, () => extractExternalInstancedModel(`${LOCAL_MODELS}harbor_salt_crates.glb`, {
     targetHeight: 1.05, sinkY: 0.03, envMapIntensity: 0.94, roughnessScale: 1.05
-  }).then((a) => { swapGroup(makeInstancedGroup(a, clutterSpots, { castShadow: false, receiveShadow: true, parent: detailLayer }), clutterSpots, (s, i) => ({ n: ['cargo_c', 'cargo_a', 'cargo_b'][i % 3], s: 0.92 })); }).catch(() => {});
+  }).then((a) => { swapGroup(makeInstancedGroup(a, clutterSpots, { castShadow: false, receiveShadow: true, parent: detailLayer }), clutterSpots, (s, i) => ({ n: ['cargo_c', 'cargo_a', 'cargo_b'][i % 3], s: 0.92 })); }).catch(() => {}));
 
   // Brand-new Blender snow-free oak barrel herb planters (replaced snowy Christmas holly barrels!)
   const planterSpots = [
@@ -977,12 +994,12 @@ export function buildExpandedWorldDistricts(scene, mats, {
     { x: 216, z: 26, ry: 0 }, { x: 78.5, z: 16.5, ry: -1.57 }
   ];
   planterSpots.forEach((s) => addCircleCollider(s.x, s.z, 0.78, -2, 60));
-  extractExternalInstancedModel(`${LOCAL_MODELS}coastal_herb_planter.glb`, {
+  deferLoad(-97.8, 0, 25, 1.3, () => extractExternalInstancedModel(`${LOCAL_MODELS}coastal_herb_planter.glb`, {
     targetHeight: 1.28, sinkY: 0.04, envMapIntensity: 0.95, roughnessScale: 1.0
   }).then((a) => {
     swapGroup(makeInstancedGroup(a, planterSpots, { castShadow: false, receiveShadow: true, parent: detailLayer }), planterSpots, () => ({ n: 'planter', s: 1.1 }));
     onAsyncUpdate?.();
-  }).catch(() => {});
+  }).catch(() => {}));
 
   // --- D. DENSE 2ND-SPECIES WINDSWEPT PINE FOREST ACROSS ALL OUTER SECTORS (4-quadrant culled!) ---
   const rng = seededRng(150320);
@@ -1032,22 +1049,28 @@ export function buildExpandedWorldDistricts(scene, mats, {
     root.add(spot.layer);
     registerDetail(spot.layer, spot.x, spot.z, 55, true);
   }
-  import('../../creature-library/kit/install.mjs').then(({ attach }) => Promise.all(hareSpots.map(async (spot) => {
-    try {
-      spot.herd = await attach({
-        scene: spot.layer,
-        x: spot.x,
-        z: spot.z,
-        yaw: spot.yaw,
-        count: 3,
-        respawn: 8,
-        ground: getFloor15WalkableHeight,
-        clear: (x, z, rad) => Math.hypot(x - spot.x, z - spot.z) + rad < 14
-      });
-    } catch (e) {
-      console.warn(`[Floor015] Creature Library ${spot.name} mount skipped:`, e?.message || e);
-    }
-  }))).catch(() => {});
+  let _hareKitPromise = null;
+  const loadHareSpot = (spot) => {
+    if (spot._loading) return;
+    spot._loading = true;
+    (_hareKitPromise ??= import('../../creature-library/kit/install.mjs')).then(async ({ attach }) => {
+      try {
+        spot.herd = await attach({
+          scene: spot.layer,
+          x: spot.x,
+          z: spot.z,
+          yaw: spot.yaw,
+          count: 3,
+          respawn: 8,
+          ground: getFloor15WalkableHeight,
+          clear: (x, z, rad) => Math.hypot(x - spot.x, z - spot.z) + rad < 14
+        });
+      } catch (e) {
+        console.warn(`[Floor015] Creature Library ${spot.name} mount skipped:`, e?.message || e);
+      }
+    }).catch(() => {});
+  };
+  hareSpots.forEach((spot, idx) => deferLoad(spot.x, spot.z, 95, 5.0 + idx * 0.5, () => loadHareSpot(spot)));
 
   // --- F. TERRACED SALT EVAPORATION PANS IN EAST WINDMILL DISTRICT (Blender salt_evaporation_pan.glb + solid colliders!) ---
   const panCoords = [
@@ -1058,7 +1081,7 @@ export function buildExpandedWorldDistricts(scene, mats, {
     const py = getFloor15WalkableHeight(px, pz);
     addBoxCollider(px, pz, 5.75, 4.75, 0, py - 1, py + 2.5);
   });
-  extractExternalInstancedModel(`${LOCAL_MODELS}salt_evaporation_pan.glb`, {
+  deferLoad(212, 6, 220, 4.5, () => extractExternalInstancedModel(`${LOCAL_MODELS}salt_evaporation_pan.glb`, {
     targetHeight: null,
     sinkY: 0.04,
     envMapIntensity: 1.02,
@@ -1080,7 +1103,7 @@ export function buildExpandedWorldDistricts(scene, mats, {
     registerDetail(im, 212, 6, 195, false);
     swapGroup(im, panItems, (s) => ({ n: 'pan_low', y: s.y + 0.12, s: [1.19, 1.1, 1.23] }));
     onAsyncUpdate?.();
-  }).catch(() => {});
+  }).catch(() => {}));
 
   return {
     root,
@@ -1089,6 +1112,7 @@ export function buildExpandedWorldDistricts(scene, mats, {
     sharedChestSpots,
     syncChests(openedMap) {
       if (!openedMap) return;
+      _lastOpenedMap = openedMap;
       sharedChestSpots.forEach((ch) => {
         const isOpen = !!openedMap[ch.id];
         const cl = closedChests.get(ch.id);
@@ -1098,6 +1122,27 @@ export function buildExpandedWorldDistricts(scene, mats, {
       });
     },
     update(dt, elapsed, waterY, playerPos, camPos) {
+      // Trigger deferred off-spawn GLBs on player/camera proximity or post-boot idle (O(1) once drained)
+      if (deferredRemaining > 0) {
+        for (let i = 0; i < deferredLoads.length; i++) {
+          const job = deferredLoads[i];
+          if (job.started) continue;
+          let ready = elapsed >= job.idleSec;
+          if (!ready && playerPos) {
+            const dx = playerPos.x - job.cx, dz = playerPos.z - job.cz;
+            if (dx * dx + dz * dz <= job.triggerSq) ready = true;
+          }
+          if (!ready && camPos) {
+            const dx = camPos.x - job.cx, dz = camPos.z - job.cz;
+            if (dx * dx + dz * dz <= job.triggerSq) ready = true;
+          }
+          if (ready) {
+            job.started = true;
+            deferredRemaining--;
+            job.fn();
+          }
+        }
+      }
       // Distance-cull heavy hero landmarks, weapon racks, quest boards, chests & bud-hares every frame!
       const isHighOrbit = !!camPos && camPos.y > 160;
       detailLayer.visible = !isHighOrbit;

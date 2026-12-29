@@ -12,6 +12,146 @@ import { createInteractDirector } from './npc-interact.js';
 const _gait = {};
 const SHARED_NPC_BASE = '../../shared/models/npcs/';
 
+/**
+ * Watertight UV-seam-preserving vertex-cluster decimator for overly dense (>24k tri)
+ * auto-rigged shared NPC GLBs (e.g. 147k-197k tris -> ~12k-15k tris).
+ * Pure JS (zero Three.js imports); runs once per shared template BufferGeometry.
+ */
+export function decimateHeavyRig(group, cell = 0.020, minTris = 24000) {
+  if (!group?.traverse) return 0;
+  let savedTris = 0;
+  group.traverse((o) => {
+    if (!o?.isMesh || !o.geometry) return;
+    const geo = o.geometry;
+    geo.userData = geo.userData || {};
+    if (geo.userData._f015Decimated) return;
+    if (geo.morphAttributes && Object.keys(geo.morphAttributes).length > 0) {
+      geo.userData._f015Decimated = true;
+      return;
+    }
+    const pos = geo.attributes?.position;
+    if (!pos || pos.count < 3) return;
+    const idx = geo.index;
+    const triCount = idx ? Math.floor(idx.count / 3) : Math.floor(pos.count / 3);
+    if (triCount <= minTris) {
+      geo.userData._f015Decimated = true;
+      return;
+    }
+    const nVerts = pos.count;
+    let minX = 1e9, minY = 1e9, minZ = 1e9, maxX = -1e9, maxY = -1e9, maxZ = -1e9;
+    for (let i = 0; i < nVerts; i++) {
+      const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+      if (x < minX) minX = x; if (x > maxX) maxX = x;
+      if (y < minY) minY = y; if (y > maxY) maxY = y;
+      if (z < minZ) minZ = z; if (z > maxZ) maxZ = z;
+    }
+    const span = Math.max(maxX - minX, maxY - minY, maxZ - minZ, 1e-4);
+    const step = Math.max(cell, span / 512), inv = 1 / step;
+    const spMap = new Map(), vertSp = new Int32Array(nVerts);
+    const spX = [], spY = [], spZ = [], spC = [];
+    for (let i = 0; i < nVerts; i++) {
+      const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+      const gx = Math.min(1023, Math.max(0, ((x - minX) * inv) | 0));
+      const gy = Math.min(1023, Math.max(0, ((y - minY) * inv) | 0));
+      const gz = Math.min(1023, Math.max(0, ((z - minZ) * inv) | 0));
+      const sk = gx + (gy << 10) + (gz << 20);
+      let sid = spMap.get(sk);
+      if (sid === undefined) {
+        sid = spC.length; spMap.set(sk, sid);
+        spX.push(x); spY.push(y); spZ.push(z); spC.push(1);
+      } else {
+        spX[sid] += x; spY[sid] += y; spZ[sid] += z; spC[sid]++;
+      }
+      vertSp[i] = sid;
+    }
+    for (let s = 0; s < spC.length; s++) {
+      const c = 1 / spC[s]; spX[s] *= c; spY[s] *= c; spZ[s] *= c;
+    }
+    const uv = geo.attributes.uv, norm = geo.attributes.normal;
+    const outMap = new Map(), vertOut = new Int32Array(nVerts), rep = [];
+    const nX = norm ? [] : null, nY = norm ? [] : null, nZ = norm ? [] : null;
+    for (let i = 0; i < nVerts; i++) {
+      const sid = vertSp[i];
+      const ub = uv ? ((((uv.getX(i) * 14) | 0) % 16) + 16) & 15 : 0;
+      const vb = uv ? ((((uv.getY(i) * 14) | 0) % 16) + 16) & 15 : 0;
+      const vk = sid * 256 + (ub << 4) + vb;
+      let oid = outMap.get(vk);
+      if (oid === undefined) {
+        oid = rep.length; outMap.set(vk, oid); rep.push(i);
+        if (norm) { nX.push(norm.getX(i)); nY.push(norm.getY(i)); nZ.push(norm.getZ(i)); }
+      } else if (norm) {
+        nX[oid] += norm.getX(i); nY[oid] += norm.getY(i); nZ[oid] += norm.getZ(i);
+      }
+      vertOut[i] = oid;
+    }
+    const outCount = rep.length;
+    const seenTri = outCount < 16384 ? new Set() : null;
+    const outIdx = [];
+    for (let t = 0; t < triCount; t++) {
+      const a = idx ? idx.getX(t * 3) : t * 3;
+      const b = idx ? idx.getX(t * 3 + 1) : t * 3 + 1;
+      const c = idx ? idx.getX(t * 3 + 2) : t * 3 + 2;
+      const sa = vertSp[a], sb = vertSp[b], sc = vertSp[c];
+      if (sa === sb || sb === sc || sc === sa) continue;
+      const oa = vertOut[a], ob = vertOut[b], oc = vertOut[c];
+      if (oa === ob || ob === oc || oc === oa) continue;
+      if (seenTri) {
+        const tk = oa * 268435456 + ob * 16384 + oc;
+        if (seenTri.has(tk)) continue;
+        seenTri.add(tk);
+      }
+      outIdx.push(oa, ob, oc);
+    }
+    const outTris = outIdx.length / 3;
+    geo.userData._f015Decimated = true;
+    if (outTris < 400 || outTris >= triCount * 0.78) return;
+
+    const BufAttr = pos.constructor;
+    const newPos = new Float32Array(outCount * 3);
+    for (let k = 0; k < outCount; k++) {
+      const sid = vertSp[rep[k]];
+      newPos[k * 3] = spX[sid]; newPos[k * 3 + 1] = spY[sid]; newPos[k * 3 + 2] = spZ[sid];
+    }
+    geo.setAttribute('position', new BufAttr(newPos, 3));
+    if (norm) {
+      const newN = new Float32Array(outCount * 3);
+      for (let k = 0; k < outCount; k++) {
+        const x = nX[k], y = nY[k], z = nZ[k], l = Math.hypot(x, y, z) || 1;
+        newN[k * 3] = x / l; newN[k * 3 + 1] = y / l; newN[k * 3 + 2] = z / l;
+      }
+      geo.setAttribute('normal', new BufAttr(newN, 3));
+    }
+    if (uv) {
+      const newUv = new Float32Array(outCount * 2);
+      for (let k = 0; k < outCount; k++) {
+        const r = rep[k]; newUv[k * 2] = uv.getX(r); newUv[k * 2 + 1] = uv.getY(r);
+      }
+      geo.setAttribute('uv', new BufAttr(newUv, 2));
+    }
+    for (const name of ['skinIndex', 'skinWeight', 'color']) {
+      const attr = geo.attributes[name];
+      if (!attr) continue;
+      const is = attr.itemSize, Ctor = attr.array?.constructor || Float32Array;
+      const arr = new Ctor(outCount * is);
+      for (let k = 0; k < outCount; k++) {
+        const r = rep[k];
+        arr[k * is] = attr.getX(r);
+        if (is > 1) arr[k * is + 1] = attr.getY(r);
+        if (is > 2) arr[k * is + 2] = attr.getZ(r);
+        if (is > 3) arr[k * is + 3] = attr.getW(r);
+      }
+      geo.setAttribute(name, new BufAttr(arr, is, attr.normalized));
+    }
+    if (geo.attributes.tangent) geo.deleteAttribute('tangent');
+    const IdxArr = outCount <= 65535 ? Uint16Array : Uint32Array;
+    geo.setIndex(new BufAttr(new IdxArr(outIdx), 1));
+    geo.computeBoundingBox?.();
+    geo.computeBoundingSphere?.();
+    savedTris += triCount - outTris;
+  });
+  return savedTris;
+}
+
 export const CORE_WALK_ROLES = Object.freeze({
   heinz:   { url: `${SHARED_NPC_BASE}npc_intel_ranger.glb`,              height: 1.74, role: 'npc_male' },
   marta:   { url: `${SHARED_NPC_BASE}npc_female_blacksmith_classic.glb`, height: 1.66, role: 'npc_female' },
@@ -438,6 +578,7 @@ export function createCoreNpcLife(engine, { registry, interact, loadModel = null
         enableAutoRig: true
       }).then((rig) => {
         if (!rig?.group || engine._disposed) return;
+        decimateHeavyRig(rig.group);
         // Match world-engine static NPC shadow budget (castShadow: false) so draw calls never exceed baseline
         rig.group.traverse?.((obj) => {
           if (obj.isMesh) { obj.castShadow = false; obj.receiveShadow = true; }
@@ -449,7 +590,7 @@ export function createCoreNpcLife(engine, { registry, interact, loadModel = null
         n.walkRig = rig; // NEVER n.rig!
         n.glbVisual = rig.group;
         const dSq = (n.def.x - engine.playerPos.x) ** 2 + (n.def.z - engine.playerPos.z) ** 2;
-        const near = dSq <= 22 * 22;
+        const near = dSq <= 14 * 14;
         rig.group.visible = near;
         if (n.mesh.userData.procBody) n.mesh.userData.procBody.visible = !near;
         n.mesh.add(rig.group);
@@ -470,7 +611,8 @@ export function createCoreNpcLife(engine, { registry, interact, loadModel = null
   const _allCoreWalkers = [];
 
   const CORE_OUTER_SKIP_SQ = 500 * 500;
-  const WALK_RIG_LOD_SQ = 22 * 22;
+  const WALK_RIG_LOD_SQ = 14 * 14;
+  const TALK_RIG_LOD_SQ = 22 * 22;
 
   function update(dt) {
     if (dt <= 0) return;
@@ -486,6 +628,12 @@ export function createCoreNpcLife(engine, { registry, interact, loadModel = null
     const isFast = engine.qualityMode === 'fast';
     const isOrbit = engine.camMode === 'orbit' || (camPos ? camPos.y > 160 : false);
     const camOnlyLod = engine.camMode === 'qa' || engine.camMode === 'orbit';
+    const mw = engine.camera?.matrixWorldInverse?.elements || null;
+    let camFwdX = 0, camFwdZ = 0, hasCone = false;
+    if (mw) {
+      const fx = -mw[2], fz = -mw[10], fl = Math.hypot(fx, fz);
+      if (fl > 0.2) { camFwdX = fx / fl; camFwdZ = fz / fl; hasCone = true; }
+    }
 
     // Drive core + East villager + patrol inter-NPC interactions ONLY within 68m of player
     // so distant cliffs never burn their 40s interaction cooldown off-screen before the player arrives!
@@ -580,15 +728,20 @@ export function createCoreNpcLife(engine, { registry, interact, loadModel = null
       n._clip = walker.clip;
       n._interactId = walker.actor?.interactId || null;
 
-      // Enforce tighter 22m proxy LOD for heavy auto-rigged shared NPCs (leaves Ivo/Nerys native n.rig untouched)
+      // Enforce 14m (22m talking) + camera-cone proxy LOD for auto-rigged shared NPCs (leaves Ivo/Nerys native n.rig untouched)
       if (n.walkRig && n.glbVisual && !n.rig) {
         let bestDSq = distSqP;
+        let inCone = true;
         if (camPos) {
           const cdx = n.def.x - camPos.x, cdz = n.def.z - camPos.z;
           const camDSq = cdx * cdx + cdz * cdz;
           bestDSq = camOnlyLod ? camDSq : Math.min(distSqP, camDSq);
+          if (hasCone && camDSq > 16) {
+            inCone = (cdx * camFwdX + cdz * camFwdZ) >= -0.25 * Math.sqrt(camDSq);
+          }
         }
-        const showWalkRig = !isOrbit && bestDSq <= WALK_RIG_LOD_SQ;
+        const lodSq = isTalking ? TALK_RIG_LOD_SQ : WALK_RIG_LOD_SQ;
+        const showWalkRig = !isOrbit && inCone && bestDSq <= lodSq;
         n.glbVisual.visible = showWalkRig;
         if (n.mesh?.userData?.procBody) n.mesh.userData.procBody.visible = !showWalkRig;
       }

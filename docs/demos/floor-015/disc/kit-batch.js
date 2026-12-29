@@ -44,8 +44,50 @@ export class KitLibrary {
       v += p.views[1].length / 4;
     }
     for (const M of this.models.values()) for (const G of Object.values(M)) { G.c = G.ext.map((e, k) => G.off[k] + e / 2); G.r = Math.hypot(...G.ext) / 2; }
+    // 若大型場景區塊缺少 LOD1/LOD2（僅有 LOD0 > 3000 面），利用既有量化頂點緩衝自動合成精簡索引子段
+    const extraI = [];
+    const synthLod = (srcStart, srcCount, shift) => {
+      const cellMap = new Map(), out = [];
+      const base = srcStart >>> 2;
+      const repOf = (w) => {
+        const key = (P[w * 4] >> shift) + ((P[w * 4 + 1] >> shift) << 7) + ((P[w * 4 + 2] >> shift) << 14) + ((K[w * 4] & 63) << 21);
+        let r = cellMap.get(key);
+        if (r === undefined) { r = w; cellMap.set(key, r); }
+        return r;
+      };
+      for (let t = 0; t + 2 < srcCount; t += 3) {
+        const a = repOf(I[base + t]), b = repOf(I[base + t + 1]), c = repOf(I[base + t + 2]);
+        if (a === b || b === c || c === a) continue;
+        out.push(a, b, c);
+      }
+      return out;
+    };
+    let tail = ni;
+    for (const M of this.models.values()) for (const G of Object.values(M)) {
+      const l0 = G.lods[0];
+      if (!l0 || l0.count <= 9000 || G.lods[1]) continue;
+      const l1 = synthLod(l0.start, l0.count, 9);
+      if (l1.length >= 300 && l1.length < l0.count * 0.75) {
+        G.lods[1] = { start: tail * 4, count: l1.length };
+        extraI.push(l1); tail += l1.length;
+      }
+      if (!G.lods[2]) {
+        const l2 = synthLod(l0.start, l0.count, 10);
+        const cap = (G.lods[1]?.count ?? l0.count) * 0.78;
+        if (l2.length >= 150 && l2.length < cap) {
+          G.lods[2] = { start: tail * 4, count: l2.length };
+          extraI.push(l2); tail += l2.length;
+        }
+      }
+    }
+    let idxBuf = I;
+    if (extraI.length) {
+      idxBuf = new Uint32Array(tail); idxBuf.set(I, 0);
+      let off = ni;
+      for (const chunk of extraI) { idxBuf.set(chunk, off); off += chunk.length; }
+    }
     const g = this.geometry = new THREE.BufferGeometry(), drop = function () { this.array = null; }; // 上傳後釋放 CPU 副本
-    const at = (n, a, s, norm) => { const b = new THREE.BufferAttribute(a, s, norm); b.onUpload(drop); g.setAttribute(n, b); }; at('position', P, 4, true); at('normal', N, 4, true); at('uv', U, 2, true); at('aTint', C, 4, true); at('aKit', K, 4, false); at('thin', thin, 1, false); const ix = new THREE.BufferAttribute(I, 1); ix.onUpload(drop); g.setIndex(ix); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5); this.vertices = nv; this.triangles = ni / 3;
+    const at = (n, a, s, norm) => { const b = new THREE.BufferAttribute(a, s, norm); b.onUpload(drop); g.setAttribute(n, b); }; at('position', P, 4, true); at('normal', N, 4, true); at('uv', U, 2, true); at('aTint', C, 4, true); at('aKit', K, 4, false); at('thin', thin, 1, false); const ix = new THREE.BufferAttribute(idxBuf, 1); ix.onUpload(drop); g.setIndex(ix); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1e5); this.vertices = nv; this.triangles = ni / 3;
   }
   /** 繪圖環境中斷後 GPU 緩衝會消失，而 CPU 副本已釋放：重新讀檔補回，補好前這個庫的批次不畫。 */
   watch(renderer) {
@@ -124,9 +166,11 @@ export class KitBatch extends THREE.Mesh {
     }
     vis.sort((a, b) => a.d - b.d);
     for (const c of vis) for (const i of c.ids) {
-      const dx = this.cx[i] - p.x, dy = this.cy[i] - p.y, dz = this.cz[i] - p.z, r = this.cr[i], d = Math.sqrt(dx * dx + dy * dy + dz * dz), s = r * px / Math.max(12, d);
-      if (s < this.minPx && !this.dynamic) { if (d > c.s.radius * 2 + r) break; continue; } const l = s > k0 * 4 ? 0 : s > k1 * 3 ? 1 : 2;
-      if (needShadow && d - r < activeShr && s > 9 && S.n < S.cap) { const q = Math.min(2, l + 1); S.starts[S.n] = this.st[i * 3 + q]; S.counts[S.n] = this.ct[i * 3 + q]; if (shadowIds[S.n] !== i) { shadowIds[S.n] = i; shadowChanged = true; } S.n++; }
+      const dx = this.cx[i] - p.x, dy = this.cy[i] - p.y, dz = this.cz[i] - p.z, r = this.cr[i], d = Math.sqrt(dx * dx + dy * dy + dz * dz), denom = Math.max(12, d), s = r * px / denom;
+      if (s < this.minPx && !this.dynamic) { if (d > c.s.radius * 2 + r) break; continue; }
+      // 大型場景建築半徑以 18 m 封頂計算 LOD，避免身處建築群內所有遠側翼樓全鎖死 LOD0；視錐剔除維持原半徑零彈跳
+      const sLod = Math.min(r, 18) * px / denom, l = sLod > k0 * 5.5 ? 0 : sLod > k1 * 4.5 ? 1 : 2;
+      if (needShadow && d - r < activeShr && s > 9 && S.n < S.cap) { const q = 2; S.starts[S.n] = this.st[i * 3 + q]; S.counts[S.n] = this.ct[i * 3 + q]; if (shadowIds[S.n] !== i) { shadowIds[S.n] = i; shadowChanged = true; } S.n++; }
       if (!c.in || L.n >= L.cap) continue; const P = fr.planes; let ok = true; for (let q = 0; q < 6; q++) { const a = P[q], nn = a.normal; if (nn.x * this.cx[i] + nn.y * this.cy[i] + nn.z * this.cz[i] + a.constant < -r) { ok = false; break; } } if (!ok) continue;
       L.starts[L.n] = this.st[i * 3 + l]; L.counts[L.n] = this.ct[i * 3 + l]; L.tris += this.ct[i * 3 + l] / 3; if (mainIds[L.n] !== i) { mainIds[L.n] = i; mainChanged = true; } L.n++;
     }

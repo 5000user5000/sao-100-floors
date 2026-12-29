@@ -67,7 +67,7 @@ import { buildFloor15MapFill } from './world-fill.js';
 import { DiscWorld, WALK_R } from './disc/index.js';
 import { closeFiles, withFileUrl } from './disc/files.js';
 import { PlaceTitles, placeAt } from './place-titles.js';
-import { outside, deckAt } from './disc/field.js';
+import { outside, deckAt, sealField } from './disc/field.js';
 import { castCliff } from './disc/cliff.js';
 import { buildCircularDiscVista, buildExpandedWorldDistricts } from './world-expansion.js';
 import {
@@ -373,6 +373,7 @@ export class Floor015WorldEngine {
       fadeEnd: 0.8,
       cast: (origin, dir, far) => this._castCameraRay(origin, dir, far)
     });
+    this._camIdle = { px: 1e9, py: 1e9, pz: 1e9, yaw: 1e9, pitch: 1e9, dist: 1e9, h: 1e9, cut: false, discReady: false, lastArm: -1, at: -1e9 };
     this.playerPos = new THREE.Vector3(-98.5, 32.10, 0.0);
     this.playerVel = new THREE.Vector3();
     this.playerYaw = Math.PI * 0.5;
@@ -616,7 +617,12 @@ export class Floor015WorldEngine {
     groundReady.then(() => {
       if (this._disposed) return;
       this.disc = new DiscWorld(this);
-      this.disc.load().then((d) => { if (d) setOuterSurface((x, z, y, w, out) => d.surface(x, z, y, w, out)); });
+      this.disc.load().then((d) => {
+        if (d) {
+          sealField();
+          setOuterSurface((x, z, y, w, out) => d.surface(x, z, y, w, out));
+        }
+      });
     });
   }
 
@@ -3735,11 +3741,13 @@ export class Floor015WorldEngine {
       (getFloor15Height(toX + 0.75, toZ) - getFloor15Height(toX - 0.75, toZ)) / 1.5,
       (getFloor15Height(toX, toZ + 0.75) - getFloor15Height(toX, toZ - 0.75)) / 1.5
     );
-    const curRawGrad = Math.hypot(
-      (getFloor15Height(fromX + 0.75, fromZ) - getFloor15Height(fromX - 0.75, fromZ)) / 1.5,
-      (getFloor15Height(fromX, fromZ + 0.75) - getFloor15Height(fromX, fromZ - 0.75)) / 1.5
-    );
-    if (destRawGrad > 0.78 && destRawGrad >= curRawGrad - 0.05) return true;
+    if (destRawGrad > 0.78) {
+      const curRawGrad = Math.hypot(
+        (getFloor15Height(fromX + 0.75, fromZ) - getFloor15Height(fromX - 0.75, fromZ)) / 1.5,
+        (getFloor15Height(fromX, fromZ + 0.75) - getFloor15Height(fromX, fromZ - 0.75)) / 1.5
+      );
+      if (destRawGrad >= curRawGrad - 0.05) return true;
+    }
     const dWalk = Math.abs(nextY - curY);
     const dRawStep = Math.abs(rawNextY - rawCurY);
     const rawStepSlope = dRawStep / Math.max(stepLen, 0.05);
@@ -4836,7 +4844,14 @@ export class Floor015WorldEngine {
     let sprintingActive = wantsSprint && isMovingInput;
     if (this.statsSys && this.staminaState && this.derivedStats) {
       this._refreshDerivedStats(false);
-      const inCombat = this.monsters.some((m) => m.alive && m.mesh.visible && Math.hypot(m.pos.x - this.playerPos.x, m.pos.z - this.playerPos.z) < 16);
+      let inCombat = false;
+      const pxC = this.playerPos.x, pzC = this.playerPos.z;
+      for (let i = 0; i < this.monsters.length; i++) {
+        const m = this.monsters[i];
+        if (!m.alive || !m.mesh.visible) continue;
+        const mdx = m.pos.x - pxC, mdz = m.pos.z - pzC;
+        if (mdx * mdx + mdz * mdz < 256) { inCombat = true; break; }
+      }
       this.staminaState = this.statsSys.tickStamina(
         this.staminaState,
         dt,
@@ -5570,8 +5585,32 @@ export class Floor015WorldEngine {
     // The burst cut-in looks the player in the face; both ways it is a cut, not a pan
     const cut = this.burst.cutting;
     if (cut !== this._cutView) { this._cutView = cut; this.followCam.reset?.(); }
-    this.followCam.setOptions({ distance: cut ? 3.1 : this.camDist, height: cut ? 1.45 : 1.85 });
-    this.followCam.update(this.playerPos, cut ? this.playerYaw + 0.5 : this.camYaw, cut ? 0.04 : this.camPitch, dt);
+    const dist = cut ? 3.1 : this.camDist;
+    const h = cut ? 1.45 : 1.85;
+    const yaw = cut ? this.playerYaw + 0.5 : this.camYaw;
+    const pitch = cut ? 0.04 : this.camPitch;
+    const px = this.playerPos.x, py = this.playerPos.y, pz = this.playerPos.z;
+    const discReady = Boolean(this.disc?.ready);
+    const ci = this._camIdle;
+    const st = this.followCam.state;
+    const camSettled = Boolean(st?.pivot)
+      && Math.abs(px - ci.px) < 1e-4 && Math.abs(py - ci.py) < 1e-4 && Math.abs(pz - ci.pz) < 1e-4
+      && Math.abs(yaw - ci.yaw) < 1e-4 && Math.abs(pitch - ci.pitch) < 1e-4
+      && dist === ci.dist && h === ci.h && cut === ci.cut && discReady === ci.discReady
+      && !this.ridingCage
+      && Math.abs(st.pivot.x - px) < 1e-4 && Math.abs(st.pivot.y - (py + h)) < 1e-4 && Math.abs(st.pivot.z - pz) < 1e-4
+      && Math.abs(st.arm - ci.lastArm) < 1e-4
+      && (this.elapsed - ci.at) < 0.25;
+    if (!camSettled) {
+      this.followCam.setOptions({ distance: dist, height: h });
+      const prevArm = st ? st.arm : -1;
+      this.followCam.update(this.playerPos, yaw, pitch, dt);
+      ci.px = px; ci.py = py; ci.pz = pz;
+      ci.yaw = yaw; ci.pitch = pitch; ci.dist = dist; ci.h = h;
+      ci.cut = cut; ci.discReady = discReady;
+      ci.lastArm = prevArm;
+      ci.at = this.elapsed;
+    }
     this.followCam.apply(this.camera, this.camMode === 'third' ? this.playerGroup : null);
 
     this.feel.apply(this.camera, dt, this.burst.cutting);
@@ -5931,6 +5970,54 @@ export class Floor015WorldEngine {
    */
   _attachQaRig() {
     if (typeof window === 'undefined') return;
+    window.__demo = {
+      engine: devMode ? this : null,
+      renderer: this.renderer,
+      scene: this.scene,
+      camera: this.camera,
+      setView: (view) => {
+        if (view?.camera?.position) {
+          this.started = true;
+          this.camMode = 'qa';
+          this.orbit.enabled = false;
+          const p = view.camera.position;
+          const t = view.camera.target || [0, 14, 0];
+          this.camera.position.set(p[0], p[1], p[2]);
+          this.camera.lookAt(t[0], t[1], t[2]);
+          this.camera.updateMatrixWorld(true);
+          this._cullGen++;
+          const isHighV = this.camera.position.y > 160;
+          const cxV = this.camera.position.x;
+          const czV = this.camera.position.z;
+          const ccV = this.animRefs?.cliffChunks;
+          if (ccV?.length) {
+            for (let i = 0; i < ccV.length; i++) {
+              const ch = ccV[i];
+              ch.mesh.visible = isHighV || ((cxV - ch.cx) ** 2 + (czV - ch.cz) ** 2) <= 175 * 175;
+            }
+          }
+          const nearBossV = this._isSluiceShown(cxV, czV);
+          if (this.animRefs?.bossLabyrinth) this.animRefs.bossLabyrinth.visible = nearBossV;
+          if (this.animRefs?.sluiceGate) this.animRefs.sluiceGate.visible = nearBossV;
+          if (this.animRefs?.saltledgePanIm) {
+            this.animRefs.saltledgePanIm.visible = isHighV || ((cxV - 86) ** 2 + (czV + 2) ** 2) <= 155 * 155;
+          }
+          this.town.update(this.camera, true); this.flora.update(this.camera.position, this.elapsed, true);
+          for (let i = 0; i < this.landmarkLabels.length; i++) {
+            const lb = this.landmarkLabels[i];
+            lb.sprite.visible = isHighV || ((cxV - lb.x) ** 2 + (czV - lb.z) ** 2) <= 85 * 85;
+          }
+          this.expansion?.update?.(0, this.elapsed, this.waterY, this.playerPos, this.camera.position);
+          this.mapFill?.update?.(0, this.elapsed, this.waterY, this.state, this.playerPos, this.camera.position);
+          this.gorgeScene.update(this.elapsed, this.waterY);
+          this.vista?.update?.(this.elapsed, this.waterY, this.scene.fog);
+          this.disc?.update();
+          this.updateFootContact();
+          this.ecology?.update?.(0, this.elapsed, this.waterY, this.weather?.wind ?? 8.1, this.playerPos, 0, 0, this.camera.position.y);
+        }
+      }
+    };
+    if (!devMode) return;
     const presets = {
       orbit_disc:     { pos: [-310, 275, 340],  lookAt: [0, 14, 0] },
       training_grounds: { pos: [-114.2, 35.1, 4.9], lookAt: [-120.6, 33.4, -0.3] },
@@ -5982,53 +6069,6 @@ export class Floor015WorldEngine {
       this._perfStats.triangles = this.renderer.info.render.triangles;
     };
 
-    window.__demo = {
-      engine: devMode ? this : null,
-      renderer: this.renderer,
-      scene: this.scene,
-      camera: this.camera,
-      setView: (view) => {
-        if (view?.camera?.position) {
-          this.started = true;
-          this.camMode = 'qa';
-          this.orbit.enabled = false;
-          const p = view.camera.position;
-          const t = view.camera.target || [0, 14, 0];
-          this.camera.position.set(p[0], p[1], p[2]);
-          this.camera.lookAt(t[0], t[1], t[2]);
-          this.camera.updateMatrixWorld(true);
-          this._cullGen++;
-          const isHighV = this.camera.position.y > 160;
-          const cxV = this.camera.position.x;
-          const czV = this.camera.position.z;
-          const ccV = this.animRefs?.cliffChunks;
-          if (ccV?.length) {
-            for (let i = 0; i < ccV.length; i++) {
-              const ch = ccV[i];
-              ch.mesh.visible = isHighV || ((cxV - ch.cx) ** 2 + (czV - ch.cz) ** 2) <= 175 * 175;
-            }
-          }
-          const nearBossV = this._isSluiceShown(cxV, czV);
-          if (this.animRefs?.bossLabyrinth) this.animRefs.bossLabyrinth.visible = nearBossV;
-          if (this.animRefs?.sluiceGate) this.animRefs.sluiceGate.visible = nearBossV;
-          if (this.animRefs?.saltledgePanIm) {
-            this.animRefs.saltledgePanIm.visible = isHighV || ((cxV - 86) ** 2 + (czV + 2) ** 2) <= 155 * 155;
-          }
-          this.town.update(this.camera, true); this.flora.update(this.camera.position, this.elapsed, true);
-          for (let i = 0; i < this.landmarkLabels.length; i++) {
-            const lb = this.landmarkLabels[i];
-            lb.sprite.visible = isHighV || ((cxV - lb.x) ** 2 + (czV - lb.z) ** 2) <= 85 * 85;
-          }
-          this.expansion?.update?.(0, this.elapsed, this.waterY, this.playerPos, this.camera.position);
-          this.mapFill?.update?.(0, this.elapsed, this.waterY, this.state, this.playerPos, this.camera.position);
-          this.gorgeScene.update(this.elapsed, this.waterY);
-          this.vista?.update?.(this.elapsed, this.waterY, this.scene.fog);
-          this.disc?.update();
-          this.updateFootContact();
-          this.ecology?.update?.(0, this.elapsed, this.waterY, this.weather?.wind ?? 8.1, this.playerPos, 0, 0, this.camera.position.y);
-        }
-      }
-    };
     window.__QA_RIG__ = {
       ready: true,
       presets: Object.keys(presets),

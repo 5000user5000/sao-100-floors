@@ -19,7 +19,7 @@ import {
   gorgeWestX, gorgeEastX, westUpperZ, eastUpperZ, noise2, ANCHOR, DECKS, GORGE_MESH_Z, SALT_PILLARS, stairY, filledShore, setDrawnGround
 } from './world-gorge.js';
 import { coreSwap } from './disc/core-swap.js';
-import { withFileUrl } from './disc/files.js';
+import { readBytes, withFileUrl } from './disc/files.js';
 import { sight, markVertices, DECK_MODULES, isDeckRail } from './sight.js';
 
 const LAYOUT_URL = './scene_layout.json';
@@ -133,14 +133,39 @@ const GROUND_TEXTURES = { uRockA: 'cliff_pale_a', uRockN: 'cliff_pale_n', uSandA
 
 async function loadGroundTextures(fallbackMap, fallbackNormal) {
   const loader = new THREE.TextureLoader();
+  const canResize = typeof createImageBitmap === 'function' && typeof document !== 'undefined';
   const out = {};
   await Promise.all(Object.entries(GROUND_TEXTURES).map(async ([key, name]) => {
     const colour = name.endsWith('_a');
-    const t = await withFileUrl(`./textures/disc/${name}.webp`, (url) => loader.loadAsync(url)).catch(() => null);
+    let t = null;
+    if (canResize) {
+      try {
+        const bytes = await readBytes(`./textures/disc/${name}.webp`);
+        const bmp = await createImageBitmap(new Blob([bytes], { type: 'image/webp' }), {
+          resizeWidth: 512,
+          resizeHeight: 512,
+          resizeQuality: 'high',
+          colorSpaceConversion: 'none',
+          premultiplyAlpha: 'none'
+        });
+        const cv = document.createElement('canvas');
+        cv.width = bmp.width;
+        cv.height = bmp.height;
+        cv.getContext('2d').drawImage(bmp, 0, 0);
+        bmp.close();
+        t = new THREE.CanvasTexture(cv);
+      } catch {
+        t = null;
+      }
+    }
+    if (!t) {
+      t = await withFileUrl(`./textures/disc/${name}.webp`, (url) => loader.loadAsync(url)).catch(() => null);
+    }
     if (t) {
       t.wrapS = t.wrapT = THREE.RepeatWrapping;
       t.anisotropy = 8;
       if (colour) t.colorSpace = THREE.SRGBColorSpace;
+      t.needsUpdate = true;
     }
     out[key] = t ?? (colour ? fallbackMap : fallbackNormal);
   }));
@@ -898,6 +923,24 @@ export function buildFloor15Scene({
           if (!o.isMesh) return;
           if (o.material.name.startsWith('gorge_shore')) shoreParts.push(bakeMesh(o, true));
           else rockParts.push(clearWalkways(bakeMesh(o, true), ramps));
+        });
+      }
+      // Dispose temporary GLB source geometries and unused embedded textures once baked into BatchedMeshes
+      const keptTex = new Set(Object.values(ground));
+      const disposedMats = new Set();
+      for (const g of glbs) {
+        g.scene.traverse((o) => {
+          if (!o.isMesh) return;
+          o.geometry?.dispose?.();
+          const ms = Array.isArray(o.material) ? o.material : [o.material];
+          for (const m of ms) {
+            if (!m || disposedMats.has(m)) continue;
+            disposedMats.add(m);
+            for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap']) {
+              if (m[k] && !keptTex.has(m[k])) m[k].dispose?.();
+            }
+            m.dispose?.();
+          }
         });
       }
       // last section: bakeh.py leaves it out of the height field
