@@ -77,7 +77,7 @@ import {
 import { createWorldAttackFx } from './attack-fx.js';
 import { createNpcRegistry, PRIO, NERYS_RADIUS } from './npc-walk.js';
 import { createCoreNpcLife, CORE_WALK_ROLES } from './npc-core.js';
-import { loadModelFromUrl } from '../../shared/models/rig-loader.js';
+import { loadNpcModel } from './npc-loader.js';
 import { npcUrl } from './phone-lite.js';
 import { HERO_MOVES } from './hero-moves.js';
 import { WEAPON_PROFILES, WORLD_SKILL_FX, WORLD_ARC_SECONDS, WORLD_LIGHT_ARCS, arcBlade } from './attack-fx-config.js';
@@ -1723,7 +1723,7 @@ export class Floor015WorldEngine {
       onAsyncUpdate: () => { this._shadowDirty = true; this.menuDirty = true; }
     });
     this.colliders.push(...this.town.colliders, ...CORE_SOLIDS);
-    this.npcCore = createCoreNpcLife(this, { registry: this.npcRegistry, loadModel: (url, options) => loadModelFromUrl(npcUrl(url), options), getWalkableHeight: getFloor15WalkableHeight });
+    this.npcCore = createCoreNpcLife(this, { registry: this.npcRegistry, loadModel: (url, options) => loadNpcModel(npcUrl(url), options), getWalkableHeight: getFloor15WalkableHeight });
     this.town.build();
     this.flames.build();
     this.flora.build(this.renderer).then(assetReady);

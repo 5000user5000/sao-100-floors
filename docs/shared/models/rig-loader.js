@@ -9,8 +9,7 @@
 
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { MeshoptDecoder } from '../../demos/floor-010/vendor/libs/meshopt_decoder.module.js';
-import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 export const SAO_RIG_SPEC = Object.freeze({
   apiVersion: '1.2.0',
@@ -37,9 +36,6 @@ export const ROLE_TUNE = Object.freeze({
 });
 
 let _sharedLoader = null;
-const _gltfUrlCache = new Map();
-const _autoRigTemplateCache = new Map();
-const _staticTemplateCache = new Map();
 
 export function getSmartGltfLoader() {
   if (!_sharedLoader) {
@@ -47,43 +43,6 @@ export function getSmartGltfLoader() {
     _sharedLoader.setMeshoptDecoder(MeshoptDecoder);
   }
   return _sharedLoader;
-}
-
-function loadCachedGltf(url) {
-  let promise = _gltfUrlCache.get(url);
-  if (!promise) {
-    const loader = getSmartGltfLoader();
-    promise = new Promise((resolve) => {
-      loader.load(
-        url,
-        (gltf) => {
-          const model = gltf.scene;
-          model.updateMatrixWorld(true);
-          const box = new THREE.Box3().setFromObject(model);
-          const size = new THREE.Vector3();
-          const center = new THREE.Vector3();
-          box.getSize(size);
-          box.getCenter(center);
-          const nativeInfo = detectNativeHumanBones(model);
-          resolve({
-            scene: model,
-            animations: gltf.animations || [],
-            box,
-            size,
-            center,
-            ...nativeInfo
-          });
-        },
-        undefined,
-        () => {
-          _gltfUrlCache.delete(url);
-          resolve(null);
-        }
-      );
-    });
-    _gltfUrlCache.set(url, promise);
-  }
-  return promise;
 }
 
 function smoothstep(edge0, edge1, x) {
@@ -122,7 +81,7 @@ export function enhanceNativePbrMaterial(mat, role = 'player') {
   return mat;
 }
 
-function buildAutoSkinnedTemplate(model, box, size, center, H, role = 'player') {
+export function buildAutoSkinnedHumanoid(model, box, size, center, H, role = 'player', { frustumCulled = true } = {}) {
   const cfg = ROLE_TUNE[role] || ROLE_TUNE.player;
   const s = size.y > 0.001 ? H / size.y : 1.0;
 
@@ -132,11 +91,65 @@ function buildAutoSkinnedTemplate(model, box, size, center, H, role = 'player') 
     new THREE.Vector3(s, s, s)
   );
 
+  const sx = cfg.armLineBase * H;
+  const sy = cfg.shoulderY * H;
+  const ex = (cfg.armLineBase + 0.068) * H;
+  const ey = (cfg.shoulderY - 0.145) * H;
+  const lx = 0.068 * H;
+
+  const hips = new THREE.Bone();          hips.name = 'Hips';           hips.position.set(0, 0.50 * H, 0);
+  const spine = new THREE.Bone();         spine.name = 'Spine';         spine.position.set(0, 0.14 * H, 0);
+  const head = new THREE.Bone();          head.name = 'Head';           head.position.set(0, 0.19 * H, 0);
+  const leftArm = new THREE.Bone();       leftArm.name = 'LeftArm';     leftArm.position.set(sx, sy - 0.64 * H, 0);
+  const leftForeArm = new THREE.Bone();   leftForeArm.name = 'LeftForeArm'; leftForeArm.position.set(ex - sx, ey - sy, 0);
+  const rightArm = new THREE.Bone();      rightArm.name = 'RightArm';   rightArm.position.set(-sx, sy - 0.64 * H, 0);
+  const rightForeArm = new THREE.Bone();  rightForeArm.name = 'RightForeArm'; rightForeArm.position.set(-(ex - sx), ey - sy, 0);
+  const leftUpperLeg = new THREE.Bone();  leftUpperLeg.name = 'LeftUpperLeg';  leftUpperLeg.position.set(lx, -0.02 * H, 0);
+  const leftLowerLeg = new THREE.Bone();  leftLowerLeg.name = 'LeftLowerLeg';  leftLowerLeg.position.set(0, -0.22 * H, 0);
+  const rightUpperLeg = new THREE.Bone(); rightUpperLeg.name = 'RightUpperLeg'; rightUpperLeg.position.set(-lx, -0.02 * H, 0);
+  const rightLowerLeg = new THREE.Bone(); rightLowerLeg.name = 'RightLowerLeg'; rightLowerLeg.position.set(0, -0.22 * H, 0);
+
+  const rightHandSocket = new THREE.Group();
+  rightHandSocket.name = 'RightHandSocket';
+  rightHandSocket.position.set(-0.045 * H, -0.135 * H, 0.025 * H);
+  rightForeArm.add(rightHandSocket);
+
+  const leftHandSocket = new THREE.Group();
+  leftHandSocket.name = 'LeftHandSocket';
+  leftHandSocket.position.set(0.045 * H, -0.135 * H, 0.025 * H);
+  leftForeArm.add(leftHandSocket);
+
+  const leftForeArmSocket = new THREE.Group();
+  leftForeArmSocket.name = 'LeftForeArmSocket';
+  leftForeArmSocket.position.set(0.03 * H, -0.055 * H, 0.035 * H);
+  leftForeArm.add(leftForeArmSocket);
+
+  const backSocket = new THREE.Group();
+  backSocket.name = 'BackSocket';
+  backSocket.position.set(0, 0.04 * H, -0.075 * H);
+  spine.add(backSocket);
+
+  hips.add(spine, leftUpperLeg, rightUpperLeg);
+  spine.add(head, leftArm, rightArm);
+  leftArm.add(leftForeArm);
+  rightArm.add(rightForeArm);
+  leftUpperLeg.add(leftLowerLeg);
+  rightUpperLeg.add(rightLowerLeg);
+
+  const bones = [
+    hips, spine, head,
+    leftArm, leftForeArm, rightArm, rightForeArm,
+    leftUpperLeg, leftLowerLeg, rightUpperLeg, rightLowerLeg
+  ];
+  const rootGroup = new THREE.Group();
+  rootGroup.add(hips);
+  rootGroup.updateMatrixWorld(true);
+
+  const skeleton = new THREE.Skeleton(bones);
   const tmpPos = new THREE.Vector3();
   const tmpNorm = new THREE.Vector3();
   const normalMat = new THREE.Matrix3();
   let primaryMaterial = null;
-  const parts = [];
 
   model.updateMatrixWorld(true);
   const sourceMeshes = [];
@@ -238,80 +251,13 @@ function buildAutoSkinnedTemplate(model, box, size, center, H, role = 'player') 
       new THREE.Vector3(-0.75 * H, -0.25 * H, -0.75 * H),
       new THREE.Vector3(0.75 * H, 1.25 * H, 0.75 * H)
     );
-    skinnedGeo.userData._sharedRigTemplate = true;
 
     const mat = Array.isArray(srcMesh.material)
-      ? srcMesh.material.map((m) => { const c = enhanceNativePbrMaterial(m.clone(), role); c.userData._sharedRigTemplate = true; return c; })
-      : (() => { const c = enhanceNativePbrMaterial(srcMesh.material.clone(), role); c.userData._sharedRigTemplate = true; return c; })();
+      ? srcMesh.material.map((m) => enhanceNativePbrMaterial(m.clone(), role))
+      : enhanceNativePbrMaterial(srcMesh.material.clone(), role);
     if (!primaryMaterial) primaryMaterial = Array.isArray(mat) ? mat[0] : mat;
 
-    parts.push({ geometry: skinnedGeo, material: mat });
-  }
-
-  return { parts, primaryMaterial };
-}
-
-function instantiateAutoSkinnedTemplate(template, H, role = 'player', { frustumCulled = true } = {}) {
-  const cfg = ROLE_TUNE[role] || ROLE_TUNE.player;
-  const sx = cfg.armLineBase * H;
-  const sy = cfg.shoulderY * H;
-  const ex = (cfg.armLineBase + 0.068) * H;
-  const ey = (cfg.shoulderY - 0.145) * H;
-  const lx = 0.068 * H;
-
-  const hips = new THREE.Bone();          hips.name = 'Hips';           hips.position.set(0, 0.50 * H, 0);
-  const spine = new THREE.Bone();         spine.name = 'Spine';         spine.position.set(0, 0.14 * H, 0);
-  const head = new THREE.Bone();          head.name = 'Head';           head.position.set(0, 0.19 * H, 0);
-  const leftArm = new THREE.Bone();       leftArm.name = 'LeftArm';     leftArm.position.set(sx, sy - 0.64 * H, 0);
-  const leftForeArm = new THREE.Bone();   leftForeArm.name = 'LeftForeArm'; leftForeArm.position.set(ex - sx, ey - sy, 0);
-  const rightArm = new THREE.Bone();      rightArm.name = 'RightArm';   rightArm.position.set(-sx, sy - 0.64 * H, 0);
-  const rightForeArm = new THREE.Bone();  rightForeArm.name = 'RightForeArm'; rightForeArm.position.set(-(ex - sx), ey - sy, 0);
-  const leftUpperLeg = new THREE.Bone();  leftUpperLeg.name = 'LeftUpperLeg';  leftUpperLeg.position.set(lx, -0.02 * H, 0);
-  const leftLowerLeg = new THREE.Bone();  leftLowerLeg.name = 'LeftLowerLeg';  leftLowerLeg.position.set(0, -0.22 * H, 0);
-  const rightUpperLeg = new THREE.Bone(); rightUpperLeg.name = 'RightUpperLeg'; rightUpperLeg.position.set(-lx, -0.02 * H, 0);
-  const rightLowerLeg = new THREE.Bone(); rightLowerLeg.name = 'RightLowerLeg'; rightLowerLeg.position.set(0, -0.22 * H, 0);
-
-  const rightHandSocket = new THREE.Group();
-  rightHandSocket.name = 'RightHandSocket';
-  rightHandSocket.position.set(-0.045 * H, -0.135 * H, 0.025 * H);
-  rightForeArm.add(rightHandSocket);
-
-  const leftHandSocket = new THREE.Group();
-  leftHandSocket.name = 'LeftHandSocket';
-  leftHandSocket.position.set(0.045 * H, -0.135 * H, 0.025 * H);
-  leftForeArm.add(leftHandSocket);
-
-  const leftForeArmSocket = new THREE.Group();
-  leftForeArmSocket.name = 'LeftForeArmSocket';
-  leftForeArmSocket.position.set(0.03 * H, -0.055 * H, 0.035 * H);
-  leftForeArm.add(leftForeArmSocket);
-
-  const backSocket = new THREE.Group();
-  backSocket.name = 'BackSocket';
-  backSocket.position.set(0, 0.04 * H, -0.075 * H);
-  spine.add(backSocket);
-
-  hips.add(spine, leftUpperLeg, rightUpperLeg);
-  spine.add(head, leftArm, rightArm);
-  leftArm.add(leftForeArm);
-  rightArm.add(rightForeArm);
-  leftUpperLeg.add(leftLowerLeg);
-  rightUpperLeg.add(rightLowerLeg);
-
-  const bones = [
-    hips, spine, head,
-    leftArm, leftForeArm, rightArm, rightForeArm,
-    leftUpperLeg, leftLowerLeg, rightUpperLeg, rightLowerLeg
-  ];
-  const rootGroup = new THREE.Group();
-  rootGroup.add(hips);
-  rootGroup.updateMatrixWorld(true);
-
-  const skeleton = new THREE.Skeleton(bones);
-
-  for (let i = 0; i < template.parts.length; i++) {
-    const part = template.parts[i];
-    const skMesh = new THREE.SkinnedMesh(part.geometry, part.material);
+    const skMesh = new THREE.SkinnedMesh(skinnedGeo, mat);
     skMesh.castShadow = true;
     skMesh.receiveShadow = true;
     skMesh.frustumCulled = frustumCulled;
@@ -336,6 +282,8 @@ function instantiateAutoSkinnedTemplate(template, H, role = 'player', { frustumC
     const phi = walkPhase;
     const sL = Math.sin(phi);
     const sR = -sL;
+    const cL = Math.cos(phi);
+    const cR = -cL;
     const breath = Math.sin(time * 2.1) * 0.008;
 
     const gravityBounce = (Math.cos(2.0 * phi) * (0.018 + 0.012 * runBlend) - (0.012 + 0.020 * runBlend)) * H * moveBlend;
@@ -407,7 +355,7 @@ function instantiateAutoSkinnedTemplate(template, H, role = 'player', { frustumC
 
   return {
     group: rootGroup,
-    material: template.primaryMaterial,
+    material: primaryMaterial,
     skeleton,
     bones: {
       hips, spine, head,
@@ -421,11 +369,6 @@ function instantiateAutoSkinnedTemplate(template, H, role = 'player', { frustumC
     backSocket,
     updatePose
   };
-}
-
-export function buildAutoSkinnedHumanoid(model, box, size, center, H, role = 'player', { frustumCulled = true } = {}) {
-  const template = buildAutoSkinnedTemplate(model, box, size, center, H, role);
-  return instantiateAutoSkinnedTemplate(template, H, role, { frustumCulled });
 }
 
 export function detectNativeHumanBones(model) {
@@ -451,100 +394,95 @@ export function detectNativeHumanBones(model) {
 
 /**
  * Universal URL loader for ANY floor demo (replaces Floor 1 lock-in, #326).
- * Caches decoded GLB assets and auto-skinned geometry/material templates by URL+role+height
- * so repeated NPCs/props share GPU buffers & textures while keeping independent skeletons.
  */
-export async function loadModelFromUrl(url, {
+export function loadModelFromUrl(url, {
   targetHeight = SAO_RIG_SPEC.playerHeightM,
   role = 'player',
   centerOrigin = false,
   enableAutoRig = true,
   frustumCulled = true
 } = {}) {
-  const cached = await loadCachedGltf(url);
-  if (!cached) return null;
-
+  const loader = getSmartGltfLoader();
   const cfg = ROLE_TUNE[role] || ROLE_TUNE.player;
-  const { scene: baseModel, animations, box, size, center, hasNativeSkin } = cached;
-  const aspect = size.x / Math.max(0.001, size.y);
 
-  if (!hasNativeSkin && cfg.autoRig && enableAutoRig) {
-    const tplKey = `${url}|${Number(targetHeight).toFixed(4)}|${role}`;
-    let template = _autoRigTemplateCache.get(tplKey);
-    if (!template) {
-      template = buildAutoSkinnedTemplate(baseModel, box, size, center, targetHeight, role);
-      _autoRigTemplateCache.set(tplKey, template);
-    }
-    const rigged = instantiateAutoSkinnedTemplate(template, targetHeight, role, { frustumCulled });
-    return {
-      group: rigged.group,
-      model: rigged.group,
-      material: rigged.material,
-      animations,
-      hasSkin: true,
-      isProceduralRig: true,
-      bones: rigged.bones,
-      rightHandBone: rigged.rightHandSocket,
-      leftHandBone: rigged.leftHandSocket,
-      leftForeArmBone: rigged.leftForeArmSocket,
-      backSocket: rigged.backSocket,
-      updatePose: rigged.updatePose,
-      aspect
-    };
-  }
+  return new Promise((resolve) => {
+    loader.load(
+      url,
+      (gltf) => {
+        const model = gltf.scene;
+        model.updateMatrixWorld(true);
 
-  const staticKey = `${url}|${role}`;
-  let prepared = _staticTemplateCache.get(staticKey);
-  if (!prepared) {
-    const srcRoot = hasNativeSkin ? SkeletonUtils.clone(baseModel) : baseModel.clone(true);
-    let primaryMaterial = null;
-    srcRoot.traverse((n) => {
-      if (n.isMesh) {
-        n.castShadow = true;
-        n.receiveShadow = true;
-        const mats = Array.isArray(n.material) ? n.material : [n.material];
-        const cloned = mats.map((m) => {
-          if (!m) return m;
-          const c = enhanceNativePbrMaterial(m.clone(), role);
-          c.userData._sharedRigTemplate = true;
-          if (!primaryMaterial) primaryMaterial = c;
-          return c;
+        const box = new THREE.Box3().setFromObject(model);
+        const size = new THREE.Vector3();
+        const center = new THREE.Vector3();
+        box.getSize(size);
+        box.getCenter(center);
+
+        const { hasNativeSkin, rightHandBone, leftHandBone, leftForeArmBone } = detectNativeHumanBones(model);
+
+        if (!hasNativeSkin && cfg.autoRig && enableAutoRig) {
+          const rigged = buildAutoSkinnedHumanoid(model, box, size, center, targetHeight, role, { frustumCulled });
+          resolve({
+            group: rigged.group,
+            model: rigged.group,
+            material: rigged.material,
+            animations: gltf.animations || [],
+            hasSkin: true,
+            isProceduralRig: true,
+            bones: rigged.bones,
+            rightHandBone: rigged.rightHandSocket,
+            leftHandBone: rigged.leftHandSocket,
+            leftForeArmBone: rigged.leftForeArmSocket,
+            backSocket: rigged.backSocket,
+            updatePose: rigged.updatePose,
+            aspect: size.x / Math.max(0.001, size.y)
+          });
+          return;
+        }
+
+        let primaryMaterial = null;
+        model.traverse((n) => {
+          if (n.isMesh) {
+            n.castShadow = true;
+            n.receiveShadow = true;
+            const mats = Array.isArray(n.material) ? n.material : [n.material];
+            for (const m of mats) {
+              if (!m) continue;
+              enhanceNativePbrMaterial(m, role);
+              if (!primaryMaterial) primaryMaterial = m;
+            }
+          }
         });
-        n.material = Array.isArray(n.material) ? cloned : cloned[0];
-        if (n.geometry) n.geometry.userData._sharedRigTemplate = true;
-      }
-    });
-    prepared = { root: srcRoot, primaryMaterial };
-    _staticTemplateCache.set(staticKey, prepared);
-  }
 
-  const model = hasNativeSkin ? SkeletonUtils.clone(prepared.root) : prepared.root.clone(true);
-  const { rightHandBone, leftHandBone, leftForeArmBone } = detectNativeHumanBones(model);
+        const wrapper = new THREE.Group();
+        if (size.y > 0.001) {
+          const s = targetHeight / size.y;
+          model.scale.setScalar(s);
+          model.position.x = -center.x * s;
+          model.position.z = -center.z * s;
+          model.position.y = centerOrigin ? -center.y * s : -box.min.y * s;
+        }
+        wrapper.add(model);
 
-  const wrapper = new THREE.Group();
-  if (size.y > 0.001) {
-    const s = targetHeight / size.y;
-    model.scale.setScalar(s);
-    model.position.x = -center.x * s;
-    model.position.z = -center.z * s;
-    model.position.y = centerOrigin ? -center.y * s : -box.min.y * s;
-  }
-  wrapper.add(model);
-
-  return {
-    group: wrapper,
-    model,
-    material: prepared.primaryMaterial,
-    animations,
-    hasSkin: hasNativeSkin,
-    isProceduralRig: false,
-    rightHandBone,
-    leftHandBone,
-    leftForeArmBone,
-    backSocket: null,
-    updatePose: null,
-    aspect
-  };
+        resolve({
+          group: wrapper,
+          model,
+          material: primaryMaterial,
+          animations: gltf.animations || [],
+          hasSkin: hasNativeSkin,
+          isProceduralRig: false,
+          rightHandBone,
+          leftHandBone,
+          leftForeArmBone,
+          backSocket: null,
+          updatePose: null,
+          aspect: size.x / Math.max(0.001, size.y)
+        });
+      },
+      undefined,
+      () => resolve(null)
+    );
+  });
 }
 
 export const autoRigFromUrl = loadModelFromUrl;
