@@ -1,6 +1,6 @@
 // 岩壁的實際外形：地形著色器會把陡坡沿法線推出或收進幾公尺，這裡用同一組公式算出同樣的面，
 // 讓鏡頭與碰撞看得到玩家看到的那片岩石。改動 terrain.js 的推擠公式時，兩邊要一起改。
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 import { field, fieldHeight, FIELD_N as N, CELL, DISC_R, CORE_R } from './field.js';
 
 const STEP = CELL / 4, SIDE = 16, SPAN = STEP * SIDE; // 最近一級地形網格：每格約 1.05 公尺，16 格一塊

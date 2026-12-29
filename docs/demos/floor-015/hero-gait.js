@@ -1,4 +1,4 @@
-// ai_assisted: true · human_reviewed: false
+// ai_assisted: true · human_reviewed: true
 // Running and jumping, built from how people run rather than from a clip: a short push under the hips, the heel folding up
 // behind, the knee driving forward, both feet off the ground between steps, and arms that answer the opposite leg.
 // Steps follow the distance really covered, so a planted foot stays where it was put.
